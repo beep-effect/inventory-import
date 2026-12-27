@@ -50,8 +50,8 @@ export const draftTries = 6
  */
 export interface ImportStoreShape {
   /**
-   * Records the CSV digest for this press while the import stands at the change and the revision the fact names. One
-   * the fact leaves out is not compared; a fact that names neither is refused.
+   * Records the CSV digest for this press while the import stands at the change the fact names. A fact that names none
+   * is refused.
    */
   readonly recordDownload: (write: {
     readonly audit: Activity

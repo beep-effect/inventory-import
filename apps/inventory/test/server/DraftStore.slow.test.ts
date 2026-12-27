@@ -1,9 +1,11 @@
 /**
- * The DraftRows port exercised on fresh local D1, with the same writes read from its memory twin.
+ * The DraftRows port exercised on fresh local D1, with the same writes read from its memory twin, and the migrations
+ * that carried what the old import tables held, on a database that still has them.
  *
  * @packageDocumentation
  */
 
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
@@ -68,6 +70,7 @@ import lateImportLines from "../../migrations/20261226103618_late_import_lines/m
 import { TestDatabase } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemRowStored } from "./support/itemRows.ts"
+import { databaseBefore } from "./support/migrations.ts"
 
 const dana = "mem_dana"
 const marcus = "mem_marcus"
@@ -401,6 +404,11 @@ const draftDatabase = Layer.merge(DraftStoreD1, AuditTrailStoreD1).pipe(
   Layer.provideMerge(TestDatabase)
 )
 
+/** A database that still holds the old import tables, which the migrations below read. */
+const beforeTheDrop = Layer.effectContext(
+  databaseBefore("20261226225348_old_import_tables_gone").pipe(Effect.map((database) => database.services))
+).pipe(Layer.provide(NodeServices.layer))
+
 layer(draftDatabase)("DraftStore on D1", (it) => {
   it.effect(
     "round-trips the same start, row act, group, undo, match, reopen and removal as the twin",
@@ -536,8 +544,8 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       for (const tenant of tenants) {
         const { organization, id, member, name } = tenant
         yield* sql`INSERT INTO importDraft
-          (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
-          VALUES (${organization}, ${id}, ${member}, ${name}, ${fileName}, ${headJson}, 1, 'Open', ${at})`
+          (organizationId, id, actorId, actorName, fileName, headJson, rowCount, createdAt)
+          VALUES (${organization}, ${id}, ${member}, ${name}, ${fileName}, ${headJson}, 1, ${at})`
         yield* sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
           VALUES (${organization}, ${id}, 0, ${rowsJson})`
       }
@@ -630,9 +638,9 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       yield* d1.write([transfer, transfer])
       const after = yield* d1.compared({ importId: id })
       expect(after.table).toEqual(O.some(table))
-      const drafts = yield* sql`SELECT fileName, rowCount, status, needsAtStart FROM importDraft
+      const drafts = yield* sql`SELECT fileName, rowCount, draftStanding, needsAtStart FROM importDraft
         WHERE organizationId = ${org} AND id = ${id}`
-      expect(drafts).toEqual([{ fileName, rowCount: 2, status: "Open", needsAtStart: 1 }])
+      expect(drafts).toEqual([{ fileName, rowCount: 2, draftStanding: "Open", needsAtStart: 1 }])
       const uploads = yield* sql`SELECT id FROM importUpload WHERE organizationId = ${org} AND id = ${id}`
       const pieces = yield* sql`SELECT seq FROM importUploadChunk WHERE organizationId = ${org} AND uploadId = ${id}`
       const lines = yield* sql`SELECT actorName FROM activity WHERE organizationId = ${org} AND detail = ${detail}`
@@ -671,8 +679,8 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
 
       // A row created later under the same key is not part of the earlier removal.
       yield* sql`INSERT INTO importDraft
-        (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
-        VALUES (${org}, ${id}, ${dana}, 'Dana at removal', 'replacement.csv', '', 0, 'Open', ${at})`
+        (organizationId, id, actorId, actorName, fileName, headJson, rowCount, createdAt)
+        VALUES (${org}, ${id}, ${dana}, 'Dana at removal', 'replacement.csv', '', 0, ${at})`
       yield* sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson) VALUES (${org}, ${id}, 0, '[]')`
       yield* d1.write([remove])
       const drafts = yield* sql`SELECT id FROM importDraft WHERE organizationId = ${org} AND id = ${id}`
@@ -744,6 +752,9 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       ])
     })
   )
+})
+
+layer(beforeTheDrop, { timeout: "60 seconds" })("the migrations that read the old import tables", (it) => {
   it.effect(
     "the migration closes a draft closed before the model kept its standing, and leaves one the model has closed or moved",
     Effect.fnUntraced(function* (): Effect.fn.Return<

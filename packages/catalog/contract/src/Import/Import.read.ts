@@ -83,7 +83,7 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
       S.Struct({
         id: RowId.annotateKey({ description: "The requested item of the file" }),
         reasons: S.Array(RowReason).annotateKey({ description: "Why this row has its standing, in review order" }),
-        proposals: S.Array(Proposal).annotateKey({ description: "Changes offered on this row at this revision" })
+        proposals: S.Array(Proposal).annotateKey({ description: "Changes offered on this row at this change" })
       })
     )
       .annotateKey({ description: "Requested rows present in the review, once each in file order" })
@@ -92,11 +92,6 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
       description:
         "The import's last change this view was read at: goes up with everything done to the import, a decision, a confirm and a take-back included. Of two views the one with the later change is the newer",
       examples: [12]
-    }),
-    revision: S.Int.annotateKey({
-      description:
-        "Stays as it is whatever is done to the import. `change` says whether something was done since a view was read",
-      examples: [3]
     }),
     progress: S.Struct({
       needsAtStart: S.Natural.annotateKey({ description: "Rows that needed the person when the file was staged" }),
@@ -171,7 +166,6 @@ export declare namespace ImportView {
       readonly proposals: ReadonlyArray<Proposal.Encoded>
     }>
     readonly change: number
-    readonly revision: number
     readonly progress: {
       readonly needsAtStart: number
       readonly needs: number

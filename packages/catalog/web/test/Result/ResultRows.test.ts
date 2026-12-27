@@ -45,7 +45,7 @@ describe("the Result step's rows", () => {
       ]
       // What the tab holds of the import: the server answers the very same until something changes.
       const held = viewAt({
-        revision: 4,
+        change: 4,
         status: "Imported",
         result: O.some(
           ImportResult.make({
@@ -128,9 +128,9 @@ describe("the Result step's rows", () => {
         fixed: { rows: 0, cells: 0 },
         rows: [takenBack, notImported]
       })
-      const withdrawn = viewAt({ revision: 4, status: "TakenBack", result: O.some(result) })
+      const withdrawn = viewAt({ change: 4, status: "TakenBack", result: O.some(result) })
       const clean = viewAt({
-        revision: 5,
+        change: 5,
         status: "Imported",
         result: O.some(
           ImportResult.make({

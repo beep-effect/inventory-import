@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eacb71897ba4098daf21c81e53c7b4e4498d14d4ad4c0c4be0226539387c71af",
+  "review_key": "similar-code:review:v1:5e804fa1cffb7975b28ef2584a05fdf73be78539c1b3c4b77a2fbe7c01d2f82b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readsOf builds the queries the import store's parts share: one draft, the open ones, decisions, rows and items. listsOf is given two of them, findOpen and countOpen, and builds the members that list open and past imports, with the filters of the past list and the standing each past import shows. One uses the other."
+}

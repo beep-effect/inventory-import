@@ -194,7 +194,6 @@ export const memoryUploads = ({
             actorName: staged.actorName,
             createdAt: at,
             confirmed: O.none(),
-            revision: 0,
             needsAtStart,
             modelStaged: true,
             choicesJson: "[]",

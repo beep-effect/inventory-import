@@ -6,7 +6,7 @@
  * Every read of the import then says it is imported and has no result yet, the list of imports to review leaves it out,
  * and pressing Import again is refused and starts no second confirm. A read that cannot ask the model whether the press
  * stands fails, to be tried again, and never opens the review. Once the counts are written the result adds up to the
- * file's rows, Activity says the import once, and the import's old tables hold nothing of it.
+ * file's rows, and Activity says the import once.
  *
  * On the real handlers, the catalog's model and SQL, a fresh D1, with the draft's row and the model's record of the confirm held back.
  *
@@ -81,15 +81,14 @@ const UnreadStates = Models.pipe(
   Layer.provide(held.models)
 )
 
-/** The rows the tables only the old write filled hold. */
-const oldRows = Effect.fn("test.confirmStillWriting.oldRows")(function* (): Effect.fn.Return<
+/** A read of the database, which lets the model's deliveries run between two steps. */
+const databaseRead = Effect.fn("test.confirmStillWriting.databaseRead")(function* (): Effect.fn.Return<
   ReadonlyArray<unknown>,
   SqlError.SqlError,
   SqlClient.SqlClient
 > {
   const sql = yield* SqlClient.SqlClient
-  return yield* sql`SELECT 'item' AS held FROM item UNION ALL SELECT 'batch' FROM importBatch
-    UNION ALL SELECT 'outcome' FROM importOutcome`
+  return yield* sql`SELECT id FROM importBatchRow`
 })
 
 /**
@@ -107,7 +106,7 @@ const step = Effect.suspend(() => {
 
 // The clock moved on while `effect` runs and steps are left, then only the reads go on, so the model's deliveries land.
 const whileDelivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.raceFirst(effect, step.pipe(Effect.andThen(oldRows()), Effect.orDie, Effect.forever))
+  Effect.raceFirst(effect, step.pipe(Effect.andThen(databaseRead()), Effect.orDie, Effect.forever))
 
 interface OnePage {
   readonly client: Pick<TestClient, "imports">
@@ -198,8 +197,6 @@ layer(testAppWithOn({ ai: noAi, around: O.none(), models: UnreadStates }), { tim
         })
         const said = A.filter(trail, (line) => line.action === "ImportedItems" || line.action === "ImportFailed")
         expect(A.map(said, (line) => [line.action, line.actorName])).toEqual([["ImportedItems", "Marcus Oyelaran"]])
-        const old = yield* oldRows()
-        expect(old).toEqual([])
       })
     )
   }

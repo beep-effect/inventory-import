@@ -140,7 +140,7 @@ const upload = Effect.fnUntraced(function* (
       imports: {
         beginUpload: () => step({ stage: "Begin", answer: { id: importId } }),
         putChunk: () => step({ stage: "Chunk", answer: { seq: 0, rows: 1 } }),
-        finishUpload: () => step({ stage: "Finish", answer: viewAt({ revision: 1, rowCount: 1 }) }),
+        finishUpload: () => step({ stage: "Finish", answer: viewAt({ change: 1, rowCount: 1 }) }),
         discardUpload: ({ params }) =>
           Effect.sync(() => {
             discards.push(params.id)

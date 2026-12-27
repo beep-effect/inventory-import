@@ -283,7 +283,7 @@ export type StoredChange = {
   readonly from: string
   readonly to: string
   readonly source: ChangeSource
-  readonly how: ChangeHow | ChangeHowWords
+  readonly how: ChangeHow
   readonly basis: O.Option<string | ProposalEvidence>
   readonly confidence: O.Option<Confidence>
 }
@@ -298,22 +298,15 @@ export type StoredChange = {
  */
 const unrecordedBasis = ""
 
-const oldAction = {
-  "typed or chose a value": "Typed",
-  "applied by a rule": "AppliedByRule",
-  "accepted a proposal": "AcceptedProposal"
-} as const satisfies Record<ChangeHowWords, ChangeHow>
-
 /**
- * The old action is an English label and its basis is always literal, even when it looks like JSON.
+ * The change its flat fields record. A basis stored as text is an older build's wording and stays that text, even when
+ * it looks like JSON.
  *
  * @category converting
  */
 export const changeFromStored = (stored: StoredChange): Change => {
   const core = { field: stored.field, from: stored.from, to: stored.to }
-  const { how: action } = stored
-  const legacy = ChangeHowWords.is(action)
-  const how = legacy ? oldAction[action] : action
+  const { how } = stored
   if (how === "Typed") return TypedValue.make(core)
   const basis = O.match(stored.basis, {
     onNone: () => ProposalEvidence.cases.Legacy.make({ text: unrecordedBasis }),

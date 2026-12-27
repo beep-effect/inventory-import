@@ -134,7 +134,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           "organization.id": "org_prairie",
           "actor.id": "mem_marcus",
           "import.id": staged.id,
-          "import.revision": staged.revision,
+          "import.change": staged.change,
           "app.outcome": "Ok"
         })
         expect(count(confirm["import.rows"])).toBe(200)

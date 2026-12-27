@@ -209,7 +209,7 @@ layer(overlap.app, { timeout: "60 seconds" })("two reopens while DraftRows is be
       const during = yield* client.imports
         .get({ params, query: { row: [] } })
         .pipe(acting, Effect.ensuring(overlap.release))
-      expect(during.revision).toBe(closed.revision)
+      expect(during.change).toBe(closed.change)
       expect(during.status).toBe("Imported")
       expect(pressOf(during.press).seen).toBe(pressOf(closed.press).seen)
       // The first press waits for projection on the real clock. Keep the retry's deadline frozen until then.

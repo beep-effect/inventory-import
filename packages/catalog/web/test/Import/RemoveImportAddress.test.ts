@@ -54,8 +54,8 @@ const here = () => `${browser.at.pathname}${browser.at.search}`
 
 /** Two open imports, on `time`: the test's clock, so nothing here waits for real. */
 const worldOn = (time: Layer.Layer<never>) => {
-  const first = viewAt({ id: importNo(31), revision: 1, fileName: "a.csv" })
-  const second = viewAt({ id: importNo(32), revision: 1, fileName: "b.csv" })
+  const first = viewAt({ id: importNo(31), change: 1, fileName: "a.csv" })
+  const second = viewAt({ id: importNo(32), change: 1, fileName: "b.csv" })
   return registryOnTime({
     ...registryStart,
     time,

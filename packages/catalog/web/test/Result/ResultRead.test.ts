@@ -84,7 +84,7 @@ const resultPage = (input: { readonly model: ResultModel; readonly result: O.Opt
     ...registryStart,
     model: O.some(input.model.client),
     endpoints: {
-      imports: { get: () => Effect.succeed(viewAt({ revision: 4, status: "Imported", result: input.result })) }
+      imports: { get: () => Effect.succeed(viewAt({ change: 4, status: "Imported", result: input.result })) }
     }
   })
 
@@ -135,9 +135,9 @@ const tookBackEvent = ImportEvent.cases.TakenBack.make({
 })
 
 /** An import's view, confirmed `confirms` times, naming `removable` items that a take-back would remove. */
-const viewNaming = (of: { readonly revision: number; readonly removable: number; readonly confirms: number }) =>
+const viewNaming = (of: { readonly change: number; readonly removable: number; readonly confirms: number }) =>
   viewAt({
-    revision: of.revision,
+    change: of.change,
     status: "Imported",
     history: A.replicate(confirmEvent, of.confirms),
     result: O.some(stored),
@@ -312,7 +312,7 @@ describe("the Result step's read", () => {
         model: O.some(model.client),
         endpoints: {
           imports: {
-            get: () => Effect.sync(() => viewAt({ revision: 4, status: "Imported", result: MutableRef.get(result) }))
+            get: () => Effect.sync(() => viewAt({ change: 4, status: "Imported", result: MutableRef.get(result) }))
           }
         }
       })
@@ -388,12 +388,12 @@ describe("the Result step's read", () => {
       yield* settle
       expect(MutableRef.getAndSet(seen, [])).toEqual([1])
       // Reopened: the page is on Review, and the Result step is no longer drawn.
-      registry.set(importViewOf(importId), viewAt({ revision: 5, status: "Open" }))
+      registry.set(importViewOf(importId), viewAt({ change: 5, status: "Open" }))
       leave()
       yield* settle
       // The second confirm, learned of from the import's view while the page was on Review.
       MutableRef.set(confirm, { rows: [bolt, nut], fixedRows: 1 })
-      registry.set(importViewOf(importId), viewAt({ revision: 6, status: "Imported" }))
+      registry.set(importViewOf(importId), viewAt({ change: 6, status: "Imported" }))
       openResult()
       yield* settle
       expect(MutableRef.get(seen)).toEqual([2])
@@ -416,11 +416,10 @@ describe("the Result step's read", () => {
       registry.mount(resultAnswerOf(importId))
       yield* settle
       const before = MutableRef.get(asked)
-      registry.set(importViewOf(importId), viewAt({ revision: 5, status: "TakenBack" }))
+      registry.set(importViewOf(importId), viewAt({ change: 5, status: "TakenBack" }))
       yield* settle
       expect(MutableRef.get(asked)).toBe(before + 1)
-      // Moved on by its change alone, the revision as it was.
-      registry.set(importViewOf(importId), viewAt({ change: 1, revision: 5, status: "TakenBack" }))
+      registry.set(importViewOf(importId), viewAt({ change: 6, status: "TakenBack" }))
       yield* settle
       expect(MutableRef.get(asked)).toBe(before + 2)
     })
@@ -458,8 +457,8 @@ describe("the Result step's read", () => {
       const model = yield* resultModelWith({ counts: Effect.sync(() => MutableRef.get(counts)), pages: [[bolt, nut]] })
       const { reads, registry } = yield* countedPage({
         model,
-        first: viewNaming({ revision: 4, removable: 0, confirms: 1 }),
-        later: [viewNaming({ revision: 4, removable: 2, confirms: 1 })]
+        first: viewNaming({ change: 4, removable: 0, confirms: 1 }),
+        later: [viewNaming({ change: 4, removable: 2, confirms: 1 })]
       })
       expect([removableOn(registry), MutableRef.get(reads)]).toEqual([O.some(0), 1])
       // The items are written: the model says so when the step next asks it.
@@ -479,7 +478,7 @@ describe("the Result step's read", () => {
       })
       const { reads } = yield* countedPage({
         model,
-        first: viewNaming({ revision: 4, removable: 1, confirms: 1 }),
+        first: viewNaming({ change: 4, removable: 1, confirms: 1 }),
         later: []
       })
       yield* TestClock.adjust("1 minute")
@@ -525,16 +524,16 @@ describe("the Result step's read", () => {
       })
       const { leave, reads, registry } = yield* countedPage({
         model,
-        first: viewNaming({ revision: 4, removable: first.length, confirms: 1 }),
+        first: viewNaming({ change: 4, removable: first.length, confirms: 1 }),
         later: [
-          viewNaming({ revision: 6, removable: between, confirms: 2 }),
-          viewNaming({ revision: 6, removable: after, confirms: 2 })
+          viewNaming({ change: 6, removable: between, confirms: 2 }),
+          viewNaming({ change: 6, removable: after, confirms: 2 })
         ]
       })
       // The first confirm's items are all named: nothing to read again.
       expect(MutableRef.get(reads)).toBe(1)
       // Opened again: the page is on Review, and the Result step is no longer drawn.
-      registry.set(importViewOf(importId), viewAt({ revision: 5, status: "Open" }))
+      registry.set(importViewOf(importId), viewAt({ change: 5, status: "Open" }))
       leave()
       yield* settle
       MutableRef.set(rows, second)
@@ -568,8 +567,8 @@ describe("the Result step's read", () => {
           return [MutableRef.get(rows)]
         }
       })
-      // The take-back's end moves neither the import's change nor its revision.
-      const viewWith = (history: ReadonlyArray<ImportEvent>) => viewAt({ revision: 4, status: "TakenBack", history })
+      // The take-back's end does not move the import's change.
+      const viewWith = (history: ReadonlyArray<ImportEvent>) => viewAt({ change: 4, status: "TakenBack", history })
       const running = viewWith([confirmEvent, tookBackEvent, confirmEvent])
       const { reads, registry } = yield* countedPage({
         model,
@@ -596,7 +595,7 @@ describe("the Result step's read", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const { reads } = yield* countedPage({
         model: yield* noModelRecord,
-        first: viewNaming({ revision: 4, removable: 0, confirms: 1 }),
+        first: viewNaming({ change: 4, removable: 0, confirms: 1 }),
         later: []
       })
       yield* TestClock.adjust("1 minute")

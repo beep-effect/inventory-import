@@ -7,8 +7,11 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
 import { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportListQuery.value"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { ImportListStoreD1 } from "@inventory/catalog-host/ImportListStoreD1"
+import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -16,44 +19,14 @@ import { TestDatabase } from "./support/app.ts"
 import { planOf, plansOf } from "./support/plan.ts"
 
 // The statements whose speed depends on an index, asked of SQLite's own planner on the real migrations, in D1 itself.
-// A page of items in its default order is read off `item_org_sku` in both directions, with no sort; removing an
-// import finds its changes by `importChange_import`; and the item index changes no other plan, since without
-// statistics SQLite may pick any index that starts with organizationId for a scan it does not suit. The two lists of
-// confirmed imports are asked about as the app sends them: the changed values are found by the import, and the past
-// list reads the organization's confirms, one row each, and finds everything else by the import.
+// A page of items in its default order is read off `itemRow_org_sku` in both directions, with no sort. The lists of
+// imports are asked about as the app sends them: the open imports are found by their standing, the changed values by
+// the import, and the past list reads the organization's confirms, one row each, and finds everything else by the
+// import.
 
-const columns = "id, sku, name, category, uom, unitCost, quantityOnHand, createdAt, createdBy, revision"
-
-const listed = ImportListStoreD1.pipe(Layer.provideMerge(TestDatabase))
+const listed = Layer.merge(ImportListStoreD1, ImportStoreD1).pipe(Layer.provideMerge(TestDatabase))
 
 layer(listed, { timeout: "60 seconds" })("the planner on the migrations", (it) => {
-  it.effect(
-    "a page by SKU, either way, and an import's changes are read off an index",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SqlError.SqlError, SqlClient.SqlClient> {
-      for (const direction of ["ASC", "DESC"]) {
-        const page = yield* planOf(
-          `SELECT ${columns} FROM item WHERE organizationId = 'org' ORDER BY sku COLLATE NOCASE ${direction}, id ${direction} LIMIT 10 OFFSET 20`,
-          []
-        )
-        expect(page, direction).toContain("USING INDEX item_org_sku")
-        expect(page, direction).not.toContain("TEMP B-TREE")
-      }
-      const changes = yield* planOf("DELETE FROM importChange WHERE organizationId = 'org' AND importId = 'imp'", [])
-      expect(changes).toContain("importChange_import (organizationId=? AND importId=?)")
-
-      // The scans that read every item of the organization keep the index they had.
-      for (const scan of [
-        "SELECT COUNT(*) AS n FROM item WHERE organizationId = 'org'",
-        "SELECT uom AS value, COUNT(*) AS n FROM item WHERE organizationId = 'org' GROUP BY uom ORDER BY uom",
-        "SELECT COUNT(*), MIN(quantityOnHand), MAX(quantityOnHand), MIN(CAST(unitCost AS REAL)), MAX(CAST(unitCost AS REAL)) FROM item WHERE organizationId = 'org'",
-        `SELECT ${columns} FROM item WHERE organizationId = 'org' ORDER BY name COLLATE NOCASE ASC, id ASC LIMIT 10`
-      ]) {
-        const plan = yield* planOf(scan, [])
-        expect(plan, scan).not.toContain("item_org_sku")
-      }
-    })
-  )
-
   it.effect(
     "the model's item rows are read by SKU off itemRow_org_sku, either way, with no sort",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SqlError.SqlError, SqlClient.SqlClient> {
@@ -99,6 +72,24 @@ layer(listed, { timeout: "60 seconds" })("the planner on the migrations", (it) =
         "itemRowCopy USING INDEX itemRowCopy_import (organizationId=? AND importId=? AND restored=?)"
       )
       expect(replaced).not.toContain("SCAN")
+    })
+  )
+
+  it.effect(
+    "the open imports are found by their standing, in the organization that asks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable,
+      ImportStore | SqlClient.SqlClient
+    > {
+      const store = yield* ImportStore
+      const organizationId = OrganizationId.make("org")
+      const open = yield* plansOf(store.listOpen(ImportListQuery.make({ organizationId, limit: 5 })))
+      expect(open.length).toBeGreaterThan(0)
+      for (const plan of open) {
+        expect(plan).toContain("importDraft USING INDEX importDraft_standing (organizationId=? AND draftStanding=?)")
+        expect(plan).not.toContain("SCAN")
+      }
     })
   )
 

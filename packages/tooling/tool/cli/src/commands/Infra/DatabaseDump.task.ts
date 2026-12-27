@@ -246,7 +246,7 @@ const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.sta
 
 /**
  * The tables a dump names: every table that holds the app's rows. Left out are a full-text index and the tables
- * SQLite keeps for it (`itemSearch`, `itemSearch_data`, …), which D1 refuses to export and the item table's
+ * SQLite keeps for it (`itemRowSearch`, `itemRowSearch_data`, …), which D1 refuses to export and `itemRow`'s
  * triggers rebuild; SQLite's and Cloudflare's own (`sqlite_…`, `_cf_…`); and the migrations' ledger (wrangler's
  * `d1_migrations` or Alchemy's `__alchemy_migrations`), which a new database already has.
  *
@@ -257,13 +257,13 @@ const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.sta
  * import { ListedTable, dumpTables } from "./DatabaseDump.task.ts"
  *
  * dumpTables([
- *   ListedTable.make({ name: "item", sql: O.some("CREATE TABLE item (id TEXT)") }),
- *   ListedTable.make({ name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(title)") }),
- *   ListedTable.make({ name: "itemSearch_data", sql: O.some("CREATE TABLE itemSearch_data (id INTEGER)") }),
+ *   ListedTable.make({ name: "itemRow", sql: O.some("CREATE TABLE itemRow (item TEXT)") }),
+ *   ListedTable.make({ name: "itemRowSearch", sql: O.some("CREATE VIRTUAL TABLE itemRowSearch USING fts5(title)") }),
+ *   ListedTable.make({ name: "itemRowSearch_data", sql: O.some("CREATE TABLE itemRowSearch_data (id INTEGER)") }),
  *   ListedTable.make({ name: "d1_migrations", sql: O.none() }),
  *   ListedTable.make({ name: "__alchemy_migrations", sql: O.none() })
  * ])
- * // => ["item"]
+ * // => ["itemRow"]
  * ```
  *
  * @category getters

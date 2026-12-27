@@ -606,7 +606,6 @@ export const importsEndpoints = Effect.gen(function* () {
       decisions,
       suggestions,
       change: draft.change,
-      revision: draft.revision,
       progress: {
         needsAtStart: draft.needsAtStart,
         needs: current.counts.needs,
@@ -722,12 +721,11 @@ export const importsEndpoints = Effect.gen(function* () {
             itemsChanged.pipe(
               O.match({
                 onNone: () => moved(draft),
-                onSome: (detail) => DraftMoved.make({ detail, change: draft.change, revision: draft.revision })
+                onSome: (detail) => DraftMoved.make({ detail, change: draft.change })
               }),
               Effect.fail
             ),
-          PlanBehind: ({ last }) =>
-            Effect.fail(moved({ change: Math.max(last, draft.change), revision: draft.revision })),
+          PlanBehind: ({ last }) => Effect.fail(moved({ change: Math.max(last, draft.change) })),
           ReviewMovedOn: ({ last }) => Effect.fail(moved(placeMovedOn({ draft, seen: payload.seen, last })))
         })
       )
@@ -750,7 +748,7 @@ export const importsEndpoints = Effect.gen(function* () {
     }): Effect.fn.Return<void, ConfirmSendRefused> {
       const found = yield* find(actor, id)
       const draft = yield* asItStands(actor, found)
-      yield* Span.note({ "import.revision": draft.revision })
+      yield* Span.note({ "import.change": draft.change })
       if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
       const table = yield* imports.table(draft, actor.organizationId)
       const created = yield* createdStill({ actor, draft })
@@ -791,8 +789,7 @@ export const importsEndpoints = Effect.gen(function* () {
   const moved = (place: ImportPlace.Encoded) =>
     DraftMoved.make({
       detail: failure.MovedConfirm.make({}),
-      change: place.change,
-      revision: place.revision
+      change: place.change
     })
 
   // Where an import is once the model refused a press as behind it (`ReviewMovedOn`): the change the model names. It is
@@ -803,8 +800,7 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly seen: number
     readonly last: number
   }): ImportPlace.Encoded => ({
-    change: Math.max(input.last, input.draft.change, input.seen + 1),
-    revision: input.draft.revision
+    change: Math.max(input.last, input.draft.change, input.seen + 1)
   })
 
   // The model answers that it has no import of that id: it was removed since it was read, or the model no longer counts
@@ -1079,9 +1075,8 @@ export const importsEndpoints = Effect.gen(function* () {
     ImportNotFound | DraftMoved | DraftBusy | StorageUnavailable,
     CurrentActor | ReaderLocale
   > {
-    yield* Span.note({ "import.id": params.id, "import.revision": payload.revision })
-    const changed = ({ change, revision }: Draft) =>
-      DraftMoved.make({ detail: failure.MovedDownload.make({}), change, revision })
+    yield* Span.note({ "import.id": params.id, "import.change": payload.change })
+    const changed = ({ change }: Draft) => DraftMoved.make({ detail: failure.MovedDownload.make({}), change })
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
     if (!ImportPlace.same(draft, payload) || DraftStatus.is.Open(draft.status)) return yield* changed(draft)
@@ -1102,7 +1097,7 @@ export const importsEndpoints = Effect.gen(function* () {
       Struct.assign(stampFor(reader.reader.tag), {
         importId: draft.id,
         change: O.some(draft.change),
-        revision: O.some(draft.revision),
+        revision: O.none(),
         fileName: draft.fileName,
         rows: rows.length,
         csvHash: SourceHash.make(hex)
@@ -1120,16 +1115,15 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly params: { readonly id: ImportId }
     readonly payload: ReviewDownloadRequest
   }): Effect.fn.Return<void, ImportNotFound | DraftMoved | StorageUnavailable, CurrentActor | ReaderLocale> {
-    yield* Span.note({ "import.id": params.id, "import.revision": payload.revision })
-    const changed = ({ change, revision }: Draft) =>
-      DraftMoved.make({ detail: failure.MovedReviewDownload.make({}), change, revision })
+    yield* Span.note({ "import.id": params.id, "import.change": payload.change })
+    const changed = ({ change }: Draft) => DraftMoved.make({ detail: failure.MovedReviewDownload.make({}), change })
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
     if (!ImportPlace.same(draft, payload) || !DraftStatus.is.Open(draft.status)) return yield* changed(draft)
     const fact = ActivityFact.cases.ReviewDownload.make({
       importId: draft.id,
       change: O.some(draft.change),
-      revision: O.some(draft.revision),
+      revision: O.none(),
       fileName: draft.fileName,
       locale: payload.locale,
       catalogHash: payload.catalogHash,
@@ -1427,9 +1421,9 @@ export const importsEndpoints = Effect.gen(function* () {
           ItemsStillBeingWritten: () =>
             Effect.fail(DraftBusy.make({ detail: failure.StillWriting.make({ fileName: draft.fileName }) })),
           ReviewMovedOn: ({ last }) => {
-            const { change, revision } = placeMovedOn({ draft, seen, last })
+            const { change } = placeMovedOn({ draft, seen, last })
             const detail = failure.MovedTakeBack.make({ fileName: draft.fileName })
-            return Effect.fail(DraftMoved.make({ detail, change, revision }))
+            return Effect.fail(DraftMoved.make({ detail, change }))
           }
         })
       )
@@ -1502,9 +1496,9 @@ export const importsEndpoints = Effect.gen(function* () {
         NotOpen: () => Effect.fail(kept(Struct.assign(draft, { status: DraftStatus.Enum.Imported }))),
         HasItemsInForce: () => Effect.fail(kept(draft)),
         ReviewMovedOn: ({ last }) => {
-          const { change, revision } = placeMovedOn({ draft, seen: payload.seen, last })
+          const { change } = placeMovedOn({ draft, seen: payload.seen, last })
           const detail = failure.MovedRemove.make({ fileName: draft.fileName })
-          return Effect.fail(DraftMoved.make({ detail, change, revision }))
+          return Effect.fail(DraftMoved.make({ detail, change }))
         }
       })
     )

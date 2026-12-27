@@ -1,12 +1,9 @@
 /**
- * The property twins of catalog's hand-written checks across columns: on `importBatch`, a take-back's id and its time
- * together; on `importBatchRow`, the confirm's four counts together, the take-back's id, time and change together,
- * and its three counts together and only after a take-back; on `item`, a discontinued item never active. Each property
- * writes a row on a fresh D1 with the migrations applied, every value valid on its own and only which ones are NULL
- * drawn, and says the table takes it exactly when the rule says so, and otherwise dies as `D1CheckRefused` by the
- * rule's own name. `importBatchRow`'s rule is its row schema's; the other two are written here in TypeScript. An item's
- * aisle label is held exactly when its schema takes it, white space at either end refused by its trimmed check. Last,
- * `importWriteList` holds each list an import's writes stage and refuses `Sets` and `Clears`, which nothing stages.
+ * The property twin of catalog's hand-written checks across columns: on `importBatchRow`, the confirm's four counts
+ * together, the take-back's id, time and change together, and its three counts together and only after a take-back.
+ * The property writes a row on a fresh D1 with the migrations applied, every value valid on its own and only which
+ * ones are NULL drawn, and says the table takes it exactly when its row schema does, and otherwise dies as
+ * `D1CheckRefused` by the rule's own name.
  *
  * @packageDocumentation
  */
@@ -27,9 +24,6 @@ import type { D1Error } from "@beep/d1/D1Error"
 import { D1CheckRefused } from "@beep/d1/D1Error"
 import { Drizzle } from "@beep/d1/Drizzle"
 
-import { AisleLabel } from "@inventory/catalog-contract/Item/values/AisleLabel.value"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-
 import { catalogRows } from "../src/internal/catalogRows.ts"
 import { catalogFixtures as rows, catalogTables as tables } from "./support/catalogTables.ts"
 import { databaseServices } from "./support/database.ts"
@@ -45,7 +39,6 @@ type StoredRow = typeof StoredRow.Type
  * one flag a column.
  */
 const group = <Each extends S.Top>(each: Each) => S.Struct({ together: S.Boolean, all: S.Boolean, each })
-const Two = group(S.Tuple([S.Boolean, S.Boolean]))
 const Three = group(S.Tuple([S.Boolean, S.Boolean, S.Boolean]))
 const Four = group(S.Tuple([S.Boolean, S.Boolean, S.Boolean, S.Boolean]))
 /** The value a column holds when it holds one, else NULL. */
@@ -98,58 +91,7 @@ const written = Effect.fnUntraced(function* (write: {
   )
 })
 
-/** Writes a row the rows under test point at, unless it is there already. */
-const kept = Effect.fnUntraced(function* (parent: {
-  readonly table: SQLiteTable
-  readonly row: StoredRow
-}): Effect.fn.Return<void, D1Error | S.SchemaError, D1 | Drizzle> {
-  const d1 = yield* D1
-  const insert = yield* Drizzle.statement({
-    Request: StoredRow,
-    Result: NoRows,
-    build: ({ db, request }) => db.insert(parent.table).values(request).onConflictDoNothing()
-  })
-  yield* d1.run(insert(parent.row))
-})
-
-/** The import and the batch an item and a batch under test point at. */
-const parents = Effect.all(
-  [
-    kept({ table: tables.importDraft, row: rows.importDraft }),
-    kept({ table: tables.importBatch, row: rows.importBatch })
-  ],
-  { concurrency: 1 }
-)
-
-/** What may stand at either end of an aisle label: nothing, or a character JavaScript's `trim` removes. */
-const labelEnds = ["", " ", "\t", "\n", "\r", "\u00a0", "\u2028", "\u3000", "\ufeff"]
-
-/** The name of the check that refused a row, as `<table>_<column>_<rule>`. */
-const refusedName = (outcome: O.Option<D1CheckRefused>) =>
-  O.map(outcome, (refused) => `${refused.check.table}_${refused.check.column}_${refused.check.rule}`)
-
 layer(databaseServices, { timeout: "120 seconds" })("catalog's hand-written checks across columns", (it) => {
-  it.effect.prop(
-    "importBatch holds a take-back's id exactly when it holds its time",
-    [Arbitrary.schema(Two)],
-    Effect.fnUntraced(function* ([drawn]): Effect.fn.Return<void, D1Error | S.SchemaError, D1 | Drizzle> {
-      yield* parents
-      const [hasId, hasAt] = drawn.together ? ([drawn.all, drawn.all] as const) : drawn.each
-      const outcome = yield* written({
-        table: tables.importBatch,
-        key: tables.importBatch.id,
-        row: {
-          ...rows.importBatch,
-          id,
-          takeBackId: orNull({ present: hasId, value: takeBack }),
-          takenBackAt: orNull({ present: hasAt, value: at })
-        }
-      })
-      expect(refusedName(outcome)).toEqual(hasId === hasAt ? O.none() : O.some("importBatch_takeBackId_together"))
-    }),
-    runs
-  )
-
   it.effect.prop(
     "importBatchRow holds its counts and its take-back exactly when its row schema decodes the row",
     [Arbitrary.schema(Four), Arbitrary.schema(Three), Arbitrary.schema(Three)],
@@ -189,85 +131,5 @@ layer(databaseServices, { timeout: "120 seconds" })("catalog's hand-written chec
       )
     }),
     runs
-  )
-
-  it.effect.prop(
-    "item holds a discontinued date only on an inactive item",
-    [Arbitrary.schema(S.Boolean), Arbitrary.schema(S.Boolean)],
-    Effect.fnUntraced(function* ([discontinued, active]): Effect.fn.Return<
-      void,
-      D1Error | S.SchemaError,
-      D1 | Drizzle
-    > {
-      yield* parents
-      const outcome = yield* written({
-        table: tables.item,
-        key: tables.item.id,
-        row: {
-          ...rows.item,
-          id,
-          discontinuedOn: orNull({ present: discontinued, value: "2026-02-01" }),
-          isActive: active ? 1 : 0
-        }
-      })
-      expect(refusedName(outcome)).toEqual(!discontinued || !active ? O.none() : O.some("item_discontinuedOn_inactive"))
-    }),
-    runs
-  )
-
-  it.effect.prop(
-    "item holds a revision exactly when the stored item's schema takes it",
-    [Arbitrary.schema(S.Union([S.Int.check(S.isBetween({ minimum: -2, maximum: 3 })), S.Int]))],
-    Effect.fnUntraced(function* ([revision]): Effect.fn.Return<void, D1Error | S.SchemaError, D1 | Drizzle> {
-      yield* parents
-      const outcome = yield* written({ table: tables.item, key: tables.item.id, row: { ...rows.item, id, revision } })
-      expect(refusedName(outcome)).toEqual(
-        S.is(StoredItem.fields.revision)(revision) ? O.none() : O.some("item_revision_encoded")
-      )
-    }),
-    runs
-  )
-
-  it.effect.prop(
-    "item holds an aisle label exactly when the label's schema takes it",
-    [
-      Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum: A.length(labelEnds) - 1 }))),
-      Arbitrary.schema(S.Boolean),
-      Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum: A.length(labelEnds) - 1 })))
-    ],
-    Effect.fnUntraced(function* ([before, spaced, after]): Effect.fn.Return<
-      void,
-      D1Error | S.SchemaError,
-      D1 | Drizzle
-    > {
-      yield* parents
-      const aisleLabel = `${A.getUnsafe(labelEnds, before)}${spaced ? "Aisle 12, bay 4" : "A3"}${A.getUnsafe(labelEnds, after)}`
-      const outcome = yield* written({ table: tables.item, key: tables.item.id, row: { ...rows.item, id, aisleLabel } })
-      expect(refusedName(outcome)).toEqual(S.is(AisleLabel)(aisleLabel) ? O.none() : O.some("item_aisleLabel_trimmed"))
-    }),
-    runs
-  )
-
-  it.effect.each([
-    { list: "Keys", refused: false },
-    { list: "Items", refused: false },
-    { list: "Created", refused: false },
-    { list: "Suggestions", refused: false },
-    { list: "Sets", refused: true },
-    { list: "Clears", refused: true }
-  ])(
-    "importWriteList stages the list $list: refused is $refused",
-    Effect.fnUntraced(function* ({ list, refused }): Effect.fn.Return<void, D1Error | S.SchemaError, D1 | Drizzle> {
-      yield* parents
-      const outcome = yield* written({
-        table: tables.importWriteList,
-        key: tables.importWriteList.writeId,
-        row: { ...rows.importWriteList, writeId: id, list }
-      })
-      // Two checks name the lists, the column's encoded one and the hand-written one: either may be the one D1 names.
-      expect(O.map(outcome, ({ check }) => [check.table, check.column])).toEqual(
-        refused ? O.some(["importWriteList", "list"]) : O.none()
-      )
-    })
   )
 })

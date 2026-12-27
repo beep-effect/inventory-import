@@ -62,21 +62,16 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { importBatch } from "./ImportBatch.table.ts"
-import { importChange } from "./ImportChange.table.ts"
 import { importChunk } from "./ImportChunk.table.ts"
 import { importDecision } from "./ImportDecision.table.ts"
 import { importDecisionHistory } from "./ImportDecisionHistory.table.ts"
 import { importDraft } from "./ImportDraft.table.ts"
 import { importDraftFact } from "./ImportDraftFact.table.ts"
 import { importDraftTakenBack } from "./ImportDraftTakenBack.table.ts"
-import { importOutcome } from "./ImportOutcome.table.ts"
-import { importReplaced } from "./ImportReplaced.table.ts"
 import { ImportStoreD1 } from "./ImportStore.adapter.ts"
 import { importSuggestion } from "./ImportSuggestion.table.ts"
 import { importUpload } from "./ImportUpload.table.ts"
 import { importUploadChunk } from "./ImportUploadChunk.table.ts"
-import { item } from "./Item.table.ts"
 import { projectionMarker } from "./ProjectionMarker.table.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 import { actingOperatorName, auditColumns } from "./internal/auditLine.ts"
@@ -238,19 +233,11 @@ const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row
 const projection = "DraftRows"
 /** The projection whose marker guards the delete of an expired upload's rows. */
 const expiry = "UploadPieces"
-/**
- * The tables a removal clears of the import's rows, each keyed by its organization and import. `item` holds rows only of
- * a confirm from before the model's own tables: its key to the import would refuse the removal.
- */
+/** The tables a removal clears of the import's rows, each keyed by its organization and import. */
 const removedChildren = [
-  item,
   importSuggestion,
   importDecision,
   importChunk,
-  importChange,
-  importOutcome,
-  importReplaced,
-  importBatch,
   importDraftFact,
   importDecisionHistory,
   importDraftTakenBack
@@ -698,7 +685,6 @@ export const DraftStoreD1 = Layer.effect(
                   .select({ rowCount: importUpload.rowCount })
                   .from(importUpload)
                   .where(fromUpload)}), 0)`.as("rowCount"),
-                status: sql`'Open'`.as("status"),
                 createdAt: sql`${r.now}`.as("createdAt"),
                 needsAtStart: sql`${r.needsAtStart}`.as("needsAtStart"),
                 draftUploadJson: sql`${r.activity}`.as("draftUploadJson")

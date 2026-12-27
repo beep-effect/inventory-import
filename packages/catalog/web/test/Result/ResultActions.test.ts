@@ -94,14 +94,14 @@ it.effect(
           onTakeBack: constVoid
         })
       })
-    const imported = yield* actions({ view: viewAt({ revision: 1, status: "Imported" }), canImport: true })
-    const takenBack = yield* actions({ view: viewAt({ revision: 1, status: "TakenBack" }), canImport: true })
+    const imported = yield* actions({ view: viewAt({ change: 1, status: "Imported" }), canImport: true })
+    const takenBack = yield* actions({ view: viewAt({ change: 1, status: "TakenBack" }), canImport: true })
     expect(imported).toContain("Fix 1 not imported")
     expect(takenBack).toContain("Review again")
 
     expect(imported).toMatch(/Download .*1.* not imported/)
-    const readOnly = yield* actions({ view: viewAt({ revision: 1, status: "Imported" }), canImport: false })
-    const goneByViewer = yield* actions({ view: viewAt({ revision: 1, status: "TakenBack" }), canImport: false })
+    const readOnly = yield* actions({ view: viewAt({ change: 1, status: "Imported" }), canImport: false })
+    const goneByViewer = yield* actions({ view: viewAt({ change: 1, status: "TakenBack" }), canImport: false })
     expect(readOnly).not.toContain("Fix 1 not imported")
     expect(goneByViewer).not.toContain("Review again")
   })

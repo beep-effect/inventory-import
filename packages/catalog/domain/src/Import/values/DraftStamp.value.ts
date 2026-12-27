@@ -46,8 +46,8 @@ export declare namespace DraftStamp {
  *
  * **Details**
  *
- * The stamp as the host's import row reads it: the `importedBy` and `importedAt` columns selected as one JSON object,
- * or null for an import never confirmed.
+ * The stamp as the host's import row reads it: the name and time of the import's last confirm selected as one JSON
+ * object, or null for an import never confirmed.
  *
  * @see {@link DraftStampJson.Encoded} for the draft stamp json supplied as a string
  * @see {@link DraftStamp} for the fields decoded from the JSON object

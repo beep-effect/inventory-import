@@ -69,17 +69,15 @@ const database = Layer.mergeAll(VersionedItemsD1, ConfirmPlanStoreD1).pipe(Layer
 /** One organization's import, with the member who confirmed it. */
 type Importing = { readonly organizationId: OrganizationId; readonly importId: string; readonly member: string }
 
-/** The import's draft and its confirm, which every stored item names. */
+/** The import's draft, which every stored item names. */
 const imported = Effect.fnUntraced(function* ({
   organizationId,
   importId,
   member
 }: Importing): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
-  yield* sql`INSERT INTO importDraft (id,organizationId,actorId,actorName,fileName,headJson,rowCount,status,createdAt)
+  yield* sql`INSERT INTO importDraft (id,organizationId,actorId,actorName,fileName,headJson,rowCount,draftStanding,createdAt)
   VALUES (${importId},${organizationId},${member},'Member','items.csv','{}',1,'Imported',${at})`
-  yield* sql`INSERT INTO importBatch (id,organizationId,importId,confirmedById,confirmedByName,confirmedAt)
-  VALUES (${`confirm-${importId}`},${organizationId},${importId},${member},'Member',${at})`
 })
 
 /** One stored bolt, as the model's row holds it. */

@@ -34,7 +34,7 @@ it.effect(
       fixed: { rows: 0, cells: 0 },
       rows: []
     })
-    const view = viewAt({ revision: 1, status: "Imported" })
+    const view = viewAt({ change: 1, status: "Imported" })
     const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
     yield* settle
     const drawn = Effect.suspend(() =>

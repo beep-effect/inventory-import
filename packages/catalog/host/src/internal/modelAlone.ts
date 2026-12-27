@@ -42,8 +42,9 @@ export const lastConfirmFirst = (confirms: Confirms): readonly [SQL, SQL] => [
 ]
 
 /**
- * True for the row of `importBatchRow` that is its import's last confirm with its counts written. While a later confirm is still being written the earlier one stays the last, with its own name,
- * moment and counts. Which of two is later is decided by `lastConfirmFirst`.
+ * True for the row of `importBatchRow` that is its import's last confirm with its counts written. While a later
+ * confirm is still being written the earlier one stays the last, with its own name, moment and counts. Which of two is
+ * later is decided by `lastConfirmFirst`.
  *
  * @category predicates
  */

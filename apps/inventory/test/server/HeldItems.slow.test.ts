@@ -1,7 +1,7 @@
 /**
  * `HeldItems` on fresh local D1, held to its memory twin: the same item writes go through `ItemRowStoreD1` and the
  * twin `ItemRows` keeps, and what one import's take-back can still reach is read from each and compared. Read from
- * `itemRow` and `itemRowCopy`, the tables `ItemRows` writes: never the old `item` or `importReplaced`.
+ * `itemRow` and `itemRowCopy`, the tables `ItemRows` writes.
  *
  * @packageDocumentation
  */

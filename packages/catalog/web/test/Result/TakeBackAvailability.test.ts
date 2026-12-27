@@ -45,7 +45,7 @@ const written = ItemsWritten.evolve(writing, ItemsWritten.Event.make({ plan, cre
 const liveSnapshot = (state: ImportState.State | null) => ({ state, cursor: 6, position: null })
 const snapshot = (state: ImportState.State | null) => AsyncResult.success(liveSnapshot(state))
 const view = viewAt({
-  revision: 1,
+  change: 1,
   status: "Imported",
   press: O.some(PressPicture.make({ seen: 4, shown: "same" })),
   takeBack: TakeBackState.make({
@@ -137,8 +137,7 @@ describe("taking back from the Result", () => {
     const stillWriting = DraftBusy.make({ detail: ReviewFailure.cases.StillWriting.make({ fileName: "items.csv" }) })
     const moved = DraftMoved.make({
       detail: ReviewFailure.cases.MovedTakeBack.make({ fileName: "items.csv" }),
-      change: 5,
-      revision: 2
+      change: 5
     })
     const registry = AtomRegistry.make()
     registry.set(readerLanguage, readerTags.english)
