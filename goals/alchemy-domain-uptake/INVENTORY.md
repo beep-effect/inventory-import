@@ -2360,6 +2360,15 @@ organizations. The test on a stage with an earlier confirm remains open.
 
 ### host-16: The migrations for the model's tables: a marker, the plan, the decisions' history, and the columns that go
 
+- **Done**. `importDraft.revision` and its readers left the contract, the host and the browser, and the migration
+  `20261226225348_old_import_tables_gone` drops the column with `status`, `importedBy` and `importedAt`. It also drops
+  the old import tables, `importWriteList` among them
+  ([#2474](https://github.com/beep-effect/inventory-import/pull/2474)).
+  `savedRevision`, `lastSavedById`, `lastSavedRevision`, `saves` and `takenBackFrom` were gone before it, and so were
+  the list names `Sets` and `Clears` ([#2430](https://github.com/beep-effect/inventory-import/pull/2430)).
+  `CatalogTables.slow.test.ts` compares every catalog table with its declaration on a freshly migrated database, then
+  writes and reads one row of each ("writes and reads one complete related row of every table").
+
 - **Block**: Projection
 - **Where**: `apps/inventory/migrations/0001_init.sql:150-169`, `apps/inventory/migrations/0001_init.sql:184-195`, `apps/inventory/migrations/0002_column_moves.sql:5`, `apps/inventory/migrations/0003_match_take_backs.sql:6`, `apps/inventory/migrations/0004_write_lists.sql:7-16`, `apps/inventory/migrations/0005_decision_revision.sql:5`, `apps/inventory/migrations/0006_take_backs_kept_from.sql:6-7`, `apps/inventory/migrations/0007_decision_last_saved.sql:8-14`, `apps/inventory/migrations/0008_item_checks.sql:14-145`
 - **Today**: Eight files: one that makes the database from empty and seven that add the draft's `movesJson`, `takenBackJson`, `takenBackFrom` and `saves`, the decisions' `savedRevision`, `lastSavedById` and `lastSavedRevision`, the write lists (`list IN ('sets','clears','keys','items','created','suggestions')`), and rebuild `item` with its CHECKs. There is no marker table: a write is safe to repeat by each table's own key and the revision it names.

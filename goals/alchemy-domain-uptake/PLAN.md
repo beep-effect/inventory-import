@@ -30,7 +30,9 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 
 At [645104108d](https://github.com/beep-effect/inventory-import/commit/645104108d4df5623f4e53d13022d4aa24ad9785)
 the [inventory](INVENTORY.md) has **221 items**: 181 done, 27 closed and 13 open. tests-15 was finished on December 26
-with [#2472](https://github.com/beep-effect/inventory-import/pull/2472), which makes it **182 done, 27 closed, 12 open**.
+with [#2472](https://github.com/beep-effect/inventory-import/pull/2472), and host-16 with
+[#2474](https://github.com/beep-effect/inventory-import/pull/2474), which makes it
+**183 done, 27 closed, 11 open**.
 The earlier audit of the same day, read at [718aa281cf](https://github.com/beep-effect/inventory-import/commit/718aa281cf39af8340e910634f9940c45ffd683e),
 counted 157 done, 27 closed and 37 open. The pull requests merged since finished 24 of those 37, and none of the 157
 was reopened. The last four are ops-01, ops-02 and web-26, with [#2421](https://github.com/beep-effect/inventory-import/pull/2421),
@@ -54,16 +56,16 @@ The [acceptance list](SPEC.md#acceptance) also needs the paired check results fo
 
 ### Open inventory items
 
-- **Move 3** (5) catalog-18, web-14, web-27, host-16, host-20.
+- **Move 3** (4) catalog-18, web-14, web-27, host-20.
 - **Move 5** (4) catalog-40, catalog-43, web-35, host-25.
 - **Move 6** (2) access-08, access-22.
 - **Move 8** (1) web-41.
 
 By what each one waits for:
 
-- **Code or a test that can be built now** (1): host-16. It closes with step 10, the last of
-  [the settled steps](history/2026-12-25-how-the-old-import-tables-leave.md): the migration that drops the old import
-  tables and `importDraft.revision`. The steps before it are merged.
+- **Code or a test that can be built now** (0): none. All ten
+  [settled steps](history/2026-12-25-how-the-old-import-tables-leave.md) that end the second write to D1 and drop the
+  old import tables are merged.
 - **Something seen in a local browser** (1): web-27.
 - **A release of `@alchemy.run/domain`** (2): catalog-18, catalog-40. Verify has to be able to search their policies.
 - **Hosting** (6): catalog-43, host-20, host-25, web-14, web-35, web-41. The [December 22 decision](../../explorations/alchemy-domain/decisions/2026-12-22-hosted-import-checks-wait-for-deployments.md)
@@ -187,7 +189,7 @@ See the [restart trial](../alchemy-uptake/PLAN.md), [two independent restarts](.
 
 ### Move 3: Import writes
 
-65 done, 2 closed, 5 open.
+66 done, 2 closed, 4 open.
 
 See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker controls](history/2026-12-22-local-controls.md) and [Result readback](history/2026-12-21-move-3-readback.md). The [search exclusions](../../packages/catalog/domain/test/catalogSearch.ts) explain why Verify does not search the policies of catalog-18 and catalog-40. The [browser decision](../../explorations/alchemy-domain/decisions/2026-11-29-move-3-q2-the-browser-calls-for-confirm-take-back-and-remove.md) retains the HTTP entry points.
 
@@ -293,7 +295,7 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts), [CatalogHandlers.api.test.ts](../../packages/catalog/domain/test/CatalogHandlers.api.test.ts)
 - **host-15** `done` The complete handler layer stages an import and the missing validator breaks it.
   [CatalogHandlers.api.test.ts](../../packages/catalog/domain/test/CatalogHandlers.api.test.ts)
-- **host-16** `open` `savedRevision`, `lastSavedById`, `lastSavedRevision`, `saves` and `takenBackFrom` are dropped, and one row of every catalog table decodes on a freshly migrated database. The list names `Sets` and `Clears` are gone from `ListName` and from the CHECK of `importWriteList` ([#2430](https://github.com/beep-effect/inventory-import/pull/2430)). Still there: `importDraft.revision` with its readers, and the old import tables. Both leave with step 10.
+- **host-16** `done` `savedRevision`, `lastSavedById`, `lastSavedRevision`, `saves` and `takenBackFrom` are dropped, and one row of every catalog table is written and read on a freshly migrated database. The list names `Sets` and `Clears` went first ([#2430](https://github.com/beep-effect/inventory-import/pull/2430)). `importDraft.revision` with its readers, `importWriteList` and the other old import tables went with the last migration ([#2474](https://github.com/beep-effect/inventory-import/pull/2474)).
   [CatalogTables.slow.test.ts](../../packages/catalog/host/test/CatalogTables.slow.test.ts), [Tenancy.slow.test.ts](../../apps/inventory/test/server/Tenancy.slow.test.ts), [DraftRowsTwice.slow.test.ts](../../apps/inventory/test/server/DraftRowsTwice.slow.test.ts)
 - **host-17** `done` The December 22 local Worker record shows a completed saga with 155 creations and the missing-binding failure.
   [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts), [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts)
