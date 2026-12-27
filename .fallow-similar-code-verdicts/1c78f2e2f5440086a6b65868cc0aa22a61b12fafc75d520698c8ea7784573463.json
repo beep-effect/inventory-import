@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c78f2e2f5440086a6b65868cc0aa22a61b12fafc75d520698c8ea7784573463",
+  "review_key": "similar-code:review:v1:0f7886b4dfe8ad014b92ffdb4cc0dcf621e87c42a6782bae5574149d253dc1e0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 checks that each parent a class names exists and that its chain of parents ends. c7 compares the class's identity criterion with the one its tag calls for, and an inherited criterion with having a local parent. Both go over the classes, but they judge different fields and share no condition."
+}

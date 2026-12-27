@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b88db1a656e52ab7170543b30ada0df0a9cee71d4430c9bdce1c4a6dd55cbbd4",
+  "review_key": "similar-code:review:v1:b5454c6f3483d465863bceb6732cd052341c74fd88403bc176ae2df7a522bdcc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 goes over the classes and checks their parents. c6 goes over the pairs of disjoint gist classes, carries the pairs already seen, and reports a name not on the list, a name paired with itself and a pair stated twice."
+}

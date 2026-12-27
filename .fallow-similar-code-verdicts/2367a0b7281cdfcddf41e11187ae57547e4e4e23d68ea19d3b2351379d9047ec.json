@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2367a0b7281cdfcddf41e11187ae57547e4e4e23d68ea19d3b2351379d9047ec",
+  "review_key": "similar-code:review:v1:3a0a0056de19b63d72b604b6888592d9d2f4b5559f88785880bcc578e3eef587",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 goes over the classes and checks their parents. c10 goes over the schemes, asks each for at least one concept, and checks the class a concept is also an instance of. The test for a class of the vocabulary is the one line they share; the term reported and the sentence differ."
+}

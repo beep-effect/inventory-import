@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f74680bd033e54d7196a608b8310275d084f849c10a35d741284ee0f82fe70c",
+  "review_key": "similar-code:review:v1:16b868dc0c3921b8f00f5bbcf6d2cda1d10b6fd247e582cee1ce8e0dadc2c211",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 refuses a parent, of any of the three kinds, that is missing from its list, and a class on a cycle of parents. c14 takes parents that exist and reads their tag: a category parent must be tagged category and named once, and the one local parent must not be a category. c14 leaves a missing parent to c3 on purpose, so the two find different faults in the same fields."
+}

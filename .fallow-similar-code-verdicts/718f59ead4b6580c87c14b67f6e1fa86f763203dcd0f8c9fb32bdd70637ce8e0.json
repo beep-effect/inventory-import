@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:718f59ead4b6580c87c14b67f6e1fa86f763203dcd0f8c9fb32bdd70637ce8e0",
+  "review_key": "similar-code:review:v1:91f64e546d3f43e0222362f742482f607c6055342c3b5a645b71e949e434f11f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 checks the parents a class names. c16 checks the properties its identity criterion rests on: each must be a property of the vocabulary whose values are not a name or an email address. They read different fields and look them up in different tables."
+}
