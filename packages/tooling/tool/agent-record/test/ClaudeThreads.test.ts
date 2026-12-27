@@ -420,6 +420,7 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
           at: O.some(DateTime.makeUnsafe(written)),
           isLaterHalf: true,
           compaction: O.some("mark-1"),
+          line: O.none(),
           opening: O.none()
         })
       )
@@ -431,6 +432,7 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
           at: O.some(DateTime.makeUnsafe(written)),
           isLaterHalf: false,
           compaction: O.none(),
+          line: O.none(),
           opening: O.some(Opening.make({ words: "go", at: O.some(DateTime.makeUnsafe(written)), isInT3: false }))
         })
       )

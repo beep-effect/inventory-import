@@ -27,6 +27,6 @@ it. The orchestrator settled this after a review, and Benjamin has not confirmed
 **Rationale.** It follows from Benjamin's rule that a thread whose owner is not certain is held back. In the review a client's
 session was captured by a run that had only warned.
 
-**What follows.** Threads count as captured before when `ledger.json` or `captured.json` stands, or a run in `outbox/` or
-`sent/`. The first run after this update needs the flag once on a machine that captured before. The timer never gives
+**What follows.** Threads count as captured before when `ledger.json`, `captured.json` or `learnt.previous.json`
+stands, or a run in `outbox/` or `sent/`. The first run after this update needs the flag once on a machine that captured before. The timer never gives
 it, so that run is made by hand. Each save keeps the version before it as `learnt.previous.json`.

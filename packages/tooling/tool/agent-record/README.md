@@ -52,17 +52,36 @@ It holds paths, addresses without their passwords and tokens, and the ids of ses
 **What a run remembers may add a client's sign or a doubt. It never makes a place yours, and it never takes away a doubt
 from something that no run judged while it stood.** So a sign of a client or of doubt is not lost because a folder or a
 transcript is gone, and only what stands today, or your list, says that a place is yours. A link that once led into your
-code does not.
+code does not. The remotes of a clone that is gone say that it was yours only for a session that a run judged while the
+clone stood. For any other session the folder is gone.
 
-**What a run judged of a session stays until your list says otherwise.** Where a session used a client's folder, one of
-nobody's, or one that could not be read or was gone, it stays held for that path, also when a repository of yours stands
-there later, the folder can be read again or the code of this package changed. The one way back is a line in the list
-that names the folder itself. To name one around it is not enough where a run could not look inside, since a client's
-folder can have been there. So put a remote of a new project in the list, or its folder, before its first session: one
-that ran there while it was nobody's stays held until the folder is listed.
+**What a run judged of a session stays until a new line of your list says that the place is yours.** Where a session
+used a client's folder, one of nobody's, or one that could not be read or was gone, it stays held for that place, also
+when a repository of yours stands there later, the folder can be read again or the code of this package changed. A line
+that is taken out, moved or renamed lets nothing in, and neither does one that names another owner. How exact your new
+line has to be depends on what was found:
 
+| What a run found at the place | The new line of yours that lets the session in |
+| --- | --- |
+| A client's or a private place, or nobody's | It names the folder of the repository or a place in it, or by its whole name a remote that the run wrote down |
+| A plain folder of nobody's, outside every repository | It names that very folder |
+| A folder that could not be read | It names that folder or a place in it |
+| A folder that was gone, where an earlier run knew a repository with a remote that is not yours | It names the folder of that repository or a place in it |
+| Only that the folder was gone | Any line of yours that holds it, also one of a folder around it |
+
+- A line for a whole account (`x/*`) lets nothing in that was held. Where another owner's line in the list held the
+  place, no remote does either, and your line has to go as deep as that one. Where a session used several places, or a
+  repository had several remotes of which one was another's, all of them have to be yours. A line that names a folder
+  another repository was cloned from says nothing of that clone.
+- The place is where a link led when the session was judged, and not the link. A verdict covers the folders inside the
+  place too, but not one that stands today in a repository of its own, or that a line of the list goes deeper for.
+- It holds for the lines of the thread, so a fork and a copy of the session have it too.
+- The session is held again once your new line is taken out.
+- So put a remote of a new project in the list, or its folder, before its first session: one that ran there while it was
+  nobody's stays held until such a line is there.
 - `agents owners` counts the sessions that are held only because an earlier run found nobody's folder where they ran,
-  and names each such folder on this machine. One line in the list settles each. `agents capture` prints the count
+  and those that an earlier list gave to another owner though no line does today. It names each folder as a line has to
+  write it. If a client was only a typing mistake, name that folder under yourself. `agents capture` prints the counts
   alone.
 - Do not run `agents capture --learn-anew` to let a session in. It forgets the signs of every client at once. It is
   there for a `learnt.json` that is missing or damaged.
@@ -74,8 +93,9 @@ How the file is kept, and what it says:
   there is none, move the damaged file away and run `agents capture --learn-anew` once.
 - **Where threads were captured before and `learnt.json` is missing, the run stops and captures nothing too.** It tells
   so by `ledger.json`, `captured.json` or a run in `outbox/` or `sent/`. Put the file back, or run `agents capture
-  --learn-anew` once. What it said of folders and sessions that are gone is then lost. A machine that captured before
-  there was a `learnt.json` needs that flag for its first run after the update. The timer never gives it.
+  --learn-anew` once. A `learnt.previous.json` that is left alone stops it as well. What it said of folders and sessions
+  that are gone is then lost. A machine that captured before there was a `learnt.json` needs that flag for its first run
+  after the update. The timer never gives it.
 - One run captures at a time on a machine. A second one says so, captures nothing and can be run again. A run holds
   `learnt.running` in the capture folder and renews its time every minute. One that was killed leaves the file behind,
   and it stops counting ten minutes after its time. A run that slept through those ten minutes, as when a laptop is
@@ -94,21 +114,39 @@ How the file is kept, and what it says:
   for no other session, nor for a path the same session uses later. It ends when the path is later seen in a repository,
   or with an owner. A folder that could not be looked into is never remembered this way.
 - A folder that could not be looked into stays in doubt after it is deleted, also inside a folder you listed. Name that
-  folder itself in the list to end it. Only a folder inside your home raises this doubt, because a path that a text
-  seemed to name can lead anywhere on the machine.
+  folder itself in the list to end it. A shut folder raises this doubt only inside your home, because a path that a text
+  seemed to name can lead anywhere on the machine. A disk that gives no answer raises it anywhere.
+- A transcript that begins in the middle of a thread, by a first line that follows on one the file does not hold, goes
+  to sort. What came before can have used a client's folder.
 - Of a session that a private model ran in, three things are kept. One is which client or doubt it showed, and for which
-  of your other threads that counts. One is a hash of each path that raised a doubt, with how deep it lies, so that a
-  line of the list can end the doubt. The last is a hash of the words it gave a tool to start a thread with, and when. A
-  thread that opens with those words goes to sort, since that session may have started it. The file holds neither its id
-  nor a path or a word of it, and does not say whose model it was.
-- **Those hashes hide nothing from somebody who can guess.** They have no salt, and the time beside the words is exact.
-  Paths are short and regular, and so are many first messages, so whoever has `learnt.json` can try likely ones. The
-  file is for your account alone (mode 600) and is never sent.
+  of your other threads that counts. One is a hash of each place that raised a doubt, with how deep a line has to go to
+  end it, a hash of each line of yours that held the place then and one of each that has ended the doubt since. While
+  such a line stands, the doubt stays ended, also after the transcript is gone. The last is a hash of the words it gave
+  a tool to start a thread with, and when. A thread that opens with those words goes to sort, since that session may
+  have started it. The file holds neither its id nor a path or a word of it, and does not say whose model it was.
+- **Those hashes hide nothing from somebody who can guess.** They are SHA-256 without a salt, and the time beside the
+  words is exact. Paths are short and regular, and so are many first messages, so whoever has `learnt.json` can try
+  likely ones. The file is for your account alone (mode 600) and is never sent.
 - `agents owners` reads `learnt.json` and never writes it. `--data` names the capture folder when it is not the usual
   one.
 
 What it does not find:
 
+- A client's clone was deleted, and a clone of yours was made at the same path, all before the first run. Nothing on the
+  machine tells that a client's stood there. `agents owners` counts the sessions that ended before the repository at
+  their path was made, and names those folders. The count holds nothing back.
+- A client's clone was deleted before the first run, inside a folder that you listed as yours, and the list knows that
+  client by a remote alone. A session that opened a file in it counts as yours. List a client's folders too, also those
+  that are gone.
+- A copy of your session went on in a private model and used a folder that nothing in the list spoke of at that time. A
+  later list gives that folder or its remote to a client, but by then the copy is deleted, or another folder stands at
+  that path. Which folders a private session used is not kept unless one raised a doubt or was a client's, so your own
+  session stays yours. What the private session did in that folder is never captured.
+- Your line named a folder exactly at the first run that read of it, and that folder could not be read. The line counts
+  as your word, so nothing is held. If you later take the line out and a clone of yours stands there by then, the
+  session stays yours, whatever the folder was before.
+- A thread was copied from the middle on, and the copy says nowhere that something came before. No agent that is
+  captured today writes such a copy, as far as this package's code and test files show.
 - A client who is added to the list later is found in a session that is gone by the repositories it ran in or opened a
   file of. Their name in its text is not, because no text is kept, and nor is what a private session showed.
 - A session used a path while it was nobody's. The folder was then replaced by a client's and deleted, all between two

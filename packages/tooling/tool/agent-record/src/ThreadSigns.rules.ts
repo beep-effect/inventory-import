@@ -30,11 +30,8 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import type { Beginning } from "./ClaudeLine.schema.ts"
 import { SignLine } from "./ClaudeLine.schema.ts"
-import { makeWrittenPaths } from "./WrittenPaths.rules.ts"
+import { distinct, makeWrittenPaths } from "./WrittenPaths.rules.ts"
 import { $I } from "./internal/identity.ts"
-
-/** Each text once. A session opens thousands of files, too many to compare each with every other. */
-const distinct = (texts: ReadonlyArray<string>): ReadonlyArray<string> => A.fromIterable(HashSet.fromIterable(texts))
 
 const Lines = S.Natural.pipe(S.annotateKey({ description: "How many lines" }))
 
@@ -343,6 +340,19 @@ export const beginningOf = (lines: string): O.Option<Beginning> =>
   A.findFirst(Str.split(lines, "\n"), (line) => O.flatMap(SignLine.spoken(line), SignLine.beginning))
 
 /**
+ * Whether some lines begin in the middle of a thread, where one of them says on which line it follows.
+ *
+ * **Details**
+ *
+ * The harness writes with each line the one before it, and with the first of a session none. A first line that names one
+ * was copied without what came before.
+ *
+ * @category predicates
+ */
+export const beginsCut = (lines: string): O.Option<boolean> =>
+  O.map(O.fromNullishOr(/"parentUuid":(null|")/.exec(lines)), ([, before]) => before !== "null")
+
+/**
  * Whose a folder is, by the list and by the remotes of its repository, and the repositories that could not be read
  *
  * @category models
@@ -350,6 +360,11 @@ export const beginningOf = (lines: string): O.Option<Beginning> =>
 export interface FolderOwners {
   readonly owners: ReadonlyArray<Owner>
   readonly unread: ReadonlyArray<string>
+  /**
+   * The person or what is private, where only what was learnt of a repository that is gone says so. Something else can
+   * have stood there since, so it counts only for a session that a run judged while it stood.
+   */
+  readonly once: ReadonlyArray<Owner>
 }
 
 /**
@@ -369,6 +384,8 @@ export interface PathOwners extends FolderOwners {
   readonly remotes: ReadonlyArray<string>
   /** Whether it is nobody's and in no repository, and the folder that tells so stands and can be looked into. */
   readonly isPlain: boolean
+  /** Whether it stands in a repository, or in several, and each of them is still there. */
+  readonly isInStanding: boolean
 }
 
 /**
@@ -389,6 +406,42 @@ export const knownPlain = (paths: ReadonlyArray<string>) => {
       return HashSet.has(plain, at) ? { ...found, gone: O.none() } : found
     }
 }
+
+/**
+ * What can be told of a path that one session used, where a run read its repository while it stood.
+ *
+ * **Details**
+ *
+ * What the repository was then still counts for this session once it is gone. For one that no run judged by then it says
+ * nothing, because another clone can have stood in its place later.
+ *
+ * @category converting
+ */
+export const knownInStanding = (paths: ReadonlyArray<string>) => {
+  const read = HashSet.fromIterable(paths)
+  return (look: (at: string) => PathOwners) =>
+    (at: string): PathOwners => {
+      const found = look(at)
+      return HashSet.has(read, at) && A.isReadonlyArrayNonEmpty(found.within)
+        ? { ...found, owners: A.dedupe([...found.owners, ...found.once]), gone: O.none() }
+        : found
+    }
+}
+
+/**
+ * What can be told of the paths of one session, with what earlier runs found of each while it stood.
+ *
+ * @see {@link knownPlain} for the paths that were nobody's
+ * @see {@link knownInStanding} for the paths in a repository
+ * @category converting
+ */
+export const knownStanding =
+  (learnt: O.Option<{ readonly plain: ReadonlyArray<string>; readonly stood: ReadonlyArray<string> }>) =>
+  (look: (at: string) => PathOwners): ((at: string) => PathOwners) =>
+    O.match(learnt, {
+      onNone: () => look,
+      onSome: ({ plain, stood }) => pipe(look, knownInStanding(stood), knownPlain(plain))
+    })
 
 /**
  * The nearest folder that still stands around a path that is gone, and whether the path's own folder is gone too

@@ -20,10 +20,12 @@ import type { OwnerSigns } from "@beep/agent-record-model/Placement"
 import { Doubt } from "@beep/agent-record-model/Placement"
 
 import type { HeldVerdicts } from "./HeldVerdicts.rules.ts"
+import type { LearntVerdict } from "./Learnt.schema.ts"
 import { LearntSession, LearntStarter } from "./Learnt.schema.ts"
 import type { WordsMatch } from "./ThreadLinks.rules.ts"
 import type { PathOwners } from "./ThreadSigns.rules.ts"
-import { Shown, isPlaceGone, knownPlain } from "./ThreadSigns.rules.ts"
+import { Shown, isPlaceGone, knownStanding } from "./ThreadSigns.rules.ts"
+import { distinct } from "./WrittenPaths.rules.ts"
 
 /**
  * A session as it stands on this machine now
@@ -237,17 +239,19 @@ export const learntNow = (input: {
   readonly startedBy: ReadonlyArray<string>
   readonly match: O.Option<WordsMatch>
   readonly recalled: Recalled
+  readonly beginnings: ReadonlyArray<string>
+  /** What earlier runs found of the paths of its thread. */
+  readonly judged: ReadonlyArray<LearntVerdict>
   /** What today's folders say of a path, and what earlier runs found that is held beside it. */
   readonly look: (at: string) => PathOwners
   readonly verdicts: HeldVerdicts
 }): LearntSession => {
-  const { now, signs, sameThreadAs, goesOnIn, startedBy, match, recalled, verdicts } = input
+  const { now, signs, sameThreadAs, goesOnIn, startedBy, match, recalled, judged, verdicts } = input
   const all = Shown.sum(input.shown)
   const known = O.toArray(recalled.learnt)
   const wasPlain = A.flatMap(known, ({ plain }) => plain)
-  const today = knownPlain(wasPlain)(input.look)
-  const wasJudged = A.flatMap(known, ({ judged }) => judged)
-  const look = verdicts.hold(wasJudged)(today)
+  const today = knownStanding(recalled.learnt)(input.look)
+  const look = verdicts.hold(judged)(today)
   const isNobodys = (at: string): boolean => {
     const { owners, unread, repositories } = look(at)
     return A.isReadonlyArrayEmpty([...owners, ...unread, ...repositories])
@@ -260,6 +264,12 @@ export const learntNow = (input: {
   const opened = A.filter(all.opened, (at) => !A.contains(ran, at))
   // Where nothing stands now, something that nobody saw can have stood, although the folder around it stands.
   const isStanding = (at: string): boolean => look(at).isPlain && O.isNone(look(at).gone)
+  /** Whether its repository stands and could be read, by today's folders alone. */
+  const isRead = (at: string): boolean => {
+    const { unread, gone, isInStanding } = input.look(at)
+    return isInStanding && A.isReadonlyArrayEmpty(unread) && O.isNone(gone)
+  }
+  const standing = A.filter([...ran, ...all.opened], isRead)
   const lost = recalled.isWhole ? [] : A.map(known, shownBefore)
   const one = LearntSession.make({
     session: now.session,
@@ -284,7 +294,18 @@ export const learntNow = (input: {
     }),
     openedIn: A.dedupe(A.flatMap(all.opened, (at) => look(at).repositories)),
     plain: A.filter(A.dedupe([...wasPlain, ...A.filter([...ran, ...opened], isStanding)]), isNobodys),
-    judged: verdicts.after({ before: wasJudged, shown: Shown.sum([all, ...lost]), today }),
+    stood: distinct([
+      ...A.flatMap(known, ({ stood }) => stood),
+      ...standing,
+      ...A.flatMap(standing, (at) => input.look(at).repositories)
+    ]),
+    beginnings: input.beginnings,
+    judged: verdicts.after({
+      before: A.flatMap(known, (before) => before.judged),
+      thread: judged,
+      shown: Shown.sum([all, ...lost]),
+      today
+    }),
     matched: O.map(match, ({ starter, others }) => LearntStarter.make({ starter, others }))
   })
   return recalled.learnt.pipe(

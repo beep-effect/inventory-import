@@ -1,5 +1,5 @@
 /**
- * Small invented machines whose folders, clones and links change by chance between runs.
+ * Small invented machines whose folders, clones, links and list of owners change by chance between runs.
  *
  * @packageDocumentation
  */
@@ -11,20 +11,21 @@ import type * as PlatformError from "effect/PlatformError"
 import * as Random from "effect/Random"
 import * as Str from "effect/String"
 
-import { ClientName, ClientOwner, ListedOwner, MineOwner, OwnerList } from "@beep/agent-record-model/Owner"
+import type { OwnerList } from "@beep/agent-record-model/Owner"
 
 import { modelLine } from "./ModelLines.fixture.ts"
 import type { PlannedFails, PlannedNeeds } from "./PlannedRun.fixture.ts"
-import { plant } from "./PlannedRun.fixture.ts"
+import { plant, transcriptOf } from "./PlannedRun.fixture.ts"
+import { listing } from "./Stories.fixture.ts"
 import { opened } from "./Workshop.fixture.ts"
 
 /** The folders that change. The last two lie in one that can be shut. */
-const slots = ["a", "b", "box/c", "box/d"] as const
-type Slot = (typeof slots)[number]
+export const slots = ["a", "b", "box/c", "box/d"] as const
+export type Slot = (typeof slots)[number]
 
 /** What can stand at such a folder: a repository by whose remote it has, a clone of a neighbour, or none. */
-const kinds = ["Nothing", "Plain", "Own", "Client", "Stranger", "CloneOfB", "CloneOfC", "Damaged"] as const
-type Kind = (typeof kinds)[number]
+const kinds = ["Nothing", "Plain", "Own", "Client", "Stranger", "Kept", "CloneOfB", "CloneOfC", "Damaged"] as const
+export type Kind = (typeof kinds)[number]
 /** The person's own stand more often, so that enough sessions are theirs before something changes. */
 const drawn = [...kinds, "Own", "Own", "Own", "Plain"] as const
 
@@ -58,14 +59,26 @@ export interface Used {
   readonly later: ReadonlyArray<Lines>
   /** The session that it is a private model's copy of. */
   readonly copyOf: ReadonlyArray<string>
+  /** The session whose first lines it begins with, and whether it names that one. */
+  readonly forkOf: ReadonlyArray<string>
+  readonly isNaming: boolean
+}
+
+/** What the list of owners names: each folder from the one that everything stands in, and each remote by its name. */
+export interface Names {
+  readonly mineFolders: ReadonlyArray<string>
+  readonly mineRemotes: ReadonlyArray<string>
+  readonly acmeFolders: ReadonlyArray<string>
+  readonly acmeRemotes: ReadonlyArray<string>
+  readonly hiddenRemotes: ReadonlyArray<string>
 }
 
 /** One invented machine: what stands there before each run, and the threads on it. */
 export interface SmallWorld {
   readonly times: ReadonlyArray<Stands>
   readonly threads: ReadonlyArray<Used>
-  /** Which of the lists of owners it has. */
-  readonly list: number
+  /** The list of owners at each time. */
+  readonly lists: ReadonlyArray<Names>
   readonly isHomeAbove: boolean
 }
 
@@ -115,24 +128,79 @@ const lines = Effect.gen(function* (): Effect.fn.Return<Lines> {
   return { visited: yield* some({ one: place, most: isMoving ? 1 : 0 }), opened: yield* some({ one: file, most: 1 }) }
 })
 
-/** A machine by chance, with three times and six threads, of which two are a private model's copies. */
+const without =
+  (gone: string) =>
+  (names: ReadonlyArray<string>): ReadonlyArray<string> =>
+    A.filter(names, (name) => name !== gone)
+
+/** The same list with one line that is new, changed or taken out. A folder or remote has one owner at a time. */
+const edited = Effect.fnUntraced(function* (names: Names): Effect.fn.Return<Names> {
+  const folder = yield* Random.choice([".", "box", ...slots, "link"] as const)
+  const remote = yield* Random.choice(["acme-site", "stranger", "kept"] as const)
+  const free: Names = {
+    ...names,
+    mineFolders: without(folder)(names.mineFolders),
+    acmeFolders: without(folder)(names.acmeFolders)
+  }
+  const unnamed: Names = {
+    ...names,
+    mineRemotes: without(remote)(names.mineRemotes),
+    acmeRemotes: without(remote)(names.acmeRemotes),
+    hiddenRemotes: without(remote)(names.hiddenRemotes)
+  }
+  return yield* Random.choice([
+    { ...free, mineFolders: [...free.mineFolders, folder] },
+    { ...free, mineFolders: [...free.mineFolders, folder] },
+    { ...free, mineFolders: [...without(".")(free.mineFolders), "."] },
+    { ...free, acmeFolders: folder === "." ? free.acmeFolders : [...free.acmeFolders, folder] },
+    { ...names, acmeFolders: A.map(names.acmeFolders, (one) => `moved/${one}`) },
+    { ...names, acmeFolders: [] },
+    { ...names, acmeRemotes: ["acme-web"] },
+    { ...unnamed, mineRemotes: [...unnamed.mineRemotes, remote] },
+    { ...unnamed, acmeRemotes: [...unnamed.acmeRemotes, remote] }
+  ] as const)
+})
+
+const unlisted: Names = {
+  mineFolders: [],
+  mineRemotes: ["own"],
+  acmeFolders: [],
+  acmeRemotes: ["acme-site"],
+  hiddenRemotes: ["kept"]
+}
+
+/** A list for each of three times, which mostly changes between them. */
+const someLists = Effect.fnUntraced(function* (first: Names): Effect.fn.Return<ReadonlyArray<Names>> {
+  const next = (names: Names) => Effect.flatMap(chance(0.6), (is) => (is ? edited(names) : Effect.succeed(names)))
+  const second = yield* next(first)
+  return [first, second, yield* next(second)]
+})
+
+/** The session that another begins with or copies, where it is one that does. */
+const sourceIf = (is: boolean): Effect.Effect<ReadonlyArray<string>> =>
+  is ? Effect.map(Random.choice(["s1", "s2", "s3", "s4"] as const), (one) => [one]) : Effect.succeed([])
+
+/** A machine by chance, with three times and seven threads: two are a private model's copies and one goes on from another. */
 export const smallWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> {
   const first = yield* someStands
   const second = yield* later(first)
   const third = yield* later(second)
   const threads = yield* Effect.forEach(
-    ["s1", "s2", "s3", "s4", "x1", "x2"],
+    ["s1", "s2", "s3", "s4", "f1", "x1", "x2"],
     Effect.fnUntraced(function* (session): Effect.fn.Return<Used> {
       const isCopy = Str.startsWith("x")(session)
+      const isFork = session === "f1"
       const isAway = !isCopy && (yield* chance(0.4))
       const isGrowing = yield* chance(0.5)
       return {
         session,
         home: isAway ? yield* Random.choice([...slots, "link"] as const) : "own",
         first: yield* lines,
-        from: (yield* chance(0.6)) ? 0 : 1,
+        from: isFork ? yield* Random.choice([1, 2] as const) : (yield* chance(0.6)) ? 0 : 1,
         later: isGrowing ? [yield* lines] : [],
-        copyOf: isCopy ? [yield* Random.choice(["s1", "s2", "s3", "s4"] as const)] : []
+        copyOf: yield* sourceIf(isCopy),
+        forkOf: yield* sourceIf(isFork),
+        isNaming: yield* chance(0.5)
       }
     }),
     { concurrency: 1 }
@@ -140,7 +208,7 @@ export const smallWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> 
   return {
     times: [first, second, third],
     threads,
-    list: yield* Random.nextIntBetween(0, 3),
+    lists: yield* Effect.flatMap(edited(unlisted), someLists),
     isHomeAbove: yield* chance(0.7)
   }
 })
@@ -151,11 +219,11 @@ export const smallWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> 
  * On a machine where more happens, one mistake is often hidden by another reason to hold the same session.
  */
 export const quietWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> {
-  const { times, threads, list } = yield* smallWorld
+  const { times, threads, lists } = yield* smallWorld
   const [start = yield* someStands, ...rest] = times
   const first = {
     a: yield* Random.choice(["Plain", "Plain", "Own", "CloneOfC", "CloneOfC", "Nothing"] as const),
-    b: yield* Random.choice(["Plain", "Plain", "Own", "Stranger", "Nothing"] as const),
+    b: yield* Random.choice(["Plain", "Own", "Stranger", "Stranger", "Kept", "Nothing"] as const),
     "box/c": yield* Random.choice(["Client", "Damaged"] as const),
     "box/d": yield* Random.choice(["Client", "Damaged"] as const)
   }
@@ -173,41 +241,38 @@ export const quietWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> 
   const usedBy = Effect.fnUntraced(function* (one: Used): Effect.fn.Return<Used> {
     const file = yield* Random.choice(["a.md", "deep/b.md"] as const)
     const opening = (slot: string): Lines => ({ visited: [], opened: [`${slot}/${file}`] })
-    const quiet = { ...one, home: "own", from: 0, first: { visited: [], opened: [] }, later: [], copyOf: [] }
+    const from = (yield* chance(0.3)) ? 1 : 0
+    const nothing: Lines = { visited: [], opened: [] }
+    const quiet: Used = { ...one, home: "own", from: 0, first: nothing, later: [], copyOf: [], forkOf: [] }
+    if (one.session === "f1") return { ...quiet, from: one.from, forkOf: ["s2"] }
     if (one.session === "s1") return quiet
     if (one.session === "s2") return { ...quiet, home: yield* Random.choice(["a", "b", "link"] as const) }
     const isCopy = Str.startsWith("x")(one.session)
     const used = opening(isCopy ? yield* Random.choice(["box/c", "box/d"] as const) : yield* near)
-    return { ...quiet, first: used, later: A.map(one.later, () => used), copyOf: isCopy ? ["s1"] : [] }
+    return { ...quiet, from, first: used, later: A.map(one.later, () => used), copyOf: isCopy ? ["s1"] : [] }
   })
   return {
     times: [{ ...start, at: first, link: yield* near, isShut }, ...since],
     threads: yield* Effect.forEach(threads, usedBy, { concurrency: 1 }),
-    // A list that names one of the folders decides most of it alone.
-    list: yield* Random.choice([0, 0, 0, 1, 1, list] as const),
+    // A first list that names one of the folders decides most of it alone.
+    lists: yield* Random.choice([
+      yield* someLists(unlisted),
+      yield* someLists({ ...unlisted, mineFolders: ["."] }),
+      yield* someLists({ ...unlisted, mineFolders: ["."], acmeFolders: ["b"] }),
+      lists
+    ] as const),
     isHomeAbove: true
   }
 })
 
-/** The lists of owners that a machine can have, for the folder that everything stands in. */
-export const listOf = ({ code, list }: { readonly code: string; readonly list: number }): OwnerList => {
-  const mine = MineOwner.make({})
-  const acme = ClientOwner.make({ name: ClientName.make("acme") })
-  const folders: ReadonlyArray<ReadonlyArray<ListedOwner>> = [
-    [],
-    [ListedOwner.make({ owner: mine, folders: [code] })],
-    [ListedOwner.make({ owner: acme, folders: [`${code}/b`] })],
-    [
-      ListedOwner.make({ owner: mine, folders: [`${code}/box`] }),
-      ListedOwner.make({ owner: acme, folders: [`${code}/link`] })
-    ]
-  ]
-  return OwnerList.make({
-    listed: [
-      ListedOwner.make({ owner: mine, remotes: ["git.example/x/own"] }),
-      ListedOwner.make({ owner: acme, remotes: ["git.example/x/acme-site"] }),
-      ...A.flatten(A.take(A.drop(folders, list), 1))
-    ]
+/** The list of owners with those names, for the folder that everything stands in. */
+export const listOf = ({ code, names }: { readonly code: string; readonly names: Names }): OwnerList => {
+  const folders = A.map((one: string) => (one === "." ? code : `${code}/${one}`))
+  const remotes = A.map((one: string) => `git.example/x/${one}`)
+  return listing({
+    mine: { folders: folders(names.mineFolders), remotes: remotes(names.mineRemotes) },
+    acme: { folders: folders(names.acmeFolders), remotes: remotes(names.acmeRemotes) },
+    hidden: { remotes: remotes(names.hiddenRemotes) }
   })
 }
 
@@ -252,6 +317,7 @@ export const standAs = Effect.fnUntraced(function* (at: {
   const configs: Readonly<Record<Exclude<Kind, "Nothing" | "Plain">, string>> = {
     Own: remote("git@git.example:x/own.git"),
     Client: remote("git@git.example:x/acme-site.git"),
+    Kept: remote("git@git.example:x/kept.git"),
     Stranger: remote("git@git.example:x/stranger.git"),
     CloneOfB: remote(`${code}/b`),
     CloneOfC: remote(`${code}/box/c`),
@@ -294,71 +360,35 @@ export const plantAll = Effect.fnUntraced(function* (at: {
     (one) => {
       const session = named(one.session)
       const folder = `${code}/${one.home}`
-      const linesOf = ({ visited, opened: files }: Lines): ReadonlyArray<string> => [
-        ...A.map(
-          inOrder(visited),
-          (place) =>
-            `{"type":"user","uuid":"${session}-on","cwd":"${code}/${place}","message":{"content":"Go on here."}}\n`
-        ),
-        ...A.map(inOrder(files), (file) => opened({ file: `${code}/${file}`, session }))
-      ]
+      const linesOf =
+        (by: string) =>
+        ({ visited, opened: files }: Lines): ReadonlyArray<string> => [
+          ...A.map(
+            inOrder(visited),
+            (place) =>
+              `{"type":"user","uuid":"${by}-on","cwd":"${code}/${place}","message":{"content":"Go on here."}}\n`
+          ),
+          ...A.map(inOrder(files), (file) => opened({ file: `${code}/${file}`, session: by }))
+        ]
+      const link = (of: string): string => `{"type":"derived-from","sessions":[{"id":"${named(of)}","via":"fork"}]}\n`
       const ends = [
-        ...linesOf(one.first),
-        ...A.flatMap(one.copyOf, (of) => [
-          `{"type":"derived-from","sessions":[{"id":"${named(of)}","via":"fork"}]}\n`,
-          ...A.makeBy(now.grown + 1, () => modelLine("private/one"))
-        ]),
-        ...A.flatMap(one.from < time ? one.later : [], linesOf)
+        ...linesOf(session)(one.first),
+        ...A.flatMap(one.copyOf, (of) => [link(of), ...A.makeBy(now.grown + 1, () => modelLine("private/one"))]),
+        ...A.flatMap(one.from < time ? one.later : [], linesOf(session))
       ]
-      return plant({ projects, session, folder, turns: 2, ends: A.join(ends, "") })
+      const sources = A.filter(threads, (source) => A.contains(one.forkOf, source.session))
+      const begun = A.map(sources, (source) => {
+        const of = named(source.session)
+        const first = A.join(linesOf(of)(source.first), "")
+        const names = one.isNaming ? link(source.session) : ""
+        return transcriptOf({ session: of, folder: `${code}/${source.home}`, turns: 2, ends: first + names })
+      })
+      const text = A.join(begun, "") + transcriptOf({ session, folder, turns: 2, ends: A.join(ends, "") })
+      return Effect.flatMap(plant({ projects, session, folder }), (file) =>
+        // A file whose length and time are as before is one that nobody wrote to since.
+        Effect.andThen(fs.writeFileString(file, text), fs.utimes(file, 0, 0))
+      )
     },
     { concurrency: 1, discard: true }
   )
 })
-
-/** What a place is once each clone is followed to what it was cloned from. */
-const rootOf = ({ now: { at }, slot }: { readonly now: Stands; readonly slot: (typeof slots)[number] }): Kind => {
-  const sources = { CloneOfB: at.b, CloneOfC: at["box/c"] }
-  const isClone = (kind: Kind): kind is keyof typeof sources => kind === "CloneOfB" || kind === "CloneOfC"
-  const once = (kind: Kind): Kind => (isClone(kind) ? sources[kind] : kind)
-  return once(once(at[slot]))
-}
-
-/**
- * Whether later runs may go by what a run before them found at one of a session's places: a repository of the person or
- * of nobody, by all sessions, and a file or folder that itself stood in no repository, by a session that used it then.
- * Nothing ever stands at the second file of a folder.
- */
-export const isSettledBefore =
-  (times: ReadonlyArray<Stands>) =>
-  ({ home, from, first, later: since }: Used): boolean => {
-    const placeAt = ({ now: { link }, place }: { readonly now: Stands; readonly place: string }): string =>
-      Str.replace(/^link/, link)(place)
-    const isRepository = (place: string) => (now: Stands) =>
-      A.some(
-        slots,
-        (slot) =>
-          Str.startsWith(`${slot}/`)(`${placeAt({ now, place })}/`) &&
-          A.contains(["Own", "Stranger"], rootOf({ now, slot }))
-      )
-    const isPlain = (place: string) => (now: Stands) =>
-      A.some(slots, (slot) => now.at[slot] === "Plain" && A.contains([slot, `${slot}/a.md`], placeAt({ now, place })))
-    const wasSettled =
-      (begun: number) =>
-      ({ visited, opened: files }: Lines): boolean =>
-        A.some(
-          [home, ...visited, ...files],
-          (place) => A.some(times, isRepository(place)) || A.some(A.drop(times, begun), isPlain(place))
-        )
-    return wasSettled(from)(first) || A.some(since, wasSettled(from + 1))
-  }
-
-/** The sessions that grew by a time, each as if it had begun with the lines that came last, in the person's own. */
-export const onlyGrown =
-  (time: number) =>
-  (threads: ReadonlyArray<Used>): ReadonlyArray<Used> =>
-    A.flatMap(threads, (one) =>
-      A.isReadonlyArrayEmpty(one.copyOf) && one.from + 1 === time
-        ? A.map(one.later, (first): Used => ({ ...one, home: "own", first, from: time, later: [] }))
-        : []
-    )

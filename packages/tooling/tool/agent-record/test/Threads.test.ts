@@ -92,12 +92,14 @@ describe("where a thread is kept", () => {
       placed([
         session({ session: "mostly", signs: { ran: { mine: 6, listedPrivate: 0, elsewhere: 5 } } }),
         session({ session: "tied", signs: { ran: { mine: 5, listedPrivate: 0, elsewhere: 5 } } }),
+        session({ session: "split", signs: { ran: { mine: 5, listedPrivate: 3, elsewhere: 3 } } }),
         session({ session: "personal", signs: { ran: { mine: 1, listedPrivate: 6, elsewhere: 0 } } }),
         session({ session: "nowhere", signs: { ran: { mine: 0, listedPrivate: 0, elsewhere: 0 } } })
       ]),
       [
         [["mostly"], "mine", "OwnFolder", false],
         [["tied"], "private", "NoOwner", false],
+        [["split"], "private", "ListedPrivate", false],
         [["personal"], "private", "ListedPrivate", false],
         [["nowhere"], "private", "NoOwner", false]
       ]

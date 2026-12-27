@@ -5,7 +5,8 @@
  *
  * The one thing not to break: what a run remembers may add a client's sign or a doubt. It never makes a place the
  * person's own, and it never takes away a doubt from something that no run judged while it stood. What a run judged of a
- * session's path stays, whatever stands there later, until a line of the list of owners names that place.
+ * session's path stays, whatever stands there later, while no newer line of the list of owners gives that place to the
+ * person.
  *
  * @packageDocumentation
  */
@@ -114,24 +115,30 @@ export declare namespace LearntLink {
 }
 
 /**
- * A doubt on one path of a session that a private model ran in, by numbers alone
+ * A doubt on one path of a session that a private model ran in, by hashes alone
  *
  * **Details**
  *
- * The path is not kept. A person who knows which paths to try can find it again by its number.
+ * Neither the path nor a line of the list is kept. A person who knows which ones to try can find them again by their
+ * hashes.
  *
  * @see {@link PrivatePlace.Encoded} for fields such as `mark` and `doubt`
  * @category models
  */
 export class PrivatePlace extends S.Opaque<PrivatePlace, { readonly brand: unique symbol }>()(
   S.Struct({
-    mark: S.Int.pipe(S.annotateKey({ description: "A number made from the path" })),
-    listed: S.Int.pipe(S.annotateKey({ description: "A number made from what the list of owners said of the path" })),
+    mark: Sha256.pipe(S.annotateKey({ description: "The hash of the place that the path led to" })),
+    listed: S.Array(Sha256).pipe(
+      S.annotateKey({ description: "The hashes of the lines that gave the place to the person then" })
+    ),
     depth: S.Natural.pipe(S.annotateKey({ description: "How deep a line of the list has to go to settle the doubt" })),
+    settled: S.Array(Sha256).pipe(
+      S.annotateKey({ description: "The hashes of the lines that have settled the doubt, for as long as they stand" })
+    ),
     doubt: Doubt
   }).pipe(
     $I.annotate("PrivatePlace", {
-      description: "A doubt on one path of a session that a private model ran in, by numbers alone"
+      description: "A doubt on one path of a session that a private model ran in, by hashes alone"
     })
   )
 ) {}
@@ -144,9 +151,10 @@ export declare namespace PrivatePlace {
    * @category models
    */
   export interface Encoded {
-    readonly mark: number
-    readonly listed: number
+    readonly mark: string
+    readonly listed: ReadonlyArray<string>
     readonly depth: number
+    readonly settled: ReadonlyArray<string>
     readonly doubt: Doubt.Encoded
   }
 }
@@ -156,14 +164,14 @@ export declare namespace PrivatePlace {
  *
  * **Details**
  *
- * It holds no path, no word and no name of the session. Its mark and those of its places are numbers made from them.
+ * It holds no path, no word and no name of the session. Its mark and those of its places are hashes of them.
  *
  * @see {@link PrivateSign.Encoded} for fields such as `thread` and `clients`
  * @category models
  */
 export class PrivateSign extends S.Opaque<PrivateSign, { readonly brand: unique symbol }>()(
   S.Struct({
-    mark: S.Int.pipe(S.annotateKey({ description: "A number made from the session's identifier" })),
+    mark: Sha256.pipe(S.annotateKey({ description: "The hash of the session's identifier" })),
     size: S.Natural.pipe(S.annotateKey({ description: "How many bytes its transcripts held together" })),
     thread: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "The ordinary sessions that it is one thread with" })
@@ -187,7 +195,7 @@ export declare namespace PrivateSign {
    * @category models
    */
   export interface Encoded {
-    readonly mark: number
+    readonly mark: string
     readonly size: number
     readonly thread: ReadonlyArray<string>
     readonly clients: ReadonlyArray<ClientName.Encoded>
@@ -281,14 +289,15 @@ export declare namespace LearntFile {
 }
 
 /**
- * What a run found of some paths of a session, and what the list of owners said of them then
+ * What a run found of some paths of a session, and which lines of the list of owners held them then
  *
  * **Details**
  *
  * It keeps another owner, nobody, or a doubt. Folders change on their own, so a later look at the same path takes none
- * of it back. The list does, once it says something else of the path, of where it led or of a remote.
+ * of it back. A line of the list does that gives the place to the person and that did not when this was found. It is kept
+ * even then, because that line can be taken out again.
  *
- * @see {@link LearntVerdict.Encoded} for fields such as `paths` and `listed`
+ * @see {@link LearntVerdict.Encoded} for fields such as `paths` and `mine`
  * @category models
  */
 export class LearntVerdict extends S.Opaque<LearntVerdict, { readonly brand: unique symbol }>()(
@@ -299,8 +308,11 @@ export class LearntVerdict extends S.Opaque<LearntVerdict, { readonly brand: uni
     ends: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "The other places that they led to" })),
     within: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "The repositories that they stood in" })),
     remotes: S.Array(S.String).pipe(S.annotateKey({ description: "The addresses of the remotes of those" })),
-    listed: S.Array(S.String).pipe(
-      S.annotateKey({ description: "What the list of owners said of the paths, the places and the remotes" })
+    mine: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The lines that gave one of the places or the remotes to the person then" })
+    ),
+    others: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The folders listed for another owner then that held one of the places" })
     ),
     owners: S.Array(Owner).pipe(S.annotateKey({ description: "Whose they were, or nothing for nobody's" })),
     unread: S.Array(S.NonEmptyString).pipe(
@@ -311,7 +323,7 @@ export class LearntVerdict extends S.Opaque<LearntVerdict, { readonly brand: uni
     )
   }).pipe(
     $I.annotate("LearntVerdict", {
-      description: "What a run found of some paths of a session, and what the list of owners said of them then"
+      description: "What a run found of some paths of a session, and which lines of the list of owners held them then"
     })
   )
 ) {
@@ -345,7 +357,7 @@ export declare namespace LearntVerdict {
   /**
    * What was found of some paths, as plain data.
    *
-   * @see {@link LearntVerdict} for the schema that checks fields such as `paths` and `listed`
+   * @see {@link LearntVerdict} for the schema that checks fields such as `paths` and `mine`
    * @category models
    */
   export interface Encoded {
@@ -353,7 +365,8 @@ export declare namespace LearntVerdict {
     readonly ends: ReadonlyArray<string>
     readonly within: ReadonlyArray<string>
     readonly remotes: ReadonlyArray<string>
-    readonly listed: ReadonlyArray<string>
+    readonly mine: ReadonlyArray<string>
+    readonly others: ReadonlyArray<string>
     readonly owners: ReadonlyArray<Owner.Encoded>
     readonly unread: ReadonlyArray<string>
     readonly gone: string | null
@@ -380,8 +393,14 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
     plain: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "The paths of it that a run found nobody's while each of them stood" })
     ),
+    stood: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The paths of it whose repository a run could read while it stood" })
+    ),
     judged: S.Array(LearntVerdict).pipe(
       S.annotateKey({ description: "What a run found of its paths that no later look takes back" })
+    ),
+    beginnings: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The identifiers of the lines that its transcripts begin with" })
     ),
     matched: S.OptionFromNullOr(LearntStarter).pipe(
       S.annotateKey({ description: "The starter found by its first message, if one was" })
@@ -422,7 +441,9 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
         openedIn: A.dedupe(A.appendAll(before.openedIn, now.openedIn)),
         // Those of before that still count are among them.
         plain: now.plain,
+        stood: now.stood,
         judged: now.judged,
+        beginnings: A.dedupe(A.appendAll(before.beginnings, now.beginnings)),
         matched: O.firstSomeOf([now.matched, before.matched])
       })
 }
@@ -441,7 +462,9 @@ export declare namespace LearntSession {
     readonly shown: Shown.Encoded
     readonly openedIn: ReadonlyArray<string>
     readonly plain: ReadonlyArray<string>
+    readonly stood: ReadonlyArray<string>
     readonly judged: ReadonlyArray<LearntVerdict.Encoded>
+    readonly beginnings: ReadonlyArray<string>
     readonly matched: LearntStarter.Encoded | null
   }
 }
@@ -544,7 +567,7 @@ export class Learnt extends S.Opaque<Learnt, { readonly brand: unique symbol }>(
       ),
       privates: A.sort(
         privates,
-        Order.mapInput(Num.Order, ({ mark }: PrivateSign) => mark)
+        Order.mapInput(Str.Order, ({ mark }: PrivateSign) => mark)
       ),
       folders: A.sort(
         folders,

@@ -36,6 +36,7 @@ import type { PlaceRead } from "./ClaudeThreads.task.ts"
 import { examples } from "./Door.data.ts"
 import { Learnt } from "./Learnt.schema.ts"
 import { readLearnt } from "./Learnt.task.ts"
+import type { OlderSessions } from "./OlderSessions.task.ts"
 import type { MachineThreads } from "./OwnThreads.task.ts"
 import { machineThreads, readOwners } from "./OwnThreads.task.ts"
 import { readPrivateModels } from "./PrivateModels.task.ts"
@@ -160,6 +161,16 @@ export const goneLines = ({
   ]
 }
 
+/** The folders of some sessions with how many sessions each has, the most first. */
+const countedFolders = (some: ReadonlyArray<{ readonly folders: ReadonlyArray<string> }>) =>
+  pipe(
+    A.flatMap(some, ({ folders }) => folders),
+    A.groupBy((folder) => folder),
+    R.toEntries,
+    A.map(([folder, all]) => ({ folder, count: all.length })),
+    A.sort(Order.flip(Order.mapInput(Num.Order, ({ count }: { readonly count: number }) => count)))
+  )
+
 /**
  * The folders that hold a session back only because an earlier run found nobody's folder there, a line for each.
  *
@@ -172,18 +183,44 @@ export const goneLines = ({
  */
 export const nobodysLines = (held: MachineThreads["heldAsNobodys"]): ReadonlyArray<string> => {
   if (A.isReadonlyArrayEmpty(held)) return []
-  const folders = pipe(
-    A.flatMap(held, ({ folders: some }) => some),
-    A.groupBy((folder) => folder),
-    R.toEntries,
-    A.map(([folder, some]) => ({ folder, count: some.length })),
-    A.sort(Order.flip(Order.mapInput(Num.Order, ({ count }: { readonly count: number }) => count)))
-  )
   return [
-    `Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: ${held.length}. To let them in, name the folder under its owner in the list of owners.`,
-    ...A.map(folders, ({ folder, count }) => `Held as nobody's: ${folder}: ${count} sessions`)
+    `Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: ${held.length}. To let them in, add a line to the list of owners that names the folder itself under its owner. A line for a folder around it is not enough.`,
+    ...A.map(countedFolders(held), ({ folder, count }) => `Held as nobody's: ${folder}: ${count} sessions`)
   ]
 }
+
+/**
+ * The folders that hold a session back because an earlier list gave them to another owner, a line for each.
+ *
+ * **Details**
+ *
+ * Only those that the list gives to no other owner any more. A line that was taken out lets nothing go, so where it was a
+ * mistake, the person has to say whose the folder is.
+ *
+ * @category converting
+ */
+export const anothersLines = (held: MachineThreads["heldAsAnothers"]): ReadonlyArray<string> => {
+  if (A.isReadonlyArrayEmpty(held)) return []
+  return [
+    `Sessions held because an earlier list gave a folder they used to another owner, though no line does today: ${held.length}. If that line was a mistake and the folder is yours, name the folder itself under yourself. If it was right, nothing is to do.`,
+    ...A.map(countedFolders(held), ({ folder, count }) => `Given to another owner before: ${folder}: ${count} sessions`)
+  ]
+}
+
+/**
+ * The repositories that are younger than sessions of the person's that worked where they stand, a line for each.
+ *
+ * @category converting
+ */
+export const olderLines = ({ sessions, untold }: OlderSessions): ReadonlyArray<string> => [
+  ...(A.isReadonlyArrayEmpty(sessions)
+    ? []
+    : [
+        `Sessions of yours that are older than the repository that stands now where they worked: ${sessions.length}. Nothing here can tell whether another owner's clone stood there before.`
+      ]),
+  ...A.map(countedFolders(sessions), ({ folder, count }) => `Younger than ${count} sessions: ${folder}`),
+  ...A.map(untold, (folder) => `The disk does not tell the age of: ${folder}`)
+]
 
 /**
  * What the search for more places says, a line for each that holds threads and was not read.
@@ -241,6 +278,8 @@ export const ownersCommand = Command.make(
     const {
       goneFolders,
       heldAsNobodys,
+      heldAsAnothers,
+      older,
       parts,
       threads,
       matched,
@@ -258,6 +297,8 @@ export const ownersCommand = Command.make(
     yield* sayAll(countLines(storeCounts({ threads, now })))
     yield* sayAll(goneLines({ threads, goneFolders }))
     yield* sayAll(nobodysLines(heldAsNobodys))
+    yield* sayAll(anothersLines(heldAsAnothers))
+    yield* sayAll(olderLines(older))
     yield* Console.log(`Sessions of the private launcher, which go to no store: ${withheld}.`)
     yield* Console.log(`Sessions held back because one whose words they hold was not found: ${sourceGone}.`)
     yield* Console.log(`Sessions that name no model yet, so they were not looked into: ${waiting}.`)

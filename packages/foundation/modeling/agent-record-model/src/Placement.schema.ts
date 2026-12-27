@@ -78,11 +78,11 @@ class LinesRan extends S.Opaque<LinesRan, { readonly brand: unique symbol }>()(
   /** All the lines, wherever they ran. */
   static readonly total = (ran: Omit<LinesRan, "brand">): number => ran.mine + ran.listedPrivate + ran.elsewhere
 
-  /** Whose the folder is that most of them ran in. The person's own only when more ran there than in either other kind,
-   * so a tie is private. */
+  /** Whose the folder is that most of them ran in. The person's own only when more ran there than everywhere else
+   * together, so a tie is private. */
   static readonly home = (ran: Omit<LinesRan, "brand">) => {
     const most = Math.max(ran.listedPrivate, ran.elsewhere)
-    if (ran.mine > most) return Home.Enum.Mine
+    if (ran.mine > ran.listedPrivate + ran.elsewhere) return Home.Enum.Mine
     return ran.listedPrivate > 0 && ran.listedPrivate === most ? Home.Enum.ListedPrivate : Home.Enum.Nowhere
   }
 }

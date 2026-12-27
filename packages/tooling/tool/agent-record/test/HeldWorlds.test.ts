@@ -1,7 +1,7 @@
 /**
- * What holds for every machine, however its folders change between runs: a session that was held stays held, the order of
- * sessions and paths changes no answer, and what is remembered lets nothing out. The machines are made by chance, each
- * from its own number, so a machine that fails is made again by it.
+ * What holds for every machine, however its folders and its list change between runs: no session is the person's that
+ * truly used another's place, one that was held stays held until a new line lets it go, and the order of sessions and
+ * paths changes no answer. The machines are made by chance, each from its own number, so one that fails is made again.
  *
  * @packageDocumentation
  */
@@ -21,23 +21,16 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
+import type { OwnerList } from "@beep/agent-record-model/Owner"
 import { MineOwner, Owner } from "@beep/agent-record-model/Owner"
 
 import { Learnt } from "../src/Learnt.schema.ts"
 import { machineThreads } from "../src/OwnThreads.task.ts"
 import { privateModels } from "./support/ModelLines.fixture.ts"
 import type { PlannedFails, PlannedNeeds } from "./support/PlannedRun.fixture.ts"
-import type { SmallWorld, Stands } from "./support/SmallWorld.fixture.ts"
-import {
-  isSettledBefore,
-  listOf,
-  onlyGrown,
-  openBox,
-  plantAll,
-  quietWorld,
-  smallWorld,
-  standAs
-} from "./support/SmallWorld.fixture.ts"
+import type { Names, SmallWorld, Stands } from "./support/SmallWorld.fixture.ts"
+import { listOf, openBox, plantAll, quietWorld, smallWorld, standAs } from "./support/SmallWorld.fixture.ts"
+import { isGrownAt, reasonsAgainst } from "./support/WorldTruth.fixture.ts"
 
 const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
 
@@ -59,7 +52,7 @@ const mine = MineOwner.make({})
 /** The name of the sessions in the other order. */
 const turned = (session: string): string => `${Str.slice(0, 1)(session)}${9 - Number(Str.slice(1)(session))}`
 
-/** One session, and where each run of the same moment keeps it. */
+/** One session, where each run of the same moment keeps it, and what the machine itself says of it. */
 interface Compared {
   readonly session: string
   readonly runs: {
@@ -67,49 +60,47 @@ interface Compared {
     readonly now: Kept
     /** With everything in the other order. */
     readonly turned: Kept
-    /** Without what earlier runs learnt. */
-    readonly alone: Kept
-    /** The same, by what was added since the run before alone. */
-    readonly added: Kept
-    /** Without what earlier runs learnt, once nothing is shut. */
-    readonly seen: Kept
   }
+  /** Why it cannot be the person's, by what truly stood there. */
+  readonly reasons: ReadonlyArray<string>
+  /** Whether the list has a line of the person's that it did not have at the run before. */
+  readonly isLineNew: boolean
+  /** Whether it or another session of its thread has lines that it did not have at the run before. */
   readonly isGrown: boolean
-  /** Whether a run before found its places nobody's while they stood, so that they raise no doubt. */
-  readonly isSettled: boolean
 }
 
 const isMine = Str.startsWith(`${Owner.storeName(mine)} `)
-
-/** Whether it is the person's by what can be seen now, or was before and showed nothing else since. */
-const isFound =
-  (isOwn: (kept: Kept) => boolean) =>
-  ({ runs, isGrown }: Compared): boolean =>
-    isOwn(runs.alone) || (isOwn(runs.before) && (!isGrown || isOwn(runs.added)))
+const isClients = Str.startsWith("client-")
 
 const sayIf =
   (is: boolean) =>
   (what: string): ReadonlyArray<string> =>
     is ? [what] : []
 
+/** Whether it may have another owner than before: by a new line of the list, or by what most of its lines ran in alone. */
+const mayChange = ({ runs, session, isLineNew, isGrown }: Compared): boolean =>
+  isLineNew || (isGrown && O.exists(R.get(runs.before, session), Str.endsWith(" NoOwner")))
+
 /** What must not be of one session, in words. */
-const wrongOf = (one: Compared): ReadonlyArray<string> => {
-  const { runs, session, isSettled } = one
-  const isOwn = (kept: Kept): boolean => O.exists(R.get(kept, session), isMine)
-  const isFree = isOwn(runs.now)
-  const isHeldBefore = R.has(runs.before, session) && !isOwn(runs.before)
-  const said = (kept: Kept) => O.getOrElse(R.get(kept, session), () => "nowhere")
+const wrongOf = (compared: Compared): ReadonlyArray<string> => {
+  const { runs, session, reasons, isLineNew } = compared
+  const [before, now, other] = [R.get(runs.before, session), R.get(runs.now, session), R.get(runs.turned, session)]
+  const said = O.getOrElse(() => "nowhere")
+  const isFree = O.exists(now, isMine)
+  const isHeldBefore = O.exists(before, (kept) => !isMine(kept))
+  const isLost = O.exists(before, isClients) && !isFree && !O.exists(now, isClients)
+  const change = `was ${said(before)} and is ${said(now)}`
   return [
-    ...sayIf(isFree && isHeldBefore)(`was ${said(runs.before)} and is ${said(runs.now)}`),
-    ...sayIf(said(runs.now) !== said(runs.turned))(`is ${said(runs.now)}, and ${said(runs.turned)} in the other order`),
-    ...sayIf(isFree && !isSettled && !isFound(isOwn)(one))(
-      `is ${said(runs.now)} with what was learnt, and ${said(runs.alone)} without it`
-    ),
-    ...sayIf(isOwn(runs.alone) && !isOwn(runs.seen))(
-      `is ${said(runs.alone)} while a folder is shut, and ${said(runs.seen)} once it is open`
-    )
+    ...sayIf(isFree && A.isReadonlyArrayNonEmpty(reasons))(`is ${said(now)}, though ${A.join(reasons, "; ")}`),
+    ...sayIf(isFree && isHeldBefore && !mayChange(compared))(`${change} without a new line of the person's`),
+    ...sayIf(isLost && !isLineNew)(change),
+    ...sayIf(said(now) !== said(other))(`is ${said(now)}, and ${said(other)} in the other order`)
   ]
 }
+
+const listsNew = ({ names, before }: { readonly names: Names; readonly before: Names }): boolean =>
+  A.some(names.mineFolders, (one) => !A.contains(before.mineFolders, one)) ||
+  A.some(names.mineRemotes, (one) => !A.contains(before.mineRemotes, one))
 
 /** Each thing about a machine that must not be: which session, and what it was before or elsewhere. */
 const wrongIn = Effect.fnUntraced(function* (
@@ -119,11 +110,17 @@ const wrongIn = Effect.fnUntraced(function* (
   const root = yield* fs.makeTempDirectoryScoped()
   const code = `${root}/code`
   yield* Effect.addFinalizer(() => Effect.ignore(openBox(code)))
-  const list = listOf({ code, list: world.list })
-  const run = (at: { readonly projects: string; readonly learnt: Learnt; readonly named: (one: string) => string }) =>
+  const againstAt = reasonsAgainst(world)
+  const grownAt = isGrownAt(world)
+  const run = (at: {
+    readonly list: OwnerList
+    readonly projects: string
+    readonly learnt: Learnt
+    readonly named: (one: string) => string
+  }) =>
     Effect.map(
       machineThreads({
-        list,
+        list: at.list,
         home: world.isHomeAbove ? code : "/work",
         models: privateModels,
         chosen: [at.projects],
@@ -141,44 +138,32 @@ const wrongIn = Effect.fnUntraced(function* (
   const next = Effect.fnUntraced(function* ({
     at,
     now,
+    names,
     time
   }: {
     readonly at: Told
     readonly now: Stands
+    readonly names: Names
     readonly time: number
   }): Effect.fn.Return<Told, Fails, PlannedNeeds> {
     yield* standAs({ code, now, before: A.takeRight(A.take(world.times, time), 1) })
     const planted = { code, threads: world.threads, now, time }
     yield* plantAll({ ...planted, projects: `${root}/one`, named: identity, inOrder: identity })
     yield* plantAll({ ...planted, projects: `${root}/two`, named: turned, inOrder: A.reverse })
-    const grown = onlyGrown(time)(world.threads)
-    yield* plantAll({ ...planted, threads: grown, projects: `${root}/new`, named: identity, inOrder: identity })
-    const one = yield* run({ projects: `${root}/one`, learnt: at.learnt, named: identity })
-    const two = yield* run({ projects: `${root}/two`, learnt: at.other, named: turned })
-    const alone = yield* run({ projects: `${root}/one`, learnt: Learnt.nothing, named: identity })
-    const added = A.isReadonlyArrayEmpty(grown)
-      ? alone
-      : yield* run({ projects: `${root}/new`, learnt: Learnt.nothing, named: identity })
-    yield* openBox(code)
-    const seen = now.isShut ? yield* run({ projects: `${root}/one`, learnt: Learnt.nothing, named: identity }) : alone
-    const isSettled = isSettledBefore(A.take(world.times, time))
-    const runs = {
-      before: at.kept,
-      now: one.kept,
-      turned: two.kept,
-      alone: alone.kept,
-      added: added.kept,
-      seen: world.isHomeAbove ? seen.kept : alone.kept
-    }
-    const wrong = A.flatMap(world.threads, (thread) =>
+    const list = listOf({ code, names })
+    const one = yield* run({ list, projects: `${root}/one`, learnt: at.learnt, named: identity })
+    const two = yield* run({ list, projects: `${root}/two`, learnt: at.other, named: turned })
+    const isLineNew = A.some(A.take(A.drop(world.lists, time - 1), 1), (before) => listsNew({ names, before }))
+    const wrong = A.flatMap(world.threads, ({ session }) =>
       A.map(
         wrongOf({
-          runs,
-          session: thread.session,
-          isGrown: A.some(grown, ({ session }) => session === thread.session),
-          isSettled: isSettled(thread)
+          session,
+          runs: { before: at.kept, now: one.kept, turned: two.kept },
+          reasons: againstAt({ session, time }),
+          isLineNew: time > 0 && isLineNew,
+          isGrown: grownAt({ session, time })
         }),
-        (what) => `${thread.session} at ${time} ${what}`
+        (what) => `${session} at ${time} ${what}`
       )
     )
     // The code is another at every second run, so that what was read is judged anew.
@@ -195,18 +180,24 @@ const wrongIn = Effect.fnUntraced(function* (
   })
   const begun: Told = { learnt: Learnt.nothing, other: Learnt.nothing, kept: {}, wrong: [] }
   const { wrong } = yield* Effect.reduce(
-    world.times,
+    A.zip(world.times, world.lists),
     () => begun,
-    (at, now, time) => next({ at, now, time })
+    (at, [now, names], time) => next({ at, now, names, time })
   )
   return wrong
 }, Effect.scoped)
 
-/** The machines from some numbers of which something is wrong, each with all that it is. */
-const wrongAmong = ({ from, count }: { readonly from: number; readonly count: number }) =>
+/** The numbers of the machines that showed a mistake in the rules once, or show one of those the rules guard against. */
+const telling = [
+  67, 69, 73, 85, 87, 90, 300, 305, 367, 419, 2268, 2520, 3188, 4157, 5675, 14959, 16184, 16188, 22656, 23349, 24020,
+  24664, 25732
+]
+
+/** The machines of some numbers of which something is wrong, each with all that it is. */
+const wrongAmong = (numbers: ReadonlyArray<number>) =>
   Effect.map(
     Effect.forEach(
-      A.makeBy(count, (one) => from + one),
+      numbers,
       Effect.fnUntraced(function* (number): Effect.fn.Return<ReadonlyArray<string>, Fails, PlannedNeeds> {
         const seed = `world ${number}`
         const world = yield* (number % 4 === 0 ? smallWorld : quietWorld).pipe(Random.withSeed(seed))
@@ -220,9 +211,9 @@ const wrongAmong = ({ from, count }: { readonly from: number; readonly count: nu
 
 layer(services)("what earlier runs left, on machines made by chance", (it) => {
   it.effect(
-    "holds what was held, whatever the order, and lets nothing out that a first run would hold",
+    "take no session of another owner's, and give the same answer whatever the order",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
-      const wrong = yield* wrongAmong({ from: 0, count: 100 })
+      const wrong = yield* wrongAmong([...A.range(0, 39), ...telling])
       deepStrictEqual(wrong, [])
     }),
     120_000

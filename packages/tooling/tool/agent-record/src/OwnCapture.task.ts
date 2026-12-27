@@ -283,6 +283,9 @@ export const leftLines = ({
 }: Pick<OwnCapture, "plan" | "read" | "isWithoutNotes" | "isLearningAnew">): ReadonlyArray<string> => {
   const unread = O.match(read.others, { onNone: () => 0, onSome: ({ places }) => places.length })
   const gone = A.countBy(read.threads, ({ placement: { rule } }) => rule === PlacementRule.Enum.FolderGone)
+  const nobodys = A.dedupe(A.flatMap(read.heldAsNobodys, ({ folders }) => folders)).length
+  const anothers = A.dedupe(A.flatMap(read.heldAsAnothers, ({ folders }) => folders)).length
+  const younger = A.dedupe(A.flatMap(read.older.sessions, ({ folders }) => folders)).length
   const left = A.flatMap(
     [
       [plan.later, `Threads of yours that wait for the next run, as this one was full: ${plan.later}.`],
@@ -304,7 +307,19 @@ export const leftLines = ({
       ],
       [
         read.heldAsNobodys.length,
-        `Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: ${read.heldAsNobodys.length}. "agents owners" names those folders, and one line in the list of owners settles each.`
+        `Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: ${read.heldAsNobodys.length}, in ${nobodys} folders. "agents owners" names those folders, and a new line in the list of owners that names one settles it.`
+      ],
+      [
+        read.heldAsAnothers.length,
+        `Sessions held because an earlier list gave a folder they used to another owner, though no line does today: ${read.heldAsAnothers.length}, in ${anothers} folders. "agents owners" names those folders and says what to do if that line was a mistake.`
+      ],
+      [
+        read.older.sessions.length,
+        `Sessions of yours that are older than the repository that stands now where they worked: ${read.older.sessions.length}, in ${younger} repositories. Nobody knows what stood there before. "agents owners" names the repositories.`
+      ],
+      [
+        read.older.untold.length,
+        `Repositories whose age the disk does not tell, so no session was compared with them: ${read.older.untold.length}.`
       ],
       [read.unreadFiles, `Transcripts that could not be read: ${read.unreadFiles}.`],
       [unread, `Places that hold threads and were not read: ${unread}. "agents owners" names them.`]

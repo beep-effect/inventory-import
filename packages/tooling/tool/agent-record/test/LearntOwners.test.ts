@@ -332,7 +332,8 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was learnt o
       const third = yield* runAt({ ...where, mayLearnAnew: true })
       deepStrictEqual([taken(third.own), filesOf(third.files)], [[], []])
       deepStrictEqual(A.drop(leftLines(third.own), 1), [
-        "Sessions captured before that wait because nobody knows which repository they went under: 1. An earlier learnt.json or the manifest of the run that took them says it: put the run's folder back under sent/. Where both are lost they stay on this machine, and what was captured of them stays in the store."
+        "Sessions captured before that wait because nobody knows which repository they went under: 1. An earlier learnt.json or the manifest of the run that took them says it: put the run's folder back under sent/. Where both are lost they stay on this machine, and what was captured of them stays in the store.",
+        'Sessions of yours that are older than the repository that stands now where they worked: 1, in 1 repositories. Nobody knows what stood there before. "agents owners" names the repositories.'
       ])
     }, Effect.scoped)
   )
@@ -353,7 +354,8 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was learnt o
       const found = yield* plannedAt(where)
       deepStrictEqual(taken(found), ["s1"])
       deepStrictEqual(leftLines(found), [
-        'Threads to sort because a folder they used is gone and nobody is listed for it: 2. "agents owners" says where those folders stood.'
+        'Threads to sort because a folder they used is gone and nobody is listed for it: 2. "agents owners" says where those folders stood.',
+        'Sessions of yours that are older than the repository that stands now where they worked: 1, in 1 repositories. Nobody knows what stood there before. "agents owners" names the repositories.'
       ])
       deepStrictEqual(goneLines(found.read), [
         "Threads to sort because a folder they used is gone and nobody is listed for it: 2.",
@@ -397,7 +399,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was learnt o
       deepStrictEqual(
         A.map([alone, besideOlder], (one) => [
           Str.includes("learnt.previous.json")(one),
-          Str.includes('move away what stands there and run "agents capture --learn-anew" once')(one)
+          Str.includes('and run "agents capture --learn-anew" once')(one)
         ]),
         [
           [false, true],
@@ -417,6 +419,9 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was learnt o
       // To learn anew is for a file that is gone. A damaged one can still be put right.
       yield* stops({ mayLearnAnew: true })
       yield* fs.remove(file)
+      // The version before it says that it was kept, so it is lost, also for one who wants to learn anew.
+      yield* stops({ mayLearnAnew: true })
+      yield* fs.remove(`${where.data}/learnt.previous.json`)
       yield* stops({})
       yield* fs.symlink(`${where.data}/nowhere.json`, file)
       yield* stops({})

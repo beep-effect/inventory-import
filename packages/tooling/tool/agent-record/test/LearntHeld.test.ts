@@ -116,6 +116,31 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))(
     )
 
     it.effect(
+      "keeps of a private copy only the SHA-256 of its name and of the place that it left in doubt",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+        const fs = yield* FileSystem.FileSystem
+        const digest = yield* Digest.Digest
+        const { where, clone, code } = yield* workshop()
+        const own = yield* clone({ folder: "own", remote: "own" })
+        const file = `${code}/gone-notes/plans.md`
+        const ends = copyOf("s1") + opened({ file, session: "copy-one" }) + modelLine("private/one")
+        yield* plant({ ...where, session: "s1", folder: own })
+        yield* plant({ ...where, session: "copy-one", folder: own, ends })
+        yield* runAt(where)
+        const kept = yield* fs.readFileString(`${where.data}/learnt.json`)
+        const marks = yield* Effect.forEach(
+          ["copy-one", file],
+          (words) => digest.digestHex(Digest.sha256, new TextEncoder().encode(words)),
+          { concurrency: 1 }
+        )
+        deepStrictEqual(
+          A.map([...marks, "copy-one", "gone-notes", "plans.md"], (part) => Str.includes(part)(kept)),
+          [true, true, false, false, false]
+        )
+      }, Effect.scoped)
+    )
+
+    it.effect(
       "stays with its client when a private model runs in the copy that showed the client, and no more than that is kept",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
         const fs = yield* FileSystem.FileSystem
@@ -333,7 +358,8 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("a folder of nobod
       const later = yield* runAt(session)
       deepStrictEqual(taken(later.own), ["s1"])
       deepStrictEqual(leftLines(later.own), [
-        'Threads to sort because a folder they used is gone and nobody is listed for it: 1. "agents owners" says where those folders stood.'
+        'Threads to sort because a folder they used is gone and nobody is listed for it: 1. "agents owners" says where those folders stood.',
+        'Sessions of yours that are older than the repository that stands now where they worked: 1, in 1 repositories. Nobody knows what stood there before. "agents owners" names the repositories.'
       ])
     }, Effect.scoped)
   )
@@ -370,7 +396,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("a folder of nobod
   )
 
   it.effect(
-    "is that again once a run read the thread after the folder was taken off a client's list",
+    "stays with the client whose list named it once, also after the folder was taken off that list",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
       const fs = yield* FileSystem.FileSystem
       const { session, plain } = yield* beside()
@@ -390,7 +416,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("a folder of nobod
       const fourth = yield* runAt(session)
       deepStrictEqual(
         A.map([first, second, third, fourth], (one) => taken(one.own)),
-        [["s1"], [], ["s1"], ["s1"]]
+        [["s1"], [], [], []]
       )
     }, Effect.scoped)
   )

@@ -25,6 +25,8 @@ import type { HeldAsNobodys, ReadParts } from "./ClaudeThreads.task.ts"
 import { readClaudeParts } from "./ClaudeThreads.task.ts"
 import type { FileReadings } from "./FileReadings.task.ts"
 import type { Learnt } from "./Learnt.schema.ts"
+import type { OlderSessions } from "./OlderSessions.task.ts"
+import { olderSessions } from "./OlderSessions.task.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import type { TrustedThreads } from "./SameWords.rules.ts"
 import { placeTrusted } from "./SameWords.rules.ts"
@@ -54,9 +56,11 @@ export const readOwners = Effect.fn("agents.readOwners")(function* (
  *
  * @category models
  */
-export interface MachineThreads extends Omit<ReadParts, "gone">, TrustedThreads {
+export interface MachineThreads extends Omit<ReadParts, "gone" | "used">, TrustedThreads {
   /** The sessions that would be the person's own if an earlier run had not found nobody's folder. */
   readonly heldAsNobodys: ReadonlyArray<HeldAsNobodys>
+  /** The person's own sessions that ended before a repository they worked in was there. */
+  readonly older: OlderSessions
   /** The folders of projects that were read. */
   readonly projects: ReadonlyArray<string>
   /** The places that were not read, or nothing where only chosen folders were asked for. */
@@ -140,11 +144,14 @@ export const machineThreads = Effect.fn("agents.machineThreads")(function* (inpu
     onNone: () => read.parts,
     onSome: ({ sessions }) => A.map(read.parts, ThreadPart.unreadIn(sessions))
   })
-  const { gone, matches } = read
+  const { gone, matches, used } = read
   const placed = placeTrusted({ parts, matches, gone })
+  const own = ownSessions(placed.threads)
+  const older = yield* olderSessions({ used, parts: A.filter(parts, ({ session }) => HashSet.has(own, session)) })
   return {
     ...read,
     ...placed,
+    older,
     heldAsNobodys: heldOnlySo({ parts, matches, gone, threads: placed.threads, held: read.heldAsNobodys }),
     parts: A.filter(parts, ({ session }) => !HashSet.has(gone, session)),
     projects,

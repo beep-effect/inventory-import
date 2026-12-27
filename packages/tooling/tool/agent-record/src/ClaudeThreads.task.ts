@@ -46,16 +46,17 @@ import { FileRead } from "./FileReadings.schema.ts"
 import type { FileReadings } from "./FileReadings.task.ts"
 import { readAnew } from "./FileReadings.task.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
+import type { DoubtedPlace, MyPlace } from "./HeldVerdicts.rules.ts"
 import { makeHeldVerdicts, makePrivatePlaces } from "./HeldVerdicts.rules.ts"
-import type { LearntVerdict } from "./Learnt.schema.ts"
-import { Learnt, LearntFile, LearntSession, LearntWords } from "./Learnt.schema.ts"
+import { Learnt, LearntFile, LearntSession, LearntVerdict, LearntWords, PrivatePlace } from "./Learnt.schema.ts"
 import type { SessionNow } from "./LearntSessions.rules.ts"
 import type { Recalled } from "./LearntSessions.rules.ts"
 import { learntNow, matchWith, recallAmong, shownBefore } from "./LearntSessions.rules.ts"
+import type { UsedRepositories } from "./OlderSessions.task.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { namesPrivateModel } from "./PrivateModels.rules.ts"
 import { lookAt, nextModelIsPrivate } from "./PrivateModels.task.ts"
-import type { SameThread } from "./PrivateSigns.rules.ts"
+import type { ListedPlace, PrivateNow, SameThread } from "./PrivateSigns.rules.ts"
 import { privateSignsOf, signsFromPrivate } from "./PrivateSigns.rules.ts"
 import type { StarterCounts, WordsMatch } from "./ThreadLinks.rules.ts"
 import type { SessionStart } from "./ThreadLinks.rules.ts"
@@ -64,14 +65,16 @@ import type { PathOwners } from "./ThreadSigns.rules.ts"
 import {
   Shown,
   beginningOf,
+  beginsCut,
   isPlaceGone,
-  knownPlain,
+  knownStanding,
   makeShownIn,
   serverSigns,
   signsOf,
   textDoubts
 } from "./ThreadSigns.rules.ts"
-import { ThreadPart } from "./Threads.rules.ts"
+import { ThreadPart, grouped as groupedThreads } from "./Threads.rules.ts"
+import { distinct } from "./WrittenPaths.rules.ts"
 
 /**
  * A session's own transcript, or one of its children's. Those stand in a folder with its name. Older versions wrote a
@@ -90,6 +93,10 @@ interface SessionFile {
    */
   readonly copyOf: string
 }
+
+/** What a piece shows, in doubt where what came before the first line of its file is missing. */
+const withCut = ({ shown, isCut }: { readonly shown: Shown; readonly isCut: boolean }): Shown =>
+  Struct.assign(shown, { doubts: A.dedupe([...shown.doubts, ...(isCut ? [Doubt.Enum.HalfMissing] : [])]) })
 
 /** What a file shows that is not looked into. */
 const unseen = FileRead.make({ shown: Shown.sum([]), beginning: O.none(), isPrivate: false })
@@ -199,6 +206,8 @@ const unasked: PathOwners = {
   gone: O.none(),
   repositories: [],
   isPlain: false,
+  isInStanding: false,
+  once: [],
   ends: [],
   within: [],
   remotes: []
@@ -677,6 +686,10 @@ export interface ReadParts {
   readonly goneFolders: ReadonlyArray<GoneUse>
   /** The sessions that an earlier run found in nobody's folder, where that folder would be the person's own today. */
   readonly heldAsNobodys: ReadonlyArray<HeldAsNobodys>
+  /** The sessions that used a folder an earlier list gave to another owner, where today's list gives it to no other. */
+  readonly heldAsAnothers: ReadonlyArray<HeldAsAnothers>
+  /** The repositories that each session on this machine ran in or opened files in. */
+  readonly used: ReadonlyArray<UsedRepositories>
   /** All that is known now, for the next run. */
   readonly learnt: Learnt
 }
@@ -706,23 +719,57 @@ export interface HeldAsNobodys {
   readonly ran: OwnerSigns["ran"]
 }
 
+/**
+ * A session that used a folder of another owner, where today's list gives the folder to no other owner
+ *
+ * @category models
+ */
+export interface HeldAsAnothers extends Pick<HeldAsNobodys, "session" | "folders"> {}
+
 /** What to count of what earlier runs found of one session. */
-type JudgedOf = (one: LearntSession) => ReadonlyArray<LearntVerdict>
+type JudgedOf = (session: string) => ReadonlyArray<LearntVerdict>
+
+/** A session, with what earlier runs learnt of it. */
+type KnownSession = { readonly session: string; readonly learnt: O.Option<LearntSession> }
 
 /** What is told of the paths of a session, with what is known of it. */
-type LookOf = (before: O.Option<LearntSession>) => (at: string) => PathOwners
+type LookOf = (known: KnownSession) => (at: string) => PathOwners
 
-/** The hash of some words, by which they are found again without being kept. */
+/** The hash of a text, by which it is found again without being kept. */
 const hashOf = Effect.fnUntraced(function* (words: string): Effect.fn.Return<Sha256, ViewStopped, Digest.Digest> {
   const digest = yield* Digest.Digest
   const hash = yield* digest
     .digestHex(Digest.sha256, new TextEncoder().encode(words))
     .pipe(
-      Effect.mapError(({ message }) =>
-        ViewStopped.make({ reason: `The words that start a thread could not be compared: ${message}` })
-      )
+      Effect.mapError(({ message }) => ViewStopped.make({ reason: `The hash of a text could not be made: ${message}` }))
     )
   return Sha256.make(hash)
+})
+
+/** A doubt on a place of a private session, by hashes alone. */
+const placeInHashes = Effect.fnUntraced(function* ({
+  place,
+  lines,
+  depth,
+  doubt
+}: DoubtedPlace): Effect.fn.Return<PrivatePlace, ViewStopped, Digest.Digest> {
+  const mark = yield* hashOf(place)
+  const listed = yield* Effect.forEach(lines, hashOf, { concurrency: 1 })
+  return PrivatePlace.make({ mark, listed, depth, settled: [], doubt })
+})
+
+/** The person's lines on a place of a private session, by hashes alone. */
+const listedInHashes = Effect.fnUntraced(function* ({
+  place,
+  lines
+}: MyPlace): Effect.fn.Return<ListedPlace, ViewStopped, Digest.Digest> {
+  const mark = yield* hashOf(place)
+  const inHashes = yield* Effect.forEach(
+    lines,
+    ({ line, depth }) => Effect.map(hashOf(line), (hash) => ({ line: hash, depth })),
+    { concurrency: 1 }
+  )
+  return { mark, lines: inHashes }
 })
 
 /**
@@ -776,18 +823,29 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     // The first message can stand in a later piece, after a long line. Once it is found, no other piece is looked at.
     const pieces = readPieces(file).pipe(
       Stream.mapAccum(
-        () => !isMain,
-        (isSettled, lines): readonly [boolean, ReadonlyArray<FileRead>] => {
+        () => ({ isSettled: !isMain, hasBegun: !isMain }),
+        (
+          { isSettled, hasBegun },
+          lines
+        ): readonly [{ readonly isSettled: boolean; readonly hasBegun: boolean }, ReadonlyArray<FileRead>] => {
           if (namesPrivateModel({ lines, models })) {
             // Only its lines say whose a sub-agent's file beside its parent is.
             const { sameThreadAs } = isLoneChild ? shownIn({ lines, isMain }) : unseen.shown
             const shown = Struct.assign(unseen.shown, { sameThreadAs })
-            return [true, [Struct.assign(unseen, { shown, isPrivate: true })]]
+            return [{ isSettled: true, hasBegun: true }, [Struct.assign(unseen, { shown, isPrivate: true })]]
           }
           const beginning = isSettled ? O.none<Beginning>() : beginningOf(lines)
+          const isCut = hasBegun ? O.none<boolean>() : beginsCut(lines)
+          const shown = shownIn({ lines, isMain })
           return [
-            isSettled || O.isSome(beginning),
-            [FileRead.make({ shown: shownIn({ lines, isMain }), beginning, isPrivate: false })]
+            { isSettled: isSettled || O.isSome(beginning), hasBegun: hasBegun || O.isSome(isCut) },
+            [
+              FileRead.make({
+                shown: withCut({ shown, isCut: O.contains(isCut, true) }),
+                beginning,
+                isPrivate: false
+              })
+            ]
           ]
         }
       ),
@@ -879,7 +937,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     learnt: A.filter(learnt.sessions, ({ session }) => !HashSet.has(withheld, session)),
     now: A.map(grouped, ([session, own]) => sessionNow({ session, own }))
   })
-  const sessions = A.map(grouped, ([session, own]) => {
+  const found = A.map(grouped, ([session, own]) => {
     const all = Shown.sum(A.map(own, shownOf))
     const sources = A.filter(all.sameThreadAs, (source) => source !== session)
     // One that waits is no part yet, so what goes on in it is looked for by a later count.
@@ -916,6 +974,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       startedBy: A.filter(A.dedupe([...all.startedBy, ...recalled.startedBy]), (starter) => starter !== session),
       hasSource: isSourceKnown({ sources, hasFirstHalf, isHalf, recalled }),
       beginning: A.head(beginnings),
+      beginnings: A.getSomes(A.map(beginnings, ({ line }) => line)),
       isUnordered: areUnordered(beginnings),
       isApart: isApart({
         mains,
@@ -926,6 +985,46 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         needsSource && !hasFirstHalf && !wasWhole(recalled) && A.every(sources, (source) => HashSet.has(silent, source))
     }
   })
+
+  // A copy keeps the identifier of the first line, also one whose lines name only itself.
+  const startingWith = A.groupBy(
+    A.flatMap([...found, ...learnt.sessions], ({ session, beginnings }) =>
+      A.map(beginnings, (line) => ({ session, line }))
+    ),
+    ({ line }) => line
+  )
+  const sessions = A.map(found, (one) => {
+    const alike = A.flatMap(one.beginnings, (line) => O.getOrElse(R.get(startingWith, line), () => []))
+    const copies = A.filter(
+      A.map(alike, ({ session }) => session),
+      (session) => session !== one.session
+    )
+    return { ...one, belongsWith: A.dedupe([...one.belongsWith, ...copies]) }
+  })
+  // What a run found of the lines of a thread is true of each session that holds them, so a copy has it too.
+  const threadsKnown = groupedThreads([
+    ...A.map(sessions, ({ session, belongsWith, goesOnIn }) => ({
+      session,
+      sameThreadAs: [...belongsWith, ...goesOnIn],
+      judged: A.empty<LearntVerdict>()
+    })),
+    ...A.map(learnt.sessions, ({ session, shown, judged: before }) => ({
+      session: `${session} before`,
+      sameThreadAs: A.flatMap([session, ...shown.sameThreadAs, ...shown.goesOnIn], (one) => [one, `${one} before`]),
+      judged: before
+    }))
+  ])
+  const judgedInThread = HashMap.fromIterable(
+    A.flatMap(threadsKnown, (thread) => {
+      const all = LearntVerdict.grouped(A.flatMap(thread, (one) => LearntVerdict.each(one.judged)))
+      return A.map(thread, ({ session }) => [session, all] as const)
+    })
+  )
+  const judgedOf: JudgedOf = (session) =>
+    HashMap.get(judgedInThread, session).pipe(
+      O.orElse(() => HashMap.get(judgedInThread, `${session} before`)),
+      O.getOrElse(() => [])
+    )
 
   const known = { folders: learnt.folders, links }
   const folders = yield* makeFolderOwners({ list, home, learnt: known })
@@ -938,9 +1037,10 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     ...opened,
     ...named
   ]
+  const pathsJudged = A.flatMap(learnt.sessions, (one) => A.flatMap(one.judged, ({ paths }) => paths))
   const askAll = ({ ownersOf, shown }: { readonly shown: ReadonlyArray<Shown> } & Pick<typeof folders, "ownersOf">) =>
     Effect.forEach(
-      HashSet.fromIterable(A.flatMap(shown, placesOf)),
+      HashSet.fromIterable([...A.flatMap(shown, placesOf), ...pathsJudged]),
       (at) => Effect.map(ownersOf(at), (found) => [at, found] as const),
       { concurrency: 16 }
     )
@@ -956,18 +1056,16 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   const verdicts = makeHeldVerdicts(input.list)
   /** What is told of the paths of one session, by today's folders and by what earlier runs found of them. */
   const heldBy =
-    ({ judgedOf, found }: { readonly judgedOf: JudgedOf; readonly found: (at: string) => PathOwners }) =>
-    (before: O.Option<LearntSession>): ((at: string) => PathOwners) => {
-      const known = O.toArray(before)
-      return pipe(found, knownPlain(A.flatMap(known, ({ plain }) => plain)), verdicts.hold(A.flatMap(known, judgedOf)))
-    }
-  const lookFor = heldBy({ judgedOf: ({ judged }) => judged, found: look })
+    ({ judged, found }: { readonly judged: JudgedOf; readonly found: (at: string) => PathOwners }): LookOf =>
+    (one) =>
+      pipe(found, knownStanding(one.learnt), verdicts.hold(judged(one.session)))
+  const lookFor = heldBy({ judged: judgedOf, found: look })
   const signsOfServers = serverSigns(list)
   const signsLearnt =
     (lookOf: LookOf) =>
     (one: LearntSession): OwnerSigns =>
       OwnerSigns.sum([
-        signsOf(lookOf(O.some(one)))(shownBefore(one)),
+        signsOf(lookOf({ session: one.session, learnt: O.some(one) }))(shownBefore(one)),
         OwnerSigns.make(signsOfServers(one.shown.servers))
       ])
 
@@ -978,7 +1076,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   const asideOwners = yield* makeFolderOwners({ list, home, learnt: known })
   const askedAside = yield* askAll({ ownersOf: asideOwners.ownersOf, shown: asideShown })
   const lookAside = lookAmong(askedAside)
-  const lookAsideFor = heldBy({ judgedOf: ({ judged }) => judged, found: lookAside })
+  const lookAsideFor = heldBy({ judged: judgedOf, found: lookAside })
   const places = makePrivatePlaces(input.list)
   const linksOf = ({ session, shown }: { readonly session: string; readonly shown: Shown }) =>
     A.map(
@@ -992,10 +1090,9 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   const marksAside = A.flatMap(aside, ({ session, shown }) =>
     A.flatMap(O.toArray(shown), ({ compactions }) => A.map(compactions, (mark) => ({ session, mark })))
   )
-  const privates = privateSignsOf({
-    isSameJudge,
-    learnt: learnt.privates,
-    now: A.map(R.toEntries(A.groupBy(aside, ({ session }) => session)), ([session, own]) => {
+  const asideNow = yield* Effect.forEach(
+    R.toEntries(A.groupBy(aside, ({ session }) => session)),
+    Effect.fnUntraced(function* ([session, own]): Effect.fn.Return<PrivateNow, ViewStopped, Digest.Digest> {
       const isRead = A.every(own, ({ shown }) => O.isSome(shown))
       const shown = A.flatMap(own, (one) => O.toArray(one.shown))
       const before = A.filter(asideBefore, (one) => one.session === session)
@@ -1005,8 +1102,14 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         ...A.map(shown, signsOf(lookAside)),
         ...A.map(before, signsLearnt(lookAsideFor))
       ])
+      const lookBefore = (one: LearntSession) => lookAsideFor({ session, learnt: O.some(one) })
+      const doubted = [
+        ...A.flatMap(shown, (one) => places.doubted({ shown: one, look: lookAside })),
+        ...A.flatMap(before, (one) => places.doubted({ shown: shownBefore(one), look: lookBefore(one) }))
+      ]
       return {
         session,
+        mark: yield* hashOf(session),
         size: Num.sumAll(A.map(own, (one) => bytesOf(sizeOf(one)))),
         isRead,
         clients,
@@ -1015,13 +1118,18 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
           ...A.flatMap([...shown, ...wasShown], textDoubts),
           ...A.flatMap(ofServers, ({ doubts }) => doubts)
         ]),
-        places: [
-          ...A.flatMap(shown, (one) => places.doubted({ shown: one, look: lookAside })),
-          ...A.flatMap(before, (one) => places.doubted({ shown: shownBefore(one), look: lookAsideFor(O.some(one)) }))
-        ],
-        listed: A.flatMap(shown, places.listed)
+        places: yield* Effect.forEach(doubted, placeInHashes, { concurrency: 16 }),
+        listed: yield* Effect.forEach(places.listed({ shown: Shown.sum(shown), look: lookAside }), listedInHashes, {
+          concurrency: 16
+        })
       }
     }),
+    { concurrency: 1 }
+  )
+  const privates = privateSignsOf({
+    isSameJudge,
+    learnt: learnt.privates,
+    now: asideNow,
     links: [
       ...A.flatMap(aside, ({ session, shown }) =>
         A.flatMap(O.toArray(shown), (one) => linksOf({ session, shown: one }))
@@ -1038,7 +1146,10 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       )
     ]
   })
-  const signsAside = signsFromPrivate(privates)
+  const signsAside = signsFromPrivate({
+    privates,
+    mine: yield* Effect.forEach(places.mine, hashOf, { concurrency: 16 })
+  })
   // A thread that opens with words which one of them gave a tool may have been started by it, also once it is gone.
   const given = yield* Effect.forEach(
     A.flatMap(aside, ({ shown }) => A.flatMap(O.toArray(shown), ({ told }) => told)),
@@ -1057,7 +1168,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     (lookOf: LookOf) =>
     (session: (typeof sessions)[number]): OwnerSigns => {
       const { own, mains, isSourceMissing, isApart, isUnordered, recalled } = session
-      const signs = signsOf(lookOf(recalled.learnt))
+      const signs = signsOf(lookOf({ session: session.session, learnt: recalled.learnt }))
       return OwnerSigns.sum([
         ...A.match(mains, {
           onEmpty: () => [],
@@ -1176,6 +1287,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       signs: placedBy,
       sameThreadAs: one.belongsWith,
       match: O.map(follows, ({ match }) => match),
+      judged: judgedOf(one.session),
       look,
       verdicts
     })
@@ -1184,36 +1296,46 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   const learntGone = A.map(recall.gone, (one) =>
     LearntSession.make(
       Struct.assign(one, {
-        judged: verdicts.after({ before: one.judged, shown: shownBefore(one), today: knownPlain(one.plain)(look) })
+        judged: verdicts.after({
+          before: one.judged,
+          thread: judgedOf(one.session),
+          shown: shownBefore(one),
+          today: knownStanding(O.some(one))(look)
+        })
       })
     )
   )
 
   /** A session that would run in more of the person's own folders if an earlier run had not found them nobody's. */
   const nobodysThen = ({
-    known,
+    session,
+    learnt: before,
     signsBy
-  }: {
-    readonly known: O.Option<LearntSession>
-    readonly signsBy: (lookOf: LookOf) => OwnerSigns
-  }): ReadonlyArray<HeldAsNobodys> =>
-    A.flatMap(O.toArray(known), (one) => {
-      const { folders, others: judged } = verdicts.asNobodys({
-        judged: one.judged,
-        today: knownPlain(one.plain)(look)
-      })
-      return A.isReadonlyArrayEmpty(folders)
-        ? []
-        : [{ session: one.session, folders, ran: signsBy(heldBy({ judgedOf: () => judged, found: look })).ran }]
+  }: KnownSession & { readonly signsBy: (lookOf: LookOf) => OwnerSigns }): ReadonlyArray<HeldAsNobodys> => {
+    const { folders: places, others } = verdicts.asNobodys({
+      judged: judgedOf(session),
+      today: knownStanding(before)(look)
     })
+    return A.isReadonlyArrayEmpty(places)
+      ? []
+      : [{ session, folders: places, ran: signsBy(heldBy({ judged: () => others, found: look })).ran }]
+  }
   const heldAsNobodys = [
     ...A.flatMap(sessions, (one) =>
-      nobodysThen({ known: one.recalled.learnt, signsBy: (lookOf) => signsOfSession(lookOf)(one) })
+      nobodysThen({
+        session: one.session,
+        learnt: one.recalled.learnt,
+        signsBy: (lookOf) => signsOfSession(lookOf)(one)
+      })
     ),
     ...A.flatMap(recall.gone, (one) =>
-      nobodysThen({ known: O.some(one), signsBy: (lookOf) => signsLearnt(lookOf)(one) })
+      nobodysThen({ session: one.session, learnt: O.some(one), signsBy: (lookOf) => signsLearnt(lookOf)(one) })
     )
   ]
+  const heldAsAnothers = A.flatMap([...sessions, ...recall.gone], ({ session }): ReadonlyArray<HeldAsAnothers> => {
+    const places = verdicts.asAnothers(judgedOf(session))
+    return A.isReadonlyArrayNonEmpty(places) ? [{ session, folders: places }] : []
+  })
 
   const seen = yield* Effect.forEach(
     sessions,
@@ -1245,13 +1367,23 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     ],
     gone: HashSet.fromIterable(A.map(recall.gone, ({ session }) => session)),
     goneFolders: A.flatMap(sessions, ({ session, all, recalled }) => {
-      const lookOf = lookFor(recalled.learnt)
+      const lookOf = lookFor({ session, learnt: recalled.learnt })
       return [
         ...usesOfGone({ session, isRun: true, found: A.map(all.ran, ({ folder }) => lookOf(folder)) }),
         ...usesOfGone({ session, isRun: false, found: A.filter(A.map(all.opened, lookOf), isPlaceGone) })
       ]
     }),
     heldAsNobodys,
+    heldAsAnothers,
+    used: A.map(sessions, ({ session, all }) => ({
+      session,
+      folders: distinct(
+        A.flatMap([...A.map(all.ran, ({ folder }) => folder), ...all.opened], (at: string) => {
+          const { isInStanding, within } = look(at)
+          return isInStanding ? within : []
+        })
+      )
+    })),
     learnt: Learnt.make({
       ...(yield* folders.learnt),
       privates,

@@ -11,31 +11,30 @@
  */
 
 import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
 import { pipe } from "effect/Function"
-import * as Hash from "effect/Hash"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Struct from "effect/Struct"
 
+import type { Sha256 } from "@beep/agent-record-model/Common"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 
-import type { PrivatePlace } from "./Learnt.schema.ts"
-import { PrivateSign } from "./Learnt.schema.ts"
+import { PrivatePlace, PrivateSign } from "./Learnt.schema.ts"
 
 /**
- * What the list of owners says of one path, by numbers alone
+ * The person's lines of the list of owners on one place, by hashes alone
  *
  * @category models
  */
 export interface ListedPlace {
-  /** A number made from the path. */
-  readonly mark: number
-  /** A number made from what the list says of it. */
-  readonly listed: number
-  /** How deep the line goes that says it. */
-  readonly depth: number
+  /** The hash of the place. */
+  readonly mark: Sha256
+  /** The hash of each line, and how deep it goes. */
+  readonly lines: ReadonlyArray<{ readonly line: Sha256; readonly depth: number }>
 }
 
 /**
@@ -45,6 +44,8 @@ export interface ListedPlace {
  */
 export interface PrivateNow {
   readonly session: string
+  /** The hash of its identifier. */
+  readonly mark: Sha256
   /** How many bytes its transcripts hold together. */
   readonly size: number
   /** Whether every file of it could be read. */
@@ -54,7 +55,7 @@ export interface PrivateNow {
   readonly doubts: OwnerSigns["doubts"]
   /** What its paths leave uncertain. */
   readonly places: ReadonlyArray<PrivatePlace>
-  /** What the list of owners says of each of its paths, and how deep the line goes that says it. */
+  /** The person's lines on each of its places. */
   readonly listed: ReadonlyArray<ListedPlace>
 }
 
@@ -64,6 +65,12 @@ export interface PrivateNow {
  * @category models
  */
 export type SameThread = readonly [one: string, other: string]
+
+/** Whether two are one doubt, whatever lines have settled it since. */
+const isSameDoubt =
+  (one: PrivatePlace) =>
+  (other: PrivatePlace): boolean =>
+    Eq.equals(Struct.omit(one, ["settled"]), Struct.omit(other, ["settled"]))
 
 /** The sessions that some are one thread with, themselves among them, by way of those that are private. */
 const reachedFrom = (input: {
@@ -93,9 +100,9 @@ const reachedFrom = (input: {
  * **Details**
  *
  * A client that one of them ever showed stays its client. What its lines left uncertain is judged anew where all of it was
- * read, it is no smaller than before, and the list or the code is another. What a path left uncertain stays until the list
- * says something else of that path, because the folders can have changed on their own. One without any sign, or that is
- * one thread with no ordinary session, says nothing, so it is left out.
+ * read, it is no smaller than before, and the list or the code is another. What a path left uncertain is always kept,
+ * with each new line of the list that said since then that its place is the person's. Taking such a line out brings the
+ * doubt back. One without any sign, or that is one thread with no ordinary session, says nothing, so it is left out.
  *
  * @category converting
  */
@@ -124,16 +131,25 @@ export const privateSignsOf = (input: {
       )
     )
   )
-  const today = A.map(now, ({ session, size, isRead, listed, ...signs }) => {
-    const mark = Hash.string(session)
+  const today = A.map(now, ({ session, mark, size, isRead, listed, ...signs }) => {
     const before = HashMap.get(known, mark)
     const isJudgedAnew = isRead && !isSameJudge && !O.exists(before, (one) => size < one.size)
     // A line that was only half written then is whole once the session has grown, and was read again now.
     const isReadSince = isRead && O.exists(before, (one) => size > one.size)
+    const placesBefore = A.flatMap(O.toArray(before), ({ places }) => places)
     // It names no path, so only one that its lines still hold can be found again in the list.
-    const isSettled = (place: PrivatePlace): boolean =>
-      isRead &&
-      A.some(listed, (one) => one.mark === place.mark && one.listed !== place.listed && one.depth >= place.depth)
+    const settledOn = (place: PrivatePlace): ReadonlyArray<Sha256> =>
+      A.flatMap(listed, ({ mark: at, lines }) =>
+        at === place.mark
+          ? A.flatMap(lines, ({ line, depth }) =>
+              depth >= place.depth && !A.contains(place.listed, line) ? [line] : []
+            )
+          : []
+      )
+    const withSettled = (place: PrivatePlace): PrivatePlace =>
+      PrivatePlace.make(
+        Struct.assign(place, { settled: A.dedupe([...place.settled, ...(isRead ? settledOn(place) : [])]) })
+      )
     const reached = reachedFrom({ next, isPrivate, met: HashSet.make(session) })
     return PrivateSign.make({
       mark,
@@ -151,13 +167,10 @@ export const privateSignsOf = (input: {
             isJudgedAnew ? [] : A.filter(doubts, (doubt) => !isReadSince || doubt !== Doubt.Enum.PartUnread)
         })
       ]),
-      places: A.dedupe([
-        ...signs.places,
-        ...A.filter(
-          A.flatMap(O.toArray(before), ({ places }) => places),
-          (place) => !isSettled(place)
-        )
-      ])
+      places: A.map(
+        A.dedupe([...placesBefore, ...A.filter(signs.places, (place) => !A.some(placesBefore, isSameDoubt(place)))]),
+        withSettled
+      )
     })
   })
   const marks = HashSet.fromIterable(A.map(today, ({ mark }) => mark))
@@ -171,12 +184,22 @@ export const privateSignsOf = (input: {
 /**
  * What the sessions of a private model say about an ordinary one that is one thread with them.
  *
+ * **Details**
+ *
+ * The doubt on a place counts unless a line that settled it is in the list today.
+ *
  * @category getters
  */
-export const signsFromPrivate = (privates: ReadonlyArray<PrivateSign>): ((session: string) => OwnerSigns) => {
+export const signsFromPrivate = (input: {
+  readonly privates: ReadonlyArray<PrivateSign>
+  /** The hashes of the person's lines of the list as it is today. */
+  readonly mine: ReadonlyArray<Sha256>
+}): ((session: string) => OwnerSigns) => {
+  const lines = HashSet.fromIterable(input.mine)
+  const isSettled = ({ settled }: PrivatePlace): boolean => A.some(settled, (line) => HashSet.has(lines, line))
   const bySession = A.groupBy(
-    A.flatMap(privates, ({ thread, clients, doubts: ofLines, places }) => {
-      const doubts = A.dedupe([...ofLines, ...A.map(places, ({ doubt }) => doubt)])
+    A.flatMap(input.privates, ({ thread, clients, doubts: ofLines, places }) => {
+      const doubts = A.dedupe([...ofLines, ...A.flatMap(places, (place) => (isSettled(place) ? [] : [place.doubt]))])
       return A.map(thread, (session) => ({ session, signs: OwnerSigns.make({ clients, doubts }) }))
     }),
     ({ session }) => session

@@ -77,21 +77,29 @@ export const learntRemedy = Effect.fnUntraced(function* (
   const { file, previous } = yield* learntFiles(data)
   const isKept = yield* fs.exists(previous).pipe(Effect.orElseSucceed(() => false))
   const copy = isKept ? `${previous}, the version before it` : "a copy of your own"
-  return `Put a good copy back as ${file}, such as ${copy}. Where there is none, move away what stands there and run "agents capture --learn-anew" once: what it said of folders and sessions that are gone is then lost.`
+  return `Put a good copy back as ${file}, such as ${copy}. Where there is none, move away ${isKept ? "both files" : "what stands there"} and run "agents capture --learn-anew" once: what it said of folders and sessions that are gone is then lost.`
 })
 
 /**
  * What earlier runs learnt, by the folder the ledger is kept in, or nothing where none kept it.
+ *
+ * **Details**
+ *
+ * Where only the version before it is there, it was kept once and is lost, so the run stops.
  *
  * @category programs
  */
 export const readLearnt = Effect.fn("agents.readLearnt")(function* (
   data: string
 ): Effect.fn.Return<O.Option<KeptLearnt>, ViewStopped, FileSystem.FileSystem | Path.Path> {
-  const { file } = yield* learntFiles(data)
+  const { file, previous } = yield* learntFiles(data)
   const read = Effect.gen(function* () {
     const text = yield* textOf(file)
-    if (O.isNone(text)) return O.none()
+    if (O.isNone(text)) {
+      const before = yield* textOf(previous)
+      if (O.isNone(before)) return O.none()
+      return yield* ViewStopped.make({ reason: `${file} is not there, though ${previous} is.` })
+    }
     const learnt = yield* Learnt.FromJson.decodeEffect(text.value)
     return O.some({ learnt, text: text.value })
   })

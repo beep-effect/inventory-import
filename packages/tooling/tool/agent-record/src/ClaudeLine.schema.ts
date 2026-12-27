@@ -456,6 +456,7 @@ export class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol
             at: SignLine.writtenAt(self),
             isLaterHalf: true,
             compaction: SignLine.compaction(self),
+            line: O.none(),
             opening: O.none()
           })
         )
@@ -464,6 +465,7 @@ export class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol
             at: opening.at,
             isLaterHalf: false,
             compaction: O.none(),
+            line: O.filter(self.uuid, Str.isNonEmpty),
             opening: O.some(opening)
           })
         )
@@ -570,6 +572,10 @@ export class Beginning extends S.Opaque<Beginning, { readonly brand: unique symb
       S.OptionFromNullOr,
       S.annotateKey({ description: "The mark of the compaction it begins at" })
     ),
+    line: S.NonEmptyString.pipe(
+      S.OptionFromNullOr,
+      S.annotateKey({ description: "The harness's own id of its first message, which a copy keeps" })
+    ),
     opening: Opening.pipe(
       S.OptionFromNullOr,
       S.annotateKey({
@@ -590,6 +596,7 @@ export declare namespace Beginning {
     readonly at: string | null
     readonly isLaterHalf: boolean
     readonly compaction: string | null
+    readonly line: string | null
     readonly opening: Opening.Encoded | null
   }
 }
