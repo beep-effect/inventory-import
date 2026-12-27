@@ -16,7 +16,7 @@ import { ts } from "ts-morph"
 
 import type { DocApi, DocDiagnostic } from "@beep/doc-model/DocModel.schema"
 
-import { isSchemaType } from "./DocFacets.rules.ts"
+import { isSchemaType } from "./DocForm.rules.ts"
 
 interface Source {
   readonly sourceFile: ts.SourceFile

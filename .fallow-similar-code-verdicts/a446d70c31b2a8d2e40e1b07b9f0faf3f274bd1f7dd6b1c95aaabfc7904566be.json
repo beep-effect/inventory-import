@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a446d70c31b2a8d2e40e1b07b9f0faf3f274bd1f7dd6b1c95aaabfc7904566be",
+  "review_key": "similar-code:review:v1:8a3e560390ed0da3a36099dce87e4ea46f475768a5cedd29e32c0a40a7ecd857",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "madeForm gives the form of the value an expression makes. stepForm gives the form a step of a pipe makes out of the value it receives, so it reads the step's own signatures of one argument and can answer Same, for a step that returns what it was given. For the same call the two look at different types, the call's result and what that result returns, so neither could take the other's place."
+}
