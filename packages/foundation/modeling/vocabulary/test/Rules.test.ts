@@ -342,6 +342,32 @@ describe("coherenceFindings", () => {
   )
 
   it.effect(
+    "C3: a class between two cycles is on neither, so only the four classes of the cycles are reported",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const under = ({ prefLabel, key }: { readonly prefLabel: string; readonly key: string }) => ({
+        ...branch,
+        prefLabel,
+        parent: { kind: "Local", key }
+      })
+      const copy = withClasses({
+        Upper: under({ prefLabel: "Upper", key: "UpperTwin" }),
+        UpperTwin: under({ prefLabel: "Upper twin", key: "Upper" }),
+        Between: under({ prefLabel: "Between", key: "Upper" }),
+        Lower: { ...under({ prefLabel: "Lower", key: "LowerTwin" }), categoryParents: ["Between"] },
+        LowerTwin: under({ prefLabel: "Lower twin", key: "Lower" }),
+        Below: under({ prefLabel: "Below", key: "Lower" })
+      })
+      const { findings } = yield* findingsWith({ vocabulary: copy, list: exceptions })
+      expect(
+        A.map(
+          A.filter(findings, ({ detail }) => detail === "Its chain of parents comes back to it."),
+          ({ key }) => key
+        )
+      ).toEqual(["Upper", "UpperTwin", "Lower", "LowerTwin"])
+    })
+  )
+
+  it.effect(
     "C3: a cycle through a category parent and a local parent",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const found = yield* findingsOf(

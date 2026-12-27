@@ -26,14 +26,17 @@ import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
+import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -419,11 +422,50 @@ const onCycle: {
 )
 
 /**
+ * The classes whose chains of parents all end, settled from the top: first the classes with no parent in the
+ * vocabulary, then each class when its last parent is settled. A class that is left over is on a cycle or below one.
+ */
+const settledClasses = (vocabulary: Vocabulary): HashSet.HashSet<string> => {
+  const keys = R.keys(vocabulary.classes)
+  const parentsOf = (key: string) =>
+    A.filter(A.dedupe(classParents(vocabulary)(key)), (parent) => R.has(vocabulary.classes, parent))
+  const links = A.flatMap(keys, (key) => A.map(parentsOf(key), (parent) => ({ parent, key })))
+  const children = A.groupBy(links, ({ parent }) => parent)
+  const open = MutableHashMap.fromIterable(A.map(keys, (key) => Tuple.make(key, A.length(parentsOf(key)))))
+  const isOpen = (key: string) =>
+    open.pipe(
+      MutableHashMap.get(key),
+      O.exists((count) => count > 0)
+    )
+  const closed = (parent: string): ReadonlyArray<string> =>
+    O.match(R.get(children, parent), {
+      onNone: () => [],
+      onSome: A.flatMap(({ key }) => {
+        open.pipe(MutableHashMap.modify(key, Num.decrement))
+        return isOpen(key) ? [] : [key]
+      })
+    })
+  const levels = Iterable.unfold(A.filter(keys, P.not(isOpen)), (level) =>
+    A.isReadonlyArrayNonEmpty(level) ? O.some([level, A.flatMap(level, closed)]) : O.none()
+  )
+  return HashSet.fromIterable(Iterable.flatten(levels))
+}
+
+/** The classes on a cycle of parents. Only a class that `settledClasses` leaves over is walked on its own. */
+const classCycleMembers = (vocabulary: Vocabulary): HashSet.HashSet<string> => {
+  const settled = settledClasses(vocabulary)
+  return HashSet.fromIterable(
+    A.filter(R.keys(vocabulary.classes), (key) => !HashSet.has(settled, key) && onCycle(vocabulary, key))
+  )
+}
+
+/**
  * C3: a gist parent is on the gist list, a local parent and each category parent are classes of the vocabulary, and
  * no class is its own ancestor through either kind of parent (decision 12).
  */
-const c3 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
-  A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) => [
+const c3 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
+  const cycle = classCycleMembers(vocabulary)
+  return A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) => [
     ...O.match(gistParentName(term), {
       onNone: () => [],
       onSome: (name) =>
@@ -443,8 +485,9 @@ const c3 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
         ? []
         : [finding("C3", "Class", key, `Its category parent ${category} is not a class of the vocabulary.`)]
     ),
-    ...(onCycle(vocabulary, key) ? [finding("C3", "Class", key, "Its chain of parents comes back to it.")] : [])
+    ...(HashSet.has(cycle, key) ? [finding("C3", "Class", key, "Its chain of parents comes back to it.")] : [])
   ])
+}
 
 /**
  * C4 (decision 97): the classes with no parent are exactly the entries of the exception list, each with the same
