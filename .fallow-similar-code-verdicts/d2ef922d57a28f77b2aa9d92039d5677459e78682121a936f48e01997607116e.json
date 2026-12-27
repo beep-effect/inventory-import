@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2ef922d57a28f77b2aa9d92039d5677459e78682121a936f48e01997607116e",
+  "review_key": "similar-code:review:v1:6b173cad5fee9ce8e9e28514a9e702417c2b8a50c24502269bcbe480dc550f09",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The two are opposites. confirmStep lands only on an open draft: it creates and replaces the plan's items, writes each row's outcome and changes, and adds one confirm. takeBackStep covers every confirm in force: it puts replaced items back, removes created ones nobody changed, counts what it kept, and marks those confirms and rows taken back. Each also asks its own question of whether the press landed. The steps they share are already draftToLand, placeOf, saidBy and mapDraft."
+}

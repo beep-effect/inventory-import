@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fbddc3262e9a530b7d307518f156efa71f3b85438ae9abe4f4b1614217624f1a",
+  "review_key": "similar-code:review:v1:08d9d33a1757fed6b858c3f9cce53bb8966c633ebcd6d8d7983b0b6e69aefbf0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changesOfModel builds one select: the values an organization's imports wrote, from importDraft, importChangeRow and importBatchRow in a fixed join order. readsOf builds all the import store's shared reads, and its read of changed values calls changesOfModel. That select is written once; they are a caller and its part."
+}
