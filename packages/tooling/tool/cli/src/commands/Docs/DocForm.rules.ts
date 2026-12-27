@@ -142,17 +142,19 @@ const stepForm =
     )
   }
 
-// The value a call pipes through its own `pipe`: none for another call, the function of that name in a module imported
-// whole among them.
+// Whether a member is the `pipe` Effect gives its values. Any other of that name returns what its own type says.
+const isPipeableMember = ({ parent }: ts.Declaration): boolean =>
+  ts.isInterfaceDeclaration(parent) && parent.name.text === "Pipeable"
+
+// The value a call pipes through its own `pipe`: none for another call, a function of that name among them.
 const pipedValue =
   (checker: ts.TypeChecker) =>
-  ({ expression: callee }: ts.CallExpression): O.Option<ts.Expression> => {
-    if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== "pipe") return O.none()
-    const value = callee.expression
-    const isModule =
-      ts.isIdentifier(value) && A.some(checker.getSymbolAtLocation(value)?.declarations ?? [], ts.isNamespaceImport)
-    return isModule ? O.none() : O.some(value)
-  }
+  ({ expression: callee }: ts.CallExpression): O.Option<ts.Expression> =>
+    ts.isPropertyAccessExpression(callee) &&
+    callee.name.text === "pipe" &&
+    A.some(checker.getSymbolAtLocation(callee)?.declarations ?? [], isPipeableMember)
+      ? O.some(callee.expression)
+      : O.none()
 
 /**
  * The form of the value an expression makes, where the way it is written and the functions it calls decide it.
