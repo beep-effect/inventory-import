@@ -469,7 +469,7 @@ const csvOf = (rows: ReadonlyArray<string>): string =>
  * Dana's page with the review of a three-row import at change 9, each decision the model has making the next change.
  * A decision of Dana's runs `decide` before the model has it. `save` presses the download as the region does, with a
  * view of the import read at change 3: it waits, takes the rows on screen, runs `writing` and delivers their CSV.
- * `sent` is told the change and revision each download named, and one that names an earlier change is refused as the
+ * `sent` is told the change each download named, and one that names an earlier change is refused as the
  * server refuses it. `heldAt` gives the rows the model had left out at a change.
  */
 const reviewHeld = Effect.fnUntraced(function* (input: {
@@ -477,7 +477,7 @@ const reviewHeld = Effect.fnUntraced(function* (input: {
   readonly decide: Effect.Effect<void>
 }): Effect.fn.Return<
   {
-    readonly sent: Mock<(change: number, revision: number) => void>
+    readonly sent: Mock<(change: number) => void>
     /** Told each time the page asks for the review. */
     readonly read: Mock<() => void>
     readonly save: (writing: Effect.Effect<void>) => Effect.Effect<void>
@@ -544,7 +544,7 @@ const reviewHeld = Effect.fnUntraced(function* (input: {
       Effect.andThen(member.DecideRow(...args)),
       Effect.tap(() => lands(args[0].row))
     )
-  const sent = vi.fn<(change: number, revision: number) => void>()
+  const sent = vi.fn<(change: number) => void>()
   const registry = yield* registryOnTestClock({
     ...registryStart,
     signedIn: O.some(Atom.make(O.some(owner)).pipe(Atom.keepAlive)),
@@ -552,13 +552,12 @@ const reviewHeld = Effect.fnUntraced(function* (input: {
     endpoints: {
       imports: {
         recordReviewDownload: Effect.fnUntraced(function* ({ payload }): Effect.fn.Return<void, DraftMoved> {
-          sent(payload.change, payload.revision)
+          sent(payload.change)
           const change = changeNow()
           if (payload.change !== change)
             return yield* DraftMoved.make({
               detail: ReviewFailure.cases.MovedReviewDownload.make({}),
-              change,
-              revision: payload.revision
+              change
             })
         })
       }
@@ -572,7 +571,7 @@ const reviewHeld = Effect.fnUntraced(function* (input: {
   yield* answered
   const delivery = reviewDeliveryOf({
     registry,
-    view: viewAt({ id, change: 3, revision: 7 }),
+    view: viewAt({ id, change: 3 }),
     stamp: stampFor(readerTags.english)
   })
   const save = Effect.fnUntraced(function* (writing: Effect.Effect<void>): Effect.fn.Return<void> {
@@ -670,7 +669,7 @@ describe("status words", () => {
         words: ReviewWords.make({ out: "Excluida" }),
         headings: ["Fila", "Motivo"] as const
       }
-      const view = viewAt({ revision: 7 })
+      const view = viewAt({ change: 7 })
       const recorded = yield* Deferred.make<void>()
       const release = yield* Deferred.make<void>()
       const receipt = vi.fn()
@@ -700,7 +699,6 @@ describe("status words", () => {
           deliver: (file) =>
             Effect.sync(() =>
               registry.set(saveReviewCsvOf(view.id), {
-                view,
                 change: view.change,
                 file,
                 stamp: stampFor(readerTags.spanish)
@@ -718,8 +716,7 @@ describe("status words", () => {
           Struct.assign(
             Struct.assign(
               {
-                change: view.change,
-                revision: view.revision
+                change: view.change
               },
               stampFor(readerTags.spanish)
             ),
@@ -744,8 +741,8 @@ describe("status words", () => {
     "saves both files where another import's review is downloaded while the first is still being recorded",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       vi.mocked(saveCsv).mockClear()
-      const slow = viewAt({ id: importNo(96), change: 3, revision: 7 })
-      const quick = viewAt({ id: importNo(97), change: 5, revision: 2 })
+      const slow = viewAt({ id: importNo(96), change: 3 })
+      const quick = viewAt({ id: importNo(97), change: 5 })
       const recorded = yield* Deferred.make<void>()
       const release = yield* Deferred.make<void>()
       const registry = yield* registryOnTestClock({
@@ -787,16 +784,13 @@ describe("status words", () => {
         endpoints: {
           imports: {
             recordReviewDownload: () =>
-              Effect.fail(
-                DraftMoved.make({ detail: ReviewFailure.cases.MovedReviewDownload.make({}), change: 8, revision: 8 })
-              )
+              Effect.fail(DraftMoved.make({ detail: ReviewFailure.cases.MovedReviewDownload.make({}), change: 8 }))
           }
         }
       })
       registry.set(readerLanguage, readerTags.spanish)
-      const view = viewAt({ revision: 7 })
+      const view = viewAt({ change: 7 })
       registry.set(saveReviewCsvOf(view.id), {
-        view,
         change: 7,
         file: { fileName: "not-imported.csv", csv: "Fila,Motivo\n3,Excluida", rows: 1 },
         stamp: stampFor(readerTags.spanish)
@@ -819,7 +813,7 @@ describe("status words", () => {
       vi.mocked(saveCsv).mockClear()
       const { sent, save } = yield* reviewHeld({ id: importNo(91), decide: Effect.void })
       yield* save(Effect.void)
-      expect(sent).toHaveBeenCalledExactlyOnceWith(9, 7)
+      expect(sent).toHaveBeenCalledExactlyOnceWith(9)
       expect(saveCsv).toHaveBeenCalledExactlyOnceWith("not-imported.csv", csvOf([]))
     })
   )
@@ -843,7 +837,7 @@ describe("status words", () => {
       expect(sent).not.toHaveBeenCalled()
       yield* Deferred.succeed(answer, undefined)
       yield* Fiber.join(saving)
-      expect(sent).toHaveBeenCalledExactlyOnceWith(11, 7)
+      expect(sent).toHaveBeenCalledExactlyOnceWith(11)
       expect(heldAt(11)).toEqual(["row-2", "row-3"])
       expect(saveCsv).toHaveBeenCalledExactlyOnceWith("not-imported.csv", csvOf(heldAt(11)))
     })
@@ -868,7 +862,7 @@ describe("status words", () => {
       expect(sent).not.toHaveBeenCalled()
       yield* Deferred.succeed(answer, undefined)
       yield* Fiber.join(saving)
-      expect(sent).toHaveBeenCalledExactlyOnceWith(11, 7)
+      expect(sent).toHaveBeenCalledExactlyOnceWith(11)
       expect(heldAt(11)).toEqual(["row-2", "row-4"])
       expect(saveCsv).toHaveBeenCalledExactlyOnceWith("not-imported.csv", csvOf(heldAt(11)))
     })
@@ -881,7 +875,7 @@ describe("status words", () => {
       vi.mocked(saveCsv).mockClear()
       const { leeLeavesOut, readAgain, save, sent } = yield* reviewHeld({ id: importNo(94), decide: Effect.void })
       yield* save(Effect.andThen(leeLeavesOut("row-4"), readAgain))
-      expect(sent).toHaveBeenCalledExactlyOnceWith(9, 7)
+      expect(sent).toHaveBeenCalledExactlyOnceWith(9)
       expect(saveCsv).not.toHaveBeenCalled()
       notify.mockRestore()
     })
@@ -900,11 +894,11 @@ describe("status words", () => {
       expect(read).toHaveBeenCalledOnce()
       yield* save(Effect.void)
       yield* answered
-      expect(sent).toHaveBeenCalledExactlyOnceWith(9, 7)
+      expect(sent).toHaveBeenCalledExactlyOnceWith(9)
       expect(saveCsv).not.toHaveBeenCalled()
       expect(read).toHaveBeenCalledTimes(2)
       yield* save(Effect.void)
-      expect(sent).toHaveBeenLastCalledWith(10, 7)
+      expect(sent).toHaveBeenLastCalledWith(10)
       expect(heldAt(10)).toEqual(["row-3"])
       expect(saveCsv).toHaveBeenCalledExactlyOnceWith("not-imported.csv", csvOf(heldAt(10)))
       notify.mockRestore()
@@ -912,10 +906,10 @@ describe("status words", () => {
   )
 
   it.effect(
-    "asks for the not-imported file at the change and revision of the result on screen, and saves what comes back",
+    "asks for the not-imported file at the change of the result on screen, and saves what comes back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       vi.mocked(saveCsv).mockClear()
-      const asked = vi.fn<(change: number, revision: number) => void>()
+      const asked = vi.fn<(change: number) => void>()
       const csv = "Row,Reason\n3,Left out"
       const registry = yield* registryOnTestClock({
         ...registryStart,
@@ -923,15 +917,15 @@ describe("status words", () => {
           imports: {
             download: ({ payload }) =>
               Effect.sync(() => {
-                asked(payload.change, payload.revision)
+                asked(payload.change)
                 return csv
               })
           }
         }
       })
-      registry.set(saveNotImported, viewAt({ change: 3, revision: 7 }))
+      registry.set(saveNotImported, viewAt({ change: 3 }))
       yield* AtomRegistry.getResult(registry, saveNotImported, { suspendOnWaiting: true })
-      expect(asked).toHaveBeenCalledExactlyOnceWith(3, 7)
+      expect(asked).toHaveBeenCalledExactlyOnceWith(3)
       expect(saveCsv).toHaveBeenCalledExactlyOnceWith("not-imported-items.csv", csv)
     })
   )
@@ -940,9 +934,9 @@ describe("status words", () => {
     "reads the import again when the result has moved since the screen read it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const notify = vi.spyOn(toast, "error").mockImplementation(() => "test-toast")
-      const view = viewAt({ revision: 7 })
+      const view = viewAt({ change: 7 })
       const read = vi.fn(() => view)
-      const moved = DraftMoved.make({ detail: ReviewFailure.cases.MovedDownload.make({}), change: 1, revision: 7 })
+      const moved = DraftMoved.make({ detail: ReviewFailure.cases.MovedDownload.make({}), change: 1 })
       const registry = yield* registryOnTestClock({
         ...registryStart,
         endpoints: { imports: { get: () => Effect.sync(read), download: () => Effect.fail(moved) } }
@@ -971,7 +965,7 @@ describe("status words", () => {
         }
       })
       registry.set(readerLanguage, readerTags.spanish)
-      registry.set(saveNotImported, viewAt({ revision: 7 }))
+      registry.set(saveNotImported, viewAt({ change: 7 }))
       yield* AtomRegistry.getResult(registry, saveNotImported, { suspendOnWaiting: true })
       expect(saveCsv).not.toHaveBeenCalled()
       const retry = registry.get(readerWording).say(stillWriting, reviewFailures)

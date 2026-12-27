@@ -249,8 +249,8 @@ const heldBackBy = (input: {
   const { registry, id, pressedOn, error } = input
   const since = DateTime.subtract(apiNow(registry), { milliseconds: 1 })
   askImportAgain({ registry, id })
-  const until = ImportPlace.make({ change: error.change, revision: error.revision })
-  const newer = error.change > pressedOn.change || error.revision > pressedOn.revision
+  const until = ImportPlace.make({ change: error.change })
+  const newer = error.change > pressedOn.change
   const heldBack = newer
     ? HeldBack.make({ read: false, said: O.none() })
     : HeldBack.make({ read: true, said: O.some(error.reason), samePlace: true })
@@ -374,8 +374,7 @@ export const pressConfirmOf = perKey((id: ImportId) =>
       const named = pressOf(press)
       // The review's change where the screen holds one: the import's view can be a read behind it.
       const pressedOn = ImportPlace.make({
-        change: O.match(press, { onNone: () => viewed.value.change, onSome: ({ seen }) => seen }),
-        revision: viewed.value.revision
+        change: O.match(press, { onNone: () => viewed.value.change, onSome: ({ seen }) => seen })
       })
       registry.set(
         holdOf(id),

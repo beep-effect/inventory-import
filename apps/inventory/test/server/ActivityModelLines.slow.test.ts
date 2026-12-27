@@ -668,51 +668,6 @@ layer(TypedApp)("an import confirmed through the model and later removed", (it) 
   )
 
   it.effect(
-    "keeps its confirm line and its take-back line once each when an old table still holds an item of it",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      Failure,
-      // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient
-    > {
-      const fileName = "removed_model_alone.csv"
-      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
-      const sql = yield* SqlClient.SqlClient
-      const marcus = as("mem_marcus")
-      const file = yield* stage(new File([oneRowCsv({ sku: "RMA-1001", name: "Model alone" })], fileName))
-      const staged = yield* upload({ client, table: file }).pipe(marcus)
-      const confirmed = yield* client.imports
-        .commit({ params: { id: staged.id }, payload: confirmOf(staged) })
-        .pipe(marcus)
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      const reopened = yield* takeBackAndReopen({ client, id: staged.id, confirmed })
-      const ofFile = (line: Activity) => Str.includes(fileName)(line.detail)
-      const saidOf = (lines: ReadonlyArray<Activity>) =>
-        A.filter(lines, (line) => ofFile(line) && (line.action === "ImportedItems" || tookBack(line)))
-      const before = yield* trailHolding({
-        read: client.activity.recent().pipe(marcus),
-        holds: (lines) => saidOf(lines).length === 2
-      })
-
-      // What an import from before left in the retired tables: a confirm and an item that names it.
-      const oldBatch = SecureRandom.uuidV4Unsafe()
-      yield* sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
-        VALUES (${oldBatch}, 'org_prairie', ${staged.id}, 'mem_marcus', 'Marcus Oyelaran', '2026-11-01T00:00:00.000Z')`
-      yield* sql`INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost, importId, batchId,
-          sourceRow, createdById, createdBy, createdAt)
-        VALUES (${SecureRandom.uuidV4Unsafe()}, 'org_prairie', 'RMA-1001', 'RMA-1001', 'Model alone', 'Components',
-          'EA', '1', ${staged.id}, ${oldBatch}, 2, 'mem_marcus', 'Marcus Oyelaran', '2026-11-01T00:00:00.000Z')`
-      yield* client.imports.remove({ params: { id: staged.id }, payload: removeOf(reopened) }).pipe(marcus)
-      const after = yield* waitRemovedTrail({ client, fileName })
-      expect(saidOf(after)).toEqual(saidOf(before))
-      const gone = yield* client.imports
-        .get({ query: { row: [] }, params: { id: staged.id } })
-        .pipe(marcus, Effect.flip)
-      expect(ImportNotFound.is(gone)).toBe(true)
-    })
-  )
-
-  it.effect(
     "shows a confirm line that arrives after the removal once, with the operator who pressed",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,

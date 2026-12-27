@@ -70,10 +70,10 @@ const listedAsWrangler = json([
     results: [
       made("d1_migrations", 'CREATE TABLE "d1_migrations"(id INTEGER)'),
       made("importChunk", 'CREATE TABLE "importChunk" (id TEXT, rows TEXT)'),
-      made("item", 'CREATE TABLE "item" (id TEXT)'),
-      made("itemSearch", "CREATE VIRTUAL TABLE itemSearch USING fts5(name)"),
-      made("itemSearch_config", "CREATE TABLE 'itemSearch_config'(k PRIMARY KEY, v)"),
-      made("itemSearch_data", "CREATE TABLE 'itemSearch_data'(id INTEGER PRIMARY KEY, block BLOB)"),
+      made("itemRow", 'CREATE TABLE "itemRow" (id TEXT)'),
+      made("itemRowSearch", "CREATE VIRTUAL TABLE itemRowSearch USING fts5(name)"),
+      made("itemRowSearch_config", "CREATE TABLE 'itemRowSearch_config'(k PRIMARY KEY, v)"),
+      made("itemRowSearch_data", "CREATE TABLE 'itemRowSearch_data'(id INTEGER PRIMARY KEY, block BLOB)"),
       made("sqlite_sequence", "CREATE TABLE sqlite_sequence(name,seq)"),
       made("user", 'CREATE TABLE "user" ("id" text)')
     ],
@@ -87,7 +87,7 @@ const dumpText = A.join(
   [
     "PRAGMA defer_foreign_keys=TRUE;",
     `INSERT INTO "user" ("id") VALUES('usr_dana');`,
-    `INSERT INTO "item" ("id") VALUES('itm_1');`,
+    `INSERT INTO "itemRow" ("id") VALUES('itm_1');`,
     longRow,
     ""
   ],
@@ -332,18 +332,18 @@ describe("the tables a dump names", () => {
           name: "__alchemy_migrations",
           sql: O.some('CREATE TABLE "__alchemy_migrations" (id INTEGER PRIMARY KEY, hash text NOT NULL)')
         }),
-        ListedTable.make({ name: "item", sql: O.some('CREATE TABLE "item" (id TEXT)') }),
-        ListedTable.make({ name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(name)") }),
-        ListedTable.make({ name: "itemSearch_data", sql: O.some("CREATE TABLE 'itemSearch_data'(id INTEGER)") }),
-        ListedTable.make({ name: "itemSearchLog", sql: O.some("CREATE TABLE itemSearchLog (id TEXT)") }),
+        ListedTable.make({ name: "itemRow", sql: O.some('CREATE TABLE "itemRow" (id TEXT)') }),
+        ListedTable.make({ name: "itemRowSearch", sql: O.some("CREATE VIRTUAL TABLE itemRowSearch USING fts5(name)") }),
+        ListedTable.make({ name: "itemRowSearch_data", sql: O.some("CREATE TABLE 'itemRowSearch_data'(id INTEGER)") }),
+        ListedTable.make({ name: "itemRowSearchLog", sql: O.some("CREATE TABLE itemRowSearchLog (id TEXT)") }),
         ListedTable.make({ name: "sqlite_sequence", sql: O.none() }),
         ListedTable.make({ name: "user", sql: O.some('CREATE TABLE "user" ("id" text)') })
       ])
-    ).toEqual(["item", "itemSearchLog", "user"])
+    ).toEqual(["itemRow", "itemRowSearchLog", "user"])
   })
 
   it("a row longer than D1 loads back is counted by its table, and a row at the limit is not", () => {
-    const [open, close] = [`INSERT INTO "item" ("id") VALUES('`, "');"]
+    const [open, close] = [`INSERT INTO "itemRow" ("id") VALUES('`, "');"]
     const atLimit = `${open}${Str.repeat(longestStatement - Str.length(open) - Str.length(close))("x")}${close}`
     expect(Str.length(atLimit)).toBe(longestStatement)
     expect(
@@ -352,7 +352,7 @@ describe("the tables a dump names", () => {
   })
 
   it("a row of multibyte text is measured in UTF-8 bytes, as D1 counts it, not in characters", () => {
-    const [open, close] = [`INSERT INTO "item" ("name") VALUES('`, "');"]
+    const [open, close] = [`INSERT INTO "itemRow" ("name") VALUES('`, "');"]
     const room = longestStatement - Str.length(open) - Str.length(close)
     // "é" is two bytes in UTF-8: the body fills the room exactly, with one "x" when the room is odd.
     const body = `${Str.repeat(Math.floor(room / 2))("é")}${Str.repeat(room % 2)("x")}`
@@ -362,7 +362,7 @@ describe("the tables a dump names", () => {
     expect(new TextEncoder().encode(oneOver).length).toBe(longestStatement + 1)
     expect(Str.length(oneOver)).toBeLessThan(longestStatement)
     expect(tooLongToRestore(atLimit)).toEqual([])
-    expect(tooLongToRestore(A.join([atLimit, oneOver], "\n"))).toEqual([{ table: "item", rows: 1 }])
+    expect(tooLongToRestore(A.join([atLimit, oneOver], "\n"))).toEqual([{ table: "itemRow", rows: 1 }])
   })
 })
 
@@ -639,7 +639,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       expect(started(w)).toEqual([
         `ask: ${stagingShell} env CI=true bunx alchemy state read inventory/staging/Database --read-only --profile inventory-staging`,
         `ask: ${stagingShell} env WRANGLER_LOG=log ${flags} execute DUMP_DATABASE --remote --json --command ${tablesQuery}`,
-        `quiet: ${stagingShell} env WRANGLER_LOG=none ${flags} export DUMP_DATABASE --remote --skip-confirmation --no-schema --table importChunk --table item --table user --output ${output}`
+        `quiet: ${stagingShell} env WRANGLER_LOG=none ${flags} export DUMP_DATABASE --remote --skip-confirmation --no-schema --table importChunk --table itemRow --table user --output ${output}`
       ])
       expect(path.basename(output)).toBe("rows.sql.part")
       expect(path.basename(path.dirname(output))).toMatch(/^\.incomplete-/)
@@ -714,7 +714,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       first.stopped.pipe(O.exists(Str.includes("Wrangler in the selected staging account")), assertTrue)
       const odd = world({
         tables: workstationAnswer({
-          stdout: json([{ results: [{ name: "item --remote", sql: "CREATE TABLE x" }] }]),
+          stdout: json([{ results: [{ name: "itemRow --remote", sql: "CREATE TABLE x" }] }]),
           stderr: "",
           code: 0
         })
@@ -804,7 +804,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       assertNone(exported.stopped)
       expect(exported.files).toEqual([expect.stringMatching(/^pr-42-.*Z\.sql$/)])
       expect(A.some(empty.current.log, Str.includes("0 rows of 3 tables"))).toBe(true)
-      expect(A.some(empty.current.log, Str.includes('exists(select 1 from "item")'))).toBe(true)
+      expect(A.some(empty.current.log, Str.includes('exists(select 1 from "itemRow")'))).toBe(true)
       expect(A.some(empty.current.log, Str.includes(privateLink))).toBe(false)
 
       const checkEmpty = Effect.succeed(
@@ -824,10 +824,10 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       for (const contents of [
         "<html>bad download</html>",
-        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "item" ("id") VALUES('torn`,
+        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "itemRow" ("id") VALUES('torn`,
         `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "unlisted" ("id") VALUES('another table');`,
-        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "item" VALUES('row') extra text ('tail');`,
-        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "item" VALUES();`
+        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "itemRow" VALUES('row') extra text ('tail');`,
+        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "itemRow" VALUES();`
       ]) {
         const refused = yield* run(world({ contents: O.some(contents) }), { stage: "pr-42" })
         assertSome(
@@ -843,7 +843,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     "counts multiline D1 statements with escaped quotes, nested values and blobs as one row",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const contents = O.some(
-        `PRAGMA defer_foreign_keys=TRUE;\r\nINSERT INTO "item" ("i"")d","data") VALUES (replace('a''b;\r\nsecond','\\r',char(13)),X'00af');\r\nINSERT INTO "item" VALUES ('quoted ) tail') \r\n;`
+        `PRAGMA defer_foreign_keys=TRUE;\r\nINSERT INTO "itemRow" ("i"")d","data") VALUES (replace('a''b;\r\nsecond','\\r',char(13)),X'00af');\r\nINSERT INTO "itemRow" VALUES ('quoted ) tail') \r\n;`
       )
       const w = world({ contents })
       const exported = yield* run(w, {})
@@ -856,7 +856,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     "preserves a quoted escape and multibyte text across the file stream chunks",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const prefix = `PRAGMA defer_foreign_keys=TRUE;
-INSERT INTO "item" ("id") VALUES ('`
+INSERT INTO "itemRow" ("id") VALUES ('`
       const chunkSize = 64 * 1024
       const toFirstBoundary = Str.repeat(chunkSize - Str.length(prefix) - 1)("x")
       const toSecondBoundary = Str.repeat(chunkSize - 2)("y")
@@ -865,7 +865,7 @@ INSERT INTO "item" ("id") VALUES ('`
       const result = yield* run(w, {})
       assertNone(result.stopped)
       expect(A.some(w.current.log, Str.includes("1 rows of 3 tables"))).toBe(true)
-      expect(A.some(w.current.log, Str.includes("1 rows of item are longer"))).toBe(true)
+      expect(A.some(w.current.log, Str.includes("1 rows of itemRow are longer"))).toBe(true)
     })
   )
 

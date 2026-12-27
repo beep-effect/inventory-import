@@ -293,7 +293,8 @@ const changesOf = (
  *
  * **Details**
  *
- * A confirm that landed already, and one on an import the state does not hold, leave the state as it is.
+ * A confirm that landed already, one on an import that is not open, and one on an import the state does not hold, leave
+ * the state as it is.
  *
  * @category combinators
  */
@@ -301,7 +302,8 @@ export const confirmStep = (input: Landing & { readonly plan: ConfirmPlan }): Ca
   const { actor, at, importId, plan, press, state } = input
   const organizationId = actor.organizationId
   const landed = A.some(state.confirms, (one) => one.organizationId === organizationId && one.id === press)
-  return O.match(draftToLand(Struct.assign(input, { landed })), {
+  const open = O.filter(draftToLand(Struct.assign(input, { landed })), (draft) => DraftStatus.is.Open(draft.status))
+  return O.match(open, {
     onNone: () => state,
     onSome: (draft) => {
       const written = plannedItems(plan)
@@ -347,8 +349,8 @@ export const confirmStep = (input: Landing & { readonly plan: ConfirmPlan }): Ca
         Struct.assign(entry, {
           draft: Struct.assign(entry.draft, {
             status: "Imported",
-            // One revision on: a confirmed import is never taken for the open one of the same revision.
-            revision: entry.draft.revision + 1,
+            // One change on: a confirmed import is never taken for the open one of the same change.
+            change: entry.draft.change + 1,
             // What its matches took back is let go: there is nothing left to name.
             takenBack: [],
             confirmed: O.some(DraftStamp.make({ by: actor.name, at }))
@@ -487,7 +489,7 @@ export const takeBackStep = (input: Landing): CatalogState => {
       return mapDraft(next, organizationId, importId, (entry) =>
         Struct.assign(entry, {
           draft: Struct.assign(entry.draft, {
-            revision: entry.draft.revision + 1,
+            change: entry.draft.change + 1,
             status: DraftStatus.is.Imported(entry.draft.status) ? "TakenBack" : entry.draft.status
           } as const)
         })

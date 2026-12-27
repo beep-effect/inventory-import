@@ -105,15 +105,14 @@ export const takeBackAvailabilityOf = perKey((id: ImportId) => {
 export const refreshTakeBackStatus = Atom.fnSync((id: ImportId, get) => get.refresh(importStatus(id)))
 
 /**
- * Saves the CSV the server issued and recorded for this result, at the change and revision the screen shows.
+ * Saves the CSV the server issued and recorded for this result, at the change the screen shows.
  *
  * @category programs
  */
 export const saveNotImported = apiRuntime.fn<ImportView>()((view, get) => {
   const payload = DownloadRequest.make({
     commandId: SecureRandom.uuidV4Unsafe(),
-    change: view.change,
-    revision: view.revision
+    change: view.change
   })
   return catalogApi
     .send((api) => api.imports.download({ params: { id: view.id }, payload }))

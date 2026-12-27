@@ -182,7 +182,7 @@ const recover = Effect.fn("journey.takeBack.recover")(function* (
   const view = yield* read()
   if (needsNoRecovery(view)) return yield* Console.log(`Recovery: ${pending.id} is ${view.status}, no reversal needed`)
   const seen = yield* recoveryVersion(view)
-  yield* Console.log(`Recovery: taking back ${pending.id} at revision ${seen}`)
+  yield* Console.log(`Recovery: taking back ${pending.id} at change ${seen}`)
   const accepted = yield* input.submitTakeBack({ address, seen })
   if (!accepted || !ImportStatus.is.TakenBack((yield* read()).status))
     return yield* JourneyFailed.make({

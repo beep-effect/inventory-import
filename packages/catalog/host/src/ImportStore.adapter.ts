@@ -16,7 +16,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { and, eq, isNull, or, sql } from "drizzle-orm"
+import { and, eq, or, sql } from "drizzle-orm"
 
 import { Drizzle } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
@@ -113,7 +113,6 @@ export const ImportStoreD1 = Layer.effect(
       build: ({ request: { audit, fact }, db }) => {
         const tag = sql`json_extract(${fact}, '$._tag')`
         const change = sql`json_extract(${fact}, '$.change')`
-        const revision = sql`json_extract(${fact}, '$.revision')`
         return db
           .insert(activity)
           .select(
@@ -134,10 +133,8 @@ export const ImportStoreD1 = Layer.effect(
                 and(
                   eq(importDraft.organizationId, audit.org),
                   eq(importDraft.id, sql`json_extract(${fact}, '$.importId')`),
-                  // Each number the fact names must be the draft's; a fact that names neither proves nothing.
-                  sql`coalesce(${change}, ${revision}) IS NOT NULL`,
-                  or(isNull(change), eq(importDraft.draftChange, change)),
-                  or(isNull(revision), eq(importDraft.revision, revision)),
+                  // A fact that names no change equals no draft's, so it is not recorded: it proves nothing.
+                  eq(importDraft.draftChange, change),
                   or(
                     and(sql`${tag} = 'ReviewDownload'`, eq(importDraft.draftStanding, sql`'Open'`)),
                     and(sql`${tag} = 'Downloaded'`, sql`${importDraft.draftStanding} IN ('Imported', 'TakenBack')`)
@@ -162,7 +159,7 @@ export const ImportStoreD1 = Layer.effect(
           Span.before({
             "import.id": write.fact.importId,
             "import.rows": write.fact.rows,
-            ...R.getSomes({ "import.revision": write.fact.revision })
+            ...R.getSomes({ "import.change": write.fact.change })
           }),
           Span.outcome((recorded) => !recorded)
         )

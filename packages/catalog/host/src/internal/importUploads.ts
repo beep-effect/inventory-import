@@ -392,7 +392,6 @@ export const uploadsOf = Effect.fnUntraced(function* (
             fileName: importUpload.fileName,
             headJson: importUpload.headJson,
             rowCount: importUpload.rowCount,
-            status: sql`'Open'`.as("status"),
             createdAt: sql`${r.at}`.as("createdAt"),
             needsAtStart: sql`${r.needsAtStart}`.as("needsAtStart")
           })

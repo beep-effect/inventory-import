@@ -13,7 +13,6 @@ import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -115,7 +114,6 @@ const commandsOverTwin = Effect.gen(function* () {
         )
       })
     )
-  const changedOnce = (importId: ImportId) => onDraft({ importId, moved: identity })
   const taken = ConfirmTaken.make({ replacements: [] })
   // A line of the import in Activity, in the words the model's own lines use.
   const lineOf = Effect.fnUntraced(function* (input: {
@@ -169,14 +167,10 @@ const commandsOverTwin = Effect.gen(function* () {
         suggestions: proposed
       })
       const plan = confirmPlan({ draft: importId, review: current, authors: saved.authors })
-      // Asked again right before the landing: another press may have confirmed the import while this one read it.
-      // Where that other press is this one, sent twice at once, it is taken.
-      const { confirms: landed, drafts } = yield* Ref.get(memory)
-      if (A.some(landed, (one) => one.id === commandId)) return taken
-      const open = A.some(drafts, (one) => one.draft.id === importId && DraftStatus.is.Open(one.draft.status))
-      if (!open) return yield* NotOpen.make({})
       yield* confirmLanded({ memory, actor, importId, press: ConfirmId.make(commandId), plan })
-      yield* changedOnce(importId)
+      // The landing itself asks whether the import is open: another press may have confirmed it while this one read it.
+      const { confirms: landed } = yield* Ref.get(memory)
+      if (!A.some(landed, (one) => one.id === commandId)) return yield* NotOpen.make({})
       return ConfirmTaken.make({
         replacements: A.filterMap(
           A.filter(plan.rows, PlannedRow.guards.Update),
@@ -212,7 +206,7 @@ const commandsOverTwin = Effect.gen(function* () {
     })
     yield* onDraft({
       importId: draft.id,
-      moved: (held) => Struct.assign(held, { status: "Open", revision: held.revision + 1 } as const)
+      moved: (held) => Struct.assign(held, { status: "Open" } as const)
     })
     yield* Ref.update(memory, (state) => Struct.assign(state, { activity: A.append(state.activity, said) }))
   })
@@ -229,7 +223,6 @@ const commandsOverTwin = Effect.gen(function* () {
     const holding = O.filter(pressed, () => A.isReadonlyArrayNonEmpty(inForce))
     const { actor } = yield* Effect.fromOption(holding).pipe(Effect.mapError(() => NotImported.make({})))
     yield* takeBackLanded({ memory, actor, importId, press: commandId })
-    yield* changedOnce(importId)
   })
   const heldConfirm: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
   const reopen: ImportCommandsShape["reopen"] = Effect.fnUntraced(function* ({

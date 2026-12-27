@@ -47,7 +47,7 @@ export const SpanKey = LiteralKit([
   "gen_ai.tool.name",
   // An import: its ids, how it ended, and its rows by outcome.
   "import.id",
-  "import.revision",
+  "import.change",
   "import.result",
   "import.rows",
   "import.rows.ready",

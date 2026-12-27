@@ -460,7 +460,7 @@ checkpoint during cutover. Keep staging exports through verification of transfer
 `--dry-run` prints the steps without contacting the provider.
 
 **What is in it.** One `INSERT` for each row of every table that holds the app's rows, and no schema. Left out are
-the search index (`itemSearch` and the tables SQLite keeps for it), SQLite's own tables and the migrations'
+the search index (`itemRowSearch` and the tables SQLite keeps for it), SQLite's own tables and the migrations'
 ledger: D1 refuses to export a database that has a full-text index unless the tables are named, and a new
 database has all three from its own migrations.
 
@@ -468,15 +468,36 @@ database has all three from its own migrations.
 
 The recipe below is for a disposable stage with an empty destination. For isolated staging, follow the [continuity plan](../goals/security-audit/PLAN.md#staging-cutover). Its migrations and seeds create organization and account rows with fixed IDs. Reconcile those rows during the rehearsal. Preserve every open import and its uploaded chunks, including records that exceed D1's per-statement limit. Keep deployment disabled until both the database and Durable Objects match the source checkpoint.
 
-1. Deploy the new stage. Its database then has every table, the search index, the triggers that fill it and the
-   ledger, and no rows of the app's. Load before anyone signs in to it.
+**The new stage's migrations must stop where the dumped database's stopped.** The dump holds rows and no schema, so a
+stage deployed from newer code can lack a table or a column the rows name, and the load then fails. A dump taken
+before `20261226225348_old_import_tables_gone`, for example, has rows for `item` and `importBatch`, which that migration drops.
+Neither the file nor its name says which migrations its database had. Ask the source database when you take the dump,
+because a later deploy moves its answer on:
+
+```bash
+CLOUDFLARE_ACCOUNT_ID=<account> bunx wrangler d1 execute <source database> --remote \
+  --command "SELECT name FROM __alchemy_migrations ORDER BY name"
+```
+
+Keep the list beside the dump. Then find the code with exactly those migrations. It is the commit deployed to the source,
+if you know it. Otherwise take the names of the commits that changed the folder from the first command, and list the
+folder at each with the second until it matches:
+
+```bash
+git log --first-parent --format='%h %ad %s' --date=short origin/main -- apps/inventory/migrations
+git ls-tree --name-only <commit>:apps/inventory/migrations
+```
+
+1. Deploy the new stage from a worktree at that commit. Its database then has every table the dump names, the search
+   index, the triggers that fill it and the ledger, and no rows of the app's. Load before anyone signs in to it.
 2. Read the new database's name and account (`attr.databaseName`, `attr.accountId`):
 
    ```bash
    bunx alchemy state read inventory/<new stage>/Database --read-only --profile <profile>
    ```
 
-3. Load the file if the dump reported no rows above D1's statement limit. If it did, keep the original dump and
+3. Ask the new database for its migrations with the query above, and go on only if the two lists are the same. Then
+   load the file if the dump reported no rows above D1's statement limit. If it did, keep the original dump and
    rehearse a transfer that can preserve those rows. Verify their counts and contents against the source checkpoint
    before using the restored database.
 
@@ -485,6 +506,10 @@ The recipe below is for a disposable stage with an empty destination. For isolat
    ```
 
 4. Open the new stage, sign in, and compare the Items page's count and one search with the old stage's.
+5. Deploy the current code to the new stage. The newer migrations then run on the restored rows. Compare the same
+   counts and the search again.
+
+Not tried on a deployed stage: a deploy from an older commit, and the newer migrations on restored rows.
 
 Three things to know, each seen on a local database (PLAN, step 3) and none on a deployed one:
 

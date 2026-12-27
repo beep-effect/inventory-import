@@ -115,7 +115,7 @@ export const ImportCommandsOverTwins = Layer.effect(
       )
       yield* takeBackLanded({ memory, actor, importId, press: commandId })
     })
-    // The store twin's draft open again, one revision on. One that is open already stays as it is.
+    // The store twin's draft open again, one change on. One that is open already stays as it is.
     const opened = Effect.fnUntraced(function* (importId: ImportId): Effect.fn.Return<void> {
       const { organizationId } = yield* pressing
       yield* Ref.update(memory, (state) =>
@@ -125,7 +125,7 @@ export const ImportCommandsOverTwins = Layer.effect(
             entry.draft.id === importId &&
             !DraftStatus.is.Open(entry.draft.status)
               ? Struct.assign(entry, {
-                  draft: Struct.assign(entry.draft, { status: "Open", revision: entry.draft.revision + 1 } as const)
+                  draft: Struct.assign(entry.draft, { status: "Open", change: entry.draft.change + 1 } as const)
                 })
               : entry
           )

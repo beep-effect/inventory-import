@@ -10,7 +10,6 @@ import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from
 import { organization } from "@inventory/access-host/Organization.table"
 
 import { catalogChecks } from "./internal/catalogChecks.ts"
-import { confirmedColumns } from "./internal/sharedColumns.ts"
 
 /**
  * A projected confirm, with counts populated when the item write or take-back finishes.
@@ -22,7 +21,10 @@ export const importBatchRow = sqliteTable(
   {
     organizationId: text("organizationId").notNull(),
     id: text("id").notNull(),
-    ...confirmedColumns(),
+    importId: text("importId").notNull(),
+    confirmedById: text("confirmedById").notNull(),
+    confirmedByName: text("confirmedByName").notNull(),
+    confirmedAt: text("confirmedAt").notNull(),
     created: integer("created"),
     updated: integer("updated"),
     already: integer("already"),

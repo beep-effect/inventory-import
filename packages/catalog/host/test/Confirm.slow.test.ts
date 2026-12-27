@@ -26,7 +26,7 @@ import { audit, head, startDraft } from "./support/imports.ts"
 
 layer(stores)("D1 download line", (it) => {
   it.effect(
-    "records only a Review download for the open draft at the requested revision",
+    "records only a Review download for the open draft at the requested change",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       SqlError.SqlError | StorageUnavailable,
@@ -37,10 +37,9 @@ layer(stores)("D1 download line", (it) => {
       const importId = yield* startDraft
       const draft = yield* imports.find(importId, editor.organizationId)
       assertSome(
-        O.map(draft, ({ change, revision, fileName }) => ({ change, revision, fileName })),
+        O.map(draft, ({ change, fileName }) => ({ change, fileName })),
         {
           change: 0,
-          revision: 0,
           fileName: head.fileName
         }
       )
@@ -49,7 +48,7 @@ layer(stores)("D1 download line", (it) => {
       const evidence = Struct.assign(stamp, {
         importId,
         change: O.some(0),
-        revision: O.some(0),
+        revision: O.none(),
         fileName: head.fileName,
         rows: 0,
         csvHash: stamp.catalogHash
@@ -66,11 +65,11 @@ layer(stores)("D1 download line", (it) => {
       })
       const stale = yield* imports.recordDownload({
         audit: line,
-        fact: ActivityFact.cases.ReviewDownload.make({ ...evidence, revision: O.some(1) })
+        fact: ActivityFact.cases.ReviewDownload.make({ ...evidence, change: O.some(1) })
       })
       expect([wrote, retried, conflicting, stale]).toEqual([true, true, false, false])
-      // Each number the fact names is compared, on a press of its own; one it leaves out is not, and naming neither
-      // proves nothing.
+      // The change the fact names is compared, on a press of its own. A fact that names none proves nothing, and neither
+      // does the revision a line stored before imports stopped having one still holds.
       const recordedAt = Effect.fnUntraced(function* (named: {
         readonly change: O.Option<number>
         readonly revision: O.Option<number>
@@ -79,11 +78,11 @@ layer(stores)("D1 download line", (it) => {
         const at = ActivityFact.cases.ReviewDownload.make({ ...evidence, ...named })
         return yield* imports.recordDownload({ audit: press, fact: at })
       })
-      const behind = yield* recordedAt({ change: O.some(1), revision: O.some(0) })
+      const behind = yield* recordedAt({ change: O.some(1), revision: O.none() })
       const revisionOnly = yield* recordedAt({ change: O.none(), revision: O.some(0) })
       const changeOnly = yield* recordedAt({ change: O.some(0), revision: O.none() })
       const neither = yield* recordedAt({ change: O.none(), revision: O.none() })
-      expect([behind, revisionOnly, changeOnly, neither]).toEqual([false, true, true, false])
+      expect([behind, revisionOnly, changeOnly, neither]).toEqual([false, false, true, false])
       const receipts = yield* sql`SELECT id, action FROM activity
         WHERE organizationId = ${line.organizationId} AND id = ${line.id}`
       expect(receipts).toEqual([{ id: line.id, action: "ReviewDownload" }])

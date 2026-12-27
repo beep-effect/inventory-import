@@ -24,7 +24,7 @@ const fields = {
   kind: SuggestionKind,
   rowId: RowId.pipe(emptyAsNone({ description: "The suggested row, or empty for a column suggestion" })),
   rowNumber: S.OptionFromNullOr(S.Int).pipe(
-    $I.annotate("SuggestionRowNumber", {
+    $I.annotate("RowNumber", {
       description: "The row number recorded for a suggestion, when it concerns a row."
     })
   ),

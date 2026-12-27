@@ -68,12 +68,6 @@ interface MigrationsShape {
 }
 
 const searchTables = [
-  "itemSearch",
-  "itemSearch_data",
-  "itemSearch_idx",
-  "itemSearch_content",
-  "itemSearch_docsize",
-  "itemSearch_config",
   "itemRowSearch",
   "itemRowSearch_data",
   "itemRowSearch_idx",
@@ -81,15 +75,7 @@ const searchTables = [
   "itemRowSearch_docsize",
   "itemRowSearch_config"
 ]
-const triggers = [
-  "item_search_insert",
-  "item_search_update",
-  "item_search_delete",
-  "itemRow_search_insert",
-  "itemRow_search_update",
-  "itemRow_search_delete",
-  "confirmPlanGeneration"
-]
+const triggers = ["itemRow_search_insert", "itemRow_search_update", "itemRow_search_delete", "confirmPlanGeneration"]
 const accounted = [...searchTables, "d1_migrations", "__alchemy_migrations", "__drizzle_migrations"]
 
 type TableConfig = ReturnType<typeof getTableConfig>
@@ -166,11 +152,8 @@ const hasDeferredPlanKey = (row: CatalogRow) =>
 const handWrittenProblem = (physical: ReadonlyArray<CatalogRow>): O.Option<string> => {
   const missing = A.findFirst(searchTables, (name) => !A.some(physical, (row) => row.name === name))
   if (O.isSome(missing)) return O.some(`Restore the FTS5 search table or its shadow ${missing.value}.`)
-  const notFts = A.findFirst(
-    ["itemSearch", "itemRowSearch"],
-    (name) => !A.some(physical, (row) => row.name === name && /\bUSING\s+fts5\s*\(/i.test(row.sql))
-  )
-  if (O.isSome(notFts)) return O.some(`Restore ${notFts.value} as an FTS5 virtual table.`)
+  const isFts = A.some(physical, (row) => row.name === "itemRowSearch" && /\bUSING\s+fts5\s*\(/i.test(row.sql))
+  if (!isFts) return O.some("Restore itemRowSearch as an FTS5 virtual table.")
   return A.some(physical, hasDeferredPlanKey)
     ? O.none()
     : O.some("Restore the confirmPlanPiece foreign key as DEFERRABLE INITIALLY DEFERRED.")

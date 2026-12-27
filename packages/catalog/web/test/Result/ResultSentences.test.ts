@@ -79,14 +79,12 @@ const result = resultOf(["Created", "Created", "Created", "Updated", "Updated", 
 
 describe("the Result step's sentences", () => {
   it("offers Take back only to a reader who may import, while the import still affects items", () => {
-    const view = viewAt({ revision: 1, status: "Imported", takeBack })
+    const view = viewAt({ change: 1, status: "Imported", takeBack })
     expect(takeBackOffered({ view, canImport: true })).toBe(true)
     expect(takeBackOffered({ view, canImport: false })).toBe(false)
-    expect(takeBackOffered({ view: viewAt({ revision: 1, status: "TakenBack", takeBack }), canImport: true })).toBe(
-      false
-    )
+    expect(takeBackOffered({ view: viewAt({ change: 1, status: "TakenBack", takeBack }), canImport: true })).toBe(false)
     const changedAll = viewAt({
-      revision: 1,
+      change: 1,
       status: "Imported",
       takeBack: TakeBackState.make(Struct.assign(takeBack, { removable: 0, restorable: 0, changedCount: 4 }))
     })
@@ -96,11 +94,11 @@ describe("the Result step's sentences", () => {
   })
 
   it("says what a take-back removes and puts back", () => {
-    expect(undoesSentence(viewAt({ revision: 1, takeBack }))).toBe(
+    expect(undoesSentence(viewAt({ change: 1, takeBack }))).toBe(
       "removes the 3 items that items.csv created and puts back the 1 item it replaced as it was before"
     )
     expect(
-      undoesSentence(viewAt({ revision: 1, takeBack: TakeBackState.make(Struct.assign(takeBack, { restorable: 0 })) }))
+      undoesSentence(viewAt({ change: 1, takeBack: TakeBackState.make(Struct.assign(takeBack, { restorable: 0 })) }))
     ).toBe("removes the 3 items that items.csv created")
   })
 
@@ -128,14 +126,14 @@ describe("the Result step's sentences", () => {
 
   it("names what a take-back would put back and each column no field read", () => {
     const view = viewAt({
-      revision: 1,
+      change: 1,
       status: "Imported",
       unusedColumns: [UnusedColumn.make({ index: 3, letter: "D", label: "Notes", filled: 1 })]
     })
     expect(omittedSentence({ view, result })).toBe(
       "A take-back puts back the 2 items this import replaced as they were before, unless changed since. · “Notes” is not imported (1 row has a value)"
     )
-    expect(omittedSentence({ view: viewAt({ revision: 1, status: "TakenBack" }), result })).toBe("")
+    expect(omittedSentence({ view: viewAt({ change: 1, status: "TakenBack" }), result })).toBe("")
   })
 
   it("says what the take-back did over every confirm it undid", () => {
@@ -147,12 +145,12 @@ describe("the Result step's sentences", () => {
       restored: 0,
       kept: 1
     })
-    expect(tookBackSentence(viewAt({ revision: 1, history: [event] }))).toEqual(
+    expect(tookBackSentence(viewAt({ change: 1, history: [event] }))).toEqual(
       O.some("Took back 3 items from items.csv, kept 1")
     )
-    expect(tookBackSentence(viewAt({ revision: 1 }))).toEqual(O.some("items.csv has nothing left to take back"))
+    expect(tookBackSentence(viewAt({ change: 1 }))).toEqual(O.some("items.csv has nothing left to take back"))
     // Pressed on an import that somebody else had already taken back: their work is never claimed.
-    const theirs = Struct.assign(viewAt({ revision: 1, history: [event] }), { alreadyTakenBack: true })
+    const theirs = Struct.assign(viewAt({ change: 1, history: [event] }), { alreadyTakenBack: true })
     expect(tookBackSentence(theirs)).toEqual(O.none())
   })
 
@@ -177,7 +175,7 @@ describe("the Result step's sentences", () => {
         finishedLate: true
       })
     const said = (history: ReadonlyArray<ImportEvent>) => {
-      const view = viewAt({ revision: 4, status: "TakenBack", history })
+      const view = viewAt({ change: 4, status: "TakenBack", history })
       return {
         running: beingTakenBack(view),
         title: resultTitle(view),
@@ -223,7 +221,7 @@ describe("the Result step's sentences", () => {
         finishedLate: input.finishedLate
       })
     const said = (input: { readonly status: ImportStatus; readonly event: ImportEvent }) =>
-      importFinishedLateSentence(viewAt({ revision: 1, status: input.status, history: [input.event] }))
+      importFinishedLateSentence(viewAt({ change: 1, status: input.status, history: [input.event] }))
     const late = confirmed({ finishedLate: true, updated: 0 })
     expect(said({ status: "Imported", event: late })).toEqual(
       O.some("The import of items.csv took longer than usual and has now finished: created 155 items.")

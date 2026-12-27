@@ -1,33 +1,30 @@
 /**
- * The item row as SQLite stores it reads into an item, and its two stocking columns into one value. The first row
- * below is the `item` row the local database held after an import and an edit (captured, not written by hand); the
- * second is the same row as a discontinued item is stored. The row's codec reads that row into exactly the value it
- * holds, writes the value back as the same columns, round-trips every row it can generate, and refuses a switch that
- * is not a bit and a list that is not JSON.
+ * An item's row as `itemRow` answers it reads into the item it holds: the values, the flag and the date of its stocking
+ * as one value, its tags in lower case, and the version they are on. It refuses a switch that is not a bit and a list
+ * that is not JSON.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
-import * as Arbitrary from "effect/Arbitrary"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as TestSchema from "effect/testing/TestSchema"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-
+import { ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
+import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 
-import { ItemRow, storedItem } from "../src/internal/itemRow.ts"
+import { StoredItemFromItemRow } from "../src/internal/itemRowReads.ts"
 
-const stored: ItemRow.Encoded = {
-  id: "bd396c6e-2445-4c71-a4da-fbf509369ee5",
+const stored: StoredItemFromItemRow.Encoded = {
+  item: "org_prairie/AAT-7076",
+  version: "c-1/2/0",
   sku: "AAT-7076",
   name: "Brass Washer M6",
   description: "Brass washer m6 for general use.",
@@ -50,11 +47,12 @@ const stored: ItemRow.Encoded = {
 }
 
 const dimensions = Dimensions.makeOption({ length: 69, width: 27.3, height: 45.4, unit: "cm" })
-assertTrue(O.isSome(dimensions), "the captured dimensions must satisfy the schema")
+assertTrue(O.isSome(dimensions), "the dimensions must satisfy the schema")
 
-/** The captured row as the codec reads it. Add newly required decoded fields here even when encoded rows may omit them. */
-const read = ItemRow.make({
-  id: ItemId.make("bd396c6e-2445-4c71-a4da-fbf509369ee5"),
+/** The item the row holds. Add newly required decoded fields here even when encoded rows may omit them. */
+const read = ItemPageRow.make({
+  id: itemIdOf(ItemInstance.make("org_prairie/AAT-7076")),
+  version: "c-1/2/0",
   sku: "AAT-7076",
   name: "Brass Washer M6",
   description: O.some("Brass washer m6 for general use."),
@@ -63,29 +61,29 @@ const read = ItemRow.make({
   unitCost: BigDecimal.fromStringUnsafe("12.5"),
   quantityOnHand: 2455,
   reorderPoint: O.none(),
-  isActive: true,
+  stocking: { kind: "Active" },
   lotTracked: false,
   tags: ["rohs"],
   firstReceivedOn: O.none(),
-  discontinuedOn: O.none(),
   dimensions,
   vendors: [],
   aisleLabel: O.none(),
   createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
   createdBy: "Dana Whitfield",
   revision: 2
-} satisfies Omit<ItemRow, "brand">)
+})
 
-const rows = new TestSchema.Asserts(ItemRow)
-// Two rows are the same when their values are, field by field, as the codec's own equivalence says: a cost by its
+// Two rows are the same when their values are, field by field, as the schema's own equivalence says: a cost by its
 // value, never by the fields a decimal happens to keep inside it.
+const sameRow = S.toEquivalence(ItemPageRow)
+const decodeRow = S.decodeEffect(StoredItemFromItemRow)
+const decodeUnknownRow = S.decodeUnknownEffect(StoredItemFromItemRow)
 
 describe("an item row", () => {
   it.effect(
     "reads into the item it stores, and a discontinued row into a discontinued item",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const row = yield* ItemRow.decodeEffect(stored)
-      const item = storedItem(row)
+      const item = yield* decodeRow(stored)
       expect([item.sku, item.name, costDigits(item.unitCost), item.tags, item.stocking, item.revision]).toEqual([
         "AAT-7076",
         "Brass Washer M6",
@@ -98,33 +96,24 @@ describe("an item row", () => {
       assertNone(item.firstReceivedOn)
       assertSome(item.dimensions, dimensions.value)
       expect(DateTime.formatIso(item.createdAt)).toBe("2026-11-19T05:06:15.445Z")
-      const gone = yield* ItemRow.decodeEffect({ ...stored, isActive: 0, discontinuedOn: "2025-02-26" })
-      expect(storedItem(gone).stocking).toEqual({ kind: "Discontinued", on: DateTime.makeUnsafe("2025-02-26") })
-      const paused = yield* ItemRow.decodeEffect({ ...stored, isActive: 0 })
-      expect(storedItem(paused).stocking).toEqual({ kind: "Inactive" })
+      const gone = yield* decodeRow({ ...stored, isActive: 0, discontinuedOn: "2025-02-26" })
+      expect(gone.stocking).toEqual({ kind: "Discontinued", on: DateTime.makeUnsafe("2025-02-26") })
+      const paused = yield* decodeRow({ ...stored, isActive: 0 })
+      expect(paused.stocking).toEqual({ kind: "Inactive" })
     })
   )
 
-  it.effect("reads the captured row into exactly the value it holds", () =>
-    Effect.map(ItemRow.decodeEffect(stored), (row) =>
-      assertTrue(ItemRow.equivalence(row, read), "the captured row reads as the value written out above")
+  it.effect("reads the row into exactly the value it holds", () =>
+    Effect.map(decodeRow(stored), (row) =>
+      assertTrue(sameRow(row, read), "the row reads as the value written out above")
     )
   )
 
-  it.effect("writes that value back as the same columns", () => rows.encoding().succeedEffect(read, stored))
-
-  it.effect("writes every row it can hold and reads it back as itself", () => rows.verifyRoundTripEffect())
-
-  it.effect.prop(
-    "generates only stocking columns the item table accepts",
-    [Arbitrary.schema(ItemRow)],
-    Effect.fnUntraced(function* ([row]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* ItemRow.encodeEffect(row)
-      const allowed = S.Union([
-        S.Struct({ discontinuedOn: S.Null, isActive: S.Literals([0, 1]) }),
-        S.Struct({ discontinuedOn: S.String, isActive: S.Literal(0) })
-      ]).pipe(withStatics((schema) => ({ is: S.is(schema) })))
-      expect(allowed.is(encoded)).toBe(true)
+  it.effect(
+    "reads tags stored before they were checked in lower case, each once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const row = yield* decodeRow({ ...stored, tags: '["RoHS","rohs","Zinc"]' })
+      expect(row.tags).toEqual(["rohs", "zinc"])
     })
   )
 
@@ -134,5 +123,5 @@ describe("an item row", () => {
     { refused: "tags that are not JSON", row: { ...stored, tags: "rohs" } },
     { refused: "dimensions that are not JSON", row: { ...stored, dimensions: "69 x 27.3 x 45.4 cm" } },
     { refused: "vendors that are not a JSON list", row: { ...stored, vendors: '{"vendorName":"Acme"}' } }
-  ])("refuses a row with $refused", ({ row }) => ItemRow.decodeUnknownEffect(row).pipe(Effect.flip))
+  ])("refuses a row with $refused", ({ row }) => decodeUnknownRow(row).pipe(Effect.flip))
 })

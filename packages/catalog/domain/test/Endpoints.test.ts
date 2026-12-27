@@ -88,7 +88,6 @@ import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
 import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
-import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { StoredTakeBackPreview } from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
@@ -189,8 +188,8 @@ const lines = Effect.gen(function* () {
 })
 const said = (word: string) => Effect.map(lines, A.filter(Str.includes(word)))
 /**
- * A write the handler did not see, landed in the twin: Dana's decision of `row` stored on import `id`, and the draft one
- * revision on, as a write that moves the draft leaves them.
+ * A write the handler did not see, landed in the twin: Dana's decision of `row` stored on import `id`, and the import one
+ * change on, as the catalog's model leaves them.
  */
 const landed = (input: {
   readonly memory: CatalogMemoryRef["Service"]
@@ -198,23 +197,6 @@ const landed = (input: {
   readonly row: string
   readonly decision: RowDecision
 }) => decisionLanded({ ...input, author: dana })
-
-/**
- * The same decision as the catalog's model leaves it: the import one change on, and its revision where it was.
- */
-const decidedInModel = Effect.fnUntraced(function* (input: Parameters<typeof landed>[0]): Effect.fn.Return<void> {
-  yield* landed(input)
-  yield* Ref.update(input.memory, (state) =>
-    Struct.assign(state, {
-      drafts: A.map(state.drafts, (entry) => {
-        if (entry.draft.id !== input.id) return entry
-        const { change, revision } = entry.draft
-        const moved = Struct.assign(entry.draft, { change: change + 1, revision: revision - 1 })
-        return Struct.assign(entry, { draft: Draft.make(moved) })
-      })
-    })
-  )
-})
 
 layer(App)("confirmed import history", (it) => {
   it.effect(
@@ -592,12 +574,12 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
       const params = { id: staged.id }
       const row = [RowId.make("row-5")]
       const fresh = yield* imports.get({ params, query: { row } }).pipe(as(marcus))
-      expect(fresh.revision).toBe(staged.revision + 1)
+      expect(fresh.change).toBe(staged.change + 1)
       expect(fresh.rowDetails).toEqual([{ id: "row-5", reasons: [], proposals: [] }])
       const retried = yield* Ref.get(calls)
       expect(retried).toBe(2)
       const read = yield* imports.get({ params, query: { row: [] } }).pipe(as(marcus))
-      expect(read.revision).toBe(fresh.revision)
+      expect(read.change).toBe(fresh.change)
       expect(read.rowDetails).toEqual([])
       const plainReads = yield* Ref.get(calls)
       expect(plainReads).toBe(3)
@@ -615,7 +597,7 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
   )
 
   it.effect(
-    "reads the import again when a decision that leaves its revision lands between the draft and its decisions",
+    "reads the import again when a decision lands between the draft and its decisions",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | DraftBusy
@@ -641,7 +623,7 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
           const due = yield* Ref.getAndSet(next, O.none())
           yield* O.match(due, {
             onNone: () => Effect.void,
-            onSome: (row) => decidedInModel({ memory, id, row, decision: RowDecision.fromFlags({ out: true }) })
+            onSome: (row) => landed({ memory, id, row, decision: RowDecision.fromFlags({ out: true }) })
           })
           return yield* inner.decisions(id, organizationId)
         })
@@ -650,18 +632,10 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
       const params = { id: staged.id }
       yield* Ref.set(next, O.some("row-2"))
       const whole = yield* imports.get({ params, query: { row: [] } }).pipe(as(marcus))
-      expect([whole.change, whole.revision, R.keys(whole.decisions)]).toEqual([
-        staged.change + 1,
-        staged.revision,
-        ["row-2"]
-      ])
+      expect([whole.change, R.keys(whole.decisions)]).toEqual([staged.change + 1, ["row-2"]])
       yield* Ref.set(next, O.some("row-5"))
       const sparse = yield* imports.get({ params, query: { row: [RowId.make("row-5")] } }).pipe(as(marcus))
-      expect([sparse.change, sparse.revision, R.keys(sparse.decisions)]).toEqual([
-        staged.change + 2,
-        staged.revision,
-        ["row-2", "row-5"]
-      ])
+      expect([sparse.change, R.keys(sparse.decisions)]).toEqual([staged.change + 2, ["row-2", "row-5"]])
     })
   )
 })
@@ -1293,7 +1267,7 @@ describe("an import whose confirm the model is still writing", () => {
         // The change lands after the read took the draft, and before it looks at the draft again.
         const heldConfirm: ImportCommandsShape["heldConfirm"] = ({ importId }) =>
           Effect.as(
-            decidedInModel({ memory, id: importId, row: "row-2", decision: RowDecision.fromFlags({ out: true }) }),
+            landed({ memory, id: importId, row: "row-2", decision: RowDecision.fromFlags({ out: true }) }),
             ConfirmHeld.cases.Writing.make({})
           )
         const imports = yield* endpointsWith({ heldConfirm })
@@ -1313,7 +1287,7 @@ describe("an import whose confirm the model is still writing", () => {
       > {
         const memory = yield* CatalogMemoryRef
         const staged = yield* stage(tableOf({ fileName: "asked-about.csv", lines: fiveLines })).pipe(as(marcus))
-        yield* decidedInModel({ memory, id: staged.id, row: "row-2", decision: RowDecision.fromFlags({ out: true }) })
+        yield* landed({ memory, id: staged.id, row: "row-2", decision: RowDecision.fromFlags({ out: true }) })
         const asked = yield* Ref.make<ReadonlyArray<number>>([])
         const heldConfirm: ImportCommandsShape["heldConfirm"] = ({ change }) =>
           asked.pipe(Ref.update(A.append(change)), Effect.as(ConfirmHeld.cases.NotHeld.make({})))

@@ -179,7 +179,7 @@ export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, CatalogM
 }
 
 /**
- * Stores `author`'s decision of `row` on import `id` in the twins, and moves the draft one revision on.
+ * Stores `author`'s decision of `row` on import `id` in the twins, and moves the draft one change on.
  *
  * **Details**
  *
@@ -202,9 +202,9 @@ export const decisionLanded = Effect.fn("decisionLanded")(function* (input: {
     Struct.assign(state, {
       drafts: A.map(state.drafts, (entry) => {
         if (entry.draft.id !== input.id) return entry
-        const revision = entry.draft.revision + 1
+        const change = entry.draft.change + 1
         return Struct.assign(entry, {
-          draft: Draft.make(Struct.assign(entry.draft, { revision })),
+          draft: Draft.make(Struct.assign(entry.draft, { change })),
           decisions: A.append(
             A.filter(entry.decisions, (old) => old.rowId !== input.row),
             MemDecision.make({
@@ -227,7 +227,8 @@ export const decisionLanded = Effect.fn("decisionLanded")(function* (input: {
  * **Details**
  *
  * It lands what was already judged and refuses nothing: the model, or the test that stands in for it, took the press
- * first. Each item gets the id the model's pages show it under. A press that landed already leaves the state as it is.
+ * first. Each item gets the id the model's pages show it under. A press that landed already, and one on an import that
+ * is not open, leave the state as it is.
  *
  * @see {@link takeBackLanded} for the step that undoes it
  * @category programs
@@ -266,12 +267,10 @@ export const takeBackLanded = Effect.fn("takeBackLanded")(function* (input: {
   yield* Ref.update(memory, (state) => takeBackStep({ state, actor, at, importId, press }))
 })
 
-// Whether the draft stands at each number the receipt names, as `recordDownload` asks it on D1: a receipt stored before
-// downloads named the change names its revision only, and one that names neither proves nothing.
-const standsWhereNamed = ({ draft, fact }: { readonly draft: Draft; readonly fact: DownloadFact }): boolean => {
-  const named = R.getSomes({ change: fact.change, revision: fact.revision })
-  return !R.isEmptyRecord(named) && R.isSubrecord(named, { change: draft.change, revision: draft.revision })
-}
+// Whether the draft stands at the change the receipt names, as `recordDownload` asks it on D1: one that names none proves
+// nothing.
+const standsWhereNamed = ({ draft, fact }: { readonly draft: Draft; readonly fact: DownloadFact }): boolean =>
+  O.contains(fact.change, draft.change)
 
 // -- The twins ------------------------------------------------------------------------------------------------------
 
@@ -344,7 +343,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
           Span.before({
             "import.id": fact.importId,
             "import.rows": fact.rows,
-            ...R.getSomes({ "import.revision": fact.revision })
+            ...R.getSomes({ "import.change": fact.change })
           }),
           Span.outcome((recorded) => !recorded)
         )

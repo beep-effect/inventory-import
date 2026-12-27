@@ -1,5 +1,5 @@
 /**
- * A screen can seed a read with a staged file or draft revision and show it immediately without a request.
+ * A screen can seed a read with a staged file or draft and show it immediately without a request.
  * Refreshing asks the server. Returning to immutable staged rows reuses the held answer. If the screen seeds a read
  * during a request, the request finishes and the client refreshes once more because the seed may be newer.
  *

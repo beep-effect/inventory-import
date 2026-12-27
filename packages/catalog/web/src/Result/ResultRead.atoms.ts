@@ -190,7 +190,7 @@ const modelAnswerOf = perKey((id: ImportId) =>
 )
 
 /** What the page keeps of a read of an import: enough to tell whether the import moved on since. */
-type LastRead = Pick<ImportView, "change" | "revision" | "status">
+type LastRead = Pick<ImportView, "change" | "status">
 
 /** One import as the page read it last, kept for the page: what tells a change it has not seen. */
 const lastReadOf = perKey((_id: ImportId) => Atom.make(O.none<LastRead>()).pipe(Atom.keepAlive))

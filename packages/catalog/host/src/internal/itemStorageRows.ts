@@ -1,6 +1,6 @@
 /**
- * The complete stored rows of `item`, `itemRow` and `itemRowCopy`, every column included. They import no table, so
- * each of those tables derives its checks from its row here and the audit counts the same predicates.
+ * The complete stored rows of `itemRow` and `itemRowCopy`, every column included. They import no table, so each of
+ * the two derives its checks from its row here and the audit counts the same predicates.
  *
  * @packageDocumentation
  */
@@ -9,12 +9,10 @@ import * as S from "effect/Schema"
 
 import { D1Instant } from "@beep/d1/D1Instant"
 
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { copyFields, createdFields } from "./heldItemRows.ts"
 import { $I } from "./identity.ts"
-import { itemReadFields } from "./itemRow.ts"
 
 /** All stored columns of `itemRow`, including when the item was created and its revision, which `HeldItems` omits. */
 class ItemRowStorageRow extends S.Opaque<ItemRowStorageRow, { readonly brand: unique symbol }>()(
@@ -46,30 +44,12 @@ class ItemRowCopyStorageRow extends S.Opaque<ItemRowCopyStorageRow, { readonly b
   }).pipe($I.annotate("ItemRowCopyStorageRow", { description: "The complete stored row of itemRowCopy" }))
 ) {}
 
-/** All stored columns of `item`, including those omitted from the reader. */
-class ItemStorageRow extends S.Opaque<ItemStorageRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...itemReadFields,
-    organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),
-    importId: ImportId.annotateKey({ description: "Import to which the row belongs" }),
-    skuKey: S.String.annotateKey({ description: "Normalized stock code used for lookup" }),
-    batchId: S.String.annotateKey({ description: "Confirm that produced the item" }),
-    sourceRow: S.Int.annotateKey({ description: "Row number in the imported file" }),
-    sourcePart: S.Int.annotateKey({ description: "Part of the source row" }),
-    createdById: MemberId.annotateKey({ description: "Member who created the item" }),
-    updatedById: S.OptionFromNullOr(MemberId).annotateKey({ description: "Member who last updated the item" }),
-    updatedBy: S.OptionFromNullOr(S.String).annotateKey({ description: "Name recorded at the last item update" }),
-    updatedAt: S.OptionFromNullOr(D1Instant).annotateKey({ description: "When the row was last updated" })
-  }).pipe($I.annotate("ItemStorageRow", { description: "The complete stored row of item" }))
-) {}
-
 /**
  * The stored row of each table of the items family, by its stored name.
  *
  * @category constants
  */
 export const itemFamilyRows = {
-  item: ItemStorageRow,
   itemRow: ItemRowStorageRow,
   itemRowCopy: ItemRowCopyStorageRow
 }

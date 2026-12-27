@@ -64,7 +64,7 @@ const stepWith = Effect.fnUntraced(function* (first: Counts): Effect.fn.Return<
   const registry = yield* registryOnTestClock({
     ...registryStart,
     model: O.some(model.client),
-    endpoints: { imports: { get: () => Effect.succeed(viewAt({ revision: 4, status: "Imported" })) } }
+    endpoints: { imports: { get: () => Effect.succeed(viewAt({ change: 4, status: "Imported" })) } }
   })
   const drawn = Effect.suspend(() => {
     const confirmed = registry.get(resultAnswerOf(importId)).pipe(
