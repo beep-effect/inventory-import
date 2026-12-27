@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af35b36c545d06d6acf0be1ed294d5ebae2ea24c4a8b926c089608f3cd442c12",
+  "review_key": "similar-code:review:v1:d43cf9f4a18339a90e9e78ffd56a35f598e88c5c9276854bc90da8f24202f7a9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "onSelectedEvent allocates a partition by what the change reaches, and leaves a pull request's own partition out of the other selected events. onOtherEvent reads no change: a nightly, forced or plain push run takes every partition but those of a pull request. Two rules, one for each kind of run."
+}
