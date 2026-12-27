@@ -750,6 +750,79 @@ describe("docs model", () => {
       )
     })
   )
+
+  it.effect(
+    "reads the blocks an installed package writes for the signatures a dual and a member are typed with",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
+      const block = ({ form, call }: { readonly form: string; readonly call: string }) =>
+        `/**\n * Adds, ${form}.\n *\n * **Example** (Adding ${form})\n *\n * \`\`\`ts\n * declare const adder: Adder\n * ${call}\n * \`\`\`\n */`
+      const installed = `export interface Calls {
+  ${block({ form: "data-first", call: "adder.plus(1, 2)" })}
+  (a: number, b: number): number
+  ${block({ form: "data-last", call: "adder.plus(2)(1)" })}
+  (b: number): (a: number) => number
+}
+`
+      const source = `import { dual } from "effect/Function"
+import type { Calls } from "@fixture/calls"
+
+/**
+ * Adds two numbers.
+ *
+ * @category combinators
+ */
+export const plus: Calls = dual(2, (a: number, b: number) => a + b)
+
+/**
+ * What adds.
+ *
+ * @category models
+ */
+export interface Adder {
+  /** Adds two numbers. */
+  readonly plus: Calls
+}
+
+/**
+ * The one adder.
+ *
+ * @category constants
+ */
+export const adder: Adder = { plus }
+`
+      yield* inTree(
+        {
+          ...tree,
+          "node_modules/@fixture/calls/package.json": json({ name: "@fixture/calls", types: "index.d.ts" }),
+          "node_modules/@fixture/calls/index.d.ts": installed,
+          "packages/fixture/src/Plus.ts": source
+        },
+        Effect.gen(function* () {
+          yield* onMain()
+          const repo = yield* Repo
+          const extractor = yield* Layer.build(DocExtractorLive)
+          yield* docsModel({ package: O.none(), force: false, workspaceInputsOnly: true }).pipe(
+            Effect.provideContext(extractor)
+          )
+          const text = yield* repo.text(repo.join(repo.root, "packages/fixture/.data/docs/model.json"))
+          const model = yield* Effect.flatMap(DocModel.FromJson.decodeEffect(text), DocModel.encodeEffect)
+          const read = A.filter(model.modules, (module) => Str.endsWith("src/Plus.ts")(module.file))
+          expect(A.map(read, (module) => module.diagnostics)).toEqual([[]])
+          const plus = A.filter(model.apis, (api) => api.apiName === "plus" && A.isReadonlyArrayNonEmpty(api.overloads))
+          expect(
+            A.flatMap(plus, (api) =>
+              A.map(api.overloads, (overload) => [overload.form, overload.lead, A.length(overload.examples)])
+            )
+          ).toEqual([
+            ["DataFirst", "Adds, data-first.", 1],
+            ["DataLast", "Adds, data-last.", 1]
+          ])
+        })
+      )
+    }),
+    { timeout: 60_000 }
+  )
+
   it.effect(
     "reads each form of export of a fixture package into a model that decodes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {

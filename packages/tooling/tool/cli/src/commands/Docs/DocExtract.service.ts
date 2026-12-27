@@ -55,6 +55,7 @@ import { encodedTestFile } from "../Laws/Encoded.check.ts"
 import { hashedKitFiles } from "../Laws/internal/kit.ts"
 import { listPresentFiles } from "../Laws/internal/listed.ts"
 import { kindOfFile } from "./DocFacets.rules.ts"
+import { isInstalledDeclaration, parseInstalled } from "./DocInstalled.rules.ts"
 import { linkResolver } from "./DocLinks.rules.ts"
 import type { FingerprintSource, ModuleParts, SourceContext } from "./DocSource.rules.ts"
 import { moduleOf, readSource } from "./DocSource.rules.ts"
@@ -486,6 +487,10 @@ const sourceModeOf = (languageVersionOrOptions: ts.ScriptTarget | ts.CreateSourc
     ? `${languageVersionOrOptions}`
     : `${languageVersionOrOptions.languageVersion}:${O.getOrElse(O.fromUndefinedOr(languageVersionOrOptions.impliedNodeFormat), () => "none")}:${O.getOrElse(O.fromUndefinedOr(languageVersionOrOptions.jsDocParsingMode), () => "none")}`
 
+/**
+ * The file as one project reads it. An installed declaration is parsed once for every project that reads it in the
+ * same mode, since no other option changes what it parses to.
+ */
 const sessionSourceFile = (input: {
   readonly session: CompilerSession
   readonly bucketKey: string
@@ -494,14 +499,18 @@ const sessionSourceFile = (input: {
   readonly fresh: boolean
 }): ts.SourceFile | undefined => {
   const { session, bucketKey, fileName, languageVersionOrOptions, fresh } = input
-  const key = `${bucketKey}\u0000${sourceModeOf(languageVersionOrOptions)}\u0000${fileName}`
+  const installed = isInstalledDeclaration(fileName)
+  const bucket = installed ? "installed" : bucketKey
+  const key = `${bucket}\u0000${sourceModeOf(languageVersionOrOptions)}\u0000${fileName}`
   if (!fresh) {
     const existing = MutableHashMap.get(session.parsedSources, key)
     if (O.isSome(existing)) return existing.value
   }
   return session.fs.readText(fileName).pipe(
     O.map((text) => {
-      const parsed = ts.createSourceFile(fileName, text, languageVersionOrOptions, true)
+      const parsed = installed
+        ? parseInstalled({ fileName, text, mode: languageVersionOrOptions })
+        : ts.createSourceFile(fileName, text, languageVersionOrOptions, true)
       MutableHashMap.set(session.parsedSources, key, parsed)
       return parsed
     }),

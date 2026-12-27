@@ -59,6 +59,7 @@ import { KindEnding } from "@beep/doc-model/KindEnding.schema"
 
 import { endingOf } from "../Laws/Kinds.schema.ts"
 import { readScopedBlock } from "./DocBlock.rules.ts"
+import { docBlocksOf } from "./DocInstalled.rules.ts"
 
 /**
  * The kind of a file from its name: its ending when the registry of kinds knows it, `module` when it has no ending,
@@ -520,7 +521,7 @@ export const dualForms = ({
 }
 
 // The doc block a node carries: the last block before it.
-const ownBlock = (node: ts.Node): O.Option<ts.JSDoc> => A.last(A.filter(ts.getJSDocCommentsAndTags(node), ts.isJSDoc))
+const ownBlock = (node: ts.Node): O.Option<ts.JSDoc> => A.last(docBlocksOf(node))
 
 /**
  * The overloads of a dual: each call signature of its type with its form, its text and its own block's lead and
