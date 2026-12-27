@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:934202a4395fa4bb6a6c1d0cfdc63d0f73aad1db01bb76357f50da2880e030a6",
+  "review_key": "similar-code:review:v1:16333cfade0a7a1774eec6e1924d96187173f94a741e2b14fa9fcda46ab63d9a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "settingsPartition decides every kind of work (laws, journeys, started jobs and tasks) for a change of root settings alone, from the settings' kinds and touches, and names the first setting. codeTaskPartition narrows only the tasks of a partition a code change already reached, by each task's declared inputs, and keeps the profile's reason. What they share, whether a setting touches a selection's task, is selectionHitsTouchForTask."
+}

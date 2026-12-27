@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:960086e37e44e8baff703d68a81fcb38a0b52fda31e099af56123f4d0b76d0fd",
+  "review_key": "similar-code:review:v1:5aa103f55279692a6a3db60ab4b3332f036e9da6b0f53a35a39a48500d783842",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "planFor makes the whole plan: it reads the change once, picks the rule for the event and collects the allocated and the left out. onSelectedEvent is the rule it maps over the table and answers for one partition. A caller and what it calls."
+}
