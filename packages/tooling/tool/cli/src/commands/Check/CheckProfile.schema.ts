@@ -1570,12 +1570,16 @@ const Placed = S.TaggedUnion({
 })
 type Placed = typeof Placed.Type
 
-const place =
-  (input: ProfileInput) =>
-  (path: string): Placed => {
+/** Places one path after another. Each read's glob is made an expression once, before the first path. */
+const place = (input: ProfileInput): ((path: string) => Placed) => {
+  const globs = A.map(input.taskReads, (read) => ({ read, fits: globFits(read.glob) }))
+  return (path) => {
     if (path === lockfile && LockReach.guards.Workspaces(input.lock))
       return Placed.cases.Code.make({ path, everyone: false, touches: input.lock.names })
-    const reads = A.filter(input.taskReads, (read) => globFits(read.glob)(path))
+    const reads = A.map(
+      A.filter(globs, ({ fits }) => fits(path)),
+      ({ read }) => read
+    )
     const oneReads = A.filter(reads, TaskRead.guards.One)
     const readers = A.map(oneReads, (read) => read.reader)
     const everyReads = A.filter(reads, TaskRead.guards.Every)
@@ -1600,6 +1604,7 @@ const place =
     if (everyone || A.isReadonlyArrayNonEmpty(touches)) return Placed.cases.Code.make({ path, everyone, touches })
     return isDocument(path) ? Placed.cases.Document.make({ path }) : Placed.cases.Unknown.make({ path })
   }
+}
 
 /**
  * Why a change to the lockfile runs every job, or none when it reaches workspaces the profile knows: the lock was not
