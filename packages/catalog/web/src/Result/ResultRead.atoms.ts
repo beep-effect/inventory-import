@@ -30,6 +30,7 @@ import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOu
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
+import { State } from "@inventory/catalog-domain/Import/Import.state"
 import { apiRuntime } from "@inventory/client/Api.runtime"
 import { ConsistencyTimeout } from "@inventory/client/ConsistencyTimeout.schema"
 import type { Commit } from "@inventory/client/Receipt.schema"
@@ -63,7 +64,9 @@ export type ResultAnswer = Data.TaggedEnum<{
  * `Counted` is the model's answer once the confirm's items are written: its counts and every row, made into the
  * `ImportResult` the step draws. `Writing` is the model's answer while they are being written, with who confirmed and
  * when, and no count. A model whose wait for its projection ran out is still a write in progress: it keeps who and when
- * of the model's last answer, and has neither where the model has not answered yet. `Stored` is today's read of the import (`ImportView.result`), for an import with no confirm in force.
+ * of the model's last answer, and has neither where the model has not answered yet, nor once the import's status shows
+ * a later change than that answer was read for. `Stored` is today's read of the import (`ImportView.result`), for an
+ * import with no confirm in force.
  *
  * @category models
  */
@@ -145,8 +148,15 @@ const confirmedOnLast = (answer: O.Option<O.Option<ResultAnswer>>) =>
     O.flatMap(({ confirmed }) => confirmed)
   )
 
-/** When the model last said that the items of a confirm are still being written, and the moment of that confirm. */
-type SaidWriting = { readonly confirmedAt: DateTime.Utc; readonly at: DateTime.Utc }
+/**
+ * When the model last said that the items of a confirm are still being written, the moment of that confirm, and the
+ * change of the import its answer was read for; none where the page knew no change yet.
+ */
+type SaidWriting = {
+  readonly confirmedAt: DateTime.Utc
+  readonly at: DateTime.Utc
+  readonly change: O.Option<number>
+}
 
 /** What the model last said of a write of the import that it knows the confirm of, kept for the page. */
 const saidWritingOf = perKey((_id: ImportId) => Atom.make(O.none<SaidWriting>()).pipe(Atom.keepAlive))
@@ -155,12 +165,47 @@ const saidWritingOf = perKey((_id: ImportId) => Atom.make(O.none<SaidWriting>())
 const keepSaidWriting = Effect.fnUntraced(function* (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly importId: ImportId
-  readonly confirmedAt: O.Option<DateTime.Utc>
+  readonly confirm: O.Option<Pick<SaidWriting, "confirmedAt" | "change">>
 }): Effect.fn.Return<void> {
   const at = yield* DateTime.now
-  const said = O.map(input.confirmedAt, (confirmedAt): SaidWriting => ({ confirmedAt, at }))
+  const said = O.map(input.confirm, ({ change, confirmedAt }): SaidWriting => ({ confirmedAt, at, change }))
   input.registry.set(saidWritingOf(input.importId), said)
 })
+
+/** The import's last change as its status watch shows it; none before the watch answered, or of an import removed. */
+const changeOnStatus = (status: Atom.Type<ReturnType<typeof importMatching.shown>>): O.Option<number> =>
+  status.pipe(
+    AsyncResult.value,
+    O.flatMap(({ state }) => O.fromNullOr(state)),
+    O.filter(State.isAnyOf(["Open", "Imported", "TakenBack"])),
+    O.map(({ changes }) => changes)
+  )
+
+/** The change of the import a read asked now is for: the status's it waits for, or the view's before there is one. */
+const changeReadFor = (input: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly id: ImportId
+}): O.Option<number> => {
+  const { id, registry } = input
+  const status = importMatching.shown(id)
+  const onStatus = registry.getNodes().has(status) ? changeOnStatus(registry.get(status)) : O.none()
+  return O.orElse(onStatus, () => O.map(importViewOf(id).peek(registry), ({ change }) => change))
+}
+
+/**
+ * Whether the import's status shows a later change than the one the model was read for when it last named a confirm:
+ * the items being written now may be of a later confirm, so nobody is named until the model answers for that change.
+ */
+const confirmPassedOf = perKey((id: ImportId) =>
+  Atom.readable((get): boolean =>
+    O.exists(get(saidWritingOf(id)), (said) =>
+      get(importMatching.shown(id)).pipe(
+        changeOnStatus,
+        O.exists((now) => !O.exists(said.change, (change) => now <= change))
+      )
+    )
+  )
+)
 
 /**
  * The model's answer for one import, asked no older than the import's status the page shows and any confirm this page
@@ -170,19 +215,19 @@ const modelAnswerOf = perKey((id: ImportId) =>
   catalogModel.queried(
     (client, get, atLeast) => {
       const { registry } = get
+      const change = changeReadFor({ registry, id })
       return modelAnswer({ client, importId: id, atLeast: atLeastShown({ id, get, atLeast }) }).pipe(
         Effect.tap((answer) => {
-          const confirmedAt = O.some(answer).pipe(
+          const confirm = O.some(answer).pipe(
             confirmedOnLast,
-            O.map(({ importedAt }) => importedAt)
+            O.map(({ importedAt }) => ({ confirmedAt: importedAt, change }))
           )
-          return keepSaidWriting({ registry, importId: id, confirmedAt })
+          return keepSaidWriting({ registry, importId: id, confirm })
         }),
         // A wait that ran out says it too, of the confirm the model named last.
-        Effect.tapErrorTag("ConsistencyTimeout", () => {
-          const confirmedAt = O.map(registry.get(saidWritingOf(id)), (said) => said.confirmedAt)
-          return keepSaidWriting({ registry, importId: id, confirmedAt })
-        })
+        Effect.tapErrorTag("ConsistencyTimeout", () =>
+          keepSaidWriting({ registry, importId: id, confirm: registry.get(saidWritingOf(id)) })
+        )
       )
     },
     { reactivityKeys: catalogKeys.import(id), keep: "Page" }
@@ -400,14 +445,19 @@ export const resultAnswerOf = perKey((id: ImportId) =>
     get.mount(takeBackAskedAgainOf(id))
     get.mount(viewAfterWrittenOf(id))
     const model = get(read)
+    const passed = get(confirmPassedOf(id))
     // The model holds its first answer back while it writes, so the person is told of the write and not shown a skeleton.
     if (timedOut(model) || (AsyncResult.isInitial(model) && readUnwritten(get(importViewOf(id))))) {
-      const confirmed = model.pipe(AsyncResult.value, confirmedOnLast)
+      const confirmed = passed ? O.none() : model.pipe(AsyncResult.value, confirmedOnLast)
       return AsyncResult.success<ResultAnswer>(ResultAnswer.Writing({ confirmed }), { waiting: model.waiting })
     }
     return AsyncResult.flatMap(model, (answer, answered) =>
       O.match(answer, {
-        onSome: (shown) => AsyncResult.success<ResultAnswer>(shown, { waiting: answered.waiting }),
+        onSome: (shown) =>
+          AsyncResult.success<ResultAnswer>(
+            passed && ResultAnswer.$is("Writing")(shown) ? ResultAnswer.Writing({ confirmed: O.none() }) : shown,
+            { waiting: answered.waiting }
+          ),
         onNone: () =>
           AsyncResult.map(get(importViewOf(id)), (view): ResultAnswer =>
             unwritten(view)
