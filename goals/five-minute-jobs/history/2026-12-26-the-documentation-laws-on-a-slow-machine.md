@@ -28,8 +28,8 @@ half of its time.
 ## What changed
 
 **A dotted link is looked up in what its owner exports.** About 6,300 links now point at this repository's own
-file where they pointed at `effect/dist/Schema.d.ts`. Four links to a namespace's member resolve to that member's record, where
-they resolved to its owner's. No other link changed.
+file where they pointed at `effect/dist/Schema.d.ts`. Four links to a namespace's member resolve to that member's
+record, where they resolved to its owner's. No other link changed.
 
 **The form of a value is read from the function that makes it.** `Layer.mergeAll(…)` declares that it returns a layer,
 whatever it is given. The whole type is worked out only where the declaration leaves the form open. A review found six
@@ -56,6 +56,33 @@ Four processors, the whole pass with nothing replayed:
 | Most memory | 10.5 to 10.6 GB | 6.8 and 7.6 GB |
 
 The two parsing changes alone took it to 211, 209 and 197 seconds.
+
+## What it saves on hosted runners
+
+The same job was run again on both versions between 01:04 and 03:08 UTC on 27 December, every task forced and none
+taken from a cache:
+
+| | Main's code | The change, at `b07714657f` |
+| --- | ---: | ---: |
+| Runs | 9 | 9 |
+| Median of the job | 249 s | 174 s |
+| Slowest | 284 s | 189 s |
+| Median of the laws alone | 175 s | 116 s |
+| Median of the setup and the rest | 58 s | 50 s |
+
+The bar to land it was a median of 219 seconds.
+
+## Runs to leave out of the week
+
+The census lists a run by the time it was created and reads each of its attempts, so these reruns count in the week
+that began on 26 December. They were made to measure and are not to be read as its answers:
+
+- run 52035413092, attempts 2 to 5, and run 52035854303, attempts 2 to 5: main's code;
+- run 52044980998, attempts 2 to 9: the change. Its later runs on pull request 2477 are listed there.
+
+That week ends early. The job above passed 300 seconds in it, and a second one, the checks of the app's companions and
+github-actions, came to 296 in a merge group with more tests on the way. A new week begins when both are mended and
+merged.
 
 ## Nothing is checked less
 

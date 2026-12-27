@@ -31,12 +31,6 @@ export type ValueForm = Extract<DocForm.Encoded, "Schema" | "Function" | "Consta
 // What a step of a pipe makes: a form, or `Same` for a value of the form it was given.
 type StepForm = ValueForm | "Same"
 
-// An expression without what leaves its type alone. An `as`, a `!` and written type arguments are not among them.
-const bare = (expression: ts.Expression): ts.Expression =>
-  ts.isParenthesizedExpression(expression) || ts.isSatisfiesExpression(expression)
-    ? bare(expression.expression)
-    : expression
-
 /**
  * Whether a type is a schema's: it holds the members every schema of Effect holds.
  *
@@ -80,7 +74,8 @@ const agreed = <Form extends StepForm>(readings: ReadonlyArray<O.Option<Form>>):
 
 const isRest = (parameter: ts.ParameterDeclaration): boolean => parameter.dotDotDotToken !== undefined
 
-// A parameter of type `void` can be left out, as the compiler lets it be.
+// A parameter of type `void` can be left out, as the compiler lets it be. One that only may be `void`, in a union or
+// through a type parameter, is taken as required: no overload read here is written so.
 const isRequired = (parameter: ts.ParameterDeclaration): boolean =>
   !isRest(parameter) &&
   parameter.questionToken === undefined &&
@@ -128,11 +123,14 @@ const returnsSame =
     )
   }
 
+// A call that is always made. One in an optional chain gives `undefined` as well, which is another form.
+const isCertainCall = (node: ts.Node): node is ts.CallExpression =>
+  ts.isCallExpression(node) && !ts.isOptionalChain(node)
+
 const stepForm =
   (checker: ts.TypeChecker) =>
-  (step: ts.Expression): O.Option<StepForm> => {
-    const node = bare(step)
-    const functions = ts.isCallExpression(node)
+  (node: ts.Expression): O.Option<StepForm> => {
+    const functions = isCertainCall(node)
       ? declaredReturns(checker)(node)
       : ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)
         ? [checker.getTypeAtLocation(node)]
@@ -144,15 +142,17 @@ const stepForm =
     )
   }
 
-// Whether a property is a value's own `pipe`, and not the function of that name in a module imported whole.
-const isPipeMethod =
+// The value a call pipes through its own `pipe`: none for another call, the function of that name in a module imported
+// whole among them.
+const pipedValue =
   (checker: ts.TypeChecker) =>
-  ({ expression, name }: ts.PropertyAccessExpression): boolean =>
-    name.text === "pipe" &&
-    !(
-      ts.isIdentifier(expression) &&
-      A.some(checker.getSymbolAtLocation(expression)?.declarations ?? [], ts.isNamespaceImport)
-    )
+  ({ expression: callee }: ts.CallExpression): O.Option<ts.Expression> => {
+    if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== "pipe") return O.none()
+    const value = callee.expression
+    const isModule =
+      ts.isIdentifier(value) && A.some(checker.getSymbolAtLocation(value)?.declarations ?? [], ts.isNamespaceImport)
+    return isModule ? O.none() : O.some(value)
+  }
 
 /**
  * The form of the value an expression makes, where the way it is written and the functions it calls decide it.
@@ -161,8 +161,7 @@ const isPipeMethod =
  */
 export const madeForm =
   (checker: ts.TypeChecker) =>
-  (expression: ts.Expression): O.Option<ValueForm> => {
-    const node = bare(expression)
+  (node: ts.Expression): O.Option<ValueForm> => {
     if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return O.some("Function")
     // Two functions can differ so much that a value that is either cannot be called.
     if (ts.isConditionalExpression(node))
@@ -171,14 +170,15 @@ export const madeForm =
       )
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node))
       return O.some(formOfType(checker.getTypeAtLocation(node)))
-    if (!ts.isCallExpression(node)) return O.none()
-    const callee = bare(node.expression)
-    if (!ts.isPropertyAccessExpression(callee) || !isPipeMethod(checker)(callee))
-      return agreed(A.map(declaredReturns(checker)(node), declaredForm))
-    return A.findLast(A.map(node.arguments, stepForm(checker)), (made) => !O.contains(made, "Same")).pipe(
-      O.match({
-        onNone: () => madeForm(checker)(callee.expression),
-        onSome: O.filter((made) => made !== "Same")
-      })
-    )
+    if (!isCertainCall(node)) return O.none()
+    return O.match(pipedValue(checker)(node), {
+      onNone: () => agreed(A.map(declaredReturns(checker)(node), declaredForm)),
+      onSome: (value) =>
+        A.findLast(A.map(node.arguments, stepForm(checker)), (made) => !O.contains(made, "Same")).pipe(
+          O.match({
+            onNone: () => madeForm(checker)(value),
+            onSome: O.filter((made) => made !== "Same")
+          })
+        )
+    })
   }

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7b26aa2cb1cec8476cc3ebd24122b4e45395561e75b0260d151a598acb05b2d6",
+  "review_key": "similar-code:review:v1:2454e6015c8b92d4739ecb05693a3315b44688ff002bf68a7d09c76b5a95fa22",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "twinDocs lists every block on a declaration last to first and leaves out the module's own, for the fixer to remove twins. docBlocksOf gives the blocks the compiler ties to a node, first to last, from a second parse when the file is an installed package's. Neither could take the other's place."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac96000f45f926531d27e7744aba41a9beaa6f678904f81094f97e757942e636",
+  "review_key": "similar-code:review:v1:6e696d78fda7f618f851b71e5ca67b2a5b03831e89779812001cdd56e3c071d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "They answer different questions. attachedDocs gives every block written on a declaration of this repository, through ts-morph's wrapper, because the compiler's own lookup returns only the last one and the fixer removes the others. docBlocksOf uses that lookup on purpose, and reads an installed package's file a second time, since the pass parses it without its comments."
+}

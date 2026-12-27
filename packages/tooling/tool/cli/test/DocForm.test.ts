@@ -48,6 +48,8 @@ export declare const later: {
   (text: string): number
 }
 export declare const hooks: { readonly run?: (text: string) => string; readonly schema?: Schema<string> }
+export declare const units: Readonly<Record<string, Schema<string>>>
+export declare const holder: { readonly one: Schema<string> } | undefined
 export declare const which: boolean
 export declare const narrow: <A extends string>(value: A) => A
 export declare const pair: <A, B>(one: A, two: B) => [A, B]
@@ -57,7 +59,7 @@ export declare const lengthOf: (text: string) => number
 
 const values = `
 import * as F from "./Declared"
-import { annotate, decode, hooks, later, layer, lengthOf, narrow, orElse, pair, parts, same, text, union, which, widen } from "./Declared"
+import { annotate, decode, holder, hooks, later, layer, lengthOf, narrow, orElse, pair, parts, same, text, union, units, which, widen } from "./Declared"
 import type { Described } from "./Declared"
 
 export const arrow = (count: number) => count
@@ -69,7 +71,6 @@ export const decoder = text.pipe(annotate("Words"), decode)
 export const given = layer("Store", 1)
 export const waiting = layer("Store")
 export const eitherLayer = which ? layer("Store", 1) : layer("Other", 2)
-export const satisfied = (text satisfies Described)
 export const widened = text.pipe(widen)
 
 export const passed = same(text)
@@ -80,12 +81,20 @@ export const spread = layer(...parts)
 export const piped = F.pipe(lengthOf, same)
 export const run = hooks.run!
 export const schema = hooks.schema!
+export const maybe = units["each"]?.pipe(annotate("Words"))
+export const maybeDecoder = units["each"]?.pipe(decode)
+export const deeper = holder?.one.pipe(annotate("Words"))
+export const sure = units["each"]!.pipe(annotate("Words"))
 export const without = later(1)
+export const satisfied = text satisfies Described
 export const asserted = text as unknown as (text: string) => number
 `
 
 const forms = () => {
-  const project = new Project({ useInMemoryFileSystem: true, compilerOptions: { strict: true } })
+  const project = new Project({
+    useInMemoryFileSystem: true,
+    compilerOptions: { strict: true, noUncheckedIndexedAccess: true }
+  })
   project.createSourceFile("Declared.ts", declared)
   const file = project.createSourceFile("Values.ts", values)
   const checker = project.getTypeChecker().compilerObject
@@ -116,9 +125,8 @@ describe("the form of a value", () => {
       ["given", "Constant", "Constant"],
       ["waiting", "Function", "Function"],
       ["eitherLayer", "Constant", "Constant"],
-      ["satisfied", "Schema", "Schema"],
       ["widened", "Constant", "Constant"],
-      // Left open, so the whole type is asked for: read from the way they are written, these came out as another form.
+      // Most of these are left open, so the whole type is asked for: a reading of how they are written gave another form.
       ["passed", null, "Schema"],
       ["widenedByHand", null, "Constant"],
       ["orUnknown", null, "Constant"],
@@ -127,7 +135,12 @@ describe("the form of a value", () => {
       ["piped", null, "Function"],
       ["run", null, "Function"],
       ["schema", null, "Schema"],
+      ["maybe", null, "Constant"],
+      ["maybeDecoder", null, "Constant"],
+      ["deeper", null, "Constant"],
+      ["sure", "Schema", "Schema"],
       ["without", null, "Function"],
+      ["satisfied", null, "Schema"],
       ["asserted", null, "Function"]
     ])
   })
