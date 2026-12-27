@@ -452,6 +452,34 @@ describe("the Result step's read", () => {
   )
 
   it.effect(
+    "keeps who confirmed and when while the model's wait runs out, and forgets them once the import is confirmed again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const counts = MutableRef.make<ReturnType<ResultModel["client"]["ImportResultCounts"]>>(
+        Effect.succeed(writing({ importedBy: "Dana Whitfield", importedAt }))
+      )
+      const model = yield* resultModelWith({ counts: Effect.suspend(() => MutableRef.get(counts)), pages: [] })
+      const registry = yield* resultPage({ model, result: O.none() })
+      registry.mount(followAnswerOf(importId))
+      registry.mount(resultAnswerOf(importId))
+      yield* settle
+      MutableRef.set(
+        counts,
+        Effect.fail(
+          Domain.ConsistencyTimeout.make({ stream: `Import/${importId}`, version: 4, view: "DraftRows", key: importId })
+        )
+      )
+      yield* TestClock.adjust("2 seconds")
+      yield* settle
+      const shown = () => AsyncResult.value(registry.get(resultAnswerOf(importId)))
+      assertSome(shown(), ResultAnswer.Writing({ confirmed: O.some({ importedBy: "Dana Whitfield", importedAt }) }))
+      // Written, opened again and confirmed in another tab: the moment the page knows is the first confirm's.
+      registry.set(importViewOf(importId), viewAt({ revision: 6, status: "Imported" }))
+      yield* settle
+      assertSome(shown(), ResultAnswer.Writing({ confirmed: O.none() }))
+    })
+  )
+
+  it.effect(
     "reads the import again, once, when its items turn from being written to written, so Take back appears by itself",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const counts = MutableRef.make<ResultCounts>(writing({ importedBy: "Dana Whitfield", importedAt }))

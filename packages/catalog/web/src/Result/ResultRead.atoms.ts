@@ -13,6 +13,7 @@ import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -29,7 +30,7 @@ import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOu
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
-import { apiRuntime } from "@inventory/client/Api.runtime"
+import { apiNow, apiRuntime } from "@inventory/client/Api.runtime"
 import { ConsistencyTimeout } from "@inventory/client/ConsistencyTimeout.schema"
 import type { Commit } from "@inventory/client/Receipt.schema"
 import { failureOf } from "@inventory/client/SayError.rules"
@@ -38,7 +39,7 @@ import { catalogKeys } from "../Catalog.data.ts"
 import { catalogModel } from "../Catalog.runtime.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { atLeastShown, importMatching } from "../Import/Imports.atoms.ts"
-import { beingTakenBack, unwritten } from "./ResultStep.rules.ts"
+import { beingTakenBack, unwritten, writingTakesLong } from "./ResultStep.rules.ts"
 
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type CountsError = Effect.Error<ReturnType<MemberClient["ImportResultCounts"]>>
@@ -61,8 +62,8 @@ export type ResultAnswer = Data.TaggedEnum<{
  *
  * `Counted` is the model's answer once the confirm's items are written: its counts and every row, made into the
  * `ImportResult` the step draws. `Writing` is the model's answer while they are being written, with who confirmed and
- * when, and no count; none of the two when the model's wait for its projection ran out, which is still a write in
- * progress. `Stored` is today's read of the import (`ImportView.result`), for an import with no confirm in force.
+ * when, and no count. A model whose wait for its projection ran out is still a write in progress: it keeps who and when
+ * of the model's last answer, and has neither where the model has not answered yet. `Stored` is today's read of the import (`ImportView.result`), for an import with no confirm in force.
  *
  * @category models
  */
@@ -152,11 +153,19 @@ const lastReadOf = perKey((_id: ImportId) =>
   Atom.make(O.none<Pick<ImportView, "change" | "revision" | "status">>()).pipe(Atom.keepAlive)
 )
 
+/** Who confirmed the items being written and when, as the model said last; none before it said so. */
+const confirmedOnLast = (answer: O.Option<O.Option<ResultAnswer>>) =>
+  answer.pipe(
+    O.flatten,
+    O.filter(ResultAnswer.$is("Writing")),
+    O.flatMap(({ confirmed }) => confirmed)
+  )
+
 /**
  * Mounted by the import page, whatever step it draws: what the model answered of a confirm is let go when an open
  * import turns out confirmed, so a confirm never shows the counts and rows of the one before a reopen, and is asked
  * again when the import moved on without the page seeing it open (a take-back, or a reopen and a confirm in another
- * tab).
+ * tab). An import that moved on and is being written again was confirmed again: who and when of the confirm before go.
  *
  * @category constructors
  */
@@ -173,8 +182,11 @@ export const followAnswerOf = perKey((id: ImportId) =>
           const last = registry.get(lastReadOf(id))
           registry.set(lastReadOf(id), now)
           if (O.isNone(last) || ImportStatus.is.Open(now.value.status)) return
-          if (ImportStatus.is.Open(last.value.status)) answer.letGo(registry)
-          else if (!ImportPlace.same(last.value, now.value) && O.isSome(answer.peek(registry))) registry.refresh(answer)
+          const before = answer.peek(registry)
+          const movedOn = !ImportPlace.same(last.value, now.value)
+          const confirmedAgain = movedOn && unwritten(now.value) && before.pipe(confirmedOnLast, O.isSome)
+          if (ImportStatus.is.Open(last.value.status) || confirmedAgain) answer.letGo(registry)
+          else if (movedOn && O.isSome(before)) registry.refresh(answer)
         },
         { immediate: true }
       )
@@ -343,9 +355,8 @@ export const resultAnswerOf = perKey((id: ImportId) =>
     const model = get(read)
     // The model holds its first answer back while it writes, so the person is told of the write and not shown a skeleton.
     if (timedOut(model) || (AsyncResult.isInitial(model) && readUnwritten(get(importViewOf(id))))) {
-      return AsyncResult.success<ResultAnswer>(ResultAnswer.Writing({ confirmed: O.none() }), {
-        waiting: model.waiting
-      })
+      const confirmed = model.pipe(AsyncResult.value, confirmedOnLast)
+      return AsyncResult.success<ResultAnswer>(ResultAnswer.Writing({ confirmed }), { waiting: model.waiting })
     }
     return AsyncResult.flatMap(model, (answer, answered) =>
       O.match(answer, {
@@ -358,6 +369,36 @@ export const resultAnswerOf = perKey((id: ImportId) =>
           )
       })
     )
+  })
+)
+
+/** Looks at the clock each minute until the items of a confirm are being written for an hour, and then ends. */
+const hourAwaitedOf = perKey((confirmedMillis: number) => {
+  const confirmedAt = DateTime.makeUnsafe(confirmedMillis)
+  return apiRuntime.atom(
+    DateTime.now.pipe(
+      Effect.map((now) => writingTakesLong({ confirmedAt, now })),
+      Effect.repeat({ until: (passed: boolean) => passed, schedule: Schedule.spaced("1 minute") })
+    )
+  )
+})
+
+/**
+ * Whether the items of the confirm made at this moment, in milliseconds, are being written for an hour or more.
+ *
+ * **Details**
+ *
+ * It turns true while the step is open, with no new answer of the server, within a minute of the hour. It goes by the
+ * confirm's moment alone, so the same answer read again changes nothing. The clock is looked at each minute, and not
+ * waited on for the whole hour, because a computer that slept meanwhile would end one long wait late.
+ *
+ * @category constructors
+ */
+export const writingLongOf = perKey((confirmedMillis: number) =>
+  Atom.readable((get): boolean => {
+    const passed = get(hourAwaitedOf(confirmedMillis))
+    const confirmedAt = DateTime.makeUnsafe(confirmedMillis)
+    return AsyncResult.isSuccess(passed) || writingTakesLong({ confirmedAt, now: apiNow(get.registry) })
   })
 )
 
