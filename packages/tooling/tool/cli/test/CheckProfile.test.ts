@@ -30,6 +30,7 @@ import {
   ChangeTaskScope,
   DocumentsTable,
   JobRule,
+  LockReach,
   ProfileInput,
   ProfileJob,
   ProfilePackage,
@@ -668,6 +669,31 @@ layer(here)("on this repository", (it) => {
       for (const path of ["decisions/2026-12-09-a-choice.md", ".agents/skills/shadcn/SKILL.md"]) {
         const answer = yield* decide("rest", [path])
         expect(documentsOnly(answer), path).toBe(true)
+      }
+    })
+  )
+  it.effect(
+    "a change read once keeps the declared tasks and the lockfile's reach: both leave a job out, as for the job alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const facts = yield* profileFacts()
+      const read = { ...facts, base: "1234567890abcdef" }
+      const readme = {
+        ...read,
+        changedFiles: ["packages/catalog/web/README.md"],
+        lock: LockReach.cases.NotRead.make({})
+      }
+      const ontologyLock = {
+        ...read,
+        changedFiles: [lockfile],
+        lock: LockReach.cases.Workspaces.make({ names: ["@inventory/ontology"] })
+      }
+      for (const change of [readme, ontologyLock]) {
+        const answer = profileOfRead(ChangeRead.cases.Read.make(change))
+        for (const job of every)
+          expect(answer(job), `${job}: ${A.join(change.changedFiles, ", ")}`).toEqual(
+            changeProfile(ProfileInput.make({ ...change, job }))
+          )
+        expect(answer("preview").run, A.join(change.changedFiles, ", ")).toBe(false)
       }
     })
   )
