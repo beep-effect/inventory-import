@@ -255,9 +255,6 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=@inventory/model-app",
               "--filter=@inventory/patches",
               "--filter=@inventory/review",
-              "--filter=@inventory/client",
-              "--filter=@beep/vocabulary",
-              "--filter=@inventory/catalog-contract",
               "--filter=@beep/github-actions",
               ...packageOptions
             ),
@@ -320,13 +317,16 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
             env: { VITEST_MAX_WORKERS: "1" }
           },
           {
-            name: "CI packages (the data table and the config file reader)",
+            name: "CI packages (the short packages)",
             args: beep(
               "check",
               "packages",
               "--",
               "--filter=@inventory/data-table",
               "--filter=@beep/config-file",
+              "--filter=@inventory/client",
+              "--filter=@inventory/catalog-contract",
+              "--filter=@beep/vocabulary",
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
@@ -346,15 +346,15 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@inventory/model-app",
               "--filter=!@inventory/patches",
               "--filter=!@inventory/review",
-              "--filter=!@inventory/client",
-              "--filter=!@beep/vocabulary",
-              "--filter=!@inventory/catalog-contract",
               "--filter=!@beep/github-actions",
               "--filter=!@beep/app-map",
               "--filter=!@beep/file-processing",
               "--filter=!@beep/langextract",
               "--filter=!@inventory/data-table",
               "--filter=!@beep/config-file",
+              "--filter=!@inventory/client",
+              "--filter=!@inventory/catalog-contract",
+              "--filter=!@beep/vocabulary",
               "--filter=!./packages/drivers/**",
               "--filter=!./packages/foundation/modeling/**",
               ...packageOptions
@@ -477,7 +477,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI packages (drivers)": [2, 1],
   "CI packages (heaviest modeling packages)": [2, 1],
   "CI packages (modeling packages)": [2, 1],
-  "CI packages (the data table and the config file reader)": [2, 1],
+  "CI packages (the short packages)": [2, 1],
   "CI packages (other workspaces)": [2, 1],
   "CI catalog web": [2, 1],
   "CI slow tests (first)": [2, 2],
@@ -721,7 +721,7 @@ describe("the push's plan", () => {
         "CI ONLY: CI packages (drivers)",
         "CI ONLY: CI packages (heaviest modeling packages)",
         "CI ONLY: CI packages (modeling packages)",
-        "CI ONLY: CI packages (the data table and the config file reader)",
+        "CI ONLY: CI packages (the short packages)",
         "CI ONLY: CI packages (other workspaces)",
         "CI ONLY: CI static reference",
         "CI ONLY: CI kit and Result controls",
@@ -1245,7 +1245,7 @@ describe("the draft path", () => {
         "CI packages (drivers)",
         "CI packages (heaviest modeling packages)",
         "CI packages (modeling packages)",
-        "CI packages (the data table and the config file reader)",
+        "CI packages (the short packages)",
         "CI packages (other workspaces)"
       ])
     })
@@ -1392,7 +1392,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI packages (drivers)", "2x1", "2x1"],
         ["CI packages (heaviest modeling packages)", "2x1", "2x1"],
         ["CI packages (modeling packages)", "2x1", "2x1"],
-        ["CI packages (the data table and the config file reader)", "2x1", "2x1"],
+        ["CI packages (the short packages)", "2x1", "2x1"],
         ["CI packages (other workspaces)", "2x1", "2x1"],
         ["CI static reference", "no turbo", "no turbo"],
         ["CI kit and Result controls", "no turbo", "no turbo"],

@@ -414,7 +414,7 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
     yield* packageStep({ partition: "rest-drivers", name: "CI packages (drivers)" }),
     yield* packageStep({ partition: "rest-modeling-heavy", name: "CI packages (heaviest modeling packages)" }),
     yield* packageStep({ partition: "rest-modeling", name: "CI packages (modeling packages)" }),
-    yield* packageStep({ partition: "rest-short", name: "CI packages (the data table and the config file reader)" }),
+    yield* packageStep({ partition: "rest-short", name: "CI packages (the short packages)" }),
     yield* packageStep({ partition: "rest-others", name: "CI packages (other workspaces)" }),
     [
       runs("rest-docs") && runsDocsBuild,

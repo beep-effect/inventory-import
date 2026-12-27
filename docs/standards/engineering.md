@@ -154,10 +154,10 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   selected by `--part`. They cover the CLI (`rest-longest`), the catalog's domain (`rest-catalog-domain`), drivers
   without `@beep/github-actions` and with `@beep/epistemics` (`rest-drivers`), the other modeling packages with three
   packages moved from `rest-others` (`rest-modeling-heavy` and `rest-modeling`), the documentation site
-  (`rest-docs`), the app alone (`rest-app`), its companions with `@beep/github-actions`
-  (`rest-app-companions`), the data table and the config file reader (`rest-short`) and the remaining packages
-  (`rest-others`). A change that reaches a companion's fast tests also runs `rest-app`'s, so the `UiVerification`
-  step runs for it.
+  (`rest-docs`), the app alone (`rest-app`), its longest companions with `@beep/github-actions`
+  (`rest-app-companions`), five short packages (`rest-short`) and the remaining packages (`rest-others`). A change that
+  reaches the fast tests of one of the first four companions, or of the client, the vocabulary or the catalog's
+  contract, also runs `rest-app`'s, so the `UiVerification` step runs for it.
   The matrix also runs the catalog screens, browser journeys and the CLI's second and third sets of fast tests
   (`test:second` and `test:third`; the first, `test`, runs with `rest-longest`). The CLI's `vitest.config.ts` splits
   tests by file glob. Its `test/TestSets.test.ts` checks that each file belongs to exactly one set. The start-up
