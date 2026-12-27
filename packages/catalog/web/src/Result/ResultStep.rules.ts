@@ -25,7 +25,7 @@ import { when, whenShort } from "@inventory/ui/Dates.rules"
 
 import { importWords } from "../Import/ImportWords.data.ts"
 import { notImportedColumn } from "../Import/ImportWords.rules.ts"
-import { notTakenBackYetSentence, rowCount, theyWere } from "./ResultWords.rules.ts"
+import { rowCount, theyWere } from "./ResultWords.rules.ts"
 import { ResultFilter } from "./values/ResultFilter.value.ts"
 
 /**
@@ -257,25 +257,17 @@ export const takeBackOffered = (input: { readonly view: ImportView; readonly can
  */
 export const unwritten = (view: ImportView): boolean => ImportStatus.is.Imported(view.status) && O.isNone(view.result)
 
-// How long an import whose items are in may stay unfinished before the step says why it cannot be taken back.
-// decision: 2026-12-25-an-import-unfinished-for-an-hour-says-it-cannot-be-taken-back-yet
-const unfinishedSaidAfter = { hours: 1 } as const
+// How long the items may take to be written before the step says that the wait is a problem on our side.
+// decision: 2026-12-26-an-import-unfinished-for-an-hour-says-it-is-our-problem
+const writingLongAfter = { hours: 1 } as const
 
 /**
- * Why an import whose items are in still cannot be taken back, more than an hour after it was confirmed: no result of
- * it is stored. None within the hour, and none once its result is stored.
+ * Whether the items of a confirm are being written for an hour or more.
  *
- * @category formatting
+ * @category predicates
  */
-export const unfinishedSentence = (input: {
-  readonly view: ImportView
-  readonly result: ImportResult
-  readonly now: DateTime.Utc
-}): O.Option<string> => {
-  const { view, result, now } = input
-  const longAgo = DateTime.isGreaterThan(now, DateTime.add(result.importedAt, unfinishedSaidAfter))
-  return unwritten(view) && longAgo ? O.some(notTakenBackYetSentence(view.fileName)) : O.none()
-}
+export const writingTakesLong = (input: { readonly confirmedAt: DateTime.Utc; readonly now: DateTime.Utc }): boolean =>
+  DateTime.isGreaterThanOrEqualTo(input.now, DateTime.add(input.confirmedAt, writingLongAfter))
 
 /**
  * Whether every item the import created or replaced has been changed since, so it can no longer be taken back.

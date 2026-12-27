@@ -142,6 +142,7 @@ export function ImportPage() {
             onSome: ({ opened, rows }) => (
               <ResultShown
                 read={resultRead}
+                importId={opened.id}
                 fileName={opened.fileName}
                 skeleton={skeleton}
                 drawResult={(result) => (

@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
@@ -447,6 +448,65 @@ describe("the Result step's read", () => {
       expect(registry.get(shownResultOf(importId))).toEqual(O.none())
       expect(registry.get(shownRowsOf(importId))).toEqual([])
       expect(MutableRef.get(model.asked)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "keeps who confirmed and when while the model's wait runs out, and forgets them once the import is confirmed again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const counts = MutableRef.make<ReturnType<ResultModel["client"]["ImportResultCounts"]>>(
+        Effect.succeed(writing({ importedBy: "Dana Whitfield", importedAt }))
+      )
+      const model = yield* resultModelWith({ counts: Effect.suspend(() => MutableRef.get(counts)), pages: [] })
+      const registry = yield* resultPage({ model, result: O.none() })
+      registry.mount(followAnswerOf(importId))
+      registry.mount(resultAnswerOf(importId))
+      yield* settle
+      MutableRef.set(
+        counts,
+        Effect.fail(
+          Domain.ConsistencyTimeout.make({ stream: `Import/${importId}`, version: 4, view: "DraftRows", key: importId })
+        )
+      )
+      yield* TestClock.adjust("2 seconds")
+      yield* settle
+      const shown = () => AsyncResult.value(registry.get(resultAnswerOf(importId)))
+      assertSome(shown(), ResultAnswer.Writing({ confirmed: O.some({ importedBy: "Dana Whitfield", importedAt }) }))
+      // Written, opened again and confirmed in another tab: the moment the page knows is the first confirm's.
+      registry.set(importViewOf(importId), viewAt({ change: 6, status: "Imported" }))
+      yield* settle
+      assertSome(shown(), ResultAnswer.Writing({ confirmed: O.none() }))
+    })
+  )
+
+  it.effect(
+    "never shows who confirmed first once the import was confirmed again and written in another tab",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const counts = MutableRef.make<ReturnType<ResultModel["client"]["ImportResultCounts"]>>(
+        Effect.succeed(writing({ importedBy: "Dana Whitfield", importedAt }))
+      )
+      const model = yield* resultModelWith({ counts: Effect.suspend(() => MutableRef.get(counts)), pages: [] })
+      const registry = yield* resultPage({ model, result: O.none() })
+      registry.mount(followAnswerOf(importId))
+      registry.mount(resultAnswerOf(importId))
+      yield* settle
+      const shown = () => AsyncResult.value(registry.get(resultAnswerOf(importId)))
+      assertSome(shown(), ResultAnswer.Writing({ confirmed: O.some({ importedBy: "Dana Whitfield", importedAt }) }))
+      // The model is slow to answer, and the page reads the import as the second confirm left it: written.
+      const slow = yield* Deferred.make<void>()
+      const ranOut = Domain.ConsistencyTimeout.make({
+        stream: `Import/${importId}`,
+        version: 8,
+        view: "DraftRows",
+        key: importId
+      })
+      MutableRef.set(counts, Deferred.await(slow).pipe(Effect.andThen(Effect.fail(ranOut))))
+      registry.set(importViewOf(importId), viewAt({ change: 8, status: "Imported", result: O.some(stored) }))
+      yield* settle
+      expect(shown()).toEqual(O.none())
+      yield* Deferred.succeed(slow, undefined)
+      yield* settle
+      assertSome(shown(), ResultAnswer.Writing({ confirmed: O.none() }))
     })
   )
 
