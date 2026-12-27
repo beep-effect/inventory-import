@@ -73,6 +73,7 @@ import * as UploadFinished from "@inventory/catalog-domain/Upload/events/UploadF
 
 import { SuggestionPass } from "../src/Suggestion/SuggestionPass.saga.ts"
 import { ImportKey } from "../src/values/ImportKey.id.ts"
+import { runWithRetries } from "./policyRun.ts"
 import { CatalogHandlersAnyone, EveryoneStillIn } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c72")
@@ -259,7 +260,7 @@ it.effect(
       Story.advance(passEndsAfter),
       Story.then(life),
       Story.state(life, restsWith(nothingSuggested))
-    )
+    ).pipe(runWithRetries)
 )
 
 it.effect("a pass that reports first is left as it ended when its deadline comes", () =>
@@ -278,7 +279,7 @@ it.effect("a pass that reports first is left as it ended when its deadline comes
     Story.then(life, asked(2), ended({ pass: 2, outcome: nothingToAsk })),
     Story.advance(passEndsAfter),
     Story.then(life)
-  )
+  ).pipe(runWithRetries)
 )
 
 it.effect(
@@ -312,7 +313,7 @@ it.effect(
       Story.advance(passEndsAfter),
       Story.then(life),
       Story.state(life, restsWith(outcomeText(rulesAfterDown)))
-    )
+    ).pipe(runWithRetries)
 )
 
 const columnFixes = [
@@ -363,7 +364,7 @@ const scoringStory = Effect.fnUntraced(function* ({
     ...answerWithColumns,
     ...scoring,
     Story.then(life, ended({ pass: 1, outcome: columnsStored }))
-  )
+  ).pipe(runWithRetries)
   const { compared } = yield* Ref.get(held)
   const stored = compared.pipe(HashMap.get(importId), O.getOrThrow)
   expect(

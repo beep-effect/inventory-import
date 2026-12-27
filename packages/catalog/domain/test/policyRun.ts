@@ -24,9 +24,17 @@ export const runOf = (executionId: string): Saga.Run<never, never> => ({
 })
 
 /**
- * Advance retry delays until the story finishes. Computing a command fingerprint can take real time
- * before the first retry starts, so a fixed number of ticks can run out before a policy sleeps.
- * Story.advance controls durable deadlines separately.
+ * Advance retry delays until the story finishes.
+ *
+ * **When to use**
+ *
+ * Use for every story that runs a policy, or a saga whose steps are tried again. Without it, one that cannot go through
+ * sleeps on a clock nobody moves, and the story runs out of time in place of saying what is wrong.
+ *
+ * **Details**
+ *
+ * Computing a command fingerprint can take real time before the first retry starts, so a fixed number of ticks can run
+ * out before a policy sleeps. Story.advance controls durable deadlines separately.
  *
  * @category test helpers
  */
