@@ -58,27 +58,28 @@ clone stood. For any other session the folder is gone.
 **What a run judged of a session stays until a new line of your list says that the place is yours.** Where a session
 used a client's folder, one of nobody's, or one that could not be read or was gone, it stays held for that place, also
 when a repository of yours stands there later, the folder can be read again or the code of this package changed. A line
-that is taken out, moved or renamed lets nothing in, and neither does one that names another owner. How exact your new
-line has to be depends on what was found:
+that is taken out, moved or renamed lets nothing in, and neither does one that names another owner. There are two ways,
+and the same two end the doubt that a private copy of a session raised:
 
-| What a run found at the place | The new line of yours that lets the session in |
+| What the runs know of the place | The new line of yours that lets the session in |
 | --- | --- |
-| A client's or a private place, or nobody's | It names the folder of the repository or a place in it, or by its whole name a remote that the run wrote down |
-| A plain folder of nobody's, outside every repository | It names that very folder |
-| A folder that could not be read | It names that folder or a place in it |
-| A folder that was gone, where an earlier run knew a repository with a remote that is not yours | It names the folder of that repository or a place in it |
-| Only that the folder was gone | Any line of yours that holds it, also one of a folder around it |
+| Only that it was gone: no other owner, nothing unread, and no repository there that any run remembers, unless every remote it had is yours | Any line of yours that holds the place, also one of a folder around it |
+| Anything else | It names the folder of the repository or a place in it. Outside every repository it names that very folder, or the one that could not be read |
 
-- A line for a whole account (`x/*`) lets nothing in that was held. Where another owner's line in the list held the
-  place, no remote does either, and your line has to go as deep as that one. Where a session used several places, or a
-  repository had several remotes of which one was another's, all of them have to be yours. A line that names a folder
-  another repository was cloned from says nothing of that clone.
+- Your line has to go at least as deep as any other owner's line that held the place. Where a session used several
+  places, every one of them has to be yours. A line that names a folder another repository was cloned from says nothing
+  of that clone.
+- **A remote lets nothing in that is held**, neither by its whole name nor as an account (`x/*`). It serves the sessions
+  that come after it. For one that is held, name the folder: `agents owners` prints it. A repository that a run
+  remembers without a remote is something known too, so a line around it is not enough.
+- A line that lists a place as private adds that sign and ends no doubt about whose files stood there. A client's line
+  that names the place ends the doubt for that client.
 - The place is where a link led when the session was judged, and not the link. A verdict covers the folders inside the
   place too, but not one that stands today in a repository of its own, or that a line of the list goes deeper for.
 - It holds for the lines of the thread, so a fork and a copy of the session have it too.
 - The session is held again once your new line is taken out.
 - So put a remote of a new project in the list, or its folder, before its first session: one that ran there while it was
-  nobody's stays held until such a line is there.
+  nobody's stays held until a line names its folder.
 - `agents owners` counts the sessions that are held only because an earlier run found nobody's folder where they ran,
   and those that an earlier list gave to another owner though no line does today. It names each folder as a line has to
   write it. If a client was only a typing mistake, name that folder under yourself. `agents capture` prints the counts
@@ -139,9 +140,10 @@ What it does not find:
   client by a remote alone. A session that opened a file in it counts as yours. List a client's folders too, also those
   that are gone.
 - A copy of your session went on in a private model and used a folder that nothing in the list spoke of at that time. A
-  later list gives that folder or its remote to a client, but by then the copy is deleted, or another folder stands at
-  that path. Which folders a private session used is not kept unless one raised a doubt or was a client's, so your own
-  session stays yours. What the private session did in that folder is never captured.
+  later list gives that folder or its remote to a client. By then the copy is deleted, or another folder or a clone with
+  another remote stands at that path, or the folder is gone from inside one that is listed as yours. Which folders a
+  private session used is not kept unless one raised a doubt or was a client's, so your own session stays yours. What
+  the private session did in that folder is never captured.
 - Your line named a folder exactly at the first run that read of it, and that folder could not be read. The line counts
   as your word, so nothing is held. If you later take the line out and a clone of yours stands there by then, the
   session stays yours, whatever the folder was before.
@@ -151,7 +153,7 @@ What it does not find:
   file of. Their name in its text is not, because no text is kept, and nor is what a private session showed.
 - A session used a path while it was nobody's. The folder was then replaced by a client's and deleted, all between two
   runs, and the same session used the same path again. It raises no doubt, because a run remembers the path and not each
-  use of it. This holds for the folder it runs in too.
+  use of it. This holds for the folder it runs in too, and also where a clone of yours stood there first.
 - A transcript was copied, and the copy was later replaced by a larger one that lacks the lines it shared with its source.
   Its link to the source's thread is lost, and with it a client that only the source showed.
 - A path that stands nowhere raises no doubt where only its file is gone and the folder around it stands, or where it lay
@@ -344,11 +346,15 @@ is an owner with their `folders`, `remotes`, `servers` and `names`:
   connector known by a number.
 
 One client's file, or one line that ran in their folder, makes the thread theirs. Files of two clients keep it private.
-A tool's file is judged as a line's folder is: by the longest listed folder that holds it, by the remote of its
-repository, and by every place a link leads through. A linked worktree or a submodule counts as the repository that keeps it, also when that
-one no longer knows the worktree, and a repository inside a client's as theirs. A remote that is a folder on this machine is followed. A listed folder that is the
-repository's own or lies inside it decides alone. A folder deleted from inside a repository that is still there counts as
-that repository's, and so does a folder inside one that may not be read; list it when it was another's.
+With neither, one line that ran in a folder listed private keeps the whole thread private. Folders on no list count by
+most: the thread is yours when more of its lines ran in your folders than in those, and a tie is not enough. A copy
+holds its source's lines again, so the longest session of a thread says where it ran. Of two that are as long, the one
+with fewer lines in your folders does. A tool's file is judged as a line's folder is: by the longest listed folder that
+holds it, by the remote of its repository, and by every place a link leads through. A linked worktree or a submodule
+counts as the repository that keeps it, also when that one no longer knows the worktree, and a repository inside a
+client's as theirs. A remote that is a folder on this machine is followed. A listed folder that is the repository's own
+or lies inside it decides alone. A folder deleted from inside a repository that is still there counts as that
+repository's, and so does a folder inside one that may not be read; list it when it was another's.
 
 With no client's file, a thread is kept private until it is sorted for any of these:
 

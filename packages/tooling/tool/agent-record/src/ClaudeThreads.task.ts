@@ -210,6 +210,7 @@ const unasked: PathOwners = {
   once: [],
   ends: [],
   within: [],
+  nameless: [],
   remotes: []
 }
 
@@ -761,6 +762,7 @@ const placeInHashes = Effect.fnUntraced(function* ({
 /** The person's lines on a place of a private session, by hashes alone. */
 const listedInHashes = Effect.fnUntraced(function* ({
   place,
+  depth: needed,
   lines
 }: MyPlace): Effect.fn.Return<ListedPlace, ViewStopped, Digest.Digest> {
   const mark = yield* hashOf(place)
@@ -769,7 +771,7 @@ const listedInHashes = Effect.fnUntraced(function* ({
     ({ line, depth }) => Effect.map(hashOf(line), (hash) => ({ line: hash, depth })),
     { concurrency: 1 }
   )
-  return { mark, lines: inHashes }
+  return { mark, depth: needed, lines: inHashes }
 })
 
 /**
@@ -1005,7 +1007,8 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   const threadsKnown = groupedThreads([
     ...A.map(sessions, ({ session, belongsWith, goesOnIn }) => ({
       session,
-      sameThreadAs: [...belongsWith, ...goesOnIn],
+      // One whose transcript is gone is there only as it was before.
+      sameThreadAs: A.flatMap([...belongsWith, ...goesOnIn], (one) => [one, `${one} before`]),
       judged: A.empty<LearntVerdict>()
     })),
     ...A.map(learnt.sessions, ({ session, shown, judged: before }) => ({
@@ -1037,7 +1040,9 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     ...opened,
     ...named
   ]
-  const pathsJudged = A.flatMap(learnt.sessions, (one) => A.flatMap(one.judged, ({ paths }) => paths))
+  const pathsJudged = A.flatMap(learnt.sessions, (one) =>
+    A.flatMap(one.judged, ({ paths, ends }) => [...paths, ...ends])
+  )
   const askAll = ({ ownersOf, shown }: { readonly shown: ReadonlyArray<Shown> } & Pick<typeof folders, "ownersOf">) =>
     Effect.forEach(
       HashSet.fromIterable([...A.flatMap(shown, placesOf), ...pathsJudged]),
@@ -1053,7 +1058,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     shown: [...A.map(sessions, ({ all }) => all), ...shownLost]
   })
   const look = lookAmong(asked)
-  const verdicts = makeHeldVerdicts(input.list)
+  const verdicts = makeHeldVerdicts({ list: input.list, resolved: list })
   /** What is told of the paths of one session, by today's folders and by what earlier runs found of them. */
   const heldBy =
     ({ judged, found }: { readonly judged: JudgedOf; readonly found: (at: string) => PathOwners }): LookOf =>
@@ -1077,7 +1082,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   const askedAside = yield* askAll({ ownersOf: asideOwners.ownersOf, shown: asideShown })
   const lookAside = lookAmong(askedAside)
   const lookAsideFor = heldBy({ judged: judgedOf, found: lookAside })
-  const places = makePrivatePlaces(input.list)
+  const places = makePrivatePlaces({ list: input.list, resolved: list })
   const linksOf = ({ session, shown }: { readonly session: string; readonly shown: Shown }) =>
     A.map(
       [
@@ -1333,7 +1338,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     )
   ]
   const heldAsAnothers = A.flatMap([...sessions, ...recall.gone], ({ session }): ReadonlyArray<HeldAsAnothers> => {
-    const places = verdicts.asAnothers(judgedOf(session))
+    const places = verdicts.asAnothers({ judged: judgedOf(session), today: look })
     return A.isReadonlyArrayNonEmpty(places) ? [{ session, folders: places }] : []
   })
 

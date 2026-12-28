@@ -34,6 +34,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { ListedOwner, Owner, OwnerList } from "@beep/agent-record-model/Owner"
@@ -130,6 +131,14 @@ const together = (several: ReadonlyArray<FolderOwners>): FolderOwners => ({
   unread: A.dedupe(A.flatMap(several, ({ unread }) => unread)),
   once: A.dedupe(A.flatMap(several, ({ once }) => once))
 })
+/**
+ * What a place on the way of a link says of a path that ends elsewhere. That the link stands in a folder of the person's
+ * does not make the folder theirs that it leads to.
+ */
+const onTheWay = (found: FolderOwners): FolderOwners => {
+  const isAnothers = (owner: Owner): boolean => !Owner.guards.Mine(owner)
+  return { ...found, owners: A.filter(found.owners, isAnothers), once: A.filter(found.once, isAnothers) }
+}
 /** What only the memory of a repository says that is gone. That it was the person's or private is set apart. */
 const byMemory = (found: FolderOwners): FolderOwners => ({
   ...othersOnly(found),
@@ -151,7 +160,7 @@ const isShutBy = ({ reason }: PlatformError.PlatformError): boolean =>
   )
 
 /** A repository that a path is in, as it stands or as an earlier run learnt of it. */
-type Inside = Pick<LearntFolder, "folder" | "remotes"> & { readonly isGone: boolean }
+type Inside = Pick<LearntFolder, "folder" | "remotes" | "wasNameless"> & { readonly isGone: boolean }
 
 /** What the repositories say of a path that is in them. */
 const inRepositories = (inside: ReadonlyArray<Inside>) => ({
@@ -162,20 +171,15 @@ const inRepositories = (inside: ReadonlyArray<Inside>) => ({
     )
   ),
   within: A.dedupe(A.map(inside, ({ folder }) => folder)),
+  nameless: A.dedupe(
+    A.map(
+      A.filter(inside, ({ remotes, wasNameless }) => wasNameless || A.isReadonlyArrayEmpty(remotes)),
+      ({ folder }) => folder
+    )
+  ),
   remotes: A.dedupe(A.flatMap(inside, ({ remotes }) => remotes)),
   isInStanding: A.isReadonlyArrayNonEmpty(inside) && A.every(inside, ({ isGone }) => !isGone)
 })
-
-/** Whether only memory says what a place was, the person's, private or nobody's. It is gone like any other then. */
-const isOnlyRemembered = ({
-  found,
-  inside
-}: {
-  readonly found: FolderOwners
-  readonly inside: ReadonlyArray<Inside>
-}): boolean =>
-  A.isReadonlyArrayNonEmpty(found.once) ||
-  (A.isReadonlyArrayNonEmpty(inside) && A.every(inside, ({ isGone }) => isGone))
 
 /** Whether what was found of a place holds, gone or not: a client's it is, or it could not be read. */
 const isToldAnyway = ({ owners, unread }: FolderOwners): boolean =>
@@ -590,7 +594,7 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     )
   /** Keep that a folder was shut, so that what it can have hidden stays in doubt once it is gone. */
   const keepShut = (folder: string): Effect.Effect<void> =>
-    keep(LearntFolder.make({ folder, remotes: [], keptBy: O.none(), isUnread: true }))
+    keep(LearntFolder.make({ folder, remotes: [], keptBy: O.none(), isUnread: true, wasNameless: false }))
   /** The nearest repository around a path that earlier runs saw. A folder that is shut today is passed over. */
   const learntAround = ({ at, unread }: Pick<Asked, "at"> & Pick<Around, "unread">): O.Option<LearntFolder> => {
     const parent = path.dirname(at)
@@ -658,7 +662,10 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     (folder: string) =>
     ({ sign }: { readonly sign: string }): boolean =>
       Str.split(path.sep)(sign).length >= Str.split(path.sep)(folder).length
-  const isListedItself = (at: string): boolean => O.exists(folderOf(at), isNamedBy(at))
+  /** Whether the list says whose it is. That a place is private does not say what could not be read of it. */
+  const isSomebodys = (owner: Owner): boolean => !Owner.guards.Private(owner)
+  const isListedItself = (at: string): boolean =>
+    O.exists(folderOf(at), isNamedBy(at)) && O.exists(listedOwner(at), isSomebodys)
 
   /**
    * Where a repository stands or once stood that another one was cloned from, and the doubt where that cannot be seen. Git
@@ -692,7 +699,7 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
       owners: A.filterMap(several, Filter.fromPredicateOption(listedOwner))
     })
     const { owners } = together([listedFor(places), othersOnly(listedFor(once))])
-    const isKnown = isShared(folder) || A.isReadonlyArrayNonEmpty(owners)
+    const isKnown = isShared(folder) || A.some(owners, isSomebodys)
     return { ...nobody, owners, unread: isKnown && !isCut ? hidden.unread : [folder] }
   })
 
@@ -751,7 +758,8 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
       folder: repository.folder,
       remotes: told.pipe(O.toArray, A.flatten),
       keptBy: O.map(keeper, ({ at }) => at),
-      isUnread: O.isNone(told)
+      isUnread: O.isNone(told),
+      wasNameless: O.exists(told, A.isReadonlyArrayEmpty)
     })
     yield* keep(now)
     const seenBefore = HashMap.get(before, repository.folder)
@@ -841,12 +849,16 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     const isFirst = HashSet.isEmpty(met)
     return Effect.flatMap(around(at), (nearest) => {
       const { repository } = nearest
+      // That a place is private does not say what could not be read of it.
+      const isPrivate = A.some(owners, Owner.guards.Private)
       // Where the list names the very place, nothing between can hide whose it is.
-      const unread = O.exists(listed, ({ sign }) => sign === at) ? [] : nearest.unread
+      const unread = !isPrivate && O.exists(listed, ({ sign }) => sign === at) ? [] : nearest.unread
       const beside = ({ folder, found }: { readonly folder: string; readonly found: Found }): Found =>
         // What lies behind a listed repository changes nothing today, and is learnt for a day without its line.
         Effect.map(found, (one) =>
-          isWithin(folder) ? { ...nobody, owners } : together([{ ...nobody, owners, unread }, one])
+          isWithin(folder)
+            ? { ...nobody, owners, unread: isPrivate ? A.dedupe([...unread, ...one.unread]) : [] }
+            : together([{ ...nobody, owners, unread }, one])
         )
       return pipe(
         goneAround({ at, found: nearest }),
@@ -866,15 +878,19 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     })
   }
 
-  /** Whose a path is, as it is written and where its links lead. A link of an earlier run never says that it is the person's. */
+  /** Whose a path is, as it is written and where its links lead. Only where it ends now says that it is the person's. */
   const ofPlace = ({ at, met }: Asked): Found => {
     const foundAt = (places: ReadonlyArray<string>) =>
       Effect.forEach(places, (one) => ownersAt({ at: one, met }), { concurrency: 1 })
     return !path.isAbsolute(at) || isShared(at)
       ? Effect.succeed(nobody)
-      : Effect.flatMap(leadsOf(at), ({ places, once, isCut }) =>
+      : Effect.flatMap(leadsOf(at), ({ places, real, once, isCut }) =>
           Effect.zipWith(foundAt(places), foundAt(once), (now, earlier) =>
-            together([...now, ...A.map(earlier, othersOnly), unreadAt(isCut ? [at] : [])])
+            together([
+              ...A.zipWith(now, places, (found, one) => (one === real ? found : onTheWay(found))),
+              ...A.map(earlier, othersOnly),
+              unreadAt(isCut ? [at] : [])
+            ])
           )
         )
   }
@@ -888,10 +904,9 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
   ): Effect.fn.Return<O.Option<Inside>, ViewStopped, ChildProcessSpawner.ChildProcessSpawner> {
     const found = yield* around(at)
     const gone = goneAround({ at, found })
-    if (O.isSome(gone) || O.isNone(found.repository))
-      return O.map(gone, ({ folder, remotes: addresses }) => ({ folder, remotes: addresses, isGone: true }))
+    if (O.isSome(gone) || O.isNone(found.repository)) return O.map(gone, (one) => Struct.assign(one, { isGone: true }))
     const { learnt } = yield* lookAt(found.repository.value)
-    return O.some({ folder: learnt.folder, remotes: learnt.remotes, isGone: false })
+    return O.some(Struct.assign(learnt, { isGone: false }))
   })
 
   /** The addresses of the remotes that a path's repository has, a linked worktree's from the one that keeps it. */
@@ -951,6 +966,23 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     const standing = yield* nearestStanding(real)
     return O.some({ around: standing, isFolderGone: standing !== path.dirname(real) })
   })
+  /** What a path itself says that no line settles: whether it is gone, and whether it is a plain folder. */
+  const unsettled = Effect.fnUntraced(function* ({
+    found,
+    inside,
+    real
+  }: {
+    readonly found: Pick<PathOwners, "owners" | "once">
+    readonly inside: ReadonlyArray<Inside>
+    readonly real: string
+  }): Effect.fn.Return<Pick<PathOwners, "gone" | "isPlain">, ViewStopped, ChildProcessSpawner.ChildProcessSpawner> {
+    const end = yield* repositoryOf(real)
+    if (O.exists(end, ({ isGone }) => !isGone) && A.isReadonlyArrayEmpty(found.once)) {
+      return { gone: O.none(), isPlain: false }
+    }
+    const isNowhere = A.isReadonlyArrayEmpty(found.owners) && A.isReadonlyArrayEmpty(inside)
+    return { gone: yield* goneOf(real), isPlain: isNowhere && (yield* isInOpenFolder(real)) }
+  })
   const ownersOf: FolderReader["ownersOf"] = Effect.fnUntraced(function* (at): Effect.fn.Return<
     PathOwners,
     ViewStopped,
@@ -965,6 +997,7 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
       repositories: [],
       ends: [],
       within: [],
+      nameless: [],
       remotes: []
     }
     if (!path.isAbsolute(at) || isShared(at)) return nowhere
@@ -978,11 +1011,12 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
       ...inRepositories(inside),
       ends: A.filter(A.dedupe([...places, ...once]), (one) => one !== at)
     }
-    const isSettled = A.some([at, ...places], (one) => O.isSome(listedOwner(one)) || isShared(one))
+    // Only the end of today's links tells whether the place is gone. What stands around a link, or where it led once,
+    // does not. A line that lists it private does not settle it: that says nothing of whose files stood there.
+    const isListed = O.exists(listedOwner(real), isSomebodys)
+    const isSettled = isListed || A.some(places, isShared)
     if (isSettled || isToldAnyway(found)) return told
-    if (isOnlyRemembered({ found, inside })) return { ...told, gone: yield* goneOf(real) }
-    if (A.isReadonlyArrayNonEmpty([...found.owners, ...inside])) return told
-    return { ...told, gone: yield* goneOf(real), isPlain: yield* isInOpenFolder(real) }
+    return { ...told, ...(yield* unsettled({ found, inside, real })) }
   })
 
   return { ownersOf, remotesOf, learnt: everything }

@@ -62,7 +62,7 @@ export declare namespace Doubt {
 }
 
 const Home = LiteralKit(["ListedPrivate", "Mine", "Nowhere"]).pipe(
-  $I.annotate("Home", { description: "Whose the folder is that most of a thread ran in" })
+  $I.annotate("Home", { description: "Whose the folders are that a thread ran in" })
 )
 
 const Lines = S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)))
@@ -78,12 +78,11 @@ class LinesRan extends S.Opaque<LinesRan, { readonly brand: unique symbol }>()(
   /** All the lines, wherever they ran. */
   static readonly total = (ran: Omit<LinesRan, "brand">): number => ran.mine + ran.listedPrivate + ran.elsewhere
 
-  /** Whose the folder is that most of them ran in. The person's own only when more ran there than everywhere else
-   * together, so a tie is private. */
+  /** Where they ran. One line in a folder listed private is enough to be private. Of the others the person has them only
+   * when more ran in their folders than in nobody's, so a tie is private. */
   static readonly home = (ran: Omit<LinesRan, "brand">) => {
-    const most = Math.max(ran.listedPrivate, ran.elsewhere)
-    if (ran.mine > ran.listedPrivate + ran.elsewhere) return Home.Enum.Mine
-    return ran.listedPrivate > 0 && ran.listedPrivate === most ? Home.Enum.ListedPrivate : Home.Enum.Nowhere
+    if (ran.listedPrivate > 0) return Home.Enum.ListedPrivate
+    return ran.mine > ran.elsewhere ? Home.Enum.Mine : Home.Enum.Nowhere
   }
 }
 
@@ -128,13 +127,15 @@ export class OwnerSigns extends S.Opaque<OwnerSigns, { readonly brand: unique sy
    * **Details**
    *
    * A copy holds its source's lines again, so lines are not added up: the longest session says where the thread ran,
-   * unless one of them ran mostly in a folder listed private.
+   * unless a line of one of them ran in a folder listed private. Of several that are as long, the one with the fewest
+   * lines in the person's own folders does, whatever order they come in.
    */
   static readonly ofThread = (sessions: A.NonEmptyReadonlyArray<OwnerSigns>): OwnerSigns => {
-    const privateThenLongest = Order.combine(
+    const privateThenLongest = Order.combineAll([
       Order.mapInput(Order.Boolean, (ran: Omit<LinesRan, "brand">) => LinesRan.home(ran) === Home.Enum.ListedPrivate),
-      Order.mapInput(Num.Order, LinesRan.total)
-    )
+      Order.mapInput(Num.Order, LinesRan.total),
+      Order.mapInput(Order.flip(Num.Order), (ran: Omit<LinesRan, "brand">) => ran.mine)
+    ])
     const ran = A.max(
       A.map(sessions, (one) => one.ran),
       privateThenLongest

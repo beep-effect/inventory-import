@@ -55,8 +55,8 @@ const why = PlacementRule.match({
   PartUnread: () => "to sort: a part of it, or a place that may hold one, was not read",
   FolderGone: () => "to sort: it used a folder that is gone and that nobody is listed for",
   ListedPrivate: () => "it ran in a folder listed private",
-  OwnFolder: () => "it ran mostly in your folders",
-  NoOwner: () => "it ran mostly in folders nobody is listed for"
+  OwnFolder: () => "most of it ran in your folders",
+  NoOwner: () => "most of it did not run in your folders, and nobody is listed for the rest"
 })
 
 const columns = (cells: {

@@ -26,14 +26,29 @@ later run finds something else at the same path, or a changed list. May the sess
 **Answer.** Only by a new line of the list of owners that says the place is his. The orchestrator chose this and refused
 the exception below. Benjamin has not confirmed it yet.
 
-How exact that line must be depends on what was found:
+There are two ways, in one function (`makeDepthsOn`) that the session's own path, a clone, a copy, a fork and the doubt
+of a private copy all use:
 
-- Another owner, nobody, or a place that could not be read: it names the folder of the repository or a place in it, not
-  a folder around it. A line that names a remote the verdict itself recorded counts too, but not for an unread place,
-  and not for one that was gone and whose remote only an earlier run knew.
-- Only gone, with nothing else found: a line around it is enough. Nothing contrary is known, and nobody can name
-  hundreds of deleted worktrees one by one.
-- A line that was taken out, moved or renamed, or that names another owner, lets nothing in.
+- A new line of his names every place the verdict is about: the folder of the repository of that place, or a place in
+  it, with links resolved, and at least as deep as any line of another owner that spoke there.
+- The place was only gone and nothing is known of it: no other owner, nothing unread, and no repository that any run
+  remembers there, unless every remote it had is his. A line around it is then enough. Nobody can name hundreds of
+  deleted worktrees one by one. A remembered repository without a remote counts as something known.
+
+A line that was taken out, moved or renamed, or that names another owner, lets nothing in.
+
+**What was dropped.** The first form of this rule had more ways, and two reviews found nine cases in which a session of
+another owner got out. Six of them came through these ways:
+
+- A line that names a remote which the verdict recorded. It could name a remote that only an earlier clone at that path
+  had, or Benjamin's own inner repository where the verdict came from the client's around it. A remote serves new
+  sessions and lets in nothing that is held.
+- A place that could not be read, and could be read later by way of the folder it was cloned from.
+- A line of any owner that ended the doubt about a place that was unread or gone. A line that lists a place as private
+  did so too, though it does not say whose files stood there.
+
+The price is that Benjamin names a folder where a remote was enough before. `agents owners` prints the folder as the
+line must name it. This can be loosened later, in a change of its own.
 
 **Rationale.** Four reviews of the capture each found a new way for a client's session to get out, and all were of one
 kind: the folders looked different later. Two more reviews found the same by way of the list, because the first form of
@@ -50,15 +65,16 @@ time of creation. Its one wrong case is a folder of loose client files, emptied 
 1. A verdict covers the folders inside the judged place, for the same session. The judged place is the folder of the
    repository where there was one. A path that stands today in a repository of its own inside that place is another
    place, but a verdict on that very path still holds.
-2. A line of another owner that names the place ends the doubt of an unread or gone place in favor of that owner, and
-   never as Benjamin's or nobody's. The session then stays that owner's after the line is taken out again. The
-   orchestrator first wanted the doubt back at that point, and withdrew it for this case: a session opened a file in a
-   folder that is gone, a client's line named that folder, the line was taken out and a line of Benjamin's named the
-   folder around it. With only the doubt back, that last line would capture the client's session.
+2. A client's line that names the place ends the doubt of an unread or gone place in favor of that client, and never as
+   Benjamin's or nobody's. A line that lists the place as private adds that sign and leaves the doubt. The session then
+   stays that owner's after the line is taken out again. The orchestrator first wanted the doubt back at that point, and
+   withdrew it for this case: a session opened a file in a folder that is gone, a client's line named that folder, the
+   line was taken out and a line of Benjamin's named the folder around it. With only the doubt back, that last line
+   would capture the client's session.
 3. All lines that held the place when it was judged are kept, not only the deepest. A verdict that a line lifted stays
    in `learnt.json` and is judged against the list of every run, so it holds again once the line is taken out.
-4. Where another owner was found at a repository with several remotes, a new line for one of them is enough only if the
-   list gives Benjamin all of them. For a repository of nobody's, one is enough.
+4. Where a gone place had a repository with several remotes, a line around it is enough only if the list gives Benjamin
+   all of them, and no line gives one of them to somebody else.
 
 For the session of point 2 that follows a changed list:
 
@@ -72,26 +88,26 @@ takes only the clients that the list names on that day.
 
 Five more points came from the test on machines made by chance. The agent settled them and told the orchestrator:
 
-- A session is Benjamin's only when more of its lines ran in his folders than in all others together. Before, private
-  folders and nobody's were compared with his one at a time. A session with two lines at home and two in nobody's
-  folders then became his when one of those folders turned out to be private.
+- A session that ran in his folders and in nobody's is his only when more of its lines ran in his. A tie is not enough.
+  One line in a folder listed private keeps the whole session private, which
+  [Benjamin chose](2026-12-27-one-line-in-a-private-folder-keeps-a-session-private.md).
 - A line that names a folder with a client's remote as his says the same of a clone made from that folder, if the line
   was there when the clone was first judged. A line that comes later has to name the clone.
 - A line that ends the doubt which a private copy raised is remembered by its hash. The doubt stays ended while that
   line stands, also after the copy is deleted, and comes back once the line is taken out.
-- A session used a gone place, and only an earlier run knew the repository there. That is more than "only gone" where
-  its remote is not Benjamin's: a new line for that remote does not let the session in, since another folder may have
-  stood there in between, and a line around the place does not either. The line has to name the place. Where the
-  remote is his, a line around it is enough, so his own deleted worktrees need no line each.
+- A session used a gone place, and only an earlier run knew the repository there. That is more than "only gone", unless
+  every remote the repository had is Benjamin's, so the line has to name the place. His own deleted worktrees need no
+  line each.
 - A line of his that names a folder exactly at the first look counts as his word, also where the folder could not be
   read. No verdict is made then. If the line is taken out later, the session is judged by what stands there on that
   day: his own clone leaves it his, and anything else holds it back.
 
 One case stays open, and the README names it. A private copy used a folder that no line spoke of then. A later list
-gives the folder or its remote to a client, after the copy was deleted or another folder came to that path. To find it,
-the paths and remotes that every private session used would have to be kept. Hashes would not do, because a line of the
-list can hold a star. The agent left it open, since that would undo what is kept secret of private sessions for a case
-in which the copy itself is never captured.
+gives the folder or its remote to a client. By then the copy was deleted, another folder or another remote came to that
+path, or the folder was deleted inside one that is listed as Benjamin's. To find it, the paths and remotes that every
+private session used would have to be kept. Hashes would not do, because a line of the list can hold a star. The agent
+left it open, since that would undo what is kept secret of private sessions for a case in which the copy itself is never
+captured.
 
 A changed rule in the code does not lift a verdict either. A verdict holds for the lines it was found on, so a fork and
 a copy have it too. The first session of a new project that has no remote and is on no list stays held when the remote

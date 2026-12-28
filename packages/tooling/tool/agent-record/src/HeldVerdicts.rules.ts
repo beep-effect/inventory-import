@@ -5,8 +5,9 @@
  *
  * The one thing not to break: folders are moved, deleted and cloned over between two runs, so what stands at a path today
  * never makes a session the person's own that an earlier run gave to another owner, to nobody or to a doubt. Neither does
- * a line that is taken out of the list, moved, or written for somebody else. Only a line of the person's settles it that
- * did not say so then.
+ * a line that is taken out of the list, moved, or written for somebody else. Only a new line of the person's settles it.
+ * It names the folder of every place that the verdict is about, or lies deeper. A line around is enough only where the
+ * place was gone and nothing more is known of it. A line for a remote settles nothing that is held.
  *
  * @packageDocumentation
  */
@@ -17,7 +18,6 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 
 import type { OwnerLine } from "@beep/agent-record-model/Owner"
 import { Owner, OwnerList } from "@beep/agent-record-model/Owner"
@@ -63,16 +63,18 @@ const rootOf =
 const isNobodys = ({ owners, unread, gone }: LearntVerdict): boolean =>
   A.isReadonlyArrayEmpty(owners) && A.isReadonlyArrayEmpty(unread) && O.isNone(gone)
 
-/** Whether all that is known of a place is that it was gone, so nothing says that it was not the person's. */
+const isAnothers = (owner: Owner): boolean => !Owner.guards.Mine(owner)
+
+/** Whether some paths were only gone: no other owner was found for them, and nothing of them was unread. */
 const isOnlyGone = ({
   owners,
   unread,
   gone
 }: Pick<LearntVerdict, "owners" | "unread"> & { readonly gone: O.Option<unknown> }): boolean =>
-  A.isReadonlyArrayEmpty(owners) && A.isReadonlyArrayEmpty(unread) && O.isSome(gone)
+  !A.some(owners, isAnothers) && A.isReadonlyArrayEmpty(unread) && O.isSome(gone)
 
 /** The folders that a line of the list writes out. What follows is any name that begins so. */
-const writtenOut = (sign: string): string => Str.replace(/\/?\*$/, "")(sign)
+const writtenOut = (sign: string): string => Str.replace(/\*$/, "")(sign)
 
 /** How many folders on the way to a place a line of the list that holds it names whole. */
 const depthOn =
@@ -81,9 +83,6 @@ const depthOn =
     const folder = writtenOut(sign)
     return isIn(folder)(place) ? deep(folder) : deep(folder) - 1
   }
-
-/** How deep a line has to go to be as exact as another. */
-const depthOfLine = (sign: string): number => deep(writtenOut(sign)) + (Str.endsWith("*")(sign) ? 1 : 0)
 
 const isMyLine = ({ owner }: OwnerLine): boolean => Owner.guards.Mine(owner)
 
@@ -101,12 +100,7 @@ const readList = (list: OwnerList) => {
       O.match(localFolder(address), {
         onSome: linesOn,
         onNone: () => O.match(remoteName(address), { onNone: () => [], onSome: linesFor })
-      }),
-    /** Whether a line names a remote itself, and not others beside it. */
-    names:
-      (address: string) =>
-      (line: OwnerLine): boolean =>
-        O.contains(line.sign)(remoteName(address))
+      })
   }
 }
 
@@ -125,7 +119,7 @@ const depthNeeded =
   ({ within, unread, others }: Judged) =>
   (place: string): number => {
     const around = A.filter([...within, ...A.map(unread, folderOfUnread)], (folder) => isIn(folder)(place))
-    const known = [...A.map(around, deep), ...A.map(others, depthOfLine)]
+    const known = [...A.map(around, deep), ...A.map(others, deep)]
     return A.isReadonlyArrayNonEmpty(known) ? A.reduce(known, 0, Num.max) : deep(place)
   }
 
@@ -142,107 +136,91 @@ const foldersToName = (one: LearntVerdict): ReadonlyArray<string> =>
     A.findFirst(upFrom(place), (folder) => deep(folder) >= depthNeeded(one)(place)).pipe(O.getOrElse(() => place))
   )
 
-const isAnothers = (owner: Owner): boolean => !Owner.guards.Mine(owner)
+/** What was found of some paths of a session, for the question which line of the list settles it. */
+type Settled = Pick<LearntVerdict, "within" | "remotes" | "nameless" | "others" | "owners" | "unread"> & {
+  readonly gone: O.Option<unknown>
+}
+
+/** What was found of a place, with the repositories and the remotes that any run knows there by now. */
+const withKnown =
+  (found: PathOwners) =>
+  (one: Settled): Settled => ({
+    ...one,
+    within: [...one.within, ...found.within],
+    remotes: [...one.remotes, ...found.remotes],
+    nameless: [...one.nameless, ...found.nameless]
+  })
+
+/** A place that was only gone, and of which nothing is known. */
+const onlyGone: Settled = {
+  owners: [],
+  others: [],
+  unread: [],
+  within: [],
+  remotes: [],
+  nameless: [],
+  gone: O.some(true)
+}
+
+/** How deep a line has to go to settle a place: one that was in the list by then, and one that is new. */
+interface Depths {
+  readonly known: number
+  readonly anew: number
+}
 
 /**
- * Whether every place was seen in a repository that could be read, and no line gave one to another owner. Of a place
- * that was gone only an earlier run knew the remotes, and those say nothing of who had it since.
+ * Make the one rule on which line of the person's settles a place that a run found not to be theirs, or in doubt.
+ *
+ * **Details**
+ *
+ * There are two ways. A line names the place as exactly as {@link depthNeeded} asks. Or the place was only gone and
+ * nothing is known of it: no other owner, nothing unread, and no repository that a run remembers there, unless each has a
+ * remote and every remote is the person's. Then a new line around it is enough.
  */
-const isReadInRepositories = ({ paths, ends, within, unread, others, gone }: LearntVerdict): boolean =>
-  O.isNone(gone) &&
-  A.isReadonlyArrayEmpty(unread) &&
-  A.isReadonlyArrayEmpty(others) &&
-  A.every(usedOf({ at: paths, ends }), (place) => A.some(within, (folder) => isIn(folder)(place)))
-
-/** The questions about what runs found that only today's list answers. */
-const makeSettles = (list: OwnerList) => {
-  const { linesOn, ofRemote, names } = readList(list)
-  const myLinesOn = (place: string) => A.filter(linesOn(place), isMyLine)
-  const isNewTo =
-    ({ mine }: LearntVerdict) =>
-    ({ sign }: OwnerLine): boolean =>
-      !A.contains(mine, sign)
-  const isForAnother = (address: string): boolean => A.some(ofRemote(address), isAnothersLine)
+const makeDepthsOn = (list: OwnerList) => {
+  const { ofRemote } = readList(list)
   // A folder that it was cloned from says nothing of the remote that stands behind that one.
-  const isRemote = (address: string): boolean => O.isNone(localFolder(address))
-  const isMyRemote = (address: string): boolean =>
-    isRemote(address) && A.some(ofRemote(address), isMyLine) && !isForAnother(address)
-
-  /** Whether lines of the person's name every place, one of them a new one. */
-  const isNamed = (one: LearntVerdict): boolean => {
-    const places = usedOf({ at: one.paths, ends: one.ends })
-    const exactOn = (place: string) =>
-      A.filter(myLinesOn(place), (line) => depthOn(place)(line) >= depthNeeded(one)(place))
-    return (
-      A.every(places, (place) => A.isReadonlyArrayNonEmpty(exactOn(place))) &&
-      A.some(A.flatMap(places, exactOn), isNewTo(one))
-    )
+  const isMyRemote = (address: string): boolean => {
+    const lines = O.isNone(localFolder(address)) ? ofRemote(address) : []
+    return A.isReadonlyArrayNonEmpty(lines) && A.every(lines, isMyLine)
   }
-
-  /** Whether new lines name each place that could not be read, where no other owner is known. */
-  const isReadNow = (one: LearntVerdict): boolean => {
-    const isUnreadNamed = (unread: string): boolean => {
-      const folder = folderOfUnread(unread)
-      return A.some(myLinesOn(folder), (line) => isNewTo(one)(line) && depthOn(folder)(line) >= deep(folder))
+  return (one: Settled) =>
+    (place: string): Depths => {
+      const isAround = (folder: string): boolean => isIn(folder)(place)
+      const isAllMine = A.every(one.remotes, isMyRemote) && !A.some(one.nameless, isAround)
+      const isUnknown =
+        isOnlyGone(one) && A.isReadonlyArrayEmpty(one.others) && (isAllMine || !A.some(one.within, isAround))
+      const known = depthNeeded(one)(place)
+      return { known, anew: isUnknown ? 0 : known }
     }
-    return (
-      !A.some(one.owners, isAnothers) &&
-      A.isReadonlyArrayNonEmpty(one.unread) &&
-      A.every(one.unread, isUnreadNamed) &&
-      !A.some(one.remotes, isForAnother)
-    )
-  }
+}
 
-  /** Whether a new line names a remote that was written down, and no other remote or owner speaks against it. */
-  const isRemoteNamed = (one: LearntVerdict): boolean => {
-    const places = usedOf({ at: one.paths, ends: one.ends })
-    const isNewlyMine = (address: string): boolean =>
-      isRemote(address) &&
-      A.some(ofRemote(address), (line) => isMyLine(line) && isNewTo(one)(line) && names(address)(line))
-    const isOneEnough = !A.some(one.owners, isAnothers) && places.length === 1
-    return (
-      isReadInRepositories(one) &&
-      A.some(one.remotes, isNewlyMine) &&
-      !A.some(one.remotes, isForAnother) &&
-      (isOneEnough || A.every(one.remotes, isMyRemote))
-    )
-  }
-
-  /** Whether a new line holds each place that was gone, and all that an earlier run knew there was the person's. */
-  const isFoundAgain = (one: LearntVerdict): boolean =>
-    isOnlyGone(one) &&
-    A.every(one.remotes, isMyRemote) &&
-    A.every(usedOf({ at: one.paths, ends: one.ends }), (place) => A.some(myLinesOn(place), isNewTo(one)))
-
-  return {
-    /**
-     * Whether a line of the person's says that the places are theirs, and did not say so when they were judged.
-     *
-     * **Details**
-     *
-     * It names the repository or a place in it, the place that could not be read, or a remote that was written down, and
-     * that one by its whole name. Where another owner was found, or several places, one remote says nothing of the
-     * others, so all have to be the person's. Of a place that was only gone nothing contrary is known, so a line around
-     * it is enough. Where an earlier run knew a remote there that is not the person's, the line names the place.
-     */
-    isLifted: (one: LearntVerdict): boolean =>
-      isNamed(one) || isReadNow(one) || isRemoteNamed(one) || isFoundAgain(one),
-    /** What was found, without the doubt where the list names the places for another owner now. */
-    asListed: (one: LearntVerdict): LearntVerdict => {
-      const named = A.map(usedOf({ at: one.paths, ends: one.ends }), (place) =>
-        O.filter(A.head(linesOn(place)), (line) => !isMyLine(line) && depthOn(place)(line) >= depthNeeded(one)(place))
-      )
-      return A.every(named, O.isSome)
-        ? LearntVerdict.make(
-            Struct.assign(one, {
-              owners: A.dedupe([...one.owners, ...A.map(A.getSomes(named), ({ owner }) => owner)]),
-              unread: [],
-              gone: O.none()
-            })
-          )
-        : one
+/**
+ * Make the question whether the list says now that the places of a verdict are the person's, and did not say so then.
+ *
+ * **Details**
+ *
+ * It says so of every place that the session used, by its links. One that the list named exactly before needs no new
+ * line, as long as another one has it: a link can have led to two places.
+ *
+ * Of a place that was only gone, a repository counts too that a run learnt of there after the verdict.
+ */
+const makeIsLifted = (list: OwnerList) => {
+  const { linesOn } = readList(list)
+  const depthsOn = makeDepthsOn(list)
+  return (today: Look) =>
+    (one: LearntVerdict): boolean => {
+      const isNew = ({ sign }: OwnerLine): boolean => !A.contains(one.mine, sign)
+      const settling = (place: string): ReadonlyArray<OwnerLine> => {
+        const { known, anew } = depthsOn(isOnlyGone(one) ? withKnown(today(place))(one) : one)(place)
+        return A.filter(
+          linesOn(place),
+          (line) => isMyLine(line) && depthOn(place)(line) >= (isNew(line) ? anew : known)
+        )
+      }
+      const found = A.map(usedOf({ at: one.paths, ends: one.ends }), settling)
+      return A.every(found, A.isReadonlyArrayNonEmpty) && A.some(A.flatten(found), isNew)
     }
-  }
 }
 
 /** A path with today's answer and what earlier runs found of it. */
@@ -277,6 +255,18 @@ const tellsOf = {
     A.some(found.owners, Owner.guards.Client) || A.isReadonlyArrayNonEmpty(found.unread) || isPlaceGone(found),
   named: ({ owners, unread }: PathOwners): boolean =>
     A.some(owners, Owner.guards.Client) || A.isReadonlyArrayNonEmpty(unread)
+}
+
+/** The list of owners as it is written, and with the places that its links lead to. */
+interface Lists {
+  readonly list: OwnerList
+  readonly resolved: OwnerList
+}
+
+/** Make the question which lines give a place to somebody else, by the links too. */
+const makeOthersOn = (resolved: OwnerList) => {
+  const { linesOn } = readList(resolved)
+  return (place: string): ReadonlyArray<OwnerLine> => A.filter(linesOn(place), isAnothersLine)
 }
 
 /** A path and whose it is found to be. */
@@ -330,7 +320,7 @@ const makeCovering = ({
       A.flatMap(A.flatMap(upFrom(place), among(byRoot)), ({ key, one }) => (isApart([key])(place) ? [] : [one]))
     )
     const inPath = A.flatMap(A.flatMap(upFrom(at), among(byPath)), ({ key, one }) =>
-      key !== at && A.every(places, isApart(placesOf(key))) ? [] : [one]
+      A.every(places, isApart(placesOf(key))) ? [] : [one]
     )
     return A.dedupe([...inPath, ...inRoot])
   }
@@ -370,7 +360,10 @@ export interface HeldVerdicts {
    * The places that an earlier list gave to another owner and that today's list gives to no other, as a line of the
    * list has to name them.
    */
-  readonly asAnothers: (judged: ReadonlyArray<LearntVerdict>) => ReadonlyArray<string>
+  readonly asAnothers: (input: {
+    readonly judged: ReadonlyArray<LearntVerdict>
+    readonly today: Look
+  }) => ReadonlyArray<string>
 }
 
 /**
@@ -378,41 +371,42 @@ export interface HeldVerdicts {
  *
  * **Details**
  *
- * The list is taken without the places that its links lead to, so that a changed link never looks like a changed list.
+ * The person's lines are taken as they are written, so that a changed link never looks like a changed list. Another
+ * owner's count for the places that their links lead to as well.
  *
  * @see {@link HeldVerdicts} for what each of them answers
  * @category constructors
  */
-export const makeHeldVerdicts = (list: OwnerList): HeldVerdicts => {
+export const makeHeldVerdicts = ({ list, resolved }: Lists): HeldVerdicts => {
   const { linesOn, ofRemote } = readList(list)
-  const { isLifted, asListed } = makeSettles(list)
-  const counting = (judged: ReadonlyArray<LearntVerdict>) =>
-    A.filter(LearntVerdict.each(judged), (one) => !isLifted(one))
+  const othersOn = makeOthersOn(resolved)
+  const isLifted = makeIsLifted(list)
+  const counting = ({ judged, today }: { readonly judged: ReadonlyArray<LearntVerdict>; readonly today: Look }) =>
+    A.filter(LearntVerdict.each(judged), (one) => !isLifted(today)(one))
   const signsOfLines = (lines: ReadonlyArray<OwnerLine>) =>
     A.sort(A.dedupe(A.map(lines, ({ sign }) => sign)), Str.Order)
-  const verdictOf = ({ at, found: { ends, remotes, within, owners, unread, gone } }: Found): LearntVerdict => {
-    const places = A.dedupe([at, ...ends])
-    const lines = [
-      ...A.flatMap([...places, ...A.map(unread, folderOfUnread)], linesOn),
-      ...A.flatMap(remotes, ofRemote)
-    ]
-    const forOthers = A.filter(A.flatMap(usedOf({ at: [at], ends }), linesOn), isAnothersLine)
+  const verdictOf = ({
+    at,
+    found: { ends, remotes, within, nameless, owners, unread, gone }
+  }: Found): LearntVerdict => {
+    const places = usedOf({ at: [at], ends })
     return LearntVerdict.make({
       paths: [at],
       ends,
       within,
+      nameless,
       remotes,
-      mine: signsOfLines(A.filter(lines, isMyLine)),
-      others: signsOfLines(forOthers),
+      mine: signsOfLines(A.filter(A.flatMap(places, linesOn), isMyLine)),
+      others: signsOfLines(A.flatMap(places, othersOn)),
       owners,
       unread,
       gone: O.map(gone, ({ around }) => around)
     })
   }
   return {
-    hold: (judged) => {
-      const covering = makeCovering({ verdicts: A.map(counting(judged), asListed), linesOn })
-      return (today) => (at) => {
+    hold: (judged) => (today) => {
+      const covering = makeCovering({ verdicts: counting({ judged, today }), linesOn })
+      return (at) => {
         const found = covering({ at, today })
         return A.isReadonlyArrayNonEmpty(found) ? together({ today: today(at), found }) : today(at)
       }
@@ -435,7 +429,7 @@ export const makeHeldVerdicts = (list: OwnerList): HeldVerdicts => {
       return LearntVerdict.grouped([...LearntVerdict.each(before), ...copied, ...A.map([...ran, ...others], verdictOf)])
     },
     asNobodys: ({ judged, today }) => {
-      const all = counting(judged)
+      const all = counting({ judged, today })
       const isMineNow = (at: string): boolean => A.some(today(at).owners, Owner.guards.Mine)
       const nobodys = A.filter(all, (one) => isNobodys(one) && A.some(one.paths, isMineNow))
       return {
@@ -443,15 +437,14 @@ export const makeHeldVerdicts = (list: OwnerList): HeldVerdicts => {
         others: A.filter(all, (one) => !isNobodys(one))
       }
     },
-    asAnothers: (judged) => {
-      const isAnothersThen = ({ owners }: LearntVerdict): boolean =>
-        A.some(owners, (owner) => !Owner.guards.Mine(owner))
+    asAnothers: ({ judged, today }) => {
+      const isAnothersThen = ({ owners }: LearntVerdict): boolean => A.some(owners, isAnothers)
       const isAnothersToday = (one: LearntVerdict): boolean =>
         A.some(
           [...A.flatMap(usedOf({ at: one.paths, ends: one.ends }), linesOn), ...A.flatMap(one.remotes, ofRemote)],
           isAnothersLine
         )
-      const left = A.filter(counting(judged), (one) => isAnothersThen(one) && !isAnothersToday(one))
+      const left = A.filter(counting({ judged, today }), (one) => isAnothersThen(one) && !isAnothersToday(one))
       return A.dedupe(A.flatMap(left, foldersToName))
     }
   }
@@ -472,12 +465,14 @@ export interface DoubtedPlace {
 }
 
 /**
- * A place of a private session with the lines that give it to the person, before it is made into hashes
+ * A place of a private session with the lines that give it to the person, if any, before it is made into hashes
  *
  * @category models
  */
 export interface MyPlace {
   readonly place: string
+  /** How deep a line has to go there by all that is known today, where the place was only gone. */
+  readonly depth: number
   readonly lines: ReadonlyArray<{ readonly line: string; readonly depth: number }>
 }
 
@@ -486,39 +481,53 @@ export interface MyPlace {
  *
  * **Details**
  *
- * The same rule settles a doubt here as for an ordinary session, without the remotes, of which nothing is kept.
+ * The same rule settles a doubt here as for an ordinary session. A place that the list named exactly by then is left
+ * out where the same path led to another one too, because no new line can name it better.
  *
  * @see {@link DoubtedPlace} for what is kept of a doubt
  * @category constructors
  */
-export const makePrivatePlaces = (list: OwnerList) => {
+export const makePrivatePlaces = ({ list, resolved }: Lists) => {
   const { linesOn } = readList(list)
+  const anothersOn = makeOthersOn(resolved)
+  const depthsOn = makeDepthsOn(list)
   const myLinesOn = (place: string) =>
     A.map(A.filter(linesOn(place), isMyLine), (line) => ({ line: line.sign, depth: depthOn(place)(line) }))
-  const othersOn = (place: string) => A.flatMap(linesOn(place), (line) => (isMyLine(line) ? [] : [line.sign]))
   return {
     /** The person's lines that name a folder. */
     mine: A.flatMap(list.listed, ({ owner, folders }) => (Owner.guards.Mine(owner) ? folders : [])),
     /** The doubts on the paths of some of its files. */
     doubted: ({ shown, look }: { readonly shown: Shown; readonly look: Look }): ReadonlyArray<DoubtedPlace> =>
       A.flatMap(placeDoubts(look)(shown), ({ at, doubt }) => {
-        const { ends, owners, unread, within, gone } = look(at)
-        return A.map(usedOf({ at: [at], ends }), (place) => ({
-          place,
-          lines: A.map(myLinesOn(place), ({ line }) => line),
-          depth: isOnlyGone({ owners, unread, gone })
-            ? 0
-            : depthNeeded({ within, unread, others: othersOn(place) })(place),
-          doubt
-        }))
+        const found = look(at)
+        const places = A.map(usedOf({ at: [at], ends: found.ends }), (place) => {
+          const others = A.map(anothersOn(place), ({ sign }) => sign)
+          const { known, anew } = depthsOn({ ...found, others })(place)
+          const lines = myLinesOn(place)
+          return {
+            isNamed: A.some(lines, ({ depth }) => depth >= known),
+            doubted: {
+              place,
+              lines: A.map(lines, ({ line }) => line),
+              depth: anew,
+              doubt
+            }
+          }
+        })
+        const unnamed = A.filter(places, ({ isNamed }) => !isNamed)
+        return A.map(A.isReadonlyArrayNonEmpty(unnamed) ? unnamed : places, ({ doubted }) => doubted)
       }),
     /** The person's lines on each of its places now. */
     listed: ({ shown, look }: { readonly shown: Shown; readonly look: Look }): ReadonlyArray<MyPlace> => {
       const paths = [...A.map(shown.ran, ({ folder }) => folder), ...shown.opened, ...shown.named]
-      const places = HashSet.fromIterable(A.flatMap(paths, (at) => usedOf({ at: [at], ends: look(at).ends })))
-      return A.flatMap(A.fromIterable(places), (place) => {
-        const lines = myLinesOn(place)
-        return A.isReadonlyArrayNonEmpty(lines) ? [{ place, lines }] : []
+      return A.flatMap(A.fromIterable(HashSet.fromIterable(paths)), (at) => {
+        const found = look(at)
+        const depthOf = depthsOn(withKnown(found)(onlyGone))
+        return A.map(usedOf({ at: [at], ends: found.ends }), (place): MyPlace => ({
+          place,
+          depth: depthOf(place).anew,
+          lines: myLinesOn(place)
+        }))
       })
     }
   }

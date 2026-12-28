@@ -46,7 +46,7 @@ layer(services)("a session that ran in nobody's clone", (it) => {
   )
 
   it.effect(
-    "goes free by the first of its remotes that is newly the person's",
+    "stays held by a new line for its remote, and goes free by one for its folder",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
       const { where, clone, git } = yield* stage()
       const folder = yield* clone({ folder: "x", remote: "one" })
@@ -56,11 +56,12 @@ layer(services)("a session that ran in nobody's clone", (it) => {
         where,
         runs: [
           { list: listing({ mine: { remotes } }) },
-          { list: listing({ mine: { remotes: [...remotes, "git.example/x/three"] } }) },
-          { list: listing({ mine: { remotes: [...remotes, "git.example/x/two"] } }) }
+          { list: listing({ mine: { remotes: [...remotes, "git.example/x/one"] } }) },
+          { list: listing({ mine: { remotes: [...remotes, "git.example/x/one", "git.example/x/two"] } }) },
+          { list: listing({ mine: { remotes, folders: [folder] } }) }
         ]
       })
-      deepStrictEqual(found, [["s1 NoOwner"], ["s1 NoOwner"], ["s1 OwnFolder captured"]])
+      deepStrictEqual(found, [["s1 NoOwner"], ["s1 NoOwner"], ["s1 NoOwner"], ["s1 OwnFolder captured"]])
     }, Effect.scoped)
   )
 
@@ -246,8 +247,8 @@ layer(services)("a session whose folder is gone", (it) => {
       deepStrictEqual(found, [
         ["s1 OwnFolder captured", "s2 NoOwner"],
         ["s1 OwnFolder", "s2 NoOwner", "s3 FolderGone"],
-        ["s1 OwnFolder", "s2 OwnFolder captured", "s3 FolderGone"],
-        ["s1 OwnFolder", "s2 OwnFolder", "s3 OwnFolder captured"]
+        ["s1 OwnFolder", "s2 NoOwner", "s3 FolderGone"],
+        ["s1 OwnFolder", "s2 OwnFolder captured", "s3 OwnFolder captured"]
       ])
     }, Effect.scoped)
   )
@@ -314,7 +315,7 @@ layer(services)("a session whose folder is gone", (it) => {
   )
 
   it.effect(
-    "is private without a doubt once a private line names it",
+    "stays in doubt when a private line names it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
       const { where, code } = yield* stage()
       const folder = `${code}/gone`
@@ -327,7 +328,7 @@ layer(services)("a session whose folder is gone", (it) => {
           { list: listing({ mine: { remotes } }) }
         ]
       })
-      deepStrictEqual(found, [["s1 FolderGone"], ["s1 ListedPrivate"], ["s1 FolderGone"]])
+      deepStrictEqual(found, [["s1 FolderGone"], ["s1 FolderGone"], ["s1 FolderGone"]])
     }, Effect.scoped)
   )
 })
@@ -412,7 +413,7 @@ layer(services)("a session that opened a file in a repository that git could not
 
 layer(services)("a session that ran in a clone with a client's remote and another", (it) => {
   it.effect(
-    "goes free by its remotes only when all of them are the person's",
+    "stays held when all its remotes are the person's, and goes free by a line for its folder",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
       const { where, clone, git } = yield* stage()
       const folder = yield* clone({ folder: "x", remote: "acme-site" })
@@ -424,10 +425,11 @@ layer(services)("a session that ran in a clone with a client's remote and anothe
         runs: [
           { list: listing({ mine: { remotes }, acme: { remotes: [site] } }) },
           { list: listing({ mine: { remotes: [...remotes, two] } }) },
-          { list: listing({ mine: { remotes: [...remotes, two, site] } }) }
+          { list: listing({ mine: { remotes: [...remotes, two, site] } }) },
+          { list: listing({ mine: { remotes, folders: [folder] } }) }
         ]
       })
-      deepStrictEqual(found, [["s1 ClientFiles"], ["s1 ClientFiles"], ["s1 OwnFolder captured"]])
+      deepStrictEqual(found, [["s1 ClientFiles"], ["s1 ClientFiles"], ["s1 ClientFiles"], ["s1 OwnFolder captured"]])
     }, Effect.scoped)
   )
 })

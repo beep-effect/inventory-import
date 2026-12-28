@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { Kind, Lines, Names, Slot, SmallWorld, Stands, Used } from "./SmallWorld.fixture.ts"
-import { slots } from "./SmallWorld.fixture.ts"
+import { allSlots } from "./SmallWorld.fixture.ts"
 
 /** A place that a thread used, as it was at the first run that read of it. */
 interface Use {
@@ -21,17 +21,26 @@ interface Use {
   readonly time: number
   /** Whether a private model ran in the session, so that no run keeps which folders it used. */
   readonly isPrivate: boolean
-  /** Whether the session ran there for most of its lines. */
+  /** Whether the session ran there, and whether it did for most of its lines. */
+  readonly isRan: boolean
   readonly isHome: boolean
 }
 
 const isIn = ({ path, folder }: { readonly path: string; readonly folder: string }): boolean =>
   folder === "." || Str.startsWith(`${folder}/`)(`${path}/`)
 
-/** What stood at a place once each clone is followed to what it was cloned from, and whether all of it could be read. */
+/** What stood at a place once each clone is followed to what it was cloned from. */
+interface Root {
+  readonly kind: Kind
+  /** The folders on the way that could be seen: a clone names its source, and one that is shut names none. */
+  readonly sources: ReadonlyArray<Slot>
+  /** Whether some of it could not be read. */
+  readonly isHidden: boolean
+}
+
 const rootAt =
   ({ at, isShut }: Stands) =>
-  (slot: Slot): { readonly slot: Slot; readonly kind: Kind; readonly isHidden: boolean } => {
+  (slot: Slot): Root => {
     const follow = (seen: { readonly slot: Slot; readonly isHidden: boolean }) => {
       const kind = at[seen.slot]
       const source =
@@ -41,13 +50,15 @@ const rootAt =
     const first = { slot, isHidden: isShut && Str.startsWith("box/")(slot) }
     const second = O.getOrElse(follow(first), () => first)
     const last = O.getOrElse(follow(second), () => second)
-    return { ...last, kind: at[last.slot] }
+    const sources = [...(first.isHidden ? [] : [second.slot]), ...(second.isHidden ? [] : [last.slot])]
+    return { kind: at[last.slot], isHidden: last.isHidden, sources: A.filter(sources, (one) => one !== slot) }
   }
 
 const remoteOf = (kind: Kind): ReadonlyArray<string> => {
   if (kind === "Own") return ["own"]
   if (kind === "Client") return ["acme-site"]
   if (kind === "Stranger") return ["stranger"]
+  if (kind === "Other") return ["other"]
   return kind === "Kept" ? ["kept"] : []
 }
 
@@ -56,24 +67,29 @@ const usesOf =
   ({ times, threads }: SmallWorld) =>
   (one: Used): ReadonlyArray<Use> => {
     const at =
-      ({ time, isHome }: Pick<Use, "time" | "isHome">) =>
+      ({ time, isRan, isHome }: Pick<Use, "time" | "isRan" | "isHome">) =>
       (typed: string): ReadonlyArray<Use> =>
         A.flatMap(A.take(A.drop(times, time), 1), ({ link, deleted }) =>
-          A.contains(deleted, one.session) || isIn({ path: typed, folder: "own" })
+          A.contains(deleted, one.session) || typed === "own"
             ? []
             : [
                 {
                   session: one.session,
                   typed,
-                  place: Str.replace(/^link/, link)(typed),
+                  place: Str.replace(/^(?:link|own\/lnk)/, link)(typed),
                   time,
                   isPrivate: A.isReadonlyArrayNonEmpty(one.copyOf),
+                  isRan,
                   isHome
                 }
               ]
         )
-    const placesOf = ({ visited, opened }: Lines) => [...visited, ...opened]
-    const first = { time: one.from, isHome: false }
+    const linesAt =
+      (time: number) =>
+      ({ visited, opened }: Lines) => [
+        ...A.flatMap(visited, at({ time, isRan: true, isHome: false })),
+        ...A.flatMap(opened, at({ time, isRan: false, isHome: false }))
+      ]
     // A fork's file begins with the two lines at its source's home and what followed them.
     const inherited = A.flatMap(threads, ({ session, home, first: begun }) =>
       A.contains(one.forkOf, session) ? [home, home, ...begun.visited] : []
@@ -82,17 +98,28 @@ const usesOf =
     // The two lines at home count for a private owner until more lines were written elsewhere.
     const isHome = A.length(elsewhere) <= 2 && A.isReadonlyArrayEmpty(one.copyOf)
     return [
-      ...at({ time: one.from, isHome })(one.home),
-      ...A.flatMap(placesOf(one.first), at(first)),
-      ...A.flatMap(A.flatMap(one.later, placesOf), at({ time: one.from + 1, isHome: false }))
+      ...at({ time: one.from, isRan: true, isHome })(one.home),
+      ...linesAt(one.from)(one.first),
+      ...A.flatMap(one.later, linesAt(one.from + 1))
     ]
   }
 
-/** The sessions that belong together: a session, its private copies, and those that begin with its lines. */
+/**
+ * The sessions that belong together: a session, its private copies, and those that begin with its lines.
+ *
+ * Nothing joins a private copy that names no source to one whose file was gone before a run read it. That is a known
+ * limit of the capture, so such a copy counts for nothing here.
+ */
 const together =
-  (threads: ReadonlyArray<Used>) =>
+  ({ threads: all, times }: SmallWorld) =>
   (one: Used): ReadonlyArray<Used> => {
     const sourceOf = ({ session, copyOf, forkOf }: Used) => O.getOrElse(A.head([...copyOf, ...forkOf]), () => session)
+    const isNeverRead = (session: string): boolean =>
+      A.some(
+        A.filter(all, (other) => other.session === session),
+        ({ from }) => O.exists(A.get(times, from), ({ deleted }) => A.contains(deleted, session))
+      )
+    const threads = A.filter(all, ({ copyOf, isNaming }) => isNaming || !A.some(copyOf, isNeverRead))
     return A.filter(threads, (other) => sourceOf(other) === sourceOf(one))
   }
 
@@ -101,23 +128,35 @@ const together =
  * elsewhere since.
  */
 export const isGrownAt =
-  ({ threads }: SmallWorld) =>
+  (world: SmallWorld) =>
   ({ session, time }: { readonly session: string; readonly time: number }): boolean =>
     A.some(
       A.flatMap(
-        A.filter(threads, (one) => one.session === session),
-        together(threads)
+        A.filter(world.threads, (one) => one.session === session),
+        together(world)
       ),
       ({ from, later }) => from === time || (from + 1 === time && A.isReadonlyArrayNonEmpty(later))
     )
 
-/** The mine lines of a list that hold a place, and whether one of a client's goes deeper. */
+const deep = (folder: string): number => (folder === "." ? 0 : Str.split("/")(folder).length)
+
+/** The mine lines of a list that hold a place, and whether one of a client's or a private one goes deeper. */
 const linesAt = ({ names, path }: { readonly names: Names; readonly path: string }) => {
   const holding = (folders: ReadonlyArray<string>) => A.filter(folders, (folder) => isIn({ path, folder }))
-  const depth = (folders: ReadonlyArray<string>) =>
-    A.reduce(folders, -1, (most, one) => Math.max(most, one === "." ? 0 : Str.split("/")(one).length))
+  const depth = (folders: ReadonlyArray<string>) => A.reduce(folders, -1, (most, one) => Math.max(most, deep(one)))
   const mine = holding(names.mineFolders)
-  return { mine, isAcme: depth(holding(names.acmeFolders)) > depth(mine) }
+  const [ofMine, ofAcme, ofHidden] = [
+    depth(mine),
+    depth(holding(names.acmeFolders)),
+    depth(holding(names.hiddenFolders))
+  ]
+  return {
+    mine,
+    isAcme: ofAcme > Math.max(ofMine, ofHidden),
+    isHidden: ofHidden > Math.max(ofMine, ofAcme),
+    /** How deep the line of another owner's is that holds it. */
+    others: Math.max(ofAcme, ofHidden)
+  }
 }
 
 /** The lists of a world, where a line that names the link names the folder it leads to by then as well. */
@@ -132,13 +171,11 @@ interface Seen {
   readonly use: Use
   readonly slot: Slot
   readonly stood: Kind
-  /** What it was once each clone is followed to its source, and that source. */
-  readonly source: Slot
+  /** What it was once each clone is followed to its source, and the sources that could be seen. */
+  readonly sources: ReadonlyArray<Slot>
   readonly kind: Kind
   readonly isHidden: boolean
   readonly isShut: boolean
-  /** Whether a repository with a remote stands there by the run that is judged. */
-  readonly isCloneToday: boolean
   /** The remotes that could be read of it. */
   readonly remotes: ReadonlyArray<string>
   /** The lists from the run that first read of it to the one that is judged, with what each could still be asked. */
@@ -148,7 +185,16 @@ interface Seen {
   readonly written: ReadonlyArray<string>
 }
 
-const slotOf = (path: string): O.Option<Slot> => A.findFirst(slots, (folder) => isIn({ path, folder }))
+const isRepository = (kind: Kind): boolean => kind !== "Nothing" && kind !== "Plain"
+
+/**
+ * The folder that a path lies in. The inner one is a folder of its own only while something stands there, and a plain
+ * one in a repository belongs to that.
+ */
+const slotOf = ({ path, then: { at } }: { readonly path: string; readonly then: Stands }): O.Option<Slot> => {
+  const isInnerApart = isRepository(at["a/in"]) || (at["a/in"] === "Plain" && !isRepository(at.a))
+  return A.findFirst(allSlots, (folder) => isIn({ path, folder }) && (folder !== "a/in" || isInnerApart))
+}
 
 /**
  * What the list of one run can say of a folder that a private copy used. It says nothing once the copy is deleted, and
@@ -171,23 +217,22 @@ const seenAt =
   ({ use, time }: { readonly use: Use; readonly time: number }): O.Option<Seen> => {
     const lists = followed(world)
     const found = O.all({
-      slot: slotOf(use.place),
       then: A.get(world.times, use.time),
-      now: A.get(world.times, time),
       today: A.get(lists, time)
     })
-    return O.map(found, ({ slot, then, now, today }) => {
-      const standing = rootAt(now)(slot)
-      const { slot: source, kind, isHidden } = rootAt(then)(slot)
+    const stood = O.flatMap(found, (at) =>
+      O.map(slotOf({ path: use.place, then: at.then }), (slot) => ({ ...at, slot }))
+    )
+    return O.map(stood, ({ slot, then, today }) => {
+      const { sources, kind, isHidden } = rootAt(then)(slot)
       return {
         use,
         slot,
         stood: then.at[slot],
-        source,
+        sources,
         kind,
         isHidden,
         isShut: then.isShut && Str.startsWith("box/")(slot),
-        isCloneToday: !standing.isHidden && A.isReadonlyArrayNonEmpty(remoteOf(standing.kind)),
         remotes: isHidden ? [] : remoteOf(kind),
         names: A.flatMap(
           A.take(
@@ -213,15 +258,20 @@ const namedIn = ({ names, folder }: { readonly names: Names; readonly folder: st
 const namedToday = ({ today, use, slot }: Seen): ReadonlyArray<string> =>
   A.filter(linesAt({ names: today, path: use.place }).mine, (path) => isIn({ path, folder: slot }))
 
-/** Whether a line of today names the folder or a remote of it, and was not in an earlier list. */
+/**
+ * Whether a line of today names the folder, was not in an earlier list, and goes as deep as the line of another owner's
+ * did there. A line for a remote gives nothing back. */
 const isFreedSince =
   (seen: Seen) =>
   (names: Names): boolean =>
     A.some(
       namedToday(seen),
       // That the link leads elsewhere is no new line.
-      (folder) => A.contains(seen.written, folder) && !A.contains(names.mineFolders, folder)
-    ) || A.some(seen.remotes, (one) => A.contains(seen.today.mineRemotes, one) && !A.contains(names.mineRemotes, one))
+      (folder) =>
+        A.contains(seen.written, folder) &&
+        !A.contains(names.mineFolders, folder) &&
+        deep(folder) >= linesAt({ names, path: seen.use.place }).others
+    )
 
 const isNamedAt =
   (folder: string) =>
@@ -230,28 +280,46 @@ const isNamedAt =
 
 /** Whether it is a clone of a folder that the list called the person's by then, so that the clone is theirs too. */
 const isSourceNamed =
-  ({ slot, source, names: known }: Seen) =>
+  ({ sources, names: known }: Seen) =>
   (names: Names): boolean =>
-    source !== slot && A.every([names, ...A.take(known, 1)], isNamedAt(source))
+    A.some(sources, (source) => A.every([names, ...A.take(known, 1)], isNamedAt(source)))
+
+/** Whether a line that calls the place private names its folder or goes into it. */
+const isNamedPrivate =
+  ({ use, slot }: Seen) =>
+  (names: Names): boolean =>
+    linesAt({ names, path: use.place }).isHidden && A.some(names.hiddenFolders, (path) => isIn({ path, folder: slot }))
 
 /** Whether the person's line says more than the remote does: it names the folder, or the one it was cloned from. */
 const isNamedOver =
   (seen: Seen) =>
   (names: Names): boolean =>
-    isNamedAt(seen.slot)(names) || isSourceNamed(seen)(names)
+    isNamedAt(seen.slot)(names) || isNamedPrivate(seen)(names) || isSourceNamed(seen)(names)
+
+/** Whether a list gives the place to the client, and whether it calls it private. */
+const saidIn =
+  (seen: Seen) =>
+  (names: Names): { readonly isAcmes: boolean; readonly isHidden: boolean } => {
+    const { use, remotes } = seen
+    const isByRemote = (listed: ReadonlyArray<string>): boolean =>
+      !isNamedOver(seen)(names) && A.some(remotes, (one) => A.contains(listed, one))
+    const isAcmeAt = (path: string): boolean => linesAt({ names, path }).isAcme
+    return {
+      isAcmes: A.some([use.place, use.typed], isAcmeAt) || isByRemote(names.acmeRemotes),
+      isHidden: linesAt({ names, path: use.place }).isHidden || isByRemote(names.hiddenRemotes)
+    }
+  }
 
 /** Each list that gave the place to a client or called it private, and that no new line of the person's answers. */
 const othersOf = (seen: Seen): ReadonlyArray<string> => {
-  const { use, remotes } = seen
+  const { use } = seen
+  const isOwnLine = use.isRan && !use.isPrivate
   return A.flatMap(seen.names, (names, later) => {
     if (isFreedSince(seen)(names)) return []
-    const isByRemote = (listed: ReadonlyArray<string>): boolean =>
-      !isNamedOver(seen)(names) && A.some(remotes, (one) => A.contains(listed, one))
-    const isAcmes =
-      A.some([use.place, use.typed], (path) => linesAt({ names, path }).isAcme) || isByRemote(names.acmeRemotes)
+    const { isAcmes, isHidden } = saidIn(seen)(names)
     return [
       ...(isAcmes ? [`the client's at ${use.time + later}`] : []),
-      ...(use.isHome && isByRemote(names.hiddenRemotes) ? [`private at ${use.time + later}`] : [])
+      ...(isOwnLine && isHidden ? [`private at ${use.time + later}`] : [])
     ]
   })
 }
@@ -259,7 +327,7 @@ const othersOf = (seen: Seen): ReadonlyArray<string> => {
 /** Whether a session ran in a repository of a stranger, or in a folder that is none, that no line names. */
 const isNobodys = (seen: Seen): boolean => {
   const { use, isHidden, stood, kind, remotes } = seen
-  const isStrange = !isHidden && (stood === "Plain" || A.contains(["Stranger", "Kept"], kind))
+  const isStrange = !isHidden && (stood === "Plain" || A.contains(["Stranger", "Other", "Kept", "Bare"], kind))
   const isUnlisted = A.some(
     A.take(seen.names, 1),
     (names) =>
@@ -271,14 +339,10 @@ const isNobodys = (seen: Seen): boolean => {
   return use.isHome && isStrange && isUnlisted
 }
 
-/**
- * Whether a line of the person's named a damaged folder at the first look, which counts as their word for it, and a
- * clone stands there now that says itself whose it is.
+/** Whether a line of the person's named the folder at the first look, which counts as their word for what stood there.
  */
-const isNamedThen = ({ use, slot, names, isHidden, isCloneToday }: Seen): boolean =>
+const isNamedThen = ({ use, slot, names }: Seen): boolean =>
   !use.isPrivate &&
-  !isHidden &&
-  isCloneToday &&
   A.some(A.take(names, 1), (one) =>
     A.some(linesAt({ names: one, path: use.place }).mine, (path) => isIn({ path, folder: slot }))
   )
@@ -287,14 +351,16 @@ const isNamedThen = ({ use, slot, names, isHidden, isCloneToday }: Seen): boolea
 const isUnread =
   ({ isHomeAbove }: SmallWorld) =>
   (seen: Seen): boolean => {
-    const { use, slot, source, isHidden, isShut, kind, today } = seen
+    const { use, sources, isHidden, isShut, kind, today, names } = seen
     const isLeftOpen = isHidden ? isHomeAbove : kind === "Damaged"
     const named = namedToday(seen)
     const holding = A.filter(
       linesAt({ names: today, path: use.place }).mine,
       (folder) => folder !== "." && (isShut || A.contains(named, folder))
     )
-    return isLeftOpen && source === slot && !isNamedThen(seen) && A.isReadonlyArrayEmpty(holding)
+    // The line that named the source at the first look said whose its clones are.
+    const isSourceMine = A.some(sources, (source) => A.some(A.take(names, 1), isNamedAt(source)))
+    return isLeftOpen && !isSourceMine && !isNamedThen(seen) && A.isReadonlyArrayEmpty(holding)
   }
 
 /** Whether nothing stood there at the first look, and no line said then whose it was. */
@@ -315,8 +381,25 @@ const isReadBefore =
     A.some(
       A.filter(uses, ({ session, place, time }) => session === use.session && place === use.place && time < use.time),
       ({ place, time }) =>
-        O.exists(O.all([slotOf(place), A.get(times, time)]), ([at, stood]) => stood.at[at] !== "Nothing")
+        O.exists(A.get(times, time), (then) =>
+          O.exists(slotOf({ path: place, then }), (slot) => then.at[slot] !== "Nothing")
+        )
     )
+
+/** Whether a run read of a repository in a folder that is gone now, unless all it knows there are remotes of the person's. */
+const isKnownBefore =
+  (world: SmallWorld) =>
+  ({ seen, time }: { readonly seen: Seen; readonly time: number }): boolean => {
+    const known = A.getSomes(
+      A.map(
+        A.filter(A.flatMap(world.threads, usesOf(world)), (use) => use.time <= time && use.place === seen.use.place),
+        (use) => seenAt(world)({ use, time })
+      )
+    )
+    const isOwn = ({ remotes }: Seen): boolean =>
+      A.isReadonlyArrayNonEmpty(remotes) && A.every(remotes, (one) => A.contains(seen.today.mineRemotes, one))
+    return A.some(known, (one) => isRepository(one.stood) && !one.isShut && !isOwn(one))
+  }
 
 /**
  * Why a session cannot be the person's at one time, in words, or nothing where it may be. Only a line of the list of
@@ -327,7 +410,7 @@ export const reasonsAgainst =
   ({ session, time }: { readonly session: string; readonly time: number }): ReadonlyArray<string> => {
     const members = A.flatMap(
       A.filter(world.threads, (one) => one.session === session),
-      together(world.threads)
+      together(world)
     )
     const uses = A.filter(A.flatMap(members, usesOf(world)), (use) => use.time <= time)
     /** Whether lines of its thread ran elsewhere too, so that the most of them decide. */
@@ -336,15 +419,22 @@ export const reasonsAgainst =
         A.filter(members, (one) => A.isReadonlyArrayEmpty(one.copyOf) && one.from <= time),
         (one) => one.home !== use.typed
       )
-    const reasonsOf = (seen: Seen): ReadonlyArray<string> => {
+    /** Whether the place is gone, no line of today answers that, and no run read it while it stood. */
+    const isLost = (seen: Seen): boolean => {
       const { use, today } = seen
-      const isHeld = A.isReadonlyArrayNonEmpty(linesAt({ names: today, path: use.place }).mine)
+      const answers = isKnownBefore(world)({ seen, time })
+        ? namedToday(seen)
+        : linesAt({ names: today, path: use.place }).mine
+      return isGone(seen) && A.isReadonlyArrayEmpty(answers) && !isReadBefore(world)({ use, uses })
+    }
+    const reasonsOf = (seen: Seen): ReadonlyArray<string> => {
+      const { use } = seen
       return A.map(
         [
           ...othersOf(seen),
           ...(isNobodys(seen) && !isElsewhereToo(use) ? ["nobody's"] : []),
           ...(isUnread(world)(seen) ? ["unread"] : []),
-          ...(isGone(seen) && !isHeld && !isReadBefore(world)({ use, uses }) ? ["gone"] : [])
+          ...(isLost(seen) ? ["gone"] : [])
         ],
         (what) => `${use.session} used ${use.typed}, ${what}, first read at ${use.time}`
       )

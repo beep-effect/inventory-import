@@ -7,27 +7,39 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as Random from "effect/Random"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { OwnerList } from "@beep/agent-record-model/Owner"
 
 import { modelLine } from "./ModelLines.fixture.ts"
 import type { PlannedFails, PlannedNeeds } from "./PlannedRun.fixture.ts"
 import { plant, transcriptOf } from "./PlannedRun.fixture.ts"
+import { finished } from "./Processes.fixture.ts"
 import { listing } from "./Stories.fixture.ts"
 import { opened } from "./Workshop.fixture.ts"
 
 /** The folders that change. The last two lie in one that can be shut. */
-export const slots = ["a", "b", "box/c", "box/d"] as const
-export type Slot = (typeof slots)[number]
+const slots = ["a", "b", "box/c", "box/d"] as const
+/** The same with a folder in the first of them, which can hold a repository of its own. The deeper one comes first. */
+export const allSlots = ["a/in", ...slots] as const
+export type Slot = (typeof allSlots)[number]
 
 /** What can stand at such a folder: a repository by whose remote it has, a clone of a neighbour, or none. */
 const kinds = ["Nothing", "Plain", "Own", "Client", "Stranger", "Kept", "CloneOfB", "CloneOfC", "Damaged"] as const
-export type Kind = (typeof kinds)[number]
+export type Kind = (typeof kinds)[number] | "Other" | "Bare"
 /** The person's own stand more often, so that enough sessions are theirs before something changes. */
 const drawn = [...kinds, "Own", "Own", "Own", "Plain"] as const
+/** What can stand in the inner folder, where a second stranger and a repository with no remote are more often. */
+const drawnWithin = ["Nothing", "Nothing", "Plain", "Own", "Own", "Client", "Stranger", "Other", "Bare"] as const
 
 /** What stands on the machine at one time. */
 export interface Stands {
@@ -70,6 +82,7 @@ export interface Names {
   readonly mineRemotes: ReadonlyArray<string>
   readonly acmeFolders: ReadonlyArray<string>
   readonly acmeRemotes: ReadonlyArray<string>
+  readonly hiddenFolders: ReadonlyArray<string>
   readonly hiddenRemotes: ReadonlyArray<string>
 }
 
@@ -86,7 +99,7 @@ const chance = (part: number) => Effect.map(Random.next, (one) => one < part)
 
 const someStands = Effect.gen(function* (): Effect.fn.Return<Stands> {
   const kind = Random.choice(drawn)
-  const at = { a: yield* kind, b: yield* kind, "box/c": yield* kind, "box/d": yield* kind }
+  const at = { "a/in": "Nothing", a: yield* kind, b: yield* kind, "box/c": yield* kind, "box/d": yield* kind } as const
   return { at, isShut: yield* chance(0.4), link: yield* Random.choice(slots), grown: 0, deleted: [] }
 })
 
@@ -95,6 +108,7 @@ const later = Effect.fnUntraced(function* (before: Stands): Effect.fn.Return<Sta
   const fresh = yield* someStands
   const kindOf = (slot: Slot) => Effect.map(chance(0.4), (is) => (is ? fresh.at[slot] : before.at[slot]))
   const at = {
+    "a/in": before.at["a/in"],
     a: yield* kindOf("a"),
     b: yield* kindOf("b"),
     "box/c": yield* kindOf("box/c"),
@@ -166,6 +180,7 @@ const unlisted: Names = {
   mineRemotes: ["own"],
   acmeFolders: [],
   acmeRemotes: ["acme-site"],
+  hiddenFolders: [],
   hiddenRemotes: ["kept"]
 }
 
@@ -222,6 +237,7 @@ export const quietWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> 
   const { times, threads, lists } = yield* smallWorld
   const [start = yield* someStands, ...rest] = times
   const first = {
+    "a/in": "Nothing" as const,
     a: yield* Random.choice(["Plain", "Plain", "Own", "CloneOfC", "CloneOfC", "Nothing"] as const),
     b: yield* Random.choice(["Plain", "Own", "Stranger", "Stranger", "Kept", "Nothing"] as const),
     "box/c": yield* Random.choice(["Client", "Damaged"] as const),
@@ -232,7 +248,13 @@ export const quietWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> 
   const since = yield* Effect.forEach(
     rest,
     Effect.fnUntraced(function* (now): Effect.fn.Return<Stands> {
-      const at = { a: yield* next, b: yield* next, "box/c": yield* next, "box/d": yield* next }
+      const at = {
+        "a/in": "Nothing" as const,
+        a: yield* next,
+        b: yield* next,
+        "box/c": yield* next,
+        "box/d": yield* next
+      }
       return { ...now, at, link: yield* near, isShut: false, deleted: [] }
     }),
     { concurrency: 1 }
@@ -265,6 +287,74 @@ export const quietWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> 
   }
 })
 
+/** What stands at one time, with something in the inner folder and other strangers. */
+const widened = Effect.fnUntraced(function* (now: Stands): Effect.fn.Return<Stands> {
+  const within = yield* Random.choice(drawnWithin)
+  const kindOf = (slot: Slot): Effect.Effect<Kind> => {
+    const kind = now.at[slot]
+    if (kind === "Stranger") return Random.choice([kind, "Other"] as const)
+    return kind === "Plain" ? Random.choice([kind, "Bare"] as const) : Effect.succeed(kind)
+  }
+  const at = {
+    "a/in": now.at.a === "Nothing" ? "Nothing" : within,
+    a: yield* kindOf("a"),
+    b: yield* kindOf("b"),
+    "box/c": yield* kindOf("box/c"),
+    "box/d": yield* kindOf("box/d")
+  } as const
+  return { ...now, at }
+})
+
+/** What is added to a list: a line for a private folder, the inner folder or the second stranger, or none. */
+const someLine = Effect.gen(function* (): Effect.fn.Return<(names: Names) => Names> {
+  const folder = yield* Random.choice(["a", "a/in", "b", "box/c"] as const)
+  const what = yield* Random.choice(["None", "Hidden", "Mine", "Acme", "MineRemote", "AcmeRemote"] as const)
+  return (names) => {
+    const mineFolders = without(folder)(names.mineFolders)
+    const acmeFolders = without(folder)(names.acmeFolders)
+    if (what === "Hidden") return { ...names, mineFolders, acmeFolders, hiddenFolders: [folder] }
+    if (what === "Mine") return { ...names, mineFolders: [...mineFolders, folder], acmeFolders }
+    if (what === "Acme") return { ...names, mineFolders, acmeFolders: [...acmeFolders, folder] }
+    if (what === "MineRemote") return { ...names, mineRemotes: [...names.mineRemotes, "other"] }
+    return what === "AcmeRemote" ? { ...names, acmeRemotes: [...names.acmeRemotes, "other"] } : names
+  }
+})
+
+/**
+ * One of the machines above with more on it: a repository inside another, two strangers, repositories with no remote,
+ * private folders, a link inside the person's own repository, and a session that is deleted when another goes on from it.
+ */
+export const wideWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> {
+  const world = yield* (yield* chance(0.3)) ? smallWorld : quietWorld
+  const adding = yield* someLine
+  const since = yield* Random.choice([0, 1, 2] as const)
+  const isTakenOut = yield* chance(0.3)
+  const from = yield* Random.choice([1, 2, 3] as const)
+  const sources = A.flatMap(world.threads, ({ forkOf }) => forkOf)
+  const wide = yield* Effect.forEach(world.times, widened, { concurrency: 1 })
+  const isInner = yield* chance(0.5)
+  const turnedOf = (place: string): string => {
+    const inner = isInner ? Str.replace(/^a(?=\/|$)/, "a/in")(place) : place
+    return Str.replace(/^link/, "own/lnk")(inner)
+  }
+  const linesOf = ({ visited, opened: files }: Lines): Lines => ({
+    visited: A.map(visited, turnedOf),
+    opened: A.map(files, turnedOf)
+  })
+  return {
+    ...world,
+    times: A.map(wide, (now, time) => (time >= from ? { ...now, deleted: [...now.deleted, ...sources] } : now)),
+    threads: A.map(world.threads, (one) => ({
+      ...one,
+      home: turnedOf(one.home),
+      first: linesOf(one.first),
+      later: A.map(one.later, linesOf)
+    })),
+    // The line is there from one time on, or until then.
+    lists: A.map(world.lists, (names, time) => (time >= since === isTakenOut ? names : adding(names)))
+  }
+})
+
 /** The list of owners with those names, for the folder that everything stands in. */
 export const listOf = ({ code, names }: { readonly code: string; readonly names: Names }): OwnerList => {
   const folders = A.map((one: string) => (one === "." ? code : `${code}/${one}`))
@@ -272,7 +362,7 @@ export const listOf = ({ code, names }: { readonly code: string; readonly names:
   return listing({
     mine: { folders: folders(names.mineFolders), remotes: remotes(names.mineRemotes) },
     acme: { folders: folders(names.acmeFolders), remotes: remotes(names.acmeRemotes) },
-    hidden: { remotes: remotes(names.hiddenRemotes) }
+    hidden: { folders: folders(names.hiddenFolders), remotes: remotes(names.hiddenRemotes) }
   })
 }
 
@@ -293,6 +383,58 @@ const repository = Effect.fnUntraced(function* (at: {
 
 const remote = (url: string): string =>
   `[core]\n\trepositoryformatversion = 0\n\tbare = false\n[remote "origin"]\n\turl = ${url}\n`
+
+/** What git reads of a repository's settings, or none where some of it cannot be read. */
+const settingsAt = Effect.fnUntraced(function* (
+  settings: string
+): Effect.fn.Return<O.Option<string>, never, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  return yield* Effect.all(
+    [
+      fs.readFileString(`${settings}/HEAD`),
+      fs.readFileString(`${settings}/config`),
+      ...A.map(["objects", "refs"], (one) => fs.readDirectory(`${settings}/${one}`).pipe(Effect.map(A.join("/"))))
+    ],
+    { concurrency: 1 }
+  ).pipe(Effect.map(A.join("\0")), Effect.option)
+})
+
+/**
+ * Git, started once for each settings a machine's repositories have. The machines hold the same few settings hundreds of
+ * times, and starting git was most of the test's time. Where the settings cannot be read, or git refuses them, git is
+ * started each time.
+ */
+export const gitOncePerSettings = Effect.gen(function* (): Effect.fn.Return<
+  ChildProcessSpawner.ChildProcessSpawner["Service"],
+  never,
+  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
+> {
+  const real = yield* ChildProcessSpawner.ChildProcessSpawner
+  const fs = yield* FileSystem.FileSystem
+  const known = MutableHashMap.empty<string, string>()
+  return ChildProcessSpawner.make(
+    Effect.fnUntraced(function* (command): Effect.fn.Return<
+      ChildProcessSpawner.ChildProcessHandle,
+      PlatformError.PlatformError,
+      Scope.Scope
+    > {
+      const words = ChildProcess.isStandardCommand(command) ? A.filter(command.args, P.isString) : []
+      const [first = "", ...asked] = words
+      const settings = yield* settingsAt(Str.replace(/^--git-dir=/, "")(first)).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs)
+      )
+      if (O.isNone(settings)) return yield* real.spawn(command)
+      const key = A.join([settings.value, ...asked], "\0")
+      const before = MutableHashMap.get(known, key)
+      if (O.isSome(before)) return finished({ stdout: before.value, code: 0 })
+      const child = yield* real.spawn(command)
+      const stdout = yield* child.stdout.pipe(Stream.decodeText(), Stream.mkString)
+      const code = yield* child.exitCode
+      if (code === 0) MutableHashMap.set(known, key, stdout)
+      return finished({ stdout, code })
+    })
+  )
+})
 
 /** Open the folder that can be shut, so that what is in it can be changed and deleted. */
 export const openBox = Effect.fnUntraced(function* (
@@ -319,15 +461,19 @@ export const standAs = Effect.fnUntraced(function* (at: {
     Client: remote("git@git.example:x/acme-site.git"),
     Kept: remote("git@git.example:x/kept.git"),
     Stranger: remote("git@git.example:x/stranger.git"),
+    Other: remote("git@git.example:x/other.git"),
+    Bare: "[core]\n\trepositoryformatversion = 0\n\tbare = false\n",
     CloneOfB: remote(`${code}/b`),
     CloneOfC: remote(`${code}/box/c`),
     Damaged: "[remote\n"
   }
   yield* Effect.forEach(
-    slots,
+    A.reverse(allSlots),
     Effect.fnUntraced(function* (slot): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem> {
       const kind = now.at[slot]
-      if (A.some(before, (one) => one.at[slot] === kind)) return
+      // What stands in a folder that is another one now is made again.
+      const isSame = (one: Stands): boolean => one.at[slot] === kind && (slot !== "a/in" || one.at.a === now.at.a)
+      if (A.some(before, isSame)) return
       const folder = `${code}/${slot}`
       yield* fs.remove(folder, { recursive: true, force: true })
       if (kind === "Nothing") return
@@ -339,6 +485,8 @@ export const standAs = Effect.fnUntraced(function* (at: {
   )
   yield* fs.remove(`${code}/link`, { force: true })
   yield* fs.symlink(`${code}/${now.link}`, `${code}/link`)
+  yield* fs.remove(`${code}/own/lnk`, { force: true })
+  yield* fs.symlink(`${code}/${now.link}`, `${code}/own/lnk`)
   if (now.isShut) yield* fs.chmod(`${code}/box`, 0o000)
 })
 

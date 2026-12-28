@@ -49,24 +49,26 @@ export class LearntFolder extends S.Opaque<LearntFolder, { readonly brand: uniqu
     ),
     isUnread: S.Boolean.pipe(
       S.annotateKey({ description: "Whether its remotes could not be read when it was last looked at" })
-    )
+    ),
+    wasNameless: S.Boolean.pipe(S.annotateKey({ description: "Whether it was ever seen without a remote" }))
   }).pipe(
     $I.annotate("LearntFolder", { description: "A repository that stood on this machine, with what told whose it is" })
   )
 ) {
   /**
-   * What is known of one folder after it was looked at again. No address is forgotten. Whether it could be read is as it
-   * was the last time, so that a damaged one that is deleted stays in doubt.
+   * What is known of one folder after it was looked at again. No address is forgotten, nor that it had none.
+   * Whether it could be read is as it was the last time, so that a damaged one that is deleted stays in doubt.
    */
   static readonly after =
     (before: O.Option<LearntFolder>) =>
     (now: LearntFolder): LearntFolder =>
       O.match(before, {
         onNone: () => now,
-        onSome: ({ remotes, keptBy }) =>
+        onSome: ({ remotes, keptBy, wasNameless }) =>
           LearntFolder.make({
             folder: now.folder,
             isUnread: now.isUnread,
+            wasNameless: now.wasNameless || wasNameless,
             remotes: A.dedupe(A.appendAll(now.remotes, remotes)),
             keptBy: O.firstSomeOf([now.keptBy, keptBy])
           })
@@ -85,6 +87,7 @@ export declare namespace LearntFolder {
     readonly remotes: ReadonlyArray<string>
     readonly keptBy: string | null
     readonly isUnread: boolean
+    readonly wasNameless: boolean
   }
 }
 
@@ -307,9 +310,12 @@ export class LearntVerdict extends S.Opaque<LearntVerdict, { readonly brand: uni
     ),
     ends: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "The other places that they led to" })),
     within: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "The repositories that they stood in" })),
+    nameless: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "Those of the repositories that no remote is known of" })
+    ),
     remotes: S.Array(S.String).pipe(S.annotateKey({ description: "The addresses of the remotes of those" })),
     mine: S.Array(S.String).pipe(
-      S.annotateKey({ description: "The lines that gave one of the places or the remotes to the person then" })
+      S.annotateKey({ description: "The lines that gave one of the places to the person then" })
     ),
     others: S.Array(S.String).pipe(
       S.annotateKey({ description: "The folders listed for another owner then that held one of the places" })
@@ -364,6 +370,7 @@ export declare namespace LearntVerdict {
     readonly paths: ReadonlyArray<string>
     readonly ends: ReadonlyArray<string>
     readonly within: ReadonlyArray<string>
+    readonly nameless: ReadonlyArray<string>
     readonly remotes: ReadonlyArray<string>
     readonly mine: ReadonlyArray<string>
     readonly others: ReadonlyArray<string>

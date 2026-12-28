@@ -20,6 +20,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { OwnerList } from "@beep/agent-record-model/Owner"
 import { MineOwner, Owner } from "@beep/agent-record-model/Owner"
@@ -29,7 +30,16 @@ import { machineThreads } from "../src/OwnThreads.task.ts"
 import { privateModels } from "./support/ModelLines.fixture.ts"
 import type { PlannedFails, PlannedNeeds } from "./support/PlannedRun.fixture.ts"
 import type { Names, SmallWorld, Stands } from "./support/SmallWorld.fixture.ts"
-import { listOf, openBox, plantAll, quietWorld, smallWorld, standAs } from "./support/SmallWorld.fixture.ts"
+import {
+  gitOncePerSettings,
+  listOf,
+  openBox,
+  plantAll,
+  quietWorld,
+  smallWorld,
+  standAs,
+  wideWorld
+} from "./support/SmallWorld.fixture.ts"
 import { isGrownAt, reasonsAgainst } from "./support/WorldTruth.fixture.ts"
 
 const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
@@ -88,7 +98,8 @@ const wrongOf = (compared: Compared): ReadonlyArray<string> => {
   const said = O.getOrElse(() => "nowhere")
   const isFree = O.exists(now, isMine)
   const isHeldBefore = O.exists(before, (kept) => !isMine(kept))
-  const isLost = O.exists(before, isClients) && !isFree && !O.exists(now, isClients)
+  // A session whose file was deleted is nowhere.
+  const isLost = O.exists(before, isClients) && !isFree && O.exists(now, (kept) => !isClients(kept))
   const change = `was ${said(before)} and is ${said(now)}`
   return [
     ...sayIf(isFree && A.isReadonlyArrayNonEmpty(reasons))(`is ${said(now)}, though ${A.join(reasons, "; ")}`),
@@ -99,8 +110,7 @@ const wrongOf = (compared: Compared): ReadonlyArray<string> => {
 }
 
 const listsNew = ({ names, before }: { readonly names: Names; readonly before: Names }): boolean =>
-  A.some(names.mineFolders, (one) => !A.contains(before.mineFolders, one)) ||
-  A.some(names.mineRemotes, (one) => !A.contains(before.mineRemotes, one))
+  A.some(names.mineFolders, (one) => !A.contains(before.mineFolders, one))
 
 /** Each thing about a machine that must not be: which session, and what it was before or elsewhere. */
 const wrongIn = Effect.fnUntraced(function* (
@@ -193,14 +203,17 @@ const telling = [
   24664, 25732
 ]
 
-/** The machines of some numbers of which something is wrong, each with all that it is. */
-const wrongAmong = (numbers: ReadonlyArray<number>) =>
+/** The machine of a number, and the one with more on it. */
+const narrow = (number: number) => ({ seed: `world ${number}`, made: number % 4 === 0 ? smallWorld : quietWorld })
+const wide = (number: number) => ({ seed: `wide ${number}`, made: wideWorld })
+
+/** The machines of which something is wrong, each with all that it is. */
+const wrongAmong = (machines: ReadonlyArray<ReturnType<typeof narrow>>) =>
   Effect.map(
     Effect.forEach(
-      numbers,
-      Effect.fnUntraced(function* (number): Effect.fn.Return<ReadonlyArray<string>, Fails, PlannedNeeds> {
-        const seed = `world ${number}`
-        const world = yield* (number % 4 === 0 ? smallWorld : quietWorld).pipe(Random.withSeed(seed))
+      machines,
+      Effect.fnUntraced(function* ({ seed, made }): Effect.fn.Return<ReadonlyArray<string>, Fails, PlannedNeeds> {
+        const world = yield* made.pipe(Random.withSeed(seed))
         const wrong = yield* wrongIn(world)
         return A.isReadonlyArrayEmpty(wrong) ? [] : [seed, ...wrong]
       }),
@@ -213,7 +226,10 @@ layer(services)("what earlier runs left, on machines made by chance", (it) => {
   it.effect(
     "take no session of another owner's, and give the same answer whatever the order",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
-      const wrong = yield* wrongAmong([...A.range(0, 39), ...telling])
+      const wrong = yield* wrongAmong([
+        ...A.map([...A.range(0, 39), ...telling], narrow),
+        ...A.map(A.range(0, 39), wide)
+      ]).pipe(Effect.provideServiceEffect(ChildProcessSpawner.ChildProcessSpawner, gitOncePerSettings))
       deepStrictEqual(wrong, [])
     }),
     120_000

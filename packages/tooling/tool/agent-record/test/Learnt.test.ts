@@ -32,7 +32,15 @@ type Needs = FileSystem.FileSystem | Path.Path | Scope.Scope
 /** What a run knows that saw one repository. */
 const saw = (folder: string): Learnt =>
   Learnt.make({
-    folders: [LearntFolder.make({ folder, remotes: ["git.example/x/own"], keptBy: O.none(), isUnread: false })]
+    folders: [
+      LearntFolder.make({
+        folder,
+        remotes: ["git.example/x/own"],
+        keptBy: O.none(),
+        isUnread: false,
+        wasNameless: false
+      })
+    ]
   })
 
 /** The folders in what is kept. */

@@ -94,10 +94,11 @@ layer(services)("a session that ran in a client's folder", (it) => {
         runs: [
           { list: listing({ mine, acme: { remotes: ["git.example/x/acme-site"] } }) },
           { goes: remove(folder), list: listing({ mine, acme: { remotes: ["git.example/x/acme-web"] } }) },
-          { list: listing({ mine: { ...mine, remotes: ["git.example/x/acme-site"] } }) }
+          { list: listing({ mine: { ...mine, remotes: ["git.example/x/acme-site"] } }) },
+          { list: listing({ mine: { folders: [code, folder] } }) }
         ]
       })
-      deepStrictEqual(found, [["s1 ClientFiles"], ["s1 ClientFiles"], ["s1 OwnFolder captured"]])
+      deepStrictEqual(found, [["s1 ClientFiles"], ["s1 ClientFiles"], ["s1 ClientFiles"], ["s1 OwnFolder captured"]])
     }, Effect.scoped)
   )
 

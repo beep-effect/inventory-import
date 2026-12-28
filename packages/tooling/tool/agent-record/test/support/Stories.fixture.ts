@@ -93,7 +93,10 @@ export const told = Effect.fnUntraced(function* (at: {
       const captured = taken(own)
       const lines = A.map(own.read.threads, ({ parts, placement }) => {
         const names = A.join(
-          A.map(parts, ({ session }) => session),
+          A.sort(
+            A.map(parts, ({ session }) => session),
+            Str.Order
+          ),
           "+"
         )
         const isCaptured = A.some(parts, ({ session }) => A.contains(captured, session))

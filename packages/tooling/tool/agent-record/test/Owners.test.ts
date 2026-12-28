@@ -173,7 +173,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents owners", (
         "5 sessions are 4 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
         `client-acme                    2${sizeOf(2)}       1            1  it ran in the client's folder or opened its files`,
-        `mine                           1${sizeOf(2)}       1            0  it ran mostly in your folders`,
+        `mine                           1${sizeOf(2)}       1            0  most of it ran in your folders`,
         `private                        1${sizeOf(1)}       0            0  to sort: the thread that started it was not found`,
         "Sessions of the private launcher, which go to no store: 0.",
         "Sessions held back because one whose words they hold was not found: 0.",
@@ -202,7 +202,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents owners", (
       deepStrictEqual(A.take(printed, 4), [
         "1 sessions are 1 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
-        `mine                           1${sizeOf(1)}       0            0  it ran mostly in your folders`,
+        `mine                           1${sizeOf(1)}       0            0  most of it ran in your folders`,
         "Sessions of the private launcher, which go to no store: 1."
       ])
     })
@@ -220,7 +220,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents owners", (
       deepStrictEqual(A.take(printed, 7), [
         "2 sessions are 2 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
-        `mine                           1${sizeOf(1)}       0            0  it ran mostly in your folders`,
+        `mine                           1${sizeOf(1)}       0            0  most of it ran in your folders`,
         `private                        1${sizeOf(1)}       0            0  ${unfound}`,
         "Sessions of the private launcher, which go to no store: 0.",
         "Sessions held back because one whose words they hold was not found: 1.",
@@ -305,7 +305,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents owners", (
       deepStrictEqual(printed, [
         "4 sessions are 4 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
-        `mine                           3${sizeOf(3)}       0            0  it ran mostly in your folders`,
+        `mine                           3${sizeOf(3)}       0            0  most of it ran in your folders`,
         // Another transcript of the first session stands in a place that nobody named.
         `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, was not read`,
         "Sessions of the private launcher, which go to no store: 0.",

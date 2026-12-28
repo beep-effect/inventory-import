@@ -18,6 +18,7 @@ import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
 
 import type { Sha256 } from "@beep/agent-record-model/Common"
@@ -33,6 +34,8 @@ import { PrivatePlace, PrivateSign } from "./Learnt.schema.ts"
 export interface ListedPlace {
   /** The hash of the place. */
   readonly mark: Sha256
+  /** How deep a line has to go there by all that is known today, where the place was only gone. */
+  readonly depth: number
   /** The hash of each line, and how deep it goes. */
   readonly lines: ReadonlyArray<{ readonly line: Sha256; readonly depth: number }>
 }
@@ -138,18 +141,26 @@ export const privateSignsOf = (input: {
     const isReadSince = isRead && O.exists(before, (one) => size > one.size)
     const placesBefore = A.flatMap(O.toArray(before), ({ places }) => places)
     // It names no path, so only one that its lines still hold can be found again in the list.
-    const settledOn = (place: PrivatePlace): ReadonlyArray<Sha256> =>
-      A.flatMap(listed, ({ mark: at, lines }) =>
-        at === place.mark
-          ? A.flatMap(lines, ({ line, depth }) =>
-              depth >= place.depth && !A.contains(place.listed, line) ? [line] : []
+    const withSettled = (place: PrivatePlace): PrivatePlace => {
+      const onPlace = isRead ? A.filter(listed, ({ mark: at }) => at === place.mark) : []
+      // A repository that a run saw since says what is known of a place that was gone. No other session may keep it.
+      const depth =
+        place.doubt === Doubt.Enum.FolderGone
+          ? A.reduce(
+              A.map(onPlace, ({ depth: needed }) => needed),
+              place.depth,
+              Num.max
             )
-          : []
+          : place.depth
+      const [shallow, deepEnough] = A.partition(
+        A.flatMap(onPlace, ({ lines }) => lines),
+        (one) => (one.depth >= depth ? Result.fail(one.line) : Result.succeed(one.line))
       )
-    const withSettled = (place: PrivatePlace): PrivatePlace =>
-      PrivatePlace.make(
-        Struct.assign(place, { settled: A.dedupe([...place.settled, ...(isRead ? settledOn(place) : [])]) })
+      const settling = A.difference(deepEnough, place.listed)
+      return PrivatePlace.make(
+        Struct.assign(place, { depth, settled: A.dedupe([...A.difference(place.settled, shallow), ...settling]) })
       )
+    }
     const reached = reachedFrom({ next, isPrivate, met: HashSet.make(session) })
     return PrivateSign.make({
       mark,

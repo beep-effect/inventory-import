@@ -380,6 +380,8 @@ export interface PathOwners extends FolderOwners {
   readonly ends: ReadonlyArray<string>
   /** Every repository that it stands in, or stood in. */
   readonly within: ReadonlyArray<string>
+  /** Those of them that a run saw without a remote, though it had one at another time. */
+  readonly nameless: ReadonlyArray<string>
   /** Every address that the remotes of those ever had. */
   readonly remotes: ReadonlyArray<string>
   /** Whether it is nobody's and in no repository, and the folder that tells so stands and can be looked into. */

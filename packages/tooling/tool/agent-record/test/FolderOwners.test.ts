@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import type * as Path from "effect/Path"
 import * as Str from "effect/String"
@@ -18,11 +19,11 @@ import * as Digest from "effect/crypto/Digest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { ClientName, ClientOwner, MineOwner, Owner, OwnerList } from "@beep/agent-record-model/Owner"
+import { ClientName, ClientOwner, MineOwner, Owner, OwnerList, PrivateOwner } from "@beep/agent-record-model/Owner"
 import type { ViewStopped } from "@beep/agent-record/AgentRecordTool"
 
 import { makeFolderOwners, withRealFolders } from "../src/FolderOwners.task.ts"
-import { LearntLink } from "../src/Learnt.schema.ts"
+import { LearntFolder, LearntLink } from "../src/Learnt.schema.ts"
 import type { PlannedNeeds } from "./support/PlannedRun.fixture.ts"
 import type { WorkshopFails } from "./support/Workshop.fixture.ts"
 import { workshop } from "./support/Workshop.fixture.ts"
@@ -263,6 +264,79 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("a repository that
       deepStrictEqual(
         A.map(damaged, ({ stores, unread }) => [stores, unread]),
         [[[], [`${folder}/.git`]]]
+      )
+    }, Effect.scoped)
+  )
+})
+
+layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("a path that an earlier run knew more of", (it) => {
+  it.effect(
+    "is not a plain folder where a repository stood that is gone, though the folder stands",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkshopFails | ViewStopped, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { where, code } = yield* workshop()
+      const [plain, was] = [`${code}/plain`, `${code}/was`]
+      yield* Effect.forEach([plain, was], (one) => fs.makeDirectory(one), { concurrency: 1, discard: true })
+      const known = LearntFolder.make({
+        folder: was,
+        remotes: [],
+        keptBy: O.none(),
+        isUnread: false,
+        wasNameless: true
+      })
+      const { ownersOf } = yield* makeFolderOwners({
+        list: where.list,
+        home: code,
+        learnt: { folders: [known], links: [] }
+      })
+      const found = yield* Effect.forEach([plain, was], ownersOf, { concurrency: 1 })
+      deepStrictEqual(
+        A.map(found, ({ isPlain }) => isPlain),
+        [true, false]
+      )
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "is gone though the person's repository stands around it, where a link led from it to a private folder once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkshopFails | ViewStopped, PlannedNeeds> {
+      const { where, code, clone } = yield* workshop()
+      const folder = yield* clone({ folder: "own", remote: "own" })
+      const [link, hidden] = [`${folder}/lnk`, `${code}/hidden`]
+      const machine = {
+        list: OwnerList.make({
+          listed: [...where.list.listed, { owner: PrivateOwner.make({}), folders: [hidden] }]
+        }),
+        home: code
+      }
+      const isGone = Effect.fnUntraced(function* (
+        links: ReadonlyArray<LearntLink>
+      ): Effect.fn.Return<boolean, ViewStopped, Needs> {
+        const { ownersOf } = yield* makeFolderOwners({ ...machine, learnt: { folders: [], links } })
+        return O.isSome((yield* ownersOf(`${link}/a.md`)).gone)
+      })
+      const answers = yield* Effect.forEach([leading([[link, hidden]]), []], isGone, { concurrency: 1 })
+      deepStrictEqual(answers, [true, false])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "is in doubt where the folder is shut that a link led to once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkshopFails | ViewStopped, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { where, code, clone } = yield* workshop()
+      const folder = yield* clone({ folder: "own", remote: "own" })
+      const [link, shut] = [`${folder}/lnk`, `${code}/shut`]
+      yield* fs.makeDirectory(`${shut}/deep`, { recursive: true })
+      yield* fs.chmod(shut, 0o000)
+      const found = yield* askedInTurn({
+        asked: [`${link}/a.md`],
+        links: leading([[link, `${shut}/deep`]]),
+        machine: { list: where.list, home: code }
+      }).pipe(Effect.ensuring(Effect.orDie(fs.chmod(shut, 0o700))))
+      deepStrictEqual(
+        A.map(found, ({ unread }) => A.isReadonlyArrayNonEmpty(unread)),
+        [true]
       )
     }, Effect.scoped)
   )
