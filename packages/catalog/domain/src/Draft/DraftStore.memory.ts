@@ -6,8 +6,8 @@
  *
  * **Details**
  *
- * It keeps its own rows, not the drafts the other twins share (`Catalog.memory.ts`): those are today's tables, which
- * the screens read from the save's write until layer 2 moves that read. What a review is compared against is given
+ * It keeps its own rows, not the drafts the other twins share (`Catalog.memory.ts`): those are the state
+ * the other in-memory stores read and write. What a review is compared against is given
  * by the test (`compared`); an import it was not given is compared against a file with no columns, on which no match
  * moves a field. The stored items a confirm's digest names, with their ids and revisions, are given by the test too
  * (`stored`), beside the fields `compared` holds of them; an import it was not given has none.

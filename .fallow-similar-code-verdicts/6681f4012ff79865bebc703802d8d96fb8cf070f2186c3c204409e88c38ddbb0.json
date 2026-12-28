@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6681f4012ff79865bebc703802d8d96fb8cf070f2186c3c204409e88c38ddbb0",
+  "review_key": "similar-code:review:v1:1efbf1c3af8db775161a13b47017167052e5e7dbee7fffe25e793c1480f79f61",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both build a registry over two open imports and return the same five-line press helper, which mounts, sets and awaits removeImportOf. The servers behind it differ. RemoveImport.test counts the list and table reads, drops an import from the list once it is removed or found gone, and lets each test say how remove answers. RemoveImportAddress.test keeps the list fixed and always accepts, because it only watches which address the browser is left on. One worldOn for both would need every one of those as an option, and sharing press alone would leave the two servers as they are."
+}

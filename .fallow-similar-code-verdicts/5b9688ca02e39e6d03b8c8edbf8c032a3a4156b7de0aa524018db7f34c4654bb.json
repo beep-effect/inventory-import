@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5b9688ca02e39e6d03b8c8edbf8c032a3a4156b7de0aa524018db7f34c4654bb",
+  "review_key": "similar-code:review:v1:5c842adf743b5af79856c07d3848480fd38ac31572dd94c8ca17db400e4eeb53",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeApp calls servicesWith and puts the routes, the database, sign-in, the limits and logging around it. servicesWith only builds the services the handlers use, and the tests build it on its own."
+}

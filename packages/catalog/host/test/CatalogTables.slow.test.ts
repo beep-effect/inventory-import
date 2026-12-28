@@ -38,8 +38,6 @@ import { catalogRows } from "../src/internal/catalogRows.ts"
 import { JournalEntry } from "../src/internal/draftJournal.ts"
 import { heldItemRows } from "../src/internal/heldItemRows.ts"
 import { importStoreKit } from "../src/internal/importKit.ts"
-import { OutcomeRow } from "../src/internal/importRows.ts"
-import { ItemRow } from "../src/internal/itemRow.ts"
 import { suggestionRows } from "../src/internal/storedSuggestion.ts"
 import { catalogFixtures as rows, catalogTables as tables } from "./support/catalogTables.ts"
 import { databaseServices } from "./support/database.ts"
@@ -71,21 +69,16 @@ const roundTripWith = (project: (row: Record<string, unknown>) => unknown) =>
 
 const roundTrip = roundTripWith(identity)
 
-/** The open draft has no confirmation stamp. Its store aliases three JSON columns and the change on read. */
-const roundTripOpenDraft = roundTripWith((row) => {
-  expect(row.importedAt).toBeNull()
-  return {
-    ...row,
-    head: row.headJson,
-    moves: row.movesJson,
-    takenBack: row.takenBackJson,
-    confirmed: null,
-    change: row.draftChange
-  }
-})
-
-/** Whether a confirm was finished late is no column: the read of the history computes it from the Activity lines. */
-const roundTripBatch = roundTripWith((row) => ({ ...row, confirmedLate: 0 }))
+/** The open draft has no confirm. Its store aliases three JSON columns, the standing and the change on read. */
+const roundTripOpenDraft = roundTripWith((row) => ({
+  ...row,
+  status: row.draftStanding,
+  head: row.headJson,
+  moves: row.movesJson,
+  takenBack: row.takenBackJson,
+  confirmed: null,
+  change: row.draftChange
+}))
 
 layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D1", (it) => {
   it.effect(
@@ -134,12 +127,6 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         "apikey",
         "deviceCode",
         "subscription",
-        "itemSearch",
-        "itemSearch_config",
-        "itemSearch_content",
-        "itemSearch_data",
-        "itemSearch_docsize",
-        "itemSearch_idx",
         "itemRowSearch",
         "itemRowSearch_config",
         "itemRowSearch_content",
@@ -209,16 +196,6 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         row: rows.importSuggestion,
         schema: suggestionRows.stored
       })
-      yield* roundTripBatch({ table: tables.importBatch, row: rows.importBatch, schema: kit.BatchRow })
-      yield* roundTrip({ table: tables.importOutcome, row: rows.importOutcome, schema: OutcomeRow })
-      yield* roundTrip({ table: tables.importChange, row: rows.importChange, schema: catalogRows.importChange })
-      yield* roundTrip({
-        table: tables.importWriteList,
-        row: rows.importWriteList,
-        schema: catalogRows.importWriteList
-      })
-      yield* roundTrip({ table: tables.item, row: rows.item, schema: ItemRow })
-      yield* roundTrip({ table: tables.importReplaced, row: rows.importReplaced, schema: catalogRows.importReplaced })
       yield* roundTrip({
         table: tables.projectionMarker,
         row: rows.projectionMarker,

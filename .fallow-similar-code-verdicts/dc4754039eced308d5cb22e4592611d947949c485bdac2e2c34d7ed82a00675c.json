@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc4754039eced308d5cb22e4592611d947949c485bdac2e2c34d7ed82a00675c",
+  "review_key": "similar-code:review:v1:d39955454a6da7b75d1dec1cc8df9591b3a89048c8dc63f71a4c0aace4bd7f69",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changesOf lists changed values for the history and touches no item. replacedBy handles one row: it keeps a copy of the stored item as it was and writes the new values over it. They run on different rows and return different records."
+}

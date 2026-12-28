@@ -115,8 +115,7 @@ const confirmed = Effect.fnUntraced(function* (): Effect.fn.Return<
 })
 
 /** A new press of the download at the place `view` shows. */
-const pressAt = ({ change, revision }: ImportView) =>
-  DownloadRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), change, revision })
+const pressAt = ({ change }: ImportView) => DownloadRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), change })
 
 /** The downloads and the audit lines recorded under the press. */
 const recordedFor = Effect.fnUntraced(function* (
@@ -238,7 +237,7 @@ describe("the file of the rows not imported", () => {
     )
 
     it.effect(
-      "is refused at a change the import is not at, though the revision is the same",
+      "is refused at a change the import is not at",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, Needs> {
         const view = yield* confirmed()
         const imports = yield* importsEndpoints
@@ -247,7 +246,6 @@ describe("the file of the rows not imported", () => {
         expect(refused).toEqual(
           DraftMoved.make({
             change: view.change,
-            revision: view.revision,
             detail: ReviewFailure.cases.MovedDownload.make({})
           })
         )
@@ -285,12 +283,11 @@ describe("the file of the rows not imported", () => {
           )
           return yield* store.recordDownload({ audit, fact })
         })
-        const revision = O.some(view.revision)
-        const both = yield* recordedAt({ change: O.some(view.change), revision })
-        const behind = yield* recordedAt({ change: O.some(view.change + 1), revision })
-        const revisionOnly = yield* recordedAt({ change: O.none(), revision })
+        const both = yield* recordedAt({ change: O.some(view.change), revision: O.none() })
+        const behind = yield* recordedAt({ change: O.some(view.change + 1), revision: O.none() })
+        const revisionOnly = yield* recordedAt({ change: O.none(), revision: O.some(view.change) })
         const neither = yield* recordedAt({ change: O.none(), revision: O.none() })
-        expect([both, behind, revisionOnly, neither]).toEqual([true, false, true, false])
+        expect([both, behind, revisionOnly, neither]).toEqual([true, false, false, false])
       })
     )
   })

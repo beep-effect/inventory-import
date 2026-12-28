@@ -1,6 +1,6 @@
 /**
  * Each customer table has organizationId and leads tenant lookups with it. Composite foreign keys
- * prevent a row from pointing at another organization's member, import, confirm or item.
+ * prevent a row from pointing at another organization's member or import.
  * Checked against the real migration with statements written by hand, the way a bug in a service would write them.
  * A new table joins the first test by itself: it reads the schema, not a list.
  *
@@ -11,7 +11,6 @@ import * as D1Client from "@effect/sql-d1/D1Client"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import type * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -20,6 +19,7 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { TestDatabase } from "./support/app.ts"
+import { itemRowStored } from "./support/itemRows.ts"
 
 const at = "2026-11-17T00:00:00.000Z"
 
@@ -83,7 +83,7 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         Request: S.Void,
         Result: S.Struct({ name: S.String }),
         execute: () => sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
-          AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%' AND name NOT LIKE 'itemSearch%'
+          AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%'
           AND name NOT LIKE 'itemRowSearch%' ORDER BY name`
       })(undefined)
       const tenant = A.filter(tables, (table) => !A.contains(notTenantData, table.name))
@@ -92,9 +92,7 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         "activity",
         "confirmPlan",
         "confirmPlanPiece",
-        "importBatch",
         "importBatchRow",
-        "importChange",
         "importChangeRow",
         "importChunk",
         "importDecision",
@@ -104,14 +102,10 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         "importDraftTakenBack",
         "importFileRow",
         "importLineRow",
-        "importOutcome",
         "importOutcomeRow",
-        "importReplaced",
         "importSuggestion",
         "importUpload",
         "importUploadChunk",
-        "importWriteList",
-        "item",
         "itemRow",
         "itemRowCopy",
         "knowledgeProposalRow",
@@ -158,32 +152,27 @@ layer(TestDatabase)("tenancy in the database", (it) => {
   )
 
   it.effect(
-    "refuses a row that points at another organization's member, import, confirm or item",
+    "refuses a row that points at another organization's member or import, and holds one item a SKU in each",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | SqlError.SqlError | readonly SqlConnection.Row[],
-      D1Client.D1Client
+      S.SchemaError | SqlError.SqlError | readonly SqlConnection.Row[] | void,
+      Layer.Success<typeof TestDatabase>
     > {
       const sql = yield* D1Client.D1Client
-      // Example Works' own rows: an import by its admin, one confirm of it, and one item it created.
-      yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
-          createdAt)
+      // Example Works' own rows: an import by its admin, and below one item it created.
+      yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount,
+          draftStanding, createdAt)
         VALUES ('imp_p', 'org_prairie', 'mem_dana', 'Dana Whitfield', 'items.csv', '{}', 1, 'Imported', ${at})`
-      yield* sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
-        VALUES ('bat_p', 'org_prairie', 'imp_p', 'mem_dana', 'Dana Whitfield', ${at})`
-      const item: {
-        (org: string, by: string): (id: string) => Effect.Effect<ReadonlyArray<SqlConnection.Row>, SqlError.SqlError>
-        (id: string, org: string, by: string): Effect.Effect<ReadonlyArray<SqlConnection.Row>, SqlError.SqlError>
-      } = dual(
-        3,
-        (id: string, org: string, by: string): Effect.Effect<ReadonlyArray<SqlConnection.Row>, SqlError.SqlError> =>
-          sql`INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost, importId, batchId,
-            sourceRow, createdById, createdBy, createdAt)
-          VALUES (${id}, ${org}, 'XXX-0001', 'XXX-0001', 'Bracket', 'Components', 'EA', '1.5', 'imp_p', 'bat_p', 2,
-            ${by}, 'Someone', ${at})`
-      )
+      const chunk = (org: string) =>
+        sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson) VALUES (${org}, 'imp_p', 0, '[]')`
+      const suggestion = ({ org, by }: { readonly org: string; readonly by: string }) =>
+        sql`INSERT INTO importSuggestion (id, organizationId, importId, kind, rowId, rowNumber, field, fromValue, toValue,
+            madeBy, confidence, basis, askedById, createdAt)
+          VALUES ('sug_p', ${org}, 'imp_p', 'Name', 'row-2', 2, 'name', '', 'Bracket', 'Model', 'Medium', 'From the file',
+            ${by}, ${at})`
 
-      // Sample Supply writing as Example Works' admin, onto Example Works' import, or with Example Works' confirm: each one refused.
+      // Sample Supply writing as Example Works' admin or onto Example Works' import, and Example Works writing as
+      // Sample Supply's member: each one refused.
       const errors = [
         yield* refused(
           sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
@@ -194,39 +183,36 @@ layer(TestDatabase)("tenancy in the database", (it) => {
               updatedAt)
             VALUES ('org_northline', 'imp_p', 'row-2', '{}', 'mem_tom', 'Tom Becker', ${at})`
         ),
-        yield* refused(item("rec_n", "org_northline", "mem_tom")),
-        yield* refused(
-          sql`INSERT INTO importOutcome (organizationId, importId, rowNumber, sku, name, outcome, reason)
-            VALUES ('org_northline', 'imp_p', 2, 'XXX-0001', 'Bracket', 'Created', '')`
-        ),
-        yield* refused(
-          sql`INSERT INTO importChange (organizationId, importId, batchId, rowNumber, sku, field, fromValue, toValue,
-              source, decidedBy, how, createdAt)
-            VALUES ('org_northline', 'imp_p', 'bat_p', 2, 'XXX-0001', 'uom', 'ea', 'EA', 'Rule', 'Person',
-              'AcceptedProposal', ${at})`
-        )
+        yield* refused(chunk("org_northline")),
+        yield* refused(suggestion({ org: "org_northline", by: "mem_tom" })),
+        yield* refused(suggestion({ org: "org_prairie", by: "mem_tom" }))
       ]
       for (const error of errors) expect(error).toContain("FOREIGN KEY constraint failed")
 
       // The same rows inside one organization are accepted: the keys refuse the crossing, not the write. One SKU
-      // per organization: a second item with the same SKU key is refused too.
-      yield* item("rec_p", "org_prairie", "mem_dana")
-      const twice = yield* refused(item("rec_p2", "org_prairie", "mem_dana"))
+      // per organization: a second item with the same SKU is refused too.
+      yield* chunk("org_prairie")
+      yield* suggestion({ org: "org_prairie", by: "mem_dana" })
+      const item = itemRowStored({
+        organizationId: "org_prairie",
+        importId: "imp_p",
+        member: "mem_dana",
+        sku: "XXX-0001",
+        name: "Bracket",
+        category: "Components",
+        unitCost: "1.5",
+        version: "v1",
+        sourcePart: 0,
+        at
+      }).pipe(Effect.catchTag("SchemaError", Effect.die))
+      yield* item
+      const twice = yield* refused(item)
       expect(twice).toContain("UNIQUE constraint failed")
-      const found = yield* SqlSchema.findAll({
-        Request: S.Void,
-        Result: S.Struct({ n: S.Int }),
-        execute: () => sql`SELECT COUNT(*) AS n FROM item WHERE organizationId = 'org_northline'`
-      })(undefined)
-      expect(found).toEqual([{ n: 0 }])
+      const found = yield* sql`SELECT organizationId FROM itemRow`
+      expect(found).toEqual([{ organizationId: "org_prairie" }])
       // The search index names each row's organization, and is queried with it.
-      const indexed = yield* SqlSchema.findAll({
-        Request: S.Void,
-        Result: S.Struct({ n: S.Int }),
-        execute: () => sql`SELECT COUNT(*) AS n FROM itemSearch
-          WHERE itemSearch MATCH 'bracket' AND organizationId = 'org_northline'`
-      })(undefined)
-      expect(indexed).toEqual([{ n: 0 }])
+      const indexed = yield* sql`SELECT organizationId FROM itemRowSearch WHERE itemRowSearch MATCH 'bracket'`
+      expect(indexed).toEqual([{ organizationId: "org_prairie" }])
     })
   )
 
@@ -241,9 +227,9 @@ layer(TestDatabase)("tenancy in the database", (it) => {
       const id = "projection-tenancy"
       const prairie = "org_prairie"
       const northline = "org_northline"
-      yield* sql`INSERT INTO importDraft (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status,
+      yield* sql`INSERT INTO importDraft (organizationId, id, actorId, actorName, fileName, headJson, rowCount,
           createdAt)
-        VALUES (${prairie}, ${id}, 'mem_dana', 'Dana Whitfield', 'items.csv', '', 0, 'Open', ${at})`
+        VALUES (${prairie}, ${id}, 'mem_dana', 'Dana Whitfield', 'items.csv', '', 0, ${at})`
       const fact = (org: string) => sql`INSERT INTO importDraftFact
         (organizationId, importId, kind, stream, seq, position, payload)
         VALUES (${org}, ${id}, 'Fact', ${id}, 1, 0, '{}')`

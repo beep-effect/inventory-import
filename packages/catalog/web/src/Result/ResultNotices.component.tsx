@@ -1,7 +1,7 @@
 /**
- * The lines between the Result step's header and its table: whether Take back is ready, why an import our own write has
- * not finished cannot be taken back, the items changed since the import, an import or a take-back that the server
- * finished late, the items a take-back kept, what was not imported, and the import's history.
+ * The lines between the Result step's header and its table: whether Take back is ready, the items changed
+ * since the import, an import or a take-back that the server finished late, the items a take-back kept, what was not
+ * imported, and the import's history.
  *
  * @packageDocumentation
  */
@@ -33,8 +33,7 @@ import {
   items,
   noLongerTakenBack,
   omittedSentence,
-  undoesSentence,
-  unfinishedSentence
+  undoesSentence
 } from "./ResultStep.rules.ts"
 
 /**
@@ -73,25 +72,6 @@ function TakeBackWait(props: TakeBackWaitProps) {
       {said}
     </p>
   )
-}
-
-/**
- * The import whose items are in and that our own write has not finished; nothing is drawn within the first hour.
- *
- * @category models
- */
-type UnfinishedProps = Pick<ResultNoticesProps, "view" | "result">
-
-function Unfinished(props: UnfinishedProps) {
-  const registry = useAtomValue(registryOf)
-  return O.match(unfinishedSentence({ view: props.view, result: props.result, now: apiNow(registry) }), {
-    onNone: () => null,
-    onSome: (sentence) => (
-      <p role="status" className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">
-        {sentence}
-      </p>
-    )
-  })
 }
 
 /**
@@ -228,7 +208,6 @@ export function ResultNotices(props: ResultNoticesProps) {
   return (
     <>
       {props.offered && availability !== "Ready" ? <TakeBackWait availability={availability} /> : null}
-      <Unfinished view={view} result={props.result} />
       <FinishedLate view={view} />
       <ChangedSince view={view} />
       <KeptItems view={view} />

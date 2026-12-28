@@ -49,7 +49,7 @@ appears to preserve behavior.
 | [Catalog obligations](../../../packages/catalog/domain/test/verification.json) | `dcf9e7417eeda6143bbaf0a835ef0bf73545f233` | unchanged |
 | [Interrupted write test](https://github.com/beep-effect/inventory-import/blob/d9c6a65e7974b68b7f2b43ec08a0ab5944e4464b/apps/inventory/test/server/TakeBackCutOff.slow.test.ts) | `74e3a12a68684614bcb32380168e231553ce8a15` | `9078266b07519325e07f52fab5e33dba806d8b6a` |
 | [Model service](../../../apps/inventory/src/server/Models.service.ts) | `2cee2770b06054fbbdd4be9840fd221ceee6c8f6` | `e61c4ebc8000ed99ec8e391c0c9a3a3ed68b37ba` |
-| [Take-back handler](../../../packages/catalog/host/src/internal/importTakeBack.ts) | `c55fbd901030d1290dcd98305870a90ce47f61e3` | unchanged |
+| [Take-back handler](https://github.com/beep-effect/inventory-import/blob/2743357d843f16fba0d39dcb6a378d1062c548cd/packages/catalog/host/src/internal/importTakeBack.ts) | `c55fbd901030d1290dcd98305870a90ce47f61e3` | unchanged |
 | [Item sample](../../../apps/inventory/public/samples/items_messy.csv) | `8517e52bc4955a85819ff0dc94d497105077a14c` | unchanged |
 
 The SHA-256 digest of the root entries outside `docs` and `goals` changed from

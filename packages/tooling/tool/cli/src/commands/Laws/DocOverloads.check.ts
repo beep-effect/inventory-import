@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as Iterable from "effect/Iterable"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -17,6 +18,7 @@ import type { DocApi, DocDiagnostic, DocExample, DocModel, DocOverloadForm } fro
 
 import { readBlock, readScopedBlock } from "../Docs/DocBlock.rules.ts"
 import { dualCall, dualForms, importsOf } from "../Docs/DocFacets.rules.ts"
+import { docBlocksOf } from "../Docs/DocInstalled.rules.ts"
 import type { DocPlace } from "./DocLaw.schema.ts"
 import { memberAccess } from "./internal/schemaOperationsCode.ts"
 import { preorder } from "./internal/tryCode.ts"
@@ -237,7 +239,7 @@ export const docOverloads = (model: DocModel.Encoded): ReadonlyArray<DocPlace.En
 
 const readDoc = (doc: ts.JSDoc) => readScopedBlock({ raw: doc.getText(), doc, moduleHeader: false })
 
-const blockOf = (node: ts.Node) => O.map(A.last(A.filter(ts.getJSDocCommentsAndTags(node), ts.isJSDoc)), readDoc)
+const blockOf = (node: ts.Node) => O.map(A.last(docBlocksOf(node)), readDoc)
 
 /** A property written with a value in an object or a class: no other node can bind a member. */
 type WrittenProperty = ts.PropertyAssignment | ts.ShorthandPropertyAssignment | ts.PropertyDeclaration
@@ -269,6 +271,24 @@ const propertiesIn = (source: ts.SourceFile): ReadonlyArray<WrittenProperty> => 
 
 const programBindings = new WeakMap<ts.Program, ReturnType<typeof memberBindings>>()
 
+/** The name written for a property, when it is written as a word or in quotes. */
+const writtenName = (name: ts.PropertyName): O.Option<string> =>
+  ts.isIdentifier(name) || ts.isStringLiteral(name) ? O.some(name.text) : O.none()
+
+/** The name a member goes by; one written in brackets goes by its symbol's name. */
+const declaredName = ({
+  checker,
+  name
+}: {
+  readonly checker: ts.TypeChecker
+  readonly name: ts.PropertyName
+}): string => O.getOrElse(writtenName(name), () => checker.getSymbolAtLocation(name)?.name ?? name.getText())
+
+/**
+ * The `dual` call a member is bound to by the properties written in the sources. What a written property binds is asked
+ * of the compiler only once a member of its name is read, since the type an object is written for can be costly to
+ * work out and most written properties bind no member that is read.
+ */
 const memberBindings = ({
   checker,
   sources
@@ -332,7 +352,30 @@ const memberBindings = ({
     (source) => !source.isDeclarationFile && !Str.includes("/node_modules/")(source.fileName)
   )
   const written: Iterable<WrittenProperty> = Iterable.flatMap(owned, propertiesIn)
-  return new WeakMap(Iterable.flatMap(written, declarationsOf))
+  const byName = MutableHashMap.empty<string, Array<WrittenProperty>>()
+  for (const property of written) {
+    const name = writtenName(property.name)
+    if (O.isNone(name)) continue
+    const named = MutableHashMap.get(byName, name.value)
+    if (O.isSome(named)) named.value.push(property)
+    else MutableHashMap.set(byName, name.value, [property])
+  }
+  const asked = MutableHashMap.empty<string, WeakMap<ts.Node, ts.CallExpression>>()
+  const boundTo = (name: string): WeakMap<ts.Node, ts.CallExpression> =>
+    asked.pipe(
+      MutableHashMap.get(name),
+      O.getOrElse(() => {
+        const properties = byName.pipe(
+          MutableHashMap.get(name),
+          O.getOrElse(() => [])
+        )
+        const found = new WeakMap(Iterable.flatMap(properties, declarationsOf))
+        MutableHashMap.set(asked, name, found)
+        return found
+      })
+    )
+  return (member: ts.PropertySignature | ts.MethodSignature): O.Option<ts.CallExpression> =>
+    O.fromNullishOr(boundTo(declaredName({ checker, name: member.name })).get(member))
 }
 
 /**
@@ -384,7 +427,7 @@ export const memberOverloads = (input: {
     !isHiddenProperty(member)
   /** The `dual` call a member is: a static property's initializer, or what a signature is bound to. */
   const dualOf = (member: ts.PropertySignature | ts.MethodSignature | ts.PropertyDeclaration) =>
-    ts.isPropertyDeclaration(member) ? effectDual(member.initializer) : O.fromNullishOr(bindings.get(member))
+    ts.isPropertyDeclaration(member) ? effectDual(member.initializer) : bindings(member)
   /** Whether a method's one JSDoc is its shared block: it names no data-first or data-last form. */
   const firstShared = ({
     member,

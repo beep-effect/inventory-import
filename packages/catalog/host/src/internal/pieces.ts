@@ -72,19 +72,16 @@ export interface PieceCut<Value, Wire> {
  */
 export type Pieces<Value> = ReadonlyArray<A.NonEmptyReadonlyArray<Value>>
 
-/**
- * Each column read from its key in one JSON value of a piece (`of`, as the statement names that value), as a value to
- * write.
- *
- * @category converting
- */
-export const fromJson = <Column extends string>(input: {
+// Each column read from its key in one JSON value of a piece (`of`, as the statement names that value), as a value to
+// write.
+const fromJson = <Column extends string>(input: {
   readonly of: string
   readonly keys: R.ReadonlyRecord<Column, string>
 }): Record<Column, SQL> => R.map(input.keys, (key) => sql`json_extract(${sql.raw(input.of)}, ${sql.raw(`'$.${key}'`)})`)
 
 /**
- * The columns of `fromJson` as the fields of a select, each under its column's name.
+ * Each column read from its key in one JSON value of a piece (`of`, as the statement names that value), as the fields of
+ * a select, each under its column's name.
  *
  * @category converting
  */

@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import type { SQLWrapper } from "drizzle-orm"
-import { and, eq, isNotNull, isNull, notExists, or, sql } from "drizzle-orm"
+import { and, eq, notExists, sql } from "drizzle-orm"
 
 import type { D1Error } from "@beep/d1/D1Error"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
@@ -20,7 +20,6 @@ import { Drizzle } from "@beep/d1/Drizzle"
 
 import { activity } from "@inventory/access-host/Activity.table"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind.value"
 import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
 import { withActingOperator } from "@inventory/kernel/Activity"
 
@@ -64,13 +63,13 @@ const insertLine = (input: {
 }
 
 /**
- * The members that write and find a failed attempt's line, their statements resolved once.
+ * The member that writes a failed attempt's line, its statements resolved once.
  *
  * @category programs
  */
 export const failedOf = Effect.fnUntraced(function* (
   deps: Pick<ImportStoreKit, "run" | "Ids">
-): Effect.fn.Return<Pick<ImportStoreShape, "failed" | "confirmFailed">, never, Drizzle> {
+): Effect.fn.Return<Pick<ImportStoreShape, "failed">, never, Drizzle> {
   const { run, Ids } = deps
 
   // A confirm landed when one of the confirms it sent is a press the model holds.
@@ -123,36 +122,5 @@ export const failedOf = Effect.fnUntraced(function* (
     storageRefused({ step: "Imports.failed", during: "Write" })
   )
 
-  // A failed confirm's line carries the press's id as its own (`Imports.handler.ts`, `commit`).
-  const failedConfirmLine = yield* Drizzle.statement({
-    Request: S.Struct({ org: S.String, confirm: S.String }),
-    Result: Ids,
-    build: ({ request: r, db }) =>
-      db
-        .select({ id: activity.id })
-        .from(activity)
-        .where(
-          and(
-            eq(activity.organizationId, r.org),
-            eq(activity.id, r.confirm),
-            or(
-              and(isNull(activity.fact), eq(activity.action, failedAction.Confirm)),
-              and(isNotNull(activity.fact), eq(activity.action, "ConfirmFailed"))
-            )
-          )
-        )
-  })
-
-  const confirmFailed = Effect.fn("Imports.confirmFailed")(
-    function* (input: {
-      readonly confirm: string
-      readonly organizationId: string
-    }): Effect.fn.Return<boolean, D1Error> {
-      const found = yield* run(failedConfirmLine({ org: input.organizationId, confirm: input.confirm }))
-      return A.isReadonlyArrayNonEmpty(found)
-    },
-    storageRefused({ step: "Imports.confirmFailed", during: "Read" })
-  )
-
-  return { failed, confirmFailed }
+  return { failed }
 })

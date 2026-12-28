@@ -119,19 +119,34 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
         return [saved, HashMap.set(stored, organizationId, staged)]
       })
     })
-    // This store holds no count of the items written, so the import of every plan it holds is answered, kept or not.
-    const unwritten: ConfirmPlanStoreShape["unwritten"] = ({ organizationId, except }) =>
+    const plansOf = (organizationId: string) =>
       plans.pipe(
         Ref.get,
         Effect.map((stored) =>
           stored.pipe(
             HashMap.get(organizationId),
             O.toArray,
-            A.flatMap((organization) => pipe(organization, HashMap.values, A.fromIterable)),
-            A.map(({ key }) => key.importId),
-            A.filter((importId) => importId !== except),
-            A.dedupe
+            A.flatMap((organization) => pipe(organization, HashMap.values, A.fromIterable))
           )
+        )
+      )
+    // This store holds no count of the items written, so the import of every plan it holds is answered, kept or not.
+    const unwritten: ConfirmPlanStoreShape["unwritten"] = ({ organizationId, except }) =>
+      Effect.map(plansOf(organizationId), (stored) =>
+        pipe(
+          stored,
+          A.map(({ key }) => key.importId),
+          A.filter((importId) => importId !== except),
+          A.dedupe
+        )
+      )
+    // Nor does it hold what became of a press, so each press of the import whose plan is not kept is answered.
+    const waiting: ConfirmPlanStoreShape["waiting"] = ({ organizationId, importId }) =>
+      Effect.map(plansOf(organizationId), (stored) =>
+        pipe(
+          stored,
+          A.filter(({ kept, key }) => !kept && key.importId === importId),
+          A.map(({ key }) => key.commandId)
         )
       )
     const expired: ConfirmPlanStoreShape["expired"] = ({ before, after, take }) =>
@@ -173,6 +188,6 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
             : organization
         )
       )
-    return ConfirmPlanStore.of({ stage, get, unwritten, expired, keepAccepted, removeExpired })
+    return ConfirmPlanStore.of({ stage, get, unwritten, waiting, expired, keepAccepted, removeExpired })
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))

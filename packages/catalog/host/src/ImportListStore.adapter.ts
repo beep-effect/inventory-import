@@ -35,7 +35,7 @@ export const ImportListStoreD1: Layer.Layer<ImportListStore, never, D1Client.D1C
   Effect.gen(function* () {
     const kit = yield* importStoreKit
     const reads = readsOf(kit)
-    const lists = yield* listsOf({ ...kit, ...reads })
+    const lists = listsOf({ ...kit, ...reads })
     const past: ImportListStoreShape["past"] = lists.listPast
     const changes: ImportListStoreShape["changes"] = Effect.fn("ImportLists.changes")(function* (
       organizationId: OrganizationId

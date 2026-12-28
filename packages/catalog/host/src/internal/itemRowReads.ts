@@ -16,16 +16,17 @@ import { and, eq, sql } from "drizzle-orm"
 
 import { member } from "@inventory/access-host/Member.table"
 import { ItemPageRow, Version } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 
 import { itemRow } from "../ItemRow.table.ts"
 import { itemRowCopy } from "../ItemRowCopy.table.ts"
 import { $I } from "./identity.ts"
-import type { ItemRow } from "./itemRow.ts"
-import { itemReadFields } from "./itemRow.ts"
+import { stockingColumns } from "./stockingColumns.ts"
 
 /**
  * One key of the row's record, as SQLite's JSON functions read it: a text, a number, JSON `null` as NULL, a list or an
@@ -49,7 +50,13 @@ export const isActiveRow = sql`(${recorded("stocking.kind")} = 'Active')`
 /** The stored item as a row of `itemRow` answers it, the instance in place of the id. */
 class ItemRowItem extends S.Opaque<ItemRowItem, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...Struct.omit(itemReadFields, ["id"]),
+    ...Struct.omit(StoredItem.fields, ["id", "stocking"]),
+    ...stockingColumns,
+    lotTracked: S.BooleanFromBit,
+    // Read through the item's own tags field: tags stored before they were checked read lower case, each once.
+    tags: StoredItem.fields.tags.pipe(S.fromJsonString),
+    dimensions: Dimensions.pipe(S.fromJsonString, S.OptionFromNullOr),
+    vendors: Vendor.pipe(S.Array, S.fromJsonString),
     version: Version.annotateKey({ description: "The version read with these values" }),
     item: ItemInstance.pipe(S.annotateKey({ description: "The item's instance, which its id is worked out from" }))
   }).pipe($I.annotate("ItemRowItem", { description: "A stored item as a row of itemRow answers it" }))
@@ -82,12 +89,22 @@ export type StoredItemFromItemRow = typeof StoredItemFromItemRow.Type
 
 export declare namespace StoredItemFromItemRow {
   /**
-   * The selected values of a row, the item's instance and the version they are on.
+   * The selected values of a row, with numeric flags and JSON text for compound values, the item's instance and the
+   * version they are on.
    *
    * @see {@link StoredItemFromItemRow} for the schema that reads it as the item
    * @category models
    */
-  export interface Encoded extends Omit<ItemRow.Encoded, "id"> {
+  export interface Encoded extends Omit<
+    StoredItem.Encoded,
+    "id" | "stocking" | "lotTracked" | "tags" | "dimensions" | "vendors"
+  > {
+    readonly isActive: 0 | 1
+    readonly discontinuedOn: string | null
+    readonly lotTracked: 0 | 1
+    readonly tags: string
+    readonly dimensions: string | null
+    readonly vendors: string
     readonly item: ItemInstance.Encoded
     readonly version: Version.Encoded
   }

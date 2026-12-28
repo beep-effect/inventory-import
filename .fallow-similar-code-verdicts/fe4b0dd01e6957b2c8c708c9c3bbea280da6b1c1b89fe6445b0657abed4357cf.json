@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fe4b0dd01e6957b2c8c708c9c3bbea280da6b1c1b89fe6445b0657abed4357cf",
+  "review_key": "similar-code:review:v1:262715e66fbd7e1b71ae549791a9e58be47709923d1f0b03c52d7b4e8a0ab803",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "classCycleMembers calls settledClasses and walks what it leaves over. settledClasses returns the classes whose chains of parents end; classCycleMembers returns the classes on a cycle. A class below a cycle is in neither."
+}

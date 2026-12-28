@@ -188,6 +188,7 @@ const hosted = Effect.fnUntraced(function* ({
       stage: storedPlans.stage,
       get: Effect.fn("ConfirmPlanStore.get")((key) => beforeWriting.pipe(Effect.andThen(storedPlans.get(key)))),
       unwritten: storedPlans.unwritten,
+      waiting: storedPlans.waiting,
       expired: storedPlans.expired,
       keepAccepted: storedPlans.keepAccepted,
       removeExpired: storedPlans.removeExpired

@@ -106,7 +106,7 @@ layer(TypedApp)("a confirm names the last change its screen showed", (it) => {
       > {
         expect((yield* storedItems("org_prairie")).length).toBe(0)
         const open = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-        expect([open.status, open.revision, R.keys(open.decisions)]).toEqual(["Open", staged.revision, rows])
+        expect([open.status, open.change, R.keys(open.decisions)]).toEqual(["Open", staged.change + 1, rows])
         const trail = yield* client.activity.recent().pipe(marcus)
         const said = A.filter(trail, (line) =>
           A.contains(["ImportedItems", "ImportFailed", "TakeBackFailed"], line.action)
@@ -119,7 +119,7 @@ layer(TypedApp)("a confirm names the last change its screen showed", (it) => {
 
       // Marcus confirms the picture he has: it is refused as moved on.
       const refused = yield* Effect.flip(confirmOf(staged))
-      expect(DraftMoved.is(refused) ? refused.revision : refused).toBe(staged.revision)
+      expect(DraftMoved.is(refused) ? refused.change : refused).toBe(staged.change + 1)
       yield* nothingWritten(["row-55"])
       // So are the presses of a viewer, who may neither confirm nor take back.
       const viewer = as("mem_priya")

@@ -336,7 +336,7 @@ const profileOf = Effect.fn("Check.profile.read")(function* (options: {
   readonly base: string
 }): Effect.fn.Return<ChangeProfile, never, Repo> {
   const read = yield* readChange(options.base)
-  return profileOfRead(options.job)(read)
+  return profileOfRead(read)(options.job)
 })
 
 /**

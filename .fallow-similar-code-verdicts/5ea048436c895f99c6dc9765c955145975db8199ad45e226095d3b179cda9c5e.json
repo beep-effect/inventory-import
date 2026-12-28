@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5ea048436c895f99c6dc9765c955145975db8199ad45e226095d3b179cda9c5e",
+  "review_key": "similar-code:review:v1:086e53e696eb76af3e18b86527470346435fb1043f060ceebd76211f7c51e7e0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 checks a class's gist, local and category parents, three kinds on two lists, and a cycle through the last two. c5 checks a gist class's single parent on the gist list and a cycle of gist parents. They are the same rule for two graphs, with their own finding codes, term kinds and sentences, and c5 has nothing for the two kinds of parent only a class has."
+}

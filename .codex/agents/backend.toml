@@ -58,8 +58,8 @@ Write these correctly the first time. Each one costs a fix cycle.
    `.toLowerCase()` outside a schema: `defaults:check` refuses a new one, and the edit hook says so at once with the
    line. An old one in a file you are changing is not yours to clean unless the brief says so. The shape: a
    column that may be NULL is `takeBackId: S.OptionFromNullOr(S.String)` in the read's `Result`
-   (`packages/catalog/host/src/internal/importKit.ts`), and the code after it reads `O.map(row.takeBackId, ...)`
-   (`internal/importTakeBack.ts`); a bind that may be none is `after: S.OptionFromNullOr(S.String)` in the `Request`,
+   (`packages/catalog/host/src/internal/importKit.ts`), and the code after it asks the Option (`O.isSome(row.takeBackId)`,
+   `internal/catalogRows.ts`); a bind that may be none is `after: S.OptionFromNullOr(S.String)` in the `Request`,
    and the SQL says what none means (`${after} IS NULL OR ...`, `ItemPages.adapter.ts`), so no `=== null` is written
    on either side.
 4. **Emptiness tests and module headers** (`docs/standards/idioms.md`, `schema-first.md` SF-10). A list or a text

@@ -1,7 +1,6 @@
 /**
- * What a press of Confirm reads on fresh local D1: the items it compares with, each with its version, the imports whose
- * items may still be being written, and which import stored an item before the model did. Each read is also asked for
- * its plan, on the real migrations.
+ * What a press of Confirm reads on fresh local D1: the items it compares with, each with its version, and the
+ * imports whose items may still be being written. Each read is also asked for its plan, on the real migrations.
  *
  * And the press itself, through the app's handlers, while the model is held before it writes another import's items:
  * it is refused and stages nothing, for an item it would replace and for a new one, and pressed again once those
@@ -37,11 +36,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { ConfirmPlanExpiryPage } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
 import { VersionedItems } from "@inventory/catalog-domain/Item/VersionedItems.port"
-import { ItemOrigin } from "@inventory/catalog-domain/Item/values/ItemOrigin.value"
 import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
-import { ItemOriginsD1 } from "@inventory/catalog-host/ItemOriginsD1"
 import { VersionedItemsD1 } from "@inventory/catalog-host/VersionedItemsD1"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -68,46 +64,25 @@ const northline = OrganizationId.make("org_northline")
 const at = "2026-12-15T00:00:00.000Z"
 const idOf = (last: string) => `0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1d${last}`
 
-const database = Layer.mergeAll(VersionedItemsD1, ConfirmPlanStoreD1, ItemOriginsD1).pipe(
-  Layer.provideMerge(TestDatabase)
-)
+const database = Layer.mergeAll(VersionedItemsD1, ConfirmPlanStoreD1).pipe(Layer.provideMerge(TestDatabase))
 
 /** One organization's import, with the member who confirmed it. */
 type Importing = { readonly organizationId: OrganizationId; readonly importId: string; readonly member: string }
 
-/** The import's draft and its confirm, which every stored item names. */
+/** The import's draft, which every stored item names. */
 const imported = Effect.fnUntraced(function* ({
   organizationId,
   importId,
   member
 }: Importing): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
-  yield* sql`INSERT INTO importDraft (id,organizationId,actorId,actorName,fileName,headJson,rowCount,status,createdAt)
+  yield* sql`INSERT INTO importDraft (id,organizationId,actorId,actorName,fileName,headJson,rowCount,draftStanding,createdAt)
   VALUES (${importId},${organizationId},${member},'Member','items.csv','{}',1,'Imported',${at})`
-  yield* sql`INSERT INTO importBatch (id,organizationId,importId,confirmedById,confirmedByName,confirmedAt)
-  VALUES (${`confirm-${importId}`},${organizationId},${importId},${member},'Member',${at})`
 })
 
 /** One stored bolt, as the model's row holds it. */
 const stored = ({ version, sku, ...of }: Importing & { readonly sku: string; readonly version: string }) =>
   itemRowStored({ ...of, sku, version, name: "Steel Bolt", category: "Components", unitCost: "3", sourcePart: 0, at })
-
-/** One item as it was stored before the model kept items. */
-const storedBefore = Effect.fnUntraced(function* ({
-  organizationId,
-  importId,
-  member,
-  id,
-  sku
-}: Importing & { readonly id: string; readonly sku: string }): Effect.fn.Return<
-  void,
-  SqlError.SqlError,
-  SqlClient.SqlClient
-> {
-  const sql = yield* SqlClient.SqlClient
-  yield* sql`INSERT INTO item (id,organizationId,sku,skuKey,name,category,uom,unitCost,importId,batchId,sourceRow,createdById,createdBy,createdAt)
-  VALUES (${id},${organizationId},${sku},${sku},'Steel Bolt','Components','EA','3',${importId},${`confirm-${importId}`},2,${member},'Member',${at})`
-})
 
 layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
   it.effect(
@@ -224,60 +199,6 @@ layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
         expect(plan).toContain("confirmPlan USING INDEX confirmPlanExpiry (organizationId=? AND stagedAt>?)")
         expect(plan).toMatch(/SEARCH importBatchRow USING INDEX \S+ \(organizationId=\? AND id=\?\)/)
         expect(plan).toContain("importBatchRow USING INDEX importBatchRow_unwritten (organizationId=?)")
-      }
-    })
-  )
-
-  it.effect(
-    "a file's thousands of items are asked in long pieces, and each stored one is found by its key",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      S.SchemaError | SqlError.SqlError | StorageUnavailable,
-      ItemOrigins | SqlClient.SqlClient
-    > {
-      const origins = yield* ItemOrigins
-      const sql = yield* SqlClient.SqlClient
-      const held = { organizationId: prairie, importId: idOf("30"), member: "mem_dana" }
-      const theirs = { organizationId: northline, importId: idOf("31"), member: "mem_elena" }
-      const beforeTheModel = { organizationId: prairie, importId: idOf("32"), member: "mem_dana" }
-      yield* Effect.forEach([held, theirs, beforeTheModel], imported, { concurrency: 1, discard: true })
-      // The model holds the first two imports, and has no record of the third.
-      yield* Effect.forEach(
-        [held, theirs],
-        ({ organizationId, importId }) =>
-          sql`INSERT INTO importDraftFact (organizationId,importId,kind,stream,seq,position,payload)
-          VALUES (${organizationId},${importId},'Fact','Import',1,0,'{}')`,
-        { concurrency: 1, discard: true }
-      )
-      yield* storedBefore({ ...held, id: idOf("a5"), sku: "ORG-0001" })
-      yield* storedBefore({ ...held, id: idOf("a6"), sku: "ORG-0002" })
-      yield* storedBefore({ ...held, id: idOf("a7"), sku: "ORG-0003" })
-      yield* stored({ ...held, sku: "ORG-0003", version: "v1" })
-      yield* storedBefore({ ...beforeTheModel, id: idOf("a8"), sku: "ORG-0004" })
-      yield* storedBefore({ ...theirs, id: idOf("a9"), sku: "ORG-0005" })
-      // 5,005 items are two pieces, and the two that are answered lie in different ones. ORG-0005 is asked under both
-      // organizations: the other one's item is never answered.
-      const nobodys = A.makeBy(4_999, (index) => `org_prairie/NOT-${index}`)
-      const asked = [
-        "org_prairie/ORG-0001",
-        ...nobodys,
-        "org_prairie/ORG-0002",
-        "org_prairie/ORG-0003",
-        "org_prairie/ORG-0004",
-        "org_prairie/ORG-0005",
-        "org_northline/ORG-0005"
-      ]
-      const read = origins.heldImports({ organizationId: prairie, items: asked })
-      const found = yield* read
-      expect(found).toEqual([
-        ItemOrigin.make({ item: "org_prairie/ORG-0001", importId: ImportId.make(held.importId) }),
-        ItemOrigin.make({ item: "org_prairie/ORG-0002", importId: ImportId.make(held.importId) })
-      ])
-      const plans = yield* plansOf(read)
-      expect(plans).toHaveLength(2)
-      for (const plan of plans) {
-        // By the organization alone, each piece would read every item the organization has.
-        expect(plan).toMatch(/SEARCH item USING INDEX \S+ \(organizationId=\? AND skuKey=\?\)/)
       }
     })
   )

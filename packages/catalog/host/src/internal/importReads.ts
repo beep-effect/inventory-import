@@ -66,7 +66,6 @@ export const readsOf = (kit: ImportStoreKit) => {
       .orderBy(...lastConfirmFirst(importBatchRow))
       .limit(1)}`,
     change: importDraft.draftChange,
-    revision: importDraft.revision,
     needsAtStart: importDraft.needsAtStart,
     modelStaged: sql<number>`(${importDraft.draftUploadJson} IS NOT NULL)`,
     choicesJson: importDraft.choicesJson,

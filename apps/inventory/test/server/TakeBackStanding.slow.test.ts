@@ -19,6 +19,8 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as TestClock from "effect/testing/TestClock"
 
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { StoredTakeBackPreview } from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
@@ -33,8 +35,9 @@ import { TypedApp, as, heldStores, logMark, loggedSince, testAppOn } from "./sup
 import type { ConfirmFailure } from "./support/importedItems.ts"
 import { confirmed, imported, renamed } from "./support/importedItems.ts"
 import * as Members from "./support/members.ts"
-import { itemsTakenBack } from "./support/model.ts"
+import { itemsTakenBack, takeBackCounted } from "./support/model.ts"
 import { takeBackOf } from "./support/press.ts"
+import { savedIn } from "./support/saved.ts"
 import { itemsAs } from "./support/stored.ts"
 
 const organization = Members.marcus.organizationId
@@ -166,6 +169,56 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 
         // NUT-0002 can be removed again, and NUT-0001 names Marcus and the time of the edit, as before the replace.
         const after = yield* standing(first.id)
         expect(after).toEqual(before)
+      })
+    )
+
+    it.effect(
+      "an item two confirms of one import replaced is back on its first values after one take-back",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | ConfirmFailure
+        | Cause.NoSuchElementError
+        | StorageUnavailable
+        // literal-case: HttpApi endpoint names.
+        | Effect.Error<ReturnType<TestClient["imports"]["reopen" | "takeBack"]>>,
+        StandingNeeds
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["imports"])
+        const who = Members.marcus
+        const washer = Effect.map(
+          itemsAs(who.id),
+          A.findFirst(({ sku }) => sku === "WSH-0001")
+        )
+        yield* imported({ client, who, items: { "WSH-0001": "Steel Washer" }, replace: [] })
+        const first = yield* washer
+        const { id } = yield* imported({ client, who, items: { "WSH-0001": "Steel Washer XL" }, replace: ["row-2"] })
+        const params = { id }
+        const second = yield* washer
+        // Opened again with no take-back, the row's name typed over, and confirmed again. The row's first decision is
+        // the import's first change.
+        yield* client.imports.reopen({ params }).pipe(as(who.id))
+        const typed = RowDecision.fromFlags({ stored: "Replace", edits: { name: "Steel Washer XXL" } })
+        yield* savedIn({ who, id, set: { "row-2": typed }, opening: 1, saw: 1 })
+        yield* confirmed({ client, who, id, replace: [], opening: 1 })
+        const third = yield* washer
+        expect(A.map(A.getSomes([first, second, third]), ({ name }) => name)).toEqual([
+          "Steel Washer",
+          "Steel Washer XL",
+          "Steel Washer XXL"
+        ])
+        const twice = yield* standing(id)
+        expect([twice.confirms.length, twice.removable, twice.restorable]).toEqual([2, 0, 2])
+
+        const shown = yield* client.imports.get({ query: { row: [] }, params }).pipe(as(who.id))
+        yield* client.imports.takeBack({ params, payload: takeBackOf(shown) }).pipe(as(who.id))
+        yield* takeBackCounted({ importId: id, memberId: who.id })
+        const after = yield* washer
+        // Its revision counts every write, so it has moved on; each value is the first import's again.
+        expect(O.map(after, fieldsOf)).toEqual(O.map(first, fieldsOf))
+        const { history, result } = yield* client.imports.get({ query: { row: [] }, params }).pipe(as(who.id))
+        const takeBacks = A.filter(history, ImportEvent.guards.TakenBack)
+        expect(A.map(takeBacks, ({ removed, restored, kept }) => [removed, restored, kept])).toEqual([[0, 2, 0]])
+        expect(O.map(result, ({ updated, takenBack }) => [updated, takenBack])).toEqual(O.some([0, 1]))
       })
     )
 

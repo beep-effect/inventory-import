@@ -262,24 +262,6 @@ const linkNodesOf = (doc: ts.JSDoc): ReadonlyArray<FoundLink> => {
   return Chunk.toReadonlyArray(found)
 }
 
-// The symbol a link's name means, through an import alias to the declaration it names.
-const symbolOf =
-  (checker: ts.TypeChecker) =>
-  (name: ts.EntityName | ts.JSDocMemberName): O.Option<ts.Symbol> => {
-    const direct = O.fromNullishOr(checker.getSymbolAtLocation(name))
-    const symbol = O.orElse(direct, () =>
-      ts.isQualifiedName(name) || ts.isJSDocMemberName(name)
-        ? O.fromNullishOr(checker.getSymbolAtLocation(name.right))
-        : O.none()
-    )
-    return O.map(symbol, (found) =>
-      (found.flags & ts.SymbolFlags.Alias) === 0 ? found : checker.getAliasedSymbol(found)
-    )
-  }
-
-const declarationOf = (symbol: ts.Symbol): O.Option<ts.Declaration> =>
-  O.orElse(O.fromNullishOr(symbol.valueDeclaration), () => A.head(symbol.getDeclarations() ?? []))
-
 // The symbol a name means: an exported declaration's own symbol for the local one a lookup finds, and an import
 // alias followed to the declaration it names.
 const unaliased =
@@ -288,6 +270,31 @@ const unaliased =
     const symbol = checker.getExportSymbolOfSymbol(found)
     return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol)
   }
+
+// The symbol a link's name means, through an import alias to the declaration it names. A dotted name is looked up in
+// what its owner exports first: the checker works out the owner's whole type to answer, and for `Row.Encoded` finds
+// the property every schema inherits before the type written beside the schema.
+const symbolOf =
+  (checker: ts.TypeChecker) =>
+  (name: ts.EntityName | ts.JSDocMemberName): O.Option<ts.Symbol> => {
+    const exported = ts.isQualifiedName(name)
+      ? symbolOf(checker)(name.left).pipe(
+          O.flatMap((owner) => O.fromNullishOr(owner.exports?.get(name.right.escapedText)))
+        )
+      : O.none()
+    const symbol = exported.pipe(
+      O.orElse(() => O.fromNullishOr(checker.getSymbolAtLocation(name))),
+      O.orElse(() =>
+        ts.isQualifiedName(name) || ts.isJSDocMemberName(name)
+          ? O.fromNullishOr(checker.getSymbolAtLocation(name.right))
+          : O.none()
+      )
+    )
+    return O.map(symbol, unaliased(checker))
+  }
+
+const declarationOf = (symbol: ts.Symbol): O.Option<ts.Declaration> =>
+  O.orElse(O.fromNullishOr(symbol.valueDeclaration), () => A.head(symbol.getDeclarations() ?? []))
 
 // A name of a symbol's exports or members: a namespace's or a module's export, a class's static or instance member.
 const memberOf =

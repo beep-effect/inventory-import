@@ -1,6 +1,6 @@
 /**
  * The words of a changed value's provenance: how it came into force, as an Activity row says it and as an import's
- * change records store it (`importChange.how`).
+ * change records store it (`importChangeRow.how`).
  *
  * @packageDocumentation
  */

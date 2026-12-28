@@ -80,7 +80,7 @@ type PageWorld = {
 }
 
 /** A page on one import, whose reads answer as the test says. */
-const pageStart = Effect.succeed(viewAt({ id, revision: 4, fileName: "items.csv", result: O.none() }))
+const pageStart = Effect.succeed(viewAt({ id, change: 4, fileName: "items.csv", result: O.none() }))
 const pageWith = Effect.fnUntraced(function* ({
   first,
   client
@@ -187,7 +187,7 @@ describe("the import page", () => {
         fixed: { cells: 0, rows: 0 },
         rows: []
       })
-      const t = yield* world(Effect.succeed(viewAt({ id, revision: 4, status: "Imported", result: O.some(result) })))
+      const t = yield* world(Effect.succeed(viewAt({ id, change: 4, status: "Imported", result: O.some(result) })))
       // The step's read, as the page mounts it while the Result step is the one drawn.
       t.registry.mount(resultAnswerOf(id))
       yield* readsAnswer
@@ -212,7 +212,7 @@ describe("the import page", () => {
       const asking = yield* drawn(t.registry)
       expect(says(asking)).toEqual([line, "THE REVIEW"])
       yield* readsAnswer
-      t.server.current = { ...t.server.current, answer: Effect.succeed(viewAt({ id, revision: 5, result: O.none() })) }
+      t.server.current = { ...t.server.current, answer: Effect.succeed(viewAt({ id, change: 5, result: O.none() })) }
       importViewOf(id).askAgain(t.registry, O.none())
       yield* readsAnswer
       const back = yield* drawn(t.registry)
@@ -352,7 +352,7 @@ describe("the import page", () => {
         expect(AsyncResult.isFailure(t.registry.get(importViewOf(id)))).toBe(true)
         t.server.current = {
           ...t.server.current,
-          answer: Effect.succeed(viewAt({ id, revision: 5, result: O.none() }))
+          answer: Effect.succeed(viewAt({ id, change: 5, result: O.none() }))
         }
         back()
         yield* readsAnswer
@@ -367,7 +367,7 @@ describe("the import page", () => {
       const t = yield* world(down)
       yield* readsAnswer
       const failed = [AsyncResult.isFailure(t.registry.get(importViewOf(id))), t.server.current.reads]
-      t.server.current = { ...t.server.current, answer: Effect.succeed(viewAt({ id, revision: 5, result: O.none() })) }
+      t.server.current = { ...t.server.current, answer: Effect.succeed(viewAt({ id, change: 5, result: O.none() })) }
       t.registry.set(readAgain, id)
       yield* readsAnswer
       const after = [AsyncResult.isSuccess(t.registry.get(importViewOf(id))), t.server.current.reads]

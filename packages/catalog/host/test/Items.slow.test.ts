@@ -23,19 +23,17 @@ import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchTex
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { active, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { editor, edits, stores } from "./support/database.ts"
-import { confirm, startDraft } from "./support/imports.ts"
+import { editor, editsOf, importedItems, stores } from "./support/database.ts"
+import { startDraft } from "./support/imports.ts"
 
 const item = ItemFields.make({
   sku: "ABC-0001",
@@ -92,26 +90,6 @@ const catalog = [
   )
 ]
 
-const fixture = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const draft = yield* startDraft
-    yield* confirm({
-      draft,
-      rows: A.map(catalog, (item, idx) =>
-        PlannedRow.cases.Ready.make({
-          rowNumber: idx + 2,
-          part: 0,
-          sku: item.sku,
-          name: item.name,
-          item,
-          changes: []
-        })
-      ),
-      itemIds: A.map(catalog, (_, idx) => ItemId.make(`00000000-0000-4000-8000-00000000000${idx + 1}`))
-    })
-  })
-).pipe(Layer.provideMerge(stores), Layer.provideMerge(Layer.succeed(CurrentActor, editor)))
-
 const query = { page: 1, perPage: 10, sort: [], filters: [], joinOperator: "and", search: "" } as const
 type ItemsNeeds = ImportStore | ItemPages | CurrentActor
 
@@ -147,16 +125,28 @@ const storedItems = Effect.fn("test.storedItems")(function* (): Effect.fn.Return
 
 /** A shared model over the items imported once for this suite. */
 export interface EditorShape {
-  readonly current: Effect.Success<typeof edits>["current"]
-  readonly send: Effect.Success<typeof edits>["send"]
-  readonly save: Effect.Success<typeof edits>["save"]
-  readonly follow: Effect.Success<typeof edits>["follow"]
-  readonly remove: Effect.Success<typeof edits>["remove"]
+  readonly current: Effect.Success<ReturnType<typeof editsOf>>["current"]
+  readonly send: Effect.Success<ReturnType<typeof editsOf>>["send"]
+  readonly save: Effect.Success<ReturnType<typeof editsOf>>["save"]
+  readonly create: Effect.Success<ReturnType<typeof editsOf>>["create"]
+  readonly remove: Effect.Success<ReturnType<typeof editsOf>>["remove"]
 }
 
 class Editor extends Context.Service<Editor, EditorShape>()("@inventory/catalog-host/test/Items.slow.test/Editor") {}
 
-layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item reads and member edits", (it) => {
+/** The catalog's four items, imported by the editor before the first case. */
+const imported = Effect.gen(function* () {
+  const importId = yield* startDraft
+  const items = yield* importedItems({ importId, items: catalog })
+  return yield* editsOf(items)
+})
+
+const fixture = Layer.effect(Editor, imported).pipe(
+  Layer.provideMerge(stores),
+  Layer.provideMerge(Layer.succeed(CurrentActor, editor))
+)
+
+layer(fixture)("D1 item reads and member edits", (it) => {
   it.effect(
     "orders by search relevance until an explicit SKU sort is selected",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Forbidden | StorageUnavailable, ItemsNeeds> {
@@ -497,21 +487,8 @@ layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item re
       const sql = yield* SqlClient.SqlClient
       const draft = yield* startDraft
       const fields = ItemFields.make(Struct.assign(item, { sku: "ABC-0005" }))
-      yield* confirm({
-        draft,
-        itemIds: [ItemId.make("00000000-0000-4000-8000-000000000005")],
-        rows: [
-          PlannedRow.cases.Ready.make({
-            rowNumber: 2,
-            part: 0,
-            sku: fields.sku,
-            name: fields.name,
-            item: fields,
-            changes: []
-          })
-        ]
-      })
-      yield* items.follow
+      const made = yield* importedItems({ importId: draft, items: [fields] })
+      yield* items.create(made)
       const listed = yield* storedItems()
       const target = yield* Effect.fromOption(A.findFirst(listed, (item) => item.sku === fields.sku))
       const payload = ItemEdit.make(Struct.assign(target, { name: "Edit from an open tab" }))

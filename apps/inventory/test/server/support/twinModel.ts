@@ -8,7 +8,6 @@
  */
 
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
@@ -21,10 +20,8 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
-import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import { CatalogMemoryRef, confirmLanded, takeBackLanded } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { DraftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
@@ -33,19 +30,10 @@ import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
-import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
-import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
-import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
+import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
 import { itemsOfRow, needsAtStart } from "@inventory/catalog-domain/Review/Review.rules"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
-import { ActivityId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ImportCommandsOverCatalog, Models, StageUploadOverCatalog } from "../../../src/server/Models.service.ts"
 import { itemsTakenBack, takeBackCounted } from "./model.ts"
@@ -97,68 +85,22 @@ export const ImportCommandsOverTwins = Layer.effect(
   ImportCommands,
   Effect.gen(function* () {
     const hosted = yield* ImportCommands
-    const imports = yield* ImportStore
     const memory = yield* CatalogMemoryRef
     const plans = yield* ConfirmPlanStore
     const models = yield* Models
-    // Who presses, and the store twin's draft of the import they press on.
-    const pressedOn = Effect.fnUntraced(function* (importId: ImportId): Effect.fn.Return<
-      {
-        readonly actor: Member
-        readonly draft: Draft
-      },
-      StorageUnavailable
-    > {
-      const actor = yield* Effect.serviceOption(CurrentActor).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
-      const found = yield* imports.find(importId, actor.organizationId)
-      const draft = yield* Effect.fromOption(found).pipe(Effect.orDie)
-      return { actor, draft }
-    })
-    // The line the store twin keeps with a press, under the press's own id.
-    const lineOf = (input: {
-      readonly by: Member
-      readonly press: string
-      readonly action: string
-    }): Effect.Effect<Activity> =>
-      Effect.map(DateTime.now, (createdAt) =>
-        Activity.make({
-          action: input.action,
-          actorId: input.by.id,
-          actorName: input.by.name,
-          agent: O.none(),
-          createdAt,
-          detail: "",
-          id: ActivityId.make(input.press),
-          organizationId: input.by.organizationId
-        })
-      )
+    const pressing: Effect.Effect<Member> = Effect.serviceOption(CurrentActor).pipe(
+      Effect.flatMap(Effect.fromOption),
+      Effect.orDie
+    )
     const confirm: ImportCommandsShape["confirm"] = Effect.fnUntraced(function* (input): Effect.fn.Return<
       Effect.Success<ReturnType<ImportCommandsShape["confirm"]>>,
       Effect.Error<ReturnType<ImportCommandsShape["confirm"]>>
     > {
       const { actor, commandId, importId } = input
       const taken = yield* hosted.confirm(input)
-      const { draft } = yield* pressedOn(importId)
       const kept = yield* plans.get({ organizationId: actor.organizationId, commandId })
       const { plan } = yield* Effect.fromOption(kept).pipe(Effect.orDie)
-      const audit = yield* lineOf({ by: actor, press: commandId, action: "ImportedItems" })
-      yield* imports.commit(
-        ConfirmWrite.make({
-          draft: importId,
-          fileName: draft.fileName,
-          confirm: commandId,
-          stamp: O.none(),
-          plan,
-          itemIds: A.map(A.filter(plannedItems(plan), PlannedRow.guards.Ready), ({ item }) =>
-            itemIdOf(`${actor.organizationId}/${item.sku}`)
-          ),
-          audit,
-          expected: draft.revision,
-          read: noItemsRead,
-          line: LineKept.Enum.WithTheWrite,
-          finishedLate: O.none()
-        })
-      )
+      yield* confirmLanded({ memory, actor, importId, press: commandId, plan })
       return taken
     })
     const takeBack: ImportCommandsShape["takeBack"] = Effect.fnUntraced(function* (input): Effect.fn.Return<
@@ -167,23 +109,26 @@ export const ImportCommandsOverTwins = Layer.effect(
     > {
       const { commandId, importId } = input
       yield* hosted.takeBack(input)
-      const { actor, draft } = yield* pressedOn(importId)
+      const actor = yield* pressing
       yield* whileTheClockMoves(
         takeBackCounted({ importId, memberId: actor.id }).pipe(Effect.provideService(Models, models), Effect.scoped)
       )
-      const { confirms } = yield* Ref.get(memory)
-      const audit = yield* lineOf({ by: actor, press: commandId, action: "TookBackAnImport" })
-      yield* imports.takeBack(
-        TakeBackWrite.make({
-          draft: importId,
-          fileName: draft.fileName,
-          takeBack: commandId,
-          confirms: A.map(
-            A.filter(confirms, (one) => one.importId === importId && O.isNone(one.takeBack)),
-            (one) => ConfirmId.make(one.id)
-          ),
-          audit,
-          line: LineKept.Enum.WithTheWrite
+      yield* takeBackLanded({ memory, actor, importId, press: commandId })
+    })
+    // The store twin's draft open again, one change on. One that is open already stays as it is.
+    const opened = Effect.fnUntraced(function* (importId: ImportId): Effect.fn.Return<void> {
+      const { organizationId } = yield* pressing
+      yield* Ref.update(memory, (state) =>
+        Struct.assign(state, {
+          drafts: A.map(state.drafts, (entry) =>
+            entry.organizationId === organizationId &&
+            entry.draft.id === importId &&
+            !DraftStatus.is.Open(entry.draft.status)
+              ? Struct.assign(entry, {
+                  draft: Struct.assign(entry.draft, { status: "Open", change: entry.draft.change + 1 } as const)
+                })
+              : entry
+          )
         })
       )
     })
@@ -191,12 +136,10 @@ export const ImportCommandsOverTwins = Layer.effect(
       void,
       Effect.Error<ReturnType<ImportCommandsShape["reopen"]>>
     > {
-      const opened = Effect.flatMap(pressedOn(input.importId), ({ actor, draft }) =>
-        imports.finishReopen(draft, actor.organizationId)
-      )
+      const open = opened(input.importId)
       // Refused as open already, it was opened by another press, and the draft follows it all the same.
-      yield* hosted.reopen(input).pipe(Effect.tapErrorTag("NotClosed", () => opened))
-      yield* opened
+      yield* hosted.reopen(input).pipe(Effect.tapErrorTag("NotClosed", () => open))
+      yield* open
     })
     const known: ImportCommandsShape["known"] = hosted.known
     const confirmInForce: ImportCommandsShape["confirmInForce"] = hosted.confirmInForce

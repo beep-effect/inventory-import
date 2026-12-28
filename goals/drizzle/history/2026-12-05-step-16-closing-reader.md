@@ -82,7 +82,7 @@ embedded in the store builders. For example, compare **What stays hand-written S
   in a select expression.
 - [ImportBatchStore](../../../packages/catalog/host/src/ImportBatchStore.adapter.ts#L538) uses a hand-written
   `(SELECT 1)` source in a write.
-- [importLists](../../../packages/catalog/host/src/internal/importLists.ts#L547) uses a hand-written
+- [importLists](https://github.com/beep-effect/inventory-import/blob/b63e0427b1a73a45e096516f950f24c4b9aa86ea/packages/catalog/host/src/internal/importLists.ts#L547) uses a hand-written
   `(SELECT … AS actor)` source in a write.
 
 The reasons for several fragments are in [step 14's inventory](2026-12-04-step-14-catalog-stores.md#what-stays-raw-so-far).

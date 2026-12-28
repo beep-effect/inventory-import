@@ -4,11 +4,6 @@
  * through a Schema both ways (`SqlSchema` over `Drizzle.query` for a read, `Drizzle.statement` from the D1 package for
  * a write). The rule not to break: the app confirms and takes back through the catalog's model, never here.
  *
- * **Gotchas**
- *
- * `commit`, `takeBack` and the operations beside them still write the old tables, `item` and `importBatch` among them.
- * The app calls none of them, and nothing it reads comes from those tables.
- *
  * @packageDocumentation
  */
 
@@ -21,13 +16,12 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { and, eq, isNull, or, sql } from "drizzle-orm"
+import { and, eq, or, sql } from "drizzle-orm"
 
 import { Drizzle } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
 
 import { activity } from "@inventory/access-host/Activity.table"
-import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -42,15 +36,11 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { importDraft } from "./ImportDraft.table.ts"
 import { ActivityLine } from "./internal/auditLine.ts"
 import { columnsOf } from "./internal/importColumns.ts"
-import { confirmOf } from "./internal/importConfirm.ts"
 import { failedOf } from "./internal/importFailed.ts"
-import { formerOf } from "./internal/importFormer.ts"
 import { Scope, importStoreKit } from "./internal/importKit.ts"
 import { listsOf } from "./internal/importLists.ts"
 import { readsOf } from "./internal/importReads.ts"
-import { removingOf } from "./internal/importRemoving.ts"
 import { stagedOf } from "./internal/importStaged.ts"
-import { takeBackOf } from "./internal/importTakeBack.ts"
 import { uploadsOf } from "./internal/importUploads.ts"
 import { itemOfRow } from "./internal/itemRowReads.ts"
 import { storageRefused } from "./internal/storage.ts"
@@ -66,14 +56,10 @@ export const ImportStoreD1 = Layer.effect(
     const kit = yield* importStoreKit
     const reads = readsOf(kit)
     const { findDraft, findItems, findUploadRow } = reads
-    const former = formerOf(kit)
     const uploads = yield* uploadsOf({ ...kit, ...reads })
     const staged = stagedOf({ ...kit, ...reads })
-    const lists = yield* listsOf({ ...kit, ...reads })
-    const removing = yield* removingOf(kit)
+    const lists = listsOf({ ...kit, ...reads })
     const columns = columnsOf({ ...kit, ...reads })
-    const confirming = yield* confirmOf({ ...kit, ...lists })
-    const takeBacks = yield* takeBackOf({ ...kit, ...former })
     const failings = yield* failedOf(kit)
 
     const startedUpload: ImportStoreShape["startedUpload"] = uploads.startedUpload
@@ -95,29 +81,10 @@ export const ImportStoreD1 = Layer.effect(
     const discardUpload: ImportStoreShape["discardUpload"] = uploads.discardUpload
     const table: ImportStoreShape["table"] = staged.table
     const storedAmong: ImportStoreShape["storedAmong"] = columns.storedAmong
-    const fixed: ImportStoreShape["fixed"] = dual(
-      2,
-      Effect.fn("Imports.fixed")(function* (
-        self: string,
-        organizationId: OrganizationId
-      ): Effect.fn.Return<{ readonly rows: number; readonly cells: number }, StorageUnavailable> {
-        return yield* former
-          .findFixed(Scope.make({ org: organizationId, id: self }))
-          .pipe(storageRefused({ step: "Imports.fixed", during: "Read" }))
-      })
-    )
-    const commit: ImportStoreShape["commit"] = confirming.commit
-    const takeBack: ImportStoreShape["takeBack"] = takeBacks.takeBack
     const failed: ImportStoreShape["failed"] = failings.failed
-    const confirmFailed: ImportStoreShape["confirmFailed"] = failings.confirmFailed
-    const history: ImportStoreShape["history"] = takeBacks.history
-    const takeBackState: ImportStoreShape["takeBackState"] = takeBacks.takeBackState
-    const takeBackCounts: ImportStoreShape["takeBackCounts"] = takeBacks.takeBackCounts
     const decisions: ImportStoreShape["decisions"] = staged.decisions
-    const finishReopen: ImportStoreShape["finishReopen"] = lists.finishReopen
     const listOpen: ImportStoreShape["listOpen"] = lists.listOpen
     const listPast: ImportStoreShape["listPast"] = lists.listPast
-    const removePastTheModel: ImportStoreShape["removePastTheModel"] = removing.removePastTheModel
     const choices: ImportStoreShape["choices"] = columns.choices
     const createdRows: ImportStoreShape["createdRows"] = columns.createdRows
     const find: ImportStoreShape["find"] = dual(
@@ -129,17 +96,6 @@ export const ImportStoreD1 = Layer.effect(
         return yield* findDraft(Scope.make({ org: organizationId, id: self })).pipe(
           storageRefused({ step: "Imports.find", during: "Read" })
         )
-      })
-    )
-    const outcomes: ImportStoreShape["outcomes"] = dual(
-      2,
-      Effect.fn("Imports.outcomes")(function* (
-        self: string,
-        organizationId: OrganizationId
-      ): Effect.fn.Return<ReadonlyArray<RowOutcome>, StorageUnavailable> {
-        return yield* former
-          .findOutcomes(Scope.make({ org: organizationId, id: self }))
-          .pipe(storageRefused({ step: "Imports.outcomes", during: "Read" }))
       })
     )
     const items: ImportStoreShape["items"] = Effect.fn("Imports.items")(function* (
@@ -157,7 +113,6 @@ export const ImportStoreD1 = Layer.effect(
       build: ({ request: { audit, fact }, db }) => {
         const tag = sql`json_extract(${fact}, '$._tag')`
         const change = sql`json_extract(${fact}, '$.change')`
-        const revision = sql`json_extract(${fact}, '$.revision')`
         return db
           .insert(activity)
           .select(
@@ -178,10 +133,8 @@ export const ImportStoreD1 = Layer.effect(
                 and(
                   eq(importDraft.organizationId, audit.org),
                   eq(importDraft.id, sql`json_extract(${fact}, '$.importId')`),
-                  // Each number the fact names must be the draft's; a fact that names neither proves nothing.
-                  sql`coalesce(${change}, ${revision}) IS NOT NULL`,
-                  or(isNull(change), eq(importDraft.draftChange, change)),
-                  or(isNull(revision), eq(importDraft.revision, revision)),
+                  // A fact that names no change equals no draft's, so it is not recorded: it proves nothing.
+                  eq(importDraft.draftChange, change),
                   or(
                     and(sql`${tag} = 'ReviewDownload'`, eq(importDraft.draftStanding, sql`'Open'`)),
                     and(sql`${tag} = 'Downloaded'`, sql`${importDraft.draftStanding} IN ('Imported', 'TakenBack')`)
@@ -206,7 +159,7 @@ export const ImportStoreD1 = Layer.effect(
           Span.before({
             "import.id": write.fact.importId,
             "import.rows": write.fact.rows,
-            ...R.getSomes({ "import.revision": write.fact.revision })
+            ...R.getSomes({ "import.change": write.fact.change })
           }),
           Span.outcome((recorded) => !recorded)
         )
@@ -222,23 +175,13 @@ export const ImportStoreD1 = Layer.effect(
       recordDownload,
       table,
       storedAmong,
-      fixed,
-      commit,
-      takeBack,
       failed,
-      confirmFailed,
-      history,
-      takeBackState,
-      takeBackCounts,
       decisions,
-      finishReopen,
       listOpen,
       listPast,
-      removePastTheModel,
       choices,
       createdRows,
       find,
-      outcomes,
       items
     })
   })

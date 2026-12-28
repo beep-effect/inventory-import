@@ -2360,6 +2360,15 @@ organizations. The test on a stage with an earlier confirm remains open.
 
 ### host-16: The migrations for the model's tables: a marker, the plan, the decisions' history, and the columns that go
 
+- **Done**. `importDraft.revision` and its readers left the contract, the host and the browser, and the migration
+  `20261226225348_old_import_tables_gone` drops the column with `status`, `importedBy` and `importedAt`. It also drops
+  the old import tables, `importWriteList` among them
+  ([#2474](https://github.com/beep-effect/inventory-import/pull/2474)).
+  `savedRevision`, `lastSavedById`, `lastSavedRevision`, `saves` and `takenBackFrom` were gone before it, and so were
+  the list names `Sets` and `Clears` ([#2430](https://github.com/beep-effect/inventory-import/pull/2430)).
+  `CatalogTables.slow.test.ts` compares every catalog table with its declaration on a freshly migrated database, then
+  writes and reads one row of each ("writes and reads one complete related row of every table").
+
 - **Block**: Projection
 - **Where**: `apps/inventory/migrations/0001_init.sql:150-169`, `apps/inventory/migrations/0001_init.sql:184-195`, `apps/inventory/migrations/0002_column_moves.sql:5`, `apps/inventory/migrations/0003_match_take_backs.sql:6`, `apps/inventory/migrations/0004_write_lists.sql:7-16`, `apps/inventory/migrations/0005_decision_revision.sql:5`, `apps/inventory/migrations/0006_take_backs_kept_from.sql:6-7`, `apps/inventory/migrations/0007_decision_last_saved.sql:8-14`, `apps/inventory/migrations/0008_item_checks.sql:14-145`
 - **Today**: Eight files: one that makes the database from empty and seven that add the draft's `movesJson`, `takenBackJson`, `takenBackFrom` and `saves`, the decisions' `savedRevision`, `lastSavedById` and `lastSavedRevision`, the write lists (`list IN ('sets','clears','keys','items','created','suggestions')`), and rebuild `item` with its CHECKs. There is no marker table: a write is safe to repeat by each table's own key and the revision it names.
@@ -3119,6 +3128,15 @@ Original proposal before the operator-only decision:
 - **For the person**: Nothing they see. A test identity must never reach a deployed Worker, for the model's Api as for `/api/v1`.
 
 ### tests-15: The import store's in-memory twin and the endpoint tests on it are retired for stories and Api tests on the memory host
+
+- **Done**. `commit`, `takeBack`, `finishReopen` and `removePastTheModel` are gone from the port, the adapter and
+  memory, and so are the old twin's `commitStep` and `takeBackStep` (`memorySteps.ts`). The `takeBackStep` in
+  `memoryLandings.ts` is a new function: it lands in memory a take-back the model has taken. Confirm and take-back are
+  tested in stories and on the real model in memory, which the app's tests reach through `twinModel.ts`. The domain's
+  endpoint tests use `modelOverTwin.ts`, a stand-in for the model over the twins. `ImportsTwin.test.ts` holds the
+  155-item sample. `ImportLists.slow.test.ts` (host and app) and `ActivityModelLines.slow.test.ts` hold the lists and
+  kept lines ([#2434](https://github.com/beep-effect/inventory-import/pull/2434)). Uploads, reads and the landing
+  functions remain in memory.
 
 - **Block**: Story, Host in memory, Api clients, Projection, Query
 - **Where**: `packages/catalog/model/src/Catalog.memory.ts:3-10`, `packages/catalog/model/src/Catalog.memory.ts:352`, `packages/catalog/model/src/Catalog.memory.ts:578`, `packages/catalog/model/src/Catalog.memory.ts:611`, `packages/catalog/model/src/Catalog.memory.ts:935-1733`, `packages/catalog/model/src/Import/ImportStore.port.ts:458-600`, `packages/catalog/model/package.json:32`, `packages/catalog/model/test/Endpoints.test.ts:43`, `packages/catalog/model/test/Endpoints.test.ts:57-280`, `packages/catalog/model/test/Endpoints.test.ts:398-493`, `packages/catalog/model/test/WaitedRows.test.ts:33`, `packages/catalog/model/test/StaleDecisions.test.ts:41`, `packages/catalog/model/test/MatchTakeBacks.test.ts:49`, `packages/catalog/model/test/WaitedRows.property.test.ts:1-8`, `packages/catalog/model/test/support.ts:122-139`, `packages/catalog/host/src/CatalogTest.test-layer.ts:1-15`, `packages/catalog/host/package.json:21`, `apps/inventory/test/server/support/app.ts:194-250`, `apps/inventory/test/server/ImportsTwin.test.ts:33-130`

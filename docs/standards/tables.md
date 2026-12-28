@@ -188,7 +188,7 @@ Check: `bun run db:make-migrations -- --check`
 A finite rule is derived from the schema by the check helper: a `LiteralKit`'s literals become an `IN` list, an
 integer, range or length filter becomes a range or `length()` check, an Option becomes a `NULL` branch. A pattern, or
 a rule across columns, is written by hand with a property test as its twin, as
-`apps/inventory/test/server/ItemChecks.slow.test.ts` does
+`packages/catalog/host/test/HandWrittenChecks.slow.test.ts` does
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-checks-are-derived-where-finite-and-tested-where-not.md)).
 The helper is small and ours, beside the tables, borrowing beep-effect's `@beep/effect-drizzle` conventions; a note
 goes upstream so that package can replace it later, and sending it is Benjamin's
@@ -222,9 +222,8 @@ rest (a length over ASCII text; over text of any code points, every text its sch
 whole number beyond the safe integers; a test of its own writes 2^53, 2^53 + 2 and 2^62 there and sees each taken, and
 2^63 and 10^300 refused. Another writes a list of 1e21, -2^63, 2^62 and 2 on an INTEGER and a NUMERIC column, and a
 range from 2^62, and sees each take exactly what its schema takes. The twins of the hand-written rules: the auth
-tables' in `apps/inventory/test/server/AuthChecks.slow.test.ts`; the item's SKU, key and cost, and the replaced copy's
-cost, in `apps/inventory/test/server/ItemChecks.slow.test.ts`; `importBatch`'s, `importBatchRow`'s and the
-discontinued item's rules across columns, with the item's derived revision check against the stored item's schema, in `packages/catalog/host/test/HandWrittenChecks.slow.test.ts`; and
+tables' in `apps/inventory/test/server/AuthChecks.slow.test.ts`; `importBatchRow`'s rules across columns in
+`packages/catalog/host/test/HandWrittenChecks.slow.test.ts`; and
 `activity_reference_trace` in `packages/access/host/test/ActivityChecks.slow.test.ts`.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
@@ -270,8 +269,7 @@ name). `misnamedChecks(table)` lists a table's checks whose name is not a `Check
 a column the table does not have; a table's test asserts it is empty (access's, step 6: `AuthTables.test.ts`). The two
 checks the migrations store on access's tables are unnamed; their table files declare them under this rule's names,
 and the database keeps them unnamed until step 12 rebuilds those tables. Not built: step 15's law refusing a check of
-another form. Catalog's tests check all 48 existing conditions, their absent stored names and their TB-10
-declaration names.
+another form. Catalog's test (`CatalogTables.test.ts`) asserts the same of every catalog table.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
@@ -341,7 +339,7 @@ a migration as one batch, and a generated rebuild that relies on it deletes casc
 inside a transaction, not yet on D1)
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-table-rebuild-is-written-by-hand-under-a-law.md)).
 
-A rebuild of `confirmPlan` makes its trigger `confirmPlanGeneration` (migration 0013) again, as a rebuild of `item`
+A rebuild of `confirmPlan` makes its trigger `confirmPlanGeneration` (migration 0013) again, as a rebuild of `itemRow`
 makes the three search triggers again.
 
 A rebuild that drizzle-kit cannot declare in full is written as the earlier migration wrote it: the
@@ -350,6 +348,11 @@ A rebuild that drizzle-kit cannot declare in full is written as the earlier migr
 The migration check refuses a migration with `PRAGMA foreign_keys`, and
 `apps/inventory/test/server/ItemSearch.slow.test.ts` reads the four triggers a migrated database holds (the three
 search triggers and `confirmPlanGeneration`).
+
+A migration that drops a table children point at drops the children first. A rebuild that keeps its rows is proved
+on a database filled at the migration before it: `apps/inventory/test/server/MigrationsRehoused.slow.test.ts` compares
+every living table's rows, `rowid` included, the table's indexes and what the lists, the Result step and Activity answer,
+before `20261226225348_old_import_tables_gone` and after it.
 
 Check: `bun run db:make-migrations -- --check`, `bun run test`
 
@@ -487,20 +490,17 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/dri
 
 | What | Where | Why |
 | --- | --- | --- |
-| The FTS5 search table `itemSearch` | a migration | Drizzle has no virtual table |
-| The search triggers `item_search_insert`, `item_search_update` and `item_search_delete` | a migration (0001, made again in 0008) | Drizzle has no trigger |
+| The FTS5 search table `itemRowSearch` | a migration | Drizzle has no virtual table |
+| The search triggers `itemRow_search_insert`, `itemRow_search_update` and `itemRow_search_delete` | a migration (`20261215064244_item_row_pages`) | Drizzle has no trigger |
 | The trigger `confirmPlanGeneration` on `confirmPlan` | a migration (0013) | Drizzle has no trigger |
 | The deferral of the cascading reference from `confirmPlanPiece` to `confirmPlan` | migration 0012, checked in `CatalogTables.slow.test.ts` | Drizzle cannot declare `DEFERRABLE` |
-| `itemSearch_data`, `itemSearch_idx`, `itemSearch_content`, `itemSearch_docsize`, `itemSearch_config` | SQLite | FTS5 owns its data blocks, index, content, document sizes and configuration, respectively |
+| `itemRowSearch_data`, `itemRowSearch_idx`, `itemRowSearch_content`, `itemRowSearch_docsize`, `itemRowSearch_config` | SQLite | FTS5 owns its data blocks, index, content, document sizes and configuration, respectively |
 | `d1_migrations`, `__alchemy_migrations`, `__drizzle_migrations` | Migration tools | Wrangler, Alchemy and drizzle-kit own their respective ledgers. Generating a migration never creates a ledger. |
 | Every table rebuild | a `--custom` migration | TB-14 |
-| A one-row source, `(SELECT 1)`, under an `INSERT … SELECT` that writes only when its `WHERE` holds | `ConfirmPlanStore`, `DraftStore`, `ImportBatchStore` and `ItemRowStore`; `importConfirm`, `importLists`, `importRemoving`, `importTakeBack` and `importUploads` in `catalog-host`'s `internal/` | Drizzle builds a select only from a source (`from`), and a guarded write must write nothing in the same statement when its guard fails |
-| `json_each(?)` as a source: a list's rows or keys bound as one JSON value | `ImportBatchStore`; `importConfirm` (with `importRows` and `pieces`, which make the value) and `itemPageReads` | Drizzle has no table-valued function, and one bound value keeps a long list under D1's 100 bound values a statement (`D1BoundValuesLimit`) |
-| `IN (SELECT value FROM json_each(?))` and its `NOT IN` | `ItemRowStore`; `importFailed`, `importReads`, `itemPageReads` and `importTakeBack` | `inArray` binds one value a member, and D1 takes 100 bound values a statement |
+| A one-row source, `(SELECT 1)`, under an `INSERT … SELECT` that writes only when its `WHERE` holds | `ConfirmPlanStore`, `DraftStore`, `ImportBatchStore` and `ItemRowStore`; `auditLine` and `importUploads` in `catalog-host`'s `internal/` | Drizzle builds a select only from a source (`from`), and a guarded write must write nothing in the same statement when its guard fails |
+| `json_each(?)` as a source: a list's rows or keys bound as one JSON value | `ImportBatchStore` and `DraftStore` (with `pieces`, which makes the value), and `itemPageReads` | Drizzle has no table-valued function, and one bound value keeps a long list under D1's 100 bound values a statement (`D1BoundValuesLimit`) |
+| `IN (SELECT value FROM json_each(?))` and its `NOT IN` | `ItemRowStore` and `DraftStore`; `importFailed`, `itemRowReads` and `itemPageReads` | `inArray` binds one value a member, and D1 takes 100 bound values a statement |
 | `MATCH` against `itemRowSearch`, as a `rowid IN (…)` filter and as an `EXISTS` for each phrase | `itemPageReads` | Drizzle has neither the FTS5 table nor `MATCH` |
-| A bound JSON list joined to the stored items, `json_each(?) AS j CROSS JOIN item ON …` on the item's key, as the source of the copies a replace keeps | `importConfirm` | Drizzle has no table-valued function, so a join that starts from one is SQL text as a whole |
-| The items a replace writes, `(SELECT found.rowid AS at, j.value AS value FROM json_each(?) AS j CROSS JOIN item AS found ON … LIMIT -1) AS e`, the source of an `UPDATE … FROM` that writes each item by its rowid | `importConfirm` | Drizzle has no `rowid` column nor a table-valued function; `LIMIT -1` keeps SQLite from flattening the subquery into the update, so each item is found once |
-| A stored list read as rows, `importWriteList, json_each(importWriteList.piece) AS j`, the source of the reads and writes of a confirm's lists | `importLists` | Drizzle has no table-valued function, here over a stored column |
 | A text that matches any of several patterns, `EXISTS (SELECT 1 FROM json_each(?) WHERE name LIKE value … OR …)` | `itemPageReads` (`anyLike`, the search's text alternatives) | Drizzle has no table-valued function, and the patterns travel as one bound value under `D1BoundValuesLimit` |
 
 ## The steps that build the checks

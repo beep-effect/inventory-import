@@ -57,9 +57,9 @@ it.each(R.keys(catalogRows))("%s has the encoded fields of its row in every case
 })
 
 it("names the missing nullable column and the fixture to edit", () => {
-  const assertItemParity = assertRowParity("item")
-  const withoutDescription = R.remove(catalogFixtures.item, "description")
-  expect(() => assertItemParity(withoutDescription)).toThrow(
-    "Add description: null to catalogFixtures.item in packages/catalog/host/test/support/catalogTables.ts for an absent value"
+  const assertConfirmParity = assertRowParity("importBatchRow")
+  const withoutOperator = R.remove(catalogFixtures.importBatchRow, "confirmedOperator")
+  expect(() => assertConfirmParity(withoutOperator)).toThrow(
+    "Add confirmedOperator: null to catalogFixtures.importBatchRow in packages/catalog/host/test/support/catalogTables.ts for an absent value"
   )
 })

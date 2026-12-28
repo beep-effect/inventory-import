@@ -150,15 +150,34 @@ one approved last is what production runs.
 
 ## Before the first release onto a database that holds imports
 
-Two things come before the migrations run on such a database:
+Three things come before the migrations run on such a database:
 
 1. **Stop the old Worker**, and let the writes it has begun finish. An older Worker that still runs breaks in two
    ways. `20261225035128_drop_draft_saves` removes columns the older code writes, so its saves fail. And an older
    Worker moves an item's row in the model (`itemRow`) on without saying who changed the item, so the row keeps the
-   name and time of an earlier change, or none, and a take-back then puts those back.
+   name and time of an earlier change, or none, and a take-back then puts those back. After
+   `20261226225348_old_import_tables_gone` an older Worker fails outright: that migration drops `item`, `itemSearch`,
+   `importBatch`, `importOutcome`, `importChange`, `importReplaced` and `importWriteList`, and takes `status`,
+   `revision`, `importedBy` and `importedAt` out of `importDraft`. Code from before 2026-12-26 reads or clears them when
+   it lists, opens, confirms or removes an import and when an organization leaves. What those tables held of imports
+   the model has no record of is not copied and cannot be read afterwards
+   ([decision](../decisions/2026-12-25-imports-the-model-has-no-record-of-are-retired.md)). A browser tab opened before
+   the update cannot read an import, and says to reload. If Confirm is pressed in such a tab, the server takes it and
+   stores the items once, but the tab cannot read the answer and asks for a reload. After the reload the import shows
+   as imported. The other way round, an older server refuses both of a new tab's downloads, the left-out rows on the
+   Result step as well as the one at Review, because it still asks for the import's revision.
 2. **Have a restore that was tried out**: a copy of that database, loaded into another one, with its rows compared.
    The migrations have no way back. [A dump of a stage's database](operations.md#a-dump-of-a-stages-database) says
-   how a copy is taken and loaded, and what it leaves out.
+   how a copy is taken and loaded, and what it leaves out. Load it into a stage whose migrations stop where the
+   dumped database's stopped, and run the newer ones afterwards:
+   [Loading a dump into a new stage](operations.md#loading-a-dump-into-a-new-stage) says how.
+3. **Prove on that copy, in D1 at Cloudflare, that a failed migration changes nothing.** The deploy sends each migration
+   to D1 over HTTP as one query of many statements, and the tool that sends it says D1 has no transactions there. The
+   tests run the migrations on D1's local engine, as one batch. Nobody has shown that a failure at Cloudflare takes
+   back the statements before it, or that `PRAGMA defer_foreign_keys` holds for the whole query there. Every
+   rebuild of a table rests on both, `20261226225348_old_import_tables_gone` and the earlier ones alike. Run the
+   migrations on the copy once with a statement at the end of the last one that fails, and check that its tables and rows
+   are as they were. Then run them as they are, and compare the rows again, those that point at a rebuilt table included.
 
 ## A fix to a released version
 

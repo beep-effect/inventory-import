@@ -89,7 +89,7 @@ describe("Reopen while the import is still being taken back", () => {
         assertTrue(DraftBusy.is(refused))
         expect(refused.reason).toBe("This import is still being taken back. Reopen it once that finishes.")
         const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        expect([after.status, after.revision]).toEqual([takenBack.status, takenBack.revision])
+        expect([after.status, after.change]).toEqual([takenBack.status, takenBack.change])
         expect(after.status).not.toBe("open")
       })
     )
@@ -137,7 +137,7 @@ describe("Reopen while the import is still being taken back", () => {
           "The items of again.csv are still being written, so nothing was taken back. Take it back again in a moment."
         )
         const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        expect([after.status, after.revision]).toEqual(["Open", reopened.revision])
+        expect([after.status, after.change]).toEqual(["Open", reopened.change])
         const storedAfter = yield* storedOfActor().pipe(as(marcus))
         expect(storedAfter).toEqual(storedBefore)
       })

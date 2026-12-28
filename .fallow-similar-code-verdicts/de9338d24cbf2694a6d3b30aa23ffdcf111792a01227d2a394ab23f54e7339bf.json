@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de9338d24cbf2694a6d3b30aa23ffdcf111792a01227d2a394ab23f54e7339bf",
+  "review_key": "similar-code:review:v1:ce86c942e88bd4e099d2d3ae61ce0a363dfa7b51f26b810a5c621d4464f589d1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "gistCycleMembers returns the gist classes on a cycle. It follows the one parent each gist class has, so each path is walked once. settledClasses returns the opposite side, the classes whose chains all end, for a graph in which a class can have several parents, where following one path is not enough: it counts each class's open parents down from the top. A class below a cycle is in neither result, so one is not the complement of the other."
+}

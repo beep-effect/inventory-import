@@ -140,11 +140,11 @@ const beforeWeek = [
   ["The model against the review region, the second set", 0],
   ["The app-map attack slow tests", 0],
   ["Check, test and build of the catalog's domain", 0],
-  ["Check, test and build of the app's companions and github-actions", 0],
+  ["Check, test and build of the app's longest companions and github-actions", 0],
   ["Slow tests (CLI and access host)", 0],
   ["Browser accounts and handoff", 0],
   ["A sample of the catalog model's mutants", 0],
-  ["Check, test and build of the data table and the config file reader", 0],
+  ["Check, test and build of the short packages", 0],
   ["The search of the access model", 0],
   ["The CLI's tests, the third of three sets", 0]
 ] as const

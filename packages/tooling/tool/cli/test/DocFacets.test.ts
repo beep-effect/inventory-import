@@ -35,6 +35,8 @@ export interface Schema<T> {
   readonly DecodingServices: never
   readonly EncodingServices: never
   readonly Type: T
+  readonly Encoded: unknown
+  pipe<B extends (text: string) => unknown>(step: (self: this) => B): B
   pipe<B>(...steps: ReadonlyArray<(self: any) => any>): B & this
   annotate(annotations: Annotations): this
   annotate(key: string, value: unknown): this
@@ -63,6 +65,15 @@ export interface Layer<A> {
   readonly provides: A
 }
 export declare const succeed: <A>(tag: A, value: unknown) => Layer<A>
+export declare const mergeAll: (...layers: ReadonlyArray<Layer<unknown>>) => Layer<unknown>
+export declare const effect: {
+  <A>(tag: A): (made: unknown) => Layer<A>
+  <A>(tag: A, made: unknown): Layer<A>
+}
+`
+
+const fakeEffect = `
+export declare const gen: <A>(body: () => Generator<unknown, A>) => { readonly succeeds: A }
 `
 
 const fakeContext = `
@@ -121,6 +132,7 @@ const items = `/**
 import * as Domain from "@alchemy.run/domain"
 import type { Rule as KitRule } from "@alchemy.run/domain"
 import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
@@ -236,6 +248,75 @@ export interface StoreShape {
 export const StoreLive = Layer.succeed(Store, { count: () => 1 })
 
 /**
+ * The store's layer, made by an effect.
+ */
+export const StoreMade = Layer.effect(Store, makeStore)
+
+/**
+ * The store's layer, still to be given the effect that makes it.
+ *
+ * @category layers
+ */
+export const storeFrom = Layer.effect(Store)
+
+/**
+ * Every layer of the fixture.
+ */
+export const Layers = Layer.mergeAll(StoreLive, StoreMade)
+
+/**
+ * Makes the store.
+ *
+ * @category programs
+ */
+export const makeStore = Effect.gen(function* () {
+  return { count: () => 1 }
+})
+
+const parserOf = (self: S.Schema<string>) => (text: string): unknown => [self, text]
+const same = <A>(value: A): A => value
+
+/**
+ * Reads a text, made from a schema by a step that returns a function.
+ *
+ * @category converting
+ */
+export const parse = S.String.pipe(parserOf)
+
+/**
+ * A schema whose last step returns what it is given.
+ */
+export const described = S.String.pipe(S.annotate({ description: "A text" }))
+
+/**
+ * A function by what the file says of it, whatever its value is.
+ *
+ * @category converting
+ */
+export const asserted = S.String as unknown as (text: string) => number
+
+/**
+ * A schema passed through a function that returns what it is given.
+ */
+export const passed = same(S.String)
+
+/**
+ * A schema or a function, which is neither.
+ *
+ * @category constants
+ */
+export const either = same(true) ? S.String : same
+
+/**
+ * A function written as one.
+ *
+ * @category getters
+ */
+export const countOf = function (store: StoreShape): number {
+  return store.count()
+}
+
+/**
  * A rule that always holds.
  */
 export const Holds: KitRule = () => true
@@ -295,6 +376,7 @@ export const limit = 3
 /**
  * Another name for {@link Item}.
  *
+ * @see {@link Item.Encoded}
  * @category converting
  */
 export type Alias = Item
@@ -321,6 +403,7 @@ const tree = {
   "packages/fixture/stand-in/effect/schema/Model.ts": fakeModel,
   "packages/fixture/stand-in/effect/Layer.ts": fakeLayer,
   "packages/fixture/stand-in/effect/Context.ts": fakeContext,
+  "packages/fixture/stand-in/effect/Effect.ts": fakeEffect,
   "node_modules/@alchemy.run/domain/index.d.ts": fakeDomain,
   "packages/fixture/src/Item.schema.ts": items,
   "packages/fixture/src/Terms.ts": terms,
@@ -459,6 +542,24 @@ describe("docs model, the repository's additions", () => {
   )
 
   it.effect(
+    "follows a dotted link to the type written beside a schema, not to the property every schema inherits",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const model = yield* extracted
+      const links = A.flatMap(named(model)("Alias").see, (see) => see.links)
+      expect(A.map(links, (link) => [link.target, link.symbol?.file, link.resolution])).toEqual([
+        [
+          "Item.Encoded",
+          "packages/fixture/src/Item.schema.ts",
+          Resolved.make({
+            apiId: `NamespaceDeclaration:Type:${itemsModule}.Item.Encoded`,
+            apiFqn: `${itemsModule}.Item.Encoded`
+          })
+        ]
+      ])
+    })
+  )
+
+  it.effect(
     "gives each declaration its form, and a role generated where the form decides it and written elsewhere",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const model = yield* extracted
@@ -472,6 +573,17 @@ describe("docs model, the repository's additions", () => {
           "Store",
           "StoreShape",
           "StoreLive",
+          "StoreMade",
+          "storeFrom",
+          "Layers",
+          "makeStore",
+          "parse",
+          "described",
+          "asserted",
+          "passed",
+          "either",
+          "asked",
+          "countOf",
           "Holds",
           "Answer",
           "StoreLayer",
@@ -491,6 +603,18 @@ describe("docs model, the repository's additions", () => {
         ["Store", "Class", { role: "services", from: "Generated" }],
         ["StoreShape", "Interface", { role: "services", from: "Generated" }],
         ["StoreLive", "Constant", { role: "layers", from: "Generated" }],
+        ["StoreMade", "Constant", { role: "layers", from: "Generated" }],
+        // Given its service alone, `Layer.effect` returns a function that waits for the effect.
+        ["storeFrom", "Function", { role: "layers", from: "Generated" }],
+        ["Layers", "Constant", { role: "layers", from: "Generated" }],
+        ["makeStore", "Constant", { role: "programs", from: "Written" }],
+        ["parse", "Function", { role: "converting", from: "Written" }],
+        ["described", "Schema", { role: "models", from: "Generated" }],
+        ["asserted", "Function", { role: "converting", from: "Written" }],
+        ["passed", "Schema", { role: "models", from: "Generated" }],
+        ["either", "Constant", { role: "constants", from: "Written" }],
+        ["asked", "Constant", null],
+        ["countOf", "Function", { role: "getters", from: "Written" }],
         ["Holds", "Function", { role: "properties", from: "Generated" }],
         ["Answer", "Schema", { role: "models", from: "Generated" }],
         ["StoreLayer", "Type", { role: "layers", from: "Generated" }],

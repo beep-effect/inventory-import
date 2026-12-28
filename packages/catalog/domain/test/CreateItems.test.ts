@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
-import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -31,19 +30,14 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 
-import * as English from "@beep/locale/English"
-
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
-import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
-import { CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
+import { CatalogMemoryRef, confirmLanded } from "@inventory/catalog-domain/Catalog.memory"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -52,7 +46,6 @@ import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/Stag
 import { CatalogueHistory } from "@inventory/catalog-domain/Import/CatalogueHistory.external"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
@@ -66,10 +59,9 @@ import {
   CatalogueKey,
   CatalogueResult
 } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
-import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
@@ -78,14 +70,13 @@ import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRow
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor as KernelCurrentActor } from "@inventory/kernel/Actor"
-import { ActivityId } from "@inventory/kernel/Ids"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
+import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
 import { catalogOverTwin } from "./modelOverTwin.ts"
@@ -792,105 +783,57 @@ describe("CreateItems, when an object it needs cannot be reached", () => {
   )
 })
 
-layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("the memory confirm write", (it) => {
+layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("a confirm landed in memory", (it) => {
   it.effect(
-    "pairs each supplied item id with the item from the corresponding ready row",
+    "gives each created item the id its own SKU makes, with that row's values",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<ReturnType<typeof stage>> | StorageUnavailable,
-      Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor> | ImportStore
+      Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor> | CatalogMemoryRef
     > {
       const staged = yield* stage(confirmTable).pipe(as(marcus))
-      const store = yield* ImportStore
-      const itemIds = [
-        ItemId.make("00000000-0000-4000-8000-000000000091"),
-        ItemId.make("00000000-0000-4000-8000-000000000092"),
-        ItemId.make("00000000-0000-4000-8000-000000000093")
-      ]
-      const plan = confirmPlan({ draft: staged.id, review: unstocked, authors: {} })
-      const audit = Activity.make({
-        id: ActivityId.make("00000000-0000-4000-8000-000000000095"),
-        organizationId: marcus.organizationId,
-        actorId: marcus.id,
-        actorName: marcus.name,
-        action: "Imported items",
-        detail: "Created 3 items from confirm.csv",
-        agent: O.none(),
-        createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z")
+      const memory = yield* CatalogMemoryRef
+      yield* confirmLanded({
+        memory,
+        actor: marcus,
+        importId: staged.id,
+        press: ConfirmId.make("00000000-0000-4000-8000-000000000094"),
+        plan: confirmPlan({ draft: staged.id, review: unstocked, authors: {} })
       })
-      yield* store.commit(
-        ConfirmWrite.make({
-          line: "WithTheWrite",
-          finishedLate: O.none(),
-          stamp: O.some(stampFor(English.words.tag)),
-          draft: staged.id,
-          fileName: confirmTable.fileName,
-          confirm: ConfirmId.make("00000000-0000-4000-8000-000000000094"),
-          expected: staged.revision,
-          plan,
-          itemIds,
-          read: noItemsRead,
-          audit
-        })
-      )
       const stored = yield* storedOfActor().pipe(as(marcus))
-      expect(A.map(stored, (item) => [item.sku, item.id])).toEqual([
-        ["AAA-0001", itemIds[0]],
-        ["AAA-0002", itemIds[1]],
-        ["AAA-0003", itemIds[2]]
+      const idOf = (sku: string) => itemIdOf(itemKeyOf({ organizationId: marcus.organizationId, sku }))
+      expect(A.map(stored, (item) => [item.sku, item.name, item.id])).toEqual([
+        ["AAA-0001", "Crate", idOf("AAA-0001")],
+        ["AAA-0002", "Bolt", idOf("AAA-0002")],
+        ["AAA-0003", "Nut", idOf("AAA-0003")]
       ])
     })
   )
 
   it.effect(
-    "a confirm finished late reads as late in the history and leaves a line of its own in Activity",
+    "lands one of two different presses judged on the same open import, and leaves the other out",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Effect.Error<ReturnType<typeof stage>> | StorageUnavailable,
-      Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor> | CatalogMemoryRef | ImportStore
+      Effect.Error<ReturnType<typeof stage>>,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor> | CatalogMemoryRef
     > {
       const staged = yield* stage(confirmTable).pipe(as(marcus))
-      const store = yield* ImportStore
-      const press = Activity.make({
-        id: ActivityId.make("00000000-0000-4000-8000-000000000096"),
-        organizationId: marcus.organizationId,
-        actorId: marcus.id,
-        actorName: marcus.name,
-        action: "ImportedItems",
-        detail: "",
-        agent: O.none(),
-        createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z")
-      })
-      const late = Activity.make(
-        Struct.assign(press, {
-          id: ActivityId.make("00000000-0000-4000-8000-000000000097"),
-          action: "FinishedACutOffImport",
-          createdAt: DateTime.makeUnsafe("2026-01-01T00:05:00Z")
-        })
-      )
-      yield* store.commit(
-        ConfirmWrite.make({
-          line: "ByTheModel",
-          finishedLate: O.some(late),
-          stamp: O.some(stampFor(English.words.tag)),
-          draft: staged.id,
-          fileName: confirmTable.fileName,
-          confirm: ConfirmId.make("00000000-0000-4000-8000-000000000098"),
-          expected: staged.revision,
-          plan: ConfirmPlan.make({ draft: staged.id, rows: [] }),
-          itemIds: [],
-          read: noItemsRead,
-          audit: press
-        })
-      )
-      const history = yield* store.history(staged.id, marcus.organizationId)
-      expect(A.map(A.filter(history, ImportEvent.guards.Confirmed), (event) => event.finishedLate)).toEqual([true])
       const memory = yield* CatalogMemoryRef
-      const { activity } = yield* Ref.get(memory)
-      // The model took the press and keeps its line, so the late one is the only line written here.
-      expect(A.filter(activity, (line) => line.id === press.id || line.id === late.id)).toEqual([
-        Activity.make(Struct.assign(late, { detail: `Created 0 items from ${confirmTable.fileName}` }))
-      ])
+      const plan = confirmPlan({ draft: staged.id, review: unstocked, authors: {} })
+      const presses = [
+        ConfirmId.make("00000000-0000-4000-8000-000000000095"),
+        ConfirmId.make("00000000-0000-4000-8000-000000000096")
+      ] as const
+      yield* Effect.forEach(
+        presses,
+        (press) => confirmLanded({ memory, actor: marcus, importId: staged.id, press, plan }),
+        { concurrency: 2 }
+      )
+      const { confirms, drafts } = yield* Ref.get(memory)
+      const landed = A.filter(confirms, (one) => one.importId === staged.id)
+      expect(A.map(landed, (one) => one.id)).toEqual([presses[0]])
+      const held = A.filter(drafts, (one) => one.draft.id === staged.id)
+      expect(A.map(held, (one) => [one.draft.status, one.draft.change])).toEqual([["Imported", staged.change + 1]])
     })
   )
 })

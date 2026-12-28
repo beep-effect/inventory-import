@@ -44,21 +44,21 @@ vi.hoisted(() => {
 })
 
 it.effect(
-  "an answer never replaces a view of a later change, whatever the revision says",
+  "an answer never replaces a view of a later change",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const registry = yield* registryOnTestClock({
       ...registryStart,
-      endpoints: { imports: { get: () => Effect.succeed(viewAt({ change: 1, revision: 3 })) } }
+      endpoints: { imports: { get: () => Effect.succeed(viewAt({ change: 1 })) } }
     })
     const read = importViewOf(importId)
     registry.mount(read)
     yield* settle
-    // A colleague's decision moves the change and leaves the revision where it was.
-    const held = viewAt({ change: 8, revision: 3 })
+    // A colleague's decision moves the change.
+    const held = viewAt({ change: 8 })
     registry.set(read, held)
-    putView({ registry, view: viewAt({ change: 5, revision: 3 }) })
+    putView({ registry, view: viewAt({ change: 5 }) })
     expect(read.peek(registry)).toEqual(O.some(held))
-    const later = viewAt({ change: 9, revision: 3 })
+    const later = viewAt({ change: 9 })
     putView({ registry, view: later })
     expect(read.peek(registry)).toEqual(O.some(later))
   })
@@ -68,11 +68,11 @@ it.effect(
   "a Result refresh waits for this import's take-back before it asks the server to recover a cut-off write",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const pressed = viewAt({
-      revision: 10,
+      change: 10,
       status: "Imported",
       press: O.some(PressPicture.make({ seen: 4, shown: "" }))
     })
-    const after = viewAt({ revision: 11, status: "TakenBack" })
+    const after = viewAt({ change: 11, status: "TakenBack" })
     const answer = yield* Deferred.make<ImportView>()
     const interrupted = yield* Deferred.make<ImportView>()
     let reads = 0
@@ -126,11 +126,11 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     // The press names the import's last change the Result step had received (`seen`, from the view's `press`).
     const pressed = viewAt({
-      revision: 10,
+      change: 10,
       status: "Imported",
       press: O.some(PressPicture.make({ seen: 4, shown: "" }))
     })
-    const after = viewAt({ revision: 11, status: "TakenBack" })
+    const after = viewAt({ change: 11, status: "TakenBack" })
     const answer = yield* Deferred.make<ImportView>()
     const writes: Array<{ readonly id: typeof importId; readonly seen: number; readonly keptAlive: boolean }> = []
     let reads = 0
@@ -191,9 +191,9 @@ it.effect(
 it.effect(
   "keeps the confirmed view until reopening answers and then refreshes both import lists",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const confirmed = viewAt({ revision: 10, status: "Imported" })
+    const confirmed = viewAt({ change: 10, status: "Imported" })
     const reopened = viewAt({
-      revision: 11,
+      change: 11,
       status: "Open",
       decisions: { "row-1": RowDecision.fromFlags({ out: true }) }
     })

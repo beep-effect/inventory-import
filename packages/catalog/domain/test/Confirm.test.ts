@@ -11,7 +11,6 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
@@ -21,9 +20,7 @@ import { OutcomeReason, englishOutcomeReason } from "@inventory/catalog-contract
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
-import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
@@ -48,14 +45,12 @@ class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   })
 ) {}
 const draft = ImportId.make("00000000-0000-4000-8000-000000000001")
-const writes = new TestSchema.Asserts(ConfirmWrite)
 
 describe("confirmPlan", () => {
   it.prop(
     "has one row per item of the file, and its statuses add up to the review's",
-    // A write drawn whole, whose plan and ids the test replaces with the plan of the lines and ids for it.
-    [S.Array(Line).check(S.isMaxLength(12)), ConfirmWrite, S.Array(ItemId).check(S.isMinLength(12))],
-    ([lines, rest, ids]) => {
+    [S.Array(Line).check(S.isMaxLength(12))],
+    ([lines]) => {
       const table = tableOf({ fileName: "any.csv", lines })
       const decisions: SavedDecisions = R.fromEntries(
         A.flatMap(lines, (line, index) =>
@@ -85,11 +80,6 @@ describe("confirmPlan", () => {
       expect(A.every(A.filter(deciders, DecidedBy.guards.Person), (person) => O.isNone(person.name))).toBe(true)
       // A row that is written carries an item; nothing else does.
       expect(A.every(plan.rows, (row) => PlannedRow.isAnyOf(["Ready", "Update"])(row) === "item" in row)).toBe(true)
-      // The plan is one a store can be handed with an id for each row it creates, and with one id short it is not.
-      const itemIds = A.take(ids, count("Ready"))
-      expect(itemIds.length).toBe(count("Ready"))
-      expect(ConfirmWrite.is({ ...rest, plan, itemIds })).toBe(true)
-      expect(ConfirmWrite.is({ ...rest, plan, itemIds: A.drop(itemIds, 1) })).toBe(count("Ready") === 0)
     },
     { arbitrary: { runs: 60 } }
   )
@@ -171,30 +161,4 @@ describe("a plan a confirm can be handed", () => {
     expect(PlannedRow.is({ ...at, reason: Str.repeat(maxReason)("x") })).toBe(true)
     expect(PlannedRow.is({ ...at, reason: Str.repeat(maxReason + 1)("x") })).toBe(false)
   })
-})
-
-// Generated from the write's own schema: every write it draws has one id for each row its plan creates, drawn so and
-// never filtered for it.
-describe("a confirm a store can be handed", () => {
-  it("generates only writes it accepts", () => {
-    writes.arbitrary().verifyGeneration({ runs: 50 })
-  })
-
-  it.effect("is encoded and decoded back to itself", () => writes.verifyRoundTripEffect({ runs: 50 }))
-})
-
-// Generated from the schemas of a write, a plan and a list of item ids, each drawn on its own: nothing makes the
-// number of ids agree with the number of rows the plan creates, so they agree only by chance (most often with none
-// of either), and the test holds whichever way a draw falls. Both stores pair the rows a plan creates with the ids by `A.zip`, which stops at the shorter
-// list: a write with an id missing would leave a ready row out without a word.
-describe("a confirm as it is written", () => {
-  it.prop(
-    "is a write only with one id for each row its plan creates",
-    [ConfirmWrite, ConfirmPlan, S.Array(ItemId)],
-    ([rest, plan, itemIds]) => {
-      const creates = A.filter(plan.rows, PlannedRow.guards.Ready)
-      const accepted = ConfirmWrite.is({ ...rest, plan, itemIds })
-      expect(accepted).toBe(itemIds.length === creates.length)
-    }
-  )
 })

@@ -40,18 +40,17 @@ import { onceActsAnswered } from "./LiveReview.atoms.ts"
  */
 export const saveReviewCsvOf = perKey((id: ImportId) =>
   apiRuntime.fn<{
-    readonly view: ImportView
     /** The change of the review the file's rows were taken from. */
     readonly change: number
     readonly file: Parameters<DeliverHeldCsv>[0]
     readonly stamp: CatalogStamp
-  }>()(({ view, change, file, stamp }, get) => {
+  }>()(({ change, file, stamp }, get) => {
     const commandId = SecureRandom.uuidV4Unsafe()
     return Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(file.csv))).pipe(
       Effect.flatMap((digest) => S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(digest))),
       Effect.flatMap((hex) => {
         const payload = ReviewDownloadRequest.make(
-          Struct.assign(Struct.assign({ commandId, change, revision: view.revision }, stamp), {
+          Struct.assign(Struct.assign({ commandId, change }, stamp), {
             csvHash: SourceHash.make(hex),
             rows: file.rows
           })
@@ -93,7 +92,7 @@ export const reviewDeliveryOf = ({
       onSome: ({ press }) => press.seen
     })
     return (file) =>
-      Effect.sync(() => registry.set(saveReviewCsvOf(view.id), { view, change, file, stamp })).pipe(
+      Effect.sync(() => registry.set(saveReviewCsvOf(view.id), { change, file, stamp })).pipe(
         Effect.andThen(AtomRegistry.getResult(registry, saveReviewCsvOf(view.id), { suspendOnWaiting: true }))
       )
   }

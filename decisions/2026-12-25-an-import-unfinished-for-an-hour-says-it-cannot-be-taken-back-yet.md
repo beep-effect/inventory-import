@@ -2,7 +2,7 @@
 type: Decision
 title: "An import whose own write keeps failing for more than an hour says that it cannot be taken back yet"
 date: 2026-12-25
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -15,6 +15,8 @@ decides: goals/alchemy-domain-uptake#3
 governs:
   - packages/catalog/web/src/Result/ResultWords.rules.ts
   - packages/catalog/web/src/Result/ResultStep.rules.ts
+superseded_by:
+  - "decisions/2026-12-26-an-import-unfinished-for-an-hour-says-it-is-our-problem"
 ---
 
 # An import whose own write keeps failing for more than an hour says that it cannot be taken back yet

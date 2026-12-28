@@ -99,7 +99,7 @@ reach: kit
 - **No attribute is written by hand**: never `Effect.annotateCurrentSpan`, `Effect.annotateSpans` or an
   `attributes` among a span's options, which take any key. Check: `bun run beep laws span-keys`.
 - **The spans of an import say ids, counts, sizes and how the work ended**: an upload its rows, pieces and
-  characters; a confirm the import, its revision and its rows by the five outcome words, adding up to
+  characters; a confirm the import, its change and its rows by the five outcome words, adding up to
   `import.rows`; the write what it stored for each row (`.created`, `.updated`, `.already_there`,
   `.not_imported`); a take-back how many confirms; a model call the model asked and the one that answered, tokens,
   cost and whether it was a fallback; a database batch its statements and rows. An answer that wrote nothing

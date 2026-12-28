@@ -65,8 +65,8 @@ const review = Effect.fnUntraced(function* (input: {
         get: () =>
           Effect.sync(() =>
             MutableRef.updateAndGet(reads, Num.increment) === 1
-              ? viewAt({ id, revision: 1 })
-              : viewAt({ id, revision: 1, status: "Imported" })
+              ? viewAt({ id, change: 1 })
+              : viewAt({ id, change: 1, status: "Imported" })
           )
       }
     }

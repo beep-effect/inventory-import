@@ -43,6 +43,8 @@ import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
+import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
@@ -80,11 +82,18 @@ beforeEach(() => MutableRef.set(breaks, intact))
 
 const died = (what: string) => Effect.die(Broken.make({ message: what }))
 
-// The twin, but it dies where `breaks` says: a confirm on the reading of its choices, or on its answer.
+// The twin, but it dies where `breaks` says: a confirm on the reading of its choices.
 const BreakingStore = Layer.effect(
   ImportStore,
   Effect.gen(function* () {
     const inner = yield* ImportStore
+    const choices: ImportStoreShape["choices"] = (draft) =>
+      Effect.suspend(() =>
+        MutableRef.get(breaks).commit === "Unsent" ? died("the confirm's choices failed") : inner.choices(draft)
+      )
+    const failed: ImportStoreShape["failed"] = (write) =>
+      Effect.suspend(() => (MutableRef.get(breaks).line ? died("the failure's line failed") : inner.failed(write)))
+    const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
     const startedUpload: ImportStoreShape["startedUpload"] = inner.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
@@ -95,33 +104,11 @@ const BreakingStore = Layer.effect(
     const find: ImportStoreShape["find"] = inner.find
     const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
     const listPast: ImportStoreShape["listPast"] = inner.listPast
-    const removePastTheModel: ImportStoreShape["removePastTheModel"] = inner.removePastTheModel
     const decisions: ImportStoreShape["decisions"] = inner.decisions
-    const choices: ImportStoreShape["choices"] = (draft) =>
-      Effect.suspend(() =>
-        MutableRef.get(breaks).commit === "Unsent" ? died("the confirm's choices failed") : inner.choices(draft)
-      )
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
-    const finishReopen: ImportStoreShape["finishReopen"] = inner.finishReopen
     const table: ImportStoreShape["table"] = inner.table
     const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
-    const fixed: ImportStoreShape["fixed"] = inner.fixed
-    const history: ImportStoreShape["history"] = inner.history
-    const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
-    const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
-    const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
-    const commit: ImportStoreShape["commit"] = (write) =>
-      Effect.suspend(() =>
-        MutableRef.get(breaks).commit === "Stored"
-          ? Effect.andThen(inner.commit(write), died("the confirm's answer was lost"))
-          : inner.commit(write)
-      )
-    const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
-    const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
-    const failed: ImportStoreShape["failed"] = (write) =>
-      Effect.suspend(() => (MutableRef.get(breaks).line ? died("the failure's line failed") : inner.failed(write)))
-    const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
     return ImportStore.of({
       recordDownload,
       startedUpload,
@@ -134,23 +121,13 @@ const BreakingStore = Layer.effect(
       find,
       listOpen,
       listPast,
-      removePastTheModel,
       decisions,
       choices,
       createdRows,
-      finishReopen,
       table,
       storedAmong,
-      fixed,
-      history,
-      takeBackState,
-      takeBackCounts,
-      outcomes,
       items,
-      commit,
-      takeBack,
-      failed,
-      confirmFailed
+      failed
     })
   })
 )
@@ -171,8 +148,39 @@ const BreakingPreviews = Layer.effect(
   })
 )
 
+// The model's commands, whose answer to a confirm it took is lost where `breaks` says.
+const BreakingCommands = Layer.effect(
+  ImportCommands,
+  Effect.gen(function* () {
+    const inner = yield* ImportCommands
+    const confirm: ImportCommandsShape["confirm"] = (input) =>
+      Effect.suspend(() =>
+        MutableRef.get(breaks).commit === "Stored"
+          ? Effect.andThen(inner.confirm(input), died("the confirm's answer was lost"))
+          : inner.confirm(input)
+      )
+    const known: ImportCommandsShape["known"] = inner.known
+    const confirmInForce: ImportCommandsShape["confirmInForce"] = inner.confirmInForce
+    const press: ImportCommandsShape["press"] = inner.press
+    const takeBack: ImportCommandsShape["takeBack"] = inner.takeBack
+    const heldConfirm: ImportCommandsShape["heldConfirm"] = inner.heldConfirm
+    const reopen: ImportCommandsShape["reopen"] = inner.reopen
+    const remove: ImportCommandsShape["remove"] = inner.remove
+    return ImportCommands.of({
+      known,
+      confirmInForce,
+      press,
+      confirm,
+      takeBack,
+      heldConfirm,
+      reopen,
+      remove
+    })
+  })
+)
+
 const App = Layer.mergeAll(
-  BreakingPreviews.pipe(
+  Layer.merge(BreakingPreviews, BreakingCommands).pipe(
     Layer.provideMerge(modelOverTwin),
     Layer.provideMerge(BreakingStore),
     Layer.provideMerge(catalogMemory)
@@ -243,14 +251,14 @@ describe("a confirm or take-back that dies on our side", () => {
             (line) => A.filter(logged, (text) => O.exists(line.reference, (id) => Str.includes(id)(text))).length
           )
         ).toEqual([1])
-        // Nothing was written: no item, the import open at the revision it had, no line for an import.
+        // Nothing was written: no item, the import open at the change it had, no line for an import.
         const stored = yield* storedOfActor().pipe(as(marcus))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         const imported = yield* Effect.map(
           trail,
           A.filter((line) => line.action === "ImportedItems")
         )
-        expect([stored.length, still.status, still.revision, imported.length]).toEqual([0, "Open", view.revision, 0])
+        expect([stored.length, still.status, still.change, imported.length]).toEqual([0, "Open", view.change, 0])
       })
     )
 

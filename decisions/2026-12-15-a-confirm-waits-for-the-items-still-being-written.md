@@ -17,7 +17,7 @@ governs:
   - apps/inventory/src/server/Models.service.ts#ImportCommandsOverCatalog
   - packages/catalog/domain/src/Confirm/ConfirmPress.rules.ts#prepareConfirm
   - packages/catalog/domain/src/Import/Imports.handler.ts#importsEndpoints
-  - packages/catalog/domain/src/Item/ItemOrigins.port.ts#ItemOrigins
+  - packages/catalog/domain/src/Confirm/ConfirmPlanStore.port.ts#ConfirmPlanStore
   - packages/catalog/domain/src/Confirm/StillWriting.rules.ts#anotherStillWrites
 ---
 

@@ -20,7 +20,7 @@ import { fileItem } from "./BatchOutcome.value.ts"
  *
  * **Details**
  *
- * One value a confirm wrote that differs from its file: today's `importChange` row.
+ * One value a confirm wrote that differs from its file, stored as an `importChangeRow` row.
  *
  * @see {@link BatchChange.Encoded} for fields such as `importId` and `batch`
  * @category models

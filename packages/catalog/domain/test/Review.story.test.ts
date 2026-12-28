@@ -143,6 +143,7 @@ import {
 import { PastImports } from "../src/Import/PastImports.query.ts"
 import { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
+import { runWithRetries } from "./policyRun.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
@@ -532,7 +533,7 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.provide(CurrentActor, anaViewer),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(NotPermitted.make({ required: "editor" }))
-  )
+  ).pipe(runWithRetries)
 )
 // A pass that has not ended, as history: the press is recorded and nothing has reported back.
 it.effect("a press while a pass runs is refused; the pass's own end frees the next press", () =>
@@ -545,7 +546,7 @@ it.effect("a press while a pass runs is refused; the pass's own end frees the ne
     Story.then(life, passEnded(1)),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
-  )
+  ).pipe(runWithRetries)
 )
 it.effect("the deadline's command ends the pass it was set for, and the next press is taken", () =>
   story(
@@ -555,7 +556,7 @@ it.effect("the deadline's command ends the pass it was set for, and the next pre
     Story.then(life, passEnded(1)),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
-  )
+  ).pipe(runWithRetries)
 )
 // The Suggestions agent as the suggestions' handler runs it (`suggester` in `Suggestions`).
 const suggestions = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
@@ -570,7 +571,7 @@ it.effect("a suggestion the Suggestions agent asks for names it beside the perso
     Story.provide(CurrentActor, dana),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
-  )
+  ).pipe(runWithRetries)
 )
 // The actor below is built by hand, still an editor, so the refusal is `RecordSuggestion`'s own reading of the cap.
 it.effect("an agent held at viewer asks for no suggestion, though the person it acts for is an editor", () =>
@@ -606,7 +607,7 @@ it.effect("a suggestion an admin's agent asks for, held at editor, is recorded w
       }),
       SuggestionPassEnded.Event.make({ pass: 1, by: "ada", outcome: nothingToAsk })
     )
-  )
+  ).pipe(runWithRetries)
 )
 it.effect("an editor's agent held at viewer decides no row and matches no column", () =>
   story(
@@ -2230,9 +2231,9 @@ it.effect("a confirm reads as being written, with no count and no row; another o
     Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
   )
 )
-// What a take-back would do now, asked of the model after a confirm. A story's store of it reads a state of today's
-// tables that nothing here writes, so every number is 0; `TakeBackPreview.test.ts` and the D1 slow test hold the
-// numbers once today's tables hold the confirm's items. What a story holds is who may ask.
+// What a take-back would do now, asked of the model after a confirm. A story's store of it reads a state
+// that nothing here writes, so every number is 0; `TakeBackPreview.test.ts` and the D1 slow test hold the
+// numbers once the confirm's items are stored. What a story holds is who may ask.
 it.effect("a member reads what a take-back would do now; another organization reads no such import", () =>
   story(
     Story.given(life, staged),
@@ -2248,8 +2249,8 @@ it.effect("a member reads what a take-back would do now; another organization re
   )
 )
 // The confirmed imports and the values imports wrote, asked of the model after a confirm. A story's store of them reads
-// a state of today's tables that nothing here writes, so both lists are empty; `ImportLists.api.test.ts` and the D1
-// slow test hold the lines once today's tables hold a confirm. What a story holds is that a member is answered.
+// a state that nothing here writes, so both lists are empty; `ImportLists.api.test.ts` and the D1
+// slow test hold the lines once a confirm is stored. What a story holds is that a member is answered.
 it.effect("a member reads the organization's confirmed imports and the values its imports wrote", () =>
   story(
     Story.given(life, staged),

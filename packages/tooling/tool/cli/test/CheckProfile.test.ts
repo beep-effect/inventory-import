@@ -30,6 +30,7 @@ import {
   ChangeTaskScope,
   DocumentsTable,
   JobRule,
+  LockReach,
   ProfileInput,
   ProfileJob,
   ProfilePackage,
@@ -47,6 +48,7 @@ import {
   isDocumentIn,
   jobs,
   lockfile,
+  profileOfRead,
   rootSettings,
   unionPackages,
   unmappedRootFiles,
@@ -236,6 +238,25 @@ const profile: {
 const every: ReadonlyArray<ProfileJob> = ProfileJob.literals
 
 describe("the profile of a change", () => {
+  it("answers each job from a change read once as it answers the job alone", () => {
+    const changes: ReadonlyArray<ReadonlyArray<string>> = [
+      [],
+      ["docs/ci.md"],
+      ["docs/ci.md", ".oxlintrc.json"],
+      ["packages/ontology/src/Stack.ts", "docs/ci.md"],
+      ["vitest.shared.ts"],
+      ["an-unknown-file.bin"],
+      [lockfile]
+    ]
+    for (const changedFiles of changes) {
+      const answer = profileOfRead(
+        ChangeRead.cases.Read.make({ base: "1234567890abcdef", packages: graph, taskReads: reads, changedFiles })
+      )
+      for (const job of every)
+        expect(answer(job), `${job}: ${A.join(changedFiles, ", ")}`).toEqual(profile(job, changedFiles))
+    }
+  })
+
   it("runs every job when the always-run list is touched, and names the file and the entry", () => {
     for (const job of every) {
       const answer = profile(job, ["docs/ui.md", "bun.lock", "packages/review/src/A.ts"])
@@ -648,6 +669,31 @@ layer(here)("on this repository", (it) => {
       for (const path of ["decisions/2026-12-09-a-choice.md", ".agents/skills/shadcn/SKILL.md"]) {
         const answer = yield* decide("rest", [path])
         expect(documentsOnly(answer), path).toBe(true)
+      }
+    })
+  )
+  it.effect(
+    "a change read once keeps the declared tasks and the lockfile's reach: both leave a job out, as for the job alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const facts = yield* profileFacts()
+      const read = { ...facts, base: "1234567890abcdef" }
+      const readme = {
+        ...read,
+        changedFiles: ["packages/catalog/web/README.md"],
+        lock: LockReach.cases.NotRead.make({})
+      }
+      const ontologyLock = {
+        ...read,
+        changedFiles: [lockfile],
+        lock: LockReach.cases.Workspaces.make({ names: ["@inventory/ontology"] })
+      }
+      for (const change of [readme, ontologyLock]) {
+        const answer = profileOfRead(ChangeRead.cases.Read.make(change))
+        for (const job of every)
+          expect(answer(job), `${job}: ${A.join(change.changedFiles, ", ")}`).toEqual(
+            changeProfile(ProfileInput.make({ ...change, job }))
+          )
+        expect(answer("preview").run, A.join(change.changedFiles, ", ")).toBe(false)
       }
     })
   )

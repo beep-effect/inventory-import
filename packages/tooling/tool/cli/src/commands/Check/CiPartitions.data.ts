@@ -26,8 +26,8 @@ import {
 /**
  * The package checks and the catalog's screens: three tasks at a time by default (the app runs two tasks with three
  * test workers), one test worker each except the CLI, the catalog's domain, the CLI's second and third test sets, the
- * app, and the catalog's screens, which take three. Thirty minutes, since a limit close to a job's own time cancels it
- * on a slow day.
+ * app, and the catalog's screens, which take three, and the slowest modeling packages and the app's companions, which
+ * take two. Thirty minutes, since a limit close to a job's own time cancels it on a slow day.
  */
 const packageChecks = ({
   times,
@@ -157,20 +157,23 @@ const vocabulary = "@beep/vocabulary"
 const driversFolder = "packages/drivers"
 const modelingFolder = "packages/foundation/modeling"
 const heavyModeling = ["@beep/yaml", "@beep/markdown", "@beep/glob", "@beep/rdf", "@beep/lockfiles", "@beep/toml"]
-// The workspaces that ran beside the app before it was given a runner of its own, joined by github-actions from
-// drivers to balance the two runners.
+// The longest of the workspaces that ran beside the app before it was given a runner of its own, joined by
+// github-actions from drivers to balance the two runners.
 const appCompanions = [
   "@beep/agent-record",
   "@inventory/model-app",
   "@inventory/patches",
   "@inventory/review",
-  "@inventory/client",
-  vocabulary,
-  "@inventory/catalog-contract",
   githubActions
 ]
-// Workspaces short enough to share the runner of another short partition.
-const shortPackages = ["@inventory/data-table", "@beep/config-file"]
+// Workspaces short enough to share the runner of another short partition, three of them once the app's companions.
+const shortPackages = [
+  "@inventory/data-table",
+  "@beep/config-file",
+  "@inventory/client",
+  "@inventory/catalog-contract",
+  vocabulary
+]
 // Workspaces outside the modeling folder that run with the modeling packages, so `rest-others` keeps within a runner.
 const movedToModeling = ["@beep/app-map", "@beep/file-processing", "@beep/langextract"]
 // A modeling package that runs with the drivers, whose runner has room for it.
@@ -231,8 +234,13 @@ export const previousPartitionNames: ReadonlyArray<{
   },
   {
     id: "rest-app",
-    ids: ["rest-app", "rest-app-companions"],
+    ids: ["rest-app", "rest-app-companions", "rest-short"],
     name: "Check, test and build of the app and the longest tests"
+  },
+  {
+    id: "rest-app-companions",
+    ids: ["rest-app-companions", "rest-short"],
+    name: "Check, test and build of the app's companions and github-actions"
   },
   {
     id: "rest-drivers",
@@ -243,6 +251,11 @@ export const previousPartitionNames: ReadonlyArray<{
     id: "rest-modeling-heavy",
     ids: ["rest-modeling-heavy", "rest-drivers"],
     name: "Check, test and build (heaviest modeling)"
+  },
+  {
+    id: "rest-short",
+    ids: ["rest-short"],
+    name: "Check, test and build of the data table and the config file reader"
   },
   {
     id: "slow-grid",
@@ -404,7 +417,7 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "rest-short",
-    name: "Check, test and build of the data table and the config file reader",
+    name: "Check, test and build of the short packages",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
       selection: PackageSelection.cases.Named.make({ packages: shortPackages }),
@@ -412,7 +425,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-short" }),
     reach: profiled("rest"),
-    weight: 40, // Estimate until the next census.
+    weight: 70, // Median of four forced hosted runs.
     alone: O.none()
   }),
   Partition.make({
@@ -443,15 +456,16 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "rest-app-companions",
-    name: "Check, test and build of the app's companions and github-actions",
+    name: "Check, test and build of the app's longest companions and github-actions",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
       selection: PackageSelection.cases.Named.make({ packages: appCompanions }),
       extras: []
     }),
-    runner: packageChecks({ times: "turbo-runs-rest-app-companions" }),
+    // Few packages with long tests. With one worker each, the longest held the runner for 190 seconds.
+    runner: packageChecks({ times: "turbo-runs-rest-app-companions", workers: 2 }),
     reach: profiled("rest"),
-    weight: 160, // Estimate until the next census.
+    weight: 160, // Median of four forced hosted runs.
     alone: O.none()
   }),
   Partition.make({
@@ -639,7 +653,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow-app-map-attack" }),
     reach: profiled("slow"),
-    weight: 125, // Estimate from the file's hosted reading until the next census.
+    weight: 95, // From the two merge groups that ran it with nothing beside it: 86 and 95.
     alone: O.none()
   }),
   Partition.make({

@@ -72,7 +72,7 @@ const namesItsRowsOnce = S.makeFilter(
 export class MatchTakeBack extends S.Opaque<MatchTakeBack, { readonly brand: unique symbol }>()(
   S.Struct({
     revision: S.Int.check(S.isGreaterThanOrEqualTo(0)).annotateKey({
-      description: "The draft's revision the match wrote: a screen holding an earlier one has not been told"
+      description: "The import's change the match made: a screen that read an earlier one has not been told"
     }),
     by: personName("Who matched the column"),
     field: Field.annotateKey({ description: "The field that reads another column, or none, since this match" }),
@@ -100,7 +100,7 @@ export class MatchTakeBack extends S.Opaque<MatchTakeBack, { readonly brand: uni
       .pipe(
         absentAsNone({
           description:
-            "For each row in `rows`, the draft's revision the stored decision the match took the part from was saved at: which decision it was, since a match never changes it and every save of another decision does. Left out on an entry stored before this was kept: such an entry cannot say whose decision it took from"
+            "For each row in `rows`, the import's change at which the stored decision the match took the part from was saved: which decision it was, since a match never changes it and every save of another decision does. Left out on an entry stored before this was kept: such an entry cannot say whose decision it took from"
         })
       )
   }).pipe(

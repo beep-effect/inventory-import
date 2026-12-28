@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c038d9dbe63ef41845ed576c317cf079ed795a77db2770f54c4952b61fadec98",
+  "review_key": "similar-code:review:v1:fad7eb2a165355ae1264683f30a0399caee5d73d733b96a3dd39ed376af6f0e9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changedSettingReach lists the kinds and touches of the settings in any read change, code beside them or not. changeTaskScope classifies the whole change and gives All as soon as one file is code, unknown or always run. What they share is placedFiles and summarizeSettings."
+}

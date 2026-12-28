@@ -1,7 +1,7 @@
 /**
  * `PastImports` and `ImportChanges` in process, as `Catalog` registers them and `CatalogMemberApi` serves them, through
- * the `Session` middleware on a memory host. Their store is the twin over today's tables in memory, which the import's
- * endpoints write as the screens do today: Marcus stages and confirms a file of five rows (three items created), one
+ * the `Session` middleware on a memory host. Their store is the twin over the catalog's state in memory, which the
+ * import's endpoints reach as the screens do: Marcus stages and confirms a file of five rows (three items created), one
  * name trimmed with Dana's yes. Then: `PastImports` answers him what `ImportStore`'s own `listPast` reads for his
  * organization and `ImportChanges` the trimmed name with who accepted it, the import is listed with its three items and
  * none after its take-back, when the name is marked taken back, with one confirmed import more than the list shows
@@ -58,7 +58,7 @@ type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 /** What the catalog's model is, built: a client of each aggregate and a host of each read. */
 type Model = Context.Context<Layer.Success<ReturnType<typeof Catalog.layer>>>
 
-/** Today's stores in memory, as the import's endpoints write them. */
+/** The catalog's stores in memory, as the import's endpoints write them. */
 const twinsLayer = Layer.mergeAll(catalogOverTwin, SecureRandom.layerWebCrypto)
 
 /** The catalog's model on a memory host, its lists' store the twin over the endpoints' tables. */
@@ -102,7 +102,7 @@ const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, never, S
 const lines = A.map(fiveLines, (line, index) => (index === 0 ? { ...line, name: " Oak Crate " } : line))
 
 /**
- * Marcus stages the five rows, Dana accepts the first one's trimmed name, and Marcus confirms them through today's
+ * Marcus stages the five rows, Dana accepts the first one's trimmed name, and Marcus confirms them through the
  * endpoints: three items created, two rows left out.
  */
 const confirmed = Effect.fnUntraced(function* (host: Hosted): Effect.fn.Return<ImportId> {

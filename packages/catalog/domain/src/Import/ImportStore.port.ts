@@ -1,6 +1,6 @@
 /**
  * What the catalog keeps about imports, as its handlers ask for it: uploads and their pieces, drafts and their
- * decisions, the confirm and the take-back (each one atomic write), and what is read back from what they stored.
+ * decisions, what the confirms stored, and a write that failed. A confirm, a take-back and an edit are the model's.
  * The one thing not to break: nothing here says how it is stored. The D1 adapter is in `catalog-host`.
  *
  * @packageDocumentation
@@ -11,11 +11,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
-import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -30,40 +27,31 @@ import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
-import type { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
-import type { Confirmed } from "./values/Confirmed.value.ts"
 import type { Draft } from "./values/Draft.value.ts"
 import type { FailedWrite } from "./values/FailedWrite.value.ts"
 import type { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import type { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
-import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
-import type { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
-import type { TookBack } from "./values/TookBack.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
 
 /**
- * How many times a request worked out against a draft as read is tried before it gives up with nothing written: a
- * match, in either store, and a confirm, checked against what its judgement read. Each try that is overtaken
- * (somebody matched in between, or an item, a created row or a suggestion the judgement read changed) reads the draft
- * again; a request overtaken this many times running is answered as busy (`DraftBusy`, saying which kept changing),
- * never retried without end and never a server error.
+ * How many times an import that changes while it is being read is read before the request gives up. It is then answered
+ * as busy (`DraftBusy`, saying what kept changing), never retried without end and never a server error.
  *
  * @category constants
  */
 export const draftTries = 6
 
 /**
- * Storage for the import lifecycle: staging an upload in chunks, reading drafts and their decisions, writing a
- * confirm or take-back in one atomic batch, and recording writes that failed. Every member fails only with
- * `StorageUnavailable`.
+ * Storage for the import lifecycle: staging an upload in chunks, reading drafts, their decisions and what a confirm
+ * stored, and recording writes that failed. Every member fails only with `StorageUnavailable`.
  *
  * @category services
  */
 export interface ImportStoreShape {
   /**
-   * Records the CSV digest for this press while the import stands at the change and the revision the fact names. One
-   * the fact leaves out is not compared; a fact that names neither is refused.
+   * Records the CSV digest for this press while the import stands at the change the fact names. A fact that names none
+   * is refused.
    */
   readonly recordDownload: (write: {
     readonly audit: Activity
@@ -708,102 +696,6 @@ export interface ImportStoreShape {
   readonly listPast: (
     query: PastImportListQuery
   ) => Effect.Effect<{ readonly imports: ReadonlyArray<PastImport>; readonly total: number }, StorageUnavailable>
-  /**
-   * Removes an open import whose removal the catalog's model refused because it still holds items in force, or holds
-   * the import closed, while the store holds neither. The import goes with everything that hangs off it (its confirms
-   * and what they noted, once every one was taken back), and who removed it is recorded, in one atomic batch. Returns
-   * false, having written nothing, when the import is gone, is not open, or still has items: those must stay.
-   */
-  readonly removePastTheModel: {
-    /**
-     * Data-last. Set the other arguments before supplying the input.
-     *
-     * **Example** (Remove a draft that has no confirmed items)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   const removed = yield* service.removePastTheModel(actor)(draft)
-     *   const remaining = yield* service.find(id, organizationId)
-     *   return [removed, O.isSome(remaining)]
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => [true, false]
-     * ```
-     */
-    (actor: Member): (self: Draft) => Effect.Effect<boolean, StorageUnavailable>
-    /**
-     * Data-first. Pass the input before the other arguments.
-     *
-     * **Example** (Remove a draft that has no confirmed items)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   const removed = yield* service.removePastTheModel(draft, actor)
-     *   const remaining = yield* service.find(id, organizationId)
-     *   return [removed, O.isSome(remaining)]
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => [true, false]
-     * ```
-     */
-    (self: Draft, actor: Member): Effect.Effect<boolean, StorageUnavailable>
-  }
   /** The saved draft: each row's decision, and who made it. */
   readonly decisions: {
     /**
@@ -986,101 +878,6 @@ export interface ImportStoreShape {
       organizationId: OrganizationId
     ): Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>, StorageUnavailable>
   }
-  /**
-   * Finishes a reopen the catalog's model already holds, whose Activity line was written before the draft was opened.
-   * It opens only the revision read, and only where `DraftRows` recorded the open standing and its line. It writes no
-   * line of its own. Items the import created and still has are untouched, and an open import is left as it is.
-   */
-  readonly finishReopen: {
-    /**
-     * Data-last. Set the other arguments before supplying the input.
-     *
-     * **Example** (Keep an already open review at its current revision)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   yield* service.finishReopen(organizationId)(draft)
-     *   const current = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   return current.revision === draft.revision
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => true
-     * ```
-     */
-    (organizationId: OrganizationId): (self: Draft) => Effect.Effect<void, StorageUnavailable>
-    /**
-     * Data-first. Pass the input before the other arguments.
-     *
-     * **Example** (Keep an already open review at its current revision)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   yield* service.finishReopen(draft, organizationId)
-     *   const current = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   return current.revision === draft.revision
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => true
-     * ```
-     */
-    (self: Draft, organizationId: OrganizationId): Effect.Effect<void, StorageUnavailable>
-  }
   /** The staged file, rows included, exactly as it was sent. */
   readonly table: {
     /**
@@ -1225,119 +1022,6 @@ export interface ImportStoreShape {
     ): Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
   }
   /**
-   * What the form-only rules changed in the rows this import wrote, counted from the changed values its confirms
-   * stored: how many rows, and how many values.
-   */
-  readonly fixed: {
-    /**
-     * Data-last. Set the other arguments before supplying the input.
-     *
-     * **Example** (Count fixes before review starts)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   return yield* service.fixed(organizationId)(id)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => { rows: 0, cells: 0 }
-     * ```
-     */
-    (
-      organizationId: OrganizationId
-    ): (self: string) => Effect.Effect<{ readonly rows: number; readonly cells: number }, StorageUnavailable>
-    /**
-     * Data-first. Pass the input before the other arguments.
-     *
-     * **Example** (Count fixes before review starts)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   return yield* service.fixed(id, organizationId)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => { rows: 0, cells: 0 }
-     * ```
-     */
-    (
-      self: string,
-      organizationId: OrganizationId
-    ): Effect.Effect<{ readonly rows: number; readonly cells: number }, StorageUnavailable>
-  }
-  /**
-   * Writes a confirm: the close of the import (one revision on, with what its matches took back let go: there is
-   * nothing left to name), its new items, the stored items it replaces (each with a kept copy), every row's outcome,
-   * the changed values and the audit line, in one atomic batch, and only while the draft is open at `expected` and the
-   * stored items, created rows and suggestions `read` names are as they were read. The audit line is written only when
-   * the write's `line` says it is kept with the write; when the catalog's model took the confirm, Activity reads its
-   * line from the model's import lines instead. `Closed` when the import was no longer open, `Moved` when its draft is
-   * at another revision, `ItemsChanged` when something `read` names changed: in each nothing was written. Only
-   * finishing a cut-off confirm names anything in `read`, and its next try reads them again.
-   */
-  readonly commit: (write: ConfirmWrite) => Effect.Effect<Confirmed, StorageUnavailable>
-  /**
-   * Takes back the confirms named that are still in force, in one atomic batch: removes their items nobody has
-   * changed since, puts back the stored items they replaced that nobody has changed since, keeps the ones someone
-   * changed, marks the rows of the removed and restored items, records who took them back with the counts, and
-   * writes the audit line when the write's `line` says it is kept with the write (the catalog's model keeps it when it
-   * recorded the take-back). `nothingInForce`, having written nothing, when none of them is in force any more: so the
-   * same write sent again after it landed changes nothing, neither its counts nor an item edited since.
-   */
-  readonly takeBack: (write: TakeBackWrite) => Effect.Effect<TookBack, StorageUnavailable>
-  /**
    * Writes the audit line of a confirm or take-back that died on our side before the model took it, on its own. One
    * statement, written only while the import is the organization's and nothing the press sent is stored (none of its
    * confirms; no confirm marked by its take-back), with the import's file name as its detail: so the line never says
@@ -1345,356 +1029,6 @@ export interface ImportStoreShape {
    * Answers whether it wrote the line.
    */
   readonly failed: (write: FailedWrite) => Effect.Effect<boolean, StorageUnavailable>
-  /**
-   * Whether the confirm `confirm` is known to have failed on our side: its "ImportFailed" line,
-   * which carries the press's id as its own, is stored in the organization. A confirm still being written has none.
-   */
-  readonly confirmFailed: (input: {
-    readonly confirm: string
-    readonly organizationId: OrganizationId
-  }) => Effect.Effect<boolean, StorageUnavailable>
-  /** Every confirm and take-back of the import, oldest first, with the numbers they stored. */
-  readonly history: {
-    /**
-     * Data-last. Set the other arguments before supplying the input.
-     *
-     * **Example** (Read the decision history before any review changes)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   return yield* service.history(organizationId)(id)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => []
-     * ```
-     */
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<ImportEvent>, StorageUnavailable>
-    /**
-     * Data-first. Pass the input before the other arguments.
-     *
-     * **Example** (Read the decision history before any review changes)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   return yield* service.history(id, organizationId)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => []
-     * ```
-     */
-    (self: string, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<ImportEvent>, StorageUnavailable>
-  }
-  /** What taking the import back would do now, read from the items and confirms as stored. */
-  readonly takeBackState: {
-    /**
-     * Data-last. Set the other arguments before supplying the input.
-     *
-     * **Example** (Count removable items before a confirm)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   return yield* service.takeBackState(organizationId)(id)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after.removable // => 0
-     * ```
-     */
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackState, StorageUnavailable>
-    /**
-     * Data-first. Pass the input before the other arguments.
-     *
-     * **Example** (Count removable items before a confirm)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   return yield* service.takeBackState(id, organizationId)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after.removable // => 0
-     * ```
-     */
-    (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackState, StorageUnavailable>
-  }
-  /** How many created and replaced items a take-back would keep because they changed since. */
-  readonly takeBackCounts: {
-    /**
-     * Data-last. Set the other arguments before supplying the input.
-     *
-     * **Example** (Count changed items kept by a take-back)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   return yield* service.takeBackCounts(organizationId)(id)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after.kept // => 0
-     * after.keptReplaced // => 0
-     * ```
-     */
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<TakeBackCounts, StorageUnavailable>
-    /**
-     * Data-first. Pass the input before the other arguments.
-     *
-     * **Example** (Count changed items kept by a take-back)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   return yield* service.takeBackCounts(id, organizationId)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after.kept // => 0
-     * after.keptReplaced // => 0
-     * ```
-     */
-    (self: string, organizationId: OrganizationId): Effect.Effect<TakeBackCounts, StorageUnavailable>
-  }
-  /** What the confirms did with each row of the file, by row. */
-  readonly outcomes: {
-    /**
-     * Data-last. Set the other arguments before supplying the input.
-     *
-     * **Example** (Read outcomes before any rows were confirmed)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   return yield* service.outcomes(organizationId)(id)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => []
-     * ```
-     */
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<RowOutcome>, StorageUnavailable>
-    /**
-     * Data-first. Pass the input before the other arguments.
-     *
-     * **Example** (Read outcomes before any rows were confirmed)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-     * import { Member } from "@inventory/kernel/Member"
-     * import * as O from "effect/Option"
-     * import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-     * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-     * import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-     * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-     * import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-     * import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-     * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-     *
-     * const organizationId = OrganizationId.make("org-1")
-     * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
-     * const head = StagedHead.make({
-     *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
-     *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })]
-     * })
-     *
-     * const program = Effect.gen(function* () {
-     *   const service: ImportStoreShape = yield* ImportStore
-     *   const id = yield* service.beginUpload(head, actor, UploadKey.make("10000000-0000-4000-8000-000000000005"), { rowCount: 1, chunkCount: 1 }).pipe(Effect.flatMap(Effect.fromResult))
-     *   const upload = yield* service.findUpload(id, actor).pipe(Effect.flatMap(Effect.fromOption))
-     *   const rows = [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] })]
-     *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
-     *   yield* service.finishUpload(upload, actor, 0)
-     *   return yield* service.outcomes(id, organizationId)
-     * })
-     * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
-     *
-     * after // => []
-     * ```
-     */
-    (self: string, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<RowOutcome>, StorageUnavailable>
-  }
   /** Every item of the organization, by SKU. */
   readonly items: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
 }

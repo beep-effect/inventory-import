@@ -10,30 +10,26 @@ import * as S from "effect/Schema"
 
 import { ConfirmReplacement } from "../../Confirm/values/ConfirmReplacement.value.ts"
 import { $I } from "../../internal/identity.ts"
-import { LineKept } from "./LineKept.value.ts"
 
 /**
- * A press that may be written: where its Activity line is kept, and the stored items it was staged to replace
+ * A press the model took: the stored items it was staged to replace
  *
  * **Details**
  *
- * `replacements` is empty for a press that replaces nothing. On a server that runs no model no plan is staged, and they
- * are the items the write's own review read.
+ * `replacements` is empty for a press that replaces nothing.
  *
- * @see {@link ConfirmTaken.Encoded} for the fields `line` and `replacements`
+ * @see {@link ConfirmTaken.Encoded} for the `replacements` field
  * @category models
  */
 export class ConfirmTaken extends S.Opaque<ConfirmTaken, { readonly brand: unique symbol }>()(
   S.Struct({
-    line: LineKept.pipe(S.annotateKey({ description: "Where the confirm's Activity line is kept" })),
     replacements: ConfirmReplacement.pipe(
       S.Array,
       S.annotateKey({ description: "The stored items the press replaces, as its plan was staged with them" })
     )
   }).pipe(
     $I.annotate("ConfirmTaken", {
-      description:
-        "A press that may be written: where its Activity line is kept, and the stored items it was staged to replace"
+      description: "A press the model took: the stored items it was staged to replace"
     })
   )
 ) {}
@@ -42,11 +38,10 @@ export declare namespace ConfirmTaken {
   /**
    * The `ConfirmTaken` shape as it is encoded.
    *
-   * @see {@link ConfirmTaken} for the schema that checks the fields `line` and `replacements`
+   * @see {@link ConfirmTaken} for the schema that checks the `replacements` field
    * @category models
    */
   export interface Encoded {
-    readonly line: LineKept.Encoded
     readonly replacements: ReadonlyArray<ConfirmReplacement.Encoded>
   }
 }

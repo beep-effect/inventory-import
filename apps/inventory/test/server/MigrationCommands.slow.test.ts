@@ -159,9 +159,9 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
         const file = app.file("migrations", O.getOrThrow(latest), "migration.sql")
         const original = yield* fs.readFileString(file)
         for (const [addition, reason] of [
-          ["DROP TABLE itemSearch;", "itemSearch"],
-          ["DROP TRIGGER item_search_insert;", "item_search_insert"],
-          ["CREATE TRIGGER unexpected AFTER INSERT ON item BEGIN SELECT 1; END;", "unexpected"],
+          ["DROP TABLE itemRowSearch;", "itemRowSearch"],
+          ["DROP TRIGGER itemRow_search_insert;", "itemRow_search_insert"],
+          ["CREATE TRIGGER unexpected AFTER INSERT ON itemRow BEGIN SELECT 1; END;", "unexpected"],
           ["ALTER TABLE user ADD COLUMN lowerName AS (lower(name)) VIRTUAL;", "user.columns"],
           ["ALTER TABLE user ADD COLUMN lowerName AS (lower(name)) STORED;", "user.columns"],
           ["PRAGMA foreign_keys = OFF;", "--custom"]

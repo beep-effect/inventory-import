@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3820db67513e7eafbaf32c1b377243caf09ffbd4945b5ad6402af8dc60fdf61f",
+  "review_key": "similar-code:review:v1:ec623efec5f7450c02aae3b539bb524a920a190d34478aabceaf0cbfb475ad6b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "outcomesOf gives every row of the plan one outcome, rows that are not imported among them. changesOf gives each changed field of the written rows one record. The first looks for the import's items, the second for those of this confirm. samePlace, the test they share, is already one function."
+}

@@ -20,21 +20,25 @@ const getFile = "/src/Get.ts"
 const memoryFile = "/src/Memory.ts"
 const barrelFile = "/src/Barrel.ts"
 
-// Every program below holds this one parsed file.
-const rows = parse("/src/Rows.ts")(`/** A store. */
+const storeNaming = (member: string) =>
+  parse("/src/Rows.ts")(`const key = "get"
+/** A store. */
 export interface Store {
-  get: {
+  ${member}: {
     (id: number, version: number): number
     (version: number): (id: number) => number
   }
 }`)
 
+// Every program below holds this one parsed file, but for the test that names the member in other ways.
+const rows = storeNaming("get")
+
 type Files = R.ReadonlyRecord<string, ts.SourceFile>
 
 const parsed = (texts: R.ReadonlyRecord<string, string>): Files => R.map(texts, (text, name) => parse(name)(text))
 
-/** What the member overloads of `Store` are refused for in a program of its own that holds these files. */
-const refusals = (files: Files): ReadonlyArray<string> => {
+/** What the member overloads of a store are refused for in a program of its own that holds these files. */
+const refusalsOf = ({ rows, files }: { readonly rows: ts.SourceFile; readonly files: Files }) => {
   const held: Files = { ...files, [rows.fileName]: rows }
   const program = ts.createProgram(
     R.keys(held),
@@ -69,6 +73,8 @@ const refusals = (files: Files): ReadonlyArray<string> => {
     ({ message }) => message
   )
 }
+
+const refusals = (files: Files): ReadonlyArray<string> => refusalsOf({ rows, files })
 
 const noLead = "get: The dual needs a shared block with a lead"
 const undocumented = [
@@ -130,6 +136,14 @@ const bound: R.ReadonlyRecord<string, R.ReadonlyRecord<string, string>> = {
 describe("member overloads bound by another file", () => {
   it("binds the interface's member however the other file reaches the dual", () => {
     expect(R.map(bound, (texts) => refusals(parsed(texts)))).toEqual(R.map(bound, () => undocumented))
+  })
+
+  it("binds a member whose name is written in quotes, in brackets or by a constant", () => {
+    const files = parsed(memory(dualImport, `export const store: Store = { get: dual${call} }`))
+    const refused = A.map([`"get"`, `["get"]`, "[key]"], (member) =>
+      A.length(refusalsOf({ rows: storeNaming(member), files }))
+    )
+    expect(refused).toEqual([3, 3, 3])
   })
 
   it("leaves a member alone when the other file supplies an ordinary function", () => {

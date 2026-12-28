@@ -121,10 +121,9 @@ An item has the fifteen fields of `ItemFields`, from `sku` to `vendors`, stored 
 decoded through their Schema; `Vendor` and `Dimensions` are not tables but values inside them. The draft's own tables
 (`importChunk`, `importDecision`) name their parent by `(organizationId, id)`, so a row of one organization cannot
 point at a row of another. The four tables ending in `Row` are written from the model's events and name an import or a
-confirm by its id alone, without a foreign key; every read of them names the organization. The tables they replaced
-(`item`, `importBatch`, `importOutcome`, `importChange`, `importReplaced`) are still stored, and the app neither reads
-nor writes them. A file on its way in sits in `importUpload` and `importUploadChunk` (not drawn) until it is
-whole, and then becomes an `importDraft` with the same id.
+confirm by its id alone, without a foreign key; every read of them names the organization. A file on its way in
+sits in `importUpload` and `importUploadChunk` (not drawn) until it is whole, and then becomes an `importDraft`
+with the same id.
 
 **Tables and migrations.** The original fourteen migrations are SQL in
 `migrations/`, one folder each (`<time>_<name>/migration.sql`, re-housed byte for byte for drizzle-kit), and the hosts query it with hand-written `sql` templates through `@beep/d1`.
@@ -143,7 +142,7 @@ two drivers, the hosts, the app's `src/server/`, `cli/` and `drizzle.config.ts`,
 (`bun run beep laws boundaries`). The driver is there too (step 4): `@beep/d1/Drizzle` over the `D1Client` both Workers
 provide, its bridge that runs a write Drizzle built as a statement of `D1.batch`, `@beep/d1/D1Check`'s reader of a
 refused check's name with `D1.run` and `D1.batch` dying by it as `D1CheckRefused`, and `@beep/d1/DrizzleColumn`'s
-`date` and `bigint` column types. The access and catalog hosts declare 34 tables. Both Workers use the access tables for Better Auth through the
+`date` and `bigint` column types. The access and catalog hosts declare 51 tables. Both Workers use the access tables for Better Auth through the
 Promise-based D1 driver. The app's other stores still use the batch and query interfaces of `@beep/d1`.
 
 ## 2. One row through the import

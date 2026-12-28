@@ -11,8 +11,8 @@
  * ids: every item is written once, and none is counted as already there. The same when the run itself is started again
  * from its first line, which sends nothing for the pieces that were finished.
  *
- * Said plainly: tests on D1, not a proof. The same 155 and 200 read by polling, and compared row by row with today's
- * tables, are `ImportBatchesHosted.slow.test.ts`'s; a write handed twice, `ImportBatchStore.slow.test.ts`'s.
+ * Said plainly: tests on D1, not a proof. The same 155 and 200 read by polling, and from the tables themselves,
+ * are `ImportBatchesHosted.slow.test.ts`'s; a write handed twice, `ImportBatchStore.slow.test.ts`'s.
  *
  * @packageDocumentation
  */

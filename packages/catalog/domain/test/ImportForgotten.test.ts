@@ -75,7 +75,7 @@ const answersFor = ({ imports, id }: { readonly imports: Endpoints; readonly id:
     {
       get: imports.get({ params, query: { row: [] } }),
       table: imports.table({ params }),
-      download: imports.download({ params, payload: DownloadRequest.make({ commandId, change: 0, revision: 1 }) }),
+      download: imports.download({ params, payload: DownloadRequest.make({ commandId, change: 0 }) }),
       commit: imports.commit({ params, payload: ConfirmRequest.make(confirmPress()) }),
       takeBack: imports.takeBack({ params, payload: takeBackPress() }),
       reopen: imports.reopen({ params }),

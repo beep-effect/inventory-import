@@ -209,7 +209,7 @@ export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
     laws: [...placed, "defaults"]
   }),
   table: KindGuide.make({
-    copy: O.some("packages/catalog/host/src/Item.table.ts"),
+    copy: O.some("packages/catalog/host/src/ItemRow.table.ts"),
     laws: [...placed]
   }),
   relations: KindGuide.make({

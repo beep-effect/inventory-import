@@ -1,8 +1,8 @@
 /**
  * `TakeBackPreview` in process, as `Catalog` registers it and `CatalogMemberApi` serves it, through the `Session`
- * middleware on a manual memory host. Its store is the twin over today's tables in memory, which the import's endpoints
- * write as the screens do today: a file of five rows is staged and confirmed (three items created), and Dana edits one
- * of them on the Items page. Then: the edited item is named under `changed`, `changedCount` is 1, `removable` is one
+ * middleware on a manual memory host. Its store is the twin over the catalog's state in memory, which the import's
+ * endpoints reach as the screens do: a file of five rows is staged and confirmed (three items created), and Dana edits
+ * one of them on the Items page. Then: the edited item is named under `changed`, `changedCount` is 1, `removable` is one
  * fewer, and the two counts the take-back's command carries add up to `changedCount`. A member of the second
  * organization, and anyone naming an import never staged, is answered `ImportNotFound`. A read passed the staging's
  * receipt answers only once the projections it waits for have handled it. Said plainly: tests of each read, not a
@@ -99,7 +99,7 @@ type Hosted = {
   readonly clientAs: (who: Actor) => Effect.Effect<Client, never, Scope.Scope>
 }
 
-/** Today's stores in memory, as the import's and the item's endpoints write them. */
+/** The catalog's stores in memory, as the import's and the item's endpoints write them. */
 const twinsLayer = Layer.mergeAll(catalogOverTwin, SecureRandom.layerWebCrypto)
 
 /** The catalog's model ports, each by its memory twin: what a host gives in place of D1 and the member table. */
@@ -133,7 +133,7 @@ const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, never, S
 })
 
 /**
- * Stages the five rows and confirms them through today's endpoints (three items created, two rows not imported), then
+ * Stages the five rows and confirms them through the endpoints (three items created, two rows not imported), then
  * records the staging on the import's instance, as the server's `StageImport` does, and answers its receipt.
  */
 const confirmed = Effect.fnUntraced(function* (
@@ -169,7 +169,7 @@ const confirmed = Effect.fnUntraced(function* (
   return { id: view.id, receipt }
 })
 
-describe("TakeBackPreview on the catalog's model, served by CatalogMemberApi, over today's tables in memory", () => {
+describe("TakeBackPreview on the catalog's model, served by CatalogMemberApi, over the catalog's state in memory", () => {
   it.effect(
     "after one imported item's edit, it names that item, counts it once, and removable is one fewer",
     Effect.fnUntraced(function* (): Effect.fn.Return<

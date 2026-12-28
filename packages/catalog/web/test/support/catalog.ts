@@ -393,7 +393,7 @@ export const importNo = (n: number): ImportId =>
   ImportId.make(`00000000-0000-4000-8000-0000000001${Str.padStart(2, "0")(String(n))}`)
 
 /** An import's view with the fields the draft rules read; the rest is never looked at. */
-export const viewAt = (parts: Partial<ImportView> & { readonly revision: number }): ImportView =>
+export const viewAt = (parts: Partial<ImportView>): ImportView =>
   ImportView.make({
     id: importId,
     change: 0,

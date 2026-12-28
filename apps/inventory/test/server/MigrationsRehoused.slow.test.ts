@@ -8,6 +8,10 @@
  * whose hashes are checked first against the ones the flat files had, so both starting points are the files the
  * deployed ledgers recorded. On a fresh local D1 in workerd (`@beep/d1/D1Test`), with no migration of its own.
  *
+ * The migration that dropped the import's old tables is checked the same way: stopped before it, filled with rows of
+ * every kind those tables held, and migrated on. Every row of a table that stays is there as it was, and the past
+ * imports, each import's result and Activity answer the same.
+ *
  * @packageDocumentation
  */
 
@@ -16,18 +20,34 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { SqlExecutor } from "@alchemy.run/sql/Migrations"
 import { ALCHEMY_DEFAULT_TABLE, readMigrationRecords } from "@alchemy.run/sql/Migrations"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { appliedFrom, foldersOnly, freshExecutor, migrations } from "./support/migrations.ts"
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
+import { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
+import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
+import { ImportListStoreD1 } from "@inventory/catalog-host/ImportListStoreD1"
+import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
+import { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { ImportLinesFromCatalogD1 } from "@inventory/model-app/CatalogHost"
+
+import { appliedFrom, databaseBefore, foldersOnly, freshExecutor, migrations } from "./support/migrations.ts"
 
 /**
  * Each re-housed migration's folder, with the sha256 of its file as the flat folder had it (and as `v0.7.0` had
@@ -133,6 +153,8 @@ const fromFlat = Effect.fnUntraced(function* (
 })
 
 const pascalMigration = "20261203181724_0016_pascal_case_literals"
+/** The migration that drops the tables the import's old writer kept, and makes `importDraft` again without its columns. */
+const oldTablesGone = "20261226225348_old_import_tables_gone"
 const beforePascal = [...folders, "20261203151250_0015_reader_settings"]
 
 /** Migrate populated pre-PascalCase rows with the same ledger and D1 executor as deploy. */
@@ -154,7 +176,15 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
   const fixture = yield* fs.readFileString(fixturePath).pipe(Effect.orDie)
   yield* executor.batch([fixture]).pipe(Effect.orDie)
 
-  yield* appliedFrom({ executor, dir: source })
+  // The rows of the old tables are read before the migration that drops them.
+  const records = yield* readMigrationRecords(source).pipe(Effect.orDie)
+  const holdingAll = yield* foldersOnly(
+    A.takeWhile(
+      A.map(records, (record) => record.name),
+      (name) => name !== oldTablesGone
+    )
+  )
+  yield* appliedFrom({ executor, dir: holdingAll })
   const applied = yield* ledger(executor)
   expect(A.map(A.take(applied, beforePascal.length + 1), (row) => row.name)).toEqual([...beforePascal, pascalMigration])
 
@@ -293,14 +323,256 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
   const refused = yield* Effect.isFailure(executor.batch(["UPDATE item SET category = 'components'"]))
   expect(refused).toBe(true)
   yield* appliedFrom({ executor, dir: source })
+  const all = yield* ledger(executor)
+  expect(A.take(all, applied.length)).toEqual(applied)
+  expect(A.map(all, (row) => row.name)).toEqual(A.map(records, (record) => record.name))
+  const keysAfter = yield* executor.query("PRAGMA foreign_key_check").pipe(Effect.orDie)
+  expect(keysAfter).toEqual([])
+  yield* appliedFrom({ executor, dir: source })
   const reapplied = yield* ledger(executor)
-  expect(reapplied).toEqual(applied)
+  expect(reapplied).toEqual(all)
+}, Effect.scoped)
+
+/** A table or an index, by its name. */
+class NamedRow extends S.Opaque<NamedRow, { readonly brand: unique symbol }>()(
+  S.Struct({ name: S.String.pipe(S.annotateKey({ description: "The table's or the index's name" })) }).annotate({
+    description: "One row of sqlite_master, or of an index list"
+  })
+) {
+  static readonly Collection = S.Array(NamedRow).pipe(
+    withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+  )
+}
+
+const namesOf = Effect.fnUntraced(function* (input: {
+  readonly executor: SqlExecutor
+  readonly query: string
+}): Effect.fn.Return<ReadonlyArray<string>> {
+  const rows = yield* input.executor
+    .query(input.query)
+    .pipe(Effect.flatMap(NamedRow.Collection.decodeUnknownEffect), Effect.orDie)
+  return A.map(rows, (row) => row.name)
+})
+
+/** One step of a query plan, as SQLite explains it. */
+class PlanRow extends S.Opaque<PlanRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    detail: S.String.pipe(S.annotateKey({ description: "What the step reads, and by which index" }))
+  }).annotate({ description: "One step of a query plan" })
+) {
+  static readonly Collection = S.Array(PlanRow).pipe(
+    withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+  )
+}
+
+/** The catalog's tables that stay, each of which the fixture fills. */
+const living = [
+  "confirmPlan",
+  "confirmPlanPiece",
+  "importBatchRow",
+  "importChangeRow",
+  "importChunk",
+  "importDecision",
+  "importDecisionHistory",
+  "importDraft",
+  "importDraftFact",
+  "importDraftTakenBack",
+  "importFileRow",
+  "importLineRow",
+  "importOutcomeRow",
+  "importSuggestion",
+  "importUpload",
+  "importUploadChunk",
+  "itemRow",
+  "itemRowCopy",
+  "itemRowSearch",
+  "projectionMarker",
+  "teamChannel"
+]
+
+/** The tables the migration drops, with the tables SQLite keeps for the search over the old items. */
+const dropped = [
+  "importBatch",
+  "importChange",
+  "importOutcome",
+  "importReplaced",
+  "importWriteList",
+  "item",
+  "itemSearch",
+  "itemSearch_config",
+  "itemSearch_content",
+  "itemSearch_data",
+  "itemSearch_docsize",
+  "itemSearch_idx"
+]
+
+/** Every table of the database but SQLite's own, D1's own and Alchemy's ledger. */
+const tablesIn = (executor: SqlExecutor) =>
+  namesOf({
+    executor,
+    query: `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'
+      AND name <> '${ALCHEMY_DEFAULT_TABLE}' ORDER BY name`
+  })
+
+/** The columns of `importDraft` the old writer alone needed. */
+const goneColumns = ["status", "revision", "importedBy", "importedAt"]
+
+/** Every row of the tables named, those of `importDraft` with their rowid and without the four columns that go. */
+const rowsIn = Effect.fnUntraced(function* (input: {
+  readonly executor: SqlExecutor
+  readonly tables: ReadonlyArray<string>
+}): Effect.fn.Return<Record<string, ReadonlyArray<unknown>>> {
+  const rows = yield* Effect.forEach(
+    input.tables,
+    (table) =>
+      input.executor
+        .query(table === "importDraft" ? "SELECT rowid AS rowId, * FROM importDraft" : `SELECT * FROM "${table}"`)
+        .pipe(
+          Effect.map((found): readonly [string, ReadonlyArray<unknown>] => [
+            table,
+            table === "importDraft" ? A.map(found, Struct.omit(goneColumns)) : found
+          ]),
+          Effect.orDie
+        ),
+    { concurrency: 1 }
+  )
+  return R.fromEntries(rows)
+})
+
+const imports = A.makeBy(7, (index) => ImportId.make(`10000000-0000-4000-8000-00000000000${index + 1}`))
+const prairie = OrganizationId.make("org_prairie")
+
+/** The reads behind the past list, the Result step and Activity, as the app builds them. */
+const screens = Layer.mergeAll(
+  ImportListStoreD1,
+  ImportResultStoreD1,
+  AuditTrailStoreD1.pipe(Layer.provide([ImportLinesFromCatalogD1, SecureRandom.layerWebCrypto]))
+)
+
+/** What the past list, each import's Result step and history, and Activity answer. */
+const answers = Effect.gen(function* () {
+  const lists = yield* ImportListStore
+  const results = yield* ImportResultStore
+  const trail = yield* AuditTrailStore
+  const past = yield* lists.past(PastImportListQuery.make({ organizationId: prairie, limit: O.none() }))
+  const changes = yield* lists.changes(prairie)
+  const each = yield* Effect.forEach(
+    imports,
+    Effect.fnUntraced(function* (importId): Effect.fn.Return<Record<string, unknown>, StorageUnavailable> {
+      const asked = { importId, organizationId: prairie }
+      const latest = yield* results.latest(asked)
+      const history = yield* results.history(asked)
+      const outcomes = yield* results.outcomes({ ...asked, after: undefined, take: 50 })
+      return { latest, history, outcomes }
+    }),
+    { concurrency: 1 }
+  )
+  const activity = yield* trail.recent(prairie)
+  const count = yield* trail.count(prairie)
+  return { past, changes, each, activity, count }
+}).pipe(Effect.orDie)
+
+/** How SQLite reads the organization's open imports, newest first. */
+const openListPlan = Effect.fnUntraced(function* (executor: SqlExecutor): Effect.fn.Return<ReadonlyArray<string>> {
+  const steps = yield* executor
+    .query(
+      `EXPLAIN QUERY PLAN SELECT id FROM importDraft
+        WHERE organizationId = 'org_prairie' AND draftStanding = 'Open' ORDER BY createdAt DESC, id DESC`
+    )
+    .pipe(Effect.flatMap(PlanRow.Collection.decodeUnknownEffect), Effect.orDie)
+  return A.map(steps, (step) => step.detail)
+})
+
+/** A database holding every kind of row the old tables held, before and after the migration that drops them. */
+const oldTablesDropped = Effect.fnUntraced(function* (): Effect.fn.Return<
+  void,
+  never,
+  Scope.Scope | FileSystem.FileSystem | Path.Path
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const { executor, services } = yield* databaseBefore(oldTablesGone)
+  const rows = yield* path
+    .fromFileUrl(new URL("./fixtures/old-import-tables.sql", import.meta.url))
+    .pipe(Effect.flatMap(fs.readFileString), Effect.orDie)
+  yield* executor.batch([rows]).pipe(Effect.orDie)
+
+  const tablesBefore = yield* tablesIn(executor)
+  const staying = A.filter(tablesBefore, (table) => !A.contains(dropped, table))
+  expect(tablesBefore.length - staying.length).toBe(dropped.length)
+  const stored = yield* rowsIn({ executor, tables: staying })
+  const oldRows = yield* rowsIn({ executor, tables: A.take(dropped, 6) })
+  const readers = yield* Layer.build(screens.pipe(Layer.provide(Layer.succeedContext(services))))
+  const answered = yield* answers.pipe(Effect.provideContext(readers))
+  const planBefore = yield* openListPlan(executor)
+  // Nothing below passes on an empty table: each table that goes holds a row, and each of the catalog's that stays.
+  expect(R.keys(R.filter(oldRows, A.isReadonlyArrayEmpty))).toEqual([])
+  expect(R.keys(R.filter(stored, A.isReadonlyArrayNonEmpty))).toEqual(expect.arrayContaining(living))
+
+  const source = yield* path.fromFileUrl(migrations).pipe(Effect.orDie)
+  yield* appliedFrom({ executor, dir: source })
+
+  const tablesAfter = yield* tablesIn(executor)
+  expect(tablesAfter).toEqual(staying)
+  const kept = yield* rowsIn({ executor, tables: staying })
+  expect(kept).toEqual(stored)
+  const keys = yield* executor.query("PRAGMA foreign_key_check").pipe(Effect.orDie)
+  expect(keys).toEqual([])
+
+  // The past list, every import's result and Activity say what they said. One line is the old side's count of a
+  // take-back the model counted otherwise, and one the confirm of an import that only the old tables knew.
+  const now = yield* answers.pipe(Effect.provideContext(readers))
+  expect(now).toEqual(answered)
+  expect(A.map(now.past.imports, (line) => [line.fileName, line.status, line.items])).toEqual([
+    ["twice.csv", "Imported", 2],
+    ["late.csv", "Imported", 2],
+    ["replaced.csv", "Imported", 2],
+    ["counts.csv", "TakenBack", 0],
+    ["back.csv", "TakenBack", 0]
+  ])
+  expect(A.map(now.activity, (line) => line.detail)).toEqual([
+    "open.csv: 2 rows staged, nothing imported yet",
+    "Created 2 items from old-only.csv",
+    "Created 1 items from twice.csv",
+    "Created 1 items from twice.csv",
+    "Created 2 items from late.csv",
+    "Created 2 items from late.csv",
+    "Created 1 items and replaced 1 from replaced.csv",
+    "counts.csv: removed 1 item, kept 1 that had changed since",
+    "Created 2 items from counts.csv",
+    "back.csv: removed 2 items",
+    "Created 2 items from back.csv"
+  ])
+
+  // `importDraft` keeps the index of the open list, and the list is read as it was.
+  const indexes = yield* namesOf({ executor, query: "SELECT name FROM pragma_index_list('importDraft') ORDER BY name" })
+  expect(indexes).toEqual(["importDraft_standing", "sqlite_autoindex_importDraft_1"])
+  const planAfter = yield* openListPlan(executor)
+  expect(planAfter).toEqual(planBefore)
+  expect(planAfter).toContain(
+    "SEARCH importDraft USING INDEX importDraft_standing (organizationId=? AND draftStanding=?)"
+  )
+  // It keeps its checks and its references too: a standing nobody knows and a member of another organization.
+  for (const refused of [
+    "UPDATE importDraft SET draftStanding = 'Lost'",
+    "UPDATE importDraft SET actorId = 'mem_elena'",
+    "DELETE FROM importDraft"
+  ]) {
+    const failed = yield* Effect.isFailure(executor.batch([refused]))
+    expect(failed, refused).toBe(true)
+  }
 }, Effect.scoped)
 
 layer(NodeServices.layer, { timeout: "120 seconds" })(
   "the migrations re-housed into folders, on Alchemy's ledger",
   (it) => {
     it.effect("migrates the legacy stored vocabulary and keeps the rows it describes", populatedPascalCutover, 120_000)
+
+    it.effect(
+      "drops the import's old tables, and loses no row of another table and nothing a person reads",
+      oldTablesDropped,
+      120_000
+    )
 
     it.effect(
       "hold the very files the flat folder held",
