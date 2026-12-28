@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e9f4499c7138fd9151397efb0051318f48244fddb24103d56296503166bca4aa",
+  "review_key": "similar-code:review:v1:0768aa55add9b99983c4f46bbd41c1bd1c18665be9ba2f7a832e57942e7c8881",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both return the members of cycles. gistCycleMembers relies on a gist class having at most one parent and stays linear on a long cycle. classCycleMembers has to allow several parents for a class, so it takes out the classes that settledClasses settles and walks each one left over. The gist walk would miss a cycle through a second parent, and the class walk would lose the linear time on a gist cycle."
+}

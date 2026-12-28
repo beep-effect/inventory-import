@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6687e8fcc17f668a1340bfbd03ef12aefb2957fdc1e3fdf8fb37840f7fb58e37",
+  "review_key": "similar-code:review:v1:770bb16fe1876f3d3f02f88af57b387614d159bc2f30200575092613c5c82b5b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "classParents lists the local and category parents of one class. c3 reports the parents that are missing and the classes on a cycle, and it needs each kind of parent apart, the gist parent too, since every kind has a sentence of its own."
+}

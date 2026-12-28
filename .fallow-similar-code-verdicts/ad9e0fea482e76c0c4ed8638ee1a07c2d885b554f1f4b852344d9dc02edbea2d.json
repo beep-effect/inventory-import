@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad9e0fea482e76c0c4ed8638ee1a07c2d885b554f1f4b852344d9dc02edbea2d",
+  "review_key": "similar-code:review:v1:f4408e4a056aa56507e850a012f02b5eaf13c78605fe9a361a5fefcc0e34bc5b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 reports a parent that is named and missing, and a cycle. c11 reports a class tagged role that names no local parent at all, a case in which c3 has nothing to say."
+}
