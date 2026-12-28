@@ -39,7 +39,7 @@ import { eraseCommand } from "../src/Erase.command.ts"
 import type { SessionEraseChanges, StoredCapture } from "../src/Erase.rules.ts"
 import { SessionPlan, eraseSession, partlyStored, planSession, sessionErasePlan } from "../src/Erase.rules.ts"
 import { lastWords } from "../src/EraseWords.rules.ts"
-import { eraseStore, onRoute, plantedRun, turnOf, unavailable } from "./support/EraseStore.fixture.ts"
+import { LocalWorker, eraseStore, onRoute, plantedRun, turnOf, unavailable } from "./support/EraseStore.fixture.ts"
 import { saidFailure } from "./support/Processes.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 
@@ -339,6 +339,7 @@ const inReason = "The reason contains the value selected for erasure. Give a rea
 const notHttps = { tag: "TransferStopped", reason: "Give the Worker HTTPS origin with --worker or in the enrollment." }
 
 type Needs =
+  | LocalWorker
   | Command.Environment
   | Digest.Digest
   | SecureRandom.SecureRandom
@@ -350,7 +351,8 @@ const services = Layer.mergeAll(
   NodeServices.layer,
   FetchHttpClient.layer,
   Digest.layerWebCrypto,
-  SecureRandom.layerWebCrypto
+  SecureRandom.layerWebCrypto,
+  LocalWorker.layer
 )
 
 layer(services)("the erase command", (it) => {

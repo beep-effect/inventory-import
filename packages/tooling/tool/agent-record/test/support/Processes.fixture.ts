@@ -22,7 +22,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
 
 /** A finished process that printed `stdout` and exited with `code`. */
-const finished = (answer: { readonly stdout: string; readonly code: number }) =>
+export const finished = (answer: { readonly stdout: string; readonly code: number }) =>
   ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(1),
     exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(answer.code)),

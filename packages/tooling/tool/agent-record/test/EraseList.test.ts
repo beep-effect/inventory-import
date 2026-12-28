@@ -56,7 +56,15 @@ import { checksumOf } from "../src/RollingChecksum.rules.ts"
 import { sharedRebuild } from "../src/SharedRebuild.task.ts"
 import { enrollCommand, sendCommand } from "../src/Transfer.command.ts"
 import type { OnTheWay } from "./support/EraseStore.fixture.ts"
-import { conflicting, eraseStore, onRoute, sessionsBuilt, turnOf, unavailable } from "./support/EraseStore.fixture.ts"
+import {
+  LocalWorker,
+  conflicting,
+  eraseStore,
+  onRoute,
+  sessionsBuilt,
+  turnOf,
+  unavailable
+} from "./support/EraseStore.fixture.ts"
 import { withLines } from "./support/Lines.fixture.ts"
 import { listPrivateModels, modelLine } from "./support/ModelLines.fixture.ts"
 import { captureAt, projectFolder } from "./support/OwnRun.fixture.ts"
@@ -71,6 +79,7 @@ const failedWith = <A, E>(result: Result.Result<A, E>) =>
   )
 
 type Needs =
+  | LocalWorker
   | Command.Environment
   | Digest.Digest
   | SecureRandom.SecureRandom
@@ -98,7 +107,8 @@ const services = Layer.mergeAll(
   NodeServices.layer,
   FetchHttpClient.layer,
   Digest.layerWebCrypto,
-  SecureRandom.layerWebCrypto
+  SecureRandom.layerWebCrypto,
+  LocalWorker.layer
 )
 
 const stopped = (reason: string) => ({ tag: "RebuildStopped", reason })
