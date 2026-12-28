@@ -365,7 +365,8 @@ names each with the tests that run its route (Benjamin, 2026-11-30:
 policy out changes no proof: every locked rule is still required proved. What is lost is that no searched sequence
 runs the policy's own reaction, so its tests carry that route.
 
-Three are left out. The search stops a policy at the first thing it cannot read, and the report says which:
+Three are left out. The search stops a policy at the first thing it cannot read, and the report says which. The night's
+5,000 walks leave the same three out before they start, as a search that meets one takes all its walks again:
 
 | Policy | Where the search stops | The tests that run its route |
 | --- | --- | --- |
