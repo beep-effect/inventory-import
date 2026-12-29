@@ -4,7 +4,7 @@ title: Local-first inventory import
 description: How an operator can work on a file without a connection and reconcile it with the organization’s inventory when back online.
 status: graduated
 stage: graduated
-next: The local CSV rehearsal passed. Three goals follow in order, all local; goals/inventory-comparison-feed is open and first, then offline-import-sharing, then offline-import-readiness.
+next: The local CSV rehearsal passed. Three goals follow in order, all local; goals/inventory-comparison-feed is open and first. goals/offline-import-sharing is planned and its first five steps can start beside it. offline-import-readiness comes last.
 ---
 
 # Local-first inventory import
@@ -90,3 +90,4 @@ List linked goals with `bun run beep docs links explorations/local-first-import`
 - 2026-12-24 — The [rehearsal on merged main](../../goals/offline-import-draft/history/2026-12-24-main.md) passed with the updated local accounts and PGlite. Reconnect left shared drafts, items and activity unchanged.
 - 2026-12-29 — Benjamin chose to build [all three remaining goals, in order](decisions/2026-12-29-all-three-local-first-goals-are-built-in-order.md). They run locally, with nothing deployed.
 - 2026-12-29 — Opened [`inventory-comparison-feed`](../../goals/inventory-comparison-feed/SPEC.md) after checking its plan against the code. The feed’s source is now `itemRow`, and hosted resources are out of scope.
+- 2026-12-29 — Opened [`offline-import-sharing`](../../goals/offline-import-sharing/SPEC.md) after checking its plan against the code. One question on when the device lets go of a shared draft is open for Benjamin.
