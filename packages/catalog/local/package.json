@@ -30,6 +30,7 @@
     "@beep/identity": "workspace:*",
     "@beep/pglite": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@electric-sql/client": "catalog:",
     "@inventory/catalog-contract": "workspace:*",
     "@inventory/catalog-domain": "workspace:*",
     "drizzle-orm": "catalog:",

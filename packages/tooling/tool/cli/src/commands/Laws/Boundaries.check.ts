@@ -1696,7 +1696,10 @@ class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbo
 
 // Only typed commands and schemas cross from the worker into the page.
 const facadeEntries = ["@inventory/catalog-local/Draft", "@inventory/catalog-local/Workspace"]
-const enginePackages = ["@electric-sql/pglite", "@effect/sql-pglite"]
+const engines = ["@electric-sql/pglite", "@effect/sql-pglite"]
+// Reads the inventory feed into the private worker's own copy.
+const feedClient = "@electric-sql/client"
+const enginePackages = [...engines, feedClient]
 const sqlEntry = (entry: string): boolean => /^effect\/(?:unstable\/)?sql(?:\/|$)|^@effect\/sql-/.test(entry)
 const browserModule = (path: string): boolean => /\.(?:browser|schema)\.ts$/.test(path)
 
@@ -1721,19 +1724,19 @@ const driverPolicy: StoragePolicy = {
   ],
   testEntries: ["@beep/pglite/Database", "drizzle-orm/pg-core"],
   exports: { "./Database": "./src/Database.service.ts", "./package.json": "./package.json" },
-  runtime: ["effect", "drizzle-orm", "@beep/browser", ...enginePackages]
+  runtime: ["effect", "drizzle-orm", "@beep/browser", ...engines]
 }
 
 const catalogPolicy: StoragePolicy = {
   publicImports: ["@beep/identity", "@beep/schema", "@inventory/catalog-domain", "@inventory/catalog-contract"],
-  privateEntries: ["@beep/pglite/Database", "drizzle-orm", "drizzle-orm/pg-core"],
+  privateEntries: ["@beep/pglite/Database", "drizzle-orm", "drizzle-orm/pg-core", feedClient],
   testEntries: facadeEntries,
   exports: {
     "./Draft": "./src/Draft.schema.ts",
     "./Workspace": "./src/Workspace.browser.ts",
     "./package.json": "./package.json"
   },
-  runtime: ["effect", "drizzle-orm", "@beep/pglite"]
+  runtime: ["effect", "drizzle-orm", "@beep/pglite", feedClient]
 }
 
 interface StorageImport {

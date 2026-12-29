@@ -113,7 +113,7 @@ const allowed = ({ draft, change }: { readonly draft: Draft; readonly change: Ch
       )
   })
 
-type RevisionCommand = Exclude<Command, { readonly _tag: "Read" | "Stage" }>
+type RevisionCommand = Exclude<Command, { readonly _tag: "Read" | "Stage" | "Compare" }>
 
 const position = ({ draft, command }: { readonly draft: Draft; readonly command: RevisionCommand }) => {
   const cursor = draft.pending.length
@@ -192,6 +192,8 @@ export const execute = Effect.fn("PrivateDraft.execute")(function* (input: {
   const db = yield* Database
   const { request, guard } = input
   const { command } = request
+  // The copy of the inventory answers this one. A draft has nothing to say about it.
+  if (Command.guards.Compare(command)) return yield* refused()
   return yield* db.transaction(
     Effect.fnUntraced(function* (tx): Effect.fn.Return<O.Option<Draft>, DatabaseFailure | S.SchemaError> {
       yield* guard

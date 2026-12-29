@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -14,9 +15,11 @@ import * as Struct from "effect/Struct"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { codecStatics } from "@beep/schema/Wire"
 
+import { Coverage } from "@inventory/catalog-contract/Comparison/values/Coverage.value"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
@@ -236,11 +239,19 @@ const edit = {
 }
 
 /**
+ * How many SKU keys one `Compare` command may name. A longer file is asked for in parts.
+ *
+ * @category constants
+ */
+export const comparedAtOnce = 5000
+
+/**
  * A local request with no network destination
  *
  * **Details**
  *
- * The complete private command set. No operation uploads a file or changes inventory.
+ * The complete private command set. No operation uploads a file or changes inventory. `Compare` reads the verified
+ * copy of the inventory that this browser already holds.
  *
  * @see {@link Command.Encoded} for the shape copied between runtimes.
  * @category models
@@ -251,7 +262,12 @@ export const Command = S.Union([
   S.TaggedStruct("Apply", { ...edit, change: Change }),
   S.TaggedStruct("Continue", edit),
   S.TaggedStruct("Undo", edit),
-  S.TaggedStruct("Redo", edit)
+  S.TaggedStruct("Redo", edit),
+  S.TaggedStruct("Compare", {
+    skus: S.Array(S.String.check(S.isMinLength(1), S.isMaxLength(64)))
+      .check(S.isMaxLength(comparedAtOnce))
+      .annotateKey({ description: "The SKU keys to look up in the verified copy" })
+  })
 ]).pipe(S.toTaggedUnion("_tag"), $I.annotate("Command", { description: "A local request with no network destination" }))
 export type Command = typeof Command.Type
 export declare namespace Command {
@@ -268,6 +284,7 @@ export declare namespace Command {
     | { readonly _tag: "Continue"; readonly id: string; readonly revision: number }
     | { readonly _tag: "Undo"; readonly id: string; readonly revision: number }
     | { readonly _tag: "Redo"; readonly id: string; readonly revision: number }
+    | { readonly _tag: "Compare"; readonly skus: ReadonlyArray<string> }
 }
 
 /**
@@ -354,12 +371,21 @@ export declare namespace Request {
  *
  * A committed state, a safe refusal or an owner announcement. No error includes a cell or a query.
  *
+ * `Compared` holds the stored items found under the keys asked for, as the copy last verified had them, and how far
+ * that copy can be trusted. A key without an item is new only when the coverage is `Verified`. With `Behind` or
+ * `Never` the check is still pending.
+ *
  * @see {@link Reply.Encoded} for the shape copied between runtimes.
  * @category models
  */
 export const Reply = S.Union([
   S.TaggedStruct("Owner", { enrollment: Enrollment, owner: Uuid, applied: S.Natural }),
   S.TaggedStruct("Saved", { ...envelope, draft: S.OptionFromNullOr(Draft) }),
+  S.TaggedStruct("Compared", {
+    ...envelope,
+    coverage: Coverage,
+    items: S.Array(ItemFields).annotateKey({ description: "The stored items found, in no particular order" })
+  }),
   S.TaggedStruct("Failed", { ...envelope })
 ]).pipe(
   S.toTaggedUnion("_tag"),
@@ -394,6 +420,16 @@ export declare namespace Reply {
         readonly draft: Draft.Encoded | null
       }
     | {
+        readonly _tag: "Compared"
+        readonly version: "V1"
+        readonly enrollment: Enrollment.Encoded
+        readonly owner: string
+        readonly tab: string
+        readonly id: string
+        readonly coverage: Coverage.Encoded
+        readonly items: ReadonlyArray<ItemFields.Encoded>
+      }
+    | {
         readonly _tag: "Failed"
         readonly version: "V1"
         readonly enrollment: Enrollment.Encoded
@@ -406,11 +442,22 @@ export declare namespace Reply {
 /**
  * Open a private workspace or verify that the browser can reopen it
  *
+ * **Details**
+ *
+ * `feed` says that the server offers the inventory feed. Without it the worker makes no network request.
+ *
  * @see {@link Start.Encoded} for the opening message
  * @category models
  */
 export const Start = S.TaggedUnion({
-  Serve: { enrollment: Enrollment },
+  Serve: {
+    enrollment: Enrollment,
+    feed: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.annotateKey({ description: "Whether the server offers the inventory feed" })
+    )
+  },
   WriteProbe: { enrollment: Enrollment },
   ReadProbe: { enrollment: Enrollment }
 }).pipe(
@@ -426,7 +473,7 @@ export declare namespace Start {
    * @category models
    */
   export type Encoded =
-    | { readonly _tag: "Serve"; readonly enrollment: Enrollment.Encoded }
+    | { readonly _tag: "Serve"; readonly enrollment: Enrollment.Encoded; readonly feed?: boolean }
     | { readonly _tag: "WriteProbe"; readonly enrollment: Enrollment.Encoded }
     | { readonly _tag: "ReadProbe"; readonly enrollment: Enrollment.Encoded }
 }
