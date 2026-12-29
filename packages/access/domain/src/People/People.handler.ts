@@ -29,6 +29,7 @@ import type {
   OrganizationNotSetUp,
   PersonNotFound
 } from "@inventory/access-contract/People/People.rejection"
+import type { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
@@ -98,6 +99,19 @@ const mintMember = Effect.fnUntraced(function* (): Effect.fn.Return<MemberId, ne
 })
 
 /**
+ * Why the person cannot be added, answered before a command is sent. Where nobody has set up the organization the add
+ * is refused for that instead, so an admin is not told to have someone sign up for an add that would still be refused.
+ */
+const heldBeforeTheAdd = Effect.fnUntraced(function* (held: {
+  readonly model: Pick<MemberCommandsShape, "founded">
+  readonly actor: Member
+  readonly problem: AddPersonProblem
+}): Effect.fn.Return<AddPersonOutcome, OrganizationNotSetUp | StorageUnavailable> {
+  const founded = yield* held.model.founded(held.actor.organizationId)
+  return yield* founded ? Effect.succeed(Result.fail(held.problem)) : Effect.fail(notSetUpError())
+})
+
+/**
  * The add on the access model uses a stored active member id or a fresh one. An active row with a different role
  * is reported as already a member. If another admin just added the account, {@link AddMember.AddedUnderAnotherId}
  * supplies the account's member ID for the retry. If the member was removed between the two sends, the admin decides
@@ -121,13 +135,12 @@ const addOnModel = Effect.fnUntraced(function* (add: {
   })
   const active = O.filter(stored, (row) => !row.removed)
   if (O.exists(active, (row) => row.role !== add.role)) {
-    return Result.fail(
-      alreadyMember({
-        name: add.account.name,
-        existing: active,
-        organization: add.actor.organizationName
-      })
-    )
+    const problem = alreadyMember({
+      name: add.account.name,
+      existing: active,
+      organization: add.actor.organizationName
+    })
+    return yield* heldBeforeTheAdd({ model: add.model, actor: add.actor, problem })
   }
   const member = yield* O.match(active, {
     onSome: (row) => Effect.succeed(row.memberId),
@@ -233,7 +246,8 @@ export const organizationSetUp = Effect.fnUntraced(function* (): Effect.fn.Retur
 
 /**
  * Adds the person who signed up with the command's email. Answers the person, or why not as data: nobody signed up
- * with that email, or they are already a member with another role. Already there with the role asked for is the
+ * with that email, or they are already a member with another role. In an organization nobody has set up it is refused
+ * for that, whoever the email names. Already there with the role asked for is the
  * same add: the person comes back and nothing is written. The add is the model's {@link AddMember.Command}. The
  * handler waits up to ten seconds for the list to show the new member. If the list still lags, {@link ListBehind}
  * returns the recorded person and explains the delay. If the list caught up but the member is gone, the handler
@@ -252,9 +266,9 @@ export const addPerson = Effect.fnUntraced(function* (
   yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
-  const account = yield* store.accountByEmail(command.email)
-  if (O.isNone(account)) return command.email.pipe(noAccount, Result.fail) satisfies AddPersonOutcome
   const model = yield* MemberCommands
+  const account = yield* store.accountByEmail(command.email)
+  if (O.isNone(account)) return yield* heldBeforeTheAdd({ model, actor, problem: noAccount(command.email) })
   return yield* addOnModel({
     model,
     actor,

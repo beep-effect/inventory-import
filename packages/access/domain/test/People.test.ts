@@ -434,6 +434,9 @@ describe("people", () => {
 
         const notSetUp = OrganizationNotSetUp.make({ reason: organizationNotSetUpSentence })
         yield* reads(add("sam@example.test", "editor").pipe(as(dana), Effect.flip), notSetUp)
+        // Neither an email nobody signed up with nor a member with another role is answered before the set-up is.
+        yield* reads(add("nobody@example.test", "editor").pipe(as(dana), Effect.flip), notSetUp)
+        yield* reads(add("marcus@example-works.test", "viewer").pipe(as(dana), Effect.flip), notSetUp)
         const change = changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "viewer" }) })
         yield* reads(change.pipe(as(dana), Effect.flip), notSetUp)
         yield* reads(removePerson(marcus.member.id).pipe(as(dana), Effect.flip), notSetUp)
