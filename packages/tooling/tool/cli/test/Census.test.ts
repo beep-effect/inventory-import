@@ -249,9 +249,8 @@ describe("the census", () => {
     // 10:00 to 10:10:05 is 605 s; 11:00 to 11:20:03 is 1203 s.
     expect(O.flatMap(pullRequest, (tally) => secondsOf(tally.time.p50))).toEqual(O.some(605))
     expect(O.flatMap(pullRequest, (tally) => secondsOf(tally.time.p95))).toEqual(O.some(1203))
-    const push = A.findFirst(found.answers, (tally) => tally.event === "push" && tally.name === "Check, test and build")
-    expect(O.map(push, (tally) => [tally.answered, tally.unanswered])).toEqual(O.some([0, 3]))
-    expect(O.flatMap(push, (tally) => tally.time.p50)).toEqual(O.none())
+    // A push to main starts neither name, so none of its runs is counted as one that did not answer.
+    expect(A.dedupe(A.map(found.answers, (tally) => tally.event))).toEqual(["pull_request", "merge_group"])
   })
 
   it("measures a job's wait and work, leaving a cancelled or skipped job out of both", () => {

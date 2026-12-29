@@ -247,7 +247,7 @@ CI keeps its checks and the orchestrator sends red job lines to the
   the managed labels onto same-repo pull requests (advisory only; no gate reads labels). Each allocated second-stage
   runner derives the plan again (`bun run beep ci plan --verify <partition>`) and fails on any gap. "Check, test and
   build" and "Proofs and search of the model" pass a job skipped by the plan and fail on a failed `plan` or any planned
-  job that failed, was cancelled, or never reported. Every night at 03:17 UTC (and on `workflow_dispatch`), `ci.yml`
+  job that failed, was cancelled, or never reported; a push to `main` starts neither, since nothing waits for them there. Every night at 03:17 UTC (and on `workflow_dispatch`), `ci.yml`
   runs every task forced on `main` including the similar-code scan of the whole repository, in eight parts
   (`similar-code-night`: `ci similar-code-full --part <n>` + `ci similar-code --report`), which lists the pairs that have
   no verdict and fails for none of them; a red

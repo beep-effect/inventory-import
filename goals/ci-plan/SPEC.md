@@ -19,6 +19,10 @@ Measured over recorded `ci.yml` runs in which `main` was green, at least 20 answ
 answers ("Check, test and build" and "Proofs and search of the model"), the p95 is at most 15 minutes on a pull
 request, a merge group and a push, with the wait for a runner counted.
 
+That was read before a push to `main` stopped starting the two names
+([decision](../../explorations/check-selection/decisions/2026-12-29-the-two-summary-jobs-are-left-out-on-main.md)): the
+census now reads their answers on a pull request and in a merge group.
+
 ## Non-goals
 
 - No check, law, test or proof removed, loosened or moved to a later tier.

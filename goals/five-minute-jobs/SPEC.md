@@ -27,7 +27,9 @@ It is reached in two stages:
 
 - No check, law, test or proof removed, loosened or moved off the pull request or the merge group.
 - No paid runner and no self-hosted one.
-- No change to the two required names, to the runners their summaries keep, or to the merge group forcing every task.
+- No change to the two required names, to the runners their summaries keep on a pull request and in a merge group, or to
+  the merge group forcing every task. A push to `main` starts neither summary
+  ([decision](../../explorations/check-selection/decisions/2026-12-29-the-two-summary-jobs-are-left-out-on-main.md)).
 
 ## Constraints
 
