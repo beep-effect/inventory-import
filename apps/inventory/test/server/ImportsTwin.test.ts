@@ -333,6 +333,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | Effect.Error<ReturnType<typeof upload>>
         | ImportNotFound
         | AlreadyImported
+        | DraftBusy
         | DraftMoved
         | InternalServerErrorProblem
         | SchemaError,
