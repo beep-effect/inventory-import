@@ -67,7 +67,8 @@ By what each one waits for:
 - **Code or a test that can be built now** (0): none. All ten
   [settled steps](history/2026-12-25-how-the-old-import-tables-leave.md) that end the second write to D1 and drop the
   old import tables are merged.
-- **The people model's release** (1): access-08.
+- **The code of a decision taken on December 29** (1): access-08. Benjamin chose to remove create-organization
+  everywhere, so it no longer waits for the people model's release.
 - **The end of the site's own writer of people** (1): access-22. Every organization on every stage has to be founded
   first, and then that writer is removed. Nobody starts on it before.
 
@@ -426,7 +427,7 @@ See the [People previews](history/2026-12-16-move-6-held-directory.md), [members
   [ChangingRole.prove.test.ts](../../packages/access/domain/test/ChangingRole.prove.test.ts), [RemovingMember.prove.test.ts](../../packages/access/domain/test/RemovingMember.prove.test.ts), [Members.story.test.ts](../../packages/access/domain/test/Members.story.test.ts)
 - **access-07** `done` The account claim prevents double joins and permits a fresh join after removal.
   [Adding.story.test.ts](../../packages/access/domain/test/Adding.story.test.ts), [AddingMember.prove.test.ts](../../packages/access/domain/test/AddingMember.prove.test.ts)
-- **access-08** `open` Better Auth's member, invitation and delete routes are closed on every stage, and founding is one operator decision. `/organization/create` stays open on a stage that allows it, and rename, teams and custom roles stay open. The browser's client still offers `createOrganization`. Its removal waits for the people model's release ([decision](../../decisions/2026-12-16-create-organization-closes-per-stage-with-words-for-a-new-account.md)).
+- **access-08** `open` Better Auth's member, invitation and delete routes are closed on every stage, and founding is one operator decision. `/organization/create` stays open on a stage that allows it, and rename, teams and custom roles stay open. The browser's client still offers `createOrganization`. On December 29 Benjamin chose to remove create-organization everywhere ([decision](../../decisions/2026-12-29-only-an-operator-founds-an-organization-everywhere.md)). The code follows in its own pull request.
   [OrganizationEndpoints.slow.test.ts](../../packages/access/host/test/OrganizationEndpoints.slow.test.ts), [Auth.slow.test.ts](../../apps/inventory/test/server/Auth.slow.test.ts), [Founding.story.test.ts](../../packages/access/domain/test/Founding.story.test.ts), [Founding.prove.test.ts](../../packages/access/domain/test/Founding.prove.test.ts)
 - **access-09** `done` The admin and member surfaces reject missing sessions and wrong roles.
   [AccessApis.api.test.ts](../../packages/access/domain/test/AccessApis.api.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
