@@ -165,7 +165,12 @@ interface EndedJob {
 }
 
 /** How the names of the night's jobs that only report begin. No merge waits for one, however it ends. */
-const REPORTING = ["Reading for the weekly CI relevance report", "Weekly CI relevance", "Report the night on main"]
+const REPORTING = [
+  "Reading for the weekly CI relevance report",
+  "Weekly CI relevance",
+  "Report the night on main",
+  "Fallow similar code, part"
+]
 
 const reports = (job: EndedJob): boolean => A.some(REPORTING, (start) => Str.startsWith(start)(bareJobName(job.name)))
 const addsUp = (job: EndedJob): boolean => A.contains(requiredNames, bareJobName(job.name))
@@ -249,6 +254,25 @@ export const runsToRead = (attempts: ReadonlyArray<RunAttempt>): ReadonlyArray<R
   )
 
 /**
+ * `main`'s push runs that still say something once its last night is known, newest first: the newest, and those made
+ * after the night when that ended green. A night runs every check on the `main` of its start, so a green one says that
+ * whatever failed in a push before it passes since.
+ *
+ * @category getters
+ */
+export const sinceNight = (input: {
+  readonly attempts: ReadonlyArray<RunAttempt>
+  readonly night: O.Option<RunAttempt>
+}): ReadonlyArray<RunAttempt> =>
+  input.night.pipe(
+    O.filter((night) => O.contains(night.conclusion, "success")),
+    O.match({
+      onNone: () => input.attempts,
+      onSome: (green) => A.filter(input.attempts, (attempt, index) => index === 0 || attempt.runId > green.runId)
+    })
+  )
+
+/**
  * How `main` stands from its push runs, newest first: the newest run, or, when that one is green, the newest older run
  * with a red job whose checks have not all passed since, holding those jobs alone.
  *
@@ -260,7 +284,10 @@ export const runsToRead = (attempts: ReadonlyArray<RunAttempt>): ReadonlyArray<R
  *
  * **Gotchas**
  *
- * A check renamed while it is red is never seen to pass. Rerun the red run, or name its job in the line `Mends main:`.
+ * - A check renamed while it is red, or held by a job with another one no later push reaches, is never seen to pass here.
+ *   A green night clears it (`sinceNight`), and `gh workflow run ci.yml --ref main` asks for one. A rerun of the red run
+ *   checks the same commit, so it clears a flake alone.
+ * - The plan can give a check fewer of its tasks and keep its name, so a later pass may be of fewer tasks than failed.
  *
  * @category getters
  */

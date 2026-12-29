@@ -40,6 +40,7 @@ import {
   requiredStateOf,
   runsToRead,
   settledByStanding,
+  sinceNight,
   speakingAttempt,
   stoppedAtWork,
   testedMainOf
@@ -1225,6 +1226,17 @@ describe("how main stands, from its push runs newest first", () => {
     expect(redOf(mainRunOf([spoken(1)([...code, reading])]))).toEqual({ runId: 1, red: [] })
   })
 
+  it("asks nothing of a push before a green night, which ran every check since", () => {
+    const pushes = A.map([9, 7, 3], (runId) => night({ runId, attempt: 1, state: "failure" }))
+    const kept = (last: O.Option<RunAttempt>) =>
+      A.map(sinceNight({ attempts: pushes, night: last }), (run) => run.runId)
+    expect(kept(O.some(night({ runId: 5, attempt: 1, state: "success" })))).toEqual([9, 7])
+    // The newest push speaks for itself, and a red night clears nothing.
+    expect(kept(O.some(night({ runId: 12, attempt: 1, state: "success" })))).toEqual([9])
+    expect(kept(O.some(night({ runId: 5, attempt: 1, state: "failure" })))).toEqual([9, 7, 3])
+    expect(kept(O.none())).toEqual([9, 7, 3])
+  })
+
   it("reads back to the oldest red run, and the newest alone when none is", () => {
     const green = (runId: number) => night({ runId, attempt: 1, state: "success" })
     const red = (runId: number) => night({ runId, attempt: 1, state: "failure" })
@@ -1282,7 +1294,8 @@ describe("the attempt that speaks for main, of its runs newest first and their a
         "Reading for the weekly CI relevance report, step 3",
         "Weekly CI relevance",
         "Weekly CI relevance is UNFINISHED",
-        "Report the night on main"
+        "Report the night on main",
+        "Fallow similar code, part 3 of 8"
       ],
       (name) => ({ ...waiting, name: `Fleet / ${name}`, steps })
     )
@@ -1295,17 +1308,18 @@ describe("the attempt that speaks for main, of its runs newest first and their a
 })
 
 describe("what the service reads of main, one call at a time", () => {
-  /** A push run: how it ended, how its laws did where that differs, its check of the domains, and if a runner held it. */
+  /** A push run, or a night: how it ended, how its laws did where that differs, its check of the domains, and if a runner held it. */
   type FakeRun = {
     readonly id: number
+    readonly event?: "push" | "schedule"
     readonly conclusion: string
     readonly laws?: string
     readonly domains: string
     readonly held?: boolean
   }
 
-  /** GitHub holding these push runs, two a page, and how each `gh` call was asked. */
-  const mainWith = (pushes: ReadonlyArray<FakeRun>) => {
+  /** GitHub holding these runs, two of an event a page, and how each `gh` call was asked. */
+  const mainWith = (runs: ReadonlyArray<FakeRun>) => {
     const asked = MutableRef.make(A.empty<string>())
     const steps = [{ name: "Set up job", conclusion: "success" }]
     const viewed = (id: string) => {
@@ -1314,7 +1328,7 @@ describe("what the service reads of main, one call at a time", () => {
         laws = conclusion,
         domains,
         held
-      } = O.getOrThrow(A.findFirst(pushes, (run) => `${run.id}` === id))
+      } = O.getOrThrow(A.findFirst(runs, (run) => `${run.id}` === id))
       return {
         jobs: [
           { name: "Fleet / The root laws", status: "completed", conclusion: laws, steps: held === false ? [] : steps },
@@ -1322,26 +1336,24 @@ describe("what the service reads of main, one call at a time", () => {
         ]
       }
     }
-    const listed = (page: number) => ({
-      workflow_runs: A.map(A.take(A.drop(pushes, (page - 1) * 2), 2), ({ id, conclusion }) => ({
-        id,
-        head_sha: MAIN_A,
-        run_attempt: 1,
-        status: "completed",
-        conclusion
-      }))
-    })
+    const listed = (path: string) => {
+      const ofEvent = A.filter(runs, ({ event = "push" }) => Str.includes(`event=${event}&`)(path))
+      return {
+        workflow_runs: A.map(
+          A.take(A.drop(ofEvent, (Number(Str.slice(-1)(path)) - 1) * 2), 2),
+          ({ id, conclusion }) => ({ id, head_sha: MAIN_A, run_attempt: 1, status: "completed", conclusion })
+        )
+      }
+    }
+    const said = (path: string) => (Str.includes("event=push&")(path) ? `page ${Str.slice(-1)(path)}` : "nights")
     const answer = (args: ReadonlyArray<string>) => {
       const [first = "", path = "", id = ""] = args
-      return first === "api" ? listed(Number(Str.slice(-1)(path))) : viewed(id)
+      return first === "api" ? listed(path) : viewed(id)
     }
     const github = MergeGitHubLive.pipe(
       Layer.provide(
         repoRunLayer((_, args) => {
-          MutableRef.update(
-            asked,
-            A.append(args[0] === "api" ? `page ${Str.slice(-1)(args[1] ?? "")}` : `jobs ${args[2]}`)
-          )
+          MutableRef.update(asked, A.append(args[0] === "api" ? said(args[1] ?? "") : `jobs ${args[2]}`))
           const stdout = json(answer(args))
           return Effect.succeed(toolAnswer({ code: 0, stdout, stderr: "", bytes: new TextEncoder().encode(stdout) }))
         })
@@ -1388,7 +1400,30 @@ describe("what the service reads of main, one call at a time", () => {
       ])
       const main = yield* read
       expect(main).toEqual({ runId: 3, red: ["Fleet / Domain verification"] })
-      expect(MutableRef.get(asked)).toEqual(["page 1", "page 2", "page 3", "jobs 5", "jobs 4", "jobs 3"])
+      expect(MutableRef.get(asked)).toEqual([
+        "page 1",
+        "page 2",
+        "page 3",
+        "nights",
+        "nights",
+        "jobs 5",
+        "jobs 4",
+        "jobs 3"
+      ])
+    })
+  )
+
+  it.effect(
+    "reads no jobs of a red push that a green night came after",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { read, asked } = mainWith([
+        { id: 5, conclusion: "success", domains: "success" },
+        { id: 4, event: "schedule", conclusion: "success", domains: "success" },
+        { id: 3, conclusion: "failure", domains: "success" }
+      ])
+      const main = yield* read
+      expect(main).toEqual({ runId: 5, red: [] })
+      expect(A.filter(MutableRef.get(asked), Str.startsWith("jobs"))).toEqual(["jobs 5"])
     })
   )
 
