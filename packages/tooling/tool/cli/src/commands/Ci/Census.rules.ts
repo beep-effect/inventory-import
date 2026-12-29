@@ -389,8 +389,10 @@ export const secondsCell = (time: O.Option<Duration.Duration>): string =>
  */
 export const answeredFloor = 20
 
-/** What an event asked of one job over the window: how many runs started it, how many of those were measured,
- * and the longest p95 among the runners that held it, which is its slowest run when fewer than the floor were measured. */
+/**
+ * What an event asked of one job over the window: how many runs started it, how many of those were measured, and
+ * the longest p95 among the runners that held it, which is its slowest run when fewer than the floor were measured.
+ */
 const askedOf = (census: Census) => (event: CensusEvent) => {
   const tallies = A.filter(census.jobs, (tally) => tally.event === event)
   const held = A.flatMap(tallies, (tally) =>
