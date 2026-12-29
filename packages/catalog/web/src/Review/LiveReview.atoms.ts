@@ -820,13 +820,12 @@ const runQueue = apiRuntime.fn<Input>()(
       const again = ActWaiting.make({
         act: QueuedReviewAct.make(
           isGroup
-            ? {
-                ...act,
+            ? Struct.assign(act, {
                 commandId,
-                command: DecideGroup.Command.make({ ...command, seen: read.place.change }),
+                command: DecideGroup.Command.make(Struct.assign(command, { seen: read.place.change })),
                 settles: O.some([resent])
-              }
-            : { ...act, commandId }
+              })
+            : Struct.assign(act, { commandId })
         )
       })
       yield* lock.withPermit(
