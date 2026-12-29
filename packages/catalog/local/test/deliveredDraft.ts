@@ -7,8 +7,10 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -18,25 +20,38 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import type { DatabaseFailure } from "@beep/pglite/Database"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
-import { chosen, undone } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
+import {
+  chosen,
+  holdOf,
+  useMine as minePassed,
+  useTheirs as theirsKept,
+  undone
+} from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
+import { columnsPicked } from "@inventory/catalog-domain/Delivery/ColumnPick.rules"
 import { resumed, started } from "@inventory/catalog-domain/Delivery/DraftSharing.rules"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
+import { FieldColumns } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { applyPatch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Change, Draft, Intent } from "@inventory/catalog-local/Draft"
 
 import type { DeliveryRun } from "../src/internal/deliverDraft.ts"
 import { deliverDraft } from "../src/internal/deliverDraft.ts"
 import type { DraftDelivery } from "../src/internal/draftDelivery.ts"
-import type { Fate } from "../src/internal/draftDeliveryMemory.ts"
-import { DeliveryServer, DraftDeliveryMemory } from "../src/internal/draftDeliveryMemory.ts"
+import type { Fate, ServerImport } from "../src/internal/draftDeliveryMemory.ts"
+import { DeliveryServer, DraftDeliveryMemory, colleagueDoes } from "../src/internal/draftDeliveryMemory.ts"
 import type { DraftRecord, KeptDraft } from "../src/internal/draftRecord.ts"
 import { draftRecordMemory } from "../src/internal/draftRecordMemory.ts"
 import { draftSource } from "./savedDraft.ts"
@@ -97,8 +112,11 @@ export const delivered = Effect.fnUntraced(function* (
   return yield* deliverDraft(draft.draftId)
 })
 
-const isOver = (delivery: ChoiceDelivery) =>
-  ChoiceDelivery.guards.Cancelled(delivery) || ChoiceDelivery.guards.Cancelling(delivery)
+/** The fates under which the import, once it has the file, records the next choice and nobody hears it did. */
+export const lostReply: ReadonlyArray<Fate> = ["Answered", "LostReply"]
+
+/** True for a choice the person has undone, whatever is still to be done about it. */
+const isOver = ChoiceDelivery.isAnyOf(["Cancelled", "Cancelling", "TakeBackOwed", "TakeBackSent", "TakenBack"])
 
 /** The choices still in force on the device, oldest first. */
 const live = ({ draft, intents }: KeptDraft): ReadonlyArray<Intent> => {
@@ -164,3 +182,75 @@ export const undoes = Effect.fnUntraced(function* (): Effect.fn.Return<void, nev
     { concurrency: 1, discard: true }
   )
 })
+
+/** Answers the hold on the screen with one of the two picks it offers. */
+const answersHold = (pick: typeof minePassed): Effect.Effect<void, never, Kept> =>
+  onDraft((draft) =>
+    A.reduce(draft.choices, draft, (held, { id }) =>
+      O.match(holdOf({ draft: held, id }), { onNone: () => held, onSome: (hold) => pick({ draft: held, id, hold }) })
+    )
+  )
+
+export const usesMine = answersHold(minePassed)
+export const usesTheirs = answersHold(theirsKept)
+
+/** Every row's decision as the import holds it. */
+export const decisionsIn = ({ rows }: ServerImport): R.ReadonlyRecord<string, RowDecision> =>
+  R.getSomes(
+    R.map(rows, ({ state }) => (RowState.guards.Decided(state) ? FlagsText.decodeOption(state.flags) : O.none()))
+  )
+
+const by = "colleague"
+
+/** Changes the one import, as anyone but this device would. */
+export const colleague = Effect.fnUntraced(function* (
+  step: (held: ServerImport) => ServerImport
+): Effect.fn.Return<void, never, DeliveryServer> {
+  const server = yield* DeliveryServer
+  yield* server.change((state) => ({ ...state, imports: HashMap.map(state.imports, step) }))
+})
+
+/** A colleague decides something about the row, over whatever it holds. */
+export const colleagueDecides = Effect.fnUntraced(function* (
+  patch: Patch
+): Effect.fn.Return<void, S.SchemaError, DeliveryServer> {
+  const server = yield* DeliveryServer
+  const { imports } = yield* server.state
+  yield* Effect.forEach(
+    HashMap.toEntries(imports),
+    Effect.fnUntraced(function* ([importId, { rows, columnsAt }]): Effect.fn.Return<
+      void,
+      S.SchemaError,
+      DeliveryServer
+    > {
+      const before = R.get(rows, row).pipe(
+        O.map(({ state }) => state),
+        O.filter(RowState.guards.Decided),
+        O.flatMap(({ flags }) => FlagsText.decodeOption(flags))
+      )
+      const flags = yield* before.pipe(applyPatch(patch), FlagsText.encodeEffect)
+      const madeOn = A.length(columnsAt) - 1
+      const decision = { importId, row, step: uuid(), flags, madeOn, label: "Value changed" }
+      yield* colleague((held) => colleagueDoes.decidedBy({ held, by, decision }))
+    }),
+    { concurrency: 1, discard: true }
+  )
+})
+
+export const colleagueTypes = ({ field, value }: { readonly field: Field; readonly value: string }) =>
+  colleagueDecides(Patch.cases.Edit.make({ column: field, value }))
+
+/** A colleague gives a field another column. Picking the one it reads already changes nothing. */
+export const colleaguePicks = ({ field, column }: { readonly field: Field; readonly column: O.Option<number> }) =>
+  colleague((held) =>
+    O.match(A.last(held.columnsAt), {
+      onNone: () => held,
+      onSome: (at) => {
+        const columns = columnsPicked({ at, head: StagedHead.make(held.start.head), field, column })
+        return FieldColumns.equivalence(at.columns, columns) ? held : colleagueDoes.matchedBy({ held, by, columns })
+      }
+    })
+  )
+
+/** The row's current decision is taken back in the shared review. */
+export const colleagueUndoes = colleague((held) => colleagueDoes.undoneBy({ held, by, row, step: uuid() }))

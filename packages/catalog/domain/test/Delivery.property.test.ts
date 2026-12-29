@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
@@ -20,6 +21,7 @@ import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecisi
 import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { CancelAnswer } from "@inventory/catalog-domain/Delivery/values/CancelAnswer.value"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
+import { ChoiceHold, HoldReason, ShownImport } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
 import { ChoiceRefusal } from "@inventory/catalog-domain/Delivery/values/ChoiceRefusal.value"
 import { ConfirmBlock } from "@inventory/catalog-domain/Delivery/values/ConfirmBlock.value"
 import { ChoiceCommand, FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
@@ -42,7 +44,10 @@ const schemas: R.ReadonlyRecord<string, S.Codec<unknown, unknown>> = {
   Sharing,
   SendAnswer,
   CancelAnswer,
-  ConfirmBlock
+  ConfirmBlock,
+  ShownImport,
+  HoldReason,
+  ChoiceHold
 }
 
 class CommandTexts extends S.Opaque<CommandTexts, { readonly brand: unique symbol }>()(
@@ -59,16 +64,29 @@ const readableCommand = Effect.fnUntraced(function* (input: {
   const columns = yield* ColumnsText.encodeEffect(input.texts.columns)
   return ChoiceCommand.match(input.command, {
     MatchColumn: (command) => MatchColumn.Command.make(Struct.assign(command, { columns })),
-    DecideRow: (command) => DecideRow.Command.make(Struct.assign(command, { flags, notice }))
+    DecideRow: (command) => DecideRow.Command.make(Struct.assign(command, { flags, notice })),
+    UndoRowStep: (command) => command
   })
 })
 
-/** One delivery of every kind. All but the unsent and the cancelled carry the command. */
-const deliveriesOf = (sent: FrozenCommand): ReadonlyArray<ChoiceDelivery> => [
+/** One delivery of every kind, with and without each part that may be missing. */
+const deliveriesOf = ({
+  sent,
+  hold
+}: {
+  readonly sent: FrozenCommand
+  readonly hold: ChoiceHold
+}): ReadonlyArray<ChoiceDelivery> => [
   ChoiceDelivery.cases.Unsent.make({}),
+  ChoiceDelivery.cases.Unsent.make({ held: O.some(hold), allowed: hold.shown }),
   ChoiceDelivery.cases.Sent.make({ sent }),
   ChoiceDelivery.cases.Cancelling.make({ sent, withdrawal: { id: sent.id, answer: "NotYetKnown" } }),
-  ChoiceDelivery.cases.Accepted.make({ sent, change: 0 }),
+  ChoiceDelivery.cases.Accepted.make({ sent: O.some(sent), change: 3 }),
+  ChoiceDelivery.cases.Accepted.make({ sent: O.none(), change: 0 }),
+  ChoiceDelivery.cases.TakeBackOwed.make({ sent, change: 3, held: O.some(hold), allowed: hold.shown }),
+  ChoiceDelivery.cases.TakeBackSent.make({ sent, change: 3, undo: sent }),
+  ChoiceDelivery.cases.TakenBack.make({ change: 3, undo: O.some({ sent, change: 4 }) }),
+  ChoiceDelivery.cases.TakenBack.make({ change: 3, undo: O.none() }),
   ChoiceDelivery.cases.Cancelled.make({}),
   ChoiceDelivery.cases.Refused.make({ sent, reason: NotOpen.make({}) })
 ]
@@ -93,10 +111,15 @@ describe("what a device keeps about sharing a draft", () => {
 
   it.effect.prop(
     "a draft is read back with every choice at the point it had reached, and the command it was sent with",
-    [Arbitrary.schema(FrozenCommand), Arbitrary.schema(CommandTexts), Arbitrary.schema(Sharing)],
-    Effect.fnUntraced(function* ([generated, texts, sharing]): Effect.fn.Return<void, S.SchemaError> {
+    [
+      Arbitrary.schema(FrozenCommand),
+      Arbitrary.schema(CommandTexts),
+      Arbitrary.schema(Sharing),
+      Arbitrary.schema(ChoiceHold)
+    ],
+    Effect.fnUntraced(function* ([generated, texts, sharing, hold]): Effect.fn.Return<void, S.SchemaError> {
       const command = yield* readableCommand({ command: generated.command, texts })
-      const deliveries = deliveriesOf(FrozenCommand.make({ id: generated.id, command }))
+      const deliveries = deliveriesOf({ sent: FrozenCommand.make({ id: generated.id, command }), hold })
       const choices = A.map(deliveries, (delivery) => SharedChoice.make({ id: Uuid.make(other), delivery }))
       const draft = SharedDraft.make({ draftId: Uuid.make(draftId), sharing, choices })
       const saved = yield* S.encodeEffect(S.fromJsonString(SharedDraft))(draft)

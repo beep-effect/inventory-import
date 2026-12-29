@@ -4,7 +4,8 @@
  *
  * **Details**
  *
- * Group decisions and a colleague's undo are not in it: a draft made on a device sends neither.
+ * A row is held as the model holds it, with the decisions under the current one, so an undo puts back what was there.
+ * Group decisions are not in it: a draft made on a device sends none.
  *
  * @packageDocumentation
  */
@@ -19,6 +20,7 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -26,7 +28,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
-import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
@@ -46,6 +47,7 @@ import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftStanding } from "@inventory/catalog-domain/Draft/values/DraftStanding.value"
 import { ImportReviewRead, ReviewProgress } from "@inventory/catalog-domain/Draft/values/ImportReviewRead.value"
+import { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
 import {
   ConfirmedSince,
   ImportNotFound,
@@ -58,9 +60,16 @@ import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsA
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { ColumnsText, FieldColumns, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
+import { NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
+import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
+import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
 import { chunkProblem } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
+import { noLevel, seal, sizesAreTrue } from "@inventory/catalog-domain/values/Level.value"
 
 import type { DraftDeliveryShape } from "./draftDelivery.ts"
 import { DeliveryStopped, DraftDelivery, FileNotTaken } from "./draftDelivery.ts"
@@ -107,14 +116,10 @@ export declare namespace Fate {
     | "NotPermitted"
 }
 
-/** A row's decision, with the text the command carried it in. */
+/** A row as the import holds it, and every decision under its current one, oldest first. */
 interface ServerRow {
-  readonly row: DecisionRow["row"]
-  readonly change: number
-  readonly madeOn: number
-  readonly by: string
-  readonly flags: string
-  readonly decision: RowDecision
+  readonly state: RowState.State
+  readonly under: ReadonlyArray<RowState.Decided>
 }
 
 /**
@@ -130,6 +135,8 @@ export interface ServerImport {
   readonly changes: number
   readonly columnsAt: ColumnsAt
   readonly rows: R.ReadonlyRecord<string, ServerRow>
+  /** The name of whoever made each change, by its number. */
+  readonly names: R.ReadonlyRecord<string, string>
 }
 
 interface ServerAttempt {
@@ -182,10 +189,8 @@ export class DeliveryServer extends Context.Service<DeliveryServer, DeliveryServ
 
 type Answer<A, E = never> = readonly [Result.Result<A, E | DeliveryStopped>, ServerState]
 
-/** A command with its text read, so that recording it is one step. */
-type Readable =
-  | { readonly command: MatchColumn.Command; readonly columns: FieldColumns }
-  | { readonly command: DecideRow.Command; readonly decision: RowDecision }
+/** A command with its text read: what it makes of the import, the same import when it changes nothing, or its refusal. */
+type Step = (held: ServerImport) => Result.Result<ServerImport, ChoiceRefusal>
 
 const sameStart = S.toEquivalence(UploadStart)
 const member = "member"
@@ -249,7 +254,8 @@ const staged = (start: UploadStart): ServerImport => ({
       columns: fieldColumnsOf(matchColumns({ table: headTable(start), choices: [] }))
     })
   ],
-  rows: {}
+  rows: {},
+  names: {}
 })
 
 const finishIn = ({
@@ -281,54 +287,192 @@ const finishIn = ({
   })
 }
 
-/** The refusal of a decision made on another state of the row than the import holds. */
-const rowRefusal = (input: { readonly held: O.Option<ServerRow>; readonly saw: number }): O.Option<ChoiceRefusal> =>
-  O.match(input.held, {
-    onNone: () => (input.saw === 0 ? O.none() : O.some(DecideRow.NoLongerThere.make({}))),
-    onSome: ({ by, change }) => {
-      if (input.saw === change) return O.none()
-      return O.some(
-        input.saw > change ? DecideRow.PutBackSince.make({ by, change }) : DecideRow.DecidedSince.make({ by, change })
-      )
-    }
+const rowOf = ({ held, row }: { readonly held: ServerImport; readonly row: string }): ServerRow => {
+  const at = R.get(held.rows, row)
+  return {
+    state: O.match(at, { onNone: () => Row.definition.initial, onSome: ({ state }) => state }),
+    under: O.match(at, { onNone: () => [], onSome: ({ under }) => under })
+  }
+}
+
+/** The import once a member's match was recorded. */
+const matchedBy = (input: {
+  readonly held: ServerImport
+  readonly by: string
+  readonly columns: FieldColumns
+}): ServerImport => {
+  const { held, by, columns } = input
+  const change = held.changes + 1
+  const next = MatchingColumns.make({ matching: matchingOf(held) + 1, change, columns })
+  return {
+    ...held,
+    changes: change,
+    columnsAt: A.append(held.columnsAt, next),
+    names: R.set(held.names, String(change), by)
+  }
+}
+
+/** The import once a member's decision on a row was recorded. */
+const decidedBy = (input: {
+  readonly held: ServerImport
+  readonly by: string
+  readonly decision: Pick<DecideRow.Command, "importId" | "row" | "step" | "flags" | "madeOn" | "label">
+}): ServerImport => {
+  const { held, by, decision } = input
+  const { importId, row, step, flags, madeOn, label } = decision
+  const change = held.changes + 1
+  const { state, under } = rowOf({ held, row })
+  const event = RowDecided.Event.make({ importId, organizationId: "org-1", change, by, step, flags, madeOn, label })
+  const next: ServerRow = {
+    state: RowDecided.evolve(state, event),
+    under: RowState.guards.Decided(state) ? A.append(under, state) : under
+  }
+  return {
+    ...held,
+    changes: change,
+    rows: R.set(held.rows, row, next),
+    names: R.set(held.names, String(change), by)
+  }
+}
+
+/** What an undo of the row's current decision has to bring, as the row's own history has it. */
+const levelOf = ({ under }: ServerRow): Pick<UndoLevel, "next" | "below"> =>
+  O.match(A.last(under), {
+    onNone: () => ({ next: noLevel, below: "" }),
+    onSome: (prior) => ({ next: prior.under, below: prior.below })
   })
 
-/** The import with the command recorded, the import unchanged where it reads that way already, or the refusal. */
-const decided = (input: {
+/** The import once a member took the row's current decision back. */
+const undoneBy = (input: {
   readonly held: ServerImport
-  readonly readable: Readable
-}): Result.Result<ServerImport, ChoiceRefusal> => {
-  const { held, readable } = input
-  const { command } = readable
-  const matching = matchingOf(held)
+  readonly by: string
+  readonly row: string
+  readonly step: string
+}): ServerImport => {
+  const { held, by, row, step } = input
+  const at = rowOf({ held, row })
+  if (!RowState.guards.Decided(at.state)) return held
   const change = held.changes + 1
-  if (!DraftStanding.is.Open(held.standing)) return Result.fail(NotOpen.make({}))
-  if (command.opening !== held.opening) return Result.fail(ConfirmedSince.make({}))
-  if ("columns" in readable) {
-    if (readable.command.saw !== matching) return Result.fail(MatchedSince.make({ matching }))
-    const { columns } = readable
-    if (O.exists(A.last(held.columnsAt), (now) => FieldColumns.equivalence(now.columns, columns)))
-      return Result.succeed(held)
-    const next = MatchingColumns.make({ matching: matching + 1, change, columns })
-    return Result.succeed({ ...held, changes: change, columnsAt: A.append(held.columnsAt, next) })
+  const event = StepUndone.Event.make({ ...levelOf(at), undo: at.state.change, step, by })
+  const next: ServerRow = { state: StepUndone.evolve(at.state, event), under: A.dropRight(at.under, 1) }
+  return {
+    ...held,
+    changes: change,
+    rows: R.set(held.rows, row, next),
+    names: R.set(held.names, String(change), by)
   }
-  const { row, saw, madeOn, flags } = readable.command
-  const now = R.get(held.rows, row)
-  const refusal = rowRefusal({ held: now, saw })
-  if (O.isSome(refusal)) return Result.fail(refusal.value)
-  if (madeOn !== matching) return Result.fail(MatchedSince.make({ matching }))
-  if (O.exists(now, (current) => current.flags === flags)) return Result.succeed(held)
-  const next: ServerRow = { row, change, madeOn, by: member, flags, decision: readable.decision }
-  return Result.succeed({ ...held, changes: change, rows: R.set(held.rows, row, next) })
 }
+
+/**
+ * What a colleague does to an import while a draft is on its way to it.
+ *
+ * @category converting
+ */
+export const colleagueDoes = { matchedBy, decidedBy, undoneBy }
+
+/** The refusal of any act on an import that is confirmed, or was confirmed since the act was made. */
+const openRefusal = (input: {
+  readonly held: ServerImport
+  readonly command: ChoiceCommand
+}): O.Option<ChoiceRefusal> => {
+  const { held, command } = input
+  if (!DraftStanding.is.Open(held.standing)) return O.some(NotOpen.make({}))
+  return command.opening === held.opening ? O.none() : O.some(ConfirmedSince.make({}))
+}
+
+/** The refusal of a decision made on another state of the row than the import holds. */
+const rowRefusal = (input: { readonly state: RowState.State; readonly saw: number }): O.Option<ChoiceRefusal> => {
+  const { state, saw } = input
+  if (!RowState.guards.Decided(state)) return saw === 0 ? O.none() : O.some(DecideRow.NoLongerThere.make({}))
+  const { by, change } = state
+  if (saw === change) return O.none()
+  return O.some(
+    saw > change ? DecideRow.PutBackSince.make({ by, change }) : DecideRow.DecidedSince.make({ by, change })
+  )
+}
+
+const undoneRefusal = (input: {
+  readonly state: RowState.State
+  readonly sawUndone: number
+}): O.Option<ChoiceRefusal> => {
+  const { by, change } = input.state.undone
+  return change === input.sawUndone ? O.none() : O.some(UndoneSince.make({ by, change }))
+}
+
+const matchingRefusal = (input: { readonly held: ServerImport; readonly madeOn: number }): O.Option<ChoiceRefusal> => {
+  const matching = matchingOf(input.held)
+  return input.madeOn === matching ? O.none() : O.some(MatchedSince.make({ matching }))
+}
+
+/** The first of some refusals, or what the act makes of the import. */
+const unless = (input: {
+  readonly refusals: ReadonlyArray<O.Option<ChoiceRefusal>>
+  readonly next: () => Result.Result<ServerImport, ChoiceRefusal>
+}): Result.Result<ServerImport, ChoiceRefusal> =>
+  O.match(O.firstSomeOf(input.refusals), { onNone: input.next, onSome: (refusal) => Result.fail(refusal) })
+
+const matchStep =
+  (input: { readonly command: MatchColumn.Command; readonly columns: FieldColumns }): Step =>
+  (held) => {
+    const { command, columns } = input
+    return unless({
+      refusals: [openRefusal({ held, command }), matchingRefusal({ held, madeOn: command.saw })],
+      next: () =>
+        Result.succeed(
+          O.exists(A.last(held.columnsAt), (now) => FieldColumns.equivalence(now.columns, columns))
+            ? held
+            : matchedBy({ held, by: member, columns })
+        )
+    })
+  }
+
+const decideStep =
+  (command: DecideRow.Command): Step =>
+  (held) => {
+    const { state } = rowOf({ held, row: command.row })
+    const { flags, madeOn, saw, sawUndone } = command
+    return unless({
+      refusals: [openRefusal({ held, command }), rowRefusal({ state, saw }), matchingRefusal({ held, madeOn })],
+      next: () =>
+        // The same text on a newer matching is a change, for the decision holds on the columns it was made on.
+        RowState.leavesAsItIs({ row: state, flags, madeOn })
+          ? Result.succeed(held)
+          : unless({
+              refusals: [undoneRefusal({ state, sawUndone })],
+              next: () => Result.succeed(decidedBy({ held, by: member, decision: command }))
+            })
+    })
+  }
+
+const undoStep =
+  (command: UndoRowStep.Command): Step =>
+  (held) => {
+    const { row, step, undo, madeOn, sawUndone, next, below } = command
+    const at = rowOf({ held, row })
+    const { state } = at
+    const holdsStep = RowState.guards.Decided(state) && state.change === undo
+    const isTheirs = holdsStep && state.by === member
+    const isWhatWasUnder =
+      !holdsStep || Str.isEmpty(state.below) || (sizesAreTrue(next) && seal({ level: next, below }) === state.below)
+    return unless({
+      refusals: [
+        openRefusal({ held, command }),
+        isTheirs ? O.none() : O.some(NotYourStep.make({ otherAuthor: holdsStep })),
+        undoneRefusal({ state, sawUndone }),
+        matchingRefusal({ held, madeOn }),
+        isWhatWasUnder ? O.none() : O.some(UndoRowStep.NotWhatWasUnder.make({}))
+      ],
+      next: () => Result.succeed(undoneBy({ held, by: member, row, step }))
+    })
+  }
 
 const sendIn = (input: {
   readonly state: ServerState
   readonly step: Uuid
   readonly sent: FrozenCommand
-  readonly readable: Readable
+  readonly take: Step
 }): Answer<SendAnswer> => {
-  const { step, sent, readable } = input
+  const { step, sent, take } = input
   const { importId } = sent.command
   const state = { ...input.state, heard: A.append(input.state.heard, { step, sent }) }
   const refused = (reason: ChoiceRefusal): Answer<SendAnswer> =>
@@ -342,7 +486,7 @@ const sendIn = (input: {
   }
   const held = HashMap.get(state.imports, importId)
   if (O.isNone(held)) return refused(ImportNotFound.make({ reason: NoImportThere }))
-  return Result.match(decided({ held: held.value, readable }), {
+  return Result.match(take(held.value), {
     onFailure: refused,
     onSuccess: (next) => {
       const change = next.changes === held.value.changes ? 0 : next.changes
@@ -391,18 +535,35 @@ const importRead = (input: {
 }
 
 /** The review as the server sends it. What only a screen draws is left at nothing. */
-const reviewOf = ({ start, standing, opening, changes, columnsAt, rows }: ServerImport): ImportReviewRead => {
+const reviewOf = (held: ServerImport): ImportReviewRead => {
+  const { start, standing, opening, changes, columnsAt, rows, names } = held
   const { head, rowCount } = start
+  const own = R.getSomes(
+    R.map(rows, ({ state }) =>
+      RowState.guards.Decided(state)
+        ? O.map(FlagsText.decodeOption(state.flags), (decision) => ({
+            change: state.change,
+            madeOn: state.madeOn,
+            by: state.by,
+            decision
+          }))
+        : O.none()
+    )
+  )
+  const undone = R.filter(
+    R.map(rows, ({ state }) => state.undone.change),
+    (change) => change > 0
+  )
   const choices = choicesAt({ head: StagedHead.make(head), columnsAt })
   return ImportReviewRead.make({
     place: DraftPlace.make({ change: changes, standing }),
     press: PressPicture.make({ seen: changes, shown: "" }),
-    decisions: A.map(R.values(rows), ({ row, decision, change, by }) =>
-      DecisionRow.make({ row, decision, holds: change, by })
+    decisions: A.map(R.toEntries(own), ([row, { decision, change, by }]) =>
+      DecisionRow.make({ row: DecisionRow.fields.row.make(row), decision, holds: change, by })
     ),
-    own: R.map(rows, ({ change, madeOn, by, decision }) => ({ change, madeOn, by, decision })),
-    namesByChange: {},
-    undone: {},
+    own,
+    namesByChange: names,
+    undone,
     lastGroup: 0,
     opening,
     groups: [],
@@ -428,12 +589,29 @@ const reviewOf = ({ start, standing, opening, changes, columnsAt, rows }: Server
   })
 }
 
-const readableOf = (command: ChoiceCommand): Effect.Effect<Readable, S.SchemaError> =>
+/** What an undo of the member's own current decision brings, or none. */
+const underIn = (input: {
+  readonly state: ServerState
+  readonly importId: ImportId
+  readonly change: number
+}): Answer<O.Option<UndoLevel>> => {
+  const { state, importId, change } = input
+  const held = HashMap.get(state.imports, importId)
+  if (O.isNone(held)) return Tuple.make(stop("NotFound"), state)
+  const found = A.findFirst(
+    R.toEntries(held.value.rows),
+    ([, at]) => RowState.guards.Decided(at.state) && at.state.change === change && at.state.by === member
+  )
+  const level = O.map(found, ([row, at]) => UndoLevel.make({ row: DecisionRow.fields.row.make(row), ...levelOf(at) }))
+  return Tuple.make(Result.succeed(level), state)
+}
+
+const stepOf = (command: ChoiceCommand): Effect.Effect<Step, S.SchemaError> =>
   ChoiceCommand.match(command, {
-    MatchColumn: (match): Effect.Effect<Readable, S.SchemaError> =>
-      Effect.map(ColumnsText.decodeEffect(match.columns), (columns) => ({ command: match, columns })),
-    DecideRow: (decide): Effect.Effect<Readable, S.SchemaError> =>
-      Effect.map(FlagsText.decodeEffect(decide.flags), (decision) => ({ command: decide, decision }))
+    MatchColumn: (match) =>
+      Effect.map(ColumnsText.decodeEffect(match.columns), (columns) => matchStep({ command: match, columns })),
+    DecideRow: (decide) => Effect.as(FlagsText.decodeEffect(decide.flags), decideStep(decide)),
+    UndoRowStep: (undo) => Effect.succeed(undoStep(undo))
   })
 
 /** What one request does to the server and hears back. `behind` tells a read how old it may be. */
@@ -517,21 +695,20 @@ export const DraftDeliveryMemory: Layer.Layer<DraftDelivery | DeliveryServer> = 
         const answer = O.isSome(found) ? Result.succeed(reviewOf(found.value)) : stop("NotFound")
         return Tuple.make(answer, state)
       })
+    const under: DraftDeliveryShape["under"] = (asked) => request(({ state }) => underIn({ state, ...asked }))
     const send: DraftDeliveryShape["send"] = Effect.fnUntraced(function* ({
       step,
       sent
     }): Effect.fn.Return<SendAnswer, DeliveryStopped> {
-      const readable = yield* readableOf(sent.command).pipe(
-        Effect.mapError(() => DeliveryStopped.make({ why: "NoAnswer" }))
-      )
-      return yield* request(({ state }) => sendIn({ state, step, sent, readable }))
+      const take = yield* stepOf(sent.command).pipe(Effect.mapError(() => DeliveryStopped.make({ why: "NoAnswer" })))
+      return yield* request(({ state }) => sendIn({ state, step, sent, take }))
     })
     const cancel: DraftDeliveryShape["cancel"] = (asked) => request(({ state }) => cancelIn({ state, ...asked }))
 
     const state: DeliveryServerShape["state"] = Ref.get(ref)
     const change: DeliveryServerShape["change"] = (step) => Ref.update(ref, step)
 
-    return Context.make(DraftDelivery, DraftDelivery.of({ begin, put, finish, read, send, cancel })).pipe(
+    return Context.make(DraftDelivery, DraftDelivery.of({ begin, put, finish, read, under, send, cancel })).pipe(
       Context.add(DeliveryServer, DeliveryServer.of({ state, change }))
     )
   })

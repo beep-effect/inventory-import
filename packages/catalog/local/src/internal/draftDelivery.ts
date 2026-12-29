@@ -25,6 +25,7 @@ import type { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/Fr
 import type { SendAnswer } from "@inventory/catalog-domain/Delivery/values/SendAnswer.value"
 import { SharingRefusal } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import type { ImportReviewRead } from "@inventory/catalog-domain/Draft/values/ImportReviewRead.value"
+import type { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
 
 import { $I } from "./identity.ts"
 
@@ -126,7 +127,18 @@ export interface DraftDeliveryShape {
     readonly importId: ImportId
     readonly after: O.Option<FrozenCommand>
   }) => Effect.Effect<ImportReviewRead, DeliveryStopped>
-  /** Sends a choice's command under its own id. `step` is the choice's id in the draft, which a withdrawal names. */
+  /**
+   * The history to bring to an undo of the member's own row decision that `change` recorded. None when it is no longer
+   * the row's decision, or is not theirs.
+   */
+  readonly under: (input: {
+    readonly importId: ImportId
+    readonly change: number
+  }) => Effect.Effect<O.Option<UndoLevel>, DeliveryStopped>
+  /**
+   * Sends a command under its own id. `step` is the choice's id in the draft, which a withdrawal names. A take-back is
+   * sent under a step of its own, for the choice's may be withdrawn.
+   */
   readonly send: (input: {
     readonly step: Uuid
     readonly sent: FrozenCommand

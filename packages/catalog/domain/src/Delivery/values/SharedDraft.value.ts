@@ -1,6 +1,6 @@
 /**
- * What a device keeps about sharing one draft made offline. It names the draft and its choices, and holds neither the
- * file nor what was chosen.
+ * What a device keeps about sharing one draft made offline. It names the draft and its choices. The
+ * file and what was chosen are kept elsewhere: a command and the reason a choice waits repeat only the values they need.
  *
  * @packageDocumentation
  */

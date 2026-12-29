@@ -25,8 +25,12 @@ import { matchColumns } from "../Review/Mapping.rules.ts"
 
 const headTable = (head: StagedHead): StagedTable => StagedTable.make(Struct.assign(head, { rows: [] }))
 
-/** What fills each field once a field is given the picked column, every other choice in force kept. */
-const columnsPicked = (input: {
+/**
+ * What fills each field once a field is given the picked column, every other choice in force kept.
+ *
+ * @category getters
+ */
+export const columnsPicked = (input: {
   readonly at: MatchingColumns
   readonly head: StagedHead
   readonly field: Field
