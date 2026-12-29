@@ -1146,6 +1146,18 @@ describe("how main stands, from its push runs newest first", () => {
     expect(redOf(mainRunOf([]))).toEqual({ runId: 0, red: [] })
   })
 
+  it("keeps a red plan in sight behind a green push of documents alone: its domains were never checked", () => {
+    const plan = (conclusion: string) => ({ ...endedJob, name: "Fleet / The plan of this run", conclusion })
+    const documents = spoken(3, [plan("success"), domains("skipped")])
+    const unplanned = spoken(2, [plan("failure"), domains("skipped"), { ...endedJob, conclusion: "skipped" }])
+    expect(redOf(mainRunOf([documents, unplanned, spoken(1, [plan("success"), domains("success")])]))).toEqual({
+      runId: 2,
+      red: ["Fleet / The plan of this run"]
+    })
+    expect(domainsLeftOut(unplanned.jobs)).toBe(false)
+    expect(domainsLeftOut(documents.jobs)).toBe(true)
+  })
+
   it("does not say a run without the job left it out", () => {
     expect(domainsLeftOut([endedJob])).toBe(false)
     expect(domainsLeftOut([domains("skipped")])).toBe(true)
@@ -1186,6 +1198,10 @@ describe("the attempt that speaks for main, of its runs newest first and their a
     const waiting = { ...endedJob, conclusion: "cancelled" }
     expect(stoppedAtWork([endedJob, waiting])).toBe(false)
     expect(stoppedAtWork([endedJob, { ...waiting, steps: [{ name: "Set up job" }] }])).toBe(true)
+    // A job that failed before the rest was cancelled is as red, but not the name that only adds the others up.
+    expect(stoppedAtWork([waiting, { ...endedJob, conclusion: "failure" }])).toBe(true)
+    const summary = { ...endedJob, name: "Fleet / Check, test and build", conclusion: "failure" }
+    expect(stoppedAtWork([waiting, summary])).toBe(false)
   })
 
   it("speaks for nothing when no attempt settled", () => {

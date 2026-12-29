@@ -489,8 +489,8 @@ export interface TaskReach {
 const generatedWrite = "@inventory/patches#generated:write"
 
 /**
- * Whether one of the changed paths is a source `generated:write` reads: a package's `package.json`, or its TypeScript
- * under `src/`.
+ * Whether one of the changed paths is a source `generated:write` reads: a package's `package.json`, a `tsconfig` file
+ * beside it, or its TypeScript under `src/`.
  */
 const generatedSourceChanged = (input: {
   readonly changed: ReadonlyArray<string>
@@ -498,7 +498,7 @@ const generatedSourceChanged = (input: {
 }): boolean => {
   const folders = HashSet.fromIterable(A.map(input.packages, (one) => one.dir))
   return A.some(input.changed, (path) => {
-    const source = Str.match(/^(.+?)\/(?:package\.json|src\/.+(?<!\.d)\.tsx?)$/)(path)
+    const source = Str.match(/^(.+?)\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json|src\/.+(?<!\.d)\.tsx?)$/)(path)
     return O.exists(source, ([, folder]) => folder !== undefined && HashSet.has(folders, folder))
   })
 }

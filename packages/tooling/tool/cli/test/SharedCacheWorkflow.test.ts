@@ -345,6 +345,8 @@ layer(here)("the two required names of fleet-ci.yml", (it) => {
         const job = yield* Effect.fromOption(A.findFirst(R.values(jobs), (one) => one.name === required)).pipe(
           Effect.orDie
         )
+        // Without `always()` GitHub skips the job when one it waits for is red, and a skipped required job counts as passed.
+        expect(job.if, required).toMatch(/^\$\{\{ always\(\) && /)
         const condition = Str.replace("always()", "always")(job.if ?? "")
         for (const { run, github } of runs) {
           const starts = evaluate({ github, always: true })(condition)

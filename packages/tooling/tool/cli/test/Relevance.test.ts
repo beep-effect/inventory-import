@@ -341,6 +341,7 @@ describe("what a job is to a change", () => {
       ["Username and import series", "two-reviewers", O.none()],
       ["The app's slow tests, the first half", "slow-app-third", O.some("turbo-runs-slow-2")],
       ["Check, test and build (all but the two longest)", "rest-short", O.some("turbo-runs-rest")],
+      ["Check, test and build (all but the two longest)", "rest-app-companions", O.some("turbo-runs-rest")],
       ["Check, test and build (drivers)", "rest-app-companions", O.some("turbo-runs-rest-drivers")],
       ["Check, test and build (heaviest modeling)", "rest-drivers", O.some("turbo-runs-rest-modeling-heavy")],
       ["The search of the model", "verify", O.some("turbo-runs-verify")],
@@ -507,7 +508,13 @@ describe("what a task is to a change", () => {
         taskVerdicts({ tasks, forced: false, reach: taskReachOf({ changed: [path], packages, taskSpecs: [] }) }),
         tagOf
       )
-    for (const read of ["packages/a/src/Item/Item.ts", "packages/a/web/src/Page.tsx", "packages/a/package.json"])
+    for (const read of [
+      "packages/a/src/Item/Item.ts",
+      "packages/a/web/src/Page.tsx",
+      "packages/a/package.json",
+      "packages/a/tsconfig.json",
+      "packages/a/tsconfig.test.json"
+    ])
       expect(verdicts(read), read).toStrictEqual(["Reached", "Irrelevant:NoCacheResult"])
     for (const unread of [
       "docs/a.md",
@@ -516,6 +523,7 @@ describe("what a task is to a change", () => {
       "packages/a/src/env.d.ts",
       "packages/a/src/notes.md",
       "vendor/a/src/a.ts",
+      "tsconfig.base.json",
       "package.json"
     ])
       expect(verdicts(unread), unread).toStrictEqual(["Irrelevant:NoCacheResult", "Irrelevant:NoCacheResult"])

@@ -232,7 +232,7 @@ export const previousPartitionNames: ReadonlyArray<{
   },
   {
     id: "rest-others",
-    ids: ["rest-others", "rest-modeling", "rest-short"],
+    ids: ["rest-others", "rest-modeling", "rest-short", "rest-app-companions"],
     name: "Check, test and build (all but the two longest)"
   },
   {

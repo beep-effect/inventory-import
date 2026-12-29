@@ -21,6 +21,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 import { bareJobName } from "../Check/CiPartition.schema.ts"
+import { requiredNames } from "../Ci/Census.rules.ts"
+import { planningJob } from "../Ci/Relevance.rules.ts"
 import type { JobState, MergeInput, MergeTarget, QueueStanding, RunAttempt } from "./PrMerge.schema.ts"
 import { CiJob, MainLanding, MainRun, MergeSubmission, MergeVerdict, PrRun, RequiredHold } from "./PrMerge.schema.ts"
 import type { PrNumber } from "./Provenance.schema.ts"
@@ -145,7 +147,8 @@ const NO_VERDICT = ["cancelled", "skipped"]
 /**
  * Whether an attempt of a run of `main` settled: it finished and was not cancelled or skipped, so its jobs say how
  * `main` stands. One still running, or one cancelled before its jobs began, did not. One cancelled with a job stopped at
- * its work did, and that job is red: GitHub ends a run so when a job runs out of its time.
+ * its work did, and that job is red: GitHub ends a run so when a job runs out of its time. So did one cancelled after a
+ * job of it failed.
  *
  * @category predicates
  */
@@ -162,24 +165,42 @@ interface EndedJob {
 }
 
 /**
- * Whether a job of a cancelled attempt was stopped at its work. A job cancelled while it waited for a runner reached no
- * step.
+ * Whether a cancelled attempt says all the same that `main` is red: a job of it was stopped at its work, or had failed
+ * before the rest was cancelled. A job cancelled while it waited for a runner reached no step.
+ *
+ * **Gotchas**
+ *
+ * The two required names only add up the other jobs and run whatever became of those, so their failure in a run
+ * cancelled while it waited says nothing.
  *
  * @category predicates
  */
 export const stoppedAtWork = (jobs: ReadonlyArray<EndedJob>): boolean =>
-  A.some(jobs, (job) => job.conclusion === "cancelled" && A.isReadonlyArrayNonEmpty(job.steps))
+  A.some(jobs, (job) => {
+    if (A.contains(requiredNames, bareJobName(job.name))) return false
+    return job.conclusion === "cancelled" ? A.isReadonlyArrayNonEmpty(job.steps) : jobStateOf(job) === "Red"
+  })
 
 const verificationJob = "Domain verification"
 
+/** The jobs that say whether a run checked the domains: the check, and the plan it waits for. */
+const domainJobs = (jobs: ReadonlyArray<EndedJob>) =>
+  A.filter(jobs, (job) => A.contains([verificationJob, planningJob], bareJobName(job.name)))
+
 /**
  * Whether a run left out the job that checks every domain, as a push of documents alone does. A run that has no such
- * job is not said to have left it out.
+ * job is not said to have left it out, and neither is one whose plan is red: GitHub skips the check there because the
+ * plan it waits for never passed.
  *
  * @category predicates
  */
-export const domainsLeftOut = (jobs: ReadonlyArray<EndedJob>): boolean =>
-  A.some(jobs, (job) => bareJobName(job.name) === verificationJob && job.conclusion === "skipped")
+export const domainsLeftOut = (jobs: ReadonlyArray<EndedJob>): boolean => {
+  const asked = domainJobs(jobs)
+  return (
+    A.some(asked, (job) => bareJobName(job.name) === verificationJob && job.conclusion === "skipped") &&
+    !A.some(asked, (job) => jobStateOf(job) === "Red")
+  )
+}
 
 /** An attempt that speaks for `main`, with its jobs. */
 interface SpokenAttempt {
@@ -189,7 +210,7 @@ interface SpokenAttempt {
 
 /**
  * How `main` stands from its push runs, newest first, read back to the newest that checked the domains: the newest
- * run, or, when that one is green and left the domains out, the older run's red check of them.
+ * run, or, when that one is green and left the domains out, the older run's red check of them, or its red plan.
  *
  * **Details**
  *
@@ -206,9 +227,7 @@ export const mainRunOf = (spoken: ReadonlyArray<SpokenAttempt>): MainRun => {
       jobs: A.map(jobs, (job) => CiJob.make({ name: job.name, state: jobStateOf(job) }))
     })
   const redDomains = A.findFirst(spoken, ({ jobs }) => !domainsLeftOut(jobs)).pipe(
-    O.map(({ attempt, jobs }) =>
-      read({ attempt, jobs: A.filter(jobs, (job) => bareJobName(job.name) === verificationJob) })
-    ),
+    O.map(({ attempt, jobs }) => read({ attempt, jobs: domainJobs(jobs) })),
     O.filter((older) => A.isReadonlyArrayNonEmpty(inState("Red")(older.jobs)))
   )
   return A.head(spoken).pipe(

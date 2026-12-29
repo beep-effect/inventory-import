@@ -27,7 +27,8 @@ when the change touched a source it reads. That was the largest single name in t
 
 The orchestrating session chose "Needed when a source it reads changed", under Benjamin's rule that a missed target is fixed.
 
-- A change that touches a file the task reads, a package's TypeScript under `src/` or its `package.json`, needs the task.
+- A change that touches a file the task reads, a package's TypeScript under `src/`, its `package.json` or a `tsconfig` file beside
+  it, needs the task.
 - A change that touches none of them does not, and its minutes stay in the count.
 - Only this task is judged so. A task that waits for it is not reached through it: each package's own sources are among the inputs of
   its own tasks already.
