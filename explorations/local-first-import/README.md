@@ -4,7 +4,7 @@ title: Local-first inventory import
 description: How an operator can work on a file without a connection and reconcile it with the organization’s inventory when back online.
 status: graduated
 stage: graduated
-next: The local CSV rehearsal passed. The next proposed slice is a verified inventory comparison feed.
+next: The local CSV rehearsal passed. Three goals follow in order, all local; inventory-comparison-feed is first, then offline-import-sharing, then offline-import-readiness.
 ---
 
 # Local-first inventory import
@@ -88,3 +88,4 @@ List linked goals with `bun run beep docs links explorations/local-first-import`
 - 2026-12-21 — Benjamin confirmed the brief and all eight delegated choices. The packet graduated to the unstarted `offline-import-draft` goal. No implementation or deployment was launched.
 - 2026-12-23 — The [local journey](https://github.com/beep-effect/inventory-import/pull/2306) landed with cold restart, worker recovery and scoped cleanup checks. The [ordinary importer](../../goals/offline-import-draft/history/2026-12-22-journey.md#worker-results-on-december-22) still reached its stored Result separately.
 - 2026-12-24 — The [rehearsal on merged main](../../goals/offline-import-draft/history/2026-12-24-main.md) passed with the updated local accounts and PGlite. Reconnect left shared drafts, items and activity unchanged.
+- 2026-12-29 — Benjamin chose to build [all three remaining goals, in order](decisions/2026-12-29-all-three-local-first-goals-are-built-in-order.md). They run locally, with nothing deployed.

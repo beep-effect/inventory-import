@@ -41,9 +41,8 @@ use here" with a reason that still holds.
   (which blocks, their rules, the order of moves) and its order of moves is this goal's order. An item that
   disagrees with it on any of those is a question for him, never a quiet change to it. Where a file lives is not the
   brief's to say (the constraint below).
-- **Production release.** Benjamin approves a release of the model's Worker, its Durable Objects and the
-  cluster to production. No test stage is deployed until further notice
-  ([the decision](../../decisions/2026-12-24-no-deployments-until-further-notice.md)).
+- **Anything deployed.** No item needs a stage, a preview or a deployment
+  ([the decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md)).
 - **Carrying stored rows over.** Decision 37: each move starts empty, with `bun run db:reset` locally.
 
 ## Constraints
@@ -95,4 +94,5 @@ use here" with a reason that still holds.
 - 2026-11-26: the brief is signed ("I've approved").
 - 2026-11-28: a file's home is the registry's ("Taxonomy for where, domain brief for what"); the inventory's renamed
   paths were rewritten the same day ([module-kinds-everywhere](../module-kinds-everywhere/PLAN.md), step 1).
+- 2026-12-29: [nothing deployed is required](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md).
 - The rest are the exploration's [DECISIONS](../../explorations/alchemy-domain/DECISIONS.md).

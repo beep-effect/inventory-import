@@ -2,7 +2,7 @@
 type: Decision
 title: "knowledge-app is seeded now and built after the month"
 date: 2026-12-18
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/knowledge-app
@@ -12,6 +12,8 @@ options:
   - "Release lane, no seed yet"
 recommended: "Seed now, build after the month"
 answer: "Seed now, build after the month"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped"
 ---
 
 # knowledge-app is seeded now and built after the month

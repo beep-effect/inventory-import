@@ -2,7 +2,7 @@
 type: Decision
 title: "The person's session stays open and Benjamin arranges it"
 date: 2026-12-21
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Keep it open, I'll arrange it"
 answer: "Keep it open, I'll arrange it"
 decides: goals/person-session#1
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped"
 ---
 
 # The person's session stays open and Benjamin arranges it

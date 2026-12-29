@@ -31,7 +31,8 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
    root `decisions/` and markdown under `.agents/`.
 5. **The local commands run the first stage** and nothing heavier.
 6. **A pull request carries its marks**, computed from ci-plan's plan.
-7. **Speed decides whether the week passes.** Measure a full week of real runs from push to both required gates.
+7. **Speed decides whether the goal passes.** Measure real runs from push to both required gates: the runs already
+   recorded, and at least 20 answered runs of each class after the last change.
    Code must meet a median of 10 minutes and a p90 of 20 minutes. Documents alone must meet a median of 3 minutes.
    [Report the cost](../../explorations/check-selection/decisions/2026-12-24-report-the-missed-cost-target-and-judge-the-week-by-speed.md) against 89.6 billed job-minutes per merged pull request and explain the miss.
    The cost comparison does not decide completion.
@@ -62,7 +63,7 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
   requests with `bun run beep check replay` and finds no job it would have skipped that was red.
 - **A law is per file by proof.** It is run both ways over history; one whose verdicts differ runs whole.
 - **A merge group's base is `main`**, never the group ahead of it: shown on ci-plan's plan before step 1 closes.
-- **A step that changes a run's cost merges only after the week before it is recorded.**
+- **A step that changes a run's cost merges only after a reading from before it is recorded.**
 - Schema first, then the command, then the workflows. Commands only, never a script.
 
 ## Acceptance
@@ -86,8 +87,8 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
       a documents run. Each read from a run, after `check replay` printed 0 for the rule.
 - [x] `bun run check:changed` and the pre-push hook run what the first stage runs: a documents push and a code push
       each timed on a host, written in PLAN.
-- [ ] The full "after" week meets the speed targets in objective 7. Record the times in PLAN beside the "before"
-      week and report billed job-minutes per merge against 89.6 with the reason for the miss.
+- [ ] The "after" reading, at least 20 answered runs of each class, meets the speed targets in objective 7. Record the
+      times in PLAN beside the "before" week and report billed job-minutes per merge against 89.6 with the reason for the miss.
 - [x] `docs/commands.md`, `docs/publication.md`, `docs/verify.md` and `docs/standards/engineering.md` say what a
       change now runs.
 
@@ -113,3 +114,4 @@ Answered by Benjamin by dialog on 2026-12-05, in
     [the brief matches](../../explorations/check-selection/decisions/2026-12-05-the-check-selection-brief-matches.md).
 15. [Split tracks for 2026-12-17 and ~2026-12-22](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (2026-12-15).
 16. [Wait for organic single-file PRs through ~2026-12-22](../../explorations/check-selection/decisions/2026-12-15-wait-for-organic-single-file-prs-until-step-6.md) (2026-12-15).
+17. [Runs are counted, not days](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md) (2026-12-29): no measured week. The targets stay.

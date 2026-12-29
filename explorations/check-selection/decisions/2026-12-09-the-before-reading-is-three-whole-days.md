@@ -13,6 +13,8 @@ options:
   - "9 December only"
 recommended: "Three whole days"
 answer: "Three whole days"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date#the after reading on the same weekdays a week or more later"
 ---
 
 # The "before" reading is three whole days

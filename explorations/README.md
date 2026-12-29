@@ -131,7 +131,7 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   research lanes, an ADHD run on six providers) and twenty-two decisions: each harness's own files kept on R2 as
   the record, tables rebuilt from them, outcomes swept from the repository, an MCP server of briefings and
   read-only SQL, a loop that only opens pull requests. Graduated to the goals `agent-record`, `agent-outcomes`,
-  `agent-briefings` and `agent-loop` (2026-12-03), not yet begun.
+  `agent-briefings` and `agent-loop` (2026-12-03). The first three are done; `agent-loop` was dropped on 2026-12-29.
 
 - [data-table](data-table/README.md): a data table derived from the model, to replace the one in the UI package:
   columns, cell values, faceted filters, sorting, aggregation and grouping matched from `@alchemy.run/domain` blocks

@@ -4,7 +4,7 @@ title: Check selection
 description: How a change comes to run only the checks it can fail, locally and in CI, so certainty arrives sooner and no runner works on something the change cannot affect.
 status: graduated
 stage: graduated
-next: The goal check-selection starts after ci-plan's steps 2 and 3.
+next: check-selection, check-relevance and back-pressure each end with a reading over counted runs; none waits for a week.
 ---
 
 # Check selection
@@ -84,3 +84,5 @@ Selection of tasks inside a job by the diff, and the change classes as a closed 
   ([baseline](../../goals/back-pressure/history/2026-12-10-baseline.md)). Three decisions by dialog, each as
   recommended; a third goal, [back-pressure](../../goals/back-pressure/SPEC.md), owns the time from a mistake being
   written to its refusal being read.
+- 2026-12-29: [runs are counted, not days](../ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md). The
+  measured weeks and the freeze on the edit checks' files end; the targets stay.

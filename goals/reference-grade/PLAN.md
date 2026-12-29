@@ -493,7 +493,10 @@ row 9. This settles the finding independently of the remaining Alchemy work.
 | [package-quality-loop](../package-quality-loop/PLAN.md#the-end-acceptance-on-main) | The package reviews before the re-rating | Completion gate passed on December 16 |
 | [ci-speed](../ci-speed/PLAN.md#closing-note) | The median longest job fell to 380 seconds against a 420-second target | Closed with an exception. Three November 29 pushes failed the full check. |
 | [ci-cache](../ci-cache/PLAN.md#closing-note) | The documents-only run replayed 24 of 28 laws | Closed with two evidence gaps. The cross-team request and replay after a local check remain unverified. |
-| [person-session](../person-session/PLAN.md#1-the-session) | An operations person tries their own spreadsheet | Sutton walk verified. The operations session still has no record. |
+
+[person-session](../person-session/PLAN.md) was [dropped](../../explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped.md)
+on December 29 without a recorded session, so this goal no longer waits for it.
+
 
 ## Current blocker
 
@@ -504,8 +507,12 @@ The [December 18 and 19 scheduled proofs](history/2026-12-19-nightly-proofs.md) 
 All 11 jobs passed on the [December 20 scheduled run](https://github.com/beep-effect/inventory-import/actions/runs/50638865495)
 at `235680fd21`, followed by the [December 21 scheduled pass](https://github.com/beep-effect/inventory-import/actions/runs/50864085697) for four of seven.
 The December 22 and 23 nights failed in two Catalog mutant shards, which reset the count. The
-[December 24 night](https://github.com/beep-effect/inventory-import/actions/runs/51618101973) passed, so it stands at
-one of seven and the earliest seventh pass is December 30. On December 17 Catalog exploration reported a fourth skipped
+[December 24 night](https://github.com/beep-effect/inventory-import/actions/runs/51618101973) passed.
+
+Since December 29 [no night is waited for](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md).
+Seven full proof runs started back to back, all passing, meet the criterion.
+
+On December 17 Catalog exploration reported a fourth skipped
 policy, `TellTheChannel`. [#2135](https://github.com/beep-effect/inventory-import/pull/2135)
 aligned the assertion with Verify. The search still skips all four policies.
 
@@ -525,7 +532,7 @@ reconcile Step 9 rows 6–11 and 13 against its evidence before starting the ind
 The [inputs gathered on December 24](history/2026-12-24-step-15-review-inputs.md) hold the evidence, the reviewer
 brief and a marked slot for each input still missing.
 
-After seven consecutive scheduled passes and the Alchemy reconciliation above, pin the
+After seven full proof runs started back to back have passed and the Alchemy reconciliation above is done, pin the
 reference commit and its passing push. Give independent reviewers in separate sessions the
 [same ten measures](SPEC.md#objective), the baseline and this plan. Exclude authors of this goal.
 Have each reviewer cite evidence on that commit and identify anything they could not reproduce.

@@ -9,7 +9,7 @@ description: The steps of the check-relevance goal in the decided order, what ea
 [SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `dropped`. A lane
 writes what it measured in `history/<date>-<lane>.md` and links it from its status cell.
 
-The report comes first, by Benjamin's choice: it records the week every later step is compared with.
+The report comes first, by Benjamin's choice: it records the reading every later step is compared with.
 
 | # | Step | Returns | Waits on | Status |
 | --- | --- | --- | --- | --- |
@@ -19,12 +19,12 @@ The report comes first, by Benjamin's choice: it records the week every later st
 | 3 | Tasks by declared inputs in the plan: each task kind's inputs declared, and the plan allocating inside a partition by them, replayed first | a change to one package's tests runs no build or proof it does not reach | ci-plan step 3b; step 2; check-selection step 1 before the merge group skips by task | done [task inputs](history/2026-12-15-step-3-task-inputs.md) |
 | 4 | The preview and the Fallow audit allocated by the plan | a documents-only pull request starts one runner | ci-plan step 3b | done [live proof](history/2026-12-15-step-4-live-proof.md) |
 | 5 | The weekly report in the nightly workflow, and its issue | the line kept | step 0 | done [weekly report](history/2026-12-15-step-5-weekly-report.md) |
-| 6 | The "after" week against the line, and the closing note | the goal's proof | steps 2 to 5; check-selection steps 1, 2 and 5 | todo |
+| 6 | The "after" reading against the line, over at least 20 merged pull requests, and the closing note | the goal's proof | steps 2 to 5; check-selection steps 1, 2 and 5 | todo |
 
 ## Blocker
 
 None for steps 0 and 1. Steps 3 and 4 change workflows and wait on [ci-plan](../ci-plan/PLAN.md)'s plan job in
-`ci.yml` (its step 3b). The "after" week cannot meet the documents line until check-selection's merge group
+`ci.yml` (its step 3b). The "after" reading cannot meet the documents line until check-selection's merge group
 selects (its step 1) and its plan stage runs the laws a change touches (its step 2).
 
 ## Open, to settle in the step that meets it
@@ -57,14 +57,15 @@ read on 2026-12-15 with `bun run beep ci relevance` ([step 0 baseline](history/2
 | Documents-only (`62` PRs), median | `152` billed min | `<= 5` billed min |
 | Documents-only (`62` PRs), `p90` | `234` billed min | — |
 
-The "after" reading (matching three whole days a week or more after steps 2 to 5 land) is written here by step 6.
+The "after" reading is written here by step 6: the merged pull requests already recorded, and at least 20 merged after
+the last change ([decision](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md)).
 
-Per Benjamin's 2026-12-15 decisions, [step 6 shares the clean post-Dec-15 week](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (`2026-12-16`–`2026-12-23`, matching Wed/Sun/Wed days `2026-12-16`, `2026-12-20`, and `2026-12-23` against step 0), [SPEC Box 5 waits for an organic `.oxlintrc.json`-only PR through `~2026-12-22`](../../explorations/check-selection/decisions/2026-12-15-wait-for-organic-single-file-prs-until-step-6.md) (draft-PR fallback at step 6), [`.github/workflows/ci.yml` (`rehearse_relevance`)](../../explorations/check-selection/decisions/2026-12-15-leave-rehearse-relevance-coupled-during-measurement-week.md) and [`Relevance.rules.ts` unmapped-job notes](../../explorations/check-selection/decisions/2026-12-15-defer-local-line-and-unmapped-notes-until-step-6.md) stay untouched during the window, and no local-run waste line is set until after step 6's reading.
+Benjamin's 2026-12-15 decisions gave step 6 a measured week, which the December 29 decision replaces. By them, [step 6 shared the clean post-Dec-15 week](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (`2026-12-16`–`2026-12-23`, matching Wed/Sun/Wed days `2026-12-16`, `2026-12-20`, and `2026-12-23` against step 0), [SPEC Box 5 waits for an organic `.oxlintrc.json`-only PR through `~2026-12-22`](../../explorations/check-selection/decisions/2026-12-15-wait-for-organic-single-file-prs-until-step-6.md) (draft-PR fallback at step 6; the criterion is met), [`.github/workflows/ci.yml` (`rehearse_relevance`)](../../explorations/check-selection/decisions/2026-12-15-leave-rehearse-relevance-coupled-during-measurement-week.md) and [`Relevance.rules.ts` unmapped-job notes](../../explorations/check-selection/decisions/2026-12-15-defer-local-line-and-unmapped-notes-until-step-6.md) stayed untouched during the window, and no local-run waste line is set until after step 6's reading.
 
 The [December 21 lint-settings run](history/2026-12-21-lint-settings-run.md) ran both saved-caller suites and
 checked both domains. The [December 24 repeat](history/2026-12-24-lint-only-proof.md) skipped both suites and
 selected zero domains. That satisfies the lint-only criterion.
 
 The [December 16–23 readings](history/2026-12-24-relevance-readings.md) missed both targets at 17.0% irrelevant
-against 10% and 35 median billed minutes for documents-only changes against 5. Step 6 still needs seven
-undisturbed days after the cache and selection fixes landed on main.
+against 10% and 35 median billed minutes for documents-only changes against 5. Step 6 still needs at least 20 pull requests merged
+after the cache and selection fixes landed on main.

@@ -4,7 +4,7 @@ title: Federated knowledge
 description: A knowledge domain where a person or an agent proposes an evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps both what was true and what was known.
 status: graduated
 stage: graduated
-next: "goals/knowledge-domain and goals/knowledge-surfaces are done; goals/knowledge-app is seeded and waits for a month of the CLI on a local site."
+next: "goals/knowledge-domain and goals/knowledge-surfaces are done; goals/knowledge-app was dropped on 2026-12-29."
 ---
 
 # Federated knowledge
@@ -140,3 +140,5 @@ who rules in code, passkey storage in goal 2, and two passkeys from the start) a
   [`knowledge-surfaces`](../../goals/knowledge-surfaces/SPEC.md), and settled its two open questions: the
   [routes mount on the site Worker](decisions/2026-12-17-knowledge-routes-mount-on-the-site-worker.md) and the
   [recheck runs hourly](decisions/2026-12-17-the-probe-recheck-runs-hourly.md).
+- On 2026-12-29 the third goal, `knowledge-app`, was dropped with
+  [the goal set](../ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped.md).

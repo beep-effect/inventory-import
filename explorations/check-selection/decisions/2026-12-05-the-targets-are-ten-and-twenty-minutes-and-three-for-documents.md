@@ -13,6 +13,7 @@ recommended: "Code p50 10 / p90 20 min; documents 3"
 answer: "Code p50 10 / p90 20 min; documents 3"
 superseded_by:
   - "explorations/check-selection/decisions/2026-12-24-report-the-missed-cost-target-and-judge-the-week-by-speed#the requirement to halve billed job-minutes per merged pull request"
+  - "explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date#measured over a week of real runs"
 ---
 
 # The targets are ten and twenty minutes, and three for documents

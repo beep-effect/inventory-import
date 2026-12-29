@@ -2,11 +2,14 @@
 type: Goal
 title: The person's session
 description: A person who did not build the import uses it on a spreadsheet of their own, with Benjamin beside them, and what they did, where they stopped and the counts the screen showed are written down, with no value or name from their file. Moved out of focus-and-friction on 2026-11-27 so that goal could close.
-status: active
+status: dropped
 from: explorations/ideal-architecture
 ---
 
 # The person's session
+
+**Dropped on 2026-12-29** by [Benjamin's decision](../../explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped.md). The
+[closing note](PLAN.md#closing-note) says what stays and how to take it up again. The text below is as it was.
 
 Step 3 of [focus-and-friction](../focus-and-friction/SPEC.md) was prepared there and moved here on 2026-11-27, on
 Benjamin's answer, so the rest of that goal could close. Everything else in it is done. Like that goal, this one is an

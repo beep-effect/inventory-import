@@ -14,6 +14,8 @@ recommended: "Both now"
 answer: "Both now"
 supersedes:
   - "explorations/ideal-architecture/decisions/2026-12-05-the-take-back-fix-and-alchemy-move-3-launch-now#the agent-loop deploy and the standing-authority runtime proof stay idle"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped#agent-loop starts at its step 3"
 ---
 
 Question: which of the two idle goals start now?

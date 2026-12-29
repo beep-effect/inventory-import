@@ -60,6 +60,7 @@ In the exploration's `decisions/`, answered on 2026-12-24:
 - [Each job's p95 is at most 300 seconds, forced runs too](../../explorations/ci-sharding/decisions/2026-12-24-each-jobs-p95-is-at-most-five-minutes.md)
 - [Cheaper work first, then a split, on the free runners](../../explorations/ci-sharding/decisions/2026-12-24-cheaper-work-first-then-split-on-free-runners.md)
 - [This work goes before the shared measured week](../../explorations/ci-sharding/decisions/2026-12-24-the-five-minute-work-goes-before-the-measured-week.md)
+- [Runs are counted, not days](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md) (2026-12-29): that week is no longer waited for
 
 And on 2026-12-25:
 

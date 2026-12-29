@@ -12,6 +12,8 @@ options:
   - "Zero, exceptions by name"
 recommended: "Under 10% irrelevant"
 answer: "Under 10% irrelevant"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date#read over a week of merged pull requests"
 ---
 
 # Done is under ten percent of billed minutes irrelevant, and five minutes for a documents change

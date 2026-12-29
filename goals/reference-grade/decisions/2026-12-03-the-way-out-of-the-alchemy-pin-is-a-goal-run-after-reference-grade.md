@@ -2,7 +2,9 @@
 type: Decision
 title: "the way out of the Alchemy pin is a goal of its own, opened now and run after reference-grade"
 date: 2026-12-03
-state: answered
+state: superseded
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-alchemy-off-the-pin-is-removed"
 ---
 
 Raised by [goals/reference-grade](../SPEC.md), step 12. He was asked by dialog through the orchestrator, with the

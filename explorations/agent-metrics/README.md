@@ -4,7 +4,7 @@ title: Agent metrics
 description: A coding-agent metrics and eval system designed from first principles for a team on many harnesses and providers; how agent behaviour is modelled, where the record lives, and how the evidence improves the harness.
 status: graduated
 stage: graduated
-next: agent-record, agent-outcomes and agent-briefings are done; agent-loop waits on Benjamin's step 1; agent-threads is at step 1.
+next: Nothing is under way. agent-record, agent-outcomes and agent-briefings are done; agent-loop and agent-threads were dropped on 2026-12-29.
 ---
 
 # Agent metrics
@@ -137,3 +137,6 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
   learning pass, and only general lessons he signs leaving a client's store.
 - 2026-12-24: the threads were counted and the owner rule tried on them. Eight more decisions answered in two rounds.
   `agent-threads` seeded, with its first step under way.
+- 2026-12-29: `agent-loop` and `agent-threads` were dropped with
+  [the goal set](../ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped.md), and
+  [the recording on this workstation is paused](decisions/2026-12-29-agent-threads-stops-and-its-recording-is-paused.md).

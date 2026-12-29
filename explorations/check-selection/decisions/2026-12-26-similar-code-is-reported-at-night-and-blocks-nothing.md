@@ -15,6 +15,8 @@ supersedes:
   - "explorations/check-selection/decisions/2026-12-10-similar-code-review-runs-at-night-and-fallow-audit-stays-pr-only#a missing verdict fails the night and blocks merges"
   - "explorations/fallow/decisions/2026-12-08-fallow-similar-code-review-is-required"
   - "explorations/fallow/decisions/2026-12-05-fallow-gate-clones-and-similar-code#a similar-code candidate with no verdict fails the pull request"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date#it is built only after the CI week ends"
 ---
 
 # The similar-code review reports at night and blocks nothing
