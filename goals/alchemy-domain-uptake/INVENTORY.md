@@ -1187,7 +1187,7 @@ can list and peek at the history.
 
 - **Done, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). The replay test covers the seed. No preview or staging run was made, and local development still links members in SQL.
 - **December 23 engineering choice**. On preview and staging the two files reserve six unlinked ids and create five sign-in accounts. FoundOrganization links the two first admins. They add the other four memberships through the People page's route. The [seed test](../../apps/inventory/test/server/SeedPeople.slow.test.ts) interrupts both steps and checks replay. A real preview or staging run stays open while hosting is off.
-- **Local exception to the original proposal**. Plain Vite and the persistent local Alchemy stack have separate databases and no seed operator. Both still link members in SQL with a [local fixture](../../apps/inventory/seeds/local-memberships.sql). The proposed AddMember path for `bun run dev` has changed. The stack test and browser journeys give their disposable stacks a test operator and run the signed-in seed before opening the site.
+- **Local exception to the original proposal**. Plain Vite and the persistent local Alchemy stack have separate databases. The Alchemy stack names the seeded operator and founds its stored organizations at start; plain Vite has neither. Both still link members in SQL with a [local fixture](../../apps/inventory/seeds/local-memberships.sql). The proposed AddMember path for `bun run dev` has changed. The stack test and browser journeys give their disposable stacks a test operator and run the signed-in seed before opening the site.
 
 - **[Checked December 22](history/2026-12-22-membership-and-notices.md#membership)**. Open. The second seed keeps all six memberships. Stored founding still requires account links from the seed SQL.
 - **December 21**. The replay test checks all six stored memberships across five accounts, including Dana as a viewer in Northline. The current seed adopts stored rows as the December 15 decisions specify. The SQL membership statements remain in place and this item stays open. The original proposal follows.
@@ -1662,6 +1662,7 @@ can list and peek at the history.
 
 ### web-14: The early requests for an open import: the table stays early, the review's first read is no longer on its way before the code loads
 
+- **Done, December 29** ([audit](PLAN.md#inventory-audit-on-december-25)). The view's early request is back beside the table's, against the proposal below, and each answer is taken once ([workspace.test.ts](../../apps/inventory/test/web/Shell/workspace.test.ts)). [Timed on the built app](history/2026-12-29-the-early-view-request-timed.md), it shows no reliable gain at 100 ms of added delay, so it missed the rule set beforehand. At 300 ms the first Review row came about 97 ms sooner. It adds no request, and was kept by judgement.
 - **Block**: Query, Stream, Api clients
 - **Where**: `apps/inventory/src/web/Preload.browser.ts:39-48`, `apps/inventory/src/web/lib/Api.runtime.ts:26-42`, `packages/client/src/Early.browser.ts:12-25`
 - **Today**: On a hint that someone is signed in, `preload` starts `GET /imports/:id` and `GET /imports/:id/table` by address before the page's code has loaded, and `withEarly` hands each answer to the first matching GET of the HTTP client.
@@ -1991,10 +1992,12 @@ The [fresh import](history/2026-12-21-move-3-readback.md) records the settled Re
 
 ### web-35: The Result step's history lines come from the import's history stream
 
+- **Done, December 29** ([audit](PLAN.md#inventory-audit-on-december-25)). The lines, their order and one arriving on the open stream are tested ([HistoryLines.test.ts](../../packages/catalog/web/test/Result/HistoryLines.test.ts)). They were [seen on the local app](history/2026-12-29-the-history-lines-seen-on-screen.md) after a take-back, a reload and a connection cut inside the page. The [December 29 decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md) removed the check on a stage.
+
 [Result](../../packages/catalog/web/src/Result/ResultStep.atoms.ts) lists history again on each stream
 update. The [stories](../../packages/catalog/domain/test/Review.story.test.ts) check the order and totals
 and the [member API test](../../packages/catalog/domain/test/ImportHistory.test.ts) checks access across
-organizations. The test on a stage with an earlier confirm remains open.
+organizations.
 
 - **Block**: Stream, Projection, Backfill, Api clients
 - **Where**: `packages/catalog/web/src/ResultStep.screen.tsx:122-127`, `packages/catalog/web/src/ResultStep.screen.tsx:200`, `packages/catalog/web/src/ResultStep.screen.tsx:232`, `packages/catalog/web/src/ResultStep.screen.tsx:414-423`, `packages/catalog/web/src/ReviewDraft.atoms.ts:410`, `packages/catalog/model/src/Import/Imports.handler.ts:427`, `packages/catalog/host/src/ImportStore.adapter.ts:1559-1593`, `packages/catalog/contract/src/Import/Import.read.ts:303-331`
