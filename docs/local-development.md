@@ -59,6 +59,28 @@ the port in `PORT`, which defaults to `4173`. For a lightweight Inventory server
 run `bun run --cwd apps/inventory dev:https -- --port 5174`. It uses mkcert or the PEM file paths in
 `DEV_HTTPS_CERT` and `DEV_HTTPS_KEY`.
 
+## People and organizations
+
+A change on People is recorded in the model, and the model takes one only for an organization an operator has founded.
+`bun run dev` and `bun run start` found what their database stores each time they start, with the seeded account
+`priya@example-works.test` as the operator. The two seeded organizations keep all their people. An organization a
+person opened before this founding existed starts with its longest-standing admin, and the console names everyone who
+has to be added again. It also names each organization it leaves as it is, with the reason. A later start founds only
+what is new.
+
+A new account belongs to no organization until an admin adds the person on People or an organization is founded for
+them. Found one from `apps/inventory` while the app runs, with the address the person signs in with.
+
+```sh
+bun cli/src/bin.main.ts admin found-organization --url <the printed HTTPS URL> --name Harbor --founder hal@example.test
+```
+
+On this machine the command signs in as the local operator and needs no token. If `apps/inventory/.dev.vars` sets
+`AUTH_OPERATOR_EMAILS`, keep `priya@example-works.test` in the list or neither the start nor this command can found.
+
+The lightweight app founds nothing. Its models live in memory and it has no operator, so make People changes under
+`bun run dev`.
+
 ## Private telemetry
 
 Run `bun run beep app telemetry up` in the checkout. It starts the LGTM container and waits for Grafana and

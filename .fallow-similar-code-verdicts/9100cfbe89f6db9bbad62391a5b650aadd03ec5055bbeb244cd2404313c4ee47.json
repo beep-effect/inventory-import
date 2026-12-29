@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9100cfbe89f6db9bbad62391a5b650aadd03ec5055bbeb244cd2404313c4ee47",
+  "review_key": "similar-code:review:v1:eab54cd9bafde03041cf84d640b7bbfb08187da6195727bf6104a6923c3c5833",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionCookie finds the session token cookie by its name and returns its whole value, signature included. sessionToken takes that value from sessionCookie, cuts the signature off and drops an empty token, because the store keeps the token alone. One calls the other, so the search is written once."
+}

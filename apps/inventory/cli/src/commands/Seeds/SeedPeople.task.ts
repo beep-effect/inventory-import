@@ -109,6 +109,10 @@ const organizations = [
 ] as const
 
 type SeedOrganization = (typeof organizations)[number]
+
+/** The seeded organizations and how many people each has. @category constants */
+export const seededOrganizations = A.map(organizations, ({ id, others }) => ({ id, people: others.length + 1 }))
+
 const peoplePath = "/api/v1/people"
 const roster = S.Array(Person)
 
@@ -148,8 +152,10 @@ const readyRoutes = [
 /**
  * Wait for a site made in the same job to answer before signing in: its Workers can answer "not found" for a few
  * seconds after the deploy. Each route is asked every two seconds, thirty times at most.
+ *
+ * @category programs
  */
-const awaitSite = Effect.fnUntraced(function* (
+export const awaitSite = Effect.fnUntraced(function* (
   connection: SiteConnection
 ): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
   for (const route of readyRoutes) {

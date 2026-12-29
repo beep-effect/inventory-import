@@ -18,10 +18,12 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as SqlSchema from "effect/sql/SqlSchema"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import { and, eq, isNotNull, isNull } from "drizzle-orm"
 
+import { D1Binding } from "@beep/d1/D1"
 import { D1Test } from "@beep/d1/D1Test"
 import { Drizzle } from "@beep/d1/Drizzle"
 
@@ -34,6 +36,9 @@ import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
 import { CommandFailed } from "../../cli/src/Cli.errors.ts"
+import { foundOrganizations, signInLocalOperator } from "../../cli/src/commands/Seeds/LocalFounding.task.ts"
+import { LocalOrganization } from "../../cli/src/commands/Seeds/LocalRoster.schema.ts"
+import { organizationsQuery } from "../../cli/src/commands/Seeds/LocalRoster.task.ts"
 import { SeedOperator } from "../../cli/src/commands/Seeds/Seed.schema.ts"
 import { seedPeople } from "../../cli/src/commands/Seeds/SeedPeople.task.ts"
 import { $I } from "../../src/internal/identity.ts"
@@ -276,6 +281,97 @@ layer(prelinked, { timeout: "60 seconds" })("an existing rehearsal", (it) => {
       yield* seed.pipe(Effect.orDie)
       const replayed = yield* snapshot
       expect(replayed).toEqual(afterRemoval)
+    }),
+    120_000
+  )
+})
+
+// What a local database holds from before its stack founded anything: an organization Tom opened for themself, one
+// whose admin has no account, and one whose longest-standing admin is the operator.
+const older = [
+  `INSERT INTO organization (id, name, slug, createdAt) VALUES
+    ('org_open', 'Tom Supplies', 'org_open', '2026-11-02T00:00:00.000Z'),
+    ('org_unlinked', 'No Account Works', 'org_unlinked', '2026-11-02T00:00:00.000Z'),
+    ('org_operator', 'Raman Stores', 'org_operator', '2026-11-02T00:00:00.000Z')`,
+  `INSERT INTO member (id, organizationId, userId, name, role, createdAt) VALUES
+    ('mem_open_marcus', 'org_open', 'usr_marcus', 'Marcus Oyelaran', 'editor', '2026-11-02T00:00:00.001Z'),
+    ('mem_open_tom', 'org_open', 'usr_tom', 'Tom Becker', 'admin', '2026-11-02T00:00:00.002Z'),
+    ('mem_unlinked', 'org_unlinked', NULL, 'Ada Field', 'admin', '2026-11-02T00:00:00.000Z'),
+    ('mem_operator', 'org_operator', 'usr_priya', 'Priya Raman', 'admin', '2026-11-02T00:00:00.000Z'),
+    ('mem_operator_dana', 'org_operator', 'usr_dana', 'Dana Whitfield', 'admin', '2026-11-02T00:00:00.001Z')`
+] as const
+
+/** One start of a local stack: list what the database holds, then found what it lacks. Answers the lines it printed. */
+const started = Effect.gen(function* () {
+  const { length } = yield* TestConsole.logLines
+  const database = yield* D1Binding
+  const { results } = yield* Effect.promise(() => database.prepare(organizationsQuery).all())
+  const stored = yield* LocalOrganization.decodeRows(results)
+  const cookies = yield* signInLocalOperator(testOrigin)
+  yield* foundOrganizations({ origin: testOrigin, cookies, stored })
+  yield* settled
+  const out = yield* TestConsole.logLines
+  const err = yield* TestConsole.errorLines
+  return { out: A.drop(out, length), err }
+}).pipe(Effect.orDie)
+
+layer(prelinked, { timeout: "60 seconds" })("a local stack's stored organizations", (it) => {
+  it.effect(
+    "founds each one it can, names those it leaves with the reason, and adds nothing at the next start",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      TestFetch | HttpClient.HttpClient | D1Binding | Effect.Services<typeof snapshot>
+    > {
+      const database = yield* D1Binding
+      yield* Effect.promise(() => database.batch(A.map(older, (text) => database.prepare(text))))
+      const before = yield* snapshot
+      expect(before.markers).toEqual([])
+
+      const first = yield* started
+      expect(first.err).toEqual([])
+      const left = [
+        "Left Raman Stores (org_operator) as it is. Its longest-standing admin is the local operator, who cannot found their own.",
+        "Left No Account Works (org_unlinked) as it is. Give an active admin in this organization a linked account, then resend the founding."
+      ]
+      expect(A.takeRight(first.out, 5)).toEqual([
+        "Founded Tom Supplies (org_open) with Tom Becker as its first admin.",
+        "  These people are not in it until an admin adds them again on People, at the same role:",
+        "  Marcus Oyelaran · editor",
+        ...left
+      ])
+      const founded = yield* snapshot
+      expect(A.map(founded.markers, (row) => row.organizationId)).toEqual([
+        "org_northline",
+        "org_northline",
+        "org_northline",
+        "org_open",
+        "org_prairie",
+        "org_prairie",
+        "org_prairie"
+      ])
+      expect(founded.members).toEqual(before.members)
+      expect(founded.lines).toEqual([])
+
+      const second = yield* started
+      expect(second).toEqual({ out: left, err: [] })
+      const again = yield* snapshot
+      expect(again).toEqual(founded)
+
+      const dana = browser("10.0.3.8")
+      const session = yield* dana.signIn("dana@example-works.test")
+      expect(session.status).toBe(200)
+      const changed = yield* dana.send("/api/v1/people/mem_marcus/role", {
+        method: "POST",
+        body: O.some({ role: "viewer" }),
+        extra: {}
+      })
+      expect(changed.status).toBe(200)
+      const after = yield* snapshot
+      expect(A.findFirst(after.members, (row) => row.id === "mem_marcus").pipe(O.map((row) => row.role))).toEqual(
+        O.some("viewer")
+      )
+      expect(after.lines).toHaveLength(1)
     }),
     120_000
   )

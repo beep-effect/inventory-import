@@ -22,6 +22,20 @@ import {
   stackProviders
 } from "../Inventory.stack.ts"
 import { refusalsAsConfig } from "./deployment.ts"
+import { localOperatorEmail } from "./localOperator.ts"
+
+/**
+ * The settings of the offline stack's two Workers, given the loopback origin it serves. The journey founds the two
+ * organizations as the operator named here before it opens a browser.
+ *
+ * @category constructors
+ */
+export const offlineSettings = (origin: string) => ({
+  TEST_ACCOUNTS: Redacted.make("true"),
+  BETTER_AUTH_URL: Redacted.make(origin),
+  OFFLINE_IMPORT_PREVIEW: Redacted.make(origin),
+  AUTH_OPERATOR_EMAILS: Redacted.make(localOperatorEmail)
+})
 
 /**
  * Only this entry point enables offline enrollment, bound to its own loopback listener.
@@ -34,16 +48,11 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     const root = yield* Config.NonEmptyString("INVENTORY_OFFLINE_ROOT")
     const port = yield* Config.Port("INVENTORY_OFFLINE_PORT")
-    const origin = Redacted.make(`http://127.0.0.1:${port}`)
     return yield* inventory.pipe(
       Effect.provideService(ServeProductionBuild, true),
       Effect.provideService(KeptAcrossRestarts, false),
       Effect.provideService(OfflinePreview, O.some({ root, port })),
-      Effect.provideService(GivenLocalSettings, {
-        TEST_ACCOUNTS: Redacted.make("true"),
-        BETTER_AUTH_URL: origin,
-        OFFLINE_IMPORT_PREVIEW: origin
-      }),
+      Effect.provideService(GivenLocalSettings, offlineSettings(`http://127.0.0.1:${port}`)),
       Effect.provideServiceEffect(InfraStage, InfraStage.personal),
       refusalsAsConfig
     )
