@@ -7,10 +7,13 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -29,12 +32,12 @@ import { followPressOf, keepPress, pressAnswered, pressBeforeOf } from "@invento
 import { pressKey } from "@inventory/catalog-web/Import/PressBefore.rules"
 import { KeptPress } from "@inventory/catalog-web/Import/values/KeptPress.value"
 import type { PressFound } from "@inventory/catalog-web/Import/values/PressFound.value"
-import { settle } from "@inventory/client/TestWorld"
+import { settle, testTime } from "@inventory/client/TestWorld"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { importNo, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import { importNo, registryOnTestClock, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
 import { installTabStorage } from "../support/tabStorage.ts"
 
@@ -58,7 +61,30 @@ type Page = Server & {
   readonly registry: AtomRegistry.AtomRegistry
   readonly kept: () => string | null
   readonly found: () => O.Option<PressFound>
+  /** The person opens another screen, and comes back to the import. */
+  readonly leaves: () => void
+  readonly returns: () => void
+  /** The computer sleeps: the time of day goes on, and every timer stands still. */
+  readonly sleeps: (time: Duration.Input) => void
 }
+
+/** The test's time, and a time of day that can run ahead of its timers. */
+const sleepingTime = Effect.gen(function* () {
+  const slept = MutableRef.make(0)
+  const time = yield* testTime
+  const clock = yield* Clock.Clock
+  const millis = () => clock.currentTimeMillisUnsafe() + MutableRef.get(slept)
+  const ahead: Clock.Clock = {
+    currentTimeMillisUnsafe: millis,
+    currentTimeMillis: Effect.sync(millis),
+    currentTimeNanosUnsafe: () => clock.currentTimeNanosUnsafe(),
+    currentTimeNanos: clock.currentTimeNanos,
+    monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+    monotonicTimeNanos: clock.monotonicTimeNanos,
+    sleep: (duration) => clock.sleep(duration)
+  }
+  return { slept, time: Layer.merge(time, Layer.succeed(Clock.Clock, ahead)) }
+})
 
 /** A press the tab kept, as it was made that long before the test's clock now. */
 const madeAgo = (ago: Duration.Input) =>
@@ -76,8 +102,10 @@ const loadedWith = Effect.fnUntraced(function* (keeps: O.Option<string>): Effect
   const reads = view.pipe(Deferred.await, MutableRef.make<Effect.Effect<ImportView, Refusal>>)
   const asked = MutableRef.make(0)
   const viewed = MutableRef.make(0)
-  const registry = yield* registryOnTestClock({
+  const { slept, time } = yield* sleepingTime
+  const registry = yield* registryOnTime({
     ...registryStart,
+    time,
     endpoints: {
       imports: {
         get: () =>
@@ -95,8 +123,8 @@ const loadedWith = Effect.fnUntraced(function* (keeps: O.Option<string>): Effect
     signedIn: O.some(session.signedIn),
     asked: O.some(session.asked)
   })
-  registry.mount(followPressOf(id))
-  registry.mount(pressBeforeOf(id))
+  const mounted = () => [registry.mount(followPressOf(id)), registry.mount(pressBeforeOf(id))]
+  const screen = MutableRef.make(mounted())
   yield* settle
   return {
     registry,
@@ -106,7 +134,14 @@ const loadedWith = Effect.fnUntraced(function* (keeps: O.Option<string>): Effect
     asked,
     viewed,
     kept: () => storage.getItem(key),
-    found: () => registry.get(pressBeforeOf(id))
+    found: () => registry.get(pressBeforeOf(id)),
+    leaves: () =>
+      screen.pipe(
+        MutableRef.get,
+        A.forEach((unmount) => unmount())
+      ),
+    returns: () => MutableRef.set(screen, mounted()),
+    sleeps: (time) => MutableRef.update(slept, Num.sum(Duration.toMillis(time)))
   }
 })
 
@@ -391,10 +426,118 @@ describe("a press made before the page was loaded again", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadedAgain
       yield* read({ page: t, answer: open })
-      MutableRef.set(t.reads, Effect.succeed(imported))
-      yield* TestClock.adjust("2 minutes")
+      const answers = yield* Deferred.make<ImportView>()
+      MutableRef.set(t.reads, Deferred.await(answers))
+      yield* TestClock.adjust("1 minute")
+      expect(t.found()).toEqual(O.some("Checking"))
+      yield* Deferred.succeed(answers, imported)
+      yield* settle
       const status = O.map(importViewOf(id).peek(t.registry), (view) => view.status)
       expect([status, t.found()]).toEqual([O.some("Imported"), O.none()])
+    })
+  )
+
+  it.effect.each([
+    { met: "the server answers nothing", press: unread, answer: O.some(open) },
+    { met: "every question stays out", press: Effect.never, answer: O.some(open) },
+    {
+      met: "the import is never read",
+      press: Effect.succeed<PressStanding>("NotReceived"),
+      answer: O.none<ImportView>()
+    },
+    {
+      met: "it arrived and the import is never read",
+      press: Effect.succeed<PressStanding>("Sent"),
+      answer: O.none<ImportView>()
+    }
+  ])(
+    "is not said to be checked once the asking is over, where $met",
+    Effect.fnUntraced(function* ({ press, answer }): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadedAgain
+      MutableRef.set(t.press, press)
+      yield* TestClock.adjust("2 seconds")
+      yield* O.match(answer, { onNone: () => Effect.void, onSome: (answer) => read({ page: t, answer }) })
+      yield* TestClock.adjust("11 minutes")
+      const asked = MutableRef.get(t.asked)
+      yield* TestClock.adjust("1 hour")
+      expect([t.found(), MutableRef.get(t.asked)]).toEqual([O.some("NotFoundOut"), asked])
+      // The next page asks again, as the line says.
+      expect(t.kept()).not.toBeNull()
+    })
+  )
+
+  it.effect(
+    "is claimed neither way once the asking is over, where the import was read open after the last answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadedAgain
+      MutableRef.set(t.press, Effect.succeed("Sent"))
+      yield* TestClock.adjust("2 seconds")
+      MutableRef.set(t.press, unread)
+      yield* TestClock.adjust("9 minutes")
+      expect(t.found()).toEqual(O.some("Arrived"))
+      yield* read({ page: t, answer: open })
+      yield* TestClock.adjust("2 minutes")
+      expect([t.found(), t.kept()]).toEqual([O.some("Unknown"), null])
+    })
+  )
+
+  it.effect.each([
+    { answers: "NotReceived" as const, said: "Lost" as const },
+    { answers: "Sent" as const, said: "Unknown" as const }
+  ])(
+    "is asked about for ten more minutes when the person comes back to the import, and $answers is told as $said",
+    Effect.fnUntraced(function* ({ answers, said }): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadedAgain
+      yield* read({ page: t, answer: open })
+      MutableRef.set(t.reads, Effect.succeed(open))
+      t.leaves()
+      yield* TestClock.adjust("11 minutes")
+      const left = MutableRef.get(t.asked)
+      yield* TestClock.adjust("1 minute")
+      expect(MutableRef.get(t.asked)).toBe(left)
+      MutableRef.set(t.press, Effect.succeed(answers))
+      t.returns()
+      yield* settle
+      yield* TestClock.adjust("1 minute")
+      expect(t.found()).toEqual(O.some(said))
+      yield* TestClock.adjust("10 minutes")
+      const asked = MutableRef.get(t.asked)
+      yield* TestClock.adjust("1 hour")
+      expect(MutableRef.get(t.asked)).toBe(asked)
+    })
+  )
+
+  it.effect(
+    "is being checked again when the person comes back to an import whose asking found nothing out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadedAgain
+      MutableRef.set(t.press, unread)
+      yield* TestClock.adjust("11 minutes")
+      expect(t.found()).toEqual(O.some("NotFoundOut"))
+      t.leaves()
+      yield* TestClock.adjust("1 minute")
+      t.returns()
+      yield* settle
+      expect(t.found()).toEqual(O.some("CheckingLater"))
+    })
+  )
+
+  it.effect(
+    "is asked about again after the computer slept past the ten minutes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadedAgain
+      yield* read({ page: t, answer: open })
+      MutableRef.set(t.reads, Effect.succeed(open))
+      yield* TestClock.adjust("10 seconds")
+      const asked = MutableRef.get(t.asked)
+      t.sleeps("8 hours")
+      yield* TestClock.adjust("1 minute")
+      expect(MutableRef.get(t.asked)).toBeGreaterThan(asked)
+      expect(t.found()).toEqual(O.some("Lost"))
+      yield* TestClock.adjust("10 minutes")
+      const last = MutableRef.get(t.asked)
+      yield* TestClock.adjust("1 hour")
+      expect(MutableRef.get(t.asked)).toBe(last)
     })
   )
 

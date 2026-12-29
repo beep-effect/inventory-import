@@ -1,6 +1,6 @@
 /**
  * A press on Import whose page was loaded again before it was answered: it is kept in the tab, and the page loaded
- * after it asks the server what became of it, for ten minutes at most, beside the reads of the import, which wait while
+ * after it asks the server what became of it, for ten minutes at a time, beside the reads of the import, which wait while
  * an import is written.
  * The one thing not to break: the press is asked about and never sent again.
  *
@@ -11,6 +11,7 @@ import * as DateTime from "effect/DateTime"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -31,7 +32,10 @@ import { MemberRef } from "../Draft/values/MemberRef.value.ts"
 import { importViewOf } from "./ImportView.atoms.ts"
 import {
   askedAgainIn,
+  askingAfter,
   firstFoundOf,
+  foundAsAskingBegins,
+  foundAsAskingEnds,
   isLate,
   isReadFor,
   isStillAsked,
@@ -133,10 +137,14 @@ const readFor = (input: PressOn & { readonly standing: PressStanding }): void =>
   importViewOf(id).askAgain(registry, O.none())
 }
 
-/** What the server says of the press: none where the question is worth asking again, a failure where it is not. */
+/**
+ * What the server says of the press: none where the question is worth asking again, one it left unanswered for half a
+ * minute too, and a failure where it is not.
+ */
 const standingOf = ({ id, commandId }: PressOn & PressKept) =>
   call((api) => api.imports.press({ params: { id, commandId } })).pipe(
     Effect.asSome,
+    Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.succeedNone }),
     Effect.catchIf(readAgainByItself, () => Effect.succeedNone)
   )
 
@@ -159,6 +167,35 @@ const askedOnce = Effect.fnUntraced(function* (
   return askedAgainIn({ standing, late, failed: AsyncResult.isFailure(read), found })
 })
 
+/** Asks once, waits until the press is to be asked about again, and answers how the asking stands then. */
+const askedThenWaited = Effect.fnUntraced(function* (
+  input: PressOn & PressKept & { readonly began: DateTime.Utc }
+): Effect.fn.Return<Parameters<typeof isStillAsked>[0], Effect.Error<ReturnType<typeof askedOnce>>> {
+  const asked = yield* DateTime.now
+  const wait = yield* askedOnce(input)
+  yield* Effect.sleep(wait)
+  const now = yield* DateTime.now
+  return askingAfter({ began: input.began, due: DateTime.addDuration(asked, wait), now })
+})
+
+/** Asks until this asking is over, and then says no more than is known without another answer. */
+const askedInTime = Effect.fnUntraced(function* (
+  press: PressOn & PressKept
+): Effect.fn.Return<void, Effect.Error<ReturnType<typeof askedOnce>>> {
+  const { registry, id, key } = press
+  registry.set(foundOf(key), O.map(registry.get(foundOf(key)), foundAsAskingBegins))
+  const started = yield* Effect.flatMap(DateTime.now, Ref.make)
+  yield* Ref.get(started).pipe(
+    Effect.flatMap((began) => askedThenWaited({ ...press, began })),
+    Effect.tap(({ began }) => Ref.set(started, began)),
+    Effect.repeat({ while: isStillAsked })
+  )
+  const open = readOpen(registry.get(importViewOf(id)))
+  const found = O.map(registry.get(foundOf(key)), (before) => foundAsAskingEnds({ before, open }))
+  registry.set(foundOf(key), found)
+  if (O.exists(found, saidOnce)) tabStorage.remove(key)
+})
+
 /**
  * The server will not answer about the press: a removed import has none, and after any other failure this page says
  * nothing more, and the next one loaded asks again.
@@ -177,22 +214,16 @@ const askedOf = perKey((id: ImportId) =>
     )
     return O.match(asking, {
       onNone: () => Effect.void,
-      onSome: (press) =>
-        askedOnce(press).pipe(
-          Effect.flatMap(Effect.sleep),
-          Effect.andThen(DateTime.now),
-          Effect.repeat({ while: (now) => isStillAsked({ loaded: press.loaded, now }) }),
-          Effect.asVoid,
-          Effect.catch(unanswerable(press))
-        )
+      onSome: (press) => askedInTime(press).pipe(Effect.catch(unanswerable(press)))
     })
   })
 )
 
 /**
  * Mounted by the page while the address names an import: a press made before the page was loaded again is asked about
- * until the import is read closed, the person presses again or the page has been loaded for ten minutes. What was last
- * said of it then stays, and an import read closed after that still ends it.
+ * until the import is read closed, the person presses again or ten minutes of asking are over: ten from each time the
+ * person comes to the import, and from each time the computer wakes. The line then says no more than is known, and an
+ * import read closed after that still ends it.
  *
  * @category constructors
  */

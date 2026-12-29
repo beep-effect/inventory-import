@@ -60,16 +60,60 @@ const mayArriveFor = Duration.seconds(35)
 export const isLate = (input: { readonly loaded: DateTime.Utc; readonly asked: DateTime.Utc }): boolean =>
   input.loaded.pipe(DateTime.distance(input.asked), Duration.isGreaterThanOrEqualTo(mayArriveFor))
 
-/** How long a loaded page asks. A press recorded after that shows through the ordinary reads of the import. */
+/** How long one asking goes on. A press recorded after that shows through the ordinary reads of the import. */
 const askedFor = Duration.minutes(10)
 
 /**
- * Whether a page loaded then still asks about the press now.
+ * How much later than planned a wait can end on a computer that stayed awake: a browser holds the timers of a tab out of
+ * sight for up to a minute each, and a question may take half a minute.
+ */
+const heldFor = Duration.minutes(3)
+
+/** One asking: when it began, and the time now. */
+type Asking = { readonly began: DateTime.Utc; readonly now: DateTime.Utc }
+
+/**
+ * The asking after a wait that was due to end then. It begins anew where the wait ended much later, because the computer
+ * slept or the browser froze the tab: nothing was asked in that time.
+ *
+ * @category getters
+ */
+export const askingAfter = (input: Asking & { readonly due: DateTime.Utc }): Asking => {
+  const slept = input.due.pipe(DateTime.distance(input.now), Duration.isGreaterThan(heldFor))
+  return { began: slept ? input.now : input.began, now: input.now }
+}
+
+/**
+ * Whether an asking still goes on.
  *
  * @category predicates
  */
-export const isStillAsked = (input: { readonly loaded: DateTime.Utc; readonly now: DateTime.Utc }): boolean =>
-  input.loaded.pipe(DateTime.distance(input.now), Duration.isLessThan(askedFor))
+export const isStillAsked = (asking: Asking): boolean =>
+  asking.began.pipe(DateTime.distance(asking.now), Duration.isLessThan(askedFor))
+
+/**
+ * What is said as a page starts to ask again about a press it had not found out about.
+ *
+ * @category getters
+ */
+export const foundAsAskingBegins = (before: PressFound): PressFound =>
+  PressFound.is.NotFoundOut(before) ? PressFound.Enum.CheckingLater : before
+
+/**
+ * What is said once the page has stopped asking: never that it is checking, nor that an outcome is on its way. `open`
+ * says that the import on screen is read and open.
+ *
+ * @category getters
+ */
+export const foundAsAskingEnds = (input: { readonly before: PressFound; readonly open: boolean }): PressFound =>
+  PressFound.match(input.before, {
+    Checking: () => PressFound.Enum.NotFoundOut,
+    CheckingLater: () => PressFound.Enum.NotFoundOut,
+    Arrived: () => (input.open ? PressFound.Enum.Unknown : PressFound.Enum.NotFoundOut),
+    Lost: () => PressFound.Enum.Lost,
+    Unknown: () => PressFound.Enum.Unknown,
+    NotFoundOut: () => PressFound.Enum.NotFoundOut
+  })
 
 /**
  * How long to wait before the press is asked about again. One the server has no record of is asked about often until it
@@ -140,5 +184,6 @@ export const pressNotice: (found: PressFound) => ReviewNotice = PressFound.match
   CheckingLater: () => ReviewNotice.cases.PressCheckingLater.make({}),
   Arrived: () => ReviewNotice.cases.PressArrived.make({}),
   Lost: () => ReviewNotice.cases.PressLost.make({}),
-  Unknown: () => ReviewNotice.cases.PressUnknown.make({})
+  Unknown: () => ReviewNotice.cases.PressUnknown.make({}),
+  NotFoundOut: () => ReviewNotice.cases.PressNotFoundOut.make({})
 })
