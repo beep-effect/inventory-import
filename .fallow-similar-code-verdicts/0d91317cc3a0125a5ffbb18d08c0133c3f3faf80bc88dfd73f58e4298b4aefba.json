@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0d91317cc3a0125a5ffbb18d08c0133c3f3faf80bc88dfd73f58e4298b4aefba",
+  "review_key": "similar-code:review:v1:1e389da5e93f39f20ef1aa6e6f61c74109a57b2f7cf144728b01b134a49ed136",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pressFoundOf reads the server's answer about the press, and keeps what was said where none came. foundAsAskingEnds has no answer to read: it replaces a line that says the app is checking, or that an outcome is on its way, once the page has stopped asking. Both choose Unknown for a press that arrived over an open import; what they decide from and what they say of every other case differ."
+}
