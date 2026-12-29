@@ -7,6 +7,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -59,6 +60,7 @@ import {
 } from "@inventory/access-web/People/HeldDirectoryChanges.atoms"
 import {
   addOpen,
+  askPeopleAgain,
   changeRole,
   organizationSetUp,
   people,
@@ -228,15 +230,15 @@ it.effect(
 const onSite = (fixture: {
   readonly model: ModelClient
   readonly seen: (route: string) => void
-  readonly setUp: () => Response
+  readonly setUp: Effect.Effect<Response>
   readonly signed: Member
   readonly who: Atom.Writable<O.Option<Member>>
 }) => {
   const network = HttpClient.make((request, url) =>
-    Effect.sync(() => {
+    Effect.suspend(() => {
       fixture.seen(`${request.method} ${url.pathname}`)
-      const response = url.pathname === "/api/v1/people/set-up" ? fixture.setUp() : Response.json([])
-      return HttpClientResponse.fromWeb(request, response)
+      const answer = url.pathname === "/api/v1/people/set-up" ? fixture.setUp : Effect.sync(() => Response.json([]))
+      return Effect.map(answer, (response) => HttpClientResponse.fromWeb(request, response))
     })
   )
   return accessRegistry({
@@ -271,7 +273,7 @@ const saysNotSetUp = () => Response.json(OrganizationSetUp.cases.NotSetUp.make({
 
 /** {@link onSite} for the admin of an organization that is set up. */
 const onModel = (fixture: Pick<Parameters<typeof onSite>[0], "model" | "seen" | "who">) =>
-  onSite({ ...fixture, setUp: saysSetUp, signed: admin })
+  onSite({ ...fixture, setUp: Effect.sync(saysSetUp), signed: admin })
 
 it.effect.each(["role", "removal"] as const)(
   "keeps an optimistic %s through a timed-out receipt read and uses the eventual authoritative list",
@@ -612,10 +614,10 @@ const readOnlyLine =
   "You can read this list but not change it. People can be changed once an operator has set up this organization."
 
 it.effect.each([
-  { role: "editor", organization: "set up", setUp: saysSetUp, canEdit: false, line: false },
-  { role: "admin", organization: "set up", setUp: saysSetUp, canEdit: true, line: false },
-  { role: "viewer", organization: "not set up", setUp: saysNotSetUp, canEdit: false, line: false },
-  { role: "admin", organization: "not set up", setUp: saysNotSetUp, canEdit: false, line: true }
+  { role: "editor", organization: "set up", setUp: Effect.sync(saysSetUp), canEdit: false, line: false },
+  { role: "admin", organization: "set up", setUp: Effect.sync(saysSetUp), canEdit: true, line: false },
+  { role: "viewer", organization: "not set up", setUp: Effect.sync(saysNotSetUp), canEdit: false, line: false },
+  { role: "admin", organization: "not set up", setUp: Effect.sync(saysNotSetUp), canEdit: false, line: true }
 ] as const)(
   "gates Add, Remove and editable roles for a $role of an organization that is $organization",
   Effect.fnUntraced(function* ({
@@ -625,7 +627,7 @@ it.effect.each([
     line
   }: {
     readonly role: Role
-    readonly setUp: () => Response
+    readonly setUp: Effect.Effect<Response>
     readonly canEdit: boolean
     readonly line: boolean
   }): Effect.fn.Return<void, RosterFailure | Atom.Failure<typeof auditEvents>, Scope.Scope> {
@@ -771,7 +773,7 @@ it.effect(
     const registry = yield* onSite({
       model,
       seen: () => undefined,
-      setUp: () => new Response(null, { status: 503 }),
+      setUp: Effect.sync(() => new Response(null, { status: 503 })),
       signed: admin,
       who: asAdmin()
     })
@@ -791,6 +793,54 @@ it.effect(
     assertDefined(drawn)
     assertNone(A.findFirst(drawn.display, (column) => column.id === "actions"))
     assertNone(registry.get(removeCellOf(sam.memberId)))
+  })
+)
+
+it.effect(
+  "gives back no control while a failed read of the set-up is asked again, though an earlier one said it is set up",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RosterFailure, Scope.Scope> {
+    const model = AccessMemberApi.Client.of({
+      ChangeRole: acceptWrite,
+      RemoveMember: acceptWrite,
+      People: listPeople,
+      AuditTrail: emptyAuditTrail
+    })
+    const retried = yield* Deferred.make<void>()
+    const answer = yield* Deferred.make<void>()
+    const heldAnswer = Deferred.succeed(retried, undefined).pipe(
+      Effect.andThen(Deferred.await(answer)),
+      Effect.map(saysSetUp)
+    )
+    // What the site answers now, however often it is asked. The test sets it before each step.
+    const answering = yield* Ref.make<Effect.Effect<Response>>(Effect.sync(saysSetUp))
+    const setUp = answering.pipe(Ref.get, Effect.flatten)
+    const registry = yield* onSite({ model, seen: () => undefined, setUp, signed: admin, who: asAdmin() })
+    yield* AtomRegistry.mount(registry, people)
+    yield* AtomRegistry.mount(registry, peopleWritable)
+    yield* AtomRegistry.mount(registry, setUpFailed)
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
+    yield* setUpKnown(registry)
+    expect(registry.get(peopleWritable)).toBe(true)
+
+    // Opening the page again asks again, and that read fails.
+    yield* Ref.set(
+      answering,
+      Effect.sync(() => new Response(null, { status: 503 }))
+    )
+    registry.refresh(peoplePage)
+    yield* AtomRegistry.toStream(registry, setUpFailed).pipe(Stream.filter(O.isSome), Stream.runHead)
+    expect(registry.get(peopleWritable)).toBe(false)
+
+    yield* Ref.set(answering, heldAnswer)
+    registry.set(askPeopleAgain, undefined)
+    yield* Deferred.await(retried)
+    expect(registry.get(peopleWritable)).toBe(false)
+    assertNone(registry.get(removeCellOf(sam.memberId)))
+    expect(drawPeople(registry)).not.toContain("Add a person")
+
+    yield* Deferred.succeed(answer, undefined)
+    yield* setUpKnown(registry)
+    expect(registry.get(peopleWritable)).toBe(true)
   })
 )
 
