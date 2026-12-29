@@ -32,25 +32,11 @@ const operatorList = S.String.pipe(
 
 /**
  * Read the stage's explicitly named operator accounts. An unconfigured stage grants no operator authority.
- * {@link accountRecovery} limits review and resets to these operators. A nonempty list disables self-service
- * creation in {@link organizationCreation}.
+ * {@link accountRecovery} limits review and resets to these operators.
  *
  * @category programs
  */
 export const namedOperators = Config.schema(operatorList, "AUTH_OPERATOR_EMAILS").pipe(Config.withDefault([]))
-
-/**
- * Resolve self-service organization creation from the host route and the list parsed by {@link namedOperators}.
- *
- * @category constructors
- */
-export const organizationCreation = (host: { readonly postgresAuth?: boolean }) =>
-  namedOperators.pipe(
-    Config.map((operators) => ({
-      operators,
-      canCreateOrganization: host.postgresAuth === true ? false : A.isReadonlyArrayEmpty(operators)
-    }))
-  )
 
 /**
  * An {@link AuthPluginDeclaration} exposing {@link recoveryActivity} for personal history and

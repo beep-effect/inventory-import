@@ -223,7 +223,7 @@ export const signOutSaid = Atom.fn((_: void, get) =>
 )
 
 /**
- * Signing out from the page that asks for a first organization. A refusal leaves the person where they are.
+ * Signing out from the page that waits for a first organization. A refusal leaves the person where they are.
  * @category programs
  */
 export const signOutHere = Atom.fn((_: void, get) =>
