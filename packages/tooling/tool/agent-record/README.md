@@ -287,6 +287,21 @@ rebuild host, keep the rebuild environment in `~/.config/agent-record/outcomes.e
 enrollment in that configuration directory, an empty private cache and a read-only local record. Keep the loop
 credential in the separate mode-0600 `loop.env` read by systemd. The [timer](./systemd/agent-loop.timer) still runs weekly.
 
+The [briefing timer](./systemd/agent-briefings.timer) runs once a day at 09:20 UTC. It does not catch up on a missed
+run: a build loads the disk for over an hour, and the next day's build covers the same evidence.
+
+No command installs the units in [`systemd/`](./systemd/). `agents schedule` writes only the capture timer. To install
+or update them on the rebuild host without switching a timer on, run this from the checkout:
+
+```sh
+install -m 0644 packages/tooling/tool/agent-record/systemd/agent-* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user list-unit-files 'agent-*.timer'
+```
+
+A timer that was disabled stays disabled, and one that is on takes its new schedule. Before you switch one on with
+`systemctl --user enable --now <name>.timer`, find out why it is off: an operator may have stopped it on purpose.
+
 Before running rework queries, the weekly command counts distinct sessions linked by Git facts to
 merges with a single attributable session. If those sessions cannot span fourteen whole days or number
 fewer than five, and their keys cover all stored candidates, it stops without a private review.
