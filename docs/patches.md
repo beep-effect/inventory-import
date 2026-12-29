@@ -122,7 +122,7 @@ packages/patches/
   package with the earlier ones applied. `bun run beep patches build` writes the file. A patch that is dropped or moves
   to another package leaves a gap, and the others keep their digits.
 - **The root's `package.json`** names the file under `patchedDependencies`, by the package and its resolution:
-  `"@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-06c177d.tgz": "packages/patches/alchemy-domain.patch"`.
+  `"@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-9e728c6.tgz": "packages/patches/alchemy-domain.patch"`.
 - **The workspace depends on each patched package**, so the tests run in `bun run check` like any package's.
 
 ## The header
@@ -133,7 +133,7 @@ field above it.
 | Field | What it says |
 | --- | --- |
 | `Package` | The dependency's name |
-| `Applies-to` | Its resolution, as `bun.lock` writes it after the `@`: an exact version for a package from a registry (`4.1.5`), the kept file for a package kept as a file (`vendor/alchemy/alchemy.run-domain-06c177d.tgz`, whose name carries the commit) |
+| `Applies-to` | Its resolution, as `bun.lock` writes it after the `@`: an exact version for a package from a registry (`4.1.5`), the kept file for a package kept as a file (`vendor/alchemy/alchemy.run-domain-9e728c6.tgz`, whose name carries the commit) |
 | `Upstream` | The address of the issue or pull request, whole (`https://`, a host and a path), or `not yet reported` |
 | `Why` | What goes wrong without it, for us |
 | `Remove-when` | What has to be true for the patch to be dropped |

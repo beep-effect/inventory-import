@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-9e728c6.tgz
 Upstream: https://github.com/alchemy-run/alchemy/pull/4538
 Why: Since that change a transition may not read the request's context, so a rule that asks who sent the command does
   not type-check, and the real rule is run without that context: it dies on a missing service, and a rule the code

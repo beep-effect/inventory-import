@@ -4,8 +4,8 @@
     {
       "key": "guarded-worker-retries-put",
       "file": "lib/Workers/WorkerProvider.js",
-      "old": "const receipt = yield* workers.putScript(upload).pipe(Retry.none);",
-      "new": "const receipt = yield* workers.putScript(upload);",
+      "old": "const receipt = yield* workers.updateLegacyScript(upload).pipe(Retry.none);",
+      "new": "const receipt = yield* workers.updateLegacyScript(upload);",
       "why": "inherits the deploy retry policy and replays an ambiguous guarded upload"
     },
     {

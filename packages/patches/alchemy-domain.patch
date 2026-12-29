@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-9e728c6.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3860
 Why: Verify runs each sequence its search found as a `Story`, and a `Story` starts its clock at a time of its own
   (2026-01-01 at this pin). The search gives the commands of a short sequence one time, the solver's first (the
@@ -58,7 +58,7 @@ index 6052032..ff42e0f 100644
          clock = now;
        }
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-9e728c6.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/4018
 Why: A command's receipt names its writes by the schema `Commit`, whose `sig` is `Schema.optional(Schema.String)`, so
   its type is `sig?: string | undefined`. A read takes them back as `atLeast`, typed `AtLeast`, whose `sig` is
@@ -98,7 +98,7 @@ index d8cb83c..91aeb66 100644
  
  /** A receipt on the wire. */
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-9e728c6.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/4019
 Why: `Verify.replayed` proves each decision's rules inside its search, on an interpreter made without the
   solver's `feasible`, so every test takes both sides there, as `Prove` never does. A schema's `make` in an `evolve`
@@ -159,7 +159,7 @@ index a3a1b09..f7c631a 100644
      const policies = located.policies.filter((policy) => !skipped.has(policy.name));
      const sagas = located.sagas.filter((saga) => !skipped.has(saga.name));
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-9e728c6.tgz
 Upstream: not yet reported
 Why: Live reads can put request tags, keys and invalid trace identifiers into telemetry.
 Remove-when: Live read spans use declared tags, omit the caller's key and validate trace parents.
@@ -276,7 +276,7 @@ diff --git a/src/Api.ts b/src/Api.ts
          );
        }),
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-9e728c6.tgz
 Upstream: not yet reported
 Why: A live read dropped its read parameter when the API address already included a query.
 Remove-when: Socket requests replace the read parameter, preserve other query options, omit fragments and leave HTTP RPC addresses intact.
@@ -342,7 +342,7 @@ index 82bde65..34f71ea 100644
            const pull = yield* Socket.readerString(socket);
            while (!ended) {
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-9e728c6.tgz
 Upstream: https://github.com/alchemy-run/alchemy/pull/4538
 Why: Since that change a transition may not read the request's context, so a rule that asks who sent the command does
   not type-check, and the real rule is run without that context: it dies on a missing service, and a rule the code
