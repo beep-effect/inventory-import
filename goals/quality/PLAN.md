@@ -21,9 +21,10 @@ request of its own.
 | 6 | The five longest files split | several days, one file a pull request | done [notes](history/2026-11-29-status-notes.md) |
 | 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | doing [notes](history/2026-12-20-step-7-live.md) |
 
-**Current blocker:** none of this goal's own. Step 6 is done: its last files were split in pull requests 115 (eight
-files) and 112. Step 7 is the goal alchemy-domain-uptake, whose move 3 another session is building (pull request 119
-on 2026-11-29); this goal builds nothing of it.
+**Current blocker:** none of this goal's own. Steps 0 to 6 are done. Step 7 closes when
+[alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) is done, and this goal builds nothing of it. That goal
+[needs nothing deployed](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md),
+and neither goal [waits for a date](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md).
 
 ## What was done before this plan
 

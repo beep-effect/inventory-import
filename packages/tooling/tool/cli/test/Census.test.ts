@@ -35,6 +35,7 @@ import {
   notStarted,
   percentile,
   runListingCap,
+  slowestJudged,
   spanFits,
   spanOverCap,
   spanQuery,
@@ -431,9 +432,7 @@ describe("the ceiling on a job's work", () => {
     expect(problems(dayOf({ merges: [], answered: answeredFloor - 1 }))).toEqual([
       "pull_request: 19 answered runs in this window; a p95 needs 20.",
       "merge_group: 0 answered runs in this window; a p95 needs 20.",
-      "push: 19 answered runs in this window; a p95 needs 20.",
-      "pull_request: The root laws was measured in 19 of the 19 runs that started it; a p95 needs 20.",
-      "push: The root laws was measured in 19 of the 19 runs that started it; a p95 needs 20."
+      "push: 19 answered runs in this window; a p95 needs 20."
     ])
   })
 
@@ -441,19 +440,36 @@ describe("the ceiling on a job's work", () => {
   const took = (name: string) => jobOf({ name, started: "2026-12-01T01:00:00Z", completed: "2026-12-01T01:01:00Z" })
   const notStartedOn = (day: ReturnType<typeof dayOf>) => notStarted(censusOf({ workflow: "ci.yml", span, ...day }))
 
-  it("names a job measured too few times, on an event with enough answered runs", () => {
-    const thin = besideMerges(whole)((index) => (index < 3 ? [took("Fleet / The reasoner")] : A.empty()))
-    expect(problems(thin)).toEqual([
-      "merge_group: The reasoner was measured in 3 of the 3 runs that started it; a p95 needs 20."
+  const slowestOn = (day: ReturnType<typeof dayOf>) => slowestJudged(censusOf({ workflow: "ci.yml", span, ...day }))
+
+  it("judges a job measured fewer than 20 times by its slowest run, over every runner that held it, and names it", () => {
+    const reasoner = (input: { readonly name: string; readonly completed: string }) =>
+      jobOf({ ...input, started: "2026-12-01T01:00:00Z" })
+    const thin = (completed: string) =>
+      besideMerges(whole)((index) =>
+        index < 18
+          ? [reasoner({ name: "Fleet / The reasoner", completed: "2026-12-01T01:01:00Z" })]
+          : index === 18
+            ? [reasoner({ name: "Fleet / The reasoner + The model's proofs", completed })]
+            : A.empty()
+      )
+    expect(problems(thin("2026-12-01T01:05:00Z"))).toEqual([])
+    expect(slowestOn(thin("2026-12-01T01:05:00Z"))).toEqual([
+      "merge_group: judged by the slowest run, with fewer than 20 measured (runs, slowest): The model's proofs (1, 300 s), The reasoner (19, 300 s)."
     ])
+    expect(problems(thin("2026-12-01T01:05:01Z"))).toEqual([
+      "merge_group: The reasoner + The model's proofs takes 301 s at p95 over 1 runs, more than 300 s."
+    ])
+    expect(slowestOn(whole)).toEqual([])
   })
 
   it("names a job that ran every time and never gave its times", () => {
     const untimed = besideMerges(whole)(() => [jobOf({ name: "Fleet / The reasoner" })])
     expect(problems(untimed)).toEqual([
-      "merge_group: The reasoner was measured in 0 of the 20 runs that started it; a p95 needs 20."
+      "merge_group: The reasoner was measured in none of the 20 runs that started it, so nothing says how long it takes."
     ])
     expect(notStartedOn(untimed)).toEqual([])
+    expect(slowestOn(untimed)).toEqual([])
   })
 
   it("does not judge a job the event only skipped, and lists it", () => {

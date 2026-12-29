@@ -1,6 +1,7 @@
 /**
- * Exercise the real sample journeys on a single disposable catalog. A separate browser checks the
- * stored inventory and a surviving item independently of the screens that performed the writes.
+ * Exercise the real sample journeys on a single disposable catalog, after a read from each document of its API
+ * reference, which would otherwise start a site of its own. A separate browser checks the stored inventory and a
+ * surviving item independently of the screens that performed the writes.
  *
  * @packageDocumentation
  */
@@ -19,6 +20,7 @@ import type { Page } from "playwright-core"
 import { App } from "../../App.service.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+import { readReferences } from "./ApiReference.command.ts"
 import { importSample, runEvidence, shot } from "./ImportSample.command.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
@@ -92,6 +94,7 @@ const run = Effect.gen(function* () {
   const address = yield* journey.servedCatalog
   const origin = new URL(address)
   const browser = yield* journey.launched(executable)
+  yield* readReferences({ origin: address, browser })
   const page = yield* step(() => browser.newPage())
   const app = yield* App
   const folder = yield* runEvidence(app.file("..", "..", ".scratch/shots/verify-import/import-series"))
@@ -135,6 +138,8 @@ export const importSeriesCommand = Command.make("import-series", {}, () =>
     Effect.catchTags(journeyFailures({ name: "import-series", stepMessage: () => "The inventory observation failed" }))
   )
 ).pipe(
-  Command.withDescription("Repeat sample imports and verify the surviving inventory after take-back"),
+  Command.withDescription(
+    "Send a read from each API reference document, then repeat sample imports and verify the surviving inventory after take-back"
+  ),
   example({ words: "", does: "Runs the sequence against one disposable Dev stack" })
 )

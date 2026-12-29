@@ -20,6 +20,7 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
+import type * as HttpClient from "effect/http/HttpClient"
 import * as NetAddress from "effect/net/NetAddress"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
@@ -32,6 +33,7 @@ import { CommandFailed, ToolExited } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { catalogOrigin } from "../Journey/Journey.rules.ts"
 import { waitForServer } from "../Journey/Journey.service.ts"
+import { foundLocalOrganizations } from "../Seeds/LocalFounding.task.ts"
 import { localProxy } from "./LocalProxy.service.ts"
 
 const viteKinds = ["inventory-vite", "taxonomy", "taxonomy-preview"] as const
@@ -64,6 +66,7 @@ const availablePort = BunSocketServer.make({ host: loopback, port: 0 }).pipe(
 
 type Service = (typeof viteKinds)[number] | (typeof stackKinds)[number]
 type LocalError = CommandFailed | ToolExited | ToolUnstarted | Config.ConfigError | PlatformError.PlatformError
+type Needs = App | FileSystem.FileSystem | HttpClient.HttpClient | Scope.Scope
 type StartInput = { readonly service: Service; readonly words: ReadonlyArray<string>; readonly publicUrl: string }
 type RouteInput = StartInput & { readonly proxy: Effect.Success<typeof localProxy>; readonly lock: string }
 
@@ -124,7 +127,7 @@ const launch = Effect.fn("Local.launch")(function* ({
 
 const holdRoute = Effect.fn("Local.holdRoute")(function* (
   input: RouteInput
-): Effect.fn.Return<void, LocalError, App | Scope.Scope> {
+): Effect.fn.Return<void, LocalError, Needs> {
   const app = yield* App
   const tool = yield* launch(input)
   if (A.some(tool.args, (word) => A.contains(["--help", "-h", "--version", "-v"], word))) {
@@ -158,6 +161,8 @@ const holdRoute = Effect.fn("Local.holdRoute")(function* (
   if (O.isNone(upstream)) return yield* CommandFailed.make({ message: "The local app did not report a listener port." })
   yield* input.proxy.lease({ service: input.service, upstream: upstream.value })
   yield* Console.log(`Local app: ${input.publicUrl}`)
+  // The founding runs beside the app: the site answers meanwhile, and closing the app stops it.
+  if (A.contains(stackKinds, input.service)) yield* foundLocalOrganizations(input.publicUrl).pipe(Effect.forkScoped)
   const code = yield* child.exited
   if (code !== 0) return yield* ToolExited.make({ tool: "local app", code })
 })
@@ -193,7 +198,7 @@ const local = Effect.fn("Local.run")(function* ({
 }: {
   readonly service: Service
   readonly words: ReadonlyArray<string>
-}): Effect.fn.Return<void, LocalError, App | FileSystem.FileSystem | Path.Path | Scope.Scope> {
+}): Effect.fn.Return<void, LocalError, Needs | Path.Path> {
   const proxy = yield* localProxy
   const lock = proxy.lock(service)
   const held = yield* Config.option(Config.String("INVENTORY_LOCAL_LOCK"))

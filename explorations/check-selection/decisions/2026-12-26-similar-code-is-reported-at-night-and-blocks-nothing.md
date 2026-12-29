@@ -17,6 +17,9 @@ supersedes:
   - "explorations/fallow/decisions/2026-12-05-fallow-gate-clones-and-similar-code#a similar-code candidate with no verdict fails the pull request"
 superseded_by:
   - "explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date#it is built only after the CI week ends"
+governs:
+  - .github/workflows/fleet-ci.yml
+  - packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts
 ---
 
 # The similar-code review reports at night and blocks nothing

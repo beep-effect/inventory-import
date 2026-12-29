@@ -1,14 +1,13 @@
 name: Fallow
 
-# fallow's reports (goals/fallow; the decisions are explorations/fallow/DECISIONS.md). A pull request's two fallow jobs,
-# the audit ("Fallow audit") and the similar code review ("Fallow similar code review", a required check on main), are
-# jobs of ci.yml since goals/check-relevance's step 4: its plan starts them, the review in the merge queue's groups
-# too, so a change that reaches no code takes no runner for them. A push to main writes the health badge to the `badges`
+# fallow's reports (goals/fallow; the decisions are explorations/fallow/DECISIONS.md). A pull request's fallow job,
+# the audit ("Fallow audit"), is a job of ci.yml since goals/check-relevance's step 4: its plan starts it, so a change
+# that reaches no code takes no runner for it. A push to main writes the health badge to the `badges`
 # branch (decision 7), since the rule on main takes no commit but a pull request's, and saves main's similar-code
-# vectors for the review of every change built on it. Each night, and on request, fallow's
+# vectors for the night's scan. Each night, and on request, fallow's
 # mutation testing samples the two domain packages in fixed groups of files, one short job each (decision 5;
 # `beep-cli mutants` stays the gate), and the complexity report lists every function over the limits. Each keeps its JSON as an artifact and never fails. The similar-code
-# discovery of the whole repository (decision 6) is ci.yml's night, where a pair with no verdict is red. The fallow
+# discovery of the whole repository (decision 6) is ci.yml's night, which lists each pair with no verdict and is red for none. The fallow
 # version is the one the root's catalog pins, for the Action and for `bunx` alike. Telemetry is off everywhere.
 on:
   push:
