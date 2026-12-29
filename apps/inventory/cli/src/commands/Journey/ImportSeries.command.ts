@@ -7,8 +7,10 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -94,7 +96,13 @@ const run = Effect.gen(function* () {
   const address = yield* journey.servedCatalog
   const origin = new URL(address)
   const browser = yield* journey.launched(executable)
-  yield* readReferences({ origin: address, browser })
+  // Held to the end: a reference that fails says nothing of the imports, so one run answers for both.
+  const references = yield* Effect.exit(readReferences({ origin: address, browser }))
+  if (Exit.isFailure(references)) {
+    yield* Console.error(
+      `import-series  The API reference failed; the imports go on.\n${Cause.pretty(references.cause)}`
+    )
+  }
   const page = yield* step(() => browser.newPage())
   const app = yield* App
   const folder = yield* runEvidence(app.file("..", "..", ".scratch/shots/verify-import/import-series"))
@@ -125,6 +133,7 @@ const run = Effect.gen(function* () {
   yield* inventory({ ...observer, name: "04-after-take-back", expected: 465 })
   const surviving = yield* originalItem(observer)
   if (surviving !== id) return yield* JourneyFailed.make({ message: "The original TJF-4602 changed identity" })
+  yield* references
   yield* Console.log(`import-series PASS  0 → 155 → 310 → 465 → 620 → 465, TJF-4602 preserved. Evidence in ${folder}`)
 })
 

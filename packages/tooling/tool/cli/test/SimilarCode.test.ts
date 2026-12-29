@@ -31,6 +31,7 @@ import {
   lastFilesConfig,
   partialFindings,
   scanParts,
+  scanRecordFile,
   scanSlices,
   similarCodeFullStep,
   similarCodeScanStep,
@@ -261,6 +262,40 @@ const openPair = (report: boolean) =>
         Effect.exit
       )
       return { passed: Exit.isSuccess(ended), summary: A.join(summaries, "") }
+    })
+  )
+
+/**
+ * Runs `ci similar-code` on the folder `out` of a tree, as a report or as the check, every candidate it reads reviewed:
+ * whether it passed, the discoveries it read and what it wrote to the run's summary.
+ */
+const afterScan = (input: { readonly files: Readonly<Record<string, string>>; readonly report: boolean }) =>
+  inTree(
+    input.files,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const read: Array<string> = []
+      const summaries: Array<string> = []
+      const fallow = Repo.of({
+        ...repo,
+        run: dual(
+          (args) => P.isString(args[0]),
+          (_: string, args: ReadonlyArray<string>) =>
+            Effect.sync(() => {
+              read.push(...O.toArray(valueOf({ args, flag: "--candidates" })))
+              return saying({ code: 0, stdout: reviewed("candidate-id") })
+            })
+        )
+      })
+      const runner = summarizing((markdown) => {
+        summaries.push(markdown)
+      })
+      const ended = yield* similarCodeStep({ paths: ["out"], report: input.report }).pipe(
+        Effect.provideService(Repo, fallow),
+        Effect.provideService(Runner, runner),
+        Effect.exit
+      )
+      return { passed: Exit.isSuccess(ended), read: A.sort(read, Order.String), summaries }
     })
   )
 
@@ -657,6 +692,91 @@ describe("ci similar-code", () => {
         sliceDiscovery({ files: A.take(files, sliceFiles), file: "out/slice-000.json" }),
         sliceDiscovery({ files: A.takeRight(files, 1), file: "out/slice-008.json" })
       ])
+    })
+  )
+
+  const followed = "What the review found follows; with nothing below, it was cut short."
+
+  it.effect(
+    "names the slices a stopped scan did not finish, and reads no discovery of theirs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const files = {
+        [`out/${scanRecordFile}`]: json({
+          slices: ["slice-000", "slice-008", "slice-016"],
+          done: ["slice-000", "slice-008"]
+        }),
+        "out/slice-000a.json": whole,
+        "out/slice-008.json": whole,
+        "out/last-008.json": whole,
+        // Cut off as it was written.
+        "out/slice-016.json": "{"
+      }
+      const read = ["out/last-008.json", "out/slice-000a.json", "out/slice-008.json"]
+      const missing =
+        "the scan did not finish 1 of the 3 slices of out, so pairs of functions in them went uncompared: slice-016"
+      const checked = yield* afterScan({ files, report: false })
+      expect(checked).toEqual({ passed: false, read, summaries: [] })
+      const reported = yield* afterScan({ files, report: true })
+      expect(reported).toEqual({
+        passed: true,
+        read,
+        summaries: [
+          `### Similar functions\n\n2 of 3 slices scanned. ${followed}\n\n`,
+          `\`\`\`text\nsimilar-code FOUND  ${missing}\n\`\`\`\n`
+        ]
+      })
+    })
+  )
+
+  it.effect(
+    "says in the report that a scan never began",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const never = yield* afterScan({ files: {}, report: true })
+      expect(never).toEqual({
+        passed: true,
+        read: [],
+        summaries: [
+          `### Similar functions\n\nNo slice was scanned: the scan never began. ${followed}\n\n`,
+          "```text\nsimilar-code FOUND  out holds no scan: it never began, so no pair of functions was compared\n```\n"
+        ]
+      })
+      const checked = yield* afterScan({ files: {}, report: false })
+      expect(checked).toMatchObject({ passed: false, summaries: [] })
+    })
+  )
+
+  it.effect(
+    "records every slice a full scan sets out to compare, and each it finished before fallow failed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const files = A.makeBy(sliceFiles * scanParts * 2 + 1, (index) => `f${Str.padStart(4, "0")(`${index}`)}.ts`)
+      const recorded = (failsOn: string) =>
+        inTree(
+          {},
+          Effect.gen(function* () {
+            const { fallow } = fallowOver({ changed: [], listed: files, isCapped: () => false })
+            const over = yield* fallow()
+            const failing = Repo.of({
+              ...over,
+              run: dual(
+                (args) => P.isString(args[0]),
+                (tool: string, args: ReadonlyArray<string>) =>
+                  A.contains(args, failsOn) ? Effect.succeed(saying({ code: 1 })) : over.run(tool, args)
+              )
+            })
+            yield* similarCodeFullStep({ dir: "out", part: O.some(1) }).pipe(
+              Effect.provideService(Repo, failing),
+              Effect.exit
+            )
+            return yield* over.text(over.join(over.root, "out", scanRecordFile))
+          })
+        )
+      const slices = ["slice-000", "slice-008", "slice-016"]
+      const whole = yield* recorded("none")
+      const second = yield* recorded("out/slice-008.json")
+      const first = yield* recorded("out/slice-000.json")
+      expect(whole).toBe(json({ slices, done: slices }))
+      expect(second).toBe(json({ slices, done: ["slice-000"] }))
+      expect(first).toBe(json({ slices, done: [] }))
     })
   )
 

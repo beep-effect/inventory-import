@@ -99,6 +99,25 @@ class CandidateKeys extends S.Opaque<CandidateKeys, { readonly brand: unique sym
   }).pipe($I.annotate("CandidateKeys", { description: "The two ids a verdict can name a candidate by" }))
 ) {}
 
+class ScanRecord extends S.Opaque<ScanRecord, { readonly brand: unique symbol }>()(
+  S.Struct({
+    slices: S.Array(S.String).pipe(S.annotateKey({ description: "The slices the scan set out to compare, by name" })),
+    done: S.Array(S.String).pipe(S.annotateKey({ description: "Those it compared to their end" }))
+  }).pipe($I.annotate("ScanRecord", { description: "How far a full scan went, slice by slice" }))
+) {}
+
+/**
+ * Where a full scan keeps its record, in its own folder: which slices it set out to compare and which it finished.
+ *
+ * **Details**
+ *
+ * It is written before the first slice and after each one, so a scan stopped at any moment leaves behind what it did not
+ * reach. The review reads it and names those slices.
+ *
+ * @category constants
+ */
+export const scanRecordFile = "scan-record.json"
+
 const decided = S.NullOr(S.Boolean).pipe(S.optionalKey)
 
 /**
@@ -402,6 +421,11 @@ export const SimilarCodeFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The discovery's JSON file" })),
     count: S.Int.pipe(S.annotateKey({ description: "How many functions the discovery left without a vector" }))
   },
+  Unscanned: {
+    folder: S.String.pipe(S.annotateKey({ description: "The scan's folder" })),
+    slices: S.Int.pipe(S.annotateKey({ description: "How many slices the scan set out to compare, 0 when unknown" })),
+    missing: S.Array(S.String).pipe(S.annotateKey({ description: "Those it did not finish, by name" }))
+  },
   Unreviewed: {
     count: S.Int.pipe(S.annotateKey({ description: "How many candidates have no verdict" })),
     candidates: S.String.pipe(S.annotateKey({ description: "The discovery's JSON file, for `inspect`" }))
@@ -442,6 +466,12 @@ export declare namespace SimilarCodeFinding {
       }
     | { readonly _tag: "Skipped"; readonly phase: string; readonly reason: string; readonly count: number }
     | { readonly _tag: "Unembedded"; readonly file: string; readonly count: number }
+    | {
+        readonly _tag: "Unscanned"
+        readonly folder: string
+        readonly slices: number
+        readonly missing: ReadonlyArray<string>
+      }
     | { readonly _tag: "Unreviewed"; readonly count: number; readonly candidates: string }
     | {
         readonly _tag: "Open"
@@ -477,6 +507,12 @@ export const similarCodeSentence: (finding: SimilarCodeFinding) => Line = Simila
   Unembedded: ({ file, count }) =>
     err(
       `similar-code FAIL  ${file} left ${count} functions without a vector after ${scanAttempts} runs of the discovery: fallow stops embedding at 15 minutes, so pairs with them were never compared. Run the job again; each run embeds from the vectors the last one cached`
+    ),
+  Unscanned: ({ folder, slices, missing }) =>
+    err(
+      slices === 0
+        ? `similar-code FAIL  ${folder} holds no scan: it never began, so no pair of functions was compared`
+        : `similar-code FAIL  the scan did not finish ${missing.length} of the ${slices} slices of ${folder}, so pairs of functions in them went uncompared: ${A.join(missing, ", ")}`
     ),
   Unreviewed: ({ count, candidates }) =>
     err(
@@ -603,7 +639,10 @@ export const joinedFindings = (
 ): ReadonlyArray<SimilarCodeFinding> => {
   const all = A.flatten(discoveries)
   const warned = A.filter(all, SimilarCodeFinding.isAnyOf(["Partial", "Phase", "Skipped"]))
-  const failing = A.filter(all, SimilarCodeFinding.isAnyOf(["Unembedded", "Unreviewed", "Open", "ReviewFailed"]))
+  const failing = A.filter(
+    all,
+    SimilarCodeFinding.isAnyOf(["Unscanned", "Unembedded", "Unreviewed", "Open", "ReviewFailed"])
+  )
   if (A.isReadonlyArrayNonEmpty(failing)) return A.appendAll(warned, failing)
   const count = A.reduce(all, 0, (sum, finding) =>
     SimilarCodeFinding.guards.Reviewed(finding) ? sum + finding.count : sum
@@ -768,21 +807,69 @@ const review = (input: { readonly file: string; readonly verdicts: string; reado
 /** How the verdicts written beside a discovery are named, after the discovery's own name. */
 const verdictsSuffix = ".verdicts.json"
 
-/** The discoveries a path stands for: a folder's, in the order of their names, or the file itself. */
-const discoveriesAt = Effect.fn("Ci.similarCodeDiscoveries")(function* (
-  path: string
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+/** What one path gives the review: the discoveries to read, how far a recorded scan went, and what it did not reach. */
+interface ScanFound {
+  readonly files: ReadonlyArray<string>
+  readonly reached: O.Option<string>
+  readonly missed: ReadonlyArray<SimilarCodeFinding>
+}
+
+/** The slice a discovery belongs to: its halves and its second comparison with the last files bear its number. */
+const sliceOf = (name: string): string => Str.takeLeft(Str.replace(/^last/, "slice")(name), "slice-000".length)
+
+/**
+ * The discoveries a path stands for, a folder's in the order of their names or the file itself, with what the folder's
+ * scan did not reach.
+ *
+ * **Details**
+ *
+ * Where the scan kept a record, a discovery of a slice it did not finish is not read: it may be cut off in the middle,
+ * and its slice is named as missing.
+ */
+const scanAt = Effect.fn("Ci.similarCodeScanAt")(function* (input: {
+  readonly path: string
+  readonly report: boolean
+}): Effect.fn.Return<ScanFound, RepoError, Repo> {
+  const { path, report } = input
   const repo = yield* Repo
   const whole = repo.resolve(repo.root, path)
   const beside = yield* repo.entries(repo.join(whole, ".."))
-  if (!A.some(beside, (entry) => entry.directory && entry.path === whole)) return [path]
+  const found = A.findFirst(beside, (entry) => entry.path === whole)
+  if (report && O.isNone(found)) {
+    return {
+      files: [],
+      reached: O.some("No slice was scanned: the scan never began."),
+      missed: [SimilarCodeFinding.cases.Unscanned.make({ folder: path, slices: 0, missing: [] })]
+    }
+  }
+  if (!O.exists(found, (entry) => entry.directory)) return { files: [path], reached: O.none(), missed: [] }
   const held = yield* repo.entries(whole)
   const names = A.map(held, (entry) => entry.name)
-  const discoveries = A.filter(names, (name) => Str.endsWith(".json")(name) && !Str.endsWith(verdictsSuffix)(name))
+  const discoveries = A.sort(
+    A.filter(
+      names,
+      (name) => Str.endsWith(".json")(name) && !Str.endsWith(verdictsSuffix)(name) && name !== scanRecordFile
+    ),
+    Order.String
+  )
+  if (A.contains(names, scanRecordFile)) {
+    const { slices, done } = yield* repo.json(ScanRecord)(repo.join(whole, scanRecordFile))
+    const missing = A.difference(slices, done)
+    return {
+      files: A.map(
+        A.filter(discoveries, (name) => A.contains(done, sliceOf(name))),
+        (name) => repo.join(path, name)
+      ),
+      reached: O.some(`${done.length} of ${slices.length} slices scanned.`),
+      missed: A.isReadonlyArrayEmpty(missing)
+        ? []
+        : [SimilarCodeFinding.cases.Unscanned.make({ folder: path, slices: slices.length, missing })]
+    }
+  }
   if (A.isReadonlyArrayEmpty(discoveries)) {
     return yield* RepoError.make({ path, message: "the folder holds no discovery: the scan wrote none" })
   }
-  return A.map(A.sort(discoveries, Order.String), (name) => repo.join(path, name))
+  return { files: A.map(discoveries, (name) => repo.join(path, name)), reached: O.none(), missed: [] }
 })
 
 /**
@@ -831,9 +918,11 @@ const reviewsAtOnce = 4
  * **Details**
  *
  * A folder stands for every discovery in it, however often the scan was halved, and not for the verdicts an earlier
- * review wrote beside them. A folder with none fails: nothing was compared.
+ * review wrote beside them. A folder with none fails: nothing was compared. So does a full scan that stopped before its
+ * last slice, naming each one it did not finish: a list of open pairs alone reads like the whole of them.
  *
- * As a `report` it lists the same, in the log and in the run's summary, and fails for nothing it found.
+ * As a `report` it lists the same, in the log and in the run's summary, and fails for nothing it found. How far the scan
+ * went is in the summary before the review begins, so a review stopped at its time limit leaves that much.
  *
  * @category programs
  */
@@ -843,19 +932,27 @@ export const similarCodeStep = Effect.fn("Ci.similarCode")(function* (input: {
 }): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner> {
   const { paths, report } = input
   const committed = yield* committedVerdicts()
-  const files = yield* Effect.forEach(paths, discoveriesAt, { concurrency: 1 })
-  const found = yield* Effect.forEach(A.flatten(files), (file) => discoveryFindings({ file, committed }), {
+  const scans = yield* Effect.forEach(paths, (path) => scanAt({ path, report }), { concurrency: 1 })
+  const runner = yield* Runner
+  if (report) {
+    const reached = A.getSomes(A.map(scans, (scan) => scan.reached))
+    yield* runner.summary(
+      `### Similar functions\n\n${A.join(A.append(reached, "What the review found follows; with nothing below, it was cut short."), " ")}\n\n`
+    )
+  }
+  const files = A.flatMap(scans, (scan) => scan.files)
+  const found = yield* Effect.forEach(files, (file) => discoveryFindings({ file, committed }), {
     concurrency: reviewsAtOnce
   })
-  const findings = joinedFindings(found)
+  const missed = A.flatMap(scans, (scan) => scan.missed)
+  const findings = joinedFindings(A.isReadonlyArrayEmpty(missed) ? found : A.prepend(found, missed))
   if (!report) {
     yield* emit(similarCodeSentence)(findings)
     return
   }
-  const runner = yield* Runner
   yield* emit(reportedSentence)(findings)
   const lines = A.map(findings, (finding) => reportedSentence(finding).text)
-  yield* runner.summary(`### Similar functions\n\n\`\`\`text\n${A.join(lines, "\n")}\n\`\`\`\n`)
+  yield* runner.summary(`\`\`\`text\n${A.join(lines, "\n")}\n\`\`\`\n`)
 })
 
 const discover = (input: { readonly base: string; readonly file: string }) => [
@@ -1035,11 +1132,14 @@ const scanSlice = Effect.fn("Ci.similarCodeSlice")(function* (
 /** A discovery a scan names itself, whole or halved, or the verdicts a review wrote beside one. */
 const ownFile = /^(?:slice|last)-\d{3}[ab]*\.json(?:\.verdicts\.json)?$/
 
-/** Removes what an earlier scan of the same folder left, whose halves this one may not write over. */
+/** Removes what an earlier scan of the same folder left, whose halves this one may not write over, and its record. */
 const clearSlices = Effect.fn("Ci.similarCodeClear")(function* (dir: string): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   const held = yield* repo.entries(repo.resolve(repo.root, dir))
-  const former = A.filter(held, (entry) => !entry.directory && ownFile.test(entry.name))
+  const former = A.filter(
+    held,
+    (entry) => !entry.directory && (ownFile.test(entry.name) || entry.name === scanRecordFile)
+  )
   yield* Effect.forEach(former, (entry) => repo.remove(entry.path), { concurrency: 1, discard: true })
 })
 
@@ -1276,6 +1376,21 @@ const lastScan = Effect.fn("Ci.similarCodeLast")(function* (input: {
   return yield* scanSlice({ ...slice, name, config: O.some(lastFilesConfig) })
 })
 
+const encodeRecord = S.encodeEffect(S.fromJsonString(ScanRecord))
+
+/** Writes how far a full scan went. */
+const keepRecord = Effect.fn("Ci.similarCodeRecord")(function* (input: {
+  readonly dir: string
+  readonly record: ScanRecord
+}): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const file = repo.join(input.dir, scanRecordFile)
+  const text = yield* encodeRecord(input.record).pipe(
+    Effect.mapError((issue) => RepoError.make({ path: file, message: issue.message }))
+  )
+  yield* repo.write(repo.resolve(repo.root, file), text)
+})
+
 /**
  * `ci similar-code-full [--part <n>] <dir>`: fallow's similar-code discovery of the whole repository, in slices of
  * source files, so that no run reaches fallow's fixed comparison limit. Each slice's discovery is a JSON file in `dir`,
@@ -1286,7 +1401,8 @@ const lastScan = Effect.fn("Ci.similarCodeLast")(function* (input: {
  *
  * fallow reads at most 10,000 functions a run, the slice's own first and then the rest in path order, so the last files
  * of the repository go unread. A slice among them is compared a second time with those files alone (`last-NNN.json`), and
- * every pair of files is then compared in one discovery or another.
+ * every pair of files is then compared in one discovery or another. The folder's `scan-record.json` says which slices
+ * are done, for a review of a scan that was stopped.
  *
  * **Gotchas**
  *
@@ -1310,12 +1426,15 @@ export const similarCodeFullStep = Effect.fn("Ci.similarCodeFull")(function* (in
   yield* clearSlices(dir)
   yield* repo.write(repo.resolve(repo.root, repo.join(dir, "sources.txt")), `${A.join(files, "\n")}\n`)
   yield* Console.log(`${scan}: ${slices.length} slices of the ${files.length} source files`)
+  const names = A.map(slices, (slice) => slice.name)
+  yield* keepRecord({ dir, record: ScanRecord.make({ slices: names, done: [] }) })
   const scanned = yield* Effect.forEach(
     slices,
-    Effect.fnUntraced(function* (named): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+    Effect.fnUntraced(function* (named, index): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
       const slice: Slice = { ...named, dir, config: O.none() }
       const first = yield* scanSlice(slice)
       const again = yield* lastScan({ files, slice, kept: first })
+      yield* keepRecord({ dir, record: ScanRecord.make({ slices: names, done: A.take(names, index + 1) }) })
       return A.appendAll(first, again)
     }),
     { concurrency: 1 }
