@@ -21,7 +21,7 @@ shorter list, then the local commands. Sizes are job-minutes a day at the volume
 | 3 | Laws by input and by file: every law task names its inputs, the both-ways comparison over history, per-file runs against `main`'s ledger | the first stage in about a minute; documents in under 3 | nothing for the inputs and the by-file runs (3a to 3c); step 2 for the stage they run in | done [3c](history/2026-12-09-step-3c-laws-by-file.md) |
 | 4 | The run-everything list: a manifest as its own workspace on the union graph, `bun.lock` by workspace, the plan's rule files only, `decisions/` and `.agents/` markdown as documents, each after `check replay` reads 0 | about one run in four no longer runs everything | ci-plan step 3 | done [live runs](history/2026-12-17-step-4-live-verification.md) |
 | 5 | The local commands: `check:changed` and the pre-push hook run the first stage; the documents say so | a push in a minute or two | step 3 | done [timings](history/2026-12-15-step-5-timings.md) |
-| 6 | The "after" reading against the targets, over at least 20 answered runs of each class, and the closing note | the goal's proof | steps 1 to 5 | todo [December 24 recount](history/2026-12-24-step-6-before-ci-changes.md) |
+| 6 | The "after" reading against the targets, over at least 20 answered runs of each class, and the closing note | the goal's proof | steps 1 to 5 | done [verdict](history/2026-12-29-the-verdict.md) |
 
 ## Blocker
 
@@ -85,11 +85,40 @@ Recorded from DankStation's check log on 2026-12-14 and 2026-12-15 ([timings](hi
 | pre-push hook (documents) | `1 h 25 min 47 s` | `1 min 12 s` (`58 s` to `3 min 31 s`, 8 runs; `58 s`–`1 min 16 s` warm) |
 | pre-push hook (code) | `1 h 25 min 47 s` | `6 min 52 s` (`4 min 51 s` to `8 min 2 s`, 4 runs; `4 min 51 s` uncontended) |
 
-Step 6 records the "after" reading here, over the runs already recorded and at least 20 answered runs of each class
-([decision](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md)). Under the [December 24 decision](../../explorations/check-selection/decisions/2026-12-24-report-the-missed-cost-target-and-judge-the-week-by-speed.md),
-the speed targets above decide whether the goal passes. Report billed job-minutes per merged pull request
-against the original 89.6 and explain the miss. The [December 16–24 recount](history/2026-12-24-step-6-before-ci-changes.md)
-predates #2348. The [timing and replay observations](../ci-plan/history/2026-12-24-unforced-push.md)
-cover only a few newer runs. The final comparison still needs the after week.
+### After: 27 to 29 December
+
+Read on 2026-12-29 with `bun run beep ci census-pulls` from the last change to each class
+([verdict](history/2026-12-29-the-verdict.md)), measured as in the "before" week:
+
+| Class | Answered | Median | p90 | Before | Target |
+| --- | --- | --- | --- | --- | --- |
+| code | 27 | 6 min 41 s | 11 min 42 s | 14 min 19 s, p90 30 min 20 s | median 10 min, p90 20 min |
+| documents | 24 | 2 min 26 s | 5 min 9 s | 7 min 37 s, p90 18 min 11 s | 3 min |
+
+| Count for each merged pull request | Before | After | Target |
+| --- | --- | --- | --- |
+| Billed job-minutes | 179.3 | 178.8 | 89.6 or fewer |
+| of them in cancelled runs | 50.6 | 2.1 | none set |
+| Runs started | 3.8 | 3.2 | none set |
+| of them cancelled | 1.5 | 0.1 | none set |
+
+The speed targets are met and decide the goal. The cost target is missed, and the verdict gives the reasons, as the
+[December 24 decision](../../explorations/check-selection/decisions/2026-12-24-report-the-missed-cost-target-and-judge-the-week-by-speed.md)
+asks. The [December 16–24 recount](history/2026-12-24-step-6-before-ci-changes.md) predates #2348 and is not counted.
 
 Step 4 closed on `2026-12-17` after observing organic single-workspace `package.json` pull requests (`#1974`, `#1901`, `#1881`, `#2112`; [live runs](history/2026-12-17-step-4-live-verification.md)), while [step 6 was scheduled to share the clean post-Dec-15 week](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (`2026-12-16`–`2026-12-23`) with [ci-plan](../ci-plan/PLAN.md) step 5 and [check-relevance](../check-relevance/PLAN.md) step 6.
+
+## Closing note
+
+Closed on 2026-12-29.
+
+- **What changed.** A change runs the laws it touches first and starts only the jobs it reaches, and a nightly run of
+  everything on `main` backs every skip. A code change is certain in a median of 6 min 41 s, from 14 min 19 s, and a documents change in
+  2 min 26 s, from 7 min 37 s.
+- **What was learned.** Selection made changes certain sooner and did not make them cheaper. Cancelled runs fell from 50.6 to
+  2.1 billed minutes per merge, and the work that ran to its end grew by about as much. About two fifths of the billed time is now
+  rounding and setup.
+- **What goes on elsewhere.** [check-relevance](../check-relevance/SPEC.md) reads how much of the cost a change did not need, and
+  [five-minute-jobs](../five-minute-jobs/SPEC.md) holds each job to 300 seconds.
+- **What would open it again.** A reading over at least 20 answered runs in which code misses a median of 10 minutes or a p90 of
+  20, or documents miss a median of 3 minutes; or a night that finds a check a change should have run.
