@@ -80,6 +80,19 @@ layer(
   )
 
   it.effect(
+    "is the same for the same code in a checkout whose installed packages lie elsewhere",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const here = yield* hookDigest()
+      const repo = yield* Repo
+      const elsewhere = Struct.assign(repo, { root: repo.join(repo.root, "linked") })
+      const sources = yield* hookSources().pipe(Effect.provideService(Repo, elsewhere))
+      const there = yield* hookDigest().pipe(Effect.provideService(Repo, elsewhere))
+      expect(A.every(sources, ([file]) => Str.startsWith("../")(file))).toBe(true)
+      expect(there).toBe(here)
+    })
+  )
+
+  it.effect(
     "covers the fixes, the laws, the type server and the workspace's own packages",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const sources = yield* hookSources()

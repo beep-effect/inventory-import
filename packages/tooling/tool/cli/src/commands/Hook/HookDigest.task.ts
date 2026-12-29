@@ -112,12 +112,21 @@ export const hookSources = Effect.fn("HookDigest.hookSources")(function* (): Eff
 })
 
 /**
- * The digest of {@link hookSources}: it changes when any file the hook runs changes, moves, joins or leaves.
+ * The digest of the texts of {@link hookSources}: it changes when any file the hook runs changes, joins or leaves.
+ *
+ * **Details**
+ *
+ * The paths are left out, so two checkouts that run the same code have one digest wherever they are. An installed
+ * workspace package can lie outside the checkout, and its path from the root then differs between them.
  *
  * @category programs
  */
 export const hookDigest = Effect.fn("HookDigest.hookDigest")(function* (): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   const sources = yield* hookSources()
-  return yield* repo.sha256(new TextEncoder().encode(A.join(A.flatten(sources), "\0")))
+  const texts = A.sort(
+    A.map(sources, ([, source]) => source),
+    Order.String
+  )
+  return yield* repo.sha256(new TextEncoder().encode(A.join(texts, "\0")))
 })
