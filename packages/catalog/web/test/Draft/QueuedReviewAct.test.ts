@@ -5,7 +5,9 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -56,5 +58,18 @@ it.effect(
     const encoded = yield* StoredActs.encodeEffect(acts)
     const restored = yield* StoredActs.decodeEffect(encoded)
     expect(restored).toEqual(acts)
+  })
+)
+
+it.effect(
+  "reads an act stored without the decisions it was made over as holding none, and one stored with them as it was",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const command =
+      '{"_tag":"UndoGroup","importId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60","step":"earlier-group","undo":1,"opening":0,"seen":2}'
+    const commandId = '"commandId":"0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"'
+    const restored = yield* StoredActs.decodeEffect(
+      `[{${commandId},"command":${command}},{${commandId},"over":["leave-out"],"command":${command}}]`
+    )
+    expect(A.map(restored, ({ over }) => over)).toEqual([O.none(), O.some(["leave-out"])])
   })
 )

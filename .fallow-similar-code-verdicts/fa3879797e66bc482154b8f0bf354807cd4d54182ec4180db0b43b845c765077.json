@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fa3879797e66bc482154b8f0bf354807cd4d54182ec4180db0b43b845c765077",
+  "review_key": "similar-code:review:v1:0b8de85d894840be5ff2e522181eff2eed5c5b5e445c714be4291bff0d60e057",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refusedRowsShown picks the newest refused decision of each row that has a line. refusedSaidAgain picks the refused decisions of one row that equal a decision just saved, with those they were made over. They share only the test for a refused row decision."
+}

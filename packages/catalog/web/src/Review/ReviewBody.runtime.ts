@@ -1,6 +1,6 @@
 /**
- * The review's Import press through the registry: held back while a line waits (the person is taken to it), asked
- * again when the review and the import read different changes, and confirmed otherwise.
+ * The review's Import press through the registry: held back while a decision of this tab is not saved (the person is
+ * told so and taken to it), asked again when the review and the import read different changes, and confirmed otherwise.
  *
  * @packageDocumentation
  */
@@ -11,12 +11,16 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { focusReturned } from "@beep/browser/Focus"
 
+import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { readerWording } from "@inventory/client/Reader.atoms"
+import { toast } from "@inventory/ui/components/toast"
 
 import { catalogRuntime } from "../Catalog.runtime.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
-import { liveReviewReadyOf, liveReviewWaitingOf } from "./LiveReview.atoms.ts"
+import { actOnItsWayOf, liveReviewReadyOf, liveReviewWaitingOf } from "./LiveReview.atoms.ts"
+import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
 /** Takes the person to a line: where a press of Import stopped, or the next one once that is settled. */
 const goThere = (found: O.Option<HTMLElement>): void => {
@@ -33,7 +37,8 @@ const goThere = (found: O.Option<HTMLElement>): void => {
 }
 
 /**
- * Whether Import is held back because a line still waits; when it is, the person is taken to that line.
+ * Whether Import is held back because a decision of this tab is not saved yet. When it is, the person reads why, and
+ * is taken to the first notice above the review that settles one; one still being saved has none.
  *
  * @category programs
  */
@@ -42,6 +47,14 @@ export const importBlocked = (input: {
   readonly id: ImportId
 }): boolean => {
   if (input.registry.get(liveReviewWaitingOf(input.id)) === 0) return false
+  const words = input.registry.get(readerWording)
+  const c = ReviewScreen.cases
+  void toast.error(words.say(ReviewNotice.cases.NoneImported.make({}), reviewNotices), {
+    description: words.say(
+      (input.registry.get(actOnItsWayOf(input.id)) ? c.ImportWaitsForSaving : c.ImportWaitsForUnsaved).make({}),
+      reviewScreen
+    )
+  })
   goThere(O.fromNullOr(document.querySelector<HTMLElement>(`[data-review-waiting="${CSS.escape(input.id)}"]`)))
   return true
 }

@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { codecStatics } from "@beep/schema/Wire"
 
+import { Step } from "@inventory/catalog-domain/values/Step.value"
 import { RequestId } from "@inventory/kernel/Ids"
 
 import { $I } from "../../internal/identity.ts"
@@ -39,6 +40,15 @@ export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand:
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    over: Step.pipe(
+      S.Array,
+      S.annotateKey({
+        description:
+          "The steps of the row's unsaved decisions this one was made over and holds. A queue stored without them says of none that it holds it"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     command: QueuedCommand.annotateKey({
       description: "The model command as it was made at the press, including its step and view"
     })
@@ -58,6 +68,7 @@ export declare namespace QueuedReviewAct {
     readonly commandId: RequestId.Encoded
     readonly originTab?: string
     readonly settles?: ReadonlyArray<RequestId.Encoded>
+    readonly over?: ReadonlyArray<Step.Encoded>
     readonly command: QueuedCommand.Encoded
   }
 }

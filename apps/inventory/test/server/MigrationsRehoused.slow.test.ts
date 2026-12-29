@@ -535,7 +535,7 @@ const oldTablesDropped = Effect.fnUntraced(function* (): Effect.fn.Return<
     "Created 2 items from old-only.csv",
     "Created 1 items from twice.csv",
     "Created 1 items from twice.csv",
-    "Created 2 items from late.csv",
+    "Same import of late.csv, now finished: created 2 items",
     "Created 2 items from late.csv",
     "Created 1 items and replaced 1 from replaced.csv",
     "counts.csv: removed 1 item, kept 1 that had changed since",

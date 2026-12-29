@@ -8,17 +8,33 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Tuple from "effect/Tuple"
 
 import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
+import type { Digest } from "../Import/values/Digest.value.ts"
 import { ReviewedRow } from "../Review/Review.rules.ts"
+import { confirmPicture, digestOf } from "./ConfirmDigest.rules.ts"
+
+// How many items the search takes out, each a review of the whole file worked out again. Past it the refusal says that
+// something stored changed, which is still true.
+const mostStoredSince = 10
+
+const isCompared = (row: ReviewedRow) =>
+  row.update || ReviewedRow.guards.Already(row) || ReviewedRow.guards.Decision(row)
+const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (item: StoredItem) => item.createdAt))
 
 /**
  * The refusal's sentence, or none when the confirm would replace no stored item (the import's own refusal says it
@@ -86,18 +102,7 @@ export const itemsChangedFailure = (input: {
   )
   // The stored items the screen's digest covers (`confirmPicture`): a replacement's, an already-there row's and a
   // waiting row's.
-  const compared = A.dedupe(
-    A.map(
-      A.filterMap(
-        A.filter(
-          input.rows,
-          (row) => row.update || ReviewedRow.guards.Already(row) || ReviewedRow.guards.Decision(row)
-        ),
-        storedOf
-      ),
-      skuKey
-    )
-  )
+  const compared = A.dedupe(A.map(A.filterMap(A.filter(input.rows, isCompared), storedOf), skuKey))
   // Two rows can replace one item: it is named once.
   const replacements = A.filterMap(
     A.filter(input.rows, (row) => row.update),
@@ -123,3 +128,54 @@ export const itemsChangedFailure = (input: {
  */
 export const itemsChangedReason = (input: Parameters<typeof itemsChangedFailure>[0]): O.Option<string> =>
   O.map(itemsChangedFailure(input), englishFailure)
+
+/**
+ * The refusal that names the items another import stored since the screen was shown, or none when that is not proved.
+ *
+ * **Details**
+ *
+ * The newest of the compared items are taken out one after another and the file is reviewed without them. Once that
+ * review has the digest the press named, the screen was shown exactly the others, so the ones taken out were stored
+ * since. An edit, a take-back or more than ten new items prove nothing here. Each step reviews the whole file, so only
+ * items stored after the file was staged are tried: with none, nothing is reviewed again.
+ *
+ * @category constructors
+ */
+export const storedSinceFailure = Effect.fn("Confirm.storedSinceFailure")(function* (input: {
+  readonly compared: ReadonlyArray<StoredItem>
+  readonly rows: ReadonlyArray<ReviewedRow>
+  readonly shown: Digest
+  readonly stagedAt: DateTime.Utc
+  readonly rowsWith: (storedItems: ReadonlyArray<StoredItem>) => ReadonlyArray<ReviewedRow>
+}): Effect.fn.Return<O.Option<ReviewFailure.StoredSince>> {
+  const keys = HashSet.fromIterable(
+    A.filterMap(
+      A.filter(input.rows, isCompared),
+      Filter.fromPredicateOption((row) => row.comparedSku)
+    )
+  )
+  const newest = A.take(
+    A.sort(
+      A.filter(
+        input.compared,
+        (item) => DateTime.isGreaterThanOrEqualTo(item.createdAt, input.stagedAt) && HashSet.has(keys, skuKey(item))
+      ),
+      newestFirst
+    ),
+    mostStoredSince
+  )
+  const proved = yield* Effect.findFirst(
+    A.map(newest, (_, at) => Num.increment(at)),
+    (count) => {
+      const since = HashSet.fromIterable(A.map(A.take(newest, count), (item) => item.id))
+      const storedItems = A.filter(input.compared, (item) => !HashSet.has(since, item.id))
+      return Effect.map(
+        digestOf(confirmPicture({ rows: input.rowsWith(storedItems), storedItems })),
+        (digest) => digest === input.shown
+      )
+    }
+  )
+  return O.flatMap(proved, (count) =>
+    O.map(A.head(newest), ({ sku, name }) => ReviewFailure.cases.StoredSince.make({ sku, name, others: count - 1 }))
+  )
+})

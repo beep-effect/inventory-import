@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f9eedf1930dc064e6158b7ce9e2f03123ccaaf37edf053227ce594f1cbe458d",
+  "review_key": "similar-code:review:v1:bc17775e93ecf4de6a243b895ad62f1a8ccc32dd433d2ba2f6340d8ea5ed018d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refusedWithin returns every refused decision of one given row whose step is among the given steps, which is what a button settles. refusedRowsShown takes no row and picks which refused decisions get a line, one for each row and tab. They share the test that an act was refused; using either for the other would settle a decision the line never showed, or show one it already holds."
+}

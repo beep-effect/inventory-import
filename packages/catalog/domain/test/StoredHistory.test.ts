@@ -1,7 +1,7 @@
 /**
  * The rule that tells an import's history from the model's rows of its confirms (`storedHistoryOf`), and what of it
- * a screen is told (`toldHistoryOf`), with whether a take-back is still running (`takeBackUnderWay`). The one thing not
- * to break: a take-back of several confirms is told once with its walk's own numbers, never their sum.
+ * a screen is told (`toldHistoryOf`), with whether a take-back is still running (`takeBackUnderWay`) and whether what is
+ * in force imported nothing (`importedNothing`). The one thing not to break: a take-back of several confirms is told once with its walk's own numbers, never their sum.
  *
  * @packageDocumentation
  */
@@ -12,7 +12,12 @@ import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
 import type { ConfirmRead } from "@inventory/catalog-domain/Draft/StoredHistory.rules"
-import { storedHistoryOf, takeBackUnderWay, toldHistoryOf } from "@inventory/catalog-domain/Draft/StoredHistory.rules"
+import {
+  importedNothing,
+  storedHistoryOf,
+  takeBackUnderWay,
+  toldHistoryOf
+} from "@inventory/catalog-domain/Draft/StoredHistory.rules"
 import { BatchCounts, TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { StoredEvent } from "@inventory/catalog-domain/Draft/values/StoredEvent.value"
 
@@ -154,5 +159,41 @@ describe("a take-back that is still running", () => {
       takeBackUnderWay
     )
     expect(running).toEqual([false, false, true, false, false])
+  })
+})
+
+describe("an import whose confirm imported nothing", () => {
+  const confirmed = (counts: O.Option<{ readonly created: number; readonly updated: number }>) =>
+    StoredEvent.cases.Confirmed.make({
+      confirm: "a",
+      by: "Ana",
+      at: minute(1),
+      counts: O.map(counts, (wrote) => BatchCounts.make({ ...wrote, already: 0, notImported: 3 })),
+      writtenAt: O.none()
+    })
+  const nothing = confirmed(O.some({ created: 0, updated: 0 }))
+  const created = confirmed(O.some({ created: 1, updated: 0 }))
+  const updated = confirmed(O.some({ created: 0, updated: 1 }))
+  const writing = confirmed(O.none())
+  const takenBack = StoredEvent.cases.TakenBack.make({
+    confirm: "a",
+    takeBack: "back",
+    by: "Ana",
+    at: minute(2),
+    counts: O.some(totals),
+    finishedAt: O.none()
+  })
+
+  it("is one with a confirm in force where every one in force is written and wrote no item", () => {
+    const said = A.map([[nothing], [nothing, nothing], [created, takenBack, nothing]], importedNothing)
+    expect(said).toEqual([true, true, true])
+  })
+
+  it("is never one still being written, one with items, or one with no confirm in force", () => {
+    const said = A.map(
+      [[], [writing], [nothing, writing], [created, nothing], [updated], [nothing, takenBack]],
+      importedNothing
+    )
+    expect(said).toEqual([false, false, false, false, false, false])
   })
 })

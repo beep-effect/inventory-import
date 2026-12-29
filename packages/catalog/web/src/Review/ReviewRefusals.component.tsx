@@ -15,11 +15,12 @@ import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { Alert, AlertDescription } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 
-import { dismissLiveReviewRefusalOf, liveReviewRefusalsOf } from "./LiveReview.atoms.ts"
+import { dismissLiveReviewRefusalOf, liveReviewRefusalsOf, resendLiveReviewRefusalOf } from "./LiveReview.atoms.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
 /**
- * A group or history press that is waiting on a refusal leaves its sentence at the review.
+ * A group or history press that is waiting on a refusal leaves its sentence at the review. A press of Import, which
+ * waits for it, goes there.
  *
  * @category models
  */
@@ -35,20 +36,29 @@ export function ReviewRefusals(props: ReviewRefusalsProps) {
   const say = useAtomValue(readerWording).say(reviewScreen)
   const refusals = useAtomValue(liveReviewRefusalsOf(props.id))
   const dismiss = useAtomSet(dismissLiveReviewRefusalOf(props.id))
+  const saveAgain = useAtomSet(resendLiveReviewRefusalOf(props.id))
   if (A.isReadonlyArrayEmpty(refusals)) return null
   return (
-    <Alert role="status" className={narrow ? "mx-4 mt-3 w-auto" : "mx-6 mt-4 w-auto"}>
+    <Alert
+      data-review-waiting={props.id}
+      tabIndex={-1}
+      role="status"
+      className={narrow ? "mx-4 mt-3 w-auto" : "mx-6 mt-4 w-auto"}
+    >
       <TriangleAlertIcon aria-hidden />
       <AlertDescription>
         <ul className="flex flex-col gap-2">
-          {A.map(refusals, ({ commandId, sentence, dismiss: dismissible }) => (
+          {A.map(refusals, ({ commandId, sentence, canSave }) => (
             <li key={commandId} className="flex flex-wrap items-center gap-2">
               <span>{sentence}</span>
-              {dismissible ? (
-                <Button variant="outline" size="xs" onClick={() => dismiss(commandId)}>
-                  {say(ReviewScreen.cases.Dismiss.make({}))}
+              {canSave ? (
+                <Button variant="outline" size="xs" onClick={() => saveAgain(commandId)}>
+                  {say(ReviewScreen.cases.SaveAgain.make({}))}
                 </Button>
               ) : null}
+              <Button variant="outline" size="xs" onClick={() => dismiss(commandId)}>
+                {say(ReviewScreen.cases.Dismiss.make({}))}
+              </Button>
             </li>
           ))}
         </ul>

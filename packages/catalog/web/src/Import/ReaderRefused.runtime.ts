@@ -24,8 +24,12 @@ import { askWhoIsSignedIn } from "@inventory/client/Member.runtime"
  */
 export const readerRefused = (error: unknown): boolean => ImportNotFound.is(error) || NotPermitted.is(error)
 
-/** Who is signed in, asked again on the page the read is shown on, unless it is being asked already. */
-const askedOnce: Effect.Effect<void> = AtomRegistry.AtomRegistry.pipe(
+/**
+ * Who is signed in, asked again on the page the refused read or act is shown on, unless it is being asked already.
+ *
+ * @category programs
+ */
+export const askedOnce: Effect.Effect<void> = AtomRegistry.AtomRegistry.pipe(
   Effect.serviceOption,
   Effect.flatMap(
     O.match({

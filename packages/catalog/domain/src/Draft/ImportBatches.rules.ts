@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import * as English from "@beep/locale/English"
 import { nameUuidOf } from "@beep/text/NameUuid"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -23,7 +24,7 @@ import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.v
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { ActivityFact, sayActivity } from "@inventory/kernel/ActivityCatalog"
 
 import type { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import { ItemWriteSkipReason } from "../Import/values/ItemWriteTotals.value.ts"
@@ -380,21 +381,23 @@ export const confirmLines = (
 ): ReadonlyArray<LineWords> => {
   const { created, updated, fileName } = input
   const counted = { created, updated, fileName }
-  const detail = `Created ${created} items${updated === 0 ? "" : ` and replaced ${updated}`} from ${fileName}`
+  const said = sayActivity(English.words)
+  const importedFact = ActivityFact.cases.Imported.make(counted)
+  const lateFact = ActivityFact.cases.FinishedImport.make(counted)
   // The installed Effect always gives the digest the ids are worked out by; with none, no line is written.
   const imported = O.map(batchLineId(input.place), (id): LineWords => ({
     id,
-    fact: O.some(ActivityFact.cases.Imported.make(counted)),
+    fact: O.some(importedFact),
     action: "ImportedItems",
-    detail
+    detail: said(importedFact).detail
   }))
   const late = lateLineId(input.place).pipe(
     O.filter(() => finishedLate(input)),
     O.map((id): LineWords => ({
       id,
-      fact: O.some(ActivityFact.cases.FinishedImport.make(counted)),
+      fact: O.some(lateFact),
       action: "FinishedACutOffImport",
-      detail
+      detail: said(lateFact).detail
     }))
   )
   return A.getSomes([imported, late])

@@ -34,6 +34,7 @@ import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
 
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
+import { rowsListed } from "../Review/TakeBack.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { QueuedCommand } from "./values/QueuedCommand.value.ts"
 
@@ -42,6 +43,12 @@ const Row = RowId.annotateKey({ description: "The file row affected by the comma
 const ActFailureText = S.TaggedUnion({
   Title: {},
   NotPermitted: { role: Role.annotateKey({ description: "The role required for this decision" }) },
+  RoleHeldNow: {},
+  RowsChangedSince: {
+    count: S.Natural.annotateKey({ description: "How many rows of the group changed" }),
+    rows: S.String.annotateKey({ description: "The rows by number, as a list" })
+  },
+  ReviewChangedSince: {},
   NotOpen: {},
   ConfirmedSince: {},
   GroupedSince: {},
@@ -76,6 +83,11 @@ export const actFailureText = {
   en: {
     Title: "The review decision was not saved",
     NotPermitted: "Ask an admin in your organization for the {$role} role.",
+    RoleHeldNow: "Your role allows this now. Save it again, or dismiss it.",
+    RowsChangedSince:
+      ".input {$count :integer useGrouping=never}\n.match $count\n1 {{Row {$rows} changed since you decided. Look at it, decide again if you still want to, then dismiss this.}}\n* {{Rows {$rows} changed since you decided. Look at them, decide again if you still want to, then dismiss this.}}",
+    ReviewChangedSince:
+      "The review changed since you decided. Look at its rows, decide again if you still want to, then dismiss this.",
     NotOpen: "This import is no longer open for review.",
     ConfirmedSince:
       "This import was confirmed while you were reviewing it. Open the import again to see what was saved.",
@@ -96,9 +108,9 @@ export const actFailureText = {
     StepTaken: "This step already recorded a group decision. Check the current group before deciding again.",
     ReviewMovedOn: "The review has changed. Check the current decisions before trying again.",
     RowDecision: "Row {$row}. {$sentence}",
-    RowUndo: "Undo on row {$row}. {$sentence}",
-    GroupDecision: "{$label}. {$sentence}",
-    GroupUndo: "Undo group decision. {$sentence}"
+    RowUndo: "Row {$row} was not undone. {$sentence}",
+    GroupDecision: "Not saved: {$label}. {$sentence}",
+    GroupUndo: "The group decision was not undone. {$sentence}"
   },
   es: {
     Title: modelEntry({
@@ -113,6 +125,27 @@ export const actFailureText = {
       sourceHash: "b8c693dda190f5798c08783f0b775225ad41dda4de85142f02a995e2018dacbf",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    RoleHeldNow: modelEntry({
+      text: "Su rol ya lo permite. Guárdelo de nuevo o descártelo.",
+      sourceHash: "be5f71552ac75daf7ec9624dfdbe7ac757b0be807f08ac8758c2432c7a591323",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    RowsChangedSince: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{La fila {$rows} cambió desde que usted decidió. Revísela, decida de nuevo si todavía quiere hacerlo y después descarte este aviso.}}\n* {{Las filas {$rows} cambiaron desde que usted decidió. Revíselas, decida de nuevo si todavía quiere hacerlo y después descarte este aviso.}}",
+      sourceHash: "965ab26fad829b9a47e4fccdd637c45f66be1afc3cfdc2ee4606f4ea3d3c7a3c",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    ReviewChangedSince: modelEntry({
+      text: "La revisión cambió desde que usted decidió. Revise sus filas, decida de nuevo si todavía quiere hacerlo y después descarte este aviso.",
+      sourceHash: "515eeaccfe9b6c040dfc672c3b565351497ed10a9aa70c34b98e85facb790526",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
       reviewed: false
     }),
     NotOpen: modelEntry({
@@ -235,24 +268,24 @@ export const actFailureText = {
       reviewed: false
     }),
     RowUndo: modelEntry({
-      text: "Deshacer en la fila {$row}. {$sentence}",
-      sourceHash: "60d97ae0cedd950a509601d064658c254913c9635c038d4f1ff83e6d838e5c8a",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-03",
+      text: "La fila {$row} no se deshizo. {$sentence}",
+      sourceHash: "2f0bd5f2a1f12eff1c72c12a55588a4039b01199d67555ba544f47f2d4503773",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
       reviewed: false
     }),
     GroupDecision: modelEntry({
-      text: "{$label}. {$sentence}",
-      sourceHash: "19a40c4d0d711f01f83dba9cd958875a18c47244606bd7771a9b7ca1cee0c9ed",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-03",
+      text: "No guardado: {$label}. {$sentence}",
+      sourceHash: "6ed9773134358fb83db369f2f5f10849a0a9287665c40b539a68a039b0a79df2",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
       reviewed: false
     }),
     GroupUndo: modelEntry({
-      text: "Deshacer decisión de grupo. {$sentence}",
-      sourceHash: "65229e4ac013aa82ad373c06009cda736c48182c54136da352a196046890d59c",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-03",
+      text: "La decisión de grupo no se deshizo. {$sentence}",
+      sourceHash: "109bafae90c77022927addf5544cd3f5b807d6bfdc9b010de92f94a37e8f99a7",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
       reviewed: false
     })
   },
@@ -346,6 +379,19 @@ const sentences = ({ member, reader }: ActReader): RefusalSentences<Rejection> =
 export const installReviewActFailures = (): void =>
   installRejectionSentences(Rejection, sentences({ reader: English.words, member: O.none() }))
 
+/** A refusal's sentence under the name of what it did not save: its row, its group decision or its undo. */
+const namedFor =
+  (reader: WordsShape) =>
+  ({ command, sentence }: { readonly command: QueuedCommand; readonly sentence: string }): string => {
+    const say = reader.say(actFailureText)
+    return QueuedCommand.match(command, {
+      DecideRow: ({ row }) => say(text.RowDecision.make({ row, sentence })),
+      UndoRowStep: ({ row }) => say(text.RowUndo.make({ row, sentence })),
+      DecideGroup: ({ label }) => say(text.GroupDecision.make({ label, sentence })),
+      UndoGroup: () => say(text.GroupUndo.make({ sentence }))
+    })
+  }
+
 /**
  * Name the affected row or group from the command that the refusal is attached to.
  *
@@ -361,19 +407,50 @@ export const readerActFailure =
   ({ command, rejection }: { readonly command: QueuedCommand; readonly rejection: unknown }): Said => {
     const failure = sayError(rejection, { fields: {}, reader })
     const localized = Rejection.is(rejection) ? Rejection.match(rejection, sentences({ reader, member })) : failure
-    const { sentence } = localized
-    const say = reader.say(actFailureText)
     return {
       ...failure,
       title: localized.title,
-      sentence: QueuedCommand.match(command, {
-        DecideRow: ({ row }) => say(text.RowDecision.make({ row, sentence })),
-        UndoRowStep: ({ row }) => say(text.RowUndo.make({ row, sentence })),
-        DecideGroup: ({ label }) => say(text.GroupDecision.make({ label, sentence })),
-        UndoGroup: () => say(text.GroupUndo.make({ sentence }))
-      })
+      sentence: namedFor(reader)({ command, sentence: localized.sentence })
     }
   }
+
+/**
+ * What is said of an act that was refused for the role once the reader holds that role: it is still not saved, and can
+ * be saved now, or what has to be looked at first.
+ *
+ * **Details**
+ *
+ * `changed` holds the rows of a group decision that changed since it was made (`groupMovedSince`), or none when the
+ * act can be saved as it is.
+ *
+ * @category formatting
+ */
+export const readerActHeldNow =
+  (reader: WordsShape) =>
+  ({
+    changed,
+    command
+  }: {
+    readonly command: QueuedCommand
+    readonly changed: O.Option<ReadonlyArray<string>>
+  }): string => {
+    const sentence = O.match(changed, {
+      onNone: () => text.RoleHeldNow.make({}),
+      onSome: (rows) => {
+        const count = rows.length
+        if (count === 0) return text.ReviewChangedSince.make({})
+        return text.RowsChangedSince.make({ count, rows: rowsListed({ rows, count, words: reader }) })
+      }
+    })
+    return namedFor(reader)({ command, sentence: reader.say(actFailureText)(sentence) })
+  }
+
+/**
+ * What a row's line says when a column was matched again under an unsaved decision of it. The line names the row.
+ *
+ * @category formatting
+ */
+export const readerMatchedAgain = (reader: WordsShape): string => reader.say(text.MatchedSince.make({}), actFailureText)
 
 /**
  * Render a failed review action using the English catalog, for no known member.

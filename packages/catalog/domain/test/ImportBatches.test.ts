@@ -532,6 +532,10 @@ describe("finished late", () => {
       O.some(ActivityFact.cases.Imported.make({ created: 2, updated: 1, fileName: "items.csv" })),
       O.some(ActivityFact.cases.FinishedImport.make({ created: 2, updated: 1, fileName: "items.csv" }))
     ])
+    expect(A.map(lines, (line) => line.detail)).toEqual([
+      "Created 2 items and replaced 1 from items.csv",
+      "Same import of items.csv, now finished: created 2 items and replaced 1"
+    ])
   })
 
   it("a take-back writes one line, which says it finished late from the second after the minute", () => {

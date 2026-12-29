@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a90cf3880b2fd7e6faf885dc7a620bb7fe26d56b7c7a14a91475d2b63fcec1e1",
+  "review_key": "similar-code:review:v1:ecf81674f58d864fc0a1709247af7e7cf21998e5843e53f6c80806296d09553b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "madeOver runs at a press: it returns that one act with the steps of the row's decisions that still wait, and leaves refused ones out. refusedRowsShown runs when the review is drawn: it returns the refused decisions that get a line, the newest of each row and tab, without those a newer one holds or one being settled. One writes the key the other reads, over opposite parts of the queue."
+}

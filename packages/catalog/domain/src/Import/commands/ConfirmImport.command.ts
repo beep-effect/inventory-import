@@ -44,7 +44,8 @@ export class PlanBehind extends Domain.Rejection(
  *
  * **Details**
  *
- * The plan's digest is not the screen's: the stored items changed, with no change of this import between.
+ * The plan's digest is not the screen's, with no change of this import between: the stored items changed, or the review
+ * itself reads the file differently now.
  *
  * @category errors
  */

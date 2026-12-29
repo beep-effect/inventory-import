@@ -99,4 +99,36 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       expect([kept.name, after.length]).toEqual(["Oak Foam Insert, edited", storedBefore.length])
     })
   )
+
+  it.effect(
+    "is refused naming the item another import stored since the preview, and says nobody changed this import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<typeof upload>>
+      | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
+      | ImportView
+      | StorageUnavailable,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"imports"> | Models
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const marcus = as("mem_marcus")
+      const file = "sku,name,category,uom,unit_cost,quantity_on_hand\nLTE-0001,Late bolt,components,EA,1.25,8\n"
+      // Both reviews are read while the item is stored nowhere.
+      const preview = yield* upload({ client, table: yield* stage(new File([file], "late_a.csv")) }).pipe(marcus)
+      const other = yield* upload({ client, table: yield* stage(new File([file], "late_b.csv")) }).pipe(marcus)
+      yield* client.imports
+        .commit({ params: { id: other.id }, payload: ConfirmRequest.make(pressed(other)) })
+        .pipe(marcus)
+      yield* itemsWritten({ importId: other.id, memberId: "mem_marcus" })
+      const refused = yield* client.imports
+        .commit({ params: { id: preview.id }, payload: ConfirmRequest.make(pressed(preview)) })
+        .pipe(marcus, Effect.flip)
+      assertTrue(DraftMoved.is(refused), "expected the confirm refused as DraftMoved")
+      expect(refused.reason).toBe(
+        "Another import stored LTE-0001 (Late bolt) since this review, so nothing was imported. Look at it again before you confirm."
+      )
+    })
+  )
 })

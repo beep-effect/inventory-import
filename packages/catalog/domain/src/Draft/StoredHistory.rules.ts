@@ -146,3 +146,21 @@ export const toldHistoryOf = (events: ReadonlyArray<StoredEvent>): ReadonlyArray
  */
 export const takeBackUnderWay = (events: ReadonlyArray<StoredEvent>): boolean =>
   O.exists(A.last(events), (event) => StoredEvent.guards.TakenBack(event) && O.isNone(event.counts))
+
+/**
+ * Whether the import has a confirm in force and none in force created or replaced an item.
+ *
+ * **Details**
+ *
+ * A confirm is in force until a take-back that came after it. One whose counts are not stored yet is still being
+ * written, so nothing is said of what it did.
+ *
+ * @category predicates
+ */
+export const importedNothing = (events: ReadonlyArray<StoredEvent>): boolean => {
+  const inForce = A.takeWhile(A.reverse(events), StoredEvent.guards.Confirmed)
+  return (
+    A.isReadonlyArrayNonEmpty(inForce)
+    && A.every(inForce, ({ counts }) => O.exists(counts, ({ created, updated }) => created + updated === 0))
+  )
+}

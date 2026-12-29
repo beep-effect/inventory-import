@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c6ab6c3ec4b77e2212281194bf13fab5ee54da21f36329f39e81356db475f910",
+  "review_key": "similar-code:review:v1:291e1918cdf6728529ffa2c2b830afcc7c47dfa88723ccfb3fee7db32df55387",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "leftOnMatching works out what is left of an unsaved decision on the matching read now. shownOnMatching calls it and turns the answer into what the row's line shows: the decision, why it cannot be sent, and the sentence about the column. Caller and callee."
+}
