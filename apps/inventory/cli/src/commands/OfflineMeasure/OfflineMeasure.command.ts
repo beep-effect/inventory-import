@@ -9,6 +9,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Num from "effect/Number"
+import type * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as Digest from "effect/crypto/Digest"
@@ -39,6 +40,16 @@ const failures = () => {
 
 type Services = App | Digest.Digest | FileSystem.FileSystem | Journey
 
+type Failure = BrowserMissing | JourneyFailed | StepThrew | ToolUnstarted
+
+/** The record, alone on standard output. */
+const printed = Effect.fn("OfflineMeasure.printed")(function* (
+  record: Effect.Effect<string, S.SchemaError>
+): Effect.fn.Return<void, JourneyFailed> {
+  const json = yield* record.pipe(JourneyFailed.mapError())
+  yield* Console.log(json)
+})
+
 const sampleFile = Effect.gen(function* () {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
@@ -48,15 +59,10 @@ const sampleFile = Effect.gen(function* () {
 const sampleCommand = Command.make(
   "sample",
   {},
-  Effect.fn("OfflineMeasure.sample")(function* (): Effect.fn.Return<
-    void,
-    BrowserMissing | JourneyFailed | StepThrew | ToolUnstarted,
-    Services
-  > {
+  Effect.fn("OfflineMeasure.sample")(function* (): Effect.fn.Return<void, Failure, Services> {
     const bytes = yield* sampleFile
     const reading = yield* readingOf({ kind: "Csv", bytes, rows: 25 })
-    const json = yield* FileReading.Json.encodeEffect(reading).pipe(JourneyFailed.mapError())
-    yield* Console.log(json)
+    yield* printed(FileReading.Json.encodeEffect(reading))
   }, Effect.catchTags(failures()))
 ).pipe(
   Command.withDescription("Measure the clean 25-row sample and print one record as JSON"),
@@ -79,15 +85,12 @@ const fullFlag = Flag.Boolean("full").pipe(
 const fileCommand = Command.make(
   "file",
   { rows: rowsFlag, workbook: workbookFlag, full: fullFlag },
-  Effect.fn("OfflineMeasure.file")(function* (
-    input
-  ): Effect.fn.Return<void, BrowserMissing | JourneyFailed | StepThrew | ToolUnstarted, Services> {
+  Effect.fn("OfflineMeasure.file")(function* (input): Effect.fn.Return<void, Failure, Services> {
     const { full, rows, workbook } = input
     const kind = workbook ? "Workbook" : "Csv"
     const bytes = yield* syntheticFile({ kind, rows, full }).pipe(JourneyFailed.mapError())
     const reading = yield* readingOf({ kind, bytes, rows })
-    const json = yield* FileReading.Json.encodeEffect(reading).pipe(JourneyFailed.mapError())
-    yield* Console.log(json)
+    yield* printed(FileReading.Json.encodeEffect(reading))
   }, Effect.catchTags(failures()))
 ).pipe(
   Command.withDescription("Measure a synthetic file of a given row count and print one record as JSON"),
@@ -107,12 +110,9 @@ const itemsFlag = Flag.Int("items").pipe(
 const spaceCommand = Command.make(
   "space",
   { items: itemsFlag },
-  Effect.fn("OfflineMeasure.space")(function* ({
-    items
-  }): Effect.fn.Return<void, BrowserMissing | JourneyFailed | StepThrew | ToolUnstarted, Services> {
+  Effect.fn("OfflineMeasure.space")(function* ({ items }): Effect.fn.Return<void, Failure, Services> {
     const reading = yield* spaceReading(items)
-    const json = yield* SpaceReading.Json.encodeEffect(reading).pipe(JourneyFailed.mapError())
-    yield* Console.log(json)
+    yield* printed(SpaceReading.encodeJson(reading))
   }, Effect.catchTags(failures()))
 ).pipe(
   Command.withDescription("Fill the browser's storage and print what saving and dropping the copied inventory do"),

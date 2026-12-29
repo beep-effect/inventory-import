@@ -345,9 +345,7 @@ export class SpaceReading extends S.Opaque<SpaceReading, { readonly brand: uniqu
     })
   )
 ) {
-  static readonly Json = S.fromJsonString(this).pipe(
-    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema), decodeEffect: S.decodeEffect(schema) }))
-  )
+  static readonly encodeJson = S.encodeEffect(S.fromJsonString(this))
 }
 export declare namespace SpaceReading {
   /**

@@ -65,7 +65,7 @@ export const measureSite = Effect.fn("OfflineMeasure.site")(function* (input: {
       build: {
         outDir: site,
         emptyOutDir: true,
-        rollupOptions: {
+        rolldownOptions: {
           input: app.file("cli/src/commands/OfflineMeasure/MeasurePage.main.ts"),
           output: { entryFileNames: "page.js" }
         }
