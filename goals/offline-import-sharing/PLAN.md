@@ -179,10 +179,11 @@ A refused choice needs the same withdrawal before the device gives it up. A refu
 - A sender beside the feed's reader. It saves "sent" before each request, makes the request outside any transaction, and saves the answer in a second one.
 - Commands to share, pause and resume. Undo follows the delivery state. A choice that was never sent is cancelled here, an uncertain or refused one goes to step 4's order, and an accepted one is left to the shared review.
 - A reply that shows each choice's delivery, for the screens.
+- A command that lets go of one shared draft. It deletes the file, the choices and the delivery records in one transaction, for that draft only, and leaves the copied inventory. It is refused while a choice is uncertain. Step 7 decides when to call it.
 
 **Files.** In `packages/catalog/local/`: [migrations.ts](../../packages/catalog/local/src/internal/migrations.ts), `draftStore.ts`, `owner.ts`, [Draft.schema.ts](../../packages/catalog/local/src/Draft.schema.ts), [Database.main.ts](../../packages/catalog/local/src/Database.main.ts), [Workspace.browser.ts](../../packages/catalog/local/src/Workspace.browser.ts), new table and sender files, tests, [tables.md](../../docs/standards/tables.md) TB-3, which counts the browser's tables, and the [README](../../packages/catalog/local/README.md), which says today that the package has no upload or Confirm command.
 
-**Proof.** Tests against a fake server: lose each reply, restart after each save, repeat and reorder answers, move ownership during begin and deliver the old owner's answer late. A database from the release before upgrades with its draft and choices. A worker started without sharing makes no draft request.
+**Proof.** Tests against a fake server: lose each reply, restart after each save, repeat and reorder answers, move ownership during begin and deliver the old owner's answer late. A database from the release before upgrades with its draft and choices. A worker started without sharing makes no draft request. Letting go twice, or with a restart in between, ends the same, and a second file can then be saved.
 
 **Traps.**
 
@@ -239,11 +240,11 @@ A refused choice needs the same withdrawal before the device gives it up. A refu
 - When the import exists, offer the ordinary online Review of it. That screen reads the current inventory, the five counts and the totals, and holds the only Confirm.
 - Review on this device adds the unresolved choices to its count of waiting ones, so Confirm is blocked with the reason.
 - If a colleague confirmed first, show the stored Result and name the local choices it does not include.
-- Releasing the device's copy follows [Benjamin's answer](SPEC.md#open-benjamins). Until there is one, leave the copy as it is and build the rest.
+- Let go of the device's copy [once the import is confirmed and its stored Result was read on this device](../../decisions/2026-12-29-the-device-keeps-a-shared-draft-until-its-import-is-confirmed.md), whoever confirmed it. Settle the uncertain choices first, then list those the Result does not include, then call step 5's command. Until then the draft opens offline, and the file choice says that a second offline file waits for it.
 
 **Files.** [OfflineUpload.screen.tsx](../../packages/catalog/web/src/Upload/OfflineUpload.screen.tsx), [OfflineMatch.screen.tsx](../../packages/catalog/web/src/Match/OfflineMatch.screen.tsx), [OfflineReview.screen.tsx](../../packages/catalog/web/src/Review/OfflineReview.screen.tsx), [LiveReview.atoms.ts](../../packages/catalog/web/src/Review/LiveReview.atoms.ts), [ReviewMatch.hook.ts](../../packages/catalog/web/src/Review/ReviewMatch.hook.ts), [ReviewBody.runtime.ts](../../packages/catalog/web/src/Review/ReviewBody.runtime.ts), [LocalDraft.component.tsx](../../apps/inventory/src/web/Offline/LocalDraft.component.tsx), [WorkspacePage.component.tsx](../../apps/inventory/src/web/Offline/WorkspacePage.component.tsx), [Prepare.screen.tsx](../../apps/inventory/src/web/Offline/Prepare.screen.tsx) and their tests.
 
-**Proof.** Component tests for each delivery state, the pause and the blocked Confirm. Then the readings of the specification, seen on screen with two members.
+**Proof.** Component tests for each delivery state, the pause, the blocked Confirm and the release of the copy after a Confirm here and after a colleague's. Then the readings of the specification, seen on screen with two members.
 
 **Traps.**
 
@@ -251,6 +252,8 @@ A refused choice needs the same withdrawal before the device gives it up. A refu
 - A colleague can see the draft as soon as the upload finishes, before the choices have arrived. A colleague can also confirm then. The device must show the choices that came too late. It must not hide them.
 - The blocked Confirm holds on this device. It cannot hold a colleague's.
 - [Confirm](../../packages/catalog/web/src/Review/ReviewConfirm.atoms.ts) already recovers a lost answer and is refused when the draft moved. Add nothing beside it.
+- An answer that the import is confirmed is not enough to let go. The Result must have been read from the server and shown here with the list. If that read fails, or the tab closes before it, the copy stays.
+- The decision covers a confirmed import only. Where the shared draft was discarded or expired on the server, keep the copy as today and ask the orchestrator before adding a rule.
 - The local Undo button must not offer to undo an accepted choice. The shared review does that.
 
 ## Step 8: The journey and the close
