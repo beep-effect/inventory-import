@@ -14,7 +14,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -23,18 +26,22 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { RepoError } from "../src/Cli.errors.ts"
+import { toolAnswer } from "../src/Repo.service.ts"
 import { MergeCheck } from "../src/commands/Pr/MergeCheck.service.ts"
-import { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
+import { MergeGitHub, MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
 import {
   TESTED_MAIN_STEP,
+  domainsLeftOut,
   earlierAttempts,
   jobStateOf,
+  mainRunOf,
   mendsOf,
   mergeVerdict,
   requiredHold,
   requiredStateOf,
   settledByStanding,
   speakingAttempt,
+  stoppedAtWork,
   testedMainOf
 } from "../src/commands/Pr/PrMerge.rules.ts"
 import type { MainLanding } from "../src/commands/Pr/PrMerge.schema.ts"
@@ -52,6 +59,7 @@ import {
   RunAttempt
 } from "../src/commands/Pr/PrMerge.schema.ts"
 import { mergeThroughGate } from "../src/commands/Pr/PrMerge.task.ts"
+import { inTree, json, repoRunLayer } from "./support/tree.ts"
 
 const sha = (letter: string) => Str.repeat(40)(letter)
 const MAIN_A = sha("a")
@@ -1080,19 +1088,81 @@ describe("what the gate reads", () => {
   })
 })
 
-/** An attempt of a night of `main`: still running, or ended as named. */
+/** An attempt of a run of `main`: still running, or ended as named, "cutOff" being cancelled with a job at its work. */
 const night = (fields: {
   readonly runId: number
   readonly attempt: number
-  readonly state: "running" | "success" | "failure" | "cancelled"
+  readonly state: "running" | "success" | "failure" | "cancelled" | "cutOff"
 }): RunAttempt =>
   RunAttempt.make({
     runId: fields.runId,
     head: MAIN_A,
     attempt: fields.attempt,
     finished: fields.state !== "running",
-    conclusion: fields.state === "running" ? O.none() : O.some(fields.state)
+    cutOff: fields.state === "cutOff",
+    conclusion: fields.state === "running" ? O.none() : O.some(fields.state === "cutOff" ? "cancelled" : fields.state)
   })
+
+/** A job that passed, with no step kept. */
+const endedJob = { name: "Fleet / The root laws", status: "completed", conclusion: "success", steps: [] }
+
+describe("how main stands, from its push runs newest first", () => {
+  const domains = (conclusion: string) => ({ ...endedJob, name: "Fleet / Domain verification", conclusion })
+  const spoken = (runId: number) => (jobs: ReadonlyArray<typeof endedJob>) => ({
+    attempt: night({ runId, attempt: 1, state: "success" }),
+    jobs
+  })
+  const redOf = (run: MainRun) =>
+    MainRun.match(run, {
+      None: () => ({ runId: 0, red: A.empty<string>() }),
+      Found: (found) => ({
+        runId: found.runId,
+        red: A.map(
+          A.filter(found.jobs, (job) => job.state === "Red"),
+          (job) => job.name
+        )
+      })
+    })
+
+  it("keeps a red domain check in sight behind a green push of documents alone", () => {
+    const documents = spoken(3)([endedJob, domains("skipped")])
+    const older = spoken(1)([{ ...endedJob, conclusion: "failure" }, domains("failure")])
+    expect(redOf(mainRunOf([documents, spoken(2)([domains("skipped")]), older]))).toEqual({
+      runId: 1,
+      red: ["Fleet / Domain verification"]
+    })
+    // Once the domains pass again, the newest run speaks alone.
+    expect(redOf(mainRunOf([documents, spoken(2)([endedJob, domains("success")])]))).toEqual({ runId: 3, red: [] })
+  })
+
+  it("names the newest run's own red first, and nothing of an older run that ran the domains green", () => {
+    const red = spoken(3)([{ ...endedJob, conclusion: "failure" }, domains("skipped")])
+    expect(redOf(mainRunOf([red, spoken(2)([domains("failure")])]))).toEqual({
+      runId: 3,
+      red: ["Fleet / The root laws"]
+    })
+    const other = spoken(2)([{ ...endedJob, conclusion: "failure" }, domains("success")])
+    expect(redOf(mainRunOf([spoken(3)([endedJob, domains("skipped")]), other]))).toEqual({ runId: 3, red: [] })
+    expect(redOf(mainRunOf([]))).toEqual({ runId: 0, red: [] })
+  })
+
+  it("keeps a red plan in sight behind a green push of documents alone: its domains were never checked", () => {
+    const plan = (conclusion: string) => ({ ...endedJob, name: "Fleet / The plan of this run", conclusion })
+    const documents = spoken(3)([plan("success"), domains("skipped")])
+    const unplanned = spoken(2)([plan("failure"), domains("skipped"), { ...endedJob, conclusion: "skipped" }])
+    expect(redOf(mainRunOf([documents, unplanned, spoken(1)([plan("success"), domains("success")])]))).toEqual({
+      runId: 2,
+      red: ["Fleet / The plan of this run"]
+    })
+    expect(domainsLeftOut(unplanned.jobs)).toBe(false)
+    expect(domainsLeftOut(documents.jobs)).toBe(true)
+  })
+
+  it("does not say a run without the job left it out", () => {
+    expect(domainsLeftOut([endedJob])).toBe(false)
+    expect(domainsLeftOut([domains("skipped")])).toBe(true)
+  })
+})
 
 describe("the attempt that speaks for main, of its runs newest first and their attempts latest first", () => {
   it("keeps a red night red while it runs again: the red attempt before the rerun speaks", () => {
@@ -1122,7 +1192,117 @@ describe("the attempt that speaks for main, of its runs newest first and their a
     expect(speakingAttempt([first, green])).toEqual(O.some(green))
   })
 
+  it("lets a run cancelled with a job at its work speak: a job that ran out of its time is no silence", () => {
+    const cut = night({ runId: 11, attempt: 1, state: "cutOff" })
+    expect(speakingAttempt([cut, night({ runId: 10, attempt: 1, state: "success" })])).toEqual(O.some(cut))
+    const waiting = { ...endedJob, conclusion: "cancelled" }
+    expect(stoppedAtWork([endedJob, waiting])).toBe(false)
+    expect(stoppedAtWork([endedJob, { ...waiting, steps: [{ name: "Set up job" }] }])).toBe(true)
+    // A job that failed before the rest was cancelled is as red, but not the name that only adds the others up.
+    expect(stoppedAtWork([waiting, { ...endedJob, conclusion: "failure" }])).toBe(true)
+    const summary = { ...endedJob, name: "Fleet / Check, test and build", conclusion: "failure" }
+    expect(stoppedAtWork([waiting, summary])).toBe(false)
+  })
+
   it("speaks for nothing when no attempt settled", () => {
     expect(speakingAttempt([night({ runId: 11, attempt: 1, state: "cancelled" })])).toEqual(O.none())
   })
+})
+
+describe("what the service reads of main, one call at a time", () => {
+  type FakeRun = { readonly id: number; readonly conclusion: string; readonly domains: string; readonly held?: boolean }
+
+  /** GitHub holding these push runs, two a page, and how each `gh` call was asked. */
+  const mainWith = (pushes: ReadonlyArray<FakeRun>) => {
+    const asked = MutableRef.make(A.empty<string>())
+    const steps = [{ name: "Set up job" }]
+    const viewed = (id: string) => {
+      const { conclusion, domains, held } = O.getOrThrow(A.findFirst(pushes, (run) => `${run.id}` === id))
+      return {
+        jobs: [
+          { name: "Fleet / The root laws", status: "completed", conclusion, steps: held === false ? [] : steps },
+          { name: "Fleet / Domain verification", status: "completed", conclusion: domains, steps: [] }
+        ]
+      }
+    }
+    const listed = (page: number) => ({
+      workflow_runs: A.map(A.take(A.drop(pushes, (page - 1) * 2), 2), ({ id, conclusion }) => ({
+        id,
+        head_sha: MAIN_A,
+        run_attempt: 1,
+        status: "completed",
+        conclusion
+      }))
+    })
+    const answer = (args: ReadonlyArray<string>) => {
+      const [first = "", path = "", id = ""] = args
+      return first === "api" ? listed(Number(Str.slice(-1)(path))) : viewed(id)
+    }
+    const github = MergeGitHubLive.pipe(
+      Layer.provide(
+        repoRunLayer((_, args) => {
+          MutableRef.update(
+            asked,
+            A.append(args[0] === "api" ? `page ${Str.slice(-1)(args[1] ?? "")}` : `jobs ${args[2]}`)
+          )
+          const stdout = json(answer(args))
+          return Effect.succeed(toolAnswer({ code: 0, stdout, stderr: "", bytes: new TextEncoder().encode(stdout) }))
+        })
+      )
+    )
+    const asking = Effect.gen(function* () {
+      const built = yield* Layer.build(github)
+      const main = yield* Context.get(built, MergeGitHub).mainRun
+      return MainRun.match(main, {
+        None: () => ({ runId: 0, red: A.empty<string>() }),
+        Found: ({ runId, jobs }) => ({
+          runId,
+          red: A.map(
+            A.filter(jobs, (job) => job.state === "Red"),
+            (job) => job.name
+          )
+        })
+      })
+    })
+    return { read: inTree({}, asking), asked }
+  }
+
+  it.effect(
+    "stops at the newest run when that one checked the domains",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { read, asked } = mainWith([
+        { id: 5, conclusion: "success", domains: "success" },
+        { id: 4, conclusion: "failure", domains: "failure" }
+      ])
+      const main = yield* read
+      expect(main).toEqual({ runId: 5, red: [] })
+      expect(MutableRef.get(asked)).toEqual(["page 1", "jobs 5"])
+    })
+  )
+
+  it.effect(
+    "reads back past pushes of documents alone, over the page's end, to a red check of the domains",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { read, asked } = mainWith([
+        { id: 5, conclusion: "success", domains: "skipped" },
+        { id: 4, conclusion: "success", domains: "skipped" },
+        { id: 3, conclusion: "success", domains: "failure" },
+        { id: 2, conclusion: "failure", domains: "success" }
+      ])
+      const main = yield* read
+      expect(main).toEqual({ runId: 3, red: ["Fleet / Domain verification"] })
+      expect(MutableRef.get(asked)).toEqual(["page 1", "jobs 5", "jobs 4", "page 2", "jobs 3"])
+    })
+  )
+
+  it.effect(
+    "takes a run cancelled with a job at its work as red, and passes over one cancelled while its jobs waited",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const older = { id: 4, conclusion: "success", domains: "success" }
+      const cut = yield* mainWith([{ id: 5, conclusion: "cancelled", domains: "success" }, older]).read
+      expect(cut).toEqual({ runId: 5, red: ["Fleet / The root laws"] })
+      const waited = yield* mainWith([{ id: 5, conclusion: "cancelled", domains: "success", held: false }, older]).read
+      expect(waited).toEqual({ runId: 4, red: [] })
+    })
+  )
 })

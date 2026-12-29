@@ -531,10 +531,11 @@ jobs:
   # The name the rule on main requires. It runs whatever became of the plan and the jobs it waits for, and is red
   # unless the plan passed and each job passed or was skipped by the plan, which it says in words: a job that is skipped
   # counts as passed for a required check, so this one is never skipped, and a job skipped for any other reason (its
-  # plan failed) is red here.
+  # plan failed) is red here. A push to main alone starts neither name: nothing waits for them there, and a red job of
+  # that run is red by itself.
   check:
     name: Check, test and build
-    if: ${{ always() && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
+    if: ${{ always() && !(github.event_name == 'push' && github.ref == 'refs/heads/main') && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
     needs: [plan, laws, parts, verification]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -638,7 +639,7 @@ jobs:
   # The name the rule on main requires, as `check` above is for its jobs.
   proofs:
     name: Proofs and search of the model
-    if: ${{ always() && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
+    if: ${{ always() && !(github.event_name == 'push' && github.ref == 'refs/heads/main') && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
     needs: [plan, model]
     runs-on: ubuntu-latest
     timeout-minutes: 5
