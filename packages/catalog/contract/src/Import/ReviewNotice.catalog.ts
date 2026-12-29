@@ -28,6 +28,7 @@ export const ReviewNotice = S.TaggedUnion({
   SignedOutConfirm: {},
   ConfirmHeld: {},
   PressChecking: {},
+  PressCheckingLater: {},
   PressArrived: {},
   PressLost: {},
   PressUnknown: {},
@@ -70,6 +71,7 @@ export declare namespace ReviewNotice {
     | { readonly _tag: "SignedOutConfirm" }
     | { readonly _tag: "ConfirmHeld" }
     | { readonly _tag: "PressChecking" }
+    | { readonly _tag: "PressCheckingLater" }
     | { readonly _tag: "PressArrived" }
     | { readonly _tag: "PressLost" }
     | { readonly _tag: "PressUnknown" }
@@ -113,9 +115,12 @@ export const reviewNotices = {
       "Nothing was confirmed. Your decisions are kept in this browser; confirm again once you are signed in as yourself.",
     PressChecking:
       "You pressed Import just before this page was loaded again. The app is checking whether the press arrived.",
+    PressCheckingLater: "The app is checking what came of your press on Import.",
     PressArrived: "Your press on Import arrived. This page shows what came of it as soon as it is known.",
-    PressLost: "Your press on Import did not go through, and nothing was imported. You can press Import again.",
-    PressUnknown: "The app cannot tell yet what came of your press on Import. This page asks again by itself.",
+    PressLost:
+      "Your press on Import has not gone through so far, and this import is still open. Once its rows are shown, you can press Import again: two presses never import the file twice.",
+    PressUnknown:
+      "Your press on Import arrived, but this import is still open and the app cannot tell yet what came of the press. Once its rows are shown, you can check them and press Import again: two presses never import the file twice. This page asks again by itself.",
     NoneImported: "Nothing was imported",
     AnotherDraft:
       "This review was showing decisions another person made in this browser, not saved yet. It now shows the import for you: check it, then import.",
@@ -315,6 +320,13 @@ export const reviewNotices = {
       on: "2026-12-28",
       reviewed: false
     }),
+    PressCheckingLater: modelEntry({
+      text: "La aplicación está comprobando qué resultó de tu pulsación en Importar.",
+      sourceHash: "664af06288c5c1532a0399cf03483162a0fc80ed0db19a522a5b47b4b57ae91a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-28",
+      reviewed: false
+    }),
     PressArrived: modelEntry({
       text: "Tu pulsación en Importar llegó. Esta página muestra el resultado en cuanto se sepa.",
       sourceHash: "fb91f4357b3f0e21eb1115ac479f52e2285f7b88e8efb8c1cee74ce3d09dce8f",
@@ -323,15 +335,15 @@ export const reviewNotices = {
       reviewed: false
     }),
     PressLost: modelEntry({
-      text: "Tu pulsación en Importar no se completó, y no se importó nada. Puedes pulsar Importar de nuevo.",
-      sourceHash: "271cc2973d90edcb6a2d216254520abfb553098a7986cb244139f0cf61ac9e2a",
+      text: "Tu pulsación en Importar no se ha completado hasta ahora, y esta importación sigue abierta. Cuando se muestren sus filas, puedes pulsar Importar de nuevo: dos pulsaciones nunca importan el archivo dos veces.",
+      sourceHash: "7f9295b3f6d7400bca58f54a5e04486233e20f4fd885b0b0d95b36ac50a37536",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-28",
       reviewed: false
     }),
     PressUnknown: modelEntry({
-      text: "La aplicación todavía no puede saber qué resultó de tu pulsación en Importar. Esta página vuelve a preguntar por sí sola.",
-      sourceHash: "04e6919db57b10a2a2a043b0592e4291ed12c2c1f3f257339100cc67a79e23be",
+      text: "Tu pulsación en Importar llegó, pero esta importación sigue abierta y la aplicación todavía no puede saber qué resultó de la pulsación. Cuando se muestren sus filas, puedes revisarlas y pulsar Importar de nuevo: dos pulsaciones nunca importan el archivo dos veces. Esta página vuelve a preguntar por sí sola.",
+      sourceHash: "8efcd6a2cb5b5f0ead8fb11e1f9ba986327e5f1e58e5fc292bbaccc323edba77",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-28",
       reviewed: false

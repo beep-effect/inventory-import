@@ -63,25 +63,28 @@ function Refused(props: RefusedProps) {
   // What could not be read can be read again; what is gone, or was never named, cannot.
   const readable = O.filter(props.importId, () => !gone && O.isSome(props.refused))
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-6 sm:px-9">
-      <Alert variant="destructive">
-        <AlertTitle>{gone ? "This import is not here any more" : "This import could not be opened"}</AlertTitle>
-        <AlertDescription>
-          {gone
-            ? "Somebody removed it, or it belongs to another organization. The first screen lists the imports there are: continue one of them, or choose a file."
-            : O.match(props.refused, {
-                onNone: () => "The address does not name an import. Check the link, or choose a file.",
-                onSome: (error) => couldNotOpen({ error, reader })
-              })}
-          <div className="flex flex-wrap gap-2">
-            {O.isSome(readable) ? <ReadItNow importId={readable.value} size="sm" /> : null}
-            <Button variant="outline" size="sm" onClick={() => navigate("/", { replace: false })}>
-              {gone ? "Go to the first screen" : "Choose a file"}
-            </Button>
-          </div>
-        </AlertDescription>
-      </Alert>
-    </div>
+    <>
+      <AboveStep importId={readable} behind={O.none()} />
+      <div className="mx-auto max-w-2xl px-4 pt-6 sm:px-9">
+        <Alert variant="destructive">
+          <AlertTitle>{gone ? "This import is not here any more" : "This import could not be opened"}</AlertTitle>
+          <AlertDescription>
+            {gone
+              ? "Somebody removed it, or it belongs to another organization. The first screen lists the imports there are: continue one of them, or choose a file."
+              : O.match(props.refused, {
+                  onNone: () => "The address does not name an import. Check the link, or choose a file.",
+                  onSome: (error) => couldNotOpen({ error, reader })
+                })}
+            <div className="flex flex-wrap gap-2">
+              {O.isSome(readable) ? <ReadItNow importId={readable.value} size="sm" /> : null}
+              <Button variant="outline" size="sm" onClick={() => navigate("/", { replace: false })}>
+                {gone ? "Go to the first screen" : "Choose a file"}
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      </div>
+    </>
   )
 }
 
@@ -90,11 +93,17 @@ function Refused(props: RefusedProps) {
  *
  * @category models
  */
-type BehindProps = { readonly importId: O.Option<ImportId>; readonly behind: O.Option<unknown> }
+type AboveStepProps = { readonly importId: O.Option<ImportId>; readonly behind: O.Option<unknown> }
 
-function Behind(props: BehindProps) {
+/** The lines above the step, or above its skeleton: a press of the page before, and an import not read again. */
+function AboveStep(props: AboveStepProps) {
   const { importId, behind } = props
-  return O.isSome(importId) && O.isSome(behind) ? <NotReadAgain importId={importId.value} error={behind.value} /> : null
+  return O.isNone(importId) ? null : (
+    <>
+      <PressNotice importId={importId.value} />
+      {O.isSome(behind) ? <NotReadAgain importId={importId.value} error={behind.value} /> : null}
+    </>
+  )
 }
 
 /**
@@ -114,8 +123,7 @@ export function ImportPageBody(props: ImportPageBodyProps) {
   // skeleton too: the first read waits while an import is written.
   return (
     <div className="flex h-full flex-col">
-      {O.isSome(props.importId) ? <PressNotice importId={props.importId.value} /> : null}
-      <Behind importId={props.importId} behind={O.orElse(view.behind, () => table.behind)} />
+      <AboveStep importId={props.importId} behind={O.orElse(view.behind, () => table.behind)} />
       <div className="min-h-0 flex-1">
         {loading ? props.skeleton : <React.Suspense fallback={props.skeleton}>{props.drawStep()}</React.Suspense>}
       </div>

@@ -304,7 +304,7 @@ const send = Effect.fnUntraced(function* (input: {
   }
   // The press's own id, made once here and sent again with any retry of this request.
   const commandId = ConfirmId.make(SecureRandom.uuidV4Unsafe())
-  keepPress({ registry, id, commandId })
+  const key = keepPress({ registry, id, commandId })
   yield* ConfirmRequest.makeEffect({
     commandId,
     seen: named.seen,
@@ -322,7 +322,7 @@ const send = Effect.fnUntraced(function* (input: {
     onceEnded((exit) =>
       Exit.match(exit, {
         onSuccess: (view) => {
-          pressAnswered({ registry, id })
+          pressAnswered({ registry, key })
           const onScreen = registry.get(holdOf(id)).onScreen
           registry.update(holdOf(id), (now) => ConfirmHold.make(Struct.assign(now, { out: false, heldBack: O.none() })))
           putConfirmed({ registry, view })
@@ -337,7 +337,7 @@ const send = Effect.fnUntraced(function* (input: {
               onNone: failed,
               onSome: (error) => {
                 // A lost answer leaves the press kept: a page loaded again then asks what became of it.
-                if (isRefusal(error)) pressAnswered({ registry, id })
+                if (isRefusal(error)) pressAnswered({ registry, key })
                 if (DraftMoved.is(error)) return heldBackBy({ registry, id, pressedOn, error })
                 // Closed already, or the answer was lost: said, and the import's picture says what was written.
                 const reader = registry.get(readerWording)

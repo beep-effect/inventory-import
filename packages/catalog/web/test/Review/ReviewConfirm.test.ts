@@ -57,6 +57,7 @@ import {
 import { importTableOf, importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { pressKey } from "@inventory/catalog-web/Import/PressBefore.rules"
+import { KeptPress } from "@inventory/catalog-web/Import/values/KeptPress.value"
 import { commitReview, importBlocked } from "@inventory/catalog-web/Review/ReviewBody.runtime"
 import {
   confirmHeldBackOf,
@@ -279,10 +280,15 @@ describe("the review's confirm", () => {
       yield* settle
       const first = yield* Effect.fromOption(A.head(t.confirms))
       const { commandId } = first.payload
-      expect(storage.getItem(key)).toBe(commandId)
+      const keeps = () =>
+        O.fromNullOr(storage.getItem(key)).pipe(
+          O.flatMap(KeptPress.FromJson.decodeOption),
+          O.map((press) => press.commandId)
+        )
+      expect(keeps()).toEqual(O.some(commandId))
       yield* Deferred.fail(first.answer, refusal)
       yield* settle
-      expect(storage.getItem(key)).toBe(kept ? commandId : null)
+      expect(keeps()).toEqual(kept ? O.some(commandId) : O.none())
     })
   )
 

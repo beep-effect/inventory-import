@@ -24,6 +24,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import type { PressStanding } from "@inventory/catalog-contract/Import/values/PressStanding.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { State } from "@inventory/catalog-domain/Import/Import.state"
 import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
@@ -31,11 +32,13 @@ import { followRemovalOf, readAgain, readAgainWhenBackOf } from "@inventory/cata
 import { ImportPage } from "@inventory/catalog-web/Import/ImportPage.screen"
 import { importPageViewOf, importTableOf, importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { importMatching, openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
+import { followPressOf } from "@inventory/catalog-web/Import/PressBefore.atoms"
 import { resultAnswerOf } from "@inventory/catalog-web/Result/ResultRead.atoms"
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import { answersAfter, settle } from "@inventory/client/TestWorld"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { emptyTable } from "../support/catalog.ts"
 import { importNo, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
@@ -78,6 +81,8 @@ type PageAnswer = { readonly answer: Effect.Effect<ImportView, Refusal>; readonl
 type PageWorld = {
   readonly registry: AtomRegistry.AtomRegistry
   readonly server: MutableRef.MutableRef<PageAnswer>
+  /** What the server answers when it is asked what became of a press. */
+  readonly press: MutableRef.MutableRef<Effect.Effect<PressStanding>>
 }
 
 /** A page on one import, whose reads answer as the test says. */
@@ -94,10 +99,12 @@ const pageWith = Effect.fnUntraced(function* ({
     answer: first,
     reads: 0
   })
+  const press = MutableRef.make<Effect.Effect<PressStanding>>(Effect.succeed("NotReceived"))
   const registry = yield* registryOnTestClock({
     ...registryStart,
     endpoints: {
       imports: {
+        press: () => Effect.suspend(() => MutableRef.get(press)),
         get: () =>
           Effect.suspend(() => {
             server.current = { ...server.current, reads: server.current.reads + 1 }
@@ -114,7 +121,7 @@ const pageWith = Effect.fnUntraced(function* ({
   // The page is drawn: it reads the import and its rows, and follows what it mounts.
   registry.mount(importPageViewOf(id))
   registry.mount(importTableOf(id))
-  return { registry, server }
+  return { registry, server, press }
 })
 
 // A legacy import has no model record. A refused watch must leave its stored result alone.
@@ -144,6 +151,41 @@ const gone = "This import is not here any more"
 
 /** Which of the page's sentences are drawn, and whether the review is. */
 const says = (html: string) => A.filter([line, couldNot, gone, "THE REVIEW"], (words) => Str.includes(words)(html))
+
+/** What a confirmed import stored. */
+const result = ImportResult.make({
+  importedBy: "Dana",
+  importedAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
+  created: 0,
+  updated: 0,
+  already: 0,
+  notImported: 0,
+  takenBack: 0,
+  fixed: { cells: 0, rows: 0 },
+  rows: []
+})
+
+/** Which of the lines about a press made before the page was loaded are drawn. */
+const pressSaid = (html: string) =>
+  A.filter(["just before", "has not gone through so far", "on Import arrived"], (words) => Str.includes(words)(html))
+
+/** The tab keeps a press on this import from the page before, made as the test's clock starts. */
+const tabKeepsPress = Effect.acquireRelease(
+  Effect.sync(() => {
+    const saved: Record<string, string> = {
+      "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000198%3Apress":
+        '{"commandId":"3f0c9a52-6a0e-4b7e-9a51-0d1f6b1f7c11","at":0}'
+    }
+    const sessionStorage = {
+      getItem: (key: string) => StorageTwin.getItem(saved, key),
+      removeItem: (key: string) => {
+        delete saved[key]
+      }
+    }
+    Object.assign(window, { sessionStorage })
+  }),
+  () => Effect.sync(() => Object.assign(window, { sessionStorage: undefined }))
+)
 
 /** The box the step is drawn in: the same whether the line is above it or not, so the step stays the one drawn. */
 const stepBox = '<div class="min-h-0 flex-1">'
@@ -178,17 +220,6 @@ describe("the import page", () => {
         })
       )
       window.location.search = `?import=${id}&step=result`
-      const result = ImportResult.make({
-        importedBy: "Dana",
-        importedAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
-        created: 0,
-        updated: 0,
-        already: 0,
-        notImported: 0,
-        takenBack: 0,
-        fixed: { cells: 0, rows: 0 },
-        rows: []
-      })
       const t = yield* world(Effect.succeed(viewAt({ id, change: 4, status: "Imported", result: O.some(result) })))
       // The step's read, as the page mounts it while the Result step is the one drawn.
       t.registry.mount(resultAnswerOf(id))
@@ -277,19 +308,58 @@ describe("the import page", () => {
   it.effect(
     "says above the skeleton that a press made before the page was loaded again is being checked",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
-      const key = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000198%3Apress"
-      const sessionStorage = {
-        getItem: (asked: string) => (asked === key ? "3f0c9a52-6a0e-4b7e-9a51-0d1f6b1f7c11" : null)
-      }
-      yield* Effect.acquireRelease(
-        Effect.sync(() => Object.assign(window, { sessionStorage })),
-        () => Effect.sync(() => Object.assign(window, { sessionStorage: undefined }))
-      )
+      yield* tabKeepsPress
       const t = yield* world(Effect.never)
       yield* readsAnswer
       const html = yield* drawn(t.registry)
       const notice = "You pressed Import just before this page was loaded again."
       expect([Str.includes(notice)(html), says(html)]).toEqual([true, []])
+    })
+  )
+
+  it.effect(
+    "says it above an import that could not be read, and not of one found gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      yield* tabKeepsPress
+      const t = yield* world(unreachable)
+      t.registry.mount(followPressOf(id))
+      yield* readsAnswer
+      const refused = yield* drawn(t.registry)
+      expect([pressSaid(refused), says(refused)]).toEqual([["just before"], [couldNot]])
+      t.server.current = { ...t.server.current, answer: notFound }
+      importViewOf(id).askAgain(t.registry, O.none())
+      yield* readsAnswer
+      const removed = yield* drawn(t.registry)
+      expect([pressSaid(removed), says(removed)]).toEqual([[], [gone]])
+    })
+  )
+
+  it.effect(
+    "takes back that the app has no record of a press when it is recorded after all, and draws the Result",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      yield* tabKeepsPress
+      const t = yield* world(pageStart)
+      t.registry.mount(followPressOf(id))
+      yield* readsAnswer
+      yield* TestClock.adjust("37 seconds")
+      const unknown = yield* drawn(t.registry)
+      expect([pressSaid(unknown), says(unknown)]).toEqual([["has not gone through so far"], ["THE REVIEW"]])
+      MutableRef.set(t.press, Effect.succeed("Sent"))
+      yield* TestClock.adjust("31 seconds")
+      const sent = yield* drawn(t.registry)
+      expect([pressSaid(sent), says(sent)]).toEqual([["on Import arrived"], ["THE REVIEW"]])
+      t.server.current = {
+        ...t.server.current,
+        answer: Effect.succeed(viewAt({ id, change: 5, status: "Imported", result: O.some(result) }))
+      }
+      MutableRef.set(t.press, Effect.succeed("Recorded"))
+      yield* TestClock.adjust("31 seconds")
+      yield* readsAnswer
+      // The step's read, as the page mounts it while the Result step is the one drawn.
+      t.registry.mount(resultAnswerOf(id))
+      yield* readsAnswer
+      const html = yield* drawn(t.registry)
+      expect([pressSaid(html), Str.includes("THE RESULT")(html)]).toEqual([[], true])
     })
   )
 

@@ -17,13 +17,14 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
@@ -622,8 +623,12 @@ describe("the Result step's read", () => {
         name: "Hex bolt"
       })
       const rows = MutableRef.make<ReadonlyArray<RowOutcome>>([bolt])
+      const counted = MutableRef.make(0)
       const model = yield* resultModelWith({
-        counts: Effect.sync(() => createdAt({ at: importedAt, rows: MutableRef.get(rows) })),
+        counts: Effect.sync(() => {
+          MutableRef.update(counted, Num.increment)
+          return createdAt({ at: importedAt, rows: MutableRef.get(rows) })
+        }),
         get pages() {
           return [MutableRef.get(rows)]
         }
@@ -647,10 +652,14 @@ describe("the Result step's read", () => {
       // The view ends first: the model still holds the counts of before the take-back.
       registry.set(importViewOf(importId), tookBack)
       expect(drawn()).toEqual(after)
-      // The other way round: the model has counted the take-back, and the view has not been read since.
-      MutableRef.set(rows, [takenBackRow])
-      registry.set(importViewOf(importId), imported)
       yield* settle
+      // The other way round: the model is read again once it has counted the take-back, and the view was read before.
+      MutableRef.set(rows, [takenBackRow])
+      const reads = MutableRef.get(counted)
+      registry.set(importViewOf(importId), imported)
+      registry.set(importViewOf(importId), ImportView.make(Struct.assign(imported, { change: 5 })))
+      yield* settle
+      expect(MutableRef.get(counted)).toBe(reads + 1)
       expect(drawn()).toEqual(before)
       registry.set(importViewOf(importId), tookBack)
       yield* settle
