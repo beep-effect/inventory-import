@@ -1,5 +1,6 @@
 /**
- * The sentences said when a change would leave no admin, and when the person named is not a member.
+ * The sentences said when a change would leave no admin, when the person named is not a member, and when nobody has
+ * set up the organization.
  *
  * @packageDocumentation
  */
@@ -23,3 +24,12 @@ export const lastAdminSentence = (who: {
  * @category constants
  */
 export const personNotFoundSentence: Sentence = "That person is not a member of your organization."
+
+/**
+ * The sentence for a change to the people of an organization no operator has set up.
+ *
+ * @see {@link personNotFoundSentence} for the refusal of a person who is not a member
+ * @category constants
+ */
+export const organizationNotSetUpSentence: Sentence =
+  "People can be changed once an operator has set up this organization."

@@ -423,7 +423,15 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           "A confirmation of this change began and may have changed access. Confirm it again to finish."
         )
         yield* markBegun(null)
-        // Marcus is an admin of Prairie here too, so confirming would remove Dana: the admin dismisses it instead.
+        // Nobody has set up Prairie yet: the confirmation says so, changes nothing and leaves the change held.
+        const early = yield* decide({ action: "confirm", cookie: prairieCookie, key: removalFound.key })
+        expect(early.status).toBe(409)
+        const earlyReason = yield* Effect.promise(() => early.json()).pipe(
+          Effect.flatMap(DirectoryChangeRefused.decodeUnknownEffect)
+        )
+        expect(earlyReason.reason).toBe("People can be changed once an operator has set up this organization.")
+        const stillHeld = yield* listHeld(prairieCookie).pipe(Effect.flatMap(readHeld))
+        expect(A.map(stillHeld, (change) => change.key)).toEqual([removalFound.key])
         expect((yield* decide({ action: "dismiss", cookie: prairieCookie, key: removalFound.key })).status).toBe(204)
         const afterDismiss = yield* listHeld(prairieCookie)
         expect(afterDismiss.status).toBe(200)

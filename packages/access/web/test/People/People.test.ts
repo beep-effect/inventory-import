@@ -7,6 +7,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -33,7 +34,7 @@ import { readerTags } from "@beep/locale/LocaleTag"
 
 import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
 import { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
-import { LastAdmin } from "@inventory/access-contract/People/People.rejection"
+import { LastAdmin, OrganizationNotSetUp } from "@inventory/access-contract/People/People.rejection"
 import { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import type { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
@@ -45,6 +46,7 @@ import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { Actor, CurrentActor } from "@inventory/access-domain/Actor/Actor.context"
 import { Session } from "@inventory/access-domain/Actor/Session.middleware"
+import { organizationNotSetUpSentence } from "@inventory/access-domain/People/LastAdmin.rules"
 import { sayMemberActRefusal } from "@inventory/access-domain/People/MemberAct.rules"
 import * as Membership from "@inventory/access-domain/People/Membership.rejection"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
@@ -58,6 +60,7 @@ import {
 } from "@inventory/access-web/People/HeldDirectoryChanges.atoms"
 import {
   addOpen,
+  askPeopleAgain,
   changeRole,
   organizationSetUp,
   people,
@@ -84,7 +87,6 @@ import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
-import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
 import * as Dialogs from "@inventory/ui/components/dialog"
 import { Select } from "@inventory/ui/components/select"
@@ -207,10 +209,14 @@ it.effect(
     const role = yield* Effect.result(AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true }))
     registry.set(remove, sam)
     const removal = yield* Effect.result(AtomRegistry.getResult(registry, remove, { suspendOnWaiting: true }))
-    const unavailable = StorageUnavailable.make({ during: "Write" })
-    assertFailure(role, unavailable)
-    assertFailure(removal, unavailable)
+    const notSetUp = OrganizationNotSetUp.make({ reason: organizationNotSetUpSentence })
+    assertFailure(role, notSetUp)
+    assertFailure(removal, notSetUp)
     expect(toast).toHaveBeenCalledTimes(2)
+    expect(toast).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ description: expect.stringContaining(organizationNotSetUpSentence) })
+    )
     expect(toast).not.toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ description: expect.stringContaining("not a member") })
@@ -224,15 +230,15 @@ it.effect(
 const onSite = (fixture: {
   readonly model: ModelClient
   readonly seen: (route: string) => void
-  readonly setUp: () => Response
+  readonly setUp: Effect.Effect<Response>
   readonly signed: Member
   readonly who: Atom.Writable<O.Option<Member>>
 }) => {
   const network = HttpClient.make((request, url) =>
-    Effect.sync(() => {
+    Effect.suspend(() => {
       fixture.seen(`${request.method} ${url.pathname}`)
-      const response = url.pathname === "/api/v1/people/set-up" ? fixture.setUp() : Response.json([])
-      return HttpClientResponse.fromWeb(request, response)
+      const answer = url.pathname === "/api/v1/people/set-up" ? fixture.setUp : Effect.sync(() => Response.json([]))
+      return Effect.map(answer, (response) => HttpClientResponse.fromWeb(request, response))
     })
   )
   return accessRegistry({
@@ -267,7 +273,7 @@ const saysNotSetUp = () => Response.json(OrganizationSetUp.cases.NotSetUp.make({
 
 /** {@link onSite} for the admin of an organization that is set up. */
 const onModel = (fixture: Pick<Parameters<typeof onSite>[0], "model" | "seen" | "who">) =>
-  onSite({ ...fixture, setUp: saysSetUp, signed: admin })
+  onSite({ ...fixture, setUp: Effect.sync(saysSetUp), signed: admin })
 
 it.effect.each(["role", "removal"] as const)(
   "keeps an optimistic %s through a timed-out receipt read and uses the eventual authoritative list",
@@ -375,7 +381,10 @@ it.effect.each([
   { refusal: Membership.NotPermitted.make({ required: "admin", held: "viewer" }), words: "viewer" },
   { refusal: Membership.NotPermitted.make({ required: "admin", held: "none" }), words: "Prairie Tools" },
   { refusal: Membership.OperatorNotPermitted.make({}), words: "operator" },
-  { refusal: Membership.OrganizationNotFounded.make({}), words: "Nothing was saved. Try again in a moment." }
+  {
+    refusal: Membership.OrganizationNotFounded.make({}),
+    words: "People can be changed once an operator has set up this organization."
+  }
 ])(
   "rolls back a model refusal with the existing words $words and sends nothing else",
   Effect.fnUntraced(function* ({
@@ -605,10 +614,10 @@ const readOnlyLine =
   "You can read this list but not change it. People can be changed once an operator has set up this organization."
 
 it.effect.each([
-  { role: "editor", organization: "set up", setUp: saysSetUp, canEdit: false, line: false },
-  { role: "admin", organization: "set up", setUp: saysSetUp, canEdit: true, line: false },
-  { role: "viewer", organization: "not set up", setUp: saysNotSetUp, canEdit: false, line: false },
-  { role: "admin", organization: "not set up", setUp: saysNotSetUp, canEdit: false, line: true }
+  { role: "editor", organization: "set up", setUp: Effect.sync(saysSetUp), canEdit: false, line: false },
+  { role: "admin", organization: "set up", setUp: Effect.sync(saysSetUp), canEdit: true, line: false },
+  { role: "viewer", organization: "not set up", setUp: Effect.sync(saysNotSetUp), canEdit: false, line: false },
+  { role: "admin", organization: "not set up", setUp: Effect.sync(saysNotSetUp), canEdit: false, line: true }
 ] as const)(
   "gates Add, Remove and editable roles for a $role of an organization that is $organization",
   Effect.fnUntraced(function* ({
@@ -618,7 +627,7 @@ it.effect.each([
     line
   }: {
     readonly role: Role
-    readonly setUp: () => Response
+    readonly setUp: Effect.Effect<Response>
     readonly canEdit: boolean
     readonly line: boolean
   }): Effect.fn.Return<void, RosterFailure | Atom.Failure<typeof auditEvents>, Scope.Scope> {
@@ -752,7 +761,7 @@ it.effect.each([
 )
 
 it.effect(
-  "shows neither the controls nor the read-only line where it cannot tell whether the organization is set up",
+  "keeps the list without controls, and says what could not be read, where it cannot tell whether the organization is set up",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RosterFailure, Scope.Scope> {
     table.mockClear()
     const model = AccessMemberApi.Client.of({
@@ -764,7 +773,7 @@ it.effect(
     const registry = yield* onSite({
       model,
       seen: () => undefined,
-      setUp: () => new Response(null, { status: 503 }),
+      setUp: Effect.sync(() => new Response(null, { status: 503 })),
       signed: admin,
       who: asAdmin()
     })
@@ -773,11 +782,65 @@ it.effect(
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
     yield* AtomRegistry.toStream(registry, setUpFailed).pipe(Stream.filter(O.isSome), Stream.runHead)
     const page = drawPeople(registry)
-    expect(page).toContain("The people could not be loaded")
+    expect(page).toContain("Whether people can be changed could not be read")
+    expect(page).toContain("Try again")
+    expect(page).not.toContain("The people could not be loaded")
     expect(page).not.toContain(readOnlyLine)
     expect(page).not.toContain("Add a person")
-    expect(table).not.toHaveBeenCalled()
+    // The list was read, so it is drawn, without Remove.
+    expect(table).toHaveBeenCalledTimes(1)
+    const drawn = table.mock.lastCall?.[0].binding
+    assertDefined(drawn)
+    assertNone(A.findFirst(drawn.display, (column) => column.id === "actions"))
     assertNone(registry.get(removeCellOf(sam.memberId)))
+  })
+)
+
+it.effect(
+  "gives back no control while a failed read of the set-up is asked again, though an earlier one said it is set up",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RosterFailure, Scope.Scope> {
+    const model = AccessMemberApi.Client.of({
+      ChangeRole: acceptWrite,
+      RemoveMember: acceptWrite,
+      People: listPeople,
+      AuditTrail: emptyAuditTrail
+    })
+    const retried = yield* Deferred.make<void>()
+    const answer = yield* Deferred.make<void>()
+    const heldAnswer = Deferred.succeed(retried, undefined).pipe(
+      Effect.andThen(Deferred.await(answer)),
+      Effect.map(saysSetUp)
+    )
+    // What the site answers now, however often it is asked. The test sets it before each step.
+    const answering = yield* Ref.make<Effect.Effect<Response>>(Effect.sync(saysSetUp))
+    const setUp = answering.pipe(Ref.get, Effect.flatten)
+    const registry = yield* onSite({ model, seen: () => undefined, setUp, signed: admin, who: asAdmin() })
+    yield* AtomRegistry.mount(registry, people)
+    yield* AtomRegistry.mount(registry, peopleWritable)
+    yield* AtomRegistry.mount(registry, setUpFailed)
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
+    yield* setUpKnown(registry)
+    expect(registry.get(peopleWritable)).toBe(true)
+
+    // Opening the page again asks again, and that read fails.
+    yield* Ref.set(
+      answering,
+      Effect.sync(() => new Response(null, { status: 503 }))
+    )
+    registry.refresh(peoplePage)
+    yield* AtomRegistry.toStream(registry, setUpFailed).pipe(Stream.filter(O.isSome), Stream.runHead)
+    expect(registry.get(peopleWritable)).toBe(false)
+
+    yield* Ref.set(answering, heldAnswer)
+    registry.set(askPeopleAgain, undefined)
+    yield* Deferred.await(retried)
+    expect(registry.get(peopleWritable)).toBe(false)
+    assertNone(registry.get(removeCellOf(sam.memberId)))
+    expect(drawPeople(registry)).not.toContain("Add a person")
+
+    yield* Deferred.succeed(answer, undefined)
+    yield* setUpKnown(registry)
+    expect(registry.get(peopleWritable)).toBe(true)
   })
 )
 
@@ -957,6 +1020,47 @@ it.effect(
       { path: base + "/confirm", key: O.some(latest) },
       { path: base + "/dismiss", key: O.some(latest) }
     ])
+  }, Effect.scoped)
+)
+
+it.effect(
+  "offers to dismiss a held directory change but not to confirm it before the organization is set up",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    RosterFailure | Atom.Failure<typeof directoryChanges>,
+    Scope.Scope
+  > {
+    const held = {
+      kind: "ViewerGrant",
+      key: { linkId: "staff-1", revision: 3 },
+      organizationId: admin.organizationId,
+      memberId: "mem_marcus",
+      userId: "usr_marcus",
+      name: "Marcus Oyelaran",
+      arrivedAt: "2026-12-16T14:00:00.000Z",
+      role: "viewer"
+    }
+    const network = HttpClient.make((request, url) =>
+      Effect.sync(() => {
+        if (url.pathname === "/api/v1/people/set-up") return HttpClientResponse.fromWeb(request, saysNotSetUp())
+        const changes = url.pathname === "/api/v1/people/directory-changes" ? [held] : []
+        return HttpClientResponse.fromWeb(request, Response.json(changes))
+      })
+    )
+    const registry = yield* accessRegistry({
+      network,
+      model: readingModel({ people: listPeople, read: emptyAuditTrail }),
+      initialValues: [[signedIn, O.some(admin)], provideMember(Atom.make<O.Option<Member>>(O.some(admin)))]
+    })
+    yield* AtomRegistry.mount(registry, signedIn)
+    yield* AtomRegistry.mount(registry, directoryChanges)
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
+    yield* setUpKnown(registry)
+    yield* AtomRegistry.getResult(registry, directoryChanges, { suspendOnWaiting: true })
+    const page = drawPeople(registry)
+    expect(page).toContain("Marcus Oyelaran")
+    expect(page).toMatch(/<button\b[^>]*>Dismiss<\/button>/)
+    expect(page).not.toMatch(/<button\b[^>]*>Confirm<\/button>/)
   }, Effect.scoped)
 )
 

@@ -52,14 +52,14 @@ const setUpRead = accessApi.query((api) => api.people.setUp(), {
 })
 
 /**
- * Whether the organization is set up ({@link OrganizationSetUp}), none until it is read and none when the read
- * failed. An answer already read stands while the page asks again.
+ * Whether the organization is set up ({@link OrganizationSetUp}), none until it is read and none from a failed read
+ * until a later one answers. An answer whose read did not fail stands while the page asks again.
  *
  * @see {@link setUpFailed} for the failure of the read
  * @category getters
  */
 export const organizationSetUp = Atom.map(setUpRead, (read): O.Option<OrganizationSetUp> =>
-  read.pipe(readFailure, O.isSome) ? O.none() : AsyncResult.value(read)
+  AsyncResult.isFailure(read) ? O.none() : AsyncResult.value(read)
 )
 
 /**
@@ -69,6 +69,15 @@ export const organizationSetUp = Atom.map(setUpRead, (read): O.Option<Organizati
  * @category getters
  */
 export const setUpFailed = Atom.map(setUpRead, readFailure)
+
+/**
+ * Whether the last read of the set-up failed, also while the page asks again: the list is drawn without Remove until an
+ * answer arrives, as {@link organizationSetUp} is none and every other control is gone until then.
+ *
+ * @see {@link setUpFailed} for what the page says once it has stopped asking
+ * @category getters
+ */
+export const setUpUnread = Atom.map(setUpRead, AsyncResult.isFailure)
 
 /**
  * Whether the organization's people can be changed: known, and set up. A control that changes them is drawn only then.

@@ -28,7 +28,7 @@ import { readerTags } from "@beep/locale/LocaleTag"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { LastAdmin, OrganizationNotSetUp, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AddPersonProblem, AddPersonProblemKind } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -122,6 +122,7 @@ const schemas: R.ReadonlyRecord<string, S.Top> = {
 const otherSchemas: R.ReadonlyRecord<string, S.ConstraintCodec<unknown, unknown>> = {
   AddPersonOutcome,
   LastAdmin,
+  OrganizationNotSetUp,
   PersonNotFound,
   AddPersonProblemKind,
   EmailToFind,

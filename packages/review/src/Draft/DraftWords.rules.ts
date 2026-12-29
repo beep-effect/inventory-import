@@ -244,6 +244,22 @@ export const readerReasonOf =
   }
 
 /**
+ * What "Put back" did, read from the row as it stands after the press. A row that a kept rival still leaves out stays
+ * out, and the sentence says so with the row's own reason.
+ *
+ * @category formatting
+ */
+export const putBackSentence =
+  (reader: WordsShape) =>
+  (input: Parameters<typeof reasonOf>[0]): string => {
+    const say = reader.say(regionControls)
+    if (!RowView.guards.Out(input.view)) return say(RegionControl.cases.ActionPutBack.make({}))
+    const name = ReviewRow.nameOf(input.view.row)
+    const reason = readerReasonOf(reader)(input)
+    return say(RegionControl.cases.ActionStaysOut.make({ name, reason }))
+  }
+
+/**
  * The lines of the file of rows that will not be imported: a header, then each such row with its reason and the
  * file's values. `heldCsv` writes them out.
  *

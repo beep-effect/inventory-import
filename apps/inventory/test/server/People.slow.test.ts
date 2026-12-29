@@ -256,7 +256,10 @@ layer(signInApp(signInStart))("people of an organization no operator has set up"
       ]
       for (const { path, options } of acts) {
         const refused = yield* admin.send(path, options)
-        expect(refused.status, path).toBe(503)
+        expect(refused.status, path).toBe(409)
+        expect(refused.json, path).toMatchObject({
+          reason: "People can be changed once an operator has set up this organization."
+        })
       }
       const after = yield* stored
       expect(after).toEqual(before)

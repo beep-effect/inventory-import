@@ -41,7 +41,12 @@ import {
 import type { MemberCommandsShape } from "@inventory/access-domain/People/MemberCommands.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
 import { NotPermitted } from "@inventory/access-domain/People/Membership.rejection"
-import { addPerson, changeRole as changeRoleOf, removePerson } from "@inventory/access-domain/People/People.handler"
+import {
+  addPerson,
+  changeRole as changeRoleOf,
+  organizationSetUp,
+  removePerson
+} from "@inventory/access-domain/People/People.handler"
 import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
 import { AccountMembership, PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import type * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
@@ -53,8 +58,10 @@ import {
 import type * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { Forbidden, sayAccessReason } from "@inventory/kernel/AccessError"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { as, dana, marcus, seed, siteStores } from "./support.ts"
@@ -126,6 +133,27 @@ const WithStoredSam = Layer.mergeAll(
 )
 
 describe("people on the access model", () => {
+  layer(App)("whether the organization is set up", (it) => {
+    it.effect(
+      "is asked of the caller's own organization, and a read that fails is a storage failure, never not set up",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
+        const asked = yield* Ref.make<ReadonlyArray<OrganizationId>>([])
+        const unread = StorageUnavailable.make({ during: "Read" })
+        const commands = model({
+          founded: (organization) => Ref.update(asked, A.append(organization)).pipe(Effect.andThen(Effect.fail(unread)))
+        })
+        const failure = yield* organizationSetUp().pipe(
+          as(dana),
+          Effect.provideService(MemberCommands, commands),
+          Effect.flip
+        )
+        expect(failure).toEqual(unread)
+        const organizations = yield* Ref.get(asked)
+        expect(organizations).toEqual([dana.member.organizationId])
+      })
+    )
+  })
+
   layer(App)("an add", (it) => {
     it.effect(
       "is the model's, sent as the admin under a fresh member id, and answered from its list",

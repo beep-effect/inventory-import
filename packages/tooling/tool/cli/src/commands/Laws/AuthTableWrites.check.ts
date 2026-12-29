@@ -6,8 +6,7 @@
  *
  * **Details**
  *
- * Seven files hold named exceptions with exact place counts. `PeopleStore.remove` preserves foreign keys on
- * unlink. `GroupStore.grant` and `revoke` set the custom `member.definedRole`. `AccountRecovery.reset` clears
+ * Six files hold named exceptions with exact place counts. `GroupStore.grant` and `revoke` set the custom `member.definedRole`. `AccountRecovery.reset` clears
  * the second factor in a single PostgreSQL statement. `MemberRowStore.write` projects organization events to
  * member rows and their anchor. The first demo claim inserts one verified account in the same batch that
  * spends the invitation proof. Each departure adapter deletes only scoped keys, the roster and the organization.
