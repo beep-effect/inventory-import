@@ -132,7 +132,9 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
       ReviewFailure.cases.MovedRemove,
       ReviewFailure.cases.ChangedItem,
       ReviewFailure.cases.ChangedCompared,
-      ReviewFailure.cases.ChangedReplacement
+      ReviewFailure.cases.ChangedReplacement,
+      ReviewFailure.cases.StoredSince,
+      ReviewFailure.cases.ChangedStored
     ]),
     change: S.Int.annotateKey({
       description:
@@ -177,6 +179,8 @@ export declare namespace DraftMoved {
           | "ChangedItem"
           | "ChangedCompared"
           | "ChangedReplacement"
+          | "StoredSince"
+          | "ChangedStored"
       }
     >
     readonly change: number
@@ -240,7 +244,7 @@ export declare namespace DraftBusy {
 }
 
 /**
- * The import must stay while it is closed, has items in force or is still being taken back
+ * The import must stay while it is closed, has items or a confirm in force or is still being taken back
  *
  * @see {@link ImportKept.Encoded} for the `_tag` and `detail` fields
  * @category errors
@@ -251,11 +255,13 @@ export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: uniq
     detail: S.Union([
       ReviewFailure.cases.KeptConfirmed,
       ReviewFailure.cases.KeptOpen,
+      ReviewFailure.cases.KeptNothingImported,
       ReviewFailure.cases.KeptDuringTakeBack
     ])
   },
   {
-    description: "The import must stay while it is closed, has items in force or is still being taken back",
+    description:
+      "The import must stay while it is closed, has items or a confirm in force or is still being taken back",
     httpApiStatus: 409
   }
 ) {
@@ -281,7 +287,7 @@ export declare namespace ImportKept {
     readonly _tag: "ImportKept"
     readonly detail: Extract<
       ReviewFailure.Encoded,
-      { readonly _tag: "KeptConfirmed" | "KeptOpen" | "KeptDuringTakeBack" }
+      { readonly _tag: "KeptConfirmed" | "KeptOpen" | "KeptNothingImported" | "KeptDuringTakeBack" }
     >
   }
 }

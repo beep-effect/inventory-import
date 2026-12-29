@@ -143,7 +143,9 @@ export const removeImportOf = perKey((id: ImportId) =>
       registry.set(openWorkbookOf(id), O.none())
     }),
     readAgainAfterRefusal: true,
-    settled: O.some(catalogKeys.activity)
+    // One that was imported and taken back is among the past imports until it is removed. The open list is read again
+    // as the change above it is.
+    settled: O.some([...catalogKeys.pastImports, ...catalogKeys.activity])
   })
 )
 

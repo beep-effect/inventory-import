@@ -6,17 +6,23 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
+import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { itemsChangedReason } from "@inventory/catalog-domain/Confirm/ConfirmChanged.rules"
+import { itemsChangedReason, storedSinceFailure } from "@inventory/catalog-domain/Confirm/ConfirmChanged.rules"
+import { confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 
-import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
+import { confirmStock, confirmTable, reviewForConfirm, stockWithCrate, unstocked } from "./confirmFixture.ts"
 
 const fields = (stock: ReadonlyArray<StoredItem>) => A.map(stock, fieldsOf)
 
@@ -65,4 +71,74 @@ describe("a Confirm refused for a changed stored item", () => {
   it("says nothing of its own when the confirm would replace no stored item", () => {
     assertNone(itemsChangedReason({ rows: unstocked.rows, storedItems: [] }))
   })
+})
+
+const rowsWith = (storedItems: ReadonlyArray<StoredItem>) => reviewForConfirm({ storedItems, out: false }).rows
+
+const stagedAt = DateTime.makeUnsafe("2026-01-02T00:00:00Z")
+
+/** What the refusal says to a screen that was shown the review over `before`, now that `now` is stored. */
+const saidSince = Effect.fnUntraced(function* (input: {
+  readonly before: ReadonlyArray<StoredItem>
+  readonly now: ReadonlyArray<StoredItem>
+}): Effect.fn.Return<O.Option<string>> {
+  const shown = yield* digestOf(confirmPicture({ rows: rowsWith(input.before), storedItems: input.before }))
+  const rows = rowsWith(input.now)
+  const failure = yield* storedSinceFailure({ compared: input.now, rows, shown, stagedAt, rowsWith })
+  return O.map(failure, englishFailure)
+})
+
+const later = A.map(stockWithCrate, (item) =>
+  item.sku === "AAA-0002"
+    ? item
+    : StoredItem.make(Struct.assign(item, { createdAt: DateTime.makeUnsafe("2026-01-02T00:00:00Z") }))
+)
+
+describe("a Confirm refused because another import stored an item since", () => {
+  it.effect(
+    "names the item, and counts the others stored since",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const one = yield* saidSince({ before: A.drop(later, 1), now: later })
+      const two = yield* saidSince({ before: A.filter(later, (item) => item.sku === "AAA-0002"), now: later })
+      assertSome(
+        one,
+        "Another import stored AAA-0001 (Crate) since this review, so nothing was imported. Look at it again before you confirm."
+      )
+      assertSome(
+        two,
+        "Another import stored AAA-0001 (Crate) and 1 other since this review, so nothing was imported. Look at it again before you confirm."
+      )
+    })
+  )
+
+  it.effect(
+    "reviews nothing again when no item was stored after the file was staged",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const reviewed = MutableRef.make(0)
+      const shown = yield* digestOf(confirmPicture({ rows: rowsWith(later), storedItems: A.drop(later, 1) }))
+      const failure = yield* storedSinceFailure({
+        compared: later,
+        rows: rowsWith(later),
+        shown,
+        stagedAt: DateTime.add(stagedAt, { seconds: 1 }),
+        rowsWith: (items) => {
+          MutableRef.increment(reviewed)
+          return rowsWith(items)
+        }
+      })
+      assertNone(failure)
+      strictEqual(MutableRef.get(reviewed), 0)
+    })
+  )
+
+  it.effect(
+    "never says an item was stored when a stored one was edited",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const edited = A.map(later, (item) =>
+        item.sku === "AAA-0003" ? StoredItem.make(Struct.assign(item, { name: "Nut, edited", revision: 2 })) : item
+      )
+      const said = yield* saidSince({ before: later, now: edited })
+      assertNone(said)
+    })
+  )
 })

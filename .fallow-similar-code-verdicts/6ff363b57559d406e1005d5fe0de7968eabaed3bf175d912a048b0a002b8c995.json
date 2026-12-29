@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6ff363b57559d406e1005d5fe0de7968eabaed3bf175d912a048b0a002b8c995",
+  "review_key": "similar-code:review:v1:4e2fd9f5c20cde3f91b69980e8fb4a3aa82aeb1857b172b982fe4fa4833df979",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lineGroups sorts the lines by why they are asked and builds the buttons for many. It calls lineSentence for each line's words and actions. Caller and callee."
+}

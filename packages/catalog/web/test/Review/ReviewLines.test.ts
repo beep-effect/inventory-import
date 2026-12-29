@@ -57,7 +57,7 @@ it("shows the first ten waiting rows, the remaining count and the save notice ab
       group,
       onSettle: () => undefined
     }),
-    React.createElement(NotSavedYet, { rows: 1, onSaveAgain: () => undefined })
+    React.createElement(NotSavedYet, { id: importId, rows: 1, onSaveAgain: () => undefined })
   )
   const html = ReactDOMServer.renderToStaticMarkup(
     React.createElement(

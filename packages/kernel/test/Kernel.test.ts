@@ -20,12 +20,13 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
+import * as English from "@beep/locale/English"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { AccessReason, Forbidden, sayAccessReason } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
-import { DownloadFact } from "@inventory/kernel/ActivityCatalog"
+import { ActivityFact, DownloadFact, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { CurrentAgent, asAgent } from "@inventory/kernel/Agent"
 import { AgentRun } from "@inventory/kernel/AgentRun"
@@ -53,6 +54,16 @@ const attempt: {
     Effect.provideService(CurrentActor, person(role)),
     Effect.flip
   )
+})
+
+it("the line of an import finished late says it speaks of the import already listed, with the same counts", () => {
+  const say = sayActivity(English.words)
+  const counts = { created: 600, updated: 2, fileName: "mda.csv" }
+  expect(say(ActivityFact.cases.Imported.make(counts)).detail).toBe("Created 600 items and replaced 2 from mda.csv")
+  expect(say(ActivityFact.cases.FinishedImport.make(counts))).toEqual({
+    action: "Finished an import late",
+    detail: "Same import of mda.csv, now finished: created 600 items and replaced 2"
+  })
 })
 
 describe("requireRole", () => {

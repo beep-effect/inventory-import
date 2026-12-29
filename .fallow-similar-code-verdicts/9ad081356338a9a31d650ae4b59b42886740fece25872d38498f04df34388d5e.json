@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ad081356338a9a31d650ae4b59b42886740fece25872d38498f04df34388d5e",
+  "review_key": "similar-code:review:v1:0c7f36d7eb391ab9628cc96d3a9b5181e90096b76bff6cf5630f1a79a534ae06",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "dispose is the property test's own model of where a refused act goes; queueAfter is the unexported rule in the review atoms. Both match the refusal's outcome to held, dropped, sent again or not saved. queueAfter also handles a receipt, an act that could not be sent and an act that settles or repeats earlier ones, and an act it sends again keeps what it settles and was made over. dispose also reports whether the act is gone and the id it was resent under, which the test's bookkeeping needs. Calling queueAfter from the test would check the rule against itself."
+}

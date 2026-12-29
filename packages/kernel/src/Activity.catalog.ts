@@ -636,8 +636,9 @@ export const details = {
     Imported: ".input {$created :integer useGrouping=never}\n{{Created {$created} items{$updated} from {$fileName}}}",
     TookBack: "{$fileName}: removed {$removed}{$restored}{$kept}",
     FinishedTakeBack: "{$fileName}: removed {$removed}{$restored}{$kept}",
+    // The confirm's own line stands beside this one with the same counts, so this one says it is the same import.
     FinishedImport:
-      ".input {$created :integer useGrouping=never}\n{{Created {$created} items{$updated} from {$fileName}}}"
+      ".input {$created :integer useGrouping=never}\n{{Same import of {$fileName}, now finished: created {$created} items{$updated}}}"
   },
   es: {
     Matched: modelEntry({
@@ -764,6 +765,13 @@ export const details = {
       sourceHash: "73f8d7479e5d5fe12d9fc55d9db7315c9c04b2f0ddcc2e0477dfa90db70288c8",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    FinishedImport: modelEntry({
+      text: ".input {$created :integer useGrouping=never}\n{{La misma importación de {$fileName}, ya terminada: se crearon {$created} artículos{$updated}}}",
+      sourceHash: "d80479ef1b9331bb0b6da8a172a7b456bb1e0774a1d082330860dabeb26eb209",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
       reviewed: false
     }),
     TookBack: modelEntry({

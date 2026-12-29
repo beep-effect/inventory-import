@@ -9,6 +9,10 @@
  * copied beside it, and vitest runs that copy with the package's own configuration. A mutant is **held** when a test
  * fails there, and **let through** when every test passes.
  *
+ * A test may meet the package through another that imports it: the prover's engine through the library that calls it.
+ * Each such package is copied beside it as it is installed, or it would find the installed engine and every mutant
+ * would be let through.
+ *
  * Before the mutants each test folder's copy is run unchanged (`baseline`): when that fails every mutant would look
  * held, so the run stops with exit 2. The run exits 1 when a mutant is let through, when one does not apply (its old
  * text is not found exactly once), when the changed file is no longer JavaScript (`node --check`), when a run gives
@@ -26,6 +30,7 @@ import * as Str from "effect/String"
 
 import { CheckFailed, CheckStopped, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { importersOf, installedAt } from "../Patches/PatchesRead.task.ts"
 import { keysIn } from "./Mutants.schema.ts"
 import {
   baselinePasses,
@@ -92,8 +97,8 @@ const loaded = Effect.fn("PatchMutants.loaded")(function* (): Effect.fn.Return<
 })
 
 /**
- * A copy for one run: the installed package under `node_modules`, and the patch's test folder beside it without its
- * mutants file. Whatever was left of an earlier copy of that name goes first.
+ * A copy for one run: the installed package and those that import it under `node_modules`, and the patch's test folder
+ * beside them without its mutants file. Whatever was left of an earlier copy of that name goes first.
  */
 const copied: {
   (mutant: PatchMutant): (name: string) => Effect.Effect<string, RepoError, Repo>
@@ -107,14 +112,14 @@ const copied: {
     const repo = yield* Repo
     const pkg = repo.join(repo.root, patchesPackage)
     const work = repo.join(pkg, patchCopiesFolder, name)
-    const installed = repo.join(work, "node_modules", mutant.package)
     const tests = repo.join(work, mutant.folder)
+    const packages = [mutant.package, ...(yield* importersOf(mutant.package))]
     yield* repo.remove(work)
-    yield* repo.run("mkdir", ["-p", repo.dirname(installed), repo.dirname(tests)])
     const copies = [
-      [repo.join(repo.root, "node_modules", mutant.package), installed],
-      [repo.join(pkg, mutant.folder), tests]
-    ] as const
+      ...A.map(packages, (one) => [repo.join(repo.root, installedAt(one)), repo.join(work, installedAt(one))] as const),
+      [repo.join(pkg, mutant.folder), tests] as const
+    ]
+    yield* repo.run("mkdir", ["-p", ...A.map(copies, ([, to]) => repo.dirname(to))])
     yield* Effect.forEach(
       copies,
       Effect.fnUntraced(function* ([from, to]): Effect.fn.Return<void, RepoError> {
@@ -173,7 +178,7 @@ const judged: {
     const repo = yield* Repo
     const { entry } = mutant
     const work = yield* copied(entry.key, mutant)
-    const target = repo.join(work, "node_modules", mutant.package, entry.file)
+    const target = repo.join(work, installedAt(mutant.package), entry.file)
     const text = yield* repo.text(target)
     const times = timesIn(text, entry.old)
     if (times !== 1) {

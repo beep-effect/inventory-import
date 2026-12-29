@@ -59,6 +59,7 @@ import { importTableOf, importViewOf } from "@inventory/catalog-web/Import/Impor
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { pressKey } from "@inventory/catalog-web/Import/PressBefore.rules"
 import { KeptPress } from "@inventory/catalog-web/Import/values/KeptPress.value"
+import { liveReviewPressOf, liveReviewWaitingOf } from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { commitReview, importBlocked } from "@inventory/catalog-web/Review/ReviewBody.runtime"
 import {
   confirmHeldBackOf,
@@ -72,6 +73,8 @@ import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { Act } from "@inventory/review/Draft/values/Act.value"
+import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 
 import { importNo, itemsModelStart, itemsModelWith, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 import { modelWorld } from "../support/modelWorld.ts"
@@ -80,7 +83,7 @@ import { installTabStorage } from "../support/tabStorage.ts"
 
 // The page: where the person is taken, and what is said to them.
 const page = vi.hoisted(() => {
-  const state = { went: Array<string>(), said: Array<string>() }
+  const state = { went: Array<string>(), said: Array<string>(), refused: Array<ReadonlyArray<unknown>>() }
   Object.assign(globalThis, {
     window: {
       addEventListener: () => undefined,
@@ -104,8 +107,9 @@ const toastModule = vi.hoisted(() => ({
       dismiss: () => undefined,
       success: () => "1",
       loading: () => "1",
-      error: (title: string) => {
+      error: (title: string, ...rest: ReadonlyArray<unknown>) => {
         page.said.push(title)
+        page.refused.push([title, ...rest])
         return "1"
       }
     }
@@ -224,6 +228,7 @@ const worldOver = Effect.fnUntraced(function* (input: {
   registry.mount(confirmHeldBackOf(id))
   page.went.length = 0
   page.said.length = 0
+  page.refused.length = 0
   return {
     registry,
     atChange,
@@ -787,7 +792,9 @@ const pressing = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
     Effect.map(member.ImportReview(...args), (read) =>
       Struct.assign(read, { place: Struct.assign(read.place, { change: 3 }) })
     )
-  const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+  // A decision pressed here is sent and never answered.
+  const DecideRow: MemberClient["DecideRow"] = () => Effect.never
+  const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review, DecideRow }) })
   const lookedFor: Array<string> = []
   vi.stubGlobal("CSS", { escape: (text: string) => text })
   vi.stubGlobal("document", {
@@ -827,29 +834,45 @@ const pressing = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
   }
 })
 
+const unsaved = "A decision above the review is not saved. Settle it there, then press Import again."
+
 describe("Import pressed while this tab still has a decision to save", () => {
   it.effect.each([
-    { state: "waiting to be sent", id: importNo(70), entry: (act: QueuedReviewAct) => ActWaiting.make({ act }) },
-    { state: "sent and not answered", id: importNo(71), entry: (act: QueuedReviewAct) => ActSent.make({ act }) },
+    {
+      state: "waiting to be sent",
+      id: importNo(70),
+      why: unsaved,
+      entry: (act: QueuedReviewAct) => ActWaiting.make({ act })
+    },
+    {
+      state: "sent and not answered",
+      id: importNo(71),
+      why: unsaved,
+      entry: (act: QueuedReviewAct) => ActSent.make({ act })
+    },
     {
       state: "held for the person",
       id: importNo(72),
+      why: unsaved,
       entry: (act: QueuedReviewAct) => ActHeld.make({ act, refusal: refusedAs("Held") })
     },
     {
       state: "marked not saved",
       id: importNo(73),
+      why: unsaved,
       entry: (act: QueuedReviewAct) => ActNotSaved.make({ act, refusal: refusedAs("NotSaved") })
     }
   ])(
     "$state: no confirm is sent, and one is once the queue is clear",
-    Effect.fnUntraced(function* ({ entry, id }): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* ({ entry, id, why }): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* pressing(id)
       t.queue([entry(leavingOut(id))])
       expect(t.pressImport()).toBe(true)
       yield* settle
       expect([t.page.confirms.length, t.page.confirming()]).toEqual([0, false])
       expect(t.lookedFor).toEqual([`[data-review-waiting="${id}"]`])
+      // A held press is never silent: nothing on this screen could be scrolled to, and the person still reads why.
+      expect(page.refused).toEqual([["Nothing was imported", { description: why }]])
       // The confirm refuses by itself too, whoever asks for it.
       t.commit()
       yield* settle
@@ -858,6 +881,33 @@ describe("Import pressed while this tab still has a decision to save", () => {
       expect(t.pressImport()).toBe(false)
       yield* settle
       expect(t.page.confirms.length).toBe(1)
+    })
+  )
+
+  it.effect(
+    "says a decision is still being saved while the server has not answered it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const id = importNo(79)
+      const t = yield* pressing(id)
+      t.queue(ReviewActEntry.Collection.empty)
+      t.page.registry.mount(liveReviewWaitingOf(id))
+      t.page.registry.set(
+        liveReviewPressOf(id),
+        Act.cases.Row.make({
+          type: "Row",
+          step: "leave-row-2-out",
+          row: "row-2",
+          label: "Leave out row 2",
+          decision: ReviewDecision.make({ place: { kind: "LeftOut", wasKept: false } })
+        })
+      )
+      yield* settle
+      expect(t.page.registry.get(liveReviewWaitingOf(id))).toBe(1)
+      expect(t.pressImport()).toBe(true)
+      expect(page.refused).toEqual([
+        ["Nothing was imported", { description: "A decision is still being saved. Press Import again in a moment." }]
+      ])
+      expect(t.page.confirms.length).toBe(0)
     })
   )
 

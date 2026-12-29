@@ -138,6 +138,8 @@ export const ReviewScreen = S.TaggedUnion({
   ReviewLoading: {},
   RowsOfFile: {},
   RowsOfFileLoading: {},
+  ImportWaitsForUnsaved: {},
+  ImportWaitsForSaving: {},
   UnsavedCount: { count: S.Natural },
   UnsavedNote: { count: S.Natural },
   CheckWarnings: { count: S.Natural },
@@ -358,6 +360,8 @@ export declare namespace ReviewScreen {
     | { readonly _tag: "ReviewLoading" }
     | { readonly _tag: "RowsOfFile" }
     | { readonly _tag: "RowsOfFileLoading" }
+    | { readonly _tag: "ImportWaitsForUnsaved" }
+    | { readonly _tag: "ImportWaitsForSaving" }
     | { readonly _tag: "UnsavedCount"; readonly count: number }
     | { readonly _tag: "UnsavedNote"; readonly count: number }
     | { readonly _tag: "CheckWarnings"; readonly count: number }
@@ -591,6 +595,8 @@ export const reviewScreen = {
     ReviewLoading: "The review, loading",
     RowsOfFile: "Rows of the file",
     RowsOfFileLoading: "Rows of the file, loading",
+    ImportWaitsForUnsaved: "A decision above the review is not saved. Settle it there, then press Import again.",
+    ImportWaitsForSaving: "A decision is still being saved. Press Import again in a moment.",
     UnsavedCount:
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 decision is not saved yet}}\n* {{{$count} decisions are not saved yet}}",
     UnsavedNote:
@@ -2045,6 +2051,20 @@ export const reviewScreen = {
       sourceHash: "c1fa9e01e932c92c123d033b30088fcc7cc40f46b025d55891b8da465c92bb6b",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-04",
+      reviewed: false
+    }),
+    ImportWaitsForUnsaved: modelEntry({
+      text: "Una decisión que aparece encima de la revisión no está guardada. Resuélvala ahí y vuelva a pulsar Importar.",
+      sourceHash: "7f4513b12a66175b83355f5c6621bf5ce41e708553f8a00353258cea2cea262f",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    ImportWaitsForSaving: modelEntry({
+      text: "Todavía se está guardando una decisión. Vuelva a pulsar Importar en un momento.",
+      sourceHash: "60b229633c5b93e7607258981cc195d36827a4849b312bf9b4b16f2ef79225f6",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
       reviewed: false
     }),
     UnsavedCount: modelEntry({

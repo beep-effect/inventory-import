@@ -40,10 +40,13 @@ export const ReviewFailure = S.TaggedUnion({
   MovedRemove: { fileName: FileName },
   KeptDuringTakeBack: {},
   KeptOpen: { fileName: FileName },
+  KeptNothingImported: { fileName: FileName },
   KeptConfirmed: { fileName: FileName },
   ChangedItem: { sku: Sku, name: Name },
   ChangedCompared: { sku: Sku, name: Name, others: Others },
   ChangedReplacement: { sku: Sku, name: Name, others: Others },
+  StoredSince: { sku: Sku, name: Name, others: Others },
+  ChangedStored: {},
   AsWritten: { text: S.String.annotateKey({ description: "The original recorded words of a legacy outcome" }) },
   AlreadyStoredAtWrite: {},
   ChangedAfterConfirm: { sku: Sku },
@@ -318,6 +321,25 @@ export declare namespace ReviewFailure {
     export type Encoded = { readonly _tag: "KeptOpen"; readonly fileName: string }
   }
   /**
+   * Narrows `ReviewFailure` to records whose `_tag` is `"KeptNothingImported"`. Read the decoded payload from `fileName`.
+   *
+   * @category models
+   */
+  export type KeptNothingImported = Extract<ReviewFailure, { readonly _tag: "KeptNothingImported" }>
+  /**
+   * The wire representation of the `KeptNothingImported` case of `ReviewFailure` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace KeptNothingImported {
+    /**
+     * The `KeptNothingImported` case of `ReviewFailure` in its serialized form, with `fileName`.
+     *
+     * @category models
+     */
+    export type Encoded = { readonly _tag: "KeptNothingImported"; readonly fileName: string }
+  }
+  /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"KeptConfirmed"`. Read the decoded payload from `fileName`.
    *
    * @category models
@@ -402,6 +424,49 @@ export declare namespace ReviewFailure {
       readonly name: string
       readonly others: number
     }
+  }
+  /**
+   * Narrows `ReviewFailure` to records whose `_tag` is `"StoredSince"`.
+   *
+   * @category models
+   */
+  export type StoredSince = Extract<ReviewFailure, { readonly _tag: "StoredSince" }>
+  /**
+   * The wire representation of the `StoredSince` case of `ReviewFailure` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace StoredSince {
+    /**
+     * The `StoredSince` case of `ReviewFailure` in its serialized form, with `sku`, `name`, `others`.
+     *
+     * @category models
+     */
+    export type Encoded = {
+      readonly _tag: "StoredSince"
+      readonly sku: string
+      readonly name: string
+      readonly others: number
+    }
+  }
+  /**
+   * Narrows `ReviewFailure` to records whose `_tag` is `"ChangedStored"`.
+   *
+   * @category models
+   */
+  export type ChangedStored = Extract<ReviewFailure, { readonly _tag: "ChangedStored" }>
+  /**
+   * The wire representation of the `ChangedStored` case of `ReviewFailure` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace ChangedStored {
+    /**
+     * The `ChangedStored` case of `ReviewFailure` in its serialized form.
+     *
+     * @category models
+     */
+    export type Encoded = { readonly _tag: "ChangedStored" }
   }
   /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"AsWritten"`. Read the decoded payload from `text`.
@@ -502,10 +567,13 @@ export declare namespace ReviewFailure {
     | MovedRemove.Encoded
     | KeptDuringTakeBack.Encoded
     | KeptOpen.Encoded
+    | KeptNothingImported.Encoded
     | KeptConfirmed.Encoded
     | ChangedItem.Encoded
     | ChangedCompared.Encoded
     | ChangedReplacement.Encoded
+    | StoredSince.Encoded
+    | ChangedStored.Encoded
     | AsWritten.Encoded
     | AlreadyStoredAtWrite.Encoded
     | ChangedAfterConfirm.Encoded
