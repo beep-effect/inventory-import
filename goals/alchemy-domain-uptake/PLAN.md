@@ -31,8 +31,8 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 At [645104108d](https://github.com/beep-effect/inventory-import/commit/645104108d4df5623f4e53d13022d4aa24ad9785)
 the [inventory](INVENTORY.md) has **221 items**: 181 done, 27 closed and 13 open. tests-15 was finished on December 26
 with [#2472](https://github.com/beep-effect/inventory-import/pull/2472), and host-16 with
-[#2474](https://github.com/beep-effect/inventory-import/pull/2474), which makes it
-**183 done, 27 closed, 11 open**.
+[#2474](https://github.com/beep-effect/inventory-import/pull/2474). web-27 was [seen on screen](history/2026-12-29-an-import-followed-through-a-reload.md) on
+December 29, which makes it **184 done, 27 closed, 10 open**.
 The earlier audit of the same day, read at [718aa281cf](https://github.com/beep-effect/inventory-import/commit/718aa281cf39af8340e910634f9940c45ffd683e),
 counted 157 done, 27 closed and 37 open. The pull requests merged since finished 24 of those 37, and none of the 157
 was reopened. The last four are ops-01, ops-02 and web-26, with [#2421](https://github.com/beep-effect/inventory-import/pull/2421),
@@ -56,7 +56,7 @@ The [acceptance list](SPEC.md#acceptance) also needs the paired check results fo
 
 ### Open inventory items
 
-- **Move 3** (4) catalog-18, web-14, web-27, host-20.
+- **Move 3** (3) catalog-18, web-14, host-20.
 - **Move 5** (4) catalog-40, catalog-43, web-35, host-25.
 - **Move 6** (2) access-08, access-22.
 - **Move 8** (1) web-41.
@@ -66,7 +66,7 @@ By what each one waits for:
 - **Code or a test that can be built now** (0): none. All ten
   [settled steps](history/2026-12-25-how-the-old-import-tables-leave.md) that end the second write to D1 and drop the
   old import tables are merged.
-- **Something seen in a local browser** (1): web-27.
+- **Something seen in a local browser** (0): none.
 - **A release of `@alchemy.run/domain`** (2): catalog-18, catalog-40. Verify has to be able to search their policies.
 - **Hosting** (6): catalog-43, host-20, host-25, web-14, web-35, web-41. The [December 22 decision](../../explorations/alchemy-domain/decisions/2026-12-22-hosted-import-checks-wait-for-deployments.md)
   keeps web-14, catalog-43, host-25 and web-35 open until deployments resume. host-20 and web-41 also need a stage.
@@ -227,7 +227,7 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [ImportBatchStore.slow.test.ts](../../apps/inventory/test/server/ImportBatchStore.slow.test.ts), [ImportBatchesHosted.slow.test.ts](../../apps/inventory/test/server/ImportBatchesHosted.slow.test.ts), [ActivityModelLines.slow.test.ts](../../apps/inventory/test/server/ActivityModelLines.slow.test.ts)
 - **catalog-18** `open` The writer of 155 items is replayed on D1 past a piece that failed three times, and writes every item once. Only the search is missing: Verify skips `WriteOnConfirm`, because it stops where the policy decodes the confirm's id. That waits for `@alchemy.run/domain` ([why](../../docs/verify.md)).
   [ConfirmResult.slow.test.ts](../../apps/inventory/test/server/ConfirmResult.slow.test.ts), [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts)
-- **catalog-19** `done` The query and the D1 result are covered. When the model's wait for the items runs out, the Result step's read answers `Writing`, with no counts, rows or failure, and the step draws that as "Writing your items". The drawn words have no test and were not seen on screen (web-27).
+- **catalog-19** `done` The query and the D1 result are covered. When the model's wait for the items runs out, the Result step's read answers `Writing`, with no counts, rows or failure, and the step draws that as "Writing your items". The drawn words have no test. They were [seen on screen](history/2026-12-29-an-import-followed-through-a-reload.md) on December 29 (web-27).
   [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts), [ImportResultCounts.test.ts](../../packages/catalog/domain/test/ImportResultCounts.test.ts), [ConfirmResult.slow.test.ts](../../apps/inventory/test/server/ConfirmResult.slow.test.ts)
 - **catalog-20** `done` A take-back respects the last change, retries and intervening edits.
   [CatalogApis.api.test.ts](../../packages/catalog/domain/test/CatalogApis.api.test.ts), [TakeBack.slow.test.ts](../../apps/inventory/test/server/TakeBack.slow.test.ts)
@@ -287,7 +287,7 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [RemoveImport.test.ts](../../packages/catalog/web/test/Import/RemoveImport.test.ts), [ImportPage.test.ts](../../packages/catalog/web/test/Import/ImportPage.test.ts), [ImportPredict.property.test.ts](../../packages/catalog/domain/test/ImportPredict.property.test.ts)
 - **web-26** `done` `ConfirmRequest` carries only `commandId`, `seen` and `shown`, and the server answers 400 to any other key. A press waits while an act is unsaved, and an earlier change or another digest is refused. `seen` is the change of the review read the rows are drawn from, so the screen no longer works out a gap and the property over it has nothing left to test. After `DraftMoved` a test sees the review read again with its new digest, and the counts the Review step draws from move with a colleague's decision: the one row goes from cannot import to left out. The new counts were not seen on screen.
   [ReviewConfirm.test.ts](../../packages/catalog/web/test/Review/ReviewConfirm.test.ts), [ConfirmPress.api.test.ts](../../packages/catalog/domain/test/ConfirmPress.api.test.ts), [ConfirmDigest.property.test.ts](../../packages/catalog/domain/test/ConfirmDigest.property.test.ts), [Security.test.ts](../../apps/inventory/test/server/Security.test.ts)
-- **web-27** `open` Nobody has seen "Writing your items" on screen. In a local browser with the item writer slowed down, reload while the messy sample says it and follow it to 155. The [December 25 record](history/2026-12-25-four-items-on-screen.md) found the page stuck after such a reload; [#2382](https://github.com/beep-effect/inventory-import/pull/2382) mended that, and the four confirms watched for [#2397](https://github.com/beep-effect/inventory-import/pull/2397) showed placeholders instead of the words.
+- **web-27** `done` Seen in a local browser on December 29: the page of a copy of the messy sample was loaded again while it wrote, read "Writing your items" and ended in Imported 155, Not imported 45, with the items stored once ([record](history/2026-12-29-an-import-followed-through-a-reload.md)). The page that stuck in the [December 25 record](history/2026-12-25-four-items-on-screen.md) was mended by [#2382](https://github.com/beep-effect/inventory-import/pull/2382), and [#2491](https://github.com/beep-effect/inventory-import/pull/2491) gave the wait after a reload its words.
   [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts), [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts)
 - **web-28** `done` An ordinary read sees the old state. A receipt read waits or times out. Result accounts for all 200 rows.
   [ImportResultCounts.test.ts](../../packages/catalog/domain/test/ImportResultCounts.test.ts), [ConfirmResult.slow.test.ts](../../apps/inventory/test/server/ConfirmResult.slow.test.ts), [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts)
