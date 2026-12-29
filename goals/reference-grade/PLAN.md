@@ -27,7 +27,7 @@ own pull request.
 | 9 | "Known wrong or missing": the 18 lines as a table here, each fixed and seen, put to Benjamin, or tied to the goal that owns it | Domain modelling | agent, Benjamin for each acceptance | done [the table](#step-9-known-wrong-or-missing) |
 | 10 | The map: a command writes `docs/reference.md` from the module kinds, the laws' registry and the standards' rules; `docs:check` refuses a stale map and a rule with no check and no judge | Documentation, Fit to purpose | agent | done |
 | 11 | What another project can take: each law and standard sorted as in the kit, offered to beep-effect or this app's own | Fit to purpose | agent | done |
-| 12 | Alchemy, to its ceiling: a command that says whether the newest published release holds every block the code imports, and the way out written in `vendor/alchemy/README.md`; removing the kept files is a later goal that command opens | Dependency risk | agent | done |
+| 12 | Alchemy, to its ceiling: a command that says whether the newest published release holds every block the code imports, and the way out written in `vendor/alchemy/README.md`; removing the kept files is no goal's work since [December 29](../../explorations/ideal-architecture/decisions/2026-12-29-alchemy-off-the-pin-is-removed.md) | Dependency risk | agent | done |
 | 13 | The walk, in the headless browser at the reference point, written down here | The person's experience | agent | done [December 15 walk](history/2026-12-15-walk-9b1febab28.md) |
 | 14 | Three trials inside and one outside, each by a fresh agent in a fresh clone, written down here as they went | Approachability | agent | done [inside trials](history/2026-12-15-inside-trials.md) |
 | 16 | Apply the [standing merge decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md) and the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) throughout the plan, including step 3. | Trunk health | agent for gate merges, GitHub stack deploys and approved repository settings. Benjamin for rule changes and acceptance judgments | done |
@@ -38,8 +38,9 @@ Step 3b needs nothing but step 2's table, and holds until step 3's queue replace
 Step 4 needs `main` to pass. Steps 5 to 12 do not depend on one another. Steps 13 to 15 need step 4, and are last
 because they read everything the others changed.
 
-Not steps, and Benjamin's throughout: merging each pull request, deploying the GitHub stack, a repository setting, a
-change to a rule of a standard, and accepting a line of "Known wrong or missing" as it is.
+Not steps, and Benjamin's throughout: a change to `main`'s rules or to a rule of a standard, and accepting a line of
+"Known wrong or missing" as it is. Agents merge their own green pull requests and apply decided repository settings
+([constraints](SPEC.md#constraints)). Nobody deploys the GitHub stack, and no step waits for a deploy.
 
 ## Step 2, why `main` failed
 
@@ -102,6 +103,9 @@ bypass. One (row 11) is a time bound a busy runner can miss: in the queue it wou
 turn `main` red. A job that is red on `main` stays red across the merges after it: row 24 has been red since #439, and #443 merged past it. Row 25 came after the count: two branches that met, the kind step 3b's merge check catches.
 
 ## Step 3, the merge queue waits
+
+This section is the plan of 2026-11-30, kept as written. Nothing in it is waited for now: the repository is in
+beep-effect, the queue is on `main`, and it [refused the planted pair](history/2026-12-03-queue-fixture-pair.md).
 
 GitHub offers a merge queue only in repositories owned by an organization, and `kriegcloud` is a personal account.
 Benjamin chose on 2026-11-30 to move the repository into the beep-effect organization, and to leave the admin bypass
@@ -530,7 +534,8 @@ reconcile Step 9 rows 6–11 and 13 against its evidence before starting the ind
 ## Step 15 review inputs
 
 The [inputs gathered on December 24](history/2026-12-24-step-15-review-inputs.md) hold the evidence, the reviewer
-brief and a marked slot for each input still missing.
+brief and a marked slot for each input still missing. Its rule for counting nights and its first slot
+[were replaced on December 29](history/2026-12-29-proof-runs-are-counted-not-nights.md).
 
 After seven full proof runs started back to back have passed and the Alchemy reconciliation above is done, pin the
 reference commit and its passing push. Give independent reviewers in separate sessions the
