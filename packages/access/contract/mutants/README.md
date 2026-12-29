@@ -8,7 +8,7 @@ No proof reads a contract, so no mutant names one: each runs the three test file
 alone (`test/AccessContract.test.ts`, `test/AccessGroups.test.ts`, `test/AccessOpenApi.test.ts`), each is kept as
 `expect: "Story"`, and only a test can hold it.
 
-`mutants.json` holds 26 mutants:
+`mutants.json` holds 27 mutants:
 
 | Target | File | What is changed |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ alone (`test/AccessContract.test.ts`, `test/AccessGroups.test.ts`, `test/AccessO
 | `PeopleApi` (3) | `src/Access.contract.ts` | the People group asks for no sign-in; adding a person loses its 403; a change of role loses its 409 `LastAdmin` |
 | `ActivityApi` (1) | `src/Access.contract.ts` | the audit trail asks for no sign-in |
 | `PersonNotFound` (1), `LastAdmin` (1), `OrganizationNotSetUp` (1) | `src/People/People.rejection.ts` | the 404 and each 409 made 400 |
+| `ListBehind` (1) | `src/People/values/ListBehind.value.ts` | the 202 of a recorded act whose list is behind made 200 |
 | `AddPerson` (2), `ChangeRole` (1) | `src/People/People.payload.ts` | each payload's role read as any text; the missing email's own words dropped |
 | `AddPersonProblem` (1) | `src/People/values/AddPersonProblem.value.ts` | "already a member" dropped from the reasons |
 | `EmailToFind` (4) | `src/People/values/EmailToFind.value.ts` | refuses mixed-case input, skips trimming, accepts internal whitespace, or accepts a second `@` |
