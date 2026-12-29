@@ -17,7 +17,7 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { nightOf, partOf, partOn } from "../src/commands/Mutants/MutantPlan.rules.ts"
+import { nightIn, nightOf, partOf, partOn } from "../src/commands/Mutants/MutantPlan.rules.ts"
 import { Holder, JudgeMode, Mutant, Observation, ObservedFile } from "../src/commands/Mutants/Mutants.schema.ts"
 import { generates } from "./support/properties.ts"
 
@@ -81,6 +81,19 @@ prop(
   ([total, day]) => {
     const taken = A.makeBy(total, (after) => partOn({ turn: { index: O.none(), total }, day: day + after }).index)
     expect(A.sort(taken, Order.Number)).toEqual(A.range(1, total))
+  }
+)
+
+prop(
+  "a night's number is read as it is written, and the next one takes another part",
+  [
+    Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum: 1_000_000 }))),
+    Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 2, maximum: 60 })))
+  ],
+  ([night, total]) => {
+    expect(nightIn(`${night}`)).toEqual(O.some(night))
+    const partOf = (day: number) => partOn({ turn: { index: O.none(), total }, day })
+    expect(partOf(night + 1)).not.toEqual(partOf(night))
   }
 )
 

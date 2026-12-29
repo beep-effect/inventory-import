@@ -11,6 +11,8 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import * as Explore from "@alchemy.run/domain/Explore"
 
@@ -36,15 +38,25 @@ export const searchedCatalog = {
 export const halfLimit = 600_000
 
 /**
- * The day since 1970, which picks the night's walks; `EXPLORE_SEED` picks a night's again. The seed is logged before
- * the search starts, so a run that is stopped still says it.
+ * What `EXPLORE_SEED` may hold: a whole number in digits, small enough for a number to hold every digit.
+ */
+const Seed = S.String.check(
+  S.isPattern(/^(?:0|[1-9]\d{0,14})$/, {
+    expected: "a whole number in digits, such as 12, or nothing for the day's own"
+  })
+).pipe(S.decodeTo(S.Int, SchemaTransformation.numberFromString))
+
+/**
+ * The number that picks the night's walks: `EXPLORE_SEED` when it holds one, which gives runs on one day walks of
+ * their own or picks a night's again, and the day since 1970 when it is absent or empty. The seed is logged before the
+ * search starts, so a run that is stopped still says it.
  *
  * @category constructors
  */
 export const seedOfTheDay = Effect.fnUntraced(function* (): Effect.fn.Return<number, Config.ConfigError> {
   const now = yield* DateTime.now
   const sinceEpoch = DateTime.distance(DateTime.makeUnsafe(0), DateTime.startOf(now, "day"))
-  const seed = yield* Config.Int("EXPLORE_SEED").pipe(Config.withDefault(Duration.toDays(sinceEpoch)))
+  const seed = yield* Config.schema(Seed, "EXPLORE_SEED").pipe(Config.withDefault(Duration.toDays(sinceEpoch)))
   yield* Effect.log(`Explore seed ${seed}`)
   return seed
 }, Effect.orDie)

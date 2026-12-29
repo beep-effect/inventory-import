@@ -287,6 +287,23 @@ export const turnIn = (raw: string): O.Option<Turn> =>
     ? O.map(partIn(raw), ({ index, total }) => ({ index: O.some(index), total }))
     : O.map(counted(Str.trim(raw)), (total) => ({ index: O.none(), total }))
 
+/**
+ * A night's number as a person writes it, in digits alone; none for anything else.
+ *
+ * **Example** (A number, and what is none)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { nightIn } from "./MutantPlan.rules.ts"
+ *
+ * nightIn("12") // => O.some(12)
+ * nightIn("1.5") // => O.none()
+ * ```
+ *
+ * @category converting
+ */
+export const nightIn = (raw: string): O.Option<number> => (raw === "0" ? O.some(0) : counted(raw))
+
 /** When a night starts, after midnight UTC: a little before the hour the nightly run is scheduled for. */
 const nightStarts = Duration.hours(8)
 
