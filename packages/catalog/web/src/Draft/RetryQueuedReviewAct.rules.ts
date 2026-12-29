@@ -215,6 +215,33 @@ const withoutMoved = ({
   })
 }
 
+/**
+ * What is left of an unsaved row decision on the matching the review reads now, or none when nothing of it is.
+ *
+ * **Details**
+ *
+ * A part made for a column that was matched again was made for another value, so it is not left. The choice between the
+ * file and the stored item compares the whole row, so any column matched again takes it. None is also the answer while
+ * the review does not hold the matching the decision was made on, as nothing then says what moved.
+ *
+ * @category getters
+ */
+export const leftOnMatching = ({
+  command,
+  decision,
+  read
+}: {
+  readonly command: DecideRow.Command
+  readonly decision: RowDecision
+  readonly read: Review
+}): O.Option<RowDecision> => {
+  if (command.madeOn === matchingOf(read)) return O.some(decision)
+  return movedSince({ read, command }).pipe(
+    O.map((moved) => withoutMoved({ old: decision, moved, storedTakenBack: A.isReadonlyArrayNonEmpty(moved) })),
+    O.filter((left) => FlagsText.equivalence(left, decision) || !FlagsText.equivalence(left, RowDecision.empty))
+  )
+}
+
 /** A decision refused for a newer matching: sent again on it without the fields the rematch moved, or dropped. */
 const afterRematch = Effect.fnUntraced(function* ({
   act: { command },

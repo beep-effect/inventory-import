@@ -446,6 +446,13 @@ export const readerActHeldNow =
   }
 
 /**
+ * What a row's line says when a column was matched again under an unsaved decision of it. The line names the row.
+ *
+ * @category formatting
+ */
+export const readerMatchedAgain = (reader: WordsShape): string => reader.say(text.MatchedSince.make({}), actFailureText)
+
+/**
  * Render a failed review action using the English catalog, for no known member.
  *
  * @category formatting

@@ -831,13 +831,15 @@ export const shown = (draft: State): SavedDecisions => over(heldDecisions(draft)
  * for its answer, which may change what the server holds), and whether what the server holds is somebody else's or
  * another tab's (`since`). It is not where this tab's own decision of the row stands over it: the server holds, as far
  * as this tab can tell, an earlier decision of the person's or what a match left of one, and could not tell it from
- * somebody else's. The line then says what is saved, and not who saved it.
+ * somebody else's. The line then says what is saved, and not who saved it. `moved` is the sentence that a column was
+ * matched again under a decision shown without the parts made for it.
  *
  * @category models
  */
 export interface LineShown extends Pick<Line, "sides" | "theirs"> {
   readonly going: O.Option<O.Option<RowDecision>>
   readonly since: boolean
+  readonly moved: O.Option<string>
 }
 
 /**
@@ -849,6 +851,7 @@ export const linesShown = (draft: State): R.ReadonlyRecord<string, LineShown> =>
   R.map(draft.lines, (line, rowId) =>
     Struct.assign(line, {
       going: O.map(R.get(flying(draft), rowId), (side) => side.decision),
+      moved: O.none(),
       // Said as somebody else's or another tab's only against a decision of this tab's that does not stand over it, over
       // a picture that says what the matches took back: with none, this tab may have written it itself, and the line
       // says what is saved. An answer newer than the picture held says what is stored, not what a match in between took

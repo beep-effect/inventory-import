@@ -226,7 +226,7 @@ export const lineSentence = (input: {
   const { canDecide, line, rowId, words } = input
   const say = words.say(reviewScreen)
   const row = say(c.Row.make({ place: rowPlaceOf(rowId) }))
-  const { going, since, sides, theirs } = line
+  const { going, moved, since, sides, theirs } = line
   const waits = O.isSome(going) ? ` ${say(c.WaitForDecision.make({}))}` : ""
   const refused = A.filter(sides, isRefused)
   if (refused.length === sides.length) {
@@ -269,6 +269,7 @@ export const lineSentence = (input: {
     onSome: (decision) =>
       ` ${say((since ? c.DecisionSince : c.DecisionSaved).make({ decision: decisionSentenceFor(words)(decision) }))}`
   })
+  const rematched = O.match(moved, { onNone: () => "", onSome: (sentence) => ` ${sentence}` })
   const pick: {
     (label: string): (side: Side) => LineAction
     (side: Side, label: string): LineAction
@@ -299,7 +300,7 @@ export const lineSentence = (input: {
       : [])
   ]
   return {
-    text: `${row}:${saved}${own}${A.join(others, "")}${waits}`,
+    text: `${row}:${saved}${own}${A.join(others, "")}${rematched}${waits}`,
     // What is saved stays: a view-only member, who can send nothing, is never left without a way on.
     actions: offeredActions({ going, picks, fallback: say(c.KeepSaved.make({})) })
   }

@@ -70,13 +70,14 @@ import {
   isRow,
   madeOver,
   refusedRowsShown,
+  refusedSaidAgain,
   refusedWithin,
   sentAgainAs,
   settlingIds,
   stepsHeldBy
 } from "../Draft/RefusedRows.rules.ts"
-import { retryAfterRematch, retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
-import { readerActFailure, readerActHeldNow } from "../Draft/ReviewActFailure.rules.ts"
+import { leftOnMatching, retryAfterRematch, retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
+import { readerActFailure, readerActHeldNow, readerMatchedAgain } from "../Draft/ReviewActFailure.rules.ts"
 import { acknowledgeAct, applyReviewReceipt, resumeActs, waitingReviewPress } from "../Draft/ReviewActQueue.rules.ts"
 import {
   ReviewQueueNotKept,
@@ -275,35 +276,45 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
     const queue = get(keptQueue(id))
     const tab = get(thisTab)
     const lifted = get(roleHeldNow)
+    const reader = get(readerWording)
+    const matchedAgain = readerMatchedAgain(reader)
+    const sentenceOf = readerActFailure({ reader, member: get(member) })
+    const me = O.map(get(member), ({ id }) => id)
     const shown = A.filterMap(
       refusedRowsShown({ queue, tab }),
       Filter.fromPredicateOption((entry) => {
         const { command } = entry.act
         if (!isRow(command)) return O.none()
         const decision = FlagsText.decodeOption(command.flags)
-        const saved = O.map(
-          A.findFirst(read.value.decisions, (row) => row.row === command.row),
-          (row) => row.decision
-        )
-        const refused =
+        const held = A.findFirst(read.value.decisions, (row) => row.row === command.row)
+        const unsaved =
           ReviewActEntry.guards.NotSaved(entry) && !lifted(entry)
-            ? O.map(
-                entry.refusal,
-                ({ rejection }) =>
-                  readerActFailure({ reader: get(readerWording), member: get(member) })({ command, rejection }).sentence
-              )
+            ? O.map(entry.refusal, ({ rejection }) => sentenceOf({ command, rejection }).sentence)
             : O.none()
+        // Only a decision that can be sent is read on the columns as they are now: what is left of it, or why none is.
+        const left = O.isSome(unsaved)
+          ? decision
+          : O.flatMap(decision, (decision) => leftOnMatching({ command, decision, read: read.value }))
+        const rematched = Eq.equals(left, decision) ? O.none() : O.some(matchedAgain)
+        const refused = O.isSome(left) ? unsaved : O.orElse(unsaved, () => rematched)
         const overtaken =
           ReviewActEntry.guards.Held(entry) &&
-          !O.exists(entry.refusal, ({ outcome }) => Outcome.is.SentAgainWithout(outcome))
+          !O.exists(entry.refusal, ({ outcome }) => Outcome.is.SentAgainWithout(outcome)) &&
+          !O.exists(held, ({ by }) => O.contains(me, by))
         const side = Side.make({
-          decision,
+          decision: O.orElse(left, () => decision),
           madeOn: command.madeOn,
           here: O.match(entry.act.originTab, { onNone: () => true, onSome: (origin) => O.contains(tab, origin) }),
           overtaken,
           refused
         })
-        return O.some({ row: command.row, side, saved, overtaken })
+        return O.some({
+          row: command.row,
+          side,
+          saved: O.map(held, (row) => row.decision),
+          moved: O.isSome(left) ? rematched : O.none(),
+          overtaken
+        })
       })
     )
     return R.map(
@@ -314,6 +325,7 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
           sides: A.map(entries, ({ side }) => side),
           theirs: O.some(latest.saved),
           going: O.none(),
+          moved: O.firstSomeOf(A.map(entries, ({ moved }) => moved)),
           since: latest.overtaken
         }
       }
@@ -594,9 +606,12 @@ const queueAfter = ({
   const set = (entry: ReviewActEntry) => setEntry({ queue, act, entry })
   if (Result.isSuccess(sent)) {
     const settled = act.settles.pipe(O.toArray, A.flatten, HashSet.fromIterable)
+    const saidAgain = refusedSaidAgain({ act, queue })
     return A.filter(
       applyReviewReceipt(queue, act, sent.success.change),
-      (entry) => !HashSet.has(settled, entry.act.commandId)
+      (entry) =>
+        !HashSet.has(settled, entry.act.commandId) &&
+        !A.some(saidAgain, (other) => other.act.commandId === entry.act.commandId)
     )
   }
   if (!QueuedActRefused.is(sent.failure)) return set(ActWaiting.make({ act }))
@@ -863,9 +878,17 @@ const runQueue = apiRuntime.fn<Input>()(
               return
             }
             const chosen = pick.keep.decision
+            // What a line showed is sent only where it is still what is left of the decision on this read's columns.
             const ours = A.findLast(
               picked,
-              ({ act }) => isRow(act.command) && Eq.equals(FlagsText.decodeOption(act.command.flags), chosen)
+              ({ act: { command } }) =>
+                isRow(command) &&
+                Eq.equals(
+                  FlagsText.decodeOption(command.flags).pipe(
+                    O.flatMap((decision) => leftOnMatching({ command, decision, read }))
+                  ),
+                  chosen
+                )
             )
             if (O.isNone(ours) || !isRow(ours.value.act.command) || O.isNone(chosen)) return
             const command = ours.value.act.command

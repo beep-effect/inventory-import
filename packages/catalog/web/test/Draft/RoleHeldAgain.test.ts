@@ -26,6 +26,7 @@ import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCel
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
 import { lineGroups } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
@@ -66,10 +67,13 @@ const table = StagedTable.make({
   kind: "Csv",
   sheet: O.none(),
   headerRowNumber: 1,
-  columns: [{ index: 0, letter: "A", label: "SKU" }],
+  columns: [
+    { index: 0, letter: "A", label: "SKU" },
+    { index: 1, letter: "B", label: "Code" }
+  ],
   rows: A.map([2, 3, 4, 5, 6], (rowNumber) => ({
     rowNumber,
-    cells: [StagedCell.make({ text: `HB-${rowNumber}`, shown: O.none() })]
+    cells: A.map(["HB", "ZZ"], (text) => StagedCell.make({ text: `${text}-${rowNumber}`, shown: O.none() }))
   })),
   notes: []
 })
@@ -214,6 +218,21 @@ const scene = Effect.gen(function* () {
       .pipe(Effect.orDie)
     return reply.change
   })
+  /** A colleague matches SKU to this column of the file. */
+  const colleagueMatches = Effect.fnUntraced(function* ({
+    column,
+    saw
+  }: {
+    readonly column: number
+    readonly saw: number
+  }): Effect.fn.Return<void, never, Scope.Scope> {
+    const colleague = yield* world.memberAs(ben)
+    const columns = yield* ColumnsText.encodeEffect({
+      ...fieldColumnsOf([]),
+      sku: ColumnAt.make({ index: column })
+    }).pipe(Effect.orDie)
+    yield* colleague.MatchColumn({ importId, columns, saw, opening: 0 }).pipe(Effect.orDie)
+  })
   /** Her page opened again as an editor. */
   const editorAgain = delivered(ana)
   const saved = sender.ImportReview({ importId }).pipe(
@@ -232,6 +251,7 @@ const scene = Effect.gen(function* () {
     refusedInTurn,
     delivered,
     colleagueDecides,
+    colleagueMatches,
     editorAgain,
     saved,
     expectSaved
@@ -567,9 +587,15 @@ it.effect(
   })
 )
 
-it.effect.each([{ label: "Use mine" }, { label: "Keep theirs" }])(
+it.effect.each([
+  { label: "Use mine", older: `Row 2: saved now: ${typedName} Yours: left out.` },
+  {
+    label: "Keep theirs",
+    older: "Row 2: decided since by someone else or another tab: no decision. Yours: left out."
+  }
+])(
   "two decisions held for a colleague's in turn are each shown: $label settles the newer alone",
-  Effect.fnUntraced(function* ({ label }): Effect.fn.Return<void, never, Scope.Scope> {
+  Effect.fnUntraced(function* ({ label, older }): Effect.fn.Return<void, never, Scope.Scope> {
     const page = yield* scene
     // Her page receives a colleague's decision only when it reads again.
     const editor = yield* page.opened({
@@ -598,9 +624,7 @@ it.effect.each([{ label: "Use mine" }, { label: "Keep theirs" }])(
     expect(shown[0]).toContain(`Yours: ${typedName}`)
 
     const left = yield* afterPress({ registry: editor, label })
-    expect(left.unsaved).toBe(1)
-    expect(left.lines).toHaveLength(1)
-    expect(left.lines[0]).toContain("Yours: left out.")
+    expect(left).toEqual({ unsaved: 1, lines: [older] })
   })
 )
 
@@ -694,5 +718,108 @@ it.effect(
     yield* page.waits({ registry: editor, count: 0 })
     expect(saidBy(editor)).toEqual([])
     yield* page.expectSaved(["row-2"])
+  })
+)
+
+const matchedAgain = "A column was matched again since you last saw it. Check the updated review before deciding."
+
+it.effect.each([
+  {
+    press: acceptSku,
+    line: `Row 2: you accepted the proposal for SKU. Not saved: ${matchedAgain}`,
+    label: "Dismiss",
+    kept: []
+  },
+  {
+    press: nameToo,
+    line: `Row 2: saved now: no decision. Yours: ${typedName} ${matchedAgain}`,
+    label: "Use mine",
+    kept: [{ accepted: [], edits: { name: "Oak Foam Insert" } }]
+  }
+])(
+  "a decision refused for the role is not saved for a column matched again since: $line",
+  Effect.fnUntraced(function* ({ press, line, label, kept }): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    yield* page.colleagueMatches({ column: 0, saw: 0 })
+    yield* page.world.drain
+    yield* page.refused([press])
+    yield* page.colleagueMatches({ column: 1, saw: 1 })
+    yield* page.world.drain
+
+    const editor = yield* page.editorAgain
+    yield* page.waits({ registry: editor, count: 1 })
+    expect(linesSaid(editor)).toEqual([line])
+    yield* afterPress({ registry: editor, label })
+    expect(editor.get(liveReviewWaitingOf(importId))).toBe(0)
+    const saved = yield* page.saved
+    expect(A.map(saved, ({ decision }) => decision)).toMatchObject(kept)
+  })
+)
+
+it.effect(
+  "a decision whose Use mine met a column matched again is not saved by a second Use mine",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    yield* page.colleagueMatches({ column: 0, saw: 0 })
+    yield* page.world.drain
+    yield* page.refused([acceptSku])
+    const met = yield* Deferred.make<void>()
+    const editor = yield* page.opened({
+      who: ana,
+      client: {
+        ...page.sender,
+        DecideRow: Effect.fnUntraced(
+          function* (
+            ...args: Parameters<typeof page.sender.DecideRow>
+          ): Effect.fn.Return<
+            Effect.Success<ReturnType<typeof page.sender.DecideRow>>,
+            Effect.Error<ReturnType<typeof page.sender.DecideRow>>
+          > {
+            // The colleague matches the column between her press and the server's answer to it.
+            if (!(yield* Deferred.isDone(met))) {
+              yield* page.colleagueMatches({ column: 1, saw: 1 }).pipe(Effect.scoped)
+              yield* page.world.drain
+              yield* Deferred.succeed(met, undefined)
+            }
+            return yield* page.sender.DecideRow(...args)
+          },
+          Effect.tap(() => page.world.drain)
+        )
+      }
+    })
+    yield* page.waits({ registry: editor, count: 1 })
+    pressOnLines({ registry: editor, label: "Use mine" })
+    yield* Deferred.await(met)
+    yield* onceActsAnswered({ registry: editor, id: importId })
+    yield* AtomRegistry.getResult(editor, importReviewOf(importId), { suspendOnWaiting: true }).pipe(Effect.orDie)
+    expect(editor.get(liveReviewWaitingOf(importId))).toBe(1)
+
+    const said = linesSaid(editor)
+    pressOnLines({ registry: editor, label: "Use mine" })
+    yield* onceActsAnswered({ registry: editor, id: importId })
+    yield* page.expectSaved([])
+    expect(said).toEqual([`Row 2: you accepted the proposal for SKU. Not saved: ${matchedAgain}`])
+  })
+)
+
+it.effect(
+  "a refused decision made again and saved goes, with the older one it was made over",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    yield* page.refused([acceptSku, nameToo])
+    const editor = yield* page.editorAgain
+    yield* page.waits({ registry: editor, count: 2 })
+    editor.set(liveReviewPressOf(importId), Act.cases.Row.make(Struct.assign(nameToo, { step: "type-name-again" })))
+    yield* AtomRegistry.toStream(editor, liveReviewWaitingOf(importId)).pipe(
+      Stream.filter((waiting) => waiting === 3),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    yield* onceActsAnswered({ registry: editor, id: importId })
+    yield* page.expectSaved(["row-2"])
+    expect({ unsaved: editor.get(liveReviewWaitingOf(importId)), lines: linesSaid(editor) }).toEqual({
+      unsaved: 0,
+      lines: []
+    })
   })
 )

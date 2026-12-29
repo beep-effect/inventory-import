@@ -11,6 +11,7 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
+import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { Step } from "@inventory/catalog-domain/values/Step.value"
 
 import { QueuedCommand } from "./values/QueuedCommand.value.ts"
@@ -139,3 +140,27 @@ export const refusedWithin = ({
     (entry) =>
       ReviewActEntry.isRefused(entry) && O.contains(rowOf(entry.act), row) && A.contains(steps, entry.act.command.step)
   )
+
+/**
+ * The refused decisions that a saved one says again, with those they were made over.
+ *
+ * **Details**
+ *
+ * The person decided the row again as they had before, and that is saved, so there is nothing left to ask about them.
+ *
+ * @category getters
+ */
+export const refusedSaidAgain = ({ act, queue }: { readonly act: QueuedReviewAct; readonly queue: Queue }): Queue => {
+  const { command } = act
+  if (!isRow(command)) return []
+  const decision = FlagsText.decodeOption(command.flags)
+  const same = A.filter(
+    queue,
+    (entry) =>
+      ReviewActEntry.isRefused(entry) &&
+      isRow(entry.act.command) &&
+      entry.act.command.row === command.row &&
+      Eq.equals(FlagsText.decodeOption(entry.act.command.flags), decision)
+  )
+  return refusedWithin({ queue, row: command.row, steps: stepsHeldBy(same) })
+}
