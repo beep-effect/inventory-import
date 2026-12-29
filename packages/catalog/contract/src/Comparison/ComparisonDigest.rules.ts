@@ -9,19 +9,13 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Order from "effect/Order"
 import type * as S from "effect/Schema"
-import * as Digest from "effect/crypto/Digest"
+import type * as Digest from "effect/crypto/Digest"
 
 import type { OrganizationId } from "@inventory/kernel/Ids"
 
 import { ItemFields } from "../Item/values/ItemFields.value.ts"
+import { sha256 } from "../internal/sha256.ts"
 import { ComparisonDigest } from "./values/ComparisonDigest.value.ts"
-
-const encoder = new TextEncoder()
-
-const sha256 = Effect.fnUntraced(function* (text: string): Effect.fn.Return<string, never, Digest.Digest> {
-  const digest = yield* Digest.Digest
-  return yield* digest.digestHex(Digest.sha256, encoder.encode(text))
-})
 
 const line = Effect.fnUntraced(function* (item: ItemFields): Effect.fn.Return<string, S.SchemaError, Digest.Digest> {
   const written = yield* ItemFields.FromJson.encodeEffect(item)
