@@ -62,8 +62,8 @@ After every Edit, Write and MultiEdit, Claude Code runs `bun run beep hook edit`
 file it applies the safe fixes and repairs the Effect imports, formats the file with oxfmt, writes it once, and refuses
 with exit 2 what the defaults, shapes and idioms laws refuse in it ([laws](laws.md)). The idioms pass includes
 `literal-aliases`, `option-identity`, `readonly`, `test-asserts`, `test-bodies` and `unrun-examples`. These judge the
-written file against main’s allowance. The two test laws run only on tests. When it wrote more than
-formatting it says so ("The hook changed this file after your edit: …"), after any refusal and before the idioms
+written file against main’s allowance. The two test laws run only on tests. `tags` runs last and has no allowance. When
+it wrote more than formatting it says so ("The hook changed this file after your edit: …"), after any refusal and before the idioms
 hint: read the file again before the next edit, since an edit built on what you wrote will not match. Each call adds
 one line of counts, with no path or code, to `beep/edit-hook.ndjson` in the git common dir. The line names the
 harness (`BEEP_EDIT_HARNESS`, or `claude-code` when that is unset), the call's time (`ms.total`), the original file size

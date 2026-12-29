@@ -28,11 +28,22 @@ Steps 0, 1 and 2 run one after another. Steps 3, 4 and 6 can then run at the sam
 
 Current blocker: none.
 
-Three groups of files are shared, so the later lane merges `main` before it touches them:
+### Who changes which files
 
-- Steps 4 and 6 both change the root `package.json`, `bun.lock`, [tables.md](../../docs/standards/tables.md), [Boundaries.check.ts](../../packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts) and [Boundaries.test.ts](../../packages/tooling/tool/cli/test/Boundaries.test.ts). Step 3 changes `tables.md` too.
-- Step 3 is the only one that adds a D1 migration while this goal is open.
-- [CatalogTables.test.ts](../../packages/catalog/host/test/CatalogTables.test.ts) counts the package's table files, so steps 3 and 4 may both change it.
+Steps 3, 4 and 6 are built by three sessions at once. A file has one owner here. The two others leave it alone, or change it as the last column says.
+
+| Files | Owner | The others |
+| --- | --- | --- |
+| `apps/inventory/migrations/`, `CatalogDeparture.adapter.ts`, `ItemSearch.slow.test.ts` and every new `ChangeLog*` and outbox or scope-head file in `packages/catalog/host/` | Step 3 | Never |
+| `packages/drivers/postgres/`, the PostgreSQL migration folder, `TemporaryPostgres.resource.ts` and every new `ComparisonCopy*`, `Reconciliation*` and `ShapeScope*` file in `packages/catalog/host/` | Step 4 | Never |
+| `packages/catalog/local/` | Step 6 | Never |
+| `packages/catalog/domain/src/Comparison/` and the shared tests in `packages/catalog/host/test/support/` | None: step 2 settled them | A contract that cannot be met as written goes to the orchestrator first. It lands as its own pull request from `main` before any of the three relies on it |
+| Root `package.json` and `bun.lock` | Step 4 | Step 6 adds only `@electric-sql/client`. Whichever merges second merges `main` and runs `bun install` to write the lock again, never by hand |
+| `Boundaries.check.ts` and `Boundaries.test.ts` | Step 4 | Step 6 adds its entries to `catalogPolicy` and `enginePackages` and its own test. It leaves `drizzleDrivers` alone |
+| `tables.md` | Step 4: TB-2 and TB-4 | Step 3 changes TB-14 and TB-18. Step 6 adds the browser's tables and changes no numbered rule of the others |
+| `CatalogTables.test.ts` | Step 3 | Step 4 leaves it alone, because its tables are not `*.table.ts` files. If the count must still change, it merges `main` with step 3 first |
+| `packages/catalog/host/package.json` | Step 3 | Step 4 adds the exports and dependencies of its own files, after merging `main` |
+| `FallowGroups.data.ts`, `fleet-fallow.yml` and `PrePushWorkflows.data.ts` | None | Every new source file in `packages/catalog/domain/` needs a group there. The three steps should add none. A contract pull request that adds one puts it in `catalog-28` |
 
 ## What drifted since the exploration
 
@@ -92,7 +103,7 @@ One function turns an organization's items into a versioned digest, `v1:` and 64
 
 The relay and the backfill are programs over these contracts, so step 4 supplies adapters and no new logic.
 
-**Files.** `packages/catalog/domain/src/Comparison/` (*new*) and new files in the package's `test/`.
+**Files.** `packages/catalog/domain/src/Comparison/` (*new*), its rule test in the package's `test/`, and the shared tests in `packages/catalog/host/test/support/`. They are in the host because no package can import a domain package's test files, and the adapters are built in the host.
 
 **Proof.** On the twins: a duplicate changes nothing. A wrong predecessor stops only its own organization. Changes made during a backfill end equal to the source. A changed source id starts a new generation.
 
@@ -100,13 +111,13 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 
 - The backfill starts capture first, records its start position, scans in organization and item order, then replays everything after the start. A change to a page already scanned must arrive through the replay.
 - The rehearsal's D1 is replaced on every start, so positions begin at 1 again. Without the source id, a PostgreSQL copy that survived would drop the new changes as duplicates.
-- An organization with no items is a valid verified copy with count 0.
+- An organization with no items is a valid verified copy with count 0. It has no log until `open` or `backfill` makes one, so `relayAll` does not find it before that. Call either only for an organization that exists.
 
 ## Step 3: Capture in D1
 
 **Waits on:** step 2.
 
-**Change.** One custom migration with an outbox table, a scope-head table and insert, update and delete triggers on `itemRow`. A D1 adapter for the change log, with bounded pruning.
+**Change.** One custom migration with an outbox table, a scope-head table and insert, update and delete triggers on `itemRow`. A D1 adapter for the change log, with bounded pruning. It passes `changeLogContract` with its own layer.
 
 **Files.** One new folder in `apps/inventory/migrations/`, new table and adapter files in `packages/catalog/host/src/`, [CatalogDeparture.adapter.ts](../../packages/catalog/host/src/CatalogDeparture.adapter.ts) and its slow test, [ItemSearch.slow.test.ts](../../apps/inventory/test/server/ItemSearch.slow.test.ts), `CatalogTables.test.ts` and [tables.md](../../docs/standards/tables.md) TB-14 and TB-18.
 
@@ -114,6 +125,7 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 
 **Traps.**
 
+- The shared tests write through `InventoryMemory`. Give them a bench of the same service that writes to the migrated database, including the entry that cannot be decoded and the lost one.
 - The update trigger needs `WHEN old.fields IS NOT new.fields`. An edit always sets `fields`, so the search trigger's `AFTER UPDATE OF fields` alone would send a change for every aisle-only edit.
 - A create is `INSERT … ON CONFLICT DO UPDATE`, so a create over an existing row fires the update trigger.
 - Rebuilding the item projection writes every row again. Rows whose text is unchanged must send nothing.
@@ -133,14 +145,15 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 
 **Files.** `packages/drivers/postgres/` (*new*), new adapter files in `packages/catalog/host/src/`, a PostgreSQL migration folder, [TemporaryPostgres.resource.ts](../../apps/inventory/cli/src/commands/Auth/TemporaryPostgres.resource.ts), `Boundaries.check.ts` and its test, the root `package.json`, `bun.lock` and `tables.md`.
 
-**Proof.** Slow tests: a crash after the PostgreSQL commit and before the acknowledgment, a duplicate, a gap, an undecodable entry, a cost change during a backfill, two organizations sharing a SKU, an organization removed and a replaced D1. After each, the copy's digest equals D1's.
+**Proof.** `comparisonCopyContract` and `comparisonFeedContract` over the PostgreSQL adapters. Slow tests: a crash after the PostgreSQL commit and before the acknowledgment, a duplicate, a gap, an undecodable entry, a cost change during a backfill, two organizations sharing a SKU, an organization removed and a replaced D1. After each, the copy's digest equals D1's.
 
 **Traps.**
 
 - The D1 migration generator reads `packages/*/host/src/**/*.table.ts`. A PostgreSQL table in such a file would enter the D1 migrations. Give it another name and say so in TB-2.
 - `drizzleDrivers` in `Boundaries.check.ts` names the drivers that may import Drizzle, today `@beep/d1` and `@beep/better-auth`. The new driver is refused until the law and TB-4 name it.
-- The temporary cluster lives in the app's CLI, which a package's tests cannot import. Move it to a shared place or keep these tests in the app. Seven test files use it today: `TrialOrganization`, `TrialMcp`, `TrialGroups`, `TrialDeparture`, `ScimUpgrade`, `ScimPostgres` and `AuthStoreCopy`.
+- The temporary cluster lives in the app's CLI, which a package's tests cannot import, and the app cannot import the shared tests in the host's `test/support/`. Move the cluster to a shared place. Eleven files import it today: nine slow tests (`TrialOrganization`, `TrialMcp`, `TrialGroups`, `TrialDeparture`, `ScimUpgrade`, `ScimPostgres`, `ScimLifecycle`, `OperatorRecovery` and `AuthStoreCopy`), the tests' `trialApp.ts` and the CLI's `PostgresSchema.task.ts`.
 - That cluster listens on a socket only and has no logical replication. It serves the relay's tests. Electric needs the server of step 5.
+- A missing or unreadable change stops an organization until `backfill` is called for it. Storage that cannot be reached ends the whole pass. Bounded retry around the pass is this step's work.
 - `@effect/sql-pg` is not installed. Prove one transaction with the repository's `pg` 8.23.1 before building on it.
 - Keep the cost as text. A `numeric(12,2)` column loses the third and fourth decimal. `jsonb` rewrites its text, so compare decoded values and never stored bytes.
 - PostgreSQL text cannot hold a NUL character. Such an entry is undecodable and stops its organization.

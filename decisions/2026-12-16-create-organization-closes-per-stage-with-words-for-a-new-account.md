@@ -2,7 +2,7 @@
 type: Decision
 title: "Create-organization closes per stage, with words for a new account"
 date: 2026-12-16
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
@@ -12,6 +12,8 @@ options:
   - "Everywhere, screens as they are"
 recommended: "Per stage, with words"
 answer: "Per stage, with words"
+superseded_by:
+  - "decisions/2026-12-29-only-an-operator-founds-an-organization-everywhere"
 ---
 
 **Decision:** once only an operator founds an organization, Better Auth's create-organization route must close. When

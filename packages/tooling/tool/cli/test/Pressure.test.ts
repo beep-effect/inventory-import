@@ -514,6 +514,13 @@ describe("a window's refusals", () => {
       ...named
     })
 
+  it("keeps counting a law that moved to the edit as late, and leaves out one that was never late", () => {
+    const moved = lateReport({ records: refusedEdits({ count: 2, law: "tags" }), jobs: [] })
+    expect([moved.lateComplete, moved.lateUseful.samples]).toEqual([2, 2])
+    const early = lateReport({ records: refusedEdits({ count: 2, law: "shapes" }), jobs: [] })
+    expect([early.lateComplete, early.lateUseful.samples]).toEqual([0, 0])
+  })
+
   it("counts a type error refused at the edit as late", () => {
     const report = lateReport({ records: refusedEdits({ count: 1, law: "types" }), jobs: [] })
     expect(report.lateComplete).toBe(1)

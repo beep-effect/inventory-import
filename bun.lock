@@ -123,6 +123,7 @@
         "@beep/infra": "workspace:*",
         "@beep/layer-tests": "workspace:*",
         "@beep/locale": "workspace:*",
+        "@beep/memory-file-system": "workspace:*",
         "@beep/quickbooks-online": "workspace:*",
         "@beep/schema-tests": "workspace:*",
         "@beep/system-chrome": "workspace:*",

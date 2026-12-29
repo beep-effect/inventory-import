@@ -4,20 +4,27 @@
  * @packageDocumentation
  */
 
+import * as Process from "node:process"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import type * as Scope from "effect/Scope"
+import * as P from "effect/Predicate"
+import * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+import * as TestClock from "effect/testing/TestClock"
 
-import { API } from "tsrs/async"
+import { API, Snapshot } from "tsrs/async"
 import { vi } from "vitest"
 
 import { TypeCheckAnswer, TypeCheckQuestion } from "../src/commands/Check/TypeCheck.schema.ts"
@@ -40,6 +47,62 @@ const fixture = Effect.fnUntraced(function* (
   yield* fs.writeFileString(path.join(root, "value.ts"), `export const value = ${value}`)
   return root
 })
+
+/** Send a signal to the compilers this process started. */
+const signalCompilers = Effect.fnUntraced(function* (
+  signal: "SIGSTOP" | "SIGKILL"
+): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const children = yield* fs.readFileString(`/proc/${Process.pid}/task/${Process.pid}/children`)
+  for (const child of A.filter(Str.split(" ")(Str.trim(children)), Str.isNonEmpty)) {
+    const name = yield* fs.readFileString(`/proc/${child}/comm`)
+    if (Str.trim(name) === "tsrs") Process.kill(Number(child), signal)
+  }
+})
+
+/** Whether a fiber ends without the clock moving. A fiber that hangs says so instead of holding the test. */
+const ends = <Value, Failure>(fiber: Fiber.Fiber<Value, Failure>): Effect.Effect<boolean> =>
+  Effect.yieldNow.pipe(
+    Effect.repeat({ until: () => P.isNotUndefined(fiber.pollUnsafe()), times: 1000 }),
+    Effect.map(() => P.isNotUndefined(fiber.pollUnsafe()))
+  )
+
+/** Send a signal to every compiler just before the edited file is read for the given time. */
+const signalAtRead = Effect.fnUntraced(function* (input: {
+  readonly read: number
+  readonly signal: "SIGSTOP" | "SIGKILL"
+}): Effect.fn.Return<
+  {
+    readonly fs: FileSystem.FileSystem
+    readonly sent: Effect.Effect<void>
+    readonly endCompilers: Effect.Effect<void>
+  },
+  never,
+  FileSystem.FileSystem
+> {
+  const fs = yield* FileSystem.FileSystem
+  const sent = yield* Deferred.make<void>()
+  let reads = 0
+  const readFile = Effect.fnUntraced(function* (
+    file: string
+  ): Effect.fn.Return<Uint8Array, PlatformError.PlatformError> {
+    reads += 1
+    if (reads === input.read) {
+      yield* signalCompilers(input.signal).pipe(Effect.provideService(FileSystem.FileSystem, fs))
+      yield* Deferred.succeed(sent, undefined)
+    }
+    return yield* fs.readFile(file)
+  })
+  return {
+    fs: FileSystem.FileSystem.of({ ...fs, readFile }),
+    sent: Deferred.await(sent),
+    endCompilers: signalCompilers("SIGKILL").pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.orDie)
+  }
+})
+
+const clean = TypeCheckAnswer.cases.Clean.make({})
+const timedOut = TypeCheckAnswer.cases.Unanswered.make({ reason: "TimedOut" })
+const unknownFile = TypeCheckAnswer.cases.Unanswered.make({ reason: "UnknownFile" })
 
 layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))((it) => {
   it.effect(
@@ -152,6 +215,77 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))((it) => {
       expect(snapshots).toHaveBeenCalledTimes(2)
       expect(after).not.toBe(before)
       expect(closes.mock.contexts).toEqual([before])
+    })
+  )
+
+  // Each question reads the edited file once before it asks the compiler and once after the compiler's answer.
+  it.effect.each([
+    { waitsFor: "a question", read: 3, before: [clean], method: "parseConfigFile" as const },
+    { waitsFor: "the release of a project", read: 2, before: [], method: "dispose" as const }
+  ])(
+    "gives up on a compiler that is alive and silent on $waitsFor",
+    Effect.fnUntraced(function* ({
+      read,
+      before,
+      method
+    }): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | Digest.Digest
+    > {
+      const digest = yield* Digest.Digest
+      const sha256 = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(text))
+      const root = yield* fixture("1")
+      const question = TypeCheckQuestion.make({ root, file: "index.ts", sha256 })
+      const stopped = yield* signalAtRead({ read, signal: "SIGSTOP" })
+      const server = yield* Scope.make()
+      const checker = yield* makeChecker(roomy).pipe(
+        Effect.provideService(FileSystem.FileSystem, stopped.fs),
+        Scope.provide(server)
+      )
+      // Whatever still waits for a stopped compiler is freed when the test ends.
+      yield* Effect.addFinalizer(() => stopped.endCompilers)
+      const answers = yield* Effect.forEach(before, () => checker.ask(question), { concurrency: 1 })
+      expect(answers).toEqual(before)
+      const requested = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          method === "dispose" ? vi.spyOn(Snapshot.prototype, method) : vi.spyOn(API.prototype, method)
+        ),
+        (installed) => Effect.sync(() => installed.mockRestore())
+      )
+      const waiting = yield* Effect.forkChild(checker.ask(question), { startImmediately: true })
+      yield* stopped.sent
+      yield* Effect.yieldNow.pipe(Effect.repeat({ until: () => P.isNotUndefined(requested.mock.lastCall) }))
+      yield* TestClock.adjust("9 seconds")
+      expect(waiting.pollUnsafe()).toBeUndefined()
+      yield* TestClock.adjust("1 second")
+      const gaveUp = yield* ends(waiting)
+      expect(gaveUp).toBe(true)
+      const answer = yield* Fiber.join(waiting)
+      expect(answer).toEqual(timedOut)
+      const reason = yield* Effect.flip(checker.silent)
+      expect(reason.message).toBe("The compiler gave no answer within 10s, so the server stops.")
+      const stopping = yield* Effect.forkDetach(Scope.close(server, Exit.void))
+      const stops = yield* ends(stopping)
+      expect(stops).toBe(true)
+    })
+  )
+
+  it.effect(
+    "replaces a compiler whose process ended",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | Digest.Digest
+    > {
+      const digest = yield* Digest.Digest
+      const sha256 = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(text))
+      const root = yield* fixture("1")
+      const question = TypeCheckQuestion.make({ root, file: "index.ts", sha256 })
+      const ended = yield* signalAtRead({ read: 3, signal: "SIGKILL" })
+      const checker = yield* makeChecker(roomy).pipe(Effect.provideService(FileSystem.FileSystem, ended.fs))
+      const answers = yield* Effect.forEach([1, 2, 3], () => checker.ask(question), { concurrency: 1 })
+      expect(answers).toEqual([clean, unknownFile, clean])
     })
   )
 })

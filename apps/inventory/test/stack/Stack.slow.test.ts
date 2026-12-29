@@ -34,7 +34,6 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as R from "effect/Record"
@@ -60,7 +59,6 @@ import * as Test from "@alchemy.run/test/Vitest"
 import * as State from "alchemy/State"
 
 import InventoryDev, { localStackState, withSeedOperator } from "@beep/infra/InventoryDev"
-import { FileType } from "@beep/schema/FileType"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -119,6 +117,7 @@ import type { UsageServerClient as UsageServerClientOf } from "../../src/server/
 import { stage } from "../server/support/files.ts"
 import { pressed } from "../server/support/press.ts"
 import { beginUpload, finishUpload, sendChunk, upload } from "../server/support/upload.ts"
+import { filesHolding, filesUnder } from "./filesUnder.ts"
 
 // A personal stage: the dev stack's guard lets only `alchemy dev` (here, the harness's `dev: true`) start one.
 const stageName = "dev_stacktest"
@@ -135,24 +134,6 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   state: localStackState,
   dev: true,
   stage: stageName
-})
-
-/**
- * Every file under `dir`, or none when it is not there. Walked a folder at a time: the file system the harness
- * provides lists nothing with `recursive` (seen: a folder holding a database answered an empty list).
- */
-const filesUnder = Effect.fnUntraced(function* (
-  dir: string
-): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> {
-  const fs = yield* FileSystem.FileSystem
-  const there = yield* fs.exists(dir)
-  if (!there) return A.empty<string>()
-  const info = yield* fs.stat(dir)
-  if (FileType.is.File(info.type)) return A.of(dir)
-  if (!FileType.is.Directory(info.type)) return A.empty<string>()
-  const names = yield* fs.readDirectory(dir)
-  const nested = yield* Effect.forEach(names, (name) => filesUnder(`${dir}/${name}`), { concurrency: 1 })
-  return A.flatten(nested)
 })
 
 // What was under the runtime's folder before this run: only what the run adds is removed after it.
@@ -625,22 +606,13 @@ test(
     const secret = yield* SignInSecret.decodeUnknownEffect(persisted)
     const text = Redacted.value(secret.attr.text)
     deepStrictEqual(text.length, 64)
-    const fs = yield* FileSystem.FileSystem
     const written = yield* filesUnder(dotAlchemy)
     // The search reads the run's own database at least: a search of no file proves nothing.
     deepStrictEqual(
       A.some(written, (path) => Str.includes("/d1/")(path) && Str.endsWith(".sqlite")(path)),
       true
     )
-    // A database's shared-memory file can be gone by the time it is read: one that is no longer there holds nothing.
-    const holding = yield* Effect.filter(
-      written,
-      (path) =>
-        Effect.map(fs.readFile(path), (bytes) => Str.includes(text)(new TextDecoder("latin1").decode(bytes))).pipe(
-          Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false))
-        ),
-      { concurrency: 1 }
-    )
+    const holding = yield* filesHolding({ dir: dotAlchemy, text })
     deepStrictEqual(holding, [])
   }),
   { timeout: 180_000 }
