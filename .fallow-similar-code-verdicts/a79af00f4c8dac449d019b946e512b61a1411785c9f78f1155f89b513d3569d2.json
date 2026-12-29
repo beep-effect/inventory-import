@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a79af00f4c8dac449d019b946e512b61a1411785c9f78f1155f89b513d3569d2",
+  "review_key": "similar-code:review:v1:4b18b199b8f09ae3843089c8d2a26b960e7a76c38077eaa02c565c2f48aef148",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refusedWithin finds a row's refused decisions among given steps. refusedSaidAgain works out those steps by comparing decisions, then calls refusedWithin. Caller and callee."
+}
