@@ -253,10 +253,11 @@ const refreshTypes = Effect.fn("BuildQuick.refreshTypes")(
     const folder = yield* fs.makeTempDirectoryScoped({ directory: home, prefix: "type-server-" })
     const { stamp } = yield* settled({ dir, entry: typeEntry, folder })
     const text = yield* stamped({ bundle: "", stamp })
-    yield* tool({ name: "systemctl", args: ["--user", "try-restart", typeUnit], cwd: dir })
-    // After the restart: a server that starts later loads these files or newer ones, which the next refresh sees.
+    // Queued, never waited for: a unit ordered after the refresh starts only once this command has ended.
+    yield* tool({ name: "systemctl", args: ["--user", "--no-block", "try-restart", typeUnit], cwd: dir })
+    // Written last: a server that starts later loads these files or newer ones, which the next refresh sees.
     yield* fs.writeFileString(file, text)
-    yield* Console.log("Restarted the type server, because what it loads changed.")
+    yield* Console.log("Asked for a restart of the type server, because what it loads changed.")
   },
   Effect.scoped,
   Effect.catch((error) => Console.warn(`Did not restart the type server. ${error.message}`))
