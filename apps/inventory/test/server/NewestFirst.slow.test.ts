@@ -12,20 +12,17 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as TestClock from "effect/testing/TestClock"
 
-import type { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { D1Binding } from "@beep/d1/D1"
 
-import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
-import { changeRole } from "@inventory/access-domain/People/People.handler"
-import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
-import { withActingHeaders } from "@inventory/access-host/AccessTest"
+import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
+import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
+import { MemberRowWrite } from "@inventory/access-domain/People/values/MemberRowWrite.value"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
-import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
+import { MemberRowStoreD1 } from "@inventory/access-host/MemberRowStoreD1"
 import { signIn } from "@inventory/access-host/SignIn"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -36,11 +33,11 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportListQuery.value"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
-import { CurrentActor } from "@inventory/kernel/Actor"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import { MemberId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { SeededAccounts, TestDatabase, settingsLayer, signInHeaders, testSettings } from "./support/app.ts"
+import { SeededAccounts, TestDatabase, settingsLayer, testSettings } from "./support/app.ts"
 import { dana } from "./support/members.ts"
 
 const authLayer = Layer.unwrap(
@@ -57,7 +54,7 @@ const authLayer = Layer.unwrap(
   })
 )
 
-const Audit = Layer.mergeAll(AuditTrailStoreD1, PeopleStoreD1, SecureRandom.layerWebCrypto).pipe(
+const Audit = Layer.mergeAll(AuditTrailStoreD1, MemberRowStoreD1.pipe(Layer.provide(OrganizationMirror.none))).pipe(
   Layer.provideMerge(authLayer),
   Layer.provideMerge(SeededAccounts),
   Layer.provideMerge(TestDatabase),
@@ -95,23 +92,34 @@ layer(Audit, { timeout: "60 seconds" })("the audit trail on D1", (it) => {
     "lists the newer role change first with its own createdAt",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Effect.Error<ReturnType<typeof changeRole>>,
-      AuditTrailStore | BetterAuth | PeopleStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+      StorageUnavailable,
+      AuditTrailStore | MemberRowStore | SqlClient.SqlClient
     > {
-      const danaHeaders = yield* signInHeaders("dana@example-works.test")
       const earlier = Date.UTC(2026, 10, 29)
-      yield* TestClock.setTime(earlier)
-      const member = MemberId.make("mem_marcus")
-      const asDana = (
-        effect: Effect.Effect<
-          Effect.Success<ReturnType<typeof changeRole>>,
-          Effect.Error<ReturnType<typeof changeRole>>,
-          PeopleStore | SecureRandom.SecureRandom | CurrentActor
-        >
-      ) => effect.pipe(Effect.provideService(CurrentActor, dana), withActingHeaders(danaHeaders))
-      yield* changeRole({ member, command: ChangeRole.make({ role: "viewer" }) }).pipe(asDana)
-      yield* TestClock.adjust("1 second")
-      yield* changeRole({ member, command: ChangeRole.make({ role: "editor" }) }).pipe(asDana)
+      const rows = yield* MemberRowStore
+      const changed = {
+        organizationId: dana.organizationId,
+        memberId: MemberId.make("mem_marcus"),
+        by: dana.id
+      }
+      yield* rows.write(
+        MemberRowWrite.cases.RoleChanged.make({
+          ...changed,
+          place: WritePlace.make({ stream: "Organization/org_prairie", seq: 1 }),
+          at: DateTime.makeUnsafe(earlier),
+          from: "editor",
+          to: "viewer"
+        })
+      )
+      yield* rows.write(
+        MemberRowWrite.cases.RoleChanged.make({
+          ...changed,
+          place: WritePlace.make({ stream: "Organization/org_prairie", seq: 2 }),
+          at: DateTime.makeUnsafe(earlier + 1_000),
+          from: "viewer",
+          to: "editor"
+        })
+      )
 
       const sql = yield* SqlClient.SqlClient
       // Give an unordered scan an oldest-first index in this disposable database.

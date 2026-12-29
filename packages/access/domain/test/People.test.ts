@@ -61,6 +61,7 @@ import type { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { foundedSite } from "./founded.ts"
 import {
   as,
   dana,
@@ -77,6 +78,9 @@ import {
   siteStores
 } from "./support.ts"
 
+/** The seed with both organizations held by the access model, so an act goes to it as the site sends it. */
+const Founded = foundedSite(seed)
+/** The seed over the site's own writer alone: what it does with writes that overlap. */
 const App = Layer.mergeAll(
   siteStores.pipe(Layer.provideMerge(AccessMemoryRef.seeded(seed))),
   SecureRandom.layerWebCrypto
@@ -118,7 +122,7 @@ const add: {
   > =>
     AddPerson.decodeEffect({ email, role }).pipe(
       Effect.flatMap(addPerson),
-      // Today's path never answers that the list is behind: an answer that does is a defect of the test.
+      // Every act is delivered to the rows before it answers: an answer that the list is behind is a defect of the test.
       Effect.filterOrElse(
         (
           answer: Result.Result<Person, AddPersonProblem> | ListBehind
@@ -158,7 +162,7 @@ const reads: {
 const lines = Effect.map(recentActivity(), (found) => A.map(found, (line) => `${line.action}: ${line.detail}`))
 
 describe("people", () => {
-  layer(App)("email privacy", (it) => {
+  layer(Founded)("email privacy", (it) => {
     it.effect(
       "keeps the email out of JSON logs for a session, person and failed lookup",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -190,12 +194,7 @@ describe("people", () => {
       })
     )
   })
-  layer(
-    Layer.mergeAll(
-      siteStores.pipe(Layer.provideMerge(AccessMemoryRef.seeded(renamedAccount))),
-      SecureRandom.layerWebCrypto
-    )
-  )("adding", (it) => {
+  layer(foundedSite(renamedAccount))("adding", (it) => {
     it.effect(
       "everyone sees the list; only an admin adds, and an add is one audit line",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -309,7 +308,7 @@ describe("people", () => {
     )
   })
 
-  layer(App)("adding an account from another organization", (it) => {
+  layer(Founded)("adding an account from another organization", (it) => {
     it.effect(
       "links the account to a distinct membership and opens each chosen organization",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -336,7 +335,7 @@ describe("people", () => {
     )
   })
 
-  layer(App)("a conflicting viewer add", (it) => {
+  layer(Founded)("a conflicting viewer add", (it) => {
     it.effect(
       "names the existing viewer role and leaves one membership and one audit line",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -361,14 +360,7 @@ describe("people", () => {
     )
   })
 
-  layer(
-    Layer.mergeAll(
-      siteStores.pipe(
-        Layer.provideMerge(AccessMemoryRef.seeded({ ...seed, memberships: [priya, marcus, dana, elena] }))
-      ),
-      SecureRandom.layerWebCrypto
-    )
-  )("the list", (it) => {
+  layer(foundedSite({ ...seed, memberships: [priya, marcus, dana, elena] }))("the list", (it) => {
     it.effect(
       "reads everyone by name whatever order they joined in, as D1 lists them",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -382,7 +374,7 @@ describe("people", () => {
     )
   })
 
-  layer(App)("changing roles", (it) => {
+  layer(Founded)("changing roles", (it) => {
     it.effect(
       "refuses editors and viewers and preserves the target role and audit trail",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -554,7 +546,7 @@ describe("people", () => {
     )
   })
 
-  layer(App)("the last admin", (it) => {
+  layer(Founded)("the last admin", (it) => {
     it.effect(
       "cannot be demoted or removed; with a second admin the first steps down",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -604,8 +596,11 @@ describe("people", () => {
         const stepped = yield* changeRole({ member: self, command: role("editor") }).pipe(as(dana))
         assertTrue(!ListBehind.is(stepped), "Expected the people list to be caught up")
         expect(stepped.role).toBe("editor")
-        // An admin who has no account does not count: Marcus is now the only admin who can sign in.
-        yield* changeRole({ member: priya.member.id, command: role("admin") }).pipe(as(marcus))
+        // The model knows a member by their account, so it holds no Priya to make an admin of: Marcus is the only one.
+        yield* refusedAs(
+          changeRole({ member: priya.member.id, command: role("admin") }).pipe(as(marcus)),
+          PersonNotFound
+        )
         yield* refusedAs(changeRole({ member: marcus.member.id, command: role("viewer") }).pipe(as(marcus)), LastAdmin)
 
         // Dana is an editor now and can no longer manage people.
@@ -667,7 +662,6 @@ describe("people", () => {
         yield* refusedAs(removePerson(self).pipe(as(marcus)), PersonNotFound)
         yield* reads(lines.pipe(as(marcus)), [
           "RemovedPerson: Dana Whitfield (editor)",
-          "ChangedRole: Priya Raman: viewer to admin",
           "ChangedRole: Dana Whitfield: admin to editor",
           "ChangedRole: Marcus Oyelaran: editor to admin"
         ])
@@ -675,7 +669,7 @@ describe("people", () => {
     )
   })
 
-  layer(App)("a former member rejoins", (it) => {
+  layer(Founded)("a former member rejoins", (it) => {
     it.effect(
       "creates a new sign-in membership and preserves the retired one",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -712,7 +706,7 @@ describe("people", () => {
     )
   })
 
-  layer(App)("writes across organizations", (it) => {
+  layer(Founded)("writes across organizations", (it) => {
     it.effect(
       "refuses both writes and keeps the other organization's viewer and both audit trails intact",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -742,7 +736,7 @@ describe("people", () => {
     )
   })
 
-  layer(App)("removing one of two admins", (it) => {
+  layer(Founded)("removing one of two admins", (it) => {
     it.effect(
       "lets one linked admin leave while another remains and records one removal",
       Effect.fnUntraced(function* (): Effect.fn.Return<
