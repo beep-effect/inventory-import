@@ -32,7 +32,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { dana, samAccount, seed } from "./support.ts"
 
-const empty = { accounts: [], memberships: [], lines: [], memberRowsWritten: [] }
+const empty = { accounts: [], memberships: [], lines: [] }
 
 layer(AccessMemoryRef.seeded())("the access twin without a seed", (it) => {
   it.effect(
@@ -146,7 +146,7 @@ it.effect(
     const account = MemoryAccount.make({ ...samAccount, emailKey: samAccount.email })
     const decoded = AccessSeedInput.make({ accounts: [account] })
     yield* seedInput.decoding().succeedEffect(seed, decoded)
-    yield* seedInput.encoding().succeedEffect(decoded, { ...seed, memberRowsWritten: [] })
+    yield* seedInput.encoding().succeedEffect(decoded, seed)
   })
 )
 

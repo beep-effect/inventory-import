@@ -291,6 +291,7 @@ export const pullRequestRead = (input: {
     createdAt: input.node.createdAt,
     closedAt: input.node.closedAt,
     mergedAt: input.node.mergedAt,
+    mergeCommit: O.map(input.node.mergeCommit, (commit) => commit.oid),
     paths: input.paths,
     fileCount: O.map(input.node.files, (files) => files.totalCount)
   })

@@ -89,3 +89,37 @@ export declare namespace LastAdmin {
     readonly reason: Sentence.Encoded
   }
 }
+
+/**
+ * No operator has set up the organization, so nobody in it can be added, changed or removed yet
+ *
+ * @see {@link OrganizationNotSetUp.Encoded} for the response tag for an organization that is not set up
+ * @category errors
+ */
+export class OrganizationNotSetUp extends S.TaggedError<OrganizationNotSetUp, { readonly brand: unique symbol }>(
+  $I.id("OrganizationNotSetUp")
+)(
+  "OrganizationNotSetUp",
+  { reason },
+  {
+    description: "No operator has set up the organization, so nobody in it can be added, changed or removed yet",
+    httpApiStatus: 409
+  }
+) {
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
+export declare namespace OrganizationNotSetUp {
+  /**
+   * The refusal of a change to the people of an organization that no operator has set up.
+   *
+   * @see {@link OrganizationNotSetUp} for the refusal that asks for an operator first
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "OrganizationNotSetUp"
+    readonly reason: Sentence.Encoded
+  }
+}

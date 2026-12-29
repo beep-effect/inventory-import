@@ -30,7 +30,13 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * A refusal safe to pass to the page without disclosing SQL, bound values or file names.
+ * A refusal safe to pass to the page without disclosing SQL, bound values or file names. `Open` is a lock, a
+ * permission or a file that did not open. `Newer` is a database holding every migration this build knows and more.
+ * `Upgrade` is any other refusal before the service is ready. `Transaction` is a statement or a commit that failed.
+ *
+ * **Gotchas**
+ *
+ * Retrying does not help with `Newer`. Only a build that knows the later migrations opens the database.
  *
  * @see {@link DatabaseFailure.Encoded} for the shape copied between runtimes.
  * @category errors
@@ -40,7 +46,9 @@ export class DatabaseFailure extends S.TaggedError<DatabaseFailure, { readonly b
 )(
   "DatabaseFailure",
   {
-    during: S.Literals(["Open", "Upgrade", "Transaction"]).annotateKey({ description: "The operation to retry" })
+    during: S.Literals(["Open", "Newer", "Upgrade", "Transaction"]).annotateKey({
+      description: "The operation to retry, or Newer when a later version of the app saved the database"
+    })
   },
   { description: "A private browser database operation did not finish" }
 ) {}
@@ -53,7 +61,7 @@ export declare namespace DatabaseFailure {
    */
   export interface Encoded {
     readonly _tag: "DatabaseFailure"
-    readonly during: "Open" | "Upgrade" | "Transaction"
+    readonly during: "Open" | "Newer" | "Upgrade" | "Transaction"
   }
 }
 
@@ -130,6 +138,24 @@ const migrate = (steps: ReadonlyArray<ReadonlyArray<string>>) =>
     )
   )
 
+// A new database has no table of versions until the migrator makes it.
+const storedVersions = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  const tables = yield* sql`SELECT 1 AS found WHERE to_regclass('effect_sql_migrations') IS NOT NULL`
+  return A.isReadonlyArrayEmpty(tables)
+    ? []
+    : yield* sql`SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id`
+})
+
+// The migrator looks only at the highest version, so a hole must be refused before it runs or it adds steps above it.
+const admit = Effect.fn("Database.admit")(function* (
+  known: number
+): Effect.fn.Return<void, DatabaseFailure, SqlClient.SqlClient> {
+  const versions = yield* storedVersions.pipe(Effect.catchCause(() => Effect.fail(upgradeFailed())))
+  if (!A.every(versions, (row, index) => row.migration_id === index + 1)) return yield* upgradeFailed()
+  if (versions.length > known) return yield* DatabaseFailure.make({ during: "Newer" })
+})
+
 /**
  * The worker's transaction service. Supply append-only migration steps bundled into the worker, never user input.
  *
@@ -149,30 +175,26 @@ export class Database extends Context.Service<Database, DatabaseShape>()($I.id("
   }): Layer.Layer<Database, DatabaseFailure> =>
     Layer.effect(
       Database,
-      Effect.gen(function* () {
-        const changes = yield* PgliteMigrator.run({ loader: migrate(migrations) })
-        const sql = yield* SqlClient.SqlClient
-        const versions = yield* sql`SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id`
-        if (
-          versions.length !== migrations.length ||
-          !A.every(versions, (row, index) => row.migration_id === index + 1)
-        ) {
-          yield* Effect.fail(upgradeFailed()).pipe(Effect.asVoid)
-        }
-        const db = yield* Pg.makeWithDefaults({ jit: false, paramsInErrors: false })
-        const applied: DatabaseShape["applied"] = changes.length
-        const transaction: DatabaseShape["transaction"] = (run) =>
-          db
-            .transaction((tx) =>
-              run({
-                select: tx.select.bind(tx),
-                insert: tx.insert.bind(tx),
-                update: tx.update.bind(tx),
-                delete: tx.delete.bind(tx)
-              })
-            )
-            .pipe(Effect.mapError(() => DatabaseFailure.make({ during: "Transaction" })))
-        return Database.of({ applied, transaction })
-      }).pipe(Effect.catchCause(() => Effect.fail(upgradeFailed())))
+      admit(migrations.length).pipe(
+        Effect.andThen(
+          Effect.gen(function* () {
+            const changes = yield* PgliteMigrator.run({ loader: migrate(migrations) })
+            const db = yield* Pg.makeWithDefaults({ jit: false, paramsInErrors: false })
+            const applied: DatabaseShape["applied"] = changes.length
+            const transaction: DatabaseShape["transaction"] = (run) =>
+              db
+                .transaction((tx) =>
+                  run({
+                    select: tx.select.bind(tx),
+                    insert: tx.insert.bind(tx),
+                    update: tx.update.bind(tx),
+                    delete: tx.delete.bind(tx)
+                  })
+                )
+                .pipe(Effect.mapError(() => DatabaseFailure.make({ during: "Transaction" })))
+            return Database.of({ applied, transaction })
+          }).pipe(Effect.catchCause(() => Effect.fail(upgradeFailed())))
+        )
+      )
     ).pipe(Layer.provide(connection({ dataDir, beforeOpen })))
 }

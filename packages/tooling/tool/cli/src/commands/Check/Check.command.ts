@@ -232,7 +232,7 @@ export const checkLawsCommand = Command.make(
 ).pipe(
   Command.withShortDescription("Run every law of bun run check through turbo, and no package task"),
   Command.withDescription(
-    "Run every law of bun run check through turbo, and no package task: what CI's `laws` job runs on every change, documents included. With --shard, one half of them; with --part <partition>, repeated, only the laws the partition table gives those partitions, as one runner of CI's laws job runs them."
+    "Run every law of bun run check through turbo, and no package task: what CI runs on every change, in its `laws` job, or in the plan job when documents alone changed. With --shard, one half of them; with --part <partition>, repeated, only the laws the partition table gives those partitions, as one runner of CI's laws job runs them."
   ),
   examples([
     { does: "Every law, as CI's laws job runs them" },

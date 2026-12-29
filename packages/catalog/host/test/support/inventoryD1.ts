@@ -219,8 +219,10 @@ export const changeLogOnD1 = Layer.merge(ChangeLogD1, inventoryD1).pipe(
   Layer.orDie
 )
 
-/** The feed whose inventory and change log are on a migrated D1. The copy and the rest are the in-memory twins. */
-export const feedD1 = Layer.merge(ReconciliationMemory, ShapeScopeMemory).pipe(
-  Layer.provideMerge(ComparisonCopyMemory),
-  Layer.provideMerge(changeLogOnD1)
+/** The copy, its check and the scope, all in memory, over whichever change log they are given. */
+export const copyAndRest = Layer.merge(ReconciliationMemory, ShapeScopeMemory).pipe(
+  Layer.provideMerge(ComparisonCopyMemory)
 )
+
+/** The feed whose inventory and change log are on a migrated D1. The copy and the rest are the in-memory twins. */
+export const feedD1 = copyAndRest.pipe(Layer.provideMerge(changeLogOnD1))

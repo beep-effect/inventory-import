@@ -1,6 +1,6 @@
 /**
  * The site uses the {@link Access} model over a service binding to add a person after looking up their account by
- * email. It also checks whether the organization was founded to decide where to send membership changes.
+ * email. It also checks whether the organization was founded, so the People page offers only changes that can be made.
  *
  * @packageDocumentation
  */

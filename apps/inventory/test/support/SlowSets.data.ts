@@ -13,8 +13,8 @@ import * as R from "effect/Record"
  *
  * **Details**
  *
- * The sets carry the same work by the files' measured times, the loading of each file included, and `second` holds
- * Stack, which shares its runner with the live test.
+ * The sets carry the same work by the files' measured times, the loading of each file included. `second` holds less
+ * beside Stack, which alone takes most of a runner's time and shares the runner with the live test.
  *
  * @category constants
  */
@@ -27,6 +27,7 @@ export const slowSets: R.ReadonlyRecord<"first" | "second" | "third" | "fourth",
     "test/server/AuthIndexes.slow.test.ts",
     "test/server/AuthSchema.slow.test.ts",
     "test/server/BrowserHandoff.slow.test.ts",
+    "test/server/ConfirmResult.slow.test.ts",
     "test/server/ConfirmStillWriting.slow.test.ts",
     "test/server/ConfirmRevision.slow.test.ts",
     "test/server/DemoMail.slow.test.ts",
@@ -39,8 +40,8 @@ export const slowSets: R.ReadonlyRecord<"first" | "second" | "third" | "fourth",
     "test/server/MemberSocket.slow.test.ts",
     "test/server/MemberStillIn.slow.test.ts",
     "test/server/OauthColumnChecks.slow.test.ts",
-    "test/server/PeopleWritePath.slow.test.ts",
     "test/server/QueryPlans.slow.test.ts",
+    "test/server/ReopenOverlap.slow.test.ts",
     "test/server/StagedTableHeld.slow.test.ts",
     "test/server/StorageRefused.slow.test.ts",
     "test/server/TeamChannelApi.slow.test.ts",
@@ -54,12 +55,10 @@ export const slowSets: R.ReadonlyRecord<"first" | "second" | "third" | "fourth",
   second: [
     "test/server/AuthReference.slow.test.ts",
     "test/server/ConfirmReplaceChanged.slow.test.ts",
-    "test/server/ConfirmResult.slow.test.ts",
     "test/server/Correlation.slow.test.ts",
     "test/server/FoundingRoster.slow.test.ts",
     "test/server/OperatorRecovery.slow.test.ts",
     "test/server/People.slow.test.ts",
-    "test/server/ReopenOverlap.slow.test.ts",
     "test/server/ScimLifecycle.slow.test.ts",
     "test/server/ScimPostgres.slow.test.ts",
     "test/server/SeedPeople.slow.test.ts",

@@ -105,7 +105,7 @@ const betweenSkips = Effect.fnUntraced(function* (input: {
   readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
 }): Effect.fn.Return<boolean, RepoError, Repo> {
   if (!A.isReadonlyArrayNonEmpty(input.ids)) return false
-  const diff = yield* runGit(["diff", "--name-only", "-z", input.from, input.to, "--"])
+  const diff = yield* runGit(["diff", "--no-renames", "--name-only", "-z", input.from, input.to, "--"])
   const changedFiles = yield* readEntries(diff)
   if (!A.isReadonlyArrayNonEmpty(changedFiles)) return true
   const { plan } = yield* planForDiff({
@@ -290,7 +290,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
       if (!A.isReadonlyArrayNonEmpty(runs)) return O.none()
       const merge = yield* runGit(["merge-base", onto, commit])
       const base = yield* readLine(merge)
-      const diff = yield* runGit(["diff", "--name-only", "-z", base, commit, "--"])
+      const diff = yield* runGit(["diff", "--no-renames", "--name-only", "-z", base, commit, "--"])
       const changedFiles = yield* readEntries(diff)
       const { plan, selection } = yield* planForDiff({
         base,

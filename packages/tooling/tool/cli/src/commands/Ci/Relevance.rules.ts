@@ -103,71 +103,17 @@ export const mergeGroupPull = (run: WorkflowRun): O.Option<number> =>
     O.map(Number)
   )
 
-/** How long before a merge its push run may be made, the clocks of two services apart. */
-const pushBefore = Duration.minutes(1)
-
-/** How long after a merge its push run may be made. */
-const pushAfter = Duration.minutes(15)
-
-/** The merged pull request whose merge is the latest at or before a run's making, a minute's slack allowed. */
-const latestMergeBefore = (input: {
-  readonly run: WorkflowRun
-  readonly pulls: ReadonlyArray<PullRequestRead>
-}): O.Option<PullRequestRead> =>
-  pipe(
-    input.pulls,
-    A.filter((pull) =>
-      O.exists(pull.mergedAt, (merged) =>
-        DateTime.isLessThanOrEqualTo(merged, DateTime.addDuration(input.run.created_at, pushBefore))
-      )
-    ),
-    A.sort(
-      Order.mapInput(Order.flip(DateTime.Order), (pull: PullRequestRead) =>
-        O.getOrElse(pull.mergedAt, () => pull.createdAt)
-      )
-    ),
-    A.head
-  )
-
-/**
- * The push run on `main` a merge made: the first push run on `main` made from a minute before the merge to fifteen
- * minutes after it, when no other merge came between. None when there is none.
- *
- * **Details**
- *
- * The listing names no commit, so the merge is matched by time. A push run belongs to the latest merge at or before
- * it, so two merges within the same minutes never count one push twice: the earlier gets none.
- *
- * @category getters
- */
-export const pushRunOf = (input: {
-  readonly pull: PullRequestRead
-  readonly runs: ReadonlyArray<WorkflowRun>
-  readonly pulls: ReadonlyArray<PullRequestRead>
-}): O.Option<WorkflowRun> =>
-  O.flatMap(input.pull.mergedAt, (merged) =>
-    pipe(
-      input.runs,
-      A.filter(
-        (run) =>
-          run.event === CiEvent.Enum.push &&
-          O.contains(run.head_branch, "main") &&
-          DateTime.between(run.created_at, {
-            minimum: DateTime.subtractDuration(merged, pushBefore),
-            maximum: DateTime.addDuration(merged, pushAfter)
-          })
-      ),
-      A.sort(Order.mapInput(DateTime.Order, (run: WorkflowRun) => run.created_at)),
-      A.head,
-      O.filter((run) =>
-        O.exists(latestMergeBefore({ run, pulls: input.pulls }), (owner) => owner.number === input.pull.number)
-      )
-    )
-  )
+/** Whether a run is one the push to `main` made. */
+const isMainPush = (run: WorkflowRun): boolean => run.event === CiEvent.Enum.push && O.contains(run.head_branch, "main")
 
 /**
  * The runs of a merged pull request, each with its event: its own pull request runs (the census's rule: its branch,
  * made in its life), its merge groups' runs (by the queue's branch) and the push its merge made.
+ *
+ * **Details**
+ *
+ * A push run is the merge's when it checked the merge's own commit, so merges that land seconds apart never take each
+ * other's. Where one push brought several merges, the last of them has the run and the others have none.
  *
  * @category getters
  */
@@ -186,7 +132,11 @@ export const runsOfPull = (input: {
     input.runs,
     (run) => run.event === CiEvent.Enum.merge_group && O.contains(mergeGroupPull(run), input.pull.number)
   )
-  return pipe(own, A.appendAll(groups), A.appendAll(O.toArray(pushRunOf(input))))
+  const pushes = A.filter(
+    input.runs,
+    (run) => isMainPush(run) && O.exists(input.pull.mergeCommit, (commit) => O.contains(run.head_sha, commit))
+  )
+  return pipe(own, A.appendAll(groups), A.appendAll(pushes))
 }
 
 interface RunBoundary {
@@ -213,26 +163,16 @@ const branchOwners = () => {
   return { open, close, owner }
 }
 
-// A newer eligible merge supersedes every older one. Only its first main push counts.
-const pushOwners = () => {
-  let pending = O.none<{ readonly number: number; readonly until: DateTime.Utc }>()
-  const start = (pull: PullRequestRead): ReadonlyArray<RunBoundary> =>
-    pull.mergedAt.pipe(
-      O.toArray,
-      A.map((merged) => ({
-        at: DateTime.subtractDuration(merged, pushBefore),
-        apply: () => {
-          pending = O.some({ number: pull.number, until: DateTime.addDuration(merged, pushAfter) })
-        }
-      }))
+/** Each merged pull request's number, by the commit its merge made. */
+const numbersByCommit = (pulls: ReadonlyArray<PullRequestRead>): HashMap.HashMap<string, number> =>
+  HashMap.fromIterable(
+    A.flatMap(pulls, (pull) =>
+      pull.mergeCommit.pipe(
+        O.toArray,
+        A.map((commit) => [commit, pull.number] as const)
+      )
     )
-  const claim = (run: WorkflowRun) => {
-    const owner = O.filter(pending, ({ until }) => DateTime.isLessThanOrEqualTo(run.created_at, until))
-    pending = O.none()
-    return O.map(owner, (pull) => pull.number)
-  }
-  return { start, claim }
-}
+  )
 
 /**
  * Group the listing by pull number for both job selection and billing.
@@ -249,11 +189,11 @@ export const runsByPull = (input: {
   readonly pulls: ReadonlyArray<PullRequestRead>
 }): HashMap.HashMap<number, ReadonlyArray<WorkflowRun>> => {
   const branches = branchOwners()
-  const pushes = pushOwners()
+  const merges = numbersByCommit(input.pulls)
   const ownerOf = (run: WorkflowRun) => {
     if (run.event === CiEvent.Enum.pull_request) return O.flatMap(run.head_branch, branches.owner)
     if (run.event === CiEvent.Enum.merge_group) return mergeGroupPull(run)
-    if (run.event === CiEvent.Enum.push && O.contains(run.head_branch, "main")) return pushes.claim(run)
+    if (isMainPush(run)) return O.flatMap(run.head_sha, (commit) => HashMap.get(merges, commit))
     return O.none<number>()
   }
   let owners = HashMap.empty<number, number>()
@@ -264,11 +204,9 @@ export const runsByPull = (input: {
       if (O.isSome(owner)) owners = HashMap.set(owners, position, owner.value)
     }
   }))
-  // Stable ties put openings before runs and closings after them. For simultaneous merges
-  // the first pull in the listing wins, as in latestMergeBefore.
+  // Stable ties put openings before runs and closings after them.
   const timeline = [
     ...A.map(input.pulls, (pull) => ({ at: pull.createdAt, apply: () => branches.open(pull) })),
-    ...A.flatMap(A.reverse(input.pulls), pushes.start),
     ...visits,
     ...A.flatMap(input.pulls, (pull) =>
       pull.closedAt.pipe(
@@ -504,10 +442,8 @@ export const taskFactsOf = (input: {
  * (`transit`) has none, so it appears only among what the listed tasks wait for. It is read as the plan reads it, from
  * the workspaces and the `turbo.json` files of the checkout the report runs in. A workspace that checkout does not hold
  * counts as reached. The lockfile is left to `globalTouched`. Each id is worked out once.
- *
- * @category getters
  */
-export const unlistedReach = (input: {
+const unlistedReach = (input: {
   readonly changed: ReadonlyArray<string>
   readonly packages: ReadonlyArray<ProfilePackage>
   readonly taskSpecs: ReadonlyArray<TaskSpec>
@@ -535,6 +471,61 @@ export const unlistedReach = (input: {
         return reached
       })
     )
+}
+
+/**
+ * What a change reaches that a task's own facts do not say, each asked by turbo's id for a task: `unlisted` for one
+ * turbo's summary leaves out, and `beyondInputs` for one that reads more than its inputs name.
+ *
+ * @see {@link taskReachOf} for the answers of one change
+ * @category models
+ */
+export interface TaskReach {
+  readonly unlisted: (taskId: string) => boolean
+  readonly beyondInputs: (taskId: string) => boolean
+}
+
+/** The task that writes every package's generated tests, by turbo's id. */
+const generatedWrite = "@inventory/patches#generated:write"
+
+/**
+ * Whether one of the changed paths is a source `generated:write` reads: a package's `package.json`, a `tsconfig` file
+ * beside it, or its TypeScript under `src/`.
+ */
+const generatedSourceChanged = (input: {
+  readonly changed: ReadonlyArray<string>
+  readonly packages: ReadonlyArray<ProfilePackage>
+}): boolean => {
+  const folders = HashSet.fromIterable(A.map(input.packages, (one) => one.dir))
+  return A.some(input.changed, (path) => {
+    const source = Str.match(/^(.+?)\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json|src\/.+(?<!\.d)\.tsx?)$/)(path)
+    return O.exists(source, ([, folder]) => folder !== undefined && HashSet.has(folders, folder))
+  })
+}
+
+/**
+ * What one change reaches beyond the facts of the tasks that ran.
+ *
+ * **Details**
+ *
+ * `generated:write` alone reads more than its inputs name. A task that waits for it takes its hash, so its inputs leave
+ * out the packages' sources, or an edit to one package would run every package's checks again. A changed source needs
+ * the task all the same.
+ *
+ * **Gotchas**
+ *
+ * A task that waits for one reached beyond its inputs is not reached through it: its own package's sources are among
+ * its own inputs.
+ *
+ * @category getters
+ */
+export const taskReachOf = (input: {
+  readonly changed: ReadonlyArray<string>
+  readonly packages: ReadonlyArray<ProfilePackage>
+  readonly taskSpecs: ReadonlyArray<TaskSpec>
+}): TaskReach => {
+  const generated = generatedSourceChanged(input)
+  return { unlisted: unlistedReach(input), beyondInputs: (taskId) => generated && taskId === generatedWrite }
 }
 
 /**
@@ -576,34 +567,38 @@ const reachedIds = (input: {
   )
 }
 
+/** Why a task ran that the change did not reach. */
+const needlessCause = (input: { readonly task: TaskFacts; readonly forced: boolean }) => {
+  if (input.task.forced || input.forced) return "ForcedRun"
+  return A.isReadonlyArrayNonEmpty(input.task.globalTouched) ? "WiderInputs" : "NoCacheResult"
+}
+
 /**
  * What each task of a job is to the change, in the order given.
  *
  * **Details**
  *
  * A law listed as reading the whole tree is `WholeTree`; a task with a changed path among its own inputs, or that waits
- * for such a task at any depth, is `Reached`, and so is one that waits for a task turbo's summary leaves out and
- * `unlisted` answers for; a task turbo replayed is `Replayed`. Any other task ran though the change
- * did not reach it: `ForcedRun` when its turbo run or its whole job was forced, `WiderInputs` when the change reached it only through what
- * every task hashes, and `NoCacheResult` otherwise.
+ * for such a task at any depth, is `Reached`. So is one that waits for a task turbo's summary leaves out, where
+ * `unlisted` says so, and one the change reaches beyond its inputs, where `beyondInputs` says so. A task turbo replayed
+ * is `Replayed`. Any other task ran though the change did not reach it: `ForcedRun` when its turbo run or its whole job
+ * was forced, `WiderInputs` when the change reached it only through what every task hashes, and `NoCacheResult`
+ * otherwise.
  *
  * @category getters
  */
 export const taskVerdicts = (input: {
   readonly tasks: ReadonlyArray<TaskFacts>
   readonly forced: boolean
-  readonly unlisted: (taskId: string) => boolean
+  readonly reach: TaskReach
 }): ReadonlyArray<TaskVerdict> => {
-  const tasks = input.tasks
-  const reached = reachedIds(input)
+  const { tasks, reach } = input
+  const reached = reachedIds({ tasks, unlisted: reach.unlisted })
   return A.map(tasks, (task): TaskVerdict => {
     if (WholeTreeLaw.is(task.task)) return TaskVerdict.cases.WholeTree.make({})
-    if (HashSet.has(reached, task.taskId)) return TaskVerdict.cases.Reached.make({})
+    if (HashSet.has(reached, task.taskId) || reach.beyondInputs(task.taskId)) return TaskVerdict.cases.Reached.make({})
     if (task.replayed) return TaskVerdict.cases.Replayed.make({})
-    if (task.forced || input.forced) return TaskVerdict.cases.Irrelevant.make({ cause: "ForcedRun" })
-    if (A.isReadonlyArrayNonEmpty(task.globalTouched))
-      return TaskVerdict.cases.Irrelevant.make({ cause: "WiderInputs" })
-    return TaskVerdict.cases.Irrelevant.make({ cause: "NoCacheResult" })
+    return TaskVerdict.cases.Irrelevant.make({ cause: needlessCause({ task, forced: input.forced }) })
   })
 }
 
@@ -815,7 +810,7 @@ export const jobPart = (input: {
   readonly times: O.Option<JobTimes>
   readonly timesWanted: boolean
   readonly forced: boolean
-  readonly unlisted: (taskId: string) => boolean
+  readonly reach: TaskReach
 }): JobPart => {
   const billed = billedMinutes(input.job)
   const bare = bareJobName(input.job.name)
@@ -844,7 +839,7 @@ export const jobPart = (input: {
       O.match(input.times, {
         onNone: () => part({ timesUnread: input.timesWanted && billed > 0 ? 1 : 0 }),
         onSome: (times) => {
-          const verdicts = taskVerdicts({ tasks: times.tasks, forced: input.forced, unlisted: input.unlisted })
+          const verdicts = taskVerdicts({ tasks: times.tasks, forced: input.forced, reach: input.reach })
           const shares = billedShares({ billed, tasks: times.tasks })
           return part({
             ...sharesByVerdict({ verdicts, shares }),
@@ -898,7 +893,7 @@ export const pullRelevanceOf = (input: {
   readonly table: ReadonlyArray<Partition>
 }): PullRelevance => {
   const whole = pathsWhole(input.pull)
-  const unlisted = unlistedReach({
+  const reach = taskReachOf({
     changed: input.pull.paths,
     packages: input.packages,
     taskSpecs: input.taskSpecs
@@ -912,7 +907,7 @@ export const pullRelevanceOf = (input: {
         times: whole ? timesOfJob({ name: job.name, times: one.times, table: input.table }) : O.none(),
         timesWanted: whole && O.isSome(timesArtifactOf({ name: job.name, table: input.table })),
         forced: forcedJob({ name: job.name, event: one.read.run.event, table: input.table }),
-        unlisted
+        reach
       })
     })
     return { run: one.read.run, parts }

@@ -6,6 +6,7 @@
  *
  * **Details**
  *
+ * In an organization no operator has set up, an admin reads the list and is told why it cannot be changed.
  * {@link setRole} and {@link remove} handle the two optimistic writes. {@link AddPersonDialog} collects the new
  * member's details.
  *
@@ -25,7 +26,7 @@ import { actor as signedIn } from "../Session/Session.atoms.ts"
 import { AddPersonDialog } from "./AddPerson.component.tsx"
 import { peopleDetails, peopleLabels } from "./Groups.atoms.ts"
 import { GroupsRoles, GroupsTeams } from "./Groups.component.tsx"
-import { people, peoplePage, peopleWritePath, refreshAfterAdd, remove, setRole } from "./People.atoms.ts"
+import { people, peoplePage, peopleWritable, refreshAfterAdd, remove, setRole } from "./People.atoms.ts"
 import { peopleDetailBook } from "./People.catalog.ts"
 import { readFailure } from "./People.rules.ts"
 import { PeopleCount } from "./PeopleCount.component.tsx"
@@ -64,9 +65,9 @@ export function PeoplePage({ view, onViewChange }: PeoplePageProps) {
   const who = useAtomValue(signedIn)
   const admin = O.exists(who, (member) => hasRole(member.role, "admin"))
   const list = useAtomValue(people)
-  const writer = useAtomValue(peopleWritePath)
+  const writable = useAtomValue(peopleWritable)
   const current = memberView({ admin, view })
-  const canAdd = showAddPerson({ admin, current, writable: O.isSome(writer) })
+  const canAdd = showAddPerson({ admin, current, writable })
   // The two writes the list's cells make are mounted while the page is, so one under way is not let go.
   useAtomMount(setRole)
   useAtomMount(remove)

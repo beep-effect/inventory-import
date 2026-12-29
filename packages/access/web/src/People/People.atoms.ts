@@ -7,7 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Latch from "effect/Latch"
 import * as O from "effect/Option"
@@ -19,15 +19,14 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type * as Command from "@alchemy.run/domain/Command"
 
-import { ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
-import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
+import { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
+import type { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { removedBeforeTheList, roleChangedBeforeTheList } from "@inventory/access-domain/People/ListBehind.rules"
 import { missingPersonError, sayMemberActRefusal } from "@inventory/access-domain/People/MemberAct.rules"
 import * as ChangeRoleCommand from "@inventory/access-domain/People/commands/ChangeRole.command"
 import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
-import { apiRuntime, invalidate, outlivesThePage } from "@inventory/client/Api.runtime"
+import { apiRuntime, invalidate } from "@inventory/client/Api.runtime"
 import { keptOfMember, member, memberKey, ofMember } from "@inventory/client/Member.atoms"
 import { notSentElsewhere } from "@inventory/client/Member.runtime"
 import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
@@ -41,99 +40,81 @@ import { toast } from "@inventory/ui/components/toast"
 
 import { accessKeys } from "../Access.data.ts"
 import { accessApi } from "../Access.runtime.ts"
+import { readFailure } from "./People.rules.ts"
 import { modelPeople, modelRemove, modelRole, readThrough, recoverySchedule, sendModelPress } from "./People.runtime.ts"
 import { PersonRow } from "./values/PersonRow.value.ts"
 import { RoleChange } from "./values/RoleChange.value.ts"
 
-/**
- * The server's list when {@link PeopleWritePath} selects the Stored writer.
- * {@link people} draws pending changes over the selected list.
- *
- * @category constants
- */
-const storedPeople = accessApi.query((api) => api.people.list(), {
-  keep: "Unwatched",
-  reactivityKeys: O.some(accessKeys.people)
-})
-
-/** The authoritative read of {@link PeopleWritePath}, scoped to the page's member.
- *
- * @category constants
- */
-const writePath = accessApi.query((api) => api.people.writePath(), {
+/** Whether an operator has set up the organization, read for the page's member. */
+const setUpRead = accessApi.query((api) => api.people.setUp(), {
   keep: "Unwatched",
   reactivityKeys: O.none()
 })
 
-const currentPath = (result: Atom.Type<typeof writePath>): O.Option<PeopleWritePath> =>
-  AsyncResult.isSuccess(result) && !result.waiting ? O.some(result.value) : O.none()
-
-/** The page's {@link PeopleWritePath} selection, if known.
+/**
+ * Whether the organization is set up ({@link OrganizationSetUp}), none until it is read and none from a failed read
+ * until a later one answers. An answer whose read did not fail stands while the page asks again.
  *
- * @category constants
+ * @see {@link setUpFailed} for the failure of the read
+ * @category getters
  */
-export const peopleWritePath = Atom.map(writePath, currentPath)
+export const organizationSetUp = Atom.map(setUpRead, (read): O.Option<OrganizationSetUp> =>
+  AsyncResult.isFailure(read) ? O.none() : AsyncResult.value(read)
+)
+
+/**
+ * Why the page cannot tell whether the organization is set up.
+ *
+ * @see {@link organizationSetUp} for the answer
+ * @category getters
+ */
+export const setUpFailed = Atom.map(setUpRead, readFailure)
+
+/**
+ * Whether the last read of the set-up failed, also while the page asks again: the list is drawn without Remove until an
+ * answer arrives, as {@link organizationSetUp} is none and every other control is gone until then.
+ *
+ * @see {@link setUpFailed} for what the page says once it has stopped asking
+ * @category getters
+ */
+export const setUpUnread = Atom.map(setUpRead, AsyncResult.isFailure)
+
+/**
+ * Whether the organization's people can be changed: known, and set up. A control that changes them is drawn only then.
+ *
+ * @see {@link organizationSetUp} for the answer behind it
+ * @category getters
+ */
+export const peopleWritable = Atom.map(organizationSetUp, O.exists(OrganizationSetUp.guards.SetUp))
 
 /** How many roster reads this member's page has begun. */
 const rosterReads = keptOfMember(() => 0)
 
 // Asked again from outside a read: a read that refreshed its own source was built twice, and asked the server twice.
 // A model list asked again is a read begun, so a read after a write that began before it gives its list no more.
-const askRosterAgain = (registry: AtomRegistry.AtomRegistry): void =>
-  O.match(registry.get(peopleWritePath), {
-    onNone: () => registry.refresh(writePath),
-    onSome: (path) =>
-      PeopleWritePath.match(path, {
-        Stored: () => registry.refresh(storedPeople),
-        Model: () => {
-          registry.set(rosterReads, registry.get(rosterReads) + 1)
-          registry.refresh(modelPeople)
-        }
-      })
-  })
+const askRosterAgain = (registry: AtomRegistry.AtomRegistry): void => {
+  registry.set(rosterReads, registry.get(rosterReads) + 1)
+  registry.refresh(modelPeople)
+}
 
-type RosterError = Atom.Failure<typeof writePath | typeof storedPeople | typeof modelPeople>
-
-const roster = Atom.readable(
-  (get): AsyncResult.AsyncResult<ReadonlyArray<Person>, RosterError> => {
-    const selection = get(writePath)
-    if (AsyncResult.isFailure(selection)) return AsyncResult.failure(selection.cause)
-    return selection.pipe(
-      currentPath,
-      O.match({
-        onNone: () => AsyncResult.initial(true),
-        onSome: (path) => (PeopleWritePath.guards.Model(path) ? get(modelPeople) : get(storedPeople))
-      })
-    )
-  },
-  // Only the list the page reads is watched, so only it is asked again.
-  (refresh) => {
-    refresh(storedPeople)
-    refresh(modelPeople)
-  }
-)
-
-/** The selected roster with {@link shown} drawing pending changes from {@link setRole} and {@link remove} over it.
+/** The organization's people with {@link shown} drawing pending changes from {@link setRole} and {@link remove} over
+ * them.
  *
  * @category constants
  */
-export const people = shown(roster)
+export const people = shown(modelPeople)
 
-// The model write installs the roster it read through its receipt before settling. Compatibility writes use the
-// optimistic helper's ordinary refresh at settlement.
-const settlingPeople = Struct.assign(people, {
-  source: Atom.readable(
-    (get) => get(roster),
-    (refresh) => refresh(storedPeople)
-  )
-})
+// A write installs the list it read through its receipt before settling, so settling asks for nothing again.
+const settlingPeople = Struct.assign(people, { source: Atom.readable((get) => get(modelPeople)) })
 
-/** Asks for the people again: the selected list, or the {@link peopleWritePath} selection while it is not known.
+/** Asks for the people again, and whether the organization is set up while that is not known
+ * ({@link organizationSetUp}).
  *
  * @category programs
  */
 export const askPeopleAgain = Atom.fnSync((_: void, get) => {
   askRosterAgain(get.registry)
+  if (O.isNone(get.registry.get(organizationSetUp))) get.registry.refresh(setUpRead)
 })
 
 /** The page owns the retry lifetime. Leaving People ends list recovery for {@link refreshAfterAdd},
@@ -143,8 +124,8 @@ export const askPeopleAgain = Atom.fnSync((_: void, get) => {
  */
 export const peoplePage = Atom.readable((get) => {
   const closed = Latch.makeUnsafe()
-  const selection = get.once(writePath)
-  if (!selection.waiting && !AsyncResult.isInitial(selection)) get.refresh(writePath)
+  const asked = get.once(setUpRead)
+  if (!asked.waiting && !AsyncResult.isInitial(asked)) get.refresh(setUpRead)
   get.addFinalizer(() => {
     closed.openUnsafe()
   })
@@ -172,32 +153,14 @@ const pageOfPress = (registry: AtomRegistry.AtomRegistry) => {
  * waits for it. */
 const savingRoles = keptOfMember(() => HashSet.empty<MemberId>())
 
-/**
- * A {@link ListBehind} answer describes a change the server recorded before its list showed it: said as news, with
- * no failure title, in the server's sentence ("Tom Becker was removed. The list will show the change in a
- * moment."). Any other answer says nothing.
- */
-const sayListBehind: {
-  <Input>(input: Input, registry: AtomRegistry.AtomRegistry): (answer: unknown) => void
-  <Input>(answer: unknown, input: Input, registry: AtomRegistry.AtomRegistry): void
-} = dual(3, <Input>(answer: unknown, _input: Input, _registry: AtomRegistry.AtomRegistry): void => {
-  if (ListBehind.is(answer)) toast.info(answer.reason)
-})
-
-const selectWrite = <A, E, R, B, F, Q>(act: {
-  readonly stored: Effect.Effect<A, E, R>
-  readonly model: (actor: Member) => Effect.Effect<B, F, Q>
-}): Effect.Effect<A | B, E | F | ReturnType<typeof notSentElsewhere>, R | Q | AtomRegistry.AtomRegistry> =>
+/** Sends a change to the access model as the member signed in; nothing is sent once nobody is. */
+const asMember = <A, E, R>(
+  send: (actor: Member) => Effect.Effect<A, E, R>
+): Effect.Effect<A, E | ReturnType<typeof notSentElsewhere>, R | AtomRegistry.AtomRegistry> =>
   Effect.flatMap(AtomRegistry.AtomRegistry, (registry) =>
-    O.match(registry.get(peopleWritePath), {
+    O.match(registry.get(member), {
       onNone: () => Effect.fail(notSentElsewhere()),
-      onSome: (path): Effect.Effect<A | B, E | F | ReturnType<typeof notSentElsewhere>, R | Q> =>
-        PeopleWritePath.guards.Stored(path)
-          ? act.stored
-          : O.match(registry.get(member), {
-              onNone: () => Effect.fail(notSentElsewhere()),
-              onSome: act.model
-            })
+      onSome: (actor): Effect.Effect<A, E | ReturnType<typeof notSentElsewhere>, R> => send(actor)
     })
   )
 
@@ -290,18 +253,7 @@ const removeOnModel = (change: { readonly person: Person; readonly actor: Member
     })
   })
 
-const saveRole = (input: RoleChange) =>
-  selectWrite({
-    stored: accessApi.send((api) =>
-      outlivesThePage(
-        api.people.setRole({
-          params: { memberId: input.person.memberId },
-          payload: ChangeRole.make({ role: input.role })
-        })
-      )
-    ),
-    model: (actor) => changeOnModel({ input, actor })
-  })
+const saveRole = (input: RoleChange) => asMember((actor) => changeOnModel({ input, actor }))
 
 /**
  * The send behind {@link setRole}. A role change, shown at once and put back, with the reason, if the server
@@ -330,7 +282,7 @@ const sendRoleChange = Effect.fn("PeopleScreen.setRole")(function* (
 
 /**
  * The {@link optimisticWrite} behind each role selector. A {@link RoleChange} recorded before the list showed it
- * is reported as news on {@link ListBehind}.
+ * is said as news, and the list is asked for until it shows it.
  *
  * @category programs
  */
@@ -344,30 +296,24 @@ export const setRole = optimisticWrite({
     )
   ],
   failed: (input) => `${input.person.name}'s role was not changed.`,
-  settled: O.some(accessKeys.activity),
-  onAnswer: sayListBehind
+  settled: O.some(accessKeys.activity)
 })
 
 /**
  * A {@link Person} removal, shown at once and put back, with the reason, if the server refuses (an organization
- * keeps an admin). A removal recorded before the list showed it is reported as news on {@link ListBehind}.
+ * keeps an admin). A removal recorded before the list showed it is said as news, as for {@link setRole}.
  *
  * @category programs
  */
 export const remove = optimisticWrite({
-  send: (person: Person) =>
-    selectWrite({
-      stored: accessApi.send((api) => outlivesThePage(api.people.remove({ params: { memberId: person.memberId } }))),
-      model: (actor) => removeOnModel({ person, actor })
-    }),
+  send: (person: Person) => asMember((actor) => removeOnModel({ person, actor })),
   changes: [
     optimisticChange(settlingPeople, (list: ReadonlyArray<Person>, person: Person) =>
       A.filter(list, (entry) => entry.memberId !== person.memberId)
     )
   ],
   failed: (person) => `${person.name} was not removed.`,
-  settled: O.some(accessKeys.activity),
-  onAnswer: sayListBehind
+  settled: O.some(accessKeys.activity)
 })
 
 /** Writes the selected person's role with {@link setRole} through the same registry as their table.
@@ -391,7 +337,7 @@ const recoverOldAdd = (asked: {
   AtomRegistry.AtomRegistry.pipe(
     Effect.flatMap((registry) =>
       Effect.sync(() => askRosterAgain(registry)).pipe(
-        Effect.andThen(AtomRegistry.getResult(registry, roster, { suspendOnWaiting: true })),
+        Effect.andThen(AtomRegistry.getResult(registry, modelPeople, { suspendOnWaiting: true })),
         Effect.map(A.some((person: Person) => person.memberId === asked.answer.person.memberId)),
         Effect.orElseSucceed(() => false),
         Effect.flatMap((visible) =>
@@ -425,10 +371,7 @@ const recoverAdd = ({
         newestRoster({ registry, read: readThrough(commits).pipe(Effect.retry(recoverySchedule)) }).pipe(
           Effect.tap((newest) =>
             Effect.sync(() => {
-              if (!here()) return
-              if (!O.exists(registry.get(peopleWritePath), PeopleWritePath.guards.Model))
-                return askRosterAgain(registry)
-              if (O.isSome(newest)) registry.set(modelPeople, newest.value)
+              if (here() && O.isSome(newest)) registry.set(modelPeople, newest.value)
             })
           ),
           Effect.asVoid
@@ -436,7 +379,7 @@ const recoverAdd = ({
     })
   )
 
-/** Refresh Add's selected list and recover a committed 202 ({@link ListBehind}) while People stays open.
+/** Refresh the list after an add and recover a committed 202 ({@link ListBehind}) while People stays open.
  *
  * @category programs
  */

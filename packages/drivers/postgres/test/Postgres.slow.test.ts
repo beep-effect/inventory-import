@@ -20,7 +20,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 
-import { sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { pgTable, text } from "drizzle-orm/pg-core"
 
 import type { Builders, PostgresOptions, PostgresShape } from "@beep/postgres/Postgres"
@@ -40,6 +40,8 @@ class Cluster extends Context.Service<Cluster, ClusterShape>()($I.id("Cluster"))
 class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>($I.id("Refused"))("Refused", {}) {}
 
 const kept = pgTable("kept", { id: text().primaryKey(), body: text().notNull() })
+const tables = pgTable("pg_tables", { tablename: text().notNull(), schemaname: text().notNull() })
+const ours = eq(tables.schemaname, "public")
 const first = [`CREATE TABLE "kept" (id text PRIMARY KEY, body text NOT NULL)`]
 const second = [`ALTER TABLE "kept" ADD CONSTRAINT "kept_body_filled" CHECK (body <> '')`]
 
@@ -73,6 +75,21 @@ layer(Cluster.layer, { timeout: "60 seconds" })("a PostgreSQL transaction", (it)
       const seen = yield* rows(other)
       expect([db.applied, other.applied]).toEqual([1, 0])
       expect([answer, seen]).toEqual(["written", [{ id: "a", body: "one" }]])
+    })
+  )
+
+  it.effect(
+    "runs on a database that another program upgrades, and creates nothing there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Cluster | Scope.Scope> {
+      const cluster = yield* Cluster
+      const url = yield* cluster.fresh
+      const db = yield* Effect.map(Layer.build(Postgres.existing(url)), Context.get(Postgres))
+      const before = yield* db.transaction((tx) => tx.select({ name: tables.tablename }).from(tables).where(ours))
+      const owner = yield* opened({ url, migrations: [first] })
+      yield* owner.transaction(write)
+      const seen = yield* rows(db)
+      expect([db.applied, before]).toEqual([0, []])
+      expect(seen).toEqual([{ id: "a", body: "one" }])
     })
   )
 

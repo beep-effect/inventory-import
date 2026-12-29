@@ -6,7 +6,7 @@
  * The view uses the same event handlers as the {@link Organization} aggregate. The server can check whether
  * the organization has been founded without exposing the aggregate to a browser or requiring a user session.
  *
- * decision: 2026-12-16-an-organizations-people-writes-move-to-the-model-at-its-founding
+ * decision: 2026-12-29-people-are-changed-only-after-an-organization-is-set-up
  *
  * @packageDocumentation
  */
@@ -27,10 +27,9 @@ import * as RoleChangeCounted from "./events/RoleChangeCounted.event.ts"
  *
  * **Details**
  *
- * When the membership projection has already written rows for the organization, `peopleFounded`
- * selects the access model without reading this view. Otherwise, it checks the organization's record.
- * {@link OrganizationState.Founded} sends membership changes to the model. Without a founding event,
- * the view starts in {@link OrganizationState.Unfounded} and the site uses its existing membership store.
+ * The People page offers changes in an organization that is {@link OrganizationState.Founded}. Without a founding
+ * event the view starts in {@link OrganizationState.Unfounded}, and the page says that an operator has yet to set the
+ * organization up.
  *
  * **Gotchas**
  *

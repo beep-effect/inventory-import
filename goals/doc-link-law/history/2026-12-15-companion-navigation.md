@@ -30,7 +30,7 @@ Chromium follows each link with JavaScript disabled and reads the target heading
 In JSON-LD each declaration's canonical URL must have a `https://schema.org/relatedLink`
 edge to the other URL.
 
-The [internal example](../../../packages/access/domain/src/internal/peopleAudit.ts) stays out of
+The [internal example](https://github.com/beep-effect/inventory-import/blob/5bd6cc8e15/packages/access/domain/src/internal/peopleAudit.ts) stays out of
 the public reference. The [hover test](../../../packages/tooling/tool/cli/test/DocCompanions.slow.test.ts)
 requests TypeScript Quick Info on the class `Said` and its namespace interface `Said.Encoded`.
 Each see tag must navigate to the other declaration's file and exact source span.

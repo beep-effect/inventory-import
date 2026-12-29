@@ -13,6 +13,8 @@ options:
   - "On every pull request"
 recommended: "Only when the app is reached"
 answer: "Only when the app is reached"
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-29-the-queue-and-main-do-the-short-check-for-documents#the merge queue runs all 34 tests for a documents-only change"
 ---
 
 # The saved-caller tests run on a pull request only when the change reaches the app

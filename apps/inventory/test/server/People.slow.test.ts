@@ -7,288 +7,265 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
-import * as Result from "effect/Result"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
-import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type * as Scope from "effect/Scope"
+import * as HttpClient from "effect/http/HttpClient"
 import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
-import * as SqlSchema from "effect/sql/SqlSchema"
-
-import { hashPassword } from "better-auth/crypto"
-
-import type { BetterAuth } from "@beep/better-auth/BetterAuth"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
-import type { AddPersonOutcome } from "@inventory/access-contract/People/People.payload"
-import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
 import { DefinedRole } from "@inventory/access-contract/People/values/DefinedRole.value"
-import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { Team } from "@inventory/access-contract/People/values/Team.value"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { withActingHeaders } from "@inventory/access-host/AccessTest"
-import { testAccountPassword } from "@inventory/access-host/TestAccounts"
-import { Forbidden } from "@inventory/kernel/AccessError"
-import { MemberId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
+import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 
-import { Api } from "../../src/api/v1/Api.contract.ts"
-import type { TestApiNeeds, TestFetch } from "./support/app.ts"
-import { SignedInTypedApp, answerAs, as, browser, signInApp, signInHeaders, signInStart } from "./support/app.ts"
+import { modelRoutePrefix } from "../../src/api/Model.contract.ts"
+import { TestFetch, answerAs, browser, signInApp, signInStart, siteClient, testOrigin } from "./support/app.ts"
+import { Deliveries, FoundedApp } from "./support/foundedPeople.ts"
 
-interface SignUpDetails {
-  readonly name: string
-  readonly email: string
-  readonly memberId: O.Option<string>
-}
+const reading = { method: "GET", body: O.none(), extra: {} } as const
+const removing = { method: "DELETE", body: O.none(), extra: {} } as const
+const posting = (body: unknown) => ({ method: "POST", body: O.some(body), extra: {} }) as const
 
-const signedUp: {
-  (options: SignUpDetails): (id: string) => Effect.Effect<void, never, SqlClient.SqlClient>
-  (id: string, options: SignUpDetails): Effect.Effect<void, never, SqlClient.SqlClient>
-} = dual(
-  2,
-  Effect.fn("signedUp")(function* (
-    id: string,
-    { name, email, memberId }: SignUpDetails
-  ): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
-    const sql = yield* SqlClient.SqlClient
-    yield* sql`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
-    VALUES (${id}, ${name}, ${email}, 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
-    yield* O.match(memberId, {
-      onNone: () => Effect.void,
-      onSome: (memberId) => sql`UPDATE member SET userId = ${id} WHERE id = ${memberId}`
-    })
-  }, Effect.orDie)
-)
+type Visitor = ReturnType<typeof browser>
 
-/** Runs a request that must be refused, and checks that its refusal is one of `refusal`'s class. */
-const refusedWith =
-  (refusal: S.Top) =>
-  <A, E, R>(request: Effect.Effect<A, E, R>) =>
-    Effect.flip(request).pipe(Effect.map((error) => expect(S.is(refusal)(error)).toBe(true)))
-
-const fromCaughtUpAdd = <E, R>(
-  add: Effect.Effect<AddPersonOutcome | ListBehind, E, R>
-): Effect.Effect<AddPersonOutcome, E, R> =>
-  add.pipe(
-    Effect.filterOrElse(
-      (answer): answer is AddPersonOutcome => !ListBehind.is(answer),
-      () => Effect.die(Invariant.make({ message: "Expected the people list to be caught up" }))
-    )
-  )
-
-layer(SignedInTypedApp)("people", (it) => {
-  it.effect(
-    "an admin adds a person who has signed up; nobody else can, and no organization loses its last admin",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      void,
-      // literal-case: HttpApi group names.
-      BetterAuth | SqlClient.SqlClient | TestApiNeeds<"activity" | "people">
-    > {
-      const client = yield* HttpApiTest.groups(Api, ["people", "activity"])
-      yield* signedUp("usr_dana", {
-        name: "Dana Whitfield",
-        email: "dana@example-works.test",
-        memberId: O.some("mem_dana")
-      })
-      const sql = yield* SqlClient.SqlClient
-      const hashed = yield* Effect.promise(() => hashPassword(testAccountPassword))
-      yield* sql`INSERT INTO account (id, accountId, providerId, userId, password, createdAt, updatedAt)
-        VALUES ('acc_dana', 'usr_dana', 'credential', 'usr_dana', ${hashed}, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`.pipe(
-        Effect.orDie
-      )
-      const danaHeaders = yield* signInHeaders("dana@example-works.test")
-      const asDana = withActingHeaders(danaHeaders)
-      yield* signedUp("usr_marcus", {
-        name: "Marcus Oyelaran",
-        email: "marcus@example-works.test",
-        memberId: O.some("mem_marcus")
-      })
-      yield* signedUp("usr_sam", { name: "Sam Okafor", email: "sam@example.test", memberId: O.none() })
-      const dana = as("mem_dana")
-
-      // Everyone in the organization can see who is in it; only an admin can change it.
-      const seen = yield* client.people.list().pipe(as("mem_priya"))
-      expect(A.map(seen, (person) => [person.name, person.role, O.map(person.email, Redacted.value)])).toEqual([
-        ["Dana Whitfield", "admin", O.some("dana@example-works.test")],
-        ["Marcus Oyelaran", "editor", O.some("marcus@example-works.test")],
-        ["Priya Raman", "viewer", O.none()]
-      ])
-      const add = {
-        payload: AddPerson.make({
-          email: Result.getOrThrow(AccountEmail.decodeResult("Sam@Example.test")),
-          role: "editor"
-        })
-      }
-      yield* client.people.add(add).pipe(as("mem_priya"), refusedWith(Forbidden))
-      yield* client.people.add(add).pipe(as("mem_marcus"), refusedWith(Forbidden))
-
-      // The email is matched whatever its case. An email nobody signed up with is refused in a sentence.
-      const sam = yield* client.people.add(add).pipe(dana, fromCaughtUpAdd, Effect.flatMap(Effect.fromResult))
-      expect([sam.name, sam.role, O.map(sam.email, Redacted.value)]).toEqual([
-        "Sam Okafor",
-        "editor",
-        O.some("sam@example.test")
-      ])
-      // Adding them again with the same role is the same add (a second press); with another role it is the email's
-      // problem, answered as data the form shows.
-      const again = yield* client.people.add(add).pipe(dana, fromCaughtUpAdd, Effect.flatMap(Effect.fromResult))
-      expect(again).toEqual(sam)
-      const otherRole = {
-        payload: AddPerson.make({
-          email: Result.getOrThrow(AccountEmail.decodeResult("sam@example.test")),
-          role: "viewer"
-        })
-      }
-      const refused = yield* client.people.add(otherRole).pipe(
-        dana,
-        fromCaughtUpAdd,
-        Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
-      )
-      expect(Struct.assign(refused, { problem: Redacted.value(refused.problem) })).toMatchObject({
-        kind: "AlreadyMember",
-        problem: "Sam Okafor is already in Example Works (test) as an editor.",
-        todo: "Change their role in the list instead."
-      })
-      // As typed, with spaces and capitals: the command's schema drops the spaces and lower-cases it, and the
-      // sentence names it that way.
-      const typed = yield* AddPerson.decodeEffect({ email: "  Nobody@Example.test ", role: "viewer" })
-      const unknown = yield* client.people.add({ payload: typed }).pipe(
-        dana,
-        fromCaughtUpAdd,
-        Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
-      )
-      expect(Struct.assign(unknown, { problem: Redacted.value(unknown.problem) })).toMatchObject({
-        kind: "NoAccount",
-        problem: "Nobody has signed up with nobody@example.test yet.",
-        todo: "Ask them to create an account, then add them here."
-      })
-
-      // The only admin cannot be demoted or removed, by themselves or by anyone.
-      const self = { params: { memberId: MemberId.make("mem_dana") } }
-      yield* client.people
-        .setRole({ ...self, payload: ChangeRole.make({ role: "editor" }) })
-        .pipe(dana, asDana, refusedWith(LastAdmin))
-      yield* client.people.remove(self).pipe(dana, refusedWith(LastAdmin))
-      // With a second admin, the first can step down.
-      const promoted = yield* client.people
-        .setRole({ params: { memberId: sam.memberId }, payload: ChangeRole.make({ role: "admin" }) })
-        .pipe(dana, asDana)
-      assertTrue(!ListBehind.is(promoted), "Expected the people list to be caught up")
-      expect(promoted.role).toBe("admin")
-      const stepped = yield* client.people
-        .setRole({ ...self, payload: ChangeRole.make({ role: "editor" }) })
-        .pipe(dana, asDana)
-      assertTrue(!ListBehind.is(stepped), "Expected the people list to be caught up")
-      expect(stepped.role).toBe("editor")
-      // Now Dana is an editor and can no longer manage people.
-      yield* client.people
-        .remove({ params: { memberId: MemberId.make("mem_priya") } })
-        .pipe(dana, refusedWith(Forbidden))
-
-      // Sam (now the admin) removes Marcus, who has not acted yet, and then Dana, whose name is on audit lines.
-      // The lines stay; the people are gone from the list and their accounts no longer open this organization.
-      const samIs = as(sam.memberId)
-      yield* client.people.remove({ params: { memberId: MemberId.make("mem_marcus") } }).pipe(samIs)
-      yield* client.people.remove({ params: { memberId: MemberId.make("mem_dana") } }).pipe(samIs)
-      const left = yield* client.people.list().pipe(samIs)
-      expect(A.map(left, (person) => person.name)).toEqual(["Priya Raman", "Sam Okafor"])
-      const gone = yield* SqlSchema.findAll({
-        Request: S.Void,
-        Result: S.Struct({ userId: S.NullOr(S.String), removedAt: S.NullOr(S.String) }),
-        execute: () => sql`SELECT userId, removedAt FROM member WHERE id = 'mem_dana'`
-      })(undefined).pipe(Effect.orDie)
-      expect(gone).toEqual([{ userId: null, removedAt: expect.any(String) }])
-      // A removed member cannot be removed twice, and the last admin still cannot remove themselves.
-      yield* client.people
-        .remove({ params: { memberId: MemberId.make("mem_dana") } })
-        .pipe(samIs, refusedWith(PersonNotFound))
-      yield* client.people.remove({ params: { memberId: sam.memberId } }).pipe(samIs, refusedWith(LastAdmin))
-
-      // Another organization's admin cannot see or touch these members.
-      const elena = as("mem_elena")
-      const theirs = yield* client.people.list().pipe(elena)
-      expect(A.some(theirs, (person) => person.name === "Sam Okafor")).toBe(false)
-      yield* client.people.remove({ params: { memberId: sam.memberId } }).pipe(elena, refusedWith(PersonNotFound))
-
-      // Each change is in the audit trail, under the name of who made it.
-      const trail = yield* client.activity.recent().pipe(samIs)
-      expect(A.map(trail, (row) => [row.action, row.detail, row.actorName])).toEqual(
-        expect.arrayContaining([
-          ["AddedPerson", "Sam Okafor as editor", "Dana Whitfield"],
-          ["ChangedRole", "Sam Okafor: editor to admin", "Dana Whitfield"],
-          ["ChangedRole", "Dana Whitfield: admin to editor", "Dana Whitfield"]
-        ])
-      )
-    })
-  )
+/** The names in the list as `visitor` reads it, each with its role and email. */
+const peopleSeenBy = Effect.fnUntraced(function* (
+  visitor: Visitor
+): Effect.fn.Return<ReadonlyArray<readonly [string, string, string | null]>, never, TestFetch> {
+  const answer = yield* visitor.send("/api/v1/people", reading)
+  expect(answer.status).toBe(200)
+  const people = yield* answerAs(answer, S.Array(Person))
+  return A.map(people, (person) => [person.name, person.role, person.email] as const)
 })
 
-layer(signInApp(signInStart))("people over HTTP session cookies", (it) => {
+/** The names and roles the People page lists for `visitor`: the page reads them from the access model, not over HTTP. */
+const listedOnThePage = Effect.fnUntraced(function* (
+  visitor: Visitor
+): Effect.fn.Return<ReadonlyArray<readonly [string, string]>, never, Scope.Scope | TestFetch> {
+  const site = yield* TestFetch
+  const access = yield* AccessMemberApi.clientHttp(`${testOrigin}${modelRoutePrefix}/access/member`).pipe(
+    Effect.provideService(HttpClient.HttpClient, siteClient(site))
+  )
+  const headers = {
+    origin: testOrigin,
+    "sec-fetch-site": "same-origin",
+    ...R.getSomes({ cookie: visitor.cookie() })
+  }
+  const people = yield* access.People({}, { headers }).pipe(Effect.orDie)
+  return A.map(people, (person) => [person.name, person.role] as const)
+})
+
+/** The rows of the people and the activity as stored, so a refused act can be shown to have written nothing. */
+const stored = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  const members = yield* sql`SELECT * FROM member ORDER BY id`
+  const lines = yield* sql`SELECT * FROM activity ORDER BY id`
+  return { members, lines }
+}).pipe(Effect.orDie)
+
+const signedInAs = Effect.fnUntraced(function* ({
+  address,
+  email
+}: {
+  readonly address: string
+  readonly email: string
+}): Effect.fn.Return<Visitor, never, TestFetch> {
+  const visitor = browser(address)
+  const answer = yield* visitor.signIn(email)
+  expect(answer.status).toBe(200)
+  return visitor
+})
+
+layer(FoundedApp, { timeout: "60 seconds" })("people of an organization an operator set up", (it) => {
   it.effect(
-    "carries acting person session headers through SessionIdentityLive for role changes",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, SqlClient.SqlClient | TestFetch> {
+    "an admin adds a person who has signed up; nobody else can, and no organization loses its last admin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, Deliveries | SqlClient.SqlClient | TestFetch> {
+      const { settled } = yield* Deliveries
       const sql = yield* SqlClient.SqlClient
       yield* sql`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
         VALUES ('usr_sam', 'Sam Okafor', 'sam@example.test', 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`.pipe(
         Effect.orDie
       )
-      const admin = browser("203.0.113.11")
-      const viewer = browser("203.0.113.12")
-      expect((yield* admin.signIn("dana@example-works.test")).status).toBe(200)
-      expect((yield* viewer.signIn("priya@example-works.test")).status).toBe(200)
+      yield* sql`INSERT INTO account (id, accountId, providerId, userId, password, createdAt, updatedAt)
+        SELECT 'acc_sam', 'usr_sam', 'credential', 'usr_sam', password, createdAt, updatedAt FROM account WHERE id = 'acc_dana'`.pipe(
+        Effect.orDie
+      )
+      const dana = yield* signedInAs({ address: "203.0.113.11", email: "dana@example-works.test" })
+      const marcus = yield* signedInAs({ address: "203.0.113.12", email: "marcus@example-works.test" })
+      const priya = yield* signedInAs({ address: "203.0.113.13", email: "priya@example-works.test" })
+      const elena = yield* signedInAs({ address: "203.0.113.14", email: "elena@sample-supply.test" })
+      const act = ({
+        by,
+        path,
+        options
+      }: {
+        readonly by: Visitor
+        readonly path: string
+        readonly options: Parameters<Visitor["send"]>[1]
+      }) => by.send(path, options).pipe(Effect.tap(() => settled))
 
-      const forbidden = yield* viewer.send("/api/v1/people/mem_marcus/role", {
-        method: "POST",
-        body: O.some({ role: "admin" }),
-        extra: {}
+      // Everyone in the organization can see who is in it; only an admin can change it.
+      const seen = yield* peopleSeenBy(priya)
+      expect(seen).toEqual([
+        ["Dana Whitfield", "admin", "dana@example-works.test"],
+        ["Marcus Oyelaran", "editor", "marcus@example-works.test"],
+        ["Priya Raman", "viewer", "priya@example-works.test"]
+      ])
+      const setUp = yield* dana.send("/api/v1/people/set-up", reading)
+      expect(setUp.json).toEqual(OrganizationSetUp.cases.SetUp.make({}))
+      const add = posting({ email: "Sam@Example.test", role: "editor" })
+      for (const other of [priya, marcus]) {
+        const forbidden = yield* act({ by: other, path: "/api/v1/people", options: add })
+        expect(forbidden.status).toBe(403)
+      }
+      const viewerPromotes = yield* act({
+        by: priya,
+        path: "/api/v1/people/mem_marcus/role",
+        options: posting({ role: "admin" })
       })
-      expect(forbidden.status).toBe(403)
+      expect(viewerPromotes.status).toBe(403)
 
-      const added = yield* admin.send("/api/v1/people", {
-        method: "POST",
-        body: O.some({ email: "sam@example.test", role: "editor" }),
-        extra: {}
-      })
+      // The email is matched whatever its case. An email nobody signed up with is refused in a sentence.
+      const added = yield* act({ by: dana, path: "/api/v1/people", options: add })
       expect(added.status).toBe(200)
-
-      const promoted = yield* admin.send("/api/v1/people/mem_marcus/role", {
-        method: "POST",
-        body: O.some({ role: "admin" }),
-        extra: {}
+      const { success: sam } = yield* answerAs(added, S.Struct({ success: Person }))
+      expect([sam.name, sam.role, sam.email]).toEqual(["Sam Okafor", "editor", "sam@example.test"])
+      // Adding them again with the same role is the same add (a second press); with another role it is the email's
+      // problem, answered as data the form shows.
+      const again = yield* act({ by: dana, path: "/api/v1/people", options: add })
+      expect(again.json).toEqual(added.json)
+      const otherRole = yield* act({
+        by: dana,
+        path: "/api/v1/people",
+        options: posting({ email: "sam@example.test", role: "viewer" })
       })
-      expect(promoted.status).toBe(200)
-
-      const demotedSelf = yield* admin.send("/api/v1/people/mem_dana/role", {
-        method: "POST",
-        body: O.some({ role: "editor" }),
-        extra: {}
+      expect(otherRole.json).toMatchObject({
+        failure: {
+          kind: "AlreadyMember",
+          problem: "Sam Okafor is already in Example Works (test) as an editor.",
+          todo: "Change their role in the list instead."
+        }
       })
-      expect(demotedSelf.status).toBe(200)
+      // As typed, with spaces and capitals: the command's schema drops the spaces and lower-cases it, and the
+      // sentence names it that way.
+      const unknown = yield* act({
+        by: dana,
+        path: "/api/v1/people",
+        options: posting({ email: "  Nobody@Example.test ", role: "viewer" })
+      })
+      expect(unknown.json).toMatchObject({
+        failure: {
+          kind: "NoAccount",
+          problem: "Nobody has signed up with nobody@example.test yet.",
+          todo: "Ask them to create an account, then add them here."
+        }
+      })
 
-      const audit = yield* admin.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })
-      expect(audit.status).toBe(200)
-      const lines = yield* answerAs(audit, AuditTrail)
+      // The only admin cannot be demoted or removed, by themselves or by anyone.
+      const demoted = yield* act({
+        by: dana,
+        path: "/api/v1/people/mem_dana/role",
+        options: posting({ role: "editor" })
+      })
+      expect(demoted.status).toBe(409)
+      const left = yield* act({ by: dana, path: "/api/v1/people/mem_dana", options: removing })
+      expect(left.status).toBe(409)
+      // With a second admin, the first can step down.
+      const promoted = yield* act({
+        by: dana,
+        path: `/api/v1/people/${sam.memberId}/role`,
+        options: posting({ role: "admin" })
+      })
+      expect(promoted.json).toMatchObject({ memberId: sam.memberId, role: "admin" })
+      const stepped = yield* act({
+        by: dana,
+        path: "/api/v1/people/mem_dana/role",
+        options: posting({ role: "editor" })
+      })
+      expect(stepped.json).toMatchObject({ memberId: "mem_dana", role: "editor" })
+      // Now Dana is an editor and can no longer manage people.
+      const noLonger = yield* act({ by: dana, path: "/api/v1/people/mem_priya", options: removing })
+      expect(noLonger.status).toBe(403)
+
+      // Sam (now the admin) removes Marcus, who has not acted yet, and then Dana, whose name is on audit lines.
+      // The lines stay; the people are gone from the list and their accounts no longer open this organization.
+      const samIn = yield* signedInAs({ address: "203.0.113.15", email: "sam@example.test" })
+      for (const member of ["mem_marcus", "mem_dana"]) {
+        const removed = yield* act({ by: samIn, path: `/api/v1/people/${member}`, options: removing })
+        expect(removed.status).toBe(204)
+      }
+      const kept = yield* peopleSeenBy(samIn)
+      expect(A.map(kept, ([name]) => name)).toEqual(["Priya Raman", "Sam Okafor"])
+      const gone = yield* sql`SELECT userId, removedAt FROM member WHERE id = 'mem_dana'`.pipe(Effect.orDie)
+      expect(gone).toEqual([{ userId: null, removedAt: expect.any(String) }])
+      // A removed member cannot be removed twice, and the last admin still cannot remove themselves.
+      const twice = yield* act({ by: samIn, path: "/api/v1/people/mem_dana", options: removing })
+      expect(twice.status).toBe(404)
+      const last = yield* act({ by: samIn, path: `/api/v1/people/${sam.memberId}`, options: removing })
+      expect(last.status).toBe(409)
+
+      // Another organization's admin cannot see or touch these members.
+      const theirs = yield* peopleSeenBy(elena)
+      expect(A.some(theirs, ([name]) => name === "Sam Okafor")).toBe(false)
+      const foreign = yield* act({ by: elena, path: `/api/v1/people/${sam.memberId}`, options: removing })
+      expect(foreign.status).toBe(404)
+
+      // Each change is in the audit trail, under the name of who made it.
+      const trail = yield* samIn.send("/api/v1/activity", reading)
+      const lines = yield* answerAs(trail, AuditTrail)
       expect(A.map(lines, (row) => [row.action, row.detail, row.actorName])).toEqual(
         expect.arrayContaining([
           ["AddedPerson", "Sam Okafor as editor", "Dana Whitfield"],
-          ["ChangedRole", "Marcus Oyelaran: editor to admin", "Dana Whitfield"],
-          ["ChangedRole", "Dana Whitfield: admin to editor", "Dana Whitfield"]
+          ["ChangedRole", "Sam Okafor: editor to admin", "Dana Whitfield"],
+          ["ChangedRole", "Dana Whitfield: admin to editor", "Dana Whitfield"],
+          ["RemovedPerson", "Dana Whitfield (editor)", "Sam Okafor"]
         ])
       )
     })
   )
 })
 
-layer(signInApp(signInStart))("teams and defined roles over HTTP session cookies", (it) => {
+layer(signInApp(signInStart))("people of an organization no operator has set up", (it) => {
+  it.effect(
+    "shows the list to an admin and a viewer, says it is not set up, and refuses each change without writing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, Scope.Scope | SqlClient.SqlClient | TestFetch> {
+      const admin = yield* signedInAs({ address: "203.0.113.16", email: "dana@example-works.test" })
+      const viewer = yield* signedInAs({ address: "203.0.113.17", email: "priya@example-works.test" })
+      for (const visitor of [admin, viewer]) {
+        const seen = yield* peopleSeenBy(visitor)
+        expect(A.map(seen, ([name]) => name)).toEqual(["Dana Whitfield", "Marcus Oyelaran", "Priya Raman"])
+        const listed = yield* listedOnThePage(visitor)
+        expect(listed).toEqual([
+          ["Dana Whitfield", "admin"],
+          ["Marcus Oyelaran", "editor"],
+          ["Priya Raman", "viewer"]
+        ])
+        const setUp = yield* visitor.send("/api/v1/people/set-up", reading)
+        expect(setUp.json).toEqual(OrganizationSetUp.cases.NotSetUp.make({}))
+      }
+      const before = yield* stored
+      const acts = [
+        { path: "/api/v1/people", options: posting({ email: "elena@sample-supply.test", role: "viewer" }) },
+        { path: "/api/v1/people/mem_marcus/role", options: posting({ role: "viewer" }) },
+        { path: "/api/v1/people/mem_marcus", options: removing }
+      ]
+      for (const { path, options } of acts) {
+        const refused = yield* admin.send(path, options)
+        expect(refused.status, path).toBe(409)
+        expect(refused.json, path).toMatchObject({
+          reason: "People can be changed once an operator has set up this organization."
+        })
+      }
+      const after = yield* stored
+      expect(after).toEqual(before)
+    })
+  )
+
   it.effect(
     "routes team and role writes through Better Auth and records their audit lines",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, void, TestFetch> {

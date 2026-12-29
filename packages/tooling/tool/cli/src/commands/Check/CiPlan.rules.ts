@@ -464,23 +464,24 @@ const onOtherEvent =
   }
 
 /**
- * `main` as the checkout fetched it: the base of a merge group's change.
+ * `main` as the checkout fetched it: the base of a merge group's change when the run names none.
  *
  * @category constants
  */
 export const MAIN_BASE = "origin/main"
 
 /**
- * The commit a run's change is read against: the base the step gives, except for a merge group, whose base is `main`
- * (`MAIN_BASE`), never the group ahead of it.
+ * The commit a run's change is read against when its event names none: the base the step gives, except for a merge
+ * group, whose base is `main` (`MAIN_BASE`).
  *
  * **Details**
  *
- * The queue builds a group stacked on another as the merge of its pull request onto the group ahead, so the group's
- * `HEAD^1` is that group's head. Read against it, the change would leave out what the group ahead changed, and that
- * group may yet leave the queue without landing. Read against `main`, it holds both.
+ * GitHub names each merge group's base (`GROUP_BASE`), and `ci plan` reads the change against that: the group ahead in
+ * the queue, or `main` when none is ahead. The group ahead checks what it brought, and no group lands before the ones
+ * ahead of it. Without a named base the step's `HEAD^1` says nothing of which it is, so `main` is read, which holds
+ * both groups' changes.
  *
- * **Example** (A stacked group's base)
+ * **Example** (The base of an event that names none)
  *
  * ```ts
  * import { planBase } from "./CiPlan.rules.ts"
@@ -790,36 +791,47 @@ const leftOutOf = (plan: CiPlan): ReadonlyArray<LeftOut> =>
     ({ reason }) => !(LeftOutReason.guards.NotReached(reason) && reason.sentence === atNightAlone.sentence)
   )
 
-/** Whether the change was documents only, by why the plan left out what it did. */
+/**
+ * Whether the change was documents only, by why the plan left out what it did. What starts on a pull request alone is
+ * left out of a merge group and a push for that, whatever changed, and says nothing here.
+ */
 const leftOutForDocuments = (plan: CiPlan): boolean => {
-  const left = leftOutOf(plan)
+  const left = A.filter(leftOutOf(plan), ({ reason }) => !LeftOutReason.guards.PullRequestsOnly(reason))
   return A.isReadonlyArrayNonEmpty(left) && A.every(left, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
 }
 
 /**
- * Whether the `plan` job runs the first-stage laws inline on this run instead of allocating the `laws` matrix job.
+ * Whether the `plan` job runs the first-stage laws itself on this run, and no other job starts.
  *
  * **Details**
  *
- * True on a documents-only pull request (change was read, something was left out, and every left-out partition but the
- * night's is `DocumentsOnly`). On code pull requests, merge groups (forced), pushes (retaining `LEDGER_BASE` comparisons against
- * the last passing push), and nights the `laws` matrix runs instead.
+ * True for a change of documents only, on a pull request, in a merge group and on a queue push: the change was read,
+ * something was left out, and every left-out partition but the night's and the pull request's own is `DocumentsOnly`.
+ * For any other change, on any other push and at night, the `laws` matrix runs instead.
  *
  * @category predicates
  */
 export const runsLawsInPlan = (input: { readonly plan: CiPlan; readonly change: ChangeRead }): boolean =>
-  input.plan.event === "pull_request" && ChangeRead.guards.Read(input.change) && leftOutForDocuments(input.plan)
+  ChangeRead.guards.Read(input.change) && leftOutForDocuments(input.plan)
 
 /**
- * A merge group still runs both caller suites. Only a readable documents-only pull request can finish domain
- * verification in the plan, and only if it needs neither caller suite.
+ * Whether a run needs the saved-caller suites, and whether the plan job settles domain verification, so that its own job
+ * does not start.
+ *
+ * **Details**
+ *
+ * A merge group runs both caller suites unless its change is documents only; a pull request runs them when its change
+ * reaches the app or could not be read. The plan job settles domain verification for a readable change of documents
+ * only: a pull request checks the affected domains there, and a merge group and a queue push leave them out.
  *
  * @category getters
  */
 export const verificationSelection = (input: { readonly plan: CiPlan; readonly change: ChangeRead }) => {
+  const documentsOnly = runsLawsInPlan(input)
   const savedCallers =
-    input.plan.event === "merge_group" || (input.plan.event === "pull_request" && savedCallersReached(input.change))
-  return { savedCallers, inline: runsLawsInPlan(input) && !savedCallers }
+    (input.plan.event === "merge_group" && !documentsOnly) ||
+    (input.plan.event === "pull_request" && savedCallersReached(input.change))
+  return { savedCallers, inline: documentsOnly && !savedCallers }
 }
 
 /**

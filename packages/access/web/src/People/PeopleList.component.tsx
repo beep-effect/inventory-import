@@ -16,6 +16,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { ColumnPin } from "@beep/table-schema/TableView"
 
+import { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
 import type { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
 import { sayError } from "@inventory/client/SayError.rules"
 import { HeldTable } from "@inventory/data-table/HeldTable.component"
@@ -25,7 +26,7 @@ import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 
 import { peopleLabels } from "./Groups.atoms.ts"
 import { HeldDirectoryChangesPanel } from "./HeldDirectoryChanges.component.tsx"
-import { askPeopleAgain, people } from "./People.atoms.ts"
+import { askPeopleAgain, organizationSetUp, people, setUpFailed, setUpUnread } from "./People.atoms.ts"
 import { readFailure } from "./People.rules.ts"
 import { adminPeopleBinding, peopleBinding } from "./PeopleTable.atoms.ts"
 import { peopleTable } from "./PeopleTable.data.ts"
@@ -69,16 +70,60 @@ interface PeopleListProps {
   readonly admin: boolean
 }
 
+/** Why an admin sees no controls: no operator has set up the organization. A development build also names the
+ * command that sets one up; a production bundle does not hold that sentence. */
+function ReadOnlyLine() {
+  const say = useAtomValue(peopleLabels)
+  return (
+    <p className="px-4 pb-3 text-sm text-muted-foreground sm:px-9">
+      {say("ReadOnly")}
+      {import.meta.env.DEV ? (
+        <>
+          {" "}
+          To change people on your own machine, start the app with <code className="font-mono">bun run dev</code>.
+        </>
+      ) : null}
+    </p>
+  )
+}
+
+/** Says to an admin that the page cannot tell whether people can be changed, with a way to ask again. Nothing where the
+ * list itself failed: {@link Directory} says that, and its Retry asks for both. */
+function SetUpUnread() {
+  const say = useAtomValue(peopleLabels)
+  const list = useAtomValue(people)
+  const unread = useAtomValue(setUpFailed)
+  const askAgain = useAtomSet(askPeopleAgain)
+  if (list.pipe(readFailure, O.isSome)) return null
+  return unread.pipe(
+    O.map((error) => sayError(error, { fields: {} })),
+    O.match({
+      onNone: () => null,
+      onSome: ({ sentence, reference }) => (
+        <div className="pb-3">
+          <ReadFailed title={say("SetUpFailed")} sentence={sentence} reference={reference} onRetry={askAgain} />
+        </div>
+      )
+    })
+  )
+}
+
 /** The people of the organization, drawn for an admin with Remove ({@link adminPeopleBinding}) and for anyone else
- * without it ({@link peopleBinding}). Admins also see {@link HeldDirectoryChangesPanel} above the list.
+ * without it ({@link peopleBinding}). Admins also see {@link HeldDirectoryChangesPanel} above the list. Where no
+ * operator has set up the organization ({@link OrganizationSetUp}), an admin reads the same list as anyone else under
+ * a line that says why. Where that could not be read, an admin reads the same list under a notice with Try again.
  *
  * @category constructors
  */
 export function PeopleList({ admin }: PeopleListProps) {
+  const readOnly = O.exists(useAtomValue(organizationSetUp), OrganizationSetUp.guards.NotSetUp)
+  const unread = useAtomValue(setUpUnread)
   return (
     <>
+      {admin && readOnly ? <ReadOnlyLine /> : null}
+      {admin ? <SetUpUnread /> : null}
       {admin ? <HeldDirectoryChangesPanel /> : null}
-      <Directory admin={admin} />
+      <Directory admin={admin && !readOnly && !unread} />
     </>
   )
 }

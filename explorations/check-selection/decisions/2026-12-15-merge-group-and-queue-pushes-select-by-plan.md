@@ -12,6 +12,9 @@ options:
   - "Keep Step 3 pull_request-only"
 recommended: "Select on merge_group and queue pushes"
 answer: "Select on merge_group and queue pushes"
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-29-the-queue-and-main-do-the-short-check-for-documents#where the laws of a documents-only merge group and queue push run"
+  - "explorations/check-selection/decisions/2026-12-29-a-merge-group-is-compared-with-the-group-ahead-of-it#the base a merge group is planned against"
 ---
 
 # Merge groups and merge-queue pushes select partitions and tasks by the plan

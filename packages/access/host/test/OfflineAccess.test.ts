@@ -107,7 +107,8 @@ it.effect(
         return MemberDirectory.of({ actorFor, organizationsOf, inOrganization, testAccounts, byId, stillIn })
       })
     ).pipe(Layer.provide(MemberDirectoryD1))
-    const mounted = Layer.merge(SignInRoute, offlineAccessRoute(origin)).pipe(
+    let feed = true
+    const mounted = Layer.suspend(() => Layer.merge(SignInRoute, offlineAccessRoute({ origin, feed }))).pipe(
       Layer.provide(directory),
       Layer.provide(auth),
       Layer.provide(HttpServer.layerServices),
@@ -157,7 +158,7 @@ it.effect(
     current = session
     const first = yield* post({ body: prepare, extra: page }).pipe(Effect.flatMap(verified))
     const { account, scope } = first.claim
-    expect(first.claim).toMatchObject({ origin, role: "editor", version: 1 })
+    expect(first.claim).toMatchObject({ origin, role: "editor", version: 1, feed: true })
     if (OfflineClaim.guards.Granted(first.claim)) {
       expect(first.claim.deadline).toEqual(DateTime.addDuration(first.claim.checkedAt, "24 hours"))
       expect(first.claim.sessionEnds).toEqual(session.expiresAt)
@@ -174,10 +175,18 @@ it.effect(
       Struct.assign(session, { expiresAt: DateTime.addDuration(first.claim.checkedAt, "5 minutes") })
     )
     // Recreate the issuer before each role change. The original browser pin must still verify both answers.
+    // It no longer serves the inventory feed either, and a grant says so.
+    feed = false
     server = yield* newServer
     const second = yield* post({ body: recheck }).pipe(Effect.flatMap(verified))
     expect(second.publicKey).toEqual(first.publicKey)
-    expect(second.claim).toMatchObject({ role: "viewer", deadline: current.expiresAt, account, scope })
+    expect(second.claim).toMatchObject({
+      role: "viewer",
+      deadline: current.expiresAt,
+      account,
+      scope,
+      feed: false
+    })
     actor = O.none()
     expect((yield* post({ body: recheck })).status).toBe(403)
     stored = O.some({ ...row, removedAt: "2026-12-21T10:00:00.000Z", userId: null })
@@ -196,7 +205,7 @@ it.effect(
   "leaves the auth wildcard in charge on hosted origins or without the test account switch",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     for (const site of ["https://inventory.example.org", origin]) {
-      const mounted = Layer.merge(SignInRoute, offlineAccessRoute(site)).pipe(
+      const mounted = Layer.merge(SignInRoute, offlineAccessRoute({ origin: site, feed: true })).pipe(
         Layer.provide(MemberDirectoryD1),
         Layer.provide(BetterAuthTest.signedIn(session)),
         Layer.provide(HttpServer.layerServices),

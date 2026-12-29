@@ -1,0 +1,57 @@
+# The inventory comparison feed's local services. Each checkout selects its own Compose project with -p, and Docker
+# allocates the loopback ports. `bun run beep app feed up` makes the passwords and passes them in the environment.
+services:
+  postgres:
+    image: postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    command:
+      - postgres
+      - --wal_level=logical
+      - --max_wal_senders=4
+      - --max_replication_slots=2
+      # A stopped Electric cannot fill the disk: past this the slot is lost, and every reader fetches its Shape again.
+      - --max_slot_wal_keep_size=${FEED_SLOT_KEEPS:-256MB}
+      - --max_wal_size=256MB
+      # A failed statement is not written out: it would hold an item.
+      - --log_min_error_statement=panic
+      - --log_error_verbosity=terse
+    environment:
+      POSTGRES_DB: feed
+      POSTGRES_PASSWORD: ${FEED_OWNER_PASSWORD:?Start the feed with bun run beep app feed up}
+      FEED_RELAY_PASSWORD: ${FEED_RELAY_PASSWORD:?}
+      FEED_ELECTRIC_PASSWORD: ${FEED_ELECTRIC_PASSWORD:?}
+      FEED_READER_PASSWORD: ${FEED_READER_PASSWORD:?}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+      - ./publish.sql:/feed/publish.sql:ro
+    ports:
+      - "127.0.0.1::5432"
+    mem_limit: 512m
+    healthcheck:
+      # The entrypoint's own server, which runs roles.sql, listens on the socket alone.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=postgres, --dbname=feed]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+  electric:
+    image: electricsql/electric:1.8.1@sha256:efb6fa43859d67cb8c73439e0c8bc0f7a3daa467500fb06f2a924bcb2070c139
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://inventory_electric:${FEED_ELECTRIC_PASSWORD:?}@postgres:5432/feed?sslmode=disable
+      ELECTRIC_SECRET: ${FEED_ELECTRIC_SECRET:?}
+      # The start command publishes the one table by hand. Electric's role owns nothing and may only read it.
+      ELECTRIC_MANUAL_TABLE_PUBLISHING: "true"
+      ELECTRIC_USAGE_REPORTING: "false"
+      ELECTRIC_STORAGE_DIR: /var/lib/electric
+      # Higher levels name the values in a Shape's filter.
+      ELECTRIC_LOG_LEVEL: warning
+    volumes:
+      - electric:/var/lib/electric
+    ports:
+      - "127.0.0.1::3000"
+    mem_limit: 1g
+volumes:
+  postgres:
+  electric:

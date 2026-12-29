@@ -83,7 +83,11 @@ vi.mock("effect/http/FetchHttpClient", () => ({
               Effect.succeed(
                 HttpClientResponse.fromWeb(
                   request,
-                  new Response(body, { status, headers: R.singleton("content-type", "application/json") })
+                  // A browser refuses a body, even an empty one, on a 204.
+                  new Response(status === 204 ? null : body, {
+                    status,
+                    headers: R.singleton("content-type", "application/json")
+                  })
                 )
               )
             )

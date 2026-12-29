@@ -6,10 +6,13 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { Member } from "@inventory/kernel/Member"
 
+import { Kept, KeptUnknown } from "./Kept.component.tsx"
+import { inventoryKept } from "./Prepare.atoms.ts"
 import { PrepareAction } from "./PrepareAction.component.tsx"
 
 /**
@@ -19,6 +22,7 @@ import { PrepareAction } from "./PrepareAction.component.tsx"
  */
 export function Prepare() {
   const { actor } = useAtomValue(sessionView)
+  const kept = AsyncResult.value(useAtomValue(inventoryKept))
   if (O.isNone(actor)) return null
   const member = Member.key(actor.value)
   return (
@@ -32,10 +36,7 @@ export function Prepare() {
           {actor.value.name} · {actor.value.organizationName}
         </strong>
       </p>
-      <p>
-        This browser will keep your file, column choices and edits for this organization. This rehearsal never shares
-        your work, even after you reconnect. Inventory comparisons are unavailable.
-      </p>
+      {O.isSome(kept) ? <Kept inventory={kept.value} /> : null}
       <p>
         Use a private profile. Anyone who controls it can read the stored files. Stay online on a shared terminal. The
         browser cannot learn about lost access while disconnected.
@@ -45,7 +46,7 @@ export function Prepare() {
         work. Signing out clears this account’s local files. Keep the original CSV. If the browser clears its data, the
         server has no copy to restore.
       </p>
-      <PrepareAction member={member} viewer={actor.value.role === "viewer"} />
+      {O.isSome(kept) ? <PrepareAction member={member} viewer={actor.value.role === "viewer"} /> : <KeptUnknown />}
       <a className="text-sm text-muted-foreground underline underline-offset-4" href="/">
         Stay online
       </a>

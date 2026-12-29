@@ -53,6 +53,9 @@ export const runListingCap = 1000
  */
 export const requiredNames: ReadonlyArray<string> = ["Check, test and build", "Proofs and search of the model"]
 
+/** The events whose runs answer the two names: a push to `main` starts neither, since nothing waits for them there. */
+const answeredEvents: ReadonlyArray<CensusEvent> = ["pull_request", "merge_group"]
+
 /**
  * The percentile of some times, by nearest rank: none for no times.
  *
@@ -360,8 +363,8 @@ const jobTallies = (input: {
  *
  * `listed` is every completed run of the workflow the listing gave; `reads` are the runs {@link toMeasure} picks of them,
  * with their jobs. Every count is of first attempts; the reruns and the runs of another event are counted apart. A push
- * to main that concluded failure is a failed push of main. Only `ci.yml` holds the required names, so another workflow's
- * census has no answers.
+ * to main that concluded failure is a failed push of main. Only `ci.yml` holds the required names, and only for a pull
+ * request and a merge group, so another workflow's census has no answers and neither has a push.
  *
  * @category getters
  */
@@ -376,7 +379,6 @@ export const censusOf = (input: {
   const counted = toMeasure(input.workflow)(input.listed)
   const runsOf = (event: CensusEvent) => A.filter(counted, (run) => run.event === event)
   const readsOf = (event: CensusEvent) => A.filter(input.reads, (read) => read.run.event === event)
-  const answered = input.workflow === CensusWorkflow.Enum["ci.yml"] ? requiredNames : A.empty<string>()
   const mainPushes = A.filter(runsOf("push"), (run) => O.contains(run.head_branch, "main"))
   return Census.make({
     workflow: input.workflow,
@@ -389,9 +391,12 @@ export const censusOf = (input: {
       runs: mainPushes.length,
       failed: A.length(A.filter(mainPushes, (run) => endedAs({ conclusion: run.conclusion, as: ["failure"] })))
     }),
-    answers: A.flatMap(events, (event) =>
-      A.map(answered, (name) => answerTally({ event, name, reads: readsOf(event) }))
-    ),
+    answers:
+      input.workflow === CensusWorkflow.Enum["ci.yml"]
+        ? A.flatMap(answeredEvents, (event) =>
+            A.map(requiredNames, (name) => answerTally({ event, name, reads: readsOf(event) }))
+          )
+        : [],
     jobs: A.flatMap(events, (event) => jobTallies({ event, reads: readsOf(event) }))
   })
 }
