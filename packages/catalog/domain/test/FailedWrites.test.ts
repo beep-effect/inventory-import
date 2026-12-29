@@ -164,6 +164,7 @@ const BreakingCommands = Layer.effect(
     const press: ImportCommandsShape["press"] = inner.press
     const takeBack: ImportCommandsShape["takeBack"] = inner.takeBack
     const heldConfirm: ImportCommandsShape["heldConfirm"] = inner.heldConfirm
+    const confirmWaits: ImportCommandsShape["confirmWaits"] = inner.confirmWaits
     const reopen: ImportCommandsShape["reopen"] = inner.reopen
     const remove: ImportCommandsShape["remove"] = inner.remove
     return ImportCommands.of({
@@ -173,6 +174,7 @@ const BreakingCommands = Layer.effect(
       confirm,
       takeBack,
       heldConfirm,
+      confirmWaits,
       reopen,
       remove
     })

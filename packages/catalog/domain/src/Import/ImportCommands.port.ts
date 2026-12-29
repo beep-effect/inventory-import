@@ -152,6 +152,16 @@ export interface ImportCommandsShape {
     readonly organizationId: OrganizationId
   }) => Effect.Effect<ConfirmHeld, StorageUnavailable>
   /**
+   * Whether the plan of this press is staged and ended neither way. Read from the rows alone, never from the model, so
+   * it answers at once while the model writes an import. The model may have refused such a press, and a press whose plan
+   * was kept for good is no longer among them: this alone says only that the press arrived.
+   */
+  readonly confirmWaits: (input: {
+    readonly importId: ImportId
+    readonly organizationId: OrganizationId
+    readonly commandId: ConfirmId
+  }) => Effect.Effect<boolean, StorageUnavailable>
+  /**
    * Sends `ReopenImport` naming the import's last change as the model holds it, under `commandId`.
    * `DraftRows` opens the draft and records the Activity line together. An already open import waits up to
    * ten seconds for those rows before returning `NotClosed`, or answers `ConfirmStillSaving` on timeout.

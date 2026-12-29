@@ -7,6 +7,7 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
+import type * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
 
@@ -22,6 +23,9 @@ import { Button } from "@inventory/ui/components/button"
 import type { Opened } from "../Catalog/Drawn.rules.ts"
 import { importRefusalFor } from "./ImportWords.rules.ts"
 import { NotReadAgain } from "./NotReadAgain.component.tsx"
+import { PressNotice } from "./PressNotice.component.tsx"
+import { readAgainSentence } from "./ReadAgain.rules.ts"
+import { ReadItNow } from "./ReadItNow.component.tsx"
 
 /**
  * The import the address names, whether the address names none it can read, the import and its table as drawn, the
@@ -39,15 +43,25 @@ export type ImportPageBodyProps = {
 }
 
 /**
- * Why the import could not be opened: found gone, refused, or an address that names none.
+ * The import, and why it could not be opened: found gone, refused, or an address that names none.
  *
  * @category models
  */
-type RefusedProps = { readonly refused: O.Option<unknown>; readonly gone: boolean }
+type RefusedProps = {
+  readonly importId: O.Option<ImportId>
+  readonly refused: O.Option<unknown>
+  readonly gone: boolean
+}
+
+/** Why a first read failed, and when it is made again by itself. */
+const couldNotOpen = (input: { readonly error: unknown; readonly reader: Atom.Type<typeof readerWording> }): string =>
+  `${sayError(input.error, { fields: {}, reader: input.reader, refusal: importRefusalFor(input.reader) }).sentence}${readAgainSentence(input.error)}`
 
 function Refused(props: RefusedProps) {
   const reader = useAtomValue(readerWording)
   const { gone } = props
+  // What could not be read can be read again; what is gone, or was never named, cannot.
+  const readable = O.filter(props.importId, () => !gone && O.isSome(props.refused))
   return (
     <div className="mx-auto max-w-2xl px-4 pt-6 sm:px-9">
       <Alert variant="destructive">
@@ -57,11 +71,14 @@ function Refused(props: RefusedProps) {
             ? "Somebody removed it, or it belongs to another organization. The first screen lists the imports there are: continue one of them, or choose a file."
             : O.match(props.refused, {
                 onNone: () => "The address does not name an import. Check the link, or choose a file.",
-                onSome: (error) => sayError(error, { fields: {}, reader, refusal: importRefusalFor(reader) }).sentence
+                onSome: (error) => couldNotOpen({ error, reader })
               })}
-          <Button variant="outline" size="sm" onClick={() => navigate("/", { replace: false })}>
-            {gone ? "Go to the first screen" : "Choose a file"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {O.isSome(readable) ? <ReadItNow importId={readable.value} size="sm" /> : null}
+            <Button variant="outline" size="sm" onClick={() => navigate("/", { replace: false })}>
+              {gone ? "Go to the first screen" : "Choose a file"}
+            </Button>
+          </div>
         </AlertDescription>
       </Alert>
     </div>
@@ -88,15 +105,19 @@ function Behind(props: BehindProps) {
 export function ImportPageBody(props: ImportPageBodyProps) {
   const { view, table } = props
   const refused = O.orElse(view.refused, () => table.refused)
-  if (O.isSome(refused) || props.malformed) return <Refused refused={refused} gone={view.gone || table.gone} />
-  if (O.isSome(props.importId) && (O.isNone(view.data) || O.isNone(table.data))) return props.skeleton
-  // The same boxes with the line above the step and without it: the step stays the one that is drawn, with whatever
-  // is being typed in it, when the line comes and goes.
+  if (O.isSome(refused) || props.malformed) {
+    return <Refused importId={props.importId} refused={refused} gone={view.gone || table.gone} />
+  }
+  const loading = O.isSome(props.importId) && (O.isNone(view.data) || O.isNone(table.data))
+  // The same boxes with a line above the step and without it: the step stays the one that is drawn, with whatever is
+  // being typed in it, when the line comes and goes. A press made before the page was loaded again is told of above the
+  // skeleton too: the first read waits while an import is written.
   return (
     <div className="flex h-full flex-col">
+      {O.isSome(props.importId) ? <PressNotice importId={props.importId.value} /> : null}
       <Behind importId={props.importId} behind={O.orElse(view.behind, () => table.behind)} />
       <div className="min-h-0 flex-1">
-        <React.Suspense fallback={props.skeleton}>{props.drawStep()}</React.Suspense>
+        {loading ? props.skeleton : <React.Suspense fallback={props.skeleton}>{props.drawStep()}</React.Suspense>}
       </div>
     </div>
   )

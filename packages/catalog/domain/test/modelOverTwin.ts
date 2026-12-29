@@ -224,6 +224,7 @@ const commandsOverTwin = Effect.gen(function* () {
     const { actor } = yield* Effect.fromOption(holding).pipe(Effect.mapError(() => NotImported.make({})))
     yield* takeBackLanded({ memory, actor, importId, press: commandId })
   })
+  const confirmWaits: ImportCommandsShape["confirmWaits"] = () => Effect.succeed(false)
   const heldConfirm: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
   const reopen: ImportCommandsShape["reopen"] = Effect.fnUntraced(function* ({
     importId
@@ -276,6 +277,7 @@ const commandsOverTwin = Effect.gen(function* () {
     confirm,
     takeBack,
     heldConfirm,
+    confirmWaits,
     reopen,
     remove
   })

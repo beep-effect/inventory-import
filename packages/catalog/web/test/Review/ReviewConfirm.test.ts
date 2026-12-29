@@ -45,6 +45,7 @@ import { tabQueueOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { reviewQueueKey } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { QueuedActRefused } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
 import type { HeldBack } from "@inventory/catalog-web/Draft/values/HeldBack.value"
+import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
 import {
   ActHeld,
@@ -55,6 +56,7 @@ import {
 } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { importTableOf, importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
+import { pressKey } from "@inventory/catalog-web/Import/PressBefore.rules"
 import { commitReview, importBlocked } from "@inventory/catalog-web/Review/ReviewBody.runtime"
 import {
   confirmHeldBackOf,
@@ -67,6 +69,7 @@ import { currentLiveReviewOf } from "@inventory/catalog-web/Review/ReviewStep.at
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { importNo, itemsModelStart, itemsModelWith, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 import { modelWorld } from "../support/modelWorld.ts"
@@ -112,7 +115,7 @@ vi.mock("@inventory/ui/components/toast", () => toastModule)
 vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
 /** What the server refuses a confirm with. */
-type Refusal = DraftMoved | AlreadyImported
+type Refusal = DraftMoved | AlreadyImported | StorageUnavailable
 
 const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
 
@@ -255,6 +258,31 @@ describe("the review's confirm", () => {
       t.press()
       yield* settle
       expect(t.confirms.length).toBe(1)
+    })
+  )
+
+  it.effect.each([
+    { came: "lost", kept: true, refusal: StorageUnavailable.make({ during: "Write" }) },
+    {
+      came: "a refusal",
+      kept: false,
+      refusal: DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), change: 0 })
+    }
+  ])(
+    "keeps the press for a page loaded again until its answer: $came",
+    Effect.fnUntraced(function* ({ kept, refusal }): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const { storage } = yield* installTabStorage()
+      const id = importNo(62)
+      const t = yield* world(id)
+      const key = pressKey({ actor: MemberRef.of(owner), id })
+      t.press()
+      yield* settle
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      const { commandId } = first.payload
+      expect(storage.getItem(key)).toBe(commandId)
+      yield* Deferred.fail(first.answer, refusal)
+      yield* settle
+      expect(storage.getItem(key)).toBe(kept ? commandId : null)
     })
   )
 

@@ -35,6 +35,7 @@ import { resultAnswerOf } from "@inventory/catalog-web/Result/ResultRead.atoms"
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import { answersAfter, settle } from "@inventory/client/TestWorld"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { emptyTable } from "../support/catalog.ts"
 import { importNo, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
@@ -72,7 +73,7 @@ vi.mock("../../src/Review/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "TH
 vi.mock("../../src/Result/ResultStep.screen.tsx", () => ({ ResultStep: () => "THE RESULT" }))
 vi.mock("../../src/Upload/UploadStep.screen.tsx", () => ({ UploadStep: () => "THE UPLOAD" }))
 
-type Refusal = ImportNotFound | HttpApiError.InternalServerErrorProblem
+type Refusal = ImportNotFound | HttpApiError.InternalServerErrorProblem | StorageUnavailable
 type PageAnswer = { readonly answer: Effect.Effect<ImportView, Refusal>; readonly reads: number }
 type PageWorld = {
   readonly registry: AtomRegistry.AtomRegistry
@@ -130,6 +131,7 @@ const drawn = (registry: AtomRegistry.AtomRegistry) =>
   )
 
 const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))
+const unreachable = Effect.fail(StorageUnavailable.make({ during: "Read" }))
 const notFound = Effect.fail(
   ImportNotFound.make({
     detail: ReviewFailure.cases.MissingImport.make({}),
@@ -244,6 +246,60 @@ describe("the import page", () => {
       yield* readsAnswer
       const html = yield* drawn(t.registry)
       expect(says(html)).toEqual([couldNot])
+    })
+  )
+
+  it.effect(
+    "offers to read a first read that failed again, says when it is read by itself, and does so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const t = yield* world(unreachable)
+      t.registry.mount(readAgainWhenBackOf(id))
+      yield* readsAnswer
+      const html = yield* drawn(t.registry)
+      expect(says(html)).toEqual([couldNot])
+      const offers = A.filter(
+        ["Read it now", "It is read again by itself every half minute", "Choose a file"],
+        (words) => Str.includes(words)(html)
+      )
+      expect(offers).toHaveLength(3)
+      const reads = t.server.current.reads
+      t.server.current = { ...t.server.current, answer: pageStart }
+      // Nothing else is answered meanwhile: not before the half minute, and then without a press.
+      yield* TestClock.adjust("29 seconds")
+      expect(t.server.current.reads).toBe(reads)
+      yield* TestClock.adjust("2 seconds")
+      yield* readsAnswer
+      const back = yield* drawn(t.registry)
+      expect([says(back), t.server.current.reads]).toEqual([["THE REVIEW"], reads + 1])
+    })
+  )
+
+  it.effect(
+    "says above the skeleton that a press made before the page was loaded again is being checked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const key = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000198%3Apress"
+      const sessionStorage = {
+        getItem: (asked: string) => (asked === key ? "3f0c9a52-6a0e-4b7e-9a51-0d1f6b1f7c11" : null)
+      }
+      yield* Effect.acquireRelease(
+        Effect.sync(() => Object.assign(window, { sessionStorage })),
+        () => Effect.sync(() => Object.assign(window, { sessionStorage: undefined }))
+      )
+      const t = yield* world(Effect.never)
+      yield* readsAnswer
+      const html = yield* drawn(t.registry)
+      const notice = "You pressed Import just before this page was loaded again."
+      expect([Str.includes(notice)(html), says(html)]).toEqual([true, []])
+    })
+  )
+
+  it.effect(
+    "offers nothing to read again for an import found gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const t = yield* world(notFound)
+      yield* readsAnswer
+      const html = yield* drawn(t.registry)
+      expect([says(html), Str.includes("Read it now")(html)]).toEqual([[gone], false])
     })
   )
 
