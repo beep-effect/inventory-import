@@ -6,6 +6,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as HttpClient from "effect/http/HttpClient"
@@ -135,24 +136,24 @@ const relayed = ({ origin, settings, relay }: ComparisonFeed) =>
     return yield* allowed ? relay : Effect.succeed(forbidden)
   })
 
+const mounted = (feed: ComparisonFeed) =>
+  Effect.fnUntraced(function* (
+    router: HttpRouter.HttpRouter
+  ): Effect.fn.Return<void, never, BetterAuth | MemberDirectory | HttpClient.HttpClient> {
+    const memberOf = yield* offlineMember(feed.origin)
+    if (O.isNone(memberOf)) return
+    const http = yield* HttpClient.HttpClient
+    const { shape, head } = readers({ feed, memberOf: memberOf.value })
+    const provided = Effect.provideService(HttpClient.HttpClient, http)
+    yield* router.add("GET", feedPaths.available, HttpServerResponse.empty({ status: 204 }))
+    yield* router.add("GET", feedPaths.shape, (request) => provided(shape(request)))
+    yield* router.add("GET", feedPaths.head, (request) => provided(head(request)))
+    yield* router.add("POST", feedPaths.relay, relayed(feed))
+  })
+
 /**
  * Mounts the feed where the site prepares browsers for offline work, and nothing anywhere else.
  *
  * @category layers
  */
-export const comparisonFeedRoutes = (feed: ComparisonFeed) =>
-  HttpRouter.use(
-    Effect.fnUntraced(function* (
-      router: HttpRouter.HttpRouter
-    ): Effect.fn.Return<void, never, BetterAuth | MemberDirectory | HttpClient.HttpClient> {
-      const memberOf = yield* offlineMember(feed.origin)
-      if (O.isNone(memberOf)) return
-      const http = yield* HttpClient.HttpClient
-      const { shape, head } = readers({ feed, memberOf: memberOf.value })
-      const provided = Effect.provideService(HttpClient.HttpClient, http)
-      yield* router.add("GET", feedPaths.available, HttpServerResponse.empty({ status: 204 }))
-      yield* router.add("GET", feedPaths.shape, (request) => provided(shape(request)))
-      yield* router.add("GET", feedPaths.head, (request) => provided(head(request)))
-      yield* router.add("POST", feedPaths.relay, relayed(feed))
-    })
-  )
+export const comparisonFeedRoutes = flow(mounted, HttpRouter.use)
