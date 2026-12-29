@@ -7,8 +7,15 @@
 import * as S from "effect/Schema"
 
 import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen } from "../../Import/Import.rejection.ts"
-import { GroupedSince, UndoneSince } from "../../Review/Review.rejection.ts"
+import {
+  DecidedBeforeTheConfirm,
+  GroupedAfter,
+  GroupedSince,
+  NotYourStep,
+  UndoneSince
+} from "../../Review/Review.rejection.ts"
 import { DecidedSince, NoLongerThere, PutBackSince } from "../../Review/commands/DecideRow.command.ts"
+import { HistoryEnds, NotWhatWasUnder } from "../../Review/commands/UndoRowStep.command.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -17,7 +24,7 @@ import { $I } from "../../internal/identity.ts"
  * **Details**
  *
  * `NotPermitted` is not one of them. A role that is too low pauses the sharing and settles nothing, because the same
- * command may be accepted once the role returns.
+ * command may be accepted once the role returns. The last five are answered only to an undo of a row's decision.
  *
  * @see {@link ChoiceRefusal.Encoded} for the cases, including those tagged `ConfirmedSince` and `DecidedSince`
  * @category models
@@ -31,7 +38,12 @@ export const ChoiceRefusal = S.Union([
   DecidedSince,
   PutBackSince,
   NoLongerThere,
-  UndoneSince
+  UndoneSince,
+  NotYourStep,
+  GroupedAfter,
+  DecidedBeforeTheConfirm,
+  HistoryEnds,
+  NotWhatWasUnder
 ]).pipe(
   $I.annotate("ChoiceRefusal", { description: "Why the shared import refused a choice, by the model's own rules" }),
   S.toTaggedUnion("_tag")
@@ -54,4 +66,9 @@ export declare namespace ChoiceRefusal {
     | { readonly _tag: "PutBackSince"; readonly by: string; readonly change: number }
     | { readonly _tag: "NoLongerThere" }
     | { readonly _tag: "UndoneSince"; readonly by: string; readonly change: number }
+    | { readonly _tag: "NotYourStep"; readonly otherAuthor?: boolean }
+    | { readonly _tag: "GroupedAfter"; readonly last: number }
+    | { readonly _tag: "DecidedBeforeTheConfirm" }
+    | { readonly _tag: "HistoryEnds" }
+    | { readonly _tag: "NotWhatWasUnder" }
 }

@@ -15,6 +15,7 @@ import * as Stream from "effect/Stream"
 
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { coveredAfter, matchingOf, undoneAt } from "@inventory/catalog-domain/Delivery/ReviewBasis.rules"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
@@ -28,7 +29,6 @@ import { HistoryStep, decodeActionNotice } from "@inventory/review/Draft/values/
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 
 import type { ReviewRead } from "./ReviewPressAct.rules.ts"
-import { coveredAfter, matchingOf, undoneAt } from "./ReviewPressAct.rules.ts"
 import { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>

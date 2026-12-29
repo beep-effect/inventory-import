@@ -22,9 +22,12 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
+import { columnsAfter } from "@inventory/catalog-domain/Delivery/ColumnPick.rules"
+import { choicesAt } from "@inventory/catalog-domain/Draft/ReviewChoices.rules"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { applyPatch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
@@ -151,6 +154,11 @@ export class Intent extends S.Opaque<Intent, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Intent", { description: "An unsent decision made on a known draft revision" }))
 ) {
   static readonly FromJson = S.fromJsonString(this).pipe(withStatics(codecStatics))
+  /** The columns picked, in the order they were. */
+  static readonly picks = (intents: ReadonlyArray<Intent>): ReadonlyArray<MappingChoice> =>
+    A.flatMap(intents, ({ change }) =>
+      Change.match(change, { Match: ({ choice }) => A.of(choice), Edit: () => A.empty<MappingChoice>() })
+    )
 }
 export declare namespace Intent {
   /**
@@ -190,17 +198,9 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
   /** Derive the same table, mapping and saved decisions the online Review function accepts. */
   static readonly inputs = (draft: Draft) => {
     const table = Source.table(draft.source)
-    // A reassigned column must become available for a heading match again.
-    const choices = A.reduce(draft.pending, A.empty<MappingChoice>(), (held, { change }) =>
-      Change.match(change, {
-        Match: ({ choice }) =>
-          A.append(
-            A.filter(held, (previous) => previous.field !== choice.field),
-            choice
-          ),
-        Edit: () => held
-      })
-    )
+    // The import's own rule, so that a file reads the same before and after it is shared.
+    const head = StagedHead.make(draft.source.start.head)
+    const choices = choicesAt({ head, columnsAt: columnsAfter({ head, picks: Intent.picks(draft.pending) }) })
     const emptyDecisions: SavedDecisions = {}
     const decisions = A.reduce(draft.pending, emptyDecisions, (current, { change }): SavedDecisions =>
       Change.match(change, {

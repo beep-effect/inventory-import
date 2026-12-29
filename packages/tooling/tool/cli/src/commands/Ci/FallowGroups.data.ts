@@ -595,13 +595,29 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
     id: "catalog-29",
     root: catalog,
     files: [
+      "src/Delivery/ChoiceCommand.rules.ts",
+      "src/Delivery/ChoiceDelivery.rules.ts",
+      "src/Delivery/ColumnPick.rules.ts",
+      "src/Delivery/DraftSharing.rules.ts",
+      "src/Delivery/ReviewBasis.rules.ts",
+      "src/Delivery/TakeBack.rules.ts",
+      "src/Delivery/UnseenChange.rules.ts",
+      "src/Delivery/UploadAttempts.memory.ts",
+      "src/Delivery/UploadAttempts.port.ts",
+      "src/Delivery/values/CancelAnswer.value.ts",
+      "src/Delivery/values/ChoiceBuild.value.ts",
       "src/Delivery/values/ChoiceDelivery.value.ts",
+      "src/Delivery/values/ChoiceHold.value.ts",
       "src/Delivery/values/ChoiceRefusal.value.ts",
+      "src/Delivery/values/ConfirmBlock.value.ts",
       "src/Delivery/values/FrozenCommand.value.ts",
+      "src/Delivery/values/NextDelivery.value.ts",
+      "src/Delivery/values/SendAnswer.value.ts",
       "src/Delivery/values/SharedDraft.value.ts",
       "src/Delivery/values/Sharing.value.ts",
       "src/Delivery/values/UploadAttempt.value.ts",
-      "src/Delivery/values/WithdrawalAnswer.value.ts"
+      "src/Delivery/values/WithdrawalAnswer.value.ts",
+      "src/Draft/values/ImportReviewRead.value.ts"
     ]
   }),
   FallowGroup.make({

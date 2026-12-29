@@ -51,7 +51,6 @@
     "packages/catalog/domain/src/Draft/DecisionHistory.rules.ts": [2, 0, 0, 0],
     "packages/catalog/domain/src/Draft/DraftRows.projection.ts": [1, 0, 0, 0],
     "packages/catalog/domain/src/Draft/DraftStore.memory.ts": [8, 0, 0, 0],
-    "packages/catalog/domain/src/Import/Rematch.rules.ts": [3, 0, 0, 0],
     "packages/catalog/domain/src/Reading/SheetLayout.rules.ts": [2, 0, 0, 0],
     "packages/catalog/domain/src/Review/CellReading.rules.ts": [1, 0, 0, 0],
     "packages/catalog/domain/src/Review/CellRules.rules.ts": [2, 0, 0, 0],
@@ -96,9 +95,8 @@
     "packages/catalog/web/src/Catalog.runtime.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Draft/DraftHolds.rules.ts": [3, 0, 0, 0],
     "packages/catalog/web/src/Draft/DraftNaming.rules.ts": [2, 0, 0, 0],
-    "packages/catalog/web/src/Draft/DraftParts.rules.ts": [2, 0, 0, 0],
+    "packages/catalog/web/src/Draft/DraftParts.rules.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Draft/LeftOver.rules.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/Draft/ReviewPressAct.rules.ts": [2, 0, 0, 0],
     "packages/catalog/web/src/Import/Imports.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Items/ItemColumns.rules.ts": {
       "held": [4, 0, 0, 0],
