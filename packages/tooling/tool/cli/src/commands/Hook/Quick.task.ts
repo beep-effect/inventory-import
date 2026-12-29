@@ -88,6 +88,20 @@ const stampOf = Effect.fn("Quick.stampOf")(function* (
   return yield* QuickStamp.FromJson.decodeEffect(Str.slice(mark + stampMark.length)(text))
 })
 
+/**
+ * Whether a built file still matches its sources. A file that is missing or carries no whole stamp does not.
+ *
+ * @category programs
+ */
+export const isCurrent = Effect.fn("Quick.isCurrent")(function* (
+  file: string
+): Effect.fn.Return<boolean, never, FileSystem.FileSystem | Digest.Digest> {
+  return yield* stampOf(file).pipe(
+    Effect.flatMap((stamp) => Effect.map(digestOf(stamp.inputs), (digest) => digest === stamp.digest)),
+    Effect.orElseSucceed(() => false)
+  )
+})
+
 /** Whether the full command would say nothing about this payload. */
 const quiet = QuickHook.match({
   bash: () => (payload: string) => Effect.succeed(!bashMayRefuse(payload)),

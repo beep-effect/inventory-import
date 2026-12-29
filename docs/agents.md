@@ -193,6 +193,12 @@ runs it every five minutes. It fast-forwards only the detached copy and skips tr
 A failed fetch leaves the last copy in place. Existing installations keep the same timer and
 `beep.editHookRoot` setting.
 
+The refresh ends with `hook build --moved`, which builds the
+[file the Bash guard and redaction start from](../goals/back-pressure/history/2026-12-29-prebuilt-shell-hooks.md)
+only when the refresh moved the copy and that file no longer matches. The step lies in `NAME.service.d/build.conf`
+beside the service. Setup writes that file again when the path of Bun changes, so put an override of your own in
+another file of that folder. A failed build leaves the refresh in place, and the hooks run the full command.
+
 - The registered agents share the edit program. The edited worktree supplies the file, formatter and
   ledgers. An edit in a different clone still goes to that clone's hook.
 - Claude Code also shares its Bash and question guards, script check, schema hint and redaction
