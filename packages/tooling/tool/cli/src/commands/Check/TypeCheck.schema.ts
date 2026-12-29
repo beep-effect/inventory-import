@@ -10,9 +10,9 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { Sha256Hex } from "../../Sha256Hex.schema.ts"
 import { RepoFile } from "../../Sync.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { Sha256Hex } from "../Ci/PrePushWorkflows.schema.ts"
 
 const checkoutRoot = S.String.check(
   S.isPattern(/^(?:\/(?:[^/\0.][^/\0]*|\.[^/\0.][^/\0]*|\.\.[^/\0]+))+$/, {
