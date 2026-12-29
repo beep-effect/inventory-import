@@ -144,7 +144,7 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 
 **Change.** A PostgreSQL driver package, made with `bun run beep create-package postgres --family drivers --description "<when to use it>"`. Tables for rows, progress and generations, with their own migration folder and ledger. An adapter that applies a change and advances progress in one PostgreSQL transaction. Bounded retry around the relay. The backfill, the rebuild into a new generation and the removal of organizations D1 no longer holds are already in `Relay.rules.ts`, and `Reconciliation.rules.ts` compares the two sides.
 
-**Files.** `packages/drivers/postgres/` (*new*), new adapter files in `packages/catalog/host/src/`, a PostgreSQL migration folder, [TemporaryPostgres.resource.ts](../../apps/inventory/cli/src/commands/Auth/TemporaryPostgres.resource.ts), `Boundaries.check.ts` and its test, the root `package.json`, `bun.lock` and `tables.md`.
+**Files.** `packages/drivers/postgres/` (*new*), new adapter files in `packages/catalog/host/src/`, a PostgreSQL migration folder, `TemporaryPostgres.resource.ts` (moves into `packages/drivers/postgres/`), `Boundaries.check.ts` and its test, the root `package.json`, `bun.lock` and `tables.md`.
 
 **Proof.** `comparisonCopyContract` and `comparisonFeedContract` over the PostgreSQL adapters. Slow tests: a crash after the PostgreSQL commit and before the acknowledgment, a duplicate, a gap, an undecodable entry, a cost change during a backfill, two organizations sharing a SKU, an organization removed and a replaced D1. After each, the copy's digest equals D1's.
 
