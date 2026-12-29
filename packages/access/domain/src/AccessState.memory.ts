@@ -28,13 +28,12 @@ import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFin
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Activity } from "@inventory/kernel/Activity"
-import { OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { AdminCandidate } from "./People/LastAdmin.rules.ts"
 import { Account } from "./People/values/Account.value.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -285,14 +284,6 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
       joinedAt: row.joinedAt
     })
   )
-
-  /** The {@link AdminCandidate} the last-admin rule checks for role and sign-in eligibility. */
-  static readonly toAdminCandidate = (row: MemoryMembership): AdminCandidate =>
-    AdminCandidate.make({
-      memberId: row.member.id,
-      role: row.member.role,
-      linked: MembershipLink.guards.Linked(row.link)
-    })
 
   /** Updates the role while keeping the membership and its account link. */
   static readonly withRole: {
@@ -553,8 +544,6 @@ export const emptyTable = <Schema extends S.Constraint>(row: Schema) =>
  * **Details**
  *
  * Everything the access tables hold, in memory. Memberships are in creation order, and fresh tables are empty.
- * `memberRowsWritten` holds each organization whose people rows the access model's `MemberRows` has written, as D1
- * holds its markers.
  *
  * @see {@link AccessMemoryState.Encoded} for the optional tables in a state snapshot
  * @category models
@@ -563,8 +552,7 @@ export class AccessMemoryState extends S.Opaque<AccessMemoryState, { readonly br
   S.Struct({
     accounts: emptyTable(MemoryAccount),
     memberships: emptyTable(MemoryMembership),
-    lines: emptyTable(Activity.pipe(S.toType)),
-    memberRowsWritten: emptyTable(OrganizationId)
+    lines: emptyTable(Activity.pipe(S.toType))
   }).pipe($I.annotate("AccessMemoryState", { description: "The access tables in memory, initially empty" }))
 ) {
   static readonly decodeEffect = S.decodeEffect(this)
@@ -581,7 +569,6 @@ export declare namespace AccessMemoryState {
     readonly accounts?: ReadonlyArray<MemoryAccount.Encoded>
     readonly memberships?: ReadonlyArray<MemoryMembership.Encoded>
     readonly lines?: ReadonlyArray<Activity>
-    readonly memberRowsWritten?: ReadonlyArray<OrganizationId.Encoded>
   }
 }
 
@@ -620,7 +607,6 @@ export declare namespace AccessSeedInput {
     readonly accounts?: ReadonlyArray<SeedAccount.Encoded>
     readonly memberships?: ReadonlyArray<MemoryMembership.Encoded>
     readonly lines?: ReadonlyArray<Activity>
-    readonly memberRowsWritten?: ReadonlyArray<OrganizationId.Encoded>
   }
 }
 

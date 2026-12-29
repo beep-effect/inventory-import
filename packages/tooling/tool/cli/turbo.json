@@ -2156,7 +2156,7 @@
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/packages/access/domain/tsconfig.json",
         "$TURBO_ROOT$/packages/access/domain/src/AccessState.memory.ts",
-        "$TURBO_ROOT$/packages/access/domain/src/internal/peopleAudit.ts"
+        "$TURBO_ROOT$/packages/access/domain/src/internal/groupsAudit.ts"
       ]
     },
     // The third set of this package's fast tests (vitest.config.ts), over the inputs of the first two, and what its own

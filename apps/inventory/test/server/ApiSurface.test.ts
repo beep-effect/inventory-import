@@ -48,7 +48,7 @@ const written = {
   "imports.reopen": "POST /api/v1/imports/:id/reopen",
   "imports.remove": "DELETE /api/v1/imports/:id",
   "people.list": "GET /api/v1/people",
-  "people.writePath": "GET /api/v1/people/write-path",
+  "people.setUp": "GET /api/v1/people/set-up",
   "people.add": "POST /api/v1/people",
   "people.setRole": "POST /api/v1/people/:memberId/role",
   "people.remove": "DELETE /api/v1/people/:memberId",

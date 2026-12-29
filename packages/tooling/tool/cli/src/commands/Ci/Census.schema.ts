@@ -171,6 +171,11 @@ export class WorkflowRun extends S.Opaque<WorkflowRun, { readonly brand: unique 
       S.annotateKey({ description: "The branch the run checked; null for a run of no branch" }),
       S.OptionFromNullOr
     ),
+    head_sha: S.String.pipe(
+      S.annotateKey({ description: "The commit the run checked; absent in older caches" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     run_attempt: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "Which attempt of the run this is, from 1" })
     ),
@@ -190,6 +195,7 @@ export declare namespace WorkflowRun {
     readonly event: string
     readonly conclusion: Conclusion.Encoded | null
     readonly head_branch: string | null
+    readonly head_sha?: string
     readonly run_attempt: number
     readonly created_at: string
   }

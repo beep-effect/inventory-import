@@ -18,6 +18,7 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 import { peopleLabels } from "./Groups.atoms.ts"
 import { confirmDirectoryChange, directoryChanges, dismissDirectoryChange } from "./HeldDirectoryChanges.atoms.ts"
 import { directoryChangeWords } from "./HeldDirectoryChanges.data.ts"
+import { peopleWritable } from "./People.atoms.ts"
 
 const actLabel = HeldDirectoryChange.match({
   Deactivation: () => directoryChangeWords.Deactivation,
@@ -26,7 +27,8 @@ const actLabel = HeldDirectoryChange.match({
 })
 
 /** Show admins each {@link HeldDirectoryChange} from {@link directoryChanges} on the People page. They can
- * accept it with {@link confirmDirectoryChange} or dismiss it with {@link dismissDirectoryChange}.
+ * accept it with {@link confirmDirectoryChange}, offered where {@link peopleWritable}, or dismiss it with
+ * {@link dismissDirectoryChange}.
  *
  * @category constructors
  */
@@ -35,6 +37,7 @@ export function HeldDirectoryChangesPanel() {
   const result = useAtomValue(directoryChanges)
   const [confirmed, confirm] = useAtom(confirmDirectoryChange)
   const [dismissed, dismiss] = useAtom(dismissDirectoryChange)
+  const writable = useAtomValue(peopleWritable)
   const saving = confirmed.waiting || dismissed.waiting
   return AsyncResult.match(result, {
     onInitial: () => <Skeleton className="mx-4 h-9" />,
@@ -59,14 +62,16 @@ export function HeldDirectoryChangesPanel() {
                   <Button size="touch" variant="ghost" disabled={saving} onClick={() => dismiss(change.key)}>
                     {say("Dismiss")}
                   </Button>
-                  <Button
-                    size="touch"
-                    variant="outline"
-                    disabled={saving || (HeldDirectoryChange.guards.Reactivation(change) && O.isNone(change.role))}
-                    onClick={() => confirm(change.key)}
-                  >
-                    {say("Confirm")}
-                  </Button>
+                  {writable ? (
+                    <Button
+                      size="touch"
+                      variant="outline"
+                      disabled={saving || (HeldDirectoryChange.guards.Reactivation(change) && O.isNone(change.role))}
+                      onClick={() => confirm(change.key)}
+                    >
+                      {say("Confirm")}
+                    </Button>
+                  ) : null}
                 </div>
               </li>
             ))}

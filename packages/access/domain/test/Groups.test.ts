@@ -33,6 +33,7 @@ import type { DefinedRole } from "@inventory/access-contract/People/values/Defin
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
+import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
 import {
   addTeamMember,
@@ -114,6 +115,31 @@ layer(App)("teams and defined roles", (it) => {
         command: AddTeamMember.make({ memberId: priya.member.id })
       }).pipe(as(dana), Effect.flip)
       assertTrue(TeamMemberRefused.is(noAccount))
+    })
+  )
+
+  it.effect(
+    "records a new team as one audit line that names the admin, their organization and the team",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Layer.Success<typeof App>> {
+      yield* as(elena)(createTeam(CreateTeam.make({ name: DisplayName.make("Night shift") })))
+      const lines = yield* as(elena)(recentActivity())
+      expect(
+        A.map(lines, ({ action, actorId, actorName, detail, organizationId }) => ({
+          action,
+          actorId,
+          actorName,
+          detail,
+          organizationId
+        }))
+      ).toEqual([
+        {
+          action: "CreatedTeam",
+          actorId: elena.member.id,
+          actorName: elena.member.name,
+          detail: "Night shift",
+          organizationId: elena.member.organizationId
+        }
+      ])
     })
   )
 

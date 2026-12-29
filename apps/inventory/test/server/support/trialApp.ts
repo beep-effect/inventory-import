@@ -18,6 +18,8 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Cookies from "effect/http/Cookies"
 
+import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
+
 import { D1, D1Binding } from "@beep/d1/D1"
 import { temporaryPostgres } from "@beep/postgres/TemporaryPostgres"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -32,7 +34,9 @@ import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
 import type { Served } from "../../../src/server/App.layer.ts"
 import { makeApp, toServe } from "../../../src/server/App.layer.ts"
-import { ModelsInMemory, noNetwork, settingsLayer, testOrigin, testSettings } from "./app.ts"
+import { modelsOnD1 } from "../../../src/server/Models.service.ts"
+import { noNetwork, settingsLayer, testOrigin, testSettings } from "./app.ts"
+import { deliveredOn, foundingOf, testOperator } from "./foundedPeople.ts"
 import { applyTrialMigrations } from "./scim/migrations.ts"
 import { upgradeTrialAccounts } from "./scim/upgrade.ts"
 
@@ -63,7 +67,11 @@ export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (in
   readonly pluginRoutes: boolean
   readonly settings?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<
-  TrialApp & { readonly pool: Effect.Success<typeof temporaryPostgres> },
+  TrialApp & {
+    readonly pool: Effect.Success<typeof temporaryPostgres>
+    /** Waits until the access model has written the rows of every command before it. */
+    readonly settled: Effect.Effect<void>
+  },
   PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
   D1Binding | FileSystem.FileSystem | Scope.Scope
 > {
@@ -91,6 +99,9 @@ export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (in
   )
   yield* upgradeTrialAccounts(pool)
   const guarded = MemberDirectoryD1
+  const memory = yield* Effect.clockWith((clock) =>
+    Effect.sync(() => InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() }))
+  )
   const server = yield* Effect.acquireRelease(
     Effect.sync(() =>
       toServe(
@@ -102,7 +113,7 @@ export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (in
           database: D1.layer({ db: source }),
           identity: SessionIdentityLive,
           sessions: SessionLookupLive,
-          models: ModelsInMemory,
+          models: modelsOnD1({ platform: memory.layer }),
           production: false,
           docs: false,
           http: noNetwork,
@@ -116,12 +127,21 @@ export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (in
             credential: Redacted.make(SecureRandom.uuidV4Unsafe()),
             delivery: O.none()
           })
-        }).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...input.settings })))
+        }).pipe(
+          Layer.provide(
+            settingsLayer({
+              ...testSettings,
+              PWNED_PASSWORD_CHECK: "false",
+              AUTH_OPERATOR_EMAILS: testOperator,
+              ...input.settings
+            })
+          )
+        )
       )
     ),
     (server) => server.dispose
   )
-  return { serve: server.serve, pool }
+  return { serve: server.serve, pool, settled: deliveredOn(memory.control) }
 })
 
 /**
@@ -206,4 +226,24 @@ export const loginWithOrg = Effect.fn("TrialAppTest.loginWithOrg")(function* (in
   })
   expect(activated.status).toBe(200)
   return mergeCookies({ held: jar, response: activated })
+})
+
+/**
+ * Set Prairie up as an operator does, so its admin can change its people through the access model.
+ *
+ * @category programs
+ */
+export const foundTrialPrairie = Effect.fn("TrialAppTest.foundTrialPrairie")(function* (
+  site: Pick<Effect.Success<ReturnType<typeof openTrialApp>>, "serve" | "settled">
+): Effect.fn.Return<void> {
+  const operator = yield* loginWithOrg({ site, email: testOperator, organizationId: "org_prairie" })
+  const founded = yield* callSite({
+    site,
+    method: "POST",
+    path: "/api/model/access/admin",
+    cookie: Cookies.toCookieHeader(operator),
+    jsonBody: foundingOf("org_prairie")
+  })
+  expect(founded.status).toBe(201)
+  yield* site.settled
 })

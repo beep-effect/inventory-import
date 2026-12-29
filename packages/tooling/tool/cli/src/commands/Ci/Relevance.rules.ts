@@ -103,71 +103,17 @@ export const mergeGroupPull = (run: WorkflowRun): O.Option<number> =>
     O.map(Number)
   )
 
-/** How long before a merge its push run may be made, the clocks of two services apart. */
-const pushBefore = Duration.minutes(1)
-
-/** How long after a merge its push run may be made. */
-const pushAfter = Duration.minutes(15)
-
-/** The merged pull request whose merge is the latest at or before a run's making, a minute's slack allowed. */
-const latestMergeBefore = (input: {
-  readonly run: WorkflowRun
-  readonly pulls: ReadonlyArray<PullRequestRead>
-}): O.Option<PullRequestRead> =>
-  pipe(
-    input.pulls,
-    A.filter((pull) =>
-      O.exists(pull.mergedAt, (merged) =>
-        DateTime.isLessThanOrEqualTo(merged, DateTime.addDuration(input.run.created_at, pushBefore))
-      )
-    ),
-    A.sort(
-      Order.mapInput(Order.flip(DateTime.Order), (pull: PullRequestRead) =>
-        O.getOrElse(pull.mergedAt, () => pull.createdAt)
-      )
-    ),
-    A.head
-  )
-
-/**
- * The push run on `main` a merge made: the first push run on `main` made from a minute before the merge to fifteen
- * minutes after it, when no other merge came between. None when there is none.
- *
- * **Details**
- *
- * The listing names no commit, so the merge is matched by time. A push run belongs to the latest merge at or before
- * it, so two merges within the same minutes never count one push twice: the earlier gets none.
- *
- * @category getters
- */
-export const pushRunOf = (input: {
-  readonly pull: PullRequestRead
-  readonly runs: ReadonlyArray<WorkflowRun>
-  readonly pulls: ReadonlyArray<PullRequestRead>
-}): O.Option<WorkflowRun> =>
-  O.flatMap(input.pull.mergedAt, (merged) =>
-    pipe(
-      input.runs,
-      A.filter(
-        (run) =>
-          run.event === CiEvent.Enum.push &&
-          O.contains(run.head_branch, "main") &&
-          DateTime.between(run.created_at, {
-            minimum: DateTime.subtractDuration(merged, pushBefore),
-            maximum: DateTime.addDuration(merged, pushAfter)
-          })
-      ),
-      A.sort(Order.mapInput(DateTime.Order, (run: WorkflowRun) => run.created_at)),
-      A.head,
-      O.filter((run) =>
-        O.exists(latestMergeBefore({ run, pulls: input.pulls }), (owner) => owner.number === input.pull.number)
-      )
-    )
-  )
+/** Whether a run is one the push to `main` made. */
+const isMainPush = (run: WorkflowRun): boolean => run.event === CiEvent.Enum.push && O.contains(run.head_branch, "main")
 
 /**
  * The runs of a merged pull request, each with its event: its own pull request runs (the census's rule: its branch,
  * made in its life), its merge groups' runs (by the queue's branch) and the push its merge made.
+ *
+ * **Details**
+ *
+ * A push run is the merge's when it checked the merge's own commit, so merges that land seconds apart never take each
+ * other's. Where one push brought several merges, the last of them has the run and the others have none.
  *
  * @category getters
  */
@@ -186,7 +132,11 @@ export const runsOfPull = (input: {
     input.runs,
     (run) => run.event === CiEvent.Enum.merge_group && O.contains(mergeGroupPull(run), input.pull.number)
   )
-  return pipe(own, A.appendAll(groups), A.appendAll(O.toArray(pushRunOf(input))))
+  const pushes = A.filter(
+    input.runs,
+    (run) => isMainPush(run) && O.exists(input.pull.mergeCommit, (commit) => O.contains(run.head_sha, commit))
+  )
+  return pipe(own, A.appendAll(groups), A.appendAll(pushes))
 }
 
 interface RunBoundary {
@@ -213,26 +163,16 @@ const branchOwners = () => {
   return { open, close, owner }
 }
 
-// A newer eligible merge supersedes every older one. Only its first main push counts.
-const pushOwners = () => {
-  let pending = O.none<{ readonly number: number; readonly until: DateTime.Utc }>()
-  const start = (pull: PullRequestRead): ReadonlyArray<RunBoundary> =>
-    pull.mergedAt.pipe(
-      O.toArray,
-      A.map((merged) => ({
-        at: DateTime.subtractDuration(merged, pushBefore),
-        apply: () => {
-          pending = O.some({ number: pull.number, until: DateTime.addDuration(merged, pushAfter) })
-        }
-      }))
+/** Each merged pull request's number, by the commit its merge made. */
+const numbersByCommit = (pulls: ReadonlyArray<PullRequestRead>): HashMap.HashMap<string, number> =>
+  HashMap.fromIterable(
+    A.flatMap(pulls, (pull) =>
+      pull.mergeCommit.pipe(
+        O.toArray,
+        A.map((commit) => [commit, pull.number] as const)
+      )
     )
-  const claim = (run: WorkflowRun) => {
-    const owner = O.filter(pending, ({ until }) => DateTime.isLessThanOrEqualTo(run.created_at, until))
-    pending = O.none()
-    return O.map(owner, (pull) => pull.number)
-  }
-  return { start, claim }
-}
+  )
 
 /**
  * Group the listing by pull number for both job selection and billing.
@@ -249,11 +189,11 @@ export const runsByPull = (input: {
   readonly pulls: ReadonlyArray<PullRequestRead>
 }): HashMap.HashMap<number, ReadonlyArray<WorkflowRun>> => {
   const branches = branchOwners()
-  const pushes = pushOwners()
+  const merges = numbersByCommit(input.pulls)
   const ownerOf = (run: WorkflowRun) => {
     if (run.event === CiEvent.Enum.pull_request) return O.flatMap(run.head_branch, branches.owner)
     if (run.event === CiEvent.Enum.merge_group) return mergeGroupPull(run)
-    if (run.event === CiEvent.Enum.push && O.contains(run.head_branch, "main")) return pushes.claim(run)
+    if (isMainPush(run)) return O.flatMap(run.head_sha, (commit) => HashMap.get(merges, commit))
     return O.none<number>()
   }
   let owners = HashMap.empty<number, number>()
@@ -264,11 +204,9 @@ export const runsByPull = (input: {
       if (O.isSome(owner)) owners = HashMap.set(owners, position, owner.value)
     }
   }))
-  // Stable ties put openings before runs and closings after them. For simultaneous merges
-  // the first pull in the listing wins, as in latestMergeBefore.
+  // Stable ties put openings before runs and closings after them.
   const timeline = [
     ...A.map(input.pulls, (pull) => ({ at: pull.createdAt, apply: () => branches.open(pull) })),
-    ...A.flatMap(A.reverse(input.pulls), pushes.start),
     ...visits,
     ...A.flatMap(input.pulls, (pull) =>
       pull.closedAt.pipe(

@@ -124,6 +124,7 @@ export const runOf = (fields: {
   readonly event?: string
   readonly conclusion?: Conclusion
   readonly branch?: string
+  readonly commit?: string
   readonly attempt?: number
 }): WorkflowRun =>
   WorkflowRun.make({
@@ -134,6 +135,7 @@ export const runOf = (fields: {
       O.some
     ),
     head_branch: O.fromUndefinedOr(fields.branch),
+    head_sha: O.fromUndefinedOr(fields.commit),
     run_attempt: O.getOrElse(O.fromUndefinedOr(fields.attempt), () => 1),
     created_at: at(fields.made)
   })
@@ -168,6 +170,7 @@ export const jobOf = (fields: {
  * A pull request as the census reads it: on `branch` (`topic` unless the test says otherwise), opened at `opened`
  * (the last day of November unless it says otherwise), closed and merged when the test says so, with these paths
  * (one source file unless it says otherwise) and a count of its files that is the paths' own unless the test gives one.
+ * A merged one's commit is `merge-<number>`.
  */
 export const pullOf = (fields: {
   readonly number: number
@@ -195,6 +198,7 @@ export const pullOf = (fields: {
     updatedAt: opened,
     closedAt: O.map(O.fromUndefinedOr(fields.closed), at),
     mergedAt: O.map(O.fromUndefinedOr(fields.merged), at),
+    mergeCommit: O.map(O.fromUndefinedOr(fields.merged), () => ({ oid: `merge-${fields.number}` })),
     files: O.some(files)
   })
   return pullRequestRead({ node, paths })

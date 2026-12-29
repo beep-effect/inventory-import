@@ -73,7 +73,6 @@ import {
   pullBilled,
   pullIrrelevant,
   pullRelevanceOf,
-  pushRunOf,
   relevanceIssueBody,
   relevanceIssueLabel,
   relevanceIssueTitle,
@@ -177,24 +176,36 @@ describe("the runs of a merged pull request", () => {
     )
   })
 
-  it("takes the first push run on main made from a minute before the merge to fifteen after", () => {
+  it("takes the push run on main that checked the merge's own commit, whenever it was made", () => {
     const pull = mergedPullOf({ number: 7, paths: ["a.md"] })
+    const push = { event: "push", branch: "main", commit: "merge-7" }
     const runs = [
-      runOf({ id: 1, made: "2026-12-01T11:58:00Z", event: "push", branch: "main" }),
-      runOf({ id: 2, made: "2026-12-01T12:00:10Z", event: "push", branch: "main" }),
-      runOf({ id: 3, made: "2026-12-01T12:05:00Z", event: "push", branch: "main" }),
-      runOf({ id: 4, made: "2026-12-01T12:00:05Z", event: "push", branch: "release/1" })
+      runOf({ ...push, id: 1, made: "2026-12-01T12:00:01Z", commit: "merge-6" }),
+      runOf({ ...push, id: 2, made: "2026-12-01T12:20:00Z" }),
+      runOf({ ...push, id: 3, made: "2026-12-01T12:00:05Z", branch: "release/1" }),
+      runOf({ id: 4, made: "2026-12-01T12:00:02Z", event: "push", branch: "main" })
     ]
-    expect(O.map(pushRunOf({ pull, runs, pulls: [pull] }), (run) => run.id)).toStrictEqual(O.some(2))
-    expect(pushRunOf({ pull, runs: A.take(runs, 1), pulls: [pull] })).toStrictEqual(O.none())
+    expect(A.map(runsOfPull({ pull, runs, pulls: [pull] }), (run) => run.id)).toStrictEqual([2])
   })
 
-  it("gives a push run to the latest merge before it, so two merges never count one push twice", () => {
-    const first = mergedPullOf({ number: 7, paths: ["a.md"], merged: "2026-12-01T12:00:00Z" })
-    const second = mergedPullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:00:30Z" })
-    const runs = [runOf({ id: 2, made: "2026-12-01T12:00:40Z", event: "push", branch: "main" })]
-    expect(pushRunOf({ pull: first, runs, pulls: [first, second] })).toStrictEqual(O.none())
-    expect(O.map(pushRunOf({ pull: second, runs, pulls: [first, second] }), (run) => run.id)).toStrictEqual(O.some(2))
+  it("gives merges that land seconds apart each its own push run, and none to one whose push brought a later merge", () => {
+    const pulls = [
+      mergedPullOf({ number: 7, paths: ["a.md"], merged: "2026-12-01T12:00:00Z" }),
+      mergedPullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:00:18Z" }),
+      mergedPullOf({ number: 9, paths: ["c.md"], merged: "2026-12-01T12:01:02Z" })
+    ]
+    const runs = [
+      runOf({ id: 3, made: "2026-12-01T12:01:03Z", event: "push", branch: "main", commit: "merge-9" }),
+      runOf({ id: 2, made: "2026-12-01T12:00:18Z", event: "push", branch: "main", commit: "merge-8" })
+    ]
+    const index = runsByPull({ pulls, runs })
+    const idsOf = (number: number) =>
+      index.pipe(
+        HashMap.get(number),
+        O.getOrElse(() => A.empty<WorkflowRun>()),
+        A.map((run) => run.id)
+      )
+    expect(A.map(pulls, (pull) => idsOf(pull.number))).toStrictEqual([[], [2], [3]])
   })
 
   it("indexes the same runs as the per-pull rule across attempts, branch reuse and queued merges", () => {
@@ -205,8 +216,8 @@ describe("the runs of a merged pull request", () => {
       pullOf({ number: 10, branch: "topic-7", opened: "2026-12-01T10:00:00Z", closed: "2026-12-01T11:00:00Z" })
     ]
     const runs = [
-      runOf({ id: 6, made: "2026-12-01T12:02:00Z", event: "push", branch: "main" }),
-      runOf({ id: 5, made: "2026-12-01T12:00:00Z", event: "push", branch: "main" }),
+      runOf({ id: 6, made: "2026-12-01T12:02:00Z", event: "push", branch: "main", commit: "merge-8" }),
+      runOf({ id: 5, made: "2026-12-01T12:00:00Z", event: "push", branch: "main", commit: "merge-7" }),
       runOf({ id: 4, made: "2026-12-01T11:51:00Z", event: "merge_group", branch: "gh-readonly-queue/main/pr-8-abc" }),
       runOf({ id: 3, made: "2026-12-01T11:50:00Z", event: "merge_group", branch: "gh-readonly-queue/main/pr-7-abc" }),
       runOf({ id: 2, made: "2026-12-01T11:00:00Z", branch: "topic-7" }),
@@ -250,7 +261,7 @@ describe("the runs of a merged pull request", () => {
       runOf({ id: 2, made: "2026-12-01T09:30:00Z", event: "pull_request", branch: "topic-8" }),
       runOf({ id: 3, made: "2026-12-01T11:50:00Z", event: "merge_group", branch: "gh-readonly-queue/main/pr-7-abc" }),
       runOf({ id: 4, made: "2026-12-01T11:51:00Z", event: "merge_group", branch: "gh-readonly-queue/main/pr-8-abc" }),
-      runOf({ id: 5, made: "2026-12-01T12:00:20Z", event: "push", branch: "main" })
+      runOf({ id: 5, made: "2026-12-01T12:00:20Z", event: "push", branch: "main", commit: "merge-7" })
     ]
     expect(A.map(runsOfPull({ pull, runs, pulls: [pull, other] }), (run) => run.id)).toStrictEqual([1, 3, 5])
   })

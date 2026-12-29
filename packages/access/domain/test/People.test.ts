@@ -13,7 +13,6 @@ import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -24,6 +23,7 @@ import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
 
+import { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
@@ -35,33 +35,29 @@ import { AccessMemoryRef, MembershipLink, MemoryMembership } from "@inventory/ac
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { noAccount } from "@inventory/access-domain/People/AddPerson.rules"
+import type { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
 import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
-import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
-import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
 import {
-  PeopleStore,
-  RemovePersonWrite,
-  RoleLine,
-  SetRoleWrite
-} from "@inventory/access-domain/People/PeopleStore.port"
-import { Account } from "@inventory/access-domain/People/values/Account.value"
-import { AddWrite } from "@inventory/access-domain/People/values/AddWrite.value"
-import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.value"
-import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
+  addPerson,
+  changeRole,
+  listPeople,
+  organizationSetUp,
+  removePerson
+} from "@inventory/access-domain/People/People.handler"
+import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, sessionState } from "@inventory/access-domain/Session/Session.handler"
 import { AccessReason, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { ActingOperator } from "@inventory/kernel/Actor"
-import { ActivityId, MemberId } from "@inventory/kernel/Ids"
+import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { foundedSite } from "./founded.ts"
+import { foundedSite, unfoundedSite } from "./founded.ts"
 import {
   as,
   dana,
@@ -74,17 +70,11 @@ import {
   priya,
   samAccount,
   seed,
-  signedIn,
-  siteStores
+  signedIn
 } from "./support.ts"
 
 /** The seed with both organizations held by the access model, so an act goes to it as the site sends it. */
 const Founded = foundedSite(seed)
-/** The seed over the site's own writer alone: what it does with writes that overlap. */
-const App = Layer.mergeAll(
-  siteStores.pipe(Layer.provideMerge(AccessMemoryRef.seeded(seed))),
-  SecureRandom.layerWebCrypto
-)
 const updatedMarcus = { ...marcusAccount, name: DisplayName.make("Marcus A. Oyelaran") }
 const renamedAccount = {
   ...seed,
@@ -100,7 +90,7 @@ const add: {
   ) => Effect.Effect<
     Result.Result<Person, AddPersonProblem>,
     Forbidden | S.SchemaError,
-    CurrentActor | PeopleStore | SecureRandom.SecureRandom
+    CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
   >
   (
     email: string,
@@ -108,7 +98,7 @@ const add: {
   ): Effect.Effect<
     Result.Result<Person, AddPersonProblem>,
     Forbidden | S.SchemaError,
-    CurrentActor | PeopleStore | SecureRandom.SecureRandom
+    CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
   >
 } = dual(
   2,
@@ -118,7 +108,7 @@ const add: {
   ): Effect.Effect<
     Result.Result<Person, AddPersonProblem>,
     Forbidden | S.SchemaError | StorageUnavailable,
-    CurrentActor | PeopleStore | SecureRandom.SecureRandom
+    CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
   > =>
     AddPerson.decodeEffect({ email, role }).pipe(
       Effect.flatMap(addPerson),
@@ -168,7 +158,7 @@ describe("people", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         S.SchemaError | StorageUnavailable | Cause.NoSuchElementError | Forbidden,
-        MemberDirectory | PeopleStore | SecureRandom.SecureRandom
+        MemberCommands | MemberDirectory | PeopleStore | SecureRandom.SecureRandom
       > {
         const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
         const user = O.some(signedIn({ ...danaAccount, active: dana.member.organizationId }))
@@ -205,7 +195,7 @@ describe("people", () => {
         | AddPersonProblem
         | Result.Result<Person, AddPersonProblem>
         | StorageUnavailable,
-        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+        MemberCommands | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const seen = yield* listPeople().pipe(as(priya))
         expect(A.map(seen, ({ memberId, name, role }) => [memberId, name, role])).toEqual([
@@ -317,7 +307,7 @@ describe("people", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Forbidden | NotSignedIn | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError | StorageUnavailable,
-        MemberDirectory | PeopleStore | SecureRandom.SecureRandom
+        MemberCommands | MemberDirectory | PeopleStore | SecureRandom.SecureRandom
       > {
         const added = yield* elenaAccount.email.pipe(
           Redacted.value,
@@ -344,7 +334,7 @@ describe("people", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Forbidden | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError | StorageUnavailable,
-        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+        MemberCommands | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const sam = yield* add("sam@example.test", "viewer").pipe(as(dana), Effect.flatMap(Effect.fromResult))
         const other = yield* add("sam@example.test", "editor").pipe(as(dana))
@@ -383,7 +373,7 @@ describe("people", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Person | Cause.NoSuchElementError | ListBehind | StorageUnavailable,
-        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+        MemberCommands | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const change = changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) })
         yield* refusedAs(change.pipe(as(marcus)), Forbidden)
@@ -407,212 +397,53 @@ describe("people", () => {
     )
   })
 
-  // The site's own writer still serves these organizations, so its own checks and lines are held here.
-  layer(App)("an organization the model does not hold", (it) => {
+  layer(unfoundedSite(seed))("an organization no operator has set up", (it) => {
     it.effect(
-      "adds, refuses and removes by the site's own writer, with one line for each change by the admin who made it",
+      "lists its people to an admin and a viewer, and refuses every change without saying the person is missing",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | void
         | Person
-        | Forbidden
-        | LastAdmin
         | ListBehind
-        | PersonNotFound
+        | Result.Result<Person, AddPersonProblem>
         | S.SchemaError
-        | AddPersonProblem
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+        AccessMemoryRef | MemberCommands | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
-        const sam = yield* add("sam@example.test", "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
-        expect(sam.role).toBe("editor")
-        const [line] = yield* recentActivity().pipe(as(dana))
-        assertDefined(line)
-        expect([line.actorId, line.actorName]).toEqual([dana.member.id, "Dana Whitfield"])
-        const other = yield* add("sam@example.test", "viewer").pipe(as(dana))
-        assertFailure(
-          other,
-          AddPersonProblem.make({
-            kind: "AlreadyMember",
-            problem: Redacted.make("Sam Okafor is already in Example Works (test) as an editor."),
-            todo: "Change their role in the list instead."
-          })
-        )
-        // Elena's account is in the other organization, which does not make them a member of this one.
-        const joined = yield* elenaAccount.email.pipe(
-          Redacted.value,
-          add("viewer"),
-          as(dana),
-          Effect.flatMap(Effect.fromResult)
-        )
-        expect(joined.memberId).not.toBe(elena.member.id)
+        const names = ["Dana Whitfield", "Marcus Oyelaran", "Priya Raman"]
+        const list = Effect.map(listPeople(), (people) => A.map(people, (person) => person.name))
+        const ref = yield* AccessMemoryRef
+        const before = yield* Ref.get(ref)
+        yield* reads(list.pipe(as(dana)), names)
+        yield* reads(list.pipe(as(priya)), names)
+        yield* reads(organizationSetUp().pipe(as(priya)), OrganizationSetUp.cases.NotSetUp.make({}))
 
-        yield* refusedAs(
-          changeRole({ member: MemberId.make("mem_nobody"), command: ChangeRole.make({ role: "viewer" }) }).pipe(
-            as(dana)
-          ),
-          PersonNotFound
-        )
-        yield* refusedAs(removePerson(dana.member.id).pipe(as(dana)), LastAdmin)
-        yield* removePerson(marcus.member.id).pipe(as(dana))
-        const left = yield* listPeople().pipe(as(dana))
-        expect(A.map(left, (person) => person.memberId)).not.toContain(marcus.member.id)
-        expect(A.map(left, (person) => person.memberId)).toContain(dana.member.id)
-        yield* reads(lines.pipe(as(dana)), [
-          "RemovedPerson: Marcus Oyelaran (editor)",
-          `AddedPerson: ${joined.name} as viewer`,
-          "AddedPerson: Sam Okafor as editor"
-        ])
+        const unavailable = StorageUnavailable.make({ during: "Write" })
+        yield* reads(add("sam@example.test", "editor").pipe(as(dana), Effect.flip), unavailable)
+        const change = changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "viewer" }) })
+        yield* reads(change.pipe(as(dana), Effect.flip), unavailable)
+        yield* reads(removePerson(marcus.member.id).pipe(as(dana), Effect.flip), unavailable)
+        // Priya has no account, so their removal is settled before a command is sent.
+        yield* reads(removePerson(priya.member.id).pipe(as(dana), Effect.flip), unavailable)
+        // An id the list does not hold is somebody who is not there, whoever set the organization up.
+        const nobody = MemberId.make("mem_nobody")
+        yield* refusedAs(removePerson(nobody).pipe(as(dana)), PersonNotFound)
+
+        const after = yield* Ref.get(ref)
+        expect(after).toEqual(before)
+        yield* reads(lines.pipe(as(dana)), [])
       })
     )
   })
 
-  layer(App)("role changes that overlap", (it) => {
-    const lineFrom = ({ from, n }: { readonly from: Role; readonly n: number }) =>
-      RoleLine.make({
-        from,
-        audit: Activity.make({
-          id: ActivityId.make(`00000000-0000-4000-8000-0000000002${n}0`),
-          organizationId: dana.member.organizationId,
-          actorId: dana.member.id,
-          actorName: dana.member.name,
-          action: "ChangedRole",
-          detail: `from ${from}`,
-          agent: O.none(),
-          createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
-        })
-      })
-    const toViewer = (n: number) =>
-      SetRoleWrite.make({
-        member: marcus.member.id,
-        role: "viewer",
-        lines: [
-          lineFrom({ from: "viewer", n }),
-          lineFrom({ from: "editor", n: n + 1 }),
-          lineFrom({ from: "admin", n: n + 2 })
-        ]
-      })
-
-    it.effect(
-      "record one change for two identical requests, named by the role the member held when it landed",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        Cause.NoSuchElementError | StorageUnavailable,
-        MemberDirectory | PeopleStore | AuditTrailStore
-      > {
-        const people = yield* PeopleStore
-        yield* people.setRole(toViewer(1))
-        yield* people.setRole(toViewer(4))
-        yield* reads(lines.pipe(as(dana)), ["ChangedRole: from editor"])
-      })
-    )
-  })
-
-  layer(App)("writes that land after the member was removed", (it) => {
-    // Two admins at the same moment: one removes Marcus, and the other's removal or change of role lands after it.
-    // The handler read Marcus as a member before either write; the store is what refuses the late one.
-    const write = (n: number) =>
-      Activity.make({
-        id: ActivityId.make(`00000000-0000-4000-8000-0000000003${n}0`),
-        organizationId: dana.member.organizationId,
-        actorId: dana.member.id,
-        actorName: dana.member.name,
-        action: "RemovedPerson",
-        detail: `write ${n}`,
-        agent: O.none(),
-        createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
-      })
-
-    it.effect(
-      "refuses a second removal and a change of role on the removed member, and records the one removal",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        Cause.NoSuchElementError | StorageUnavailable,
-        MemberDirectory | PeopleStore | AuditTrailStore
-      > {
-        const people = yield* PeopleStore
-        const removed = yield* people.remove(RemovePersonWrite.make({ member: marcus.member.id, audit: write(1) }))
-        const again = yield* people.remove(RemovePersonWrite.make({ member: marcus.member.id, audit: write(2) }))
-        const role = yield* people.setRole(
-          SetRoleWrite.make({
-            member: marcus.member.id,
-            role: "admin",
-            lines: [RoleLine.make({ from: "editor", audit: write(3) })]
-          })
-        )
-        expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
-        expect(again).toEqual(RemoveWrite.cases.Missing.make({}))
-        expect(role).toEqual(RoleWrite.cases.Missing.make({}))
-        yield* reads(lines.pipe(as(dana)), ["RemovedPerson: write 1"])
-      })
-    )
-  })
-
-  // Marcus and Dana are both admins, and each asks to make the other an editor at the same moment. Dana's lands
-  // between the read of Marcus's request and its write, as two requests can on D1.
-  const twoAdmins = Layer.mergeAll(
-    siteStores.pipe(
-      Layer.provideMerge(
-        AccessMemoryRef.seeded({
-          ...seed,
-          memberships: [dana, MemoryMembership.withRole(marcus, "admin"), priya, elena, danaAtSupply]
-        })
+  layer(Founded)("an organization an operator has set up", (it) => {
+    it.effect("answers a viewer that it is, and says a member with no account is not one of its people", () =>
+      organizationSetUp().pipe(
+        as(priya),
+        reads(OrganizationSetUp.cases.SetUp.make({})),
+        Effect.andThen(refusedAs(removePerson(priya.member.id).pipe(as(dana)), PersonNotFound))
       )
-    ),
-    SecureRandom.layerWebCrypto
-  )
-  const danaDemotesMarcus = SetRoleWrite.make({
-    member: marcus.member.id,
-    role: "editor",
-    lines: [
-      RoleLine.make({
-        from: "admin",
-        audit: Activity.make({
-          id: ActivityId.make("00000000-0000-4000-8000-000000000400"),
-          organizationId: dana.member.organizationId,
-          actorId: dana.member.id,
-          actorName: dana.member.name,
-          action: "ChangedRole",
-          detail: "Marcus Oyelaran: admin to editor",
-          agent: O.none(),
-          createdAt: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z")
-        })
-      })
-    ]
-  })
-  const demotedMeanwhile = PeopleStore.pipe(
-    Effect.map((real) =>
-      PeopleStore.of({
-        ...real,
-        setRole: Effect.fn("TestPeopleStore.setRole")((write) =>
-          Effect.andThen(real.setRole(danaDemotesMarcus), real.setRole(write))
-        )
-      })
-    ),
-    Layer.effect(PeopleStore),
-    Layer.provideMerge(twoAdmins)
-  )
-
-  layer(demotedMeanwhile)("two admins making each other editors at once", (it) => {
-    it.effect(
-      "refuses the later change, naming the admin who is left, and records only the first",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        Person | Cause.NoSuchElementError | ListBehind | StorageUnavailable,
-        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
-      > {
-        const refused = yield* changeRole({
-          member: dana.member.id,
-          command: ChangeRole.make({ role: "editor" })
-        }).pipe(as(marcus), Effect.flip)
-        expect(refused).toEqual(
-          LastAdmin.make({
-            reason: "Dana Whitfield is the only admin of Example Works (test). Make someone else an admin first."
-          })
-        )
-        yield* reads(lines.pipe(as(dana)), ["ChangedRole: Marcus Oyelaran: admin to editor"])
-      })
     )
   })
 
@@ -630,7 +461,7 @@ describe("people", () => {
         | Person
         | Member
         | StorageUnavailable,
-        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom | AccessMemoryRef
+        MemberCommands | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom | AccessMemoryRef
       > {
         const role = (role: Role) => ChangeRole.make({ role })
         const self = dana.member.id
@@ -749,7 +580,7 @@ describe("people", () => {
         | S.SchemaError
         | AddPersonProblem
         | Cause.NoSuchElementError,
-        AccessMemoryRef | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+        AccessMemoryRef | MemberCommands | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         yield* removePerson(marcus.member.id).pipe(as(dana))
         const added = yield* marcusAccount.email.pipe(
@@ -782,7 +613,7 @@ describe("people", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Person | void | Cause.NoSuchElementError | ListBehind | StorageUnavailable,
-        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+        MemberCommands | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const member = danaAtSupply.member.id
         const missing = PersonNotFound.make({ reason: "That person is not a member of your organization." })
@@ -818,7 +649,7 @@ describe("people", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Forbidden | PersonNotFound | LastAdmin | ListBehind | Cause.NoSuchElementError | StorageUnavailable,
-        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+        MemberCommands | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         yield* changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) }).pipe(as(dana))
         expect(MemoryMembership.withRole(marcus, "admin")).toEqual(
@@ -840,84 +671,6 @@ describe("people", () => {
           "RemovedPerson: Dana Whitfield (admin)",
           "ChangedRole: Marcus Oyelaran: editor to admin"
         ])
-      })
-    )
-  })
-
-  const person = Person.make({
-    memberId: marcus.member.id,
-    userId: O.some(marcusAccount.userId),
-    name: marcus.member.name,
-    role: marcus.member.role,
-    email: O.none(),
-    joinedAt: marcus.joinedAt
-  })
-  const racedStore = Layer.sync(PeopleStore, () => {
-    const list: PeopleStoreShape["list"] = Effect.fn("TestPeopleStore.list")(() => Effect.succeed([person]))
-    const find: PeopleStoreShape["find"] = Effect.fn("TestPeopleStore.find")(() => Effect.succeedSome(person))
-    const accountOf: PeopleStoreShape["accountOf"] = Effect.fn("TestPeopleStore.accountOf")(() =>
-      Effect.succeedSome(samAccount.userId)
-    )
-    const membershipOfAccount: PeopleStoreShape["membershipOfAccount"] = () => Effect.succeedNone
-    const rowsWritten: PeopleStoreShape["rowsWritten"] = Effect.fn("TestPeopleStore.rowsWritten")(() =>
-      Effect.succeed(false)
-    )
-    const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("TestPeopleStore.accountByEmail")(() =>
-      Effect.succeed(Account.makeOption({ userId: samAccount.userId, name: samAccount.name }))
-    )
-    const add: PeopleStoreShape["add"] = Effect.fn("TestPeopleStore.add")(() =>
-      Effect.succeed(AddWrite.cases.AlreadyMember.make({ existing: O.none() }))
-    )
-    const setRole: PeopleStoreShape["setRole"] = Effect.fn("TestPeopleStore.setRole")(() =>
-      Effect.succeed(RoleWrite.cases.Missing.make({}))
-    )
-    const remove: PeopleStoreShape["remove"] = Effect.fn("TestPeopleStore.remove")(() =>
-      Effect.succeed(RemoveWrite.cases.Missing.make({}))
-    )
-    return PeopleStore.of({
-      list,
-      find,
-      accountOf,
-      membershipOfAccount,
-      rowsWritten,
-      accountByEmail,
-      add,
-      setRole,
-      remove
-    })
-  }).pipe(Layer.provideMerge(App))
-
-  layer(racedStore)("writes that race with membership changes", (it) => {
-    const missing = PersonNotFound.make({ reason: "That person is not a member of your organization." })
-
-    it.effect("refuses a role change when the member disappears after the read", () =>
-      changeRole({ member: person.memberId, command: ChangeRole.make({ role: "admin" }) }).pipe(
-        as(dana),
-        Effect.flip,
-        reads(missing)
-      )
-    )
-
-    it.effect("refuses removal when the member disappears after the read", () =>
-      removePerson(person.memberId).pipe(as(dana), Effect.flip, reads(missing))
-    )
-
-    it.effect(
-      "gives a conflict without a role when the existing membership cannot be read back",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        Forbidden | S.SchemaError | Cause.NoSuchElementError | StorageUnavailable,
-        MemberDirectory | PeopleStore | SecureRandom.SecureRandom
-      > {
-        const result = yield* add("sam@example.test", "editor").pipe(as(dana))
-        assertFailure(
-          result,
-          AddPersonProblem.make({
-            kind: "AlreadyMember",
-            problem: Redacted.make("Sam Okafor is already in Example Works (test)."),
-            todo: "Change their role in the list instead."
-          })
-        )
       })
     )
   })

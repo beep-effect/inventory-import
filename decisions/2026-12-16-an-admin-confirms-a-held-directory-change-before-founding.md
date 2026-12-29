@@ -12,6 +12,8 @@ options:
   - "Go ahead, build it"
 recommended: "Admin confirms at once"
 answer: "Admin confirms at once"
+superseded_by:
+  - "decisions/2026-12-29-people-are-changed-only-after-an-organization-is-set-up#Confirm writes through the stored path before the founding"
 ---
 
 # An admin confirms a held directory change before the organization's founding too

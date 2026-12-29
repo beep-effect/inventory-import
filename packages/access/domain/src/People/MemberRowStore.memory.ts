@@ -7,8 +7,7 @@
  *
  * **Details**
  *
- * It keeps its own rows, not the people of `AccessState.memory.ts`, which go with `PeopleStore` when the People page
- * moves to the model. An account is named by its id: the twin reads no account store, and the stories and Verify's
+ * It keeps its own rows, not the people of `AccessState.memory.ts`, which `PeopleStore` reads. An account is named by its id: the twin reads no account store, and the stories and Verify's
  * search name no account. D1's adapter names an account by its name in Better Auth, and a test of the names belongs
  * on D1.
  *
