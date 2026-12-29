@@ -420,6 +420,7 @@ The checks Claude Code's hooks run around a tool call, as commands
 | `bun run beep hook redact` | After any tool: read a Claude Code PostToolUse payload on standard input and, when its tool output holds a value of a known secret shape (a private key block, a GitHub, 1Password, OpenAI or Anthropic, Stripe, AWS, Slack or Google token, a JWT or an otpauth enrollment URI), print an answer whose updatedToolOutput is the same output with each such value replaced by [redacted <shape>]. A receipt's reference, length, prefix and hash pass unchanged. It prints nothing when nothing matches or the payload cannot be read, and always exits 0. A failed tool call is not covered: Claude Code sends it to PostToolUseFailure, whose answer cannot replace output, so a command that exits non-zero shows its output unredacted. A hygiene backstop, not a boundary |
 | `bun run beep hook sessions` | Show the last edit hook revision, route and successful check for each observed session |
 | `bun run beep hook share` | Share merged hooks across this clone's worktrees and refresh them every five minutes with a systemd user timer. Use --once for a single refresh without systemd |
+| `bun run beep hook build` | Build the one file `hook bash` and `hook redact` start from, out of the clone's shared hook checkout, into `beep/hook-quick.js` in the git common dir. The file can only answer that there is nothing to do; a payload that may be refused or redacted, and a file that is missing, older than its sources, cut short or failing, run the full command. `hook share` and each dependency install build it as well. Each answer appends one line to `beep/hook-quick.ndjson` beside it, with the digest of the sources that answered and the time it took, and no word of the payload |
 
 ### `bun run beep i18n`
 
@@ -756,7 +757,6 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents refused` | Read the private list of a store's erased sessions, which this machine then leaves out |
 | `bun run beep agents restore` | Write one stored Claude Code session into a new folder, with its sub-agents' files, and compare each file with its original where this machine captured it. The store is read with AGENT_RECORD_REBUILD |
 | `bun run beep agents search` | Find messages of Claude Code sessions by their words, in the private table that build-briefings gathers on this machine |
-| `bun run beep agents stored-keys` | Count the secrets that still stand in the Worker's store, by kind, and the lines nobody can read. It prints numbers only and writes nothing. The store is read with AGENT_RECORD_REBUILD |
 | `bun run beep agents view` | View one locally rebuilt session as OpenTelemetry spans. The viewer listens only on loopback and closes when the command ends |
 | `bun run beep agents mcp` | Serve private briefings and read-only Witness SQL over local MCP for an enrolled repository. |
 | `bun run beep agents briefing-reads` | Print confirmed briefing reads for a session or unread tool-call coverage for a UTC day. |

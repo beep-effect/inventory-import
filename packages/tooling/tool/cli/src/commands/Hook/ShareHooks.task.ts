@@ -13,11 +13,13 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type * as Digest from "effect/crypto/Digest"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { isolatedGit } from "../../internal/isolatedGit.ts"
 import { pushOrigin } from "../Pr/Push.rules.ts"
+import { buildQuick } from "./BuildQuick.task.ts"
 
 const source = "refs/remotes/origin/main"
 const key = "beep.editHookRoot"
@@ -189,6 +191,22 @@ const enableTimer = Effect.fn("ShareHooks.enableTimer")(function* (input: {
 })
 
 /**
+ * Builds the prebuilt hook file from the refreshed copy and says what came of it. Without the file, or with an older
+ * one, every hook runs the full command, so a failure here never fails the refresh.
+ */
+const quickBuilt = Effect.fn("ShareHooks.quickBuilt")(function* (
+  root: string
+): Effect.fn.Return<string, never, Repo | FileSystem.FileSystem | Digest.Digest> {
+  const repo = yield* Repo
+  return yield* buildQuick(repo.join(root, cli, "src")).pipe(
+    Effect.map(O.match({ onNone: () => "", onSome: (file) => ` Built ${file}.` })),
+    Effect.catch((error) =>
+      Effect.succeed(` Did not build the hook file, so hooks run the full command. ${error.message}`)
+    )
+  )
+})
+
+/**
  * Fetch main and select its clean hook programs for this clone. A single refresh
  * leaves scheduling to the caller. A failed setup leaves the previous selection in place.
  *
@@ -196,13 +214,14 @@ const enableTimer = Effect.fn("ShareHooks.enableTimer")(function* (input: {
  */
 export const shareHooks = Effect.fn("ShareHooks.shareHooks")(function* (input: {
   readonly once: boolean
-}): Effect.fn.Return<string, RepoError, Repo | FileSystem.FileSystem> {
+}): Effect.fn.Return<string, RepoError, Repo | FileSystem.FileSystem | Digest.Digest> {
   const copy = yield* checkout({ fetch: true })
   const revision = yield* git("-C", copy.root, "rev-parse", "HEAD")
   if (!input.once) yield* userManager
   const schedule = input.once ? "Refreshed once" : `Enabled ${yield* enableTimer(copy)}`
   yield* git("config", "--local", key, copy.root)
-  return `${schedule}. Shared hooks at ${revision} in ${copy.root}.`
+  const built = yield* quickBuilt(copy.root)
+  return `${schedule}. Shared hooks at ${revision} in ${copy.root}.${built}`
 })
 
 /** Use the same repository URL policy as publication, applied to the fetch remote. */
@@ -230,5 +249,6 @@ export const installSharedHooks = Effect.gen(function* () {
   const scheduled = yield* Effect.isSuccess(userManager)
   const updates = scheduled ? `updates via ${yield* enableTimer(copy)}` : "refreshes on install"
   yield* git("config", "--local", key, copy.root)
-  yield* Console.log(`Shared hooks in ${copy.root} (${updates}).`)
+  const built = yield* quickBuilt(copy.root)
+  yield* Console.log(`Shared hooks in ${copy.root} (${updates}).${built}`)
 }).pipe(Effect.catch((error) => Console.warn(`Skipped automatic hook setup. ${error.message}`)))

@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook bash",
+            "command": "payload=$(cat); case $payload in *git*push*|*gh*pr*) ;; *) { printf %s \"$payload\" | timeout 1 \"$(git -C \"$CLAUDE_PROJECT_DIR\" config --local --get beep.editHookRoot)/../../../.git/beep/hook-quick.js\" bash; } >/dev/null 2>&1; [ $? -eq 40 ] && exit 0 ;; esac; printf %s \"$payload\" | PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook bash",
             "timeout": 30
           }
         ]
@@ -133,7 +133,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook redact",
+            "command": "payload=$(cat); { printf %s \"$payload\" | timeout 1 \"$(git -C \"$CLAUDE_PROJECT_DIR\" config --local --get beep.editHookRoot)/../../../.git/beep/hook-quick.js\" redact; } >/dev/null 2>&1; [ $? -eq 40 ] && exit 0; printf %s \"$payload\" | PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts hook redact",
             "timeout": 10
           }
         ]

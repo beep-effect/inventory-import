@@ -42,6 +42,8 @@
     "packages/catalog/local/test/BrowserUpgrade.ts",
     // Imports.slow.test.ts passes the confirmed read to this Bun entry point over stdin.
     "packages/ontology/src/catalog.main.ts",
+    // `hook build` gives Bun this entry by path, in the shared hook checkout, and bundles it into one file.
+    "packages/tooling/tool/cli/src/commands/Hook/Quick.main.ts",
     // Wrangler loads these four files by path only for the isolated-staging rehearsal.
     "apps/model/src/internal/rehearsalSource.ts",
     "apps/model/src/internal/rehearsalDestination.ts",

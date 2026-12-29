@@ -605,24 +605,6 @@ rules can differ from one replaced today. A file that is rewritten, and so store
 once it was written again. One that differs and was written to after its capture counts as not compared, and its line says
 why. Only Claude Code sessions can be restored.
 
-## Count the keys still in the store
-
-`agents stored-keys` reads every object of the Worker's store once. It prints how many secrets the redactor of today
-still finds in them, by kind, and how many lines of transcripts are not whole. It prints numbers only: no name, key,
-hash or text of the store, and none in a refusal either.
-
-It asks the Worker only to list and to read, with the credential in `AGENT_RECORD_REBUILD`. Each object is counted in
-memory and then dropped, so no copy stays on this machine, packed or not.
-
-- A session with a model from `private-models.json` in any of its stored files is left out of the counts, and the number
-  of such sessions is printed. On a machine without that list the command stops before it reads the store. To notice the
-  model it has to read the session's lines in memory, as a capture does.
-- A segment that no readable manifest names is not read, since nothing says whose session it is. An object that does not
-  come, or does not open, is counted as one that could not be read.
-- A range that was captured twice is stored twice, and its secrets count twice.
-- `HighEntropy` is text that only looks random. `MachineSecret` knows the secrets in this command's own environment and
-  not those of the machine that captured.
-
 ## Verify
 
 Run `bun run check` here to type-check the workspace. Run `bun run test` for the local test suite.

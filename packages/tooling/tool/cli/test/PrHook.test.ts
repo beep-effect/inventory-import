@@ -270,8 +270,11 @@ describe("hook bash, as Claude Code starts it", () => {
         const text = yield* repo.text(SETTINGS)
         const settings = yield* decodeSettings(text)
         const bash = A.filter(settings.hooks.PreToolUse, (entry) => entry.matcher === "Bash")
-        expect(A.flatMap(bash, (entry) => A.map(entry.hooks, (hook) => hook.command))).toContain(
-          'PATH="$HOME/.local/share/mise/shims:$PATH" bun "$CLAUDE_PROJECT_DIR"/packages/tooling/tool/cli/src/bin.main.ts hook bash'
+        const commands = A.flatMap(bash, (entry) => A.map(entry.hooks, (hook) => hook.command))
+        expect(commands).toHaveLength(1)
+        // The prebuilt file comes first (HookQuick.test.ts); whatever it leaves goes to the full command, in last place.
+        expect(commands[0]).toMatch(
+          /; printf %s "\$payload" \| PATH="\$HOME\/\.local\/share\/mise\/shims:\$PATH" bun "\$CLAUDE_PROJECT_DIR"\/packages\/tooling\/tool\/cli\/src\/bin\.main\.ts hook bash$/
         )
       })
     )

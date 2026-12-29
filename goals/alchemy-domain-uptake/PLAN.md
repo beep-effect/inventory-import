@@ -15,15 +15,15 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 | --- | --- | --- | --- | --- | --- |
 | 1 | 1: the review's model, in memory (built, on main) | 8: catalog-01, tests-01, tests-02, tests-03, tests-04, tests-05, tests-06, tests-07 | 7 S, 1 M | his signature on the brief, or his word that the item counts as part of the model on main | done |
 | 2 | 2: the host and the first slice: the model's Worker, the session, the allowance | 37: access-01, access-02, access-03, access-04, host-01, host-02, host-03, host-04, host-05, host-06, host-07, host-08, host-09, host-10, host-11, host-12, host-13, tests-08, tests-09, tests-10, tests-11, tests-12, tests-13, tests-14, usage-01, usage-02, usage-03, usage-04, usage-05, web-01, web-02, web-03, web-04, web-05, web-06, web-07, web-08 | 14 S, 17 M, 5 L, 1 XL | his signature; the pin widened to `@alchemy.run/better-auth` and `@alchemy.run/test` (his re-pin) | done [notes](history/2026-11-29-status-notes.md) |
-| 3 | 3: the import's write side: stage, acts, confirm, take-back, `DraftRows`, `Item` and its saga | 72: access-05, catalog-02, catalog-03, catalog-04, catalog-05, catalog-06, catalog-07, catalog-08, catalog-09, catalog-10, catalog-11, catalog-12, catalog-13, catalog-14, catalog-15, catalog-16, catalog-17, catalog-18, catalog-19, catalog-20, catalog-21, catalog-22, catalog-23, catalog-24, catalog-25, catalog-26, catalog-27, catalog-28, catalog-29, catalog-30, host-14, host-15, host-16, host-17, host-18, host-19, host-20, host-21, host-22, host-23, tests-15, tests-16, tests-17, tests-18, tests-19, tests-20, tests-21, tests-22, tests-23, tests-24, tests-25, tests-26, web-09, web-10, web-11, web-12, web-13, web-14, web-15, web-16, web-17, web-18, web-19, web-20, web-21, web-22, web-23, web-24, web-25, web-26, web-27, web-28 | 11 S, 32 M, 23 L, 6 XL | move 2; the move's open decisions; a test stage he deploys | doing [notes](history/2026-12-15-moves-3-to-10-resumed.md) |
+| 3 | 3: the import's write side: stage, acts, confirm, take-back, `DraftRows`, `Item` and its saga | 72: access-05, catalog-02, catalog-03, catalog-04, catalog-05, catalog-06, catalog-07, catalog-08, catalog-09, catalog-10, catalog-11, catalog-12, catalog-13, catalog-14, catalog-15, catalog-16, catalog-17, catalog-18, catalog-19, catalog-20, catalog-21, catalog-22, catalog-23, catalog-24, catalog-25, catalog-26, catalog-27, catalog-28, catalog-29, catalog-30, host-14, host-15, host-16, host-17, host-18, host-19, host-20, host-21, host-22, host-23, tests-15, tests-16, tests-17, tests-18, tests-19, tests-20, tests-21, tests-22, tests-23, tests-24, tests-25, tests-26, web-09, web-10, web-11, web-12, web-13, web-14, web-15, web-16, web-17, web-18, web-19, web-20, web-21, web-22, web-23, web-24, web-25, web-26, web-27, web-28 | 11 S, 32 M, 23 L, 6 XL | move 2; the move's open decisions | doing [notes](history/2026-12-15-moves-3-to-10-resumed.md) |
 | 4 | 4: the Items page as queries, `EditItem` as a command | 12: catalog-31, catalog-32, catalog-33, catalog-34, host-24, tests-27, tests-28, tests-29, web-29, web-30, web-31, web-32 | 2 S, 7 M, 3 L | move 3 | doing [notes](history/2026-12-20-move-4-live.md) |
-| 5 | 5: the rest of the import: `Upload`, suggestions as a saga, the lists, `ImportHistory` | 20: catalog-35, catalog-36, catalog-37, catalog-38, catalog-39, catalog-40, catalog-41, catalog-42, catalog-43, catalog-44, host-25, host-26, tests-30, tests-31, tests-32, usage-06, usage-07, web-33, web-34, web-35 | 6 S, 11 M, 2 L, 1 XL | move 3; a stage he deploys with imports confirmed since move 3 | doing [notes](history/2026-12-15-move-5-close.md) |
+| 5 | 5: the rest of the import: `Upload`, suggestions as a saga, the lists, `ImportHistory` | 20: catalog-35, catalog-36, catalog-37, catalog-38, catalog-39, catalog-40, catalog-41, catalog-42, catalog-43, catalog-44, host-25, host-26, tests-30, tests-31, tests-32, usage-06, usage-07, web-33, web-34, web-35 | 6 S, 11 M, 2 L, 1 XL | move 3 | doing [notes](history/2026-12-15-move-5-close.md) |
 | 6 | 6: people: `Organization`, `Member`, `MemberEmail`, `AdminApi` | 34: access-06, access-07, access-08, access-09, access-10, access-11, access-12, access-13, access-14, access-15, access-16, access-17, access-18, access-19, access-20, access-21, access-22, access-23, access-24, host-27, host-28, host-29, host-30, ops-01, ops-02, tests-33, tests-34, tests-35, tests-36, web-36, web-37, web-38, web-39, web-40 | 7 S, 19 M, 6 L, 2 XL | move 3 (D21a answered: [decision](../../explorations/alchemy-domain/decisions/2026-12-14-moves-5-and-6-decisions-d43-d44-d21a.md)) | doing [notes](history/2026-12-16-move-6-held-directory.md) |
 | 7 | 7: `Usage` on Durable Objects (no cluster), legacy `modelCall` dropped, admin live allowance page | 5: host-31, ops-03, tests-37, usage-08, usage-09 | 2 S, 1 M, 1 L, 1 XL | move 2 ([decision](../../explorations/alchemy-domain/decisions/2026-12-14-usage-stays-on-durable-objects-no-cluster-in-move-7.md)) | done [notes](history/2026-12-15-move-7-usage-on-durable-objects.md) |
 | 8 | 8: mail, the channel, Discord sign-in, scores, the suggestions' object | 9: access-25, access-26, access-27, catalog-45, catalog-46, catalog-47, host-32, usage-10, web-41 | 2 S, 5 M, 2 L | move 6 (D45–49, D52–53, D60–62 answered: [decision](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md); stops only for missing vendor account/domain) | doing |
 | 9 | 9: the operator's surface: CLI, HTTP document, tools, MCP, analytics | 10: host-33, ops-04, ops-05, ops-06, ops-07, ops-08, ops-09, tests-38, usage-11, web-42 | 5 S, 4 M, 1 L | moves 3 and 6 (D50–51, D54 answered: [decision](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md)) | doing [notes](history/2026-12-20-move-9-merged-work.md) |
 | 10 | 10: the history and the mirror | 2: host-34, ops-10 | 2 XL | move 9 (D55 answered: [decision](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md)) | doing |
-| 12 | Apply the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) to moves 3 and 5 and later hosted work. The move owner handles Access and test-stage deploys, and obtains any required preview timing and staged import evidence under the existing test rules. | — | — | moves 3 and 5. See the original moves for timing and staged data prerequisites. Product and architecture decisions and production approval stay with Benjamin. | done [hosting note](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md) |
+| 12 | Apply the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) to moves 3 and 5 and later hosted work. It ended on December 29: no move needs a stage, a preview or evidence from one. | — | — | moves 3 and 5. Product and architecture decisions and production approval stay with Benjamin. | done [hosting note](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md) |
 | 11 | none: against an answered decision, or no move (`tests-40`–`42` done; nine non-move items dropped) | 12: catalog-48, host-35, ops-11, ops-12, ops-13, tests-39, tests-40, tests-41, tests-42, usage-12, usage-13, web-43 | 3 S, 8 M, 1 L | dropped by Benjamin (`tests-40`, `tests-41`, and `tests-42` are `done`) | dropped [decision](../../explorations/alchemy-domain/decisions/2026-12-14-drop-row-11-items-from-alchemy-domain-uptake.md) |
 
 ## Inventory audit on December 25
@@ -32,7 +32,9 @@ At [645104108d](https://github.com/beep-effect/inventory-import/commit/645104108
 the [inventory](INVENTORY.md) has **221 items**: 181 done, 27 closed and 13 open. tests-15 was finished on December 26
 with [#2472](https://github.com/beep-effect/inventory-import/pull/2472), and host-16 with
 [#2474](https://github.com/beep-effect/inventory-import/pull/2474). web-27 was [seen on screen](history/2026-12-29-an-import-followed-through-a-reload.md) on
-December 29, which makes it **184 done, 27 closed, 10 open**.
+December 29. The same day catalog-18, catalog-40, catalog-43, host-20, host-25 and web-41 were closed on tests that
+need no deployment, after the [December 29 decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md)
+took away every requirement for something deployed. That makes it **190 done, 27 closed, 4 open**.
 The earlier audit of the same day, read at [718aa281cf](https://github.com/beep-effect/inventory-import/commit/718aa281cf39af8340e910634f9940c45ffd683e),
 counted 157 done, 27 closed and 37 open. The pull requests merged since finished 24 of those 37, and none of the 157
 was reopened. The last four are ops-01, ops-02 and web-26, with [#2421](https://github.com/beep-effect/inventory-import/pull/2421),
@@ -56,20 +58,16 @@ The [acceptance list](SPEC.md#acceptance) also needs the paired check results fo
 
 ### Open inventory items
 
-- **Move 3** (3) catalog-18, web-14, host-20.
-- **Move 5** (4) catalog-40, catalog-43, web-35, host-25.
+- **Move 3** (1) web-14.
+- **Move 5** (1) web-35.
 - **Move 6** (2) access-08, access-22.
-- **Move 8** (1) web-41.
 
 By what each one waits for:
 
 - **Code or a test that can be built now** (0): none. All ten
   [settled steps](history/2026-12-25-how-the-old-import-tables-leave.md) that end the second write to D1 and drop the
   old import tables are merged.
-- **Something seen in a local browser** (0): none.
-- **A release of `@alchemy.run/domain`** (2): catalog-18, catalog-40. Verify has to be able to search their policies.
-- **Hosting** (6): catalog-43, host-20, host-25, web-14, web-35, web-41. The [December 29 decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md)
-  takes away every requirement for something deployed.
+- **A measurement and a look on the local app** (2): web-14, web-35.
 - **The people model's release** (1): access-08.
 - **The end of the site's own writer of people** (1): access-22. Every organization on every stage has to be founded
   first, and then that writer is removed. Nobody starts on it before.
@@ -189,7 +187,7 @@ See the [restart trial](../alchemy-uptake/PLAN.md), [two independent restarts](.
 
 ### Move 3: Import writes
 
-66 done, 2 closed, 4 open.
+69 done, 2 closed, 1 open.
 
 See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker controls](history/2026-12-22-local-controls.md) and [Result readback](history/2026-12-21-move-3-readback.md). The [search exclusions](../../packages/catalog/domain/test/catalogSearch.ts) explain why Verify does not search the policies of catalog-18 and catalog-40. The [browser decision](../../explorations/alchemy-domain/decisions/2026-11-29-move-3-q2-the-browser-calls-for-confirm-take-back-and-remove.md) retains the HTTP entry points.
 
@@ -225,7 +223,8 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [ConfirmPress.api.test.ts](../../packages/catalog/domain/test/ConfirmPress.api.test.ts), [ConfirmBehind.slow.test.ts](../../apps/inventory/test/server/ConfirmBehind.slow.test.ts), [ConfirmDigest.property.test.ts](../../packages/catalog/domain/test/ConfirmDigest.property.test.ts)
 - **catalog-17** `done` Redelivery leaves one batch and one activity line.
   [ImportBatchStore.slow.test.ts](../../apps/inventory/test/server/ImportBatchStore.slow.test.ts), [ImportBatchesHosted.slow.test.ts](../../apps/inventory/test/server/ImportBatchesHosted.slow.test.ts), [ActivityModelLines.slow.test.ts](../../apps/inventory/test/server/ActivityModelLines.slow.test.ts)
-- **catalog-18** `open` The writer of 155 items is replayed on D1 past a piece that failed three times, and writes every item once. Only the search is missing: Verify skips `WriteOnConfirm`, because it stops where the policy decodes the confirm's id. That waits for `@alchemy.run/domain` ([why](../../docs/verify.md)).
+- **catalog-18** `done` The writer of 155 items is replayed on D1 past a piece that failed three times, and writes every item once. A repeated `WriteOnConfirm` start begins the writing once. Verify's search skips that policy by name, and [Benjamin accepted that](../../explorations/alchemy-domain/decisions/2026-11-30-a-policy-verify-cannot-follow-is-skipped-by-name.md), so the search is no evidence for it.
+  [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts), [PolicyRetries.story.test.ts](../../packages/catalog/domain/test/PolicyRetries.story.test.ts), [ConfirmResult.slow.test.ts](../../apps/inventory/test/server/ConfirmResult.slow.test.ts), [ImportsTwin.test.ts](../../apps/inventory/test/server/ImportsTwin.test.ts), [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
   [ConfirmResult.slow.test.ts](../../apps/inventory/test/server/ConfirmResult.slow.test.ts), [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts)
 - **catalog-19** `done` The query and the D1 result are covered. When the model's wait for the items runs out, the Result step's read answers `Writing`, with no counts, rows or failure, and the step draws that as "Writing your items". The drawn words have no test. They were [seen on screen](history/2026-12-29-an-import-followed-through-a-reload.md) on December 29 (web-27).
   [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts), [ImportResultCounts.test.ts](../../packages/catalog/domain/test/ImportResultCounts.test.ts), [ConfirmResult.slow.test.ts](../../apps/inventory/test/server/ConfirmResult.slow.test.ts)
@@ -303,7 +302,8 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [ConfirmBehind.slow.test.ts](../../apps/inventory/test/server/ConfirmBehind.slow.test.ts), [ConfirmRevision.slow.test.ts](../../apps/inventory/test/server/ConfirmRevision.slow.test.ts)
 - **host-19** `done` The HTTP method and path list matches OpenAPI and excludes the retired delta and match routes.
   [ApiSurface.test.ts](../../apps/inventory/test/server/ApiSurface.test.ts)
-- **host-20** `open` The D1 half is done: a replay at the next version matches a fresh build. The stage half is missing: the same table compared before and after a deploy that raises a projection's version.
+- **host-20** `done` On D1, a replay at the next version matches a fresh build, also after the store is emptied. No deploy has raised a projection's version, and Durable Objects took no part in the test.
+  [ItemRowsRebuilt.slow.test.ts](../../apps/inventory/test/server/ItemRowsRebuilt.slow.test.ts)
   [ItemRowsRebuilt.slow.test.ts](../../apps/inventory/test/server/ItemRowsRebuilt.slow.test.ts)
 - **host-21** `done` Finish and confirm retain their flow IDs through the projection and saga.
   [Correlation.slow.test.ts](../../apps/inventory/test/server/Correlation.slow.test.ts)
@@ -369,7 +369,7 @@ See the [two successive edits](history/2026-12-20-move-4-live.md) and [eight mut
 
 ### Move 5: Uploads, suggestions and history
 
-16 done, 0 closed, 4 open.
+19 done, 0 closed, 1 open.
 
 See the [staging and reaction controls](history/2026-12-22-reaction-controls.md) and [client responses](history/2026-12-21-suggestion-http.md).
 
@@ -383,13 +383,15 @@ See the [staging and reaction controls](history/2026-12-22-reaction-controls.md)
   [Staging.prove.test.ts](../../packages/catalog/domain/test/Staging.prove.test.ts), [Upload.story.test.ts](../../packages/catalog/domain/test/Upload.story.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts)
 - **catalog-39** `done` Scripted HTTP replies exercise model answers and fallback.
   [SuggestionPass.story.test.ts](../../apps/model/test/SuggestionPass.story.test.ts), [Suggester.adapters.test.ts](../../apps/model/test/Suggester.adapters.test.ts)
-- **catalog-40** `open` The take, work and write steps are each run twice: one key for the call and one stored suggestion. Only the search is missing: Verify skips `SuggestOnAsk`, because it stops where the policy reads an aggregate. That waits for `@alchemy.run/domain` ([why](../../docs/verify.md)).
+- **catalog-40** `done` The take, work and write steps are each run twice: one key for the call and one stored suggestion. Verify's search skips `SuggestOnAsk` and `SuggestionDeadline` by name, and [Benjamin accepted that](../../explorations/alchemy-domain/decisions/2026-11-30-a-policy-verify-cannot-follow-is-skipped-by-name.md), so the search is no evidence for them.
+  [SuggestionPass.api.test.ts](../../packages/catalog/domain/test/SuggestionPass.api.test.ts), [SuggestionDeadline.story.test.ts](../../packages/catalog/domain/test/SuggestionDeadline.story.test.ts), [PolicyRetries.story.test.ts](../../packages/catalog/domain/test/PolicyRetries.story.test.ts), [Suggestions.slow.test.ts](../../packages/catalog/host/test/Suggestions.slow.test.ts)
   [SuggestionPass.api.test.ts](../../packages/catalog/domain/test/SuggestionPass.api.test.ts), [SuggestionDeadline.story.test.ts](../../packages/catalog/domain/test/SuggestionDeadline.story.test.ts), [Suggestions.slow.test.ts](../../packages/catalog/host/test/Suggestions.slow.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts)
 - **catalog-41** `done` The newest 50 past imports are tenant-scoped and counted after take-back. Open imports stay on HTTP by December 15 decision.
   [ImportLists.api.test.ts](../../packages/catalog/domain/test/ImportLists.api.test.ts), [ImportLists.slow.test.ts](../../packages/catalog/host/test/ImportLists.slow.test.ts)
 - **catalog-42** `done` Stored changes are scoped to the organization before and after take-back.
   [ImportLists.api.test.ts](../../packages/catalog/domain/test/ImportLists.api.test.ts), [ImportLists.slow.test.ts](../../apps/inventory/test/server/ImportLists.slow.test.ts)
-- **catalog-43** `open` The memory upgrade recovers earlier events. Confirm before deploying the writer and read the original time and counts on the upgraded preview.
+- **catalog-43** `done` History added to a model that already holds a confirmation lists it from the stored event, before the next take-back. A member of another organization is refused. This ran on a small model on the memory platform, never over a deployed one.
+  [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts)
   [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts)
 - **catalog-44** `done` The dedicated view port handles malformed answers and rule fallback. Catalog no longer imports Answerer.
   [ViewReader.adapters.test.ts](../../apps/inventory/test/server/ViewReader.adapters.test.ts), [Endpoints.test.ts](../../packages/catalog/domain/test/Endpoints.test.ts)
@@ -403,7 +405,8 @@ See the [staging and reaction controls](history/2026-12-22-reaction-controls.md)
   [SuggestionPass.api.test.ts](../../packages/catalog/domain/test/SuggestionPass.api.test.ts), [SuggestPress.test.ts](../../packages/catalog/web/test/Review/SuggestPress.test.ts)
 - **web-35** `open` Read the pre-deploy confirmation on the upgraded screen and observe take-back and reconnect without duplicate lines.
   [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts), [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts)
-- **host-25** `open` Deploy the history writer over an existing confirmed import and check the backfill and redelivery on that stage.
+- **host-25** `done` Adding the history writer fills an earlier confirmation from the stored events, and every press and completion handed over twice is written once. This ran on the memory platform. No deploy has run the backfill.
+  [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts)
   [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts)
 - **host-26** `done` Keyed begin survives a failed D1 write and cancellation cleans up.
   [UploadOnTheModel.slow.test.ts](../../apps/inventory/test/server/UploadOnTheModel.slow.test.ts), [Upload.story.test.ts](../../packages/catalog/domain/test/Upload.story.test.ts)
@@ -495,7 +498,7 @@ The [Durable Objects decision](../../explorations/alchemy-domain/decisions/2026-
 
 ### Move 8: Notices, scores and Discord
 
-6 done, 2 closed, 1 open.
+7 done, 2 closed, 0 open.
 
 See the [test mailer](history/2026-12-22-membership-and-notices.md#test-mailer), [correction recipient](../../decisions/2026-12-23-the-confirmer-receives-the-import-correction.md), [channel checks](history/2026-12-21-channel-delivery.md) and [synthetic Discord settings](history/2026-12-21-discord-screen.md).
 
@@ -511,9 +514,10 @@ See the [test mailer](history/2026-12-22-membership-and-notices.md#test-mailer),
   [Sessions.test.ts](../../packages/access/host/test/Sessions.test.ts), [SocialSignIn.slow.test.ts](../../packages/access/host/test/SocialSignIn.slow.test.ts)
 - **usage-10** `done` Each score costs one call, preserves the guard verdict and tolerates failure or exhaustion.
   [SuggestionDeadline.story.test.ts](../../packages/catalog/domain/test/SuggestionDeadline.story.test.ts), [Decider.test.ts](../../packages/catalog/host/test/Decider.test.ts), [SuggestionScore.test.ts](../../packages/catalog/web/test/Review/SuggestionScore.test.ts)
-- **web-41** `open` The form's test and a local run show the button and its messages with synthetic settings. The sign-in page has not been seen on a stage that has both settings.
+- **web-41** `done` The form offers one outline Discord button only when it is enabled, beside one filled submit. The button and its messages were [seen on the local app](history/2026-12-21-discord-screen.md) with synthetic settings. Nobody has signed in through Discord itself.
   [SignIn.form.test.ts](../../packages/access/web/test/SignIn/SignIn.form.test.ts), [SocialSignIn.test.ts](../../packages/access/web/test/SignIn/SocialSignIn.test.ts)
-- **host-32** `done` "only production and pull request previews read both Discord sign-in settings" covers the plan. The stack tests read both names in a preview's plan text and neither in staging's, though values were supplied. No hosted callback has been tried; web-41 keeps the real sign-in page open.
+  [SignIn.form.test.ts](../../packages/access/web/test/SignIn/SignIn.form.test.ts), [SocialSignIn.test.ts](../../packages/access/web/test/SignIn/SocialSignIn.test.ts)
+- **host-32** `done` "only production and pull request previews read both Discord sign-in settings" covers the plan. The stack tests read both names in a preview's plan text and neither in staging's, though values were supplied. No callback from Discord has been tried.
   [StagePlan.test.ts](../../packages/infra/test/StagePlan.test.ts), [StackDeclarations.test.ts](../../packages/infra/test/StackDeclarations.test.ts)
 
 ### Move 9: Operator and read tools
@@ -582,7 +586,7 @@ confirmed removal and recovery (ops-01, ops-02) and records new imports in a
 private history on staging (ops-10). The [implementation and its test cases](history/2026-12-24-departure-and-history.md)
 are described there. That page was written before the merge and still says its checks await CI. ops-10 is done.
 ops-01 and ops-02 were done with [#2421](https://github.com/beep-effect/inventory-import/pull/2421).
-access-08 stays open for the part named above. Nothing was deployed, and hosting stays paused.
+access-08 stays open for the part named above. Nothing was deployed.
 
 ## Homes
 
@@ -716,7 +720,7 @@ Move 2 is `done` on the agent's reading, his to overturn: each of its 37 items h
 - **Move 7**: the `modelCall` table dropped; the count on a screen (usage-04, usage-05); live reads under `bun run dev` (answered again on 2026-11-29, below).
 - **Move 9**: access-03's status asserted on `toHttpApi` (landed: `CatalogApi.api.test.ts` reads the 403).
 - **His, a decision**: `NotPermitted`'s sentence for a model's refusal (asked with move 3's words); how local state is kept for host-06's second start; the wording of `LosesModels` and the re-run comment (host-08).
-- **His, a deploy**: an export to a real collector (host-05, host-10); a real stage's printed plan (host-08); a backfill under the current token; a lazy view over earlier records (host-11); a receipt older than 30 days (host-07); the watch that closes about 70 s after opening (access-02, cause not found).
+- **Not checked on a deployment, and no longer asked for** ([December 29 decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md)): an export to a real collector (host-05, host-10); a real stage's printed plan (host-08); a backfill under the current token; a lazy view over earlier records (host-11); a receipt older than 30 days (host-07); the watch that closes about 70 s after opening (access-02, cause not found).
 
 ## Move 3
 
@@ -745,7 +749,7 @@ His answers of 2026-11-29 (the exploration's DECISIONS, "Move 3 opens"):
 | 3: hosted, under `alchemy dev` | host-14, host-17, host-20, tests-20 | doing [read again](history/2026-12-04-move-3-reaudit.md) |
 | 4: the screens | web-09 to 15, web-19, 20, 21, 23 to 28, catalog-03, tests-26 | doing |
 | 5: what leaves once nothing calls it | catalog-06 (the endpoint), catalog-30, host-19, tests-15, tests-16 | doing [catalog-06b](history/2026-12-05-catalog-06b-the-store-decide-goes.md) |
-| 6: his stage | tests-21 | todo [notes](history/2026-11-29-status-notes.md) |
+| 6: the whole flow on the local stack | tests-21 | done [notes](history/2026-11-29-status-notes.md) |
 | Held, against an answered decision | catalog-26 | dropped [decision](../../decisions/2026-12-03-a-line-keeps-the-name-written-at-the-act.md) |
 | Closed by his answer | catalog-27 | dropped [decision](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md) |
 
@@ -862,7 +866,7 @@ platform, with `ImportStatus` folded by import on first read and D1 adapters for
 `Model.Internals` key. The site forwards the Catalog member Api at `/api/model/catalog/member` after the
 cross-site check. The server Api remains on the model Worker's private binding. Tests cover the two addresses,
 the server-only command boundary, and a stage and read through the local Durable Objects stack. The upload
-handler and screens switch to Catalog in their own items. Preview timing still waits for a stage Benjamin deploys.
+handler and screens switch to Catalog in their own items. No preview timing is asked for since December 29.
 
 **Open: a sign-in alert on the first Upload → Review.** Seen once: after the upload finished and before the browser's
 first Catalog member call, `GET /api/v1/imports/open` answered "no session", and the screen showed a sign-in alert. One
@@ -912,8 +916,7 @@ Next: catalog-19 and catalog-23 (the Result step), then catalog-17 (Activity), t
 - Words the refusal of an agent held below the act (access-05): today `requireRole` says "Suggestions acts for you with at most the editor role. This needs the admin role.", and `NotPermitted { required }` cannot carry the agent's cap. Nothing on screen changes until an agent capped at viewer sends a command.
 - Decides whether "Put back" on a rival of a kept row puts it back, and whether such a rival offers "Leave out" (found on screen at a2885948).
 - Enabled Access on the Cloudflare account on 2026-11-29 ([infra](../infra/PLAN.md)); previews have deployed behind it since ([where the stages stand](history/2026-12-03-access-and-deploys.md)).
-- The test stage the brief asks for is `staging`, which each push to `main` deploys. Still his: the group act and one confirm measured there ([what to measure](history/2026-12-03-access-and-deploys.md)). tests-21 runs on the local stack ([decision](../../explorations/alchemy-domain/decisions/2026-12-03-the-whole-flow-test-runs-on-the-local-stack-only.md)).
-- Hosting: every deploy of the model's Worker and the Durable Objects (moves 2, 3 and 7) is his, as in [infra](../infra/PLAN.md).
+- Nothing here needs a deployment ([December 29 decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md)). tests-21 runs on the local stack ([decision](../../explorations/alchemy-domain/decisions/2026-12-03-the-whole-flow-test-runs-on-the-local-stack-only.md)).
 
 ## Not verified
 
