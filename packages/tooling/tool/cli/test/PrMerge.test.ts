@@ -1108,7 +1108,7 @@ const endedJob = { name: "Fleet / The root laws", status: "completed", conclusio
 
 describe("how main stands, from its push runs newest first", () => {
   const domains = (conclusion: string) => ({ ...endedJob, name: "Fleet / Domain verification", conclusion })
-  const spoken = (runId: number, jobs: ReadonlyArray<typeof endedJob>) => ({
+  const spoken = (runId: number) => (jobs: ReadonlyArray<typeof endedJob>) => ({
     attempt: night({ runId, attempt: 1, state: "success" }),
     jobs
   })
@@ -1125,32 +1125,32 @@ describe("how main stands, from its push runs newest first", () => {
     })
 
   it("keeps a red domain check in sight behind a green push of documents alone", () => {
-    const documents = spoken(3, [endedJob, domains("skipped")])
-    const older = spoken(1, [{ ...endedJob, conclusion: "failure" }, domains("failure")])
-    expect(redOf(mainRunOf([documents, spoken(2, [domains("skipped")]), older]))).toEqual({
+    const documents = spoken(3)([endedJob, domains("skipped")])
+    const older = spoken(1)([{ ...endedJob, conclusion: "failure" }, domains("failure")])
+    expect(redOf(mainRunOf([documents, spoken(2)([domains("skipped")]), older]))).toEqual({
       runId: 1,
       red: ["Fleet / Domain verification"]
     })
     // Once the domains pass again, the newest run speaks alone.
-    expect(redOf(mainRunOf([documents, spoken(2, [endedJob, domains("success")])]))).toEqual({ runId: 3, red: [] })
+    expect(redOf(mainRunOf([documents, spoken(2)([endedJob, domains("success")])]))).toEqual({ runId: 3, red: [] })
   })
 
   it("names the newest run's own red first, and nothing of an older run that ran the domains green", () => {
-    const red = spoken(3, [{ ...endedJob, conclusion: "failure" }, domains("skipped")])
-    expect(redOf(mainRunOf([red, spoken(2, [domains("failure")])]))).toEqual({
+    const red = spoken(3)([{ ...endedJob, conclusion: "failure" }, domains("skipped")])
+    expect(redOf(mainRunOf([red, spoken(2)([domains("failure")])]))).toEqual({
       runId: 3,
       red: ["Fleet / The root laws"]
     })
-    const other = spoken(2, [{ ...endedJob, conclusion: "failure" }, domains("success")])
-    expect(redOf(mainRunOf([spoken(3, [endedJob, domains("skipped")]), other]))).toEqual({ runId: 3, red: [] })
+    const other = spoken(2)([{ ...endedJob, conclusion: "failure" }, domains("success")])
+    expect(redOf(mainRunOf([spoken(3)([endedJob, domains("skipped")]), other]))).toEqual({ runId: 3, red: [] })
     expect(redOf(mainRunOf([]))).toEqual({ runId: 0, red: [] })
   })
 
   it("keeps a red plan in sight behind a green push of documents alone: its domains were never checked", () => {
     const plan = (conclusion: string) => ({ ...endedJob, name: "Fleet / The plan of this run", conclusion })
-    const documents = spoken(3, [plan("success"), domains("skipped")])
-    const unplanned = spoken(2, [plan("failure"), domains("skipped"), { ...endedJob, conclusion: "skipped" }])
-    expect(redOf(mainRunOf([documents, unplanned, spoken(1, [plan("success"), domains("success")])]))).toEqual({
+    const documents = spoken(3)([plan("success"), domains("skipped")])
+    const unplanned = spoken(2)([plan("failure"), domains("skipped"), { ...endedJob, conclusion: "skipped" }])
+    expect(redOf(mainRunOf([documents, unplanned, spoken(1)([plan("success"), domains("success")])]))).toEqual({
       runId: 2,
       red: ["Fleet / The plan of this run"]
     })

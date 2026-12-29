@@ -827,7 +827,7 @@ export declare namespace QueueStanding {
 /**
  * One attempt of a run of `ci.yml` on `main`, as the gate weighs it: the run and the commit it checked, which attempt
  * it is, whether it has finished and how it ended. A rerun keeps its run's id and adds an attempt, so a run that is
- * running again, or whose rerun was cancelled, still has the attempt before it.
+ * running again, or whose rerun was cancelled before its jobs began, still has the attempt before it.
  *
  * @see {@link RunAttempt.Encoded} for fields such as `runId` and `head`
  * @category models
@@ -841,7 +841,7 @@ export class RunAttempt extends S.Opaque<RunAttempt, { readonly brand: unique sy
     cutOff: S.Boolean.pipe(
       S.annotateKey({
         description:
-          "Whether it ended cancelled with a job stopped at its work, as one that runs out of its time is; false for any other end"
+          "Whether it ended cancelled after a job had failed or was stopped at its work, as one that runs out of its time is; false for any other end"
       })
     ),
     conclusion: S.String.pipe(
