@@ -150,7 +150,7 @@ describe("a lease's TMPDIR", () => {
     const nonce = "k3x9q2"
     const lease = leaseNameOf(PrePushLease.make({ boot, namespace, pid: 4194304, startTicks: 123456789, nonce }))
     // As the PostgreSQL of a slow test names it: a folder made under TMPDIR, and the socket in it.
-    const socketUnder = (tmp: string) => `${tmp}/inventory-scim-AbC123/.s.PGSQL.5432`
+    const socketUnder = (tmp: string) => `${tmp}/inventory-postgres-AbC123/.s.PGSQL.5432`
     const tmp = tmpFolderOf({ root: tmpRootOf(cache), nonce })
     strictEqual(tmp, "/people/someone/.cache/beep/t/k3x9q2")
     assertTrue(fitsUnixSocket(socketUnder(tmp)))
@@ -628,7 +628,8 @@ describe("a lease's folder", () => {
   it.effect("rejects a cache path beyond the UTF-8 socket budget before making the lease home or TMPDIR", () =>
     withLeases({
       memoryCache: false,
-      cacheSuffix: Str.repeat(25)("é"),
+      // One byte too long: the folders under it that a slow test's PostgreSQL makes and its socket need the rest.
+      cacheSuffix: Str.repeat(18)("é") + "x",
       body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure | HeldLease, Needs> {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
