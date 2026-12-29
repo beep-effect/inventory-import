@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:db8c4e9b328f9d11681d83cbd387f8a831578eec49aae548fb161e538269c7e6",
+  "review_key": "similar-code:review:v1:9f71ce028ca2a5a8cc0510a251218882b85ed916fda83362cbaf265ea3e78aa5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parsed asks the parser which modules of this repository a file loads while it runs, type imports left out, as a test's independent answer to compare with. extractExportedConstNames finds the names of a file's exported constants with a pattern. Both take a source and return a list of strings; one lists paths and the other names."
+}
