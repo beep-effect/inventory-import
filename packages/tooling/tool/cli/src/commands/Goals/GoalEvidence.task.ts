@@ -114,6 +114,16 @@ type Run = Effect.Success<ReturnType<typeof evidenceSource.runs>>["workflow_runs
 
 const concluded = (result: string) => (item: Pick<Run | Job, "conclusion">) => O.contains(item.conclusion, result)
 
+/** What the job concluded, and why that is no full check of the domains where it is none. */
+const outcomeOf = (job: Job): Pick<Witness, "result" | "problems"> => {
+  const steps = O.getOrElse(job.steps, () => [])
+  const checks = A.filter(steps, (item) => item.name === "Check every domain")
+  const full = checks.length === 1 && A.every(checks, concluded("success"))
+  const result = O.getOrElse(job.conclusion, () => "unknown")
+  const problem = `full domain verification did not pass (job ${result}, ${checks.length} matching steps)`
+  return { result, problems: full && result === "success" ? [] : [problem] }
+}
+
 /**
  * What one push says of the domains: none when the run passed and left the job out, as it does for a push of documents
  * alone. A job that failed, is missing, or was left out of a run that did not pass is an answer, never passed over.
@@ -139,20 +149,7 @@ const witnessOf = Effect.fn("GoalEvidence.witnessOf")(function* (
   const job = found.value
   if (concluded("success")(run) && concluded("skipped")(job)) return O.none()
   const verifiedRunner = yield* fleetRunner({ runner, job })
-  const steps = O.getOrElse(job.steps, () => [])
-  const checks = A.filter(steps, (item) => item.name === "Check every domain")
-  const full = checks.length === 1 && A.every(checks, (item) => O.contains(item.conclusion, "success"))
-  const result = O.getOrElse(job.conclusion, () => "unknown")
-  return O.some({
-    runner: verifiedRunner,
-    source: head_sha,
-    reference: job.html_url,
-    result,
-    problems:
-      full && result === "success"
-        ? []
-        : [`full domain verification did not pass (job ${result}, ${checks.length} matching steps)`]
-  })
+  return O.some({ runner: verifiedRunner, source: head_sha, reference: job.html_url, ...outcomeOf(job) })
 })
 
 /** The newest of the pushes, given newest first, that says anything of the domains. */
