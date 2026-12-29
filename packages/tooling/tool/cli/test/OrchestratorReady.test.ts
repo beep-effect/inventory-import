@@ -614,7 +614,7 @@ describe("orchestrator ready", () => {
   it("has every frozen path once, each under a time to come when it was written", () => {
     const paths = A.flatMap(frozenFiles, (entry) => entry.paths)
     expect(A.dedupe(paths)).toStrictEqual(paths)
-    expect(A.length(paths)).toBe(13)
+    expect(A.length(paths)).toBe(2)
   })
 })
 

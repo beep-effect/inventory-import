@@ -100,7 +100,9 @@ import { editStageLaws } from "./EditStage.data.ts"
 import { codeFile } from "./Hook.rules.ts"
 import { EditWrite } from "./Hook.schema.ts"
 import { refuse, within } from "./Hook.task.ts"
+import { hookDigest } from "./HookDigest.task.ts"
 import { linkedCheckout } from "./LatestEdit.task.ts"
+import { listedOnce } from "./ListedOnce.service.ts"
 
 /** What the hook needs of the platform: files, paths, processes and a digest. */
 type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
@@ -560,15 +562,22 @@ export const judgedReply = (at: {
   timedOut: O.isNone(at.judging) && O.isNone(at.types)
 })
 
-const checkSource = Effect.fn("EditOnce.checkSource")(function* (
+/**
+ * Fixes, formats and writes a source file once, then judges it: the laws and the type question on the text written.
+ * The fixing and the laws read one repository, whose list of files is asked of git again only once the fixing has
+ * added or removed a file.
+ *
+ * @category programs
+ */
+export const checkSource = Effect.fn("EditOnce.checkSource")(function* (
   input: EditInput & { readonly edited: Edited }
 ): Effect.fn.Return<EditCall, RepoError, Repo | Platform> {
   const { edited } = input
-  const local = edited.root === input.here
   const ending = endingOf(edited.file)
   const judged = { edited, payload: input.payload, here: input.here }
-  const write = writtenOnce({ edited, fixes: input.fixes })
-  const done = yield* local ? write : write.pipe(within(Repo.layer({ cwd: edited.root })))
+  // One repository for the fixing and the laws, so they share git's list of the files.
+  const repo = yield* listedOnce.pipe(within(Repo.layer({ cwd: edited.root })))
+  const done = yield* writtenOnce({ edited, fixes: input.fixes }).pipe(Effect.provideService(Repo, repo))
   if (EditWrite.is.ChangedUnder(done.written)) return { ...skipped("ChangedUnder"), done: O.some(done), ending }
   const left = yield* timeLeft(input.started)
   const [[judging, laws], [reply, asking]] = yield* Effect.all(
@@ -576,6 +585,7 @@ const checkSource = Effect.fn("EditOnce.checkSource")(function* (
       lawHooksAnswerOn({
         ...judged,
         main: input.main,
+        repo,
         here: edited.root,
         relay: input.recipient.relay
       }).pipe(Effect.timeoutOption(left), timed),
@@ -876,29 +886,6 @@ interface TimedCall {
   readonly record: (delivered: O.Option<DateTime.Utc>) => Effect.Effect<void, never, Stdio.Stdio>
 }
 
-// hereRepo starts in the hook source directory. Read once per batch and let a missing file leave the digest unknown.
-const hookDigestOf = Effect.fn("EditOnce.hookDigestOf")(function* (): Effect.fn.Return<string, RepoError, Repo> {
-  const repo = yield* Repo
-  const sources = yield* Effect.forEach(
-    [
-      "EditOnce.task.ts",
-      "../Check/TypeSocket.task.ts",
-      "../Check/TypeServer.command.ts",
-      "EditHook.task.ts",
-      "DocumentationEdit.task.ts",
-      "EditStage.data.ts",
-      "../Laws/internal/listed.ts",
-      "../Laws/internal/ledger.ts",
-      "../Laws/LoopLaws.check.ts",
-      "../Laws/Shapes.check.ts",
-      "../Laws/UnrunExamples.check.ts"
-    ],
-    (file) => repo.text(repo.resolve(file)),
-    { concurrency: 1 }
-  )
-  return yield* repo.sha256(new TextEncoder().encode(A.join(sources, "\0")))
-})
-
 /** Time one file separately, then record delivery only once the whole reply has been emitted. */
 const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   readonly main: EditLedger
@@ -1026,8 +1013,9 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (input:
       Effect.catchCause(() => Effect.succeed(unknownSource))
     )
   )
+  // The repository here starts in the hook's folder. A file that cannot be read leaves the digest unknown.
   const digest = yield* Effect.cached(
-    hookDigestOf().pipe(
+    hookDigest().pipe(
       Effect.asSome,
       Effect.catchCause(() => Effect.succeedNone)
     )
