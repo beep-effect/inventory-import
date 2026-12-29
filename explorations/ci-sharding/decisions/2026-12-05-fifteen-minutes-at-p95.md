@@ -11,6 +11,8 @@ options:
   - "20 minutes"
 recommended: "15 minutes"
 answer: "15 minutes"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date#measured over a week"
 ---
 
 # Fifteen minutes at p95

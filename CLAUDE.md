@@ -12,6 +12,10 @@ what the app fixed, settles what's wrong and knows exactly what got in. Benjamin
 one-hour interview take-home on his own project starter. [DECISIONS.md](DECISIONS.md) records the choices
 he made then. The importer now sets the quality standard for what agents build next.
 
+**The repository is finished as a reference for beep-effect and the target it is refactored towards** (Benjamin,
+2026-12-29). The goals still worked on are those for quality, structure, laws and their enforcement, the Alchemy work and
+the local-first work. The rest are dropped ([decision](explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped.md)).
+
 **The person's experience comes first.** The more the app does for the person using it, and the less effort it asks
 of them, the better. Every other rule here serves that, or stays out of its way.
 

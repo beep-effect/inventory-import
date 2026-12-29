@@ -141,8 +141,8 @@ which actions a workflow's catalogue holds, it uses a test catalogue and one rea
 ## Rabbit holes
 
 - **The retry threshold.** A retry under a minute would be slept in memory on Alchemy's engine as it is set up
-  today, so an isolate that dies mid-retry loses it. Lowering it ourselves means a patch carried on the vendored Alchemy, while
-  `goals/alchemy-off-the-pin` is moving the repository to npm's releases; proposing it upstream means waiting. The
+  today, so an isolate that dies mid-retry loses it. Lowering it ourselves means a patch carried on the vendored Alchemy, which stays now that
+  `goals/alchemy-off-the-pin` is dropped; proposing it upstream means waiting. The
   goal's step reads the vendored build first.
 - **`effect/cluster` on Workers.** The classic cluster locks shards through PostgreSQL or MySQL and runs a fleet of
   runners. The adapter keeps an entity alive by re-arming its alarm every 30 seconds by default, and may break in
@@ -191,7 +191,7 @@ which actions a workflow's catalogue holds, it uses a test catalogue and one rea
 | `workflow-table` | First vertical slice: the schemas above, `checkDefinition` and `step`, with a two-state workflow on a test catalogue, saved, refused for an unknown action, and stepped to its end in memory | NET-NEW package (its name and family chosen at step 1 with `bun run beep create-package`); `Import.state.ts` read for the union style; `@beep/schema` `LiteralKit` |
 | | `WorkflowCatalog`, `WorkflowDefinitions`, `WorkflowRunner` contracts and in-memory adapters | NET-NEW; the port style of `packages/catalog/domain/src/Confirm/ConfirmPlanStore.port.ts` |
 | | The runner as an Effect workflow on the engine, each action an activity | `CreateItems.saga.ts` (`Domain.Saga`, `Activity.make`); `ModelRuntime.host.ts` (`layerDurableObjects`); `Catalog.model.ts` (the handlers that need `WorkflowEngine`) |
-| | Retry schedules on the sagas, and the threshold lowered or proposed upstream | `WriteOnConfirm.policy.ts`, `TakeBackItemsOnTakenBack.policy.ts`; `vendor/alchemy/`; waits for `goals/alchemy-off-the-pin` |
+| | Retry schedules on the sagas, and the threshold lowered or proposed upstream | `WriteOnConfirm.policy.ts`, `TakeBackItemsOnTakenBack.policy.ts`; `vendor/alchemy/`; no longer waits for `goals/alchemy-off-the-pin`, which is dropped |
 | `app-history` | First slice: create one app's repository, commit a `WorkflowDefinition` to it, read it back at that version | NET-NEW Artifacts binding and an `AppRepository` contract (`AppId`, `AppVersion`, `AppBranch`); the stack in `packages/infra/src/Inventory.stack.ts` |
 | | A branch as a draft with its preview; export to a GitHub mirror | NET-NEW; `packages/infra/src/GitHub.stack.ts` as the stack's precedent for GitHub |
 | | `WorkflowDefinitions` stored in the app's repository | `workflow-table`'s contract, a second adapter |

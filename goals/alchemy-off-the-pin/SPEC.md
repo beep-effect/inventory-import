@@ -2,12 +2,15 @@
 type: Goal
 title: "alchemy-off-the-pin"
 description: The Alchemy packages taken from npm's releases instead of the copy pinned in vendor/alchemy, now that the newest release holds every block the code imports, with the repository's patches carried and every check passing again.
-status: active
+status: dropped
 from: explorations/ideal-architecture
 carriedFrom: goals/reference-grade
 ---
 
 # `alchemy-off-the-pin`
+
+**Dropped on 2026-12-29** by [Benjamin's decision](../../explorations/ideal-architecture/decisions/2026-12-29-alchemy-off-the-pin-is-removed.md). The
+[closing note](PLAN.md#closing-note) says what stays and how to take it up again. The text below is as it was.
 
 Opened from [reference-grade](../reference-grade/SPEC.md), step 12, by
 [Benjamin's decision](../reference-grade/decisions/2026-12-03-the-way-out-of-the-alchemy-pin-is-a-goal-run-after-reference-grade.md):

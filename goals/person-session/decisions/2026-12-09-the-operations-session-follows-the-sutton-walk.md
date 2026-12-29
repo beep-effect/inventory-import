@@ -2,7 +2,7 @@
 type: Decision
 title: "The operations session follows the customer map's walk"
 date: 2026-12-09
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
   - "Park the goal"
 recommended: "After the Sutton walk"
 answer: "After the Sutton walk"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped"
 ---
 
 # The operations session follows the customer map's walk

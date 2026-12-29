@@ -2,11 +2,14 @@
 type: Goal
 title: "agent-threads"
 description: "Every agent thread from every repository kept in the store of its one owner, its text searchable, a restore proven, and a first learning pass that turns Benjamin's corrections to agents into proposed rules or tests."
-status: active
+status: dropped
 from: explorations/agent-metrics
 ---
 
 # `agent-threads`
+
+**Dropped on 2026-12-29** by [Benjamin's decision](../../explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped.md). The
+[closing note](PLAN.md#closing-note) says what stays and how to take it up again. The text below is as it was.
 
 Opened on 2026-12-24 by
 [every thread is kept, each in the store of its one owner](../../explorations/agent-metrics/decisions/2026-12-24-every-thread-is-kept-in-its-owners-store.md).

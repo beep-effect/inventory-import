@@ -14,6 +14,8 @@ answer: "Record it as missed"
 decides: "goals/check-selection#6"
 supersedes:
   - "explorations/check-selection/decisions/2026-12-05-the-targets-are-ten-and-twenty-minutes-and-three-for-documents#the requirement to halve billed job-minutes per merged pull request"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date#the speed targets are read over a full week"
 ---
 
 # Report the missed cost target and judge the week by speed

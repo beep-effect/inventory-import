@@ -1,7 +1,7 @@
 ---
 type: Goal
 title: "check-relevance"
-description: A report says how much of each merged pull request's billed minutes went to work the change could not fail; a change reaches only the tasks that read it, the plan decides the preview and the Fallow audit too, and a week ends with at most 10% irrelevant and a documents-only change at 5 billed minutes.
+description: A report says how much of each merged pull request's billed minutes went to work the change could not fail; a change reaches only the tasks that read it, the plan decides the preview and the Fallow audit too, and the merged pull requests read end with at most 10% irrelevant and a documents-only change at 5 billed minutes.
 status: active
 from: explorations/check-selection
 ---
@@ -30,9 +30,9 @@ billed minutes, and most of that waste is already held by [check-selection](../c
 4. **One plan for every workflow a pull request starts.** The preview and the Fallow audit start only when the plan
    allocates them. A documents-only pull request starts one work runner in all (`The plan of this run`), the hold
    check and the two required aggregate gate checks aside.
-5. **The numbers.** Over a week of merged pull requests, at most 10% of billed minutes are irrelevant, and a
-   documents-only change costs at most 5 billed minutes from its push to `main`, the merge queue included, at
-   the week's median.
+5. **The numbers.** Over the merged pull requests recorded, at least 20 of them after the last change, at most 10% of
+   billed minutes are irrelevant, and a documents-only change costs at most 5 billed minutes from its push to `main`,
+   the merge queue included, at the median.
 6. **The line is kept.** Once a week the nightly workflow runs the report and opens, or comments on, one issue when
    the week is over the line.
 
@@ -61,7 +61,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
 - **Unreadable runs everything; a crash is red.** A change the plan cannot read allocates every task.
 - **A pull request cannot loosen its own rules.** A change to a task's declared inputs or to the root settings
   table runs everything.
-- **A step that changes a run's cost merges only after the week before it is recorded.**
+- **A step that changes a run's cost merges only after a reading from before it is recorded.**
 - **The record holds paths only**, never a file's content.
 - Schema first, then the command, then the workflows. Commands only, never a script.
 
@@ -84,7 +84,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
 - [x] A pull request that changes the app starts the preview, and one that changes code starts the Fallow audit, as
       before: read from their checks.
 - [x] The weekly step ran once on a week made to exceed the line on purpose and opened the issue naming the jobs (run `49614578506`, issue `#1921`, closed after rehearsal).
-- [ ] The "after" week is at most 10% irrelevant, and its documents-only changes cost at most 5 billed minutes
+- [ ] The "after" reading, at least 20 merged pull requests, is at most 10% irrelevant, and its documents-only changes cost at most 5 billed minutes
       each at the median, written in PLAN beside the "before" week.
 - [x] `docs/commands.md`, `docs/verify.md` and `docs/standards/engineering.md` say what the report is and what a
       settings change runs.
@@ -121,3 +121,4 @@ Answered by Benjamin by dialog on 2026-12-09, in
 25. [Leave rehearse_relevance coupled during the Dec 15–22 measurement week](../../explorations/check-selection/decisions/2026-12-15-leave-rehearse-relevance-coupled-during-measurement-week.md).
 26. [Wait for organic single-file PRs through ~2026-12-22](../../explorations/check-selection/decisions/2026-12-15-wait-for-organic-single-file-prs-until-step-6.md).
 27. [Defer the local-run line and Relevance.rules.ts cleanup until after step 6](../../explorations/check-selection/decisions/2026-12-15-defer-local-line-and-unmapped-notes-until-step-6.md).
+28. [Runs are counted, not days](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md) (2026-12-29): no measured week. The targets stay.

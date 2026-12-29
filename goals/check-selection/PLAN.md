@@ -1,7 +1,7 @@
 ---
 type: Plan
 title: "check-selection, plan"
-description: The steps of the check-selection goal in the decided order, what each returns and waits on, and where the two measured weeks are written.
+description: The steps of the check-selection goal in the decided order, what each returns and waits on, and where the two readings are written.
 ---
 
 # Plan
@@ -21,7 +21,7 @@ shorter list, then the local commands. Sizes are job-minutes a day at the volume
 | 3 | Laws by input and by file: every law task names its inputs, the both-ways comparison over history, per-file runs against `main`'s ledger | the first stage in about a minute; documents in under 3 | nothing for the inputs and the by-file runs (3a to 3c); step 2 for the stage they run in | done [3c](history/2026-12-09-step-3c-laws-by-file.md) |
 | 4 | The run-everything list: a manifest as its own workspace on the union graph, `bun.lock` by workspace, the plan's rule files only, `decisions/` and `.agents/` markdown as documents, each after `check replay` reads 0 | about one run in four no longer runs everything | ci-plan step 3 | done [live runs](history/2026-12-17-step-4-live-verification.md) |
 | 5 | The local commands: `check:changed` and the pre-push hook run the first stage; the documents say so | a push in a minute or two | step 3 | done [timings](history/2026-12-15-step-5-timings.md) |
-| 6 | The "after" week against the targets, and the closing note | the goal's proof | steps 1 to 5 | todo [December 24 recount](history/2026-12-24-step-6-before-ci-changes.md) |
+| 6 | The "after" reading against the targets, over at least 20 answered runs of each class, and the closing note | the goal's proof | steps 1 to 5 | todo [December 24 recount](history/2026-12-24-step-6-before-ci-changes.md) |
 
 ## Blocker
 
@@ -85,8 +85,9 @@ Recorded from DankStation's check log on 2026-12-14 and 2026-12-15 ([timings](hi
 | pre-push hook (documents) | `1 h 25 min 47 s` | `1 min 12 s` (`58 s` to `3 min 31 s`, 8 runs; `58 s`–`1 min 16 s` warm) |
 | pre-push hook (code) | `1 h 25 min 47 s` | `6 min 52 s` (`4 min 51 s` to `8 min 2 s`, 4 runs; `4 min 51 s` uncontended) |
 
-Step 6 records a full "after" week here. Under the [December 24 decision](../../explorations/check-selection/decisions/2026-12-24-report-the-missed-cost-target-and-judge-the-week-by-speed.md),
-the speed targets above decide whether the week passes. Report billed job-minutes per merged pull request
+Step 6 records the "after" reading here, over the runs already recorded and at least 20 answered runs of each class
+([decision](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md)). Under the [December 24 decision](../../explorations/check-selection/decisions/2026-12-24-report-the-missed-cost-target-and-judge-the-week-by-speed.md),
+the speed targets above decide whether the goal passes. Report billed job-minutes per merged pull request
 against the original 89.6 and explain the miss. The [December 16–24 recount](history/2026-12-24-step-6-before-ci-changes.md)
 predates #2348. The [timing and replay observations](../ci-plan/history/2026-12-24-unforced-push.md)
 cover only a few newer runs. The final comparison still needs the after week.

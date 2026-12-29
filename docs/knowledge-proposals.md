@@ -7,8 +7,9 @@ description: When a change in a goal step is worth proposing to the knowledge si
 # Proposing what a goal step waits on
 
 The knowledge site keeps what Benjamin has accepted about goal steps: that a step is Blocked, by what, and when it was
-Cleared. An agent proposes; only Benjamin accepts. The month of real use ends on 2027-01-18
-([how it runs](../goals/knowledge-app/history/2026-12-19-step-1-the-month-starts.md)).
+Cleared. An agent proposes; only Benjamin accepts. The goal that
+measured a month of real use was dropped on 2026-12-29 ([closing note](../goals/knowledge-app/PLAN.md#closing-note)), so
+no month's end is waited for.
 
 ## When to consider it
 

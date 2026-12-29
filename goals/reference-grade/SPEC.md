@@ -28,7 +28,7 @@ this goal. One measure is the exception Benjamin decided: dependency risk closes
 | --- | ---: | --- |
 | Domain modelling and import correctness | 9 | One system of record for the review's acts, with no bridge between two. Every line of "Known wrong or missing" fixed, or accepted by Benjamin in a decision. |
 | Type and schema discipline | 8 | A value typed as a schema's class is valid wherever it is held. A failure made a defect is one a rule names. No check is turned off in code of ours. |
-| Test depth | 9 | No test fails on an unchanged tree. Mutants are sampled in every package that holds rules, not three. The nightly proofs pass a week running. |
+| Test depth | 9 | No test fails on an unchanged tree. Mutants are sampled in every package that holds rules, not three. Seven full proof runs, started back to back, all pass. |
 | Automated enforcement | 9 | What the checks refuse cannot reach `main`: no merge lands on a red or unfinished run. |
 | Trunk health | 4 | Twenty push runs of `main` in a row pass, and a reference point moves only on a run that passed. |
 | Documentation and decision records | 8 | An agent from another project is told where to start, what to copy and what is archive, by a page a command writes from the structure. Every rule of a standard names its check, or says a person judges it. |
@@ -81,10 +81,10 @@ most of it is research.
 - No less of the tooling, the laws or the goals: as a reference they are what is delivered.
 - Not the work other goals own. The review's acts on the model, and so the end of the bridge "D1 wins and it is
   logged", are [alchemy-domain-uptake](../alchemy-domain-uptake/SPEC.md)'s. The two reviewers, the staging import and
-  the fresh-clone start are [repository-acceptance](../repository-acceptance/SPEC.md)'s. A real person's session is
-  [person-session](../person-session/SPEC.md)'s. The packages still to walk are
+  the fresh-clone start are [repository-acceptance](../repository-acceptance/SPEC.md)'s. A real person's session was
+  [person-session](../person-session/PLAN.md#closing-note)'s, dropped on December 29, so it is no longer waited for. The packages still to walk are
   [package-quality-loop](../package-quality-loop/SPEC.md)'s. A faster run is [ci-speed](../ci-speed/SPEC.md)'s. This
-  goal waits for them and links to their evidence.
+  goal waits for the others and links to their evidence.
 - No move off Alchemy and no change of the pin for this goal's sake. The bet is Benjamin's.
 - No research moved or deleted. `explorations/` and the done goals stay where they are; their own indexes say what they are, and the map links them ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-names-no-goal-or-exploration-and-links-their-indexes.md)).
 
@@ -130,7 +130,9 @@ most of it is research.
       [package-quality-loop's list for beep-effect](../package-quality-loop/beep-effect.md).
 - [x] **Mutants are sampled wherever rules live**: every `*-domain` and `*-contract` package and `@inventory/review`
       has `mutants:sample` in `bun run beep check proofs`, each survivor killed or named with its reason.
-- [ ] **The nightly proofs pass seven nights in a row**: `gh run list --workflow proofs-nightly.yml`.
+- [ ] **Seven full proof runs pass, started back to back**, in place of seven nights
+      ([decision](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md)):
+      `gh run list --workflow proofs-nightly.yml`.
 - [x] **"Known wrong or missing" is settled.** Each of the 18 lines is fixed and seen, accepted by Benjamin in a
       decision, or owned by a named goal that is done: the plan's table.
 - [x] **The map is generated.** `docs/map.md`, linked from `docs/reference.md` ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md)), names, for each module kind, what it holds, the one file to

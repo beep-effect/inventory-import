@@ -2,11 +2,14 @@
 type: Goal
 title: "agent-loop"
 description: "A scheduled agent that reads the record of agent sessions, keeps failing cases as private replay candidates, opens a pull request that changes one skill, rule, hook or doc with its evidence as counts, and later reports whether what it expected happened."
-status: active
+status: dropped
 from: explorations/agent-metrics
 ---
 
 # `agent-loop`
+
+**Dropped on 2026-12-29** by [Benjamin's decision](../../explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped.md). The
+[closing note](PLAN.md#closing-note) says what stays and how to take it up again. The text below is as it was.
 
 Graduated from [the agent-metrics exploration](../../explorations/agent-metrics/README.md) on 2026-12-03. The plan
 is its [brief](../../explorations/agent-metrics/BRIEF.md), section "`agent-loop`". It rests on
