@@ -61,6 +61,7 @@ export const RegionControl = S.TaggedUnion({
   ActionSet: { count: S.Natural, value: S.String },
   ActionLeftOut: { count: S.Natural },
   ActionPutBack: {},
+  ActionStaysOut: { name: S.String, reason: S.String },
   ActionChanged: {},
   ActionFixUndone: {},
   ActionProposalRejected: {},
@@ -264,6 +265,7 @@ export declare namespace RegionControl {
     | { readonly _tag: "ActionSet"; readonly count: number; readonly value: string }
     | { readonly _tag: "ActionLeftOut"; readonly count: number }
     | { readonly _tag: "ActionPutBack" }
+    | { readonly _tag: "ActionStaysOut"; readonly name: string; readonly reason: string }
     | { readonly _tag: "ActionChanged" }
     | { readonly _tag: "ActionFixUndone" }
     | { readonly _tag: "ActionProposalRejected" }
@@ -472,6 +474,7 @@ export const regionControls = {
       ".input {$count :integer}\n.match $count\n1 {{1 row set to {$value}}}\n* {{{$count} rows set to {$value}}}",
     ActionLeftOut: ".input {$count :integer}\n.match $count\n1 {{1 row left out}}\n* {{{$count} rows left out}}",
     ActionPutBack: "Row put back",
+    ActionStaysOut: "Row {$name} stays out. {$reason}",
     ActionChanged: "Value changed",
     ActionFixUndone: "Fix undone",
     ActionProposalRejected: "Proposal rejected",
@@ -1920,6 +1923,13 @@ export const regionControls = {
       sourceHash: "67faae66d1e327b0b7a1454f00f180c6197c7f2fd4d349491248a62a55d03d70",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-04",
+      reviewed: false
+    }),
+    ActionStaysOut: modelEntry({
+      text: "La fila {$name} sigue excluida. {$reason}",
+      sourceHash: "ca2945ecddb9e92c27090fc4a63cc2f517add335770eb4ed1263647e1da7f18d",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-29",
       reviewed: false
     }),
     ActionChanged: modelEntry({

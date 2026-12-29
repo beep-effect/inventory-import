@@ -1432,6 +1432,80 @@ describe("a press handed on as one act", () => {
   })
 })
 
+describe('what "Put back" says', () => {
+  /** A region with the first row that asks which of two copies to keep, its rival, and the presses on them. */
+  const withRivals = Effect.fnUntraced(function* (given: Pick<Parameters<typeof world>[0], "keeps">): Effect.fn.Return<
+    {
+      readonly at: ReturnType<typeof onPage>
+      readonly copy: ReviewRow
+      readonly twin: ReviewRow
+      readonly leaveOut: (row: ReviewRow) => void
+      readonly putBack: (row: ReviewRow) => void
+      readonly said: () => string
+      readonly standing: (row: ReviewRow) => O.Option<RowView["status"]>
+    },
+    Cause.NoSuchElementError
+  > {
+    const at = onPage({ ...startWorld, ...given })
+    const copy = yield* Effect.fromOption(
+      A.findFirst(at.rows, (row) => O.exists(ReviewRow.problemOf(row), ({ kind }) => kind === "copy"))
+    )
+    const rival = yield* ReviewRow.problemOf(copy).pipe(O.flatMap(Problem.firstRivalOf(copy.id)), Effect.fromOption)
+    const twin = yield* Effect.fromOption(A.findFirst(at.rows, (row) => row.id === rival))
+    return {
+      at,
+      copy,
+      twin,
+      leaveOut: ({ id }) => at.regionTable.run(Action.cases.LeaveOut.make({ rowIds: [id] }), O.some(id)),
+      putBack: ({ id }) => at.regionTable.run(Action.cases.PutBack.make({ rowId: id }), O.some(id)),
+      said: () => at.registry.get(at.region.ui).said,
+      standing: ({ id }) =>
+        A.findFirst(at.registry.get(at.region.views), (view) => view.row.id === id).pipe(O.map((view) => view.status))
+    }
+  })
+
+  it.effect(
+    "is that the row stays out, and why, where its rival was kept, and that it is back where it is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
+      const { at, copy, leaveOut, putBack, said, standing, twin } = yield* withRivals({})
+      at.regionTable.run(Action.cases.Keep.make({ rowId: copy.id }), O.some(copy.id))
+      leaveOut(copy)
+      leaveOut(twin)
+      putBack(copy)
+      expect(said()).toBe("Row put back")
+      expect(standing(copy)).toEqual(O.some("Ready"))
+
+      putBack(twin)
+      expect(standing(twin)).toEqual(O.some("Out"))
+      const kept = ReviewRow.nameOf(copy)
+      expect(said()).toBe(`Row ${ReviewRow.nameOf(twin)} stays out. Row ${kept} was kept, so this row is left out.`)
+    })
+  )
+
+  it.effect(
+    "is nothing until the decision has arrived, and never replaces the message of a newer press",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
+      const { at, copy, leaveOut, putBack, said, twin } = yield* withRivals({ keeps: false })
+      const undecided = at.registry.get(at.held)
+      leaveOut(copy)
+      const [left] = at.told
+      assertDefined(left)
+      at.registry.set(at.held, left)
+
+      putBack(copy)
+      expect(said()).toBe("")
+      at.registry.set(at.held, undecided)
+      expect(said()).toBe("Row put back")
+
+      at.registry.set(at.held, left)
+      putBack(copy)
+      leaveOut(twin)
+      at.registry.set(at.held, undecided)
+      expect(said()).toBe("1 row left out")
+    })
+  )
+})
+
 describe("the review grid's atoms", () => {
   /** A frame 400 px tall, scrolled where the test says, that tells the list when it is scrolled. */
   const framed = () => {

@@ -6,8 +6,10 @@
  */
 
 import * as A from "effect/Array"
+import * as Bool from "effect/Boolean"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
@@ -25,11 +27,13 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import { toast } from "@inventory/ui/components/toast"
 
 import { Outcome, act, actsOf, focusOf, writtenOf } from "../Draft/Act.rules.ts"
+import { putBackSentence } from "../Draft/DraftWords.rules.ts"
 import { entries as entriesOf, nextKind, sections as sectionsOf } from "../Draft/Lines.rules.ts"
 import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import { Action } from "../Draft/values/Action.value.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"
 import type { HistoryBinding, ReviewHistory } from "../Draft/values/ReviewHistory.value.ts"
+import { isLeftOut } from "../Draft/values/RowPlace.value.ts"
 import { RowView } from "../Draft/values/RowView.value.ts"
 import { Step } from "../Draft/values/Step.value.ts"
 import { AtomContext } from "./AtomContext.rules.ts"
@@ -605,6 +609,47 @@ export const makeRegionTable: {
     registry.update(region.toasts, (before) => [...before, shown])
   }
 
+  /** Ends the wait for the row last put back, once it is told or a newer press has its own message. */
+  let stopTelling = (): void => undefined
+
+  /**
+   * Says what a "Put back" did once the row's decision is no longer "Left out" in what the caller holds, which may be
+   * a moment after the press. The message is read from the row as it then stands: a kept rival can still leave it out.
+   */
+  const tellPutBack = (rowId: string): void => {
+    const landed = () =>
+      registry.get(region.input.decisions).decisions.pipe(
+        HashMap.get(rowId),
+        O.exists(({ place }) => isLeftOut(place)),
+        Bool.not
+      )
+    const tell = (views: ReadonlyArray<RowView>): void => {
+      if (!landed()) return
+      stopTelling()
+      const sentence = putBackSentence(registry.get(input.reader).words)
+      const kinds = registry.get(region.kinds)
+      const words = registry.get(region.words)
+      const found = A.findFirst(views, (view) => view.row.id === rowId)
+      region.change(() => ({
+        said: O.match(found, { onNone: () => "", onSome: (view) => sentence({ view, kinds, words }) })
+      }))
+    }
+    const stopViews = registry.subscribe(region.views, tell, { immediate: false })
+    const stopPresent = registry.subscribe(
+      region.present,
+      (here) => {
+        if (!here) stopTelling()
+      },
+      { immediate: false }
+    )
+    stopTelling = () => {
+      stopTelling = () => undefined
+      stopViews()
+      stopPresent()
+    }
+    tell(registry.get(region.views))
+  }
+
   const run: RegionTable["run"] = dual(2, (action: Action, from: O.Option<string>): void => {
     if (!onPage()) return
     const history = isActionUndo(action) || isActionRedo(action)
@@ -638,13 +683,16 @@ export const makeRegionTable: {
     const narrow = Layout.is.Narrow(registry.get(regionLayout))
     const { changed } = outcome
     const { move, unfold } = moveAfter({ outcome, changed, from, history, narrow })
+    const puttingBack = Action.guards.PutBack(action) ? O.some(action.rowId) : O.none<string>()
+    stopTelling()
     const actStep = A.isReadonlyArrayNonEmpty(writtenOf(outcome))
       ? O.some(Step.make(SecureRandom.uuidV4Unsafe()))
       : O.none()
     Atom.batch(() => {
       want(move)
       region.change((before) => ({
-        said: announcement,
+        // Whether the row is back in is known once the decision has arrived: nothing is said of it before.
+        said: O.isSome(puttingBack) ? "" : announcement,
         folded: O.match(unfold, { onNone: () => before.folded, onSome: (unfold) => flip(before.folded, unfold) })
       }))
       // The region writes no decisions: whoever keeps them (a server draft, the browser) is handed them here.
@@ -654,6 +702,7 @@ export const makeRegionTable: {
         for (const one of actsOf({ action, outcome, step: actStep.value })) registry.set(region.input.keepAct, one)
       }
     })
+    O.map(puttingBack, tellPutBack)
     offerUndo({ outcome, changed, announcement, actStep, history, narrow })
   })
 
