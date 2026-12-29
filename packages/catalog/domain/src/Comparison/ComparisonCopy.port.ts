@@ -36,8 +36,8 @@ export interface ComparisonCopyShape {
   /** The build that takes the organization's changes: the unfinished one when there is one, else the published one. */
   readonly progress: (organizationId: OrganizationId) => Effect.Effect<O.Option<CopyProgress>, StorageUnavailable>
   /**
-   * Starts an empty build at the head's position. It replaces an unfinished build. The published one stays readable
-   * and takes no more changes.
+   * Starts an empty build at the head's position, under a generation no build had before. It replaces an unfinished
+   * build and removes its items. The published build keeps its items, stays readable and takes no more changes.
    */
   readonly begin: (build: {
     readonly generation: ComparisonGenerationId
@@ -56,8 +56,7 @@ export interface ComparisonCopyShape {
   /**
    * Makes one change and moves the build's position to it, both or neither. The change is made only when its previous
    * position is where the build stands. One at or before that place is a duplicate, any other is a gap, and both
-   * change nothing. Removing an item the build does not hold still moves the
-   * position.
+   * change nothing. Removing an item the build does not hold still moves the position.
    */
   readonly apply: (input: {
     readonly generation: ComparisonGenerationId
@@ -88,6 +87,12 @@ export interface ComparisonCopyShape {
  *
  * A build has a generation. While a new one is filled the published one stays as it is, so a reader never sees rows
  * of two builds.
+ *
+ * **Gotchas**
+ *
+ * The copy holds every value `ItemFields` allows and gives it back unchanged. A name or a description may hold a NUL
+ * or an unpaired surrogate. PostgreSQL's `jsonb` refuses both and its `text` cannot hold either as it is. The JSON
+ * of `ItemFields.FromJson` writes both as escapes, which a `text` column holds. A SKU can hold neither.
  *
  * @category services
  */

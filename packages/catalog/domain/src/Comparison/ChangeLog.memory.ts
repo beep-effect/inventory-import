@@ -10,6 +10,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -44,9 +45,13 @@ interface Scope {
   readonly items: HashMap.HashMap<string, ItemFields>
 }
 
-/** Every organization's scope, and the last position any of them was given. */
+/**
+ * Every organization's scope, the last position any of them was given, and the organizations that left. Every other
+ * organization exists, whether it stored an item or not.
+ */
 interface Inventory {
   readonly last: number
+  readonly departed: HashSet.HashSet<OrganizationId>
   readonly scopes: HashMap.HashMap<OrganizationId, Scope>
 }
 
@@ -60,7 +65,7 @@ interface Held {
 type Place = Pick<ComparisonChange, "organizationId" | "position" | "previousPosition">
 
 const start = LogPosition.make(0)
-const empty: Inventory = { last: 0, scopes: HashMap.empty() }
+const empty: Inventory = { last: 0, departed: HashSet.empty(), scopes: HashMap.empty() }
 
 const positionOf = LogEntry.match({
   Readable: ({ change }) => change.position,
@@ -118,9 +123,12 @@ export interface InventoryMemoryShape {
   readonly spoil: (organizationId: OrganizationId) => Effect.Effect<void>
   /** Loses the organization's oldest entry, acknowledged or not. */
   readonly lose: (organizationId: OrganizationId) => Effect.Effect<void>
-  /** Removes the organization, its items and its log. */
+  /** Removes the organization itself, its items and its log. It does not exist afterwards. */
   readonly depart: (organizationId: OrganizationId) => Effect.Effect<void>
-  /** Replaces the whole database by an empty one: positions begin at 1 again, under new source ids. */
+  /**
+   * Replaces the whole database by one with every organization and no item: positions begin at 1 again, under new
+   * source ids.
+   */
   readonly startAgain: Effect.Effect<void>
 }
 
@@ -181,14 +189,19 @@ export const changeLogMemory: Layer.Layer<
     const head: ChangeLogShape["head"] = (organizationId) =>
       Effect.map(scopeOf(organizationId), O.map(Struct.get("head")))
 
-    const opened = Effect.fn("ChangeLog.open")(function* (organizationId: OrganizationId): Effect.fn.Return<ScopeHead> {
+    const opened = Effect.fn("ChangeLog.open")(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<O.Option<ScopeHead>> {
       const fresh = yield* newHead(organizationId)
       return yield* Ref.modify(ref, (inventory) =>
         inventory.scopes.pipe(
           HashMap.get(organizationId),
           O.match({
-            onNone: () => Tuple.make(fresh, withScope(inventory, newScope(fresh))),
-            onSome: (scope) => Tuple.make(scope.head, inventory)
+            onNone: () =>
+              HashSet.has(inventory.departed, organizationId)
+                ? Tuple.make(O.none<ScopeHead>(), inventory)
+                : Tuple.make(O.some(fresh), withScope(inventory, newScope(fresh))),
+            onSome: (scope) => Tuple.make(O.some(scope.head), inventory)
           })
         )
       )
@@ -315,7 +328,10 @@ export const changeLogMemory: Layer.Layer<
 
     const depart: InventoryMemoryShape["depart"] = (organizationId) =>
       Ref.update(ref, (inventory) =>
-        Struct.assign(inventory, { scopes: HashMap.remove(inventory.scopes, organizationId) })
+        Struct.assign(inventory, {
+          departed: HashSet.add(inventory.departed, organizationId),
+          scopes: HashMap.remove(inventory.scopes, organizationId)
+        })
       )
 
     const startAgain: InventoryMemoryShape["startAgain"] = Ref.set(ref, empty)

@@ -48,6 +48,20 @@ interface Work {
   readonly take: number
 }
 
+/**
+ * Work that may build a copy, and how it asks where the log stands. A pass over the organizations only asks, so that
+ * it never makes a log for one that left since it was listed.
+ */
+interface BuildWork extends Work {
+  readonly start: ChangeLogShape["head"]
+}
+
+/** How carrying a build on ended, and whether a new build may repair what stopped it. */
+interface Carried {
+  readonly outcome: RelayOutcome
+  readonly anew: boolean
+}
+
 const headOf = (progress: CopyProgress): ScopeHead =>
   ScopeHead.make(Struct.pick(progress, ["organizationId", "source", "position"]))
 
@@ -147,23 +161,42 @@ const dropCopy = Effect.fnUntraced(function* (
   return RelayOutcome.cases.Dropped.make({ organizationId })
 })
 
-/** Carries the copy on and checks it. None when only a new build can help. */
+/**
+ * Whether the build that takes changes was never published. A change it misses may have been pruned after another
+ * relay's build took it, so nothing is lost and a new build repairs it. One that a published build misses is lost.
+ */
+const neverPublished = Effect.fnUntraced(function* (
+  organizationId: OrganizationId
+): Effect.fn.Return<boolean, StorageUnavailable, ComparisonCopy> {
+  const copies = yield* ComparisonCopy
+  const progress = yield* copies.progress(organizationId)
+  return O.exists(progress, ({ standing }) => standing === "Replaying")
+})
+
+/** Carries the copy on and checks it. */
 const carryOn = Effect.fnUntraced(function* (
   work: Work
-): Effect.fn.Return<O.Option<RelayOutcome>, Troubled, ChangeLog | ComparisonCopy | Reconciliation> {
+): Effect.fn.Return<Carried, Troubled, ChangeLog | ComparisonCopy | Reconciliation> {
   const { organizationId } = work
+  const differs: Carried = {
+    outcome: RelayOutcome.cases.Stopped.make({ organizationId, reason: "Differs" }),
+    anew: true
+  }
   const drained = yield* takeChanges(work)
   if (drained === "Departed") {
-    const dropped = yield* dropCopy(organizationId)
-    return O.some(dropped)
+    const outcome = yield* dropCopy(organizationId)
+    return { outcome, anew: false }
   }
   if (drained === "Rebuild") {
-    return O.none()
+    return differs
   }
   yield* acknowledgeCopy(work)
-  return drained === "CaughtUp"
-    ? yield* checkAndPublish(organizationId)
-    : O.some(RelayOutcome.cases.Stopped.make({ organizationId, reason: drained }))
+  if (drained === "CaughtUp") {
+    const checked = yield* checkAndPublish(organizationId)
+    return O.match(checked, { onNone: () => differs, onSome: (outcome) => ({ outcome, anew: false }) })
+  }
+  const anew = drained === "Gap" ? yield* neverPublished(organizationId) : false
+  return { outcome: RelayOutcome.cases.Stopped.make({ organizationId, reason: drained }), anew }
 })
 
 /** Copies the stored items, a page at a time, into the build. False when another build took its place. */
@@ -182,33 +215,44 @@ const fillFrom = Effect.fnUntraced(function* (
   return yield* fillFrom({ organizationId, generation, take, after: O.map(A.last(items), Struct.get("sku")) })
 })
 
-/** Builds the copy from the stored items, and carries it on from where the log stood before the first was read. */
-const build = Effect.fnUntraced(function* (work: Work): Effect.fn.Return<RelayOutcome, Troubled, Services> {
-  const log = yield* ChangeLog
+/**
+ * Builds the copy from the stored items, and carries it on from where the log stood before the first was read. Without
+ * a log there is no organization to copy. One that leaves after this looked is dropped when its changes are read.
+ */
+const build = Effect.fnUntraced(function* (work: BuildWork): Effect.fn.Return<Carried, Troubled, Services> {
   const copies = yield* ComparisonCopy
   const random = yield* SecureRandom.SecureRandom
   const { organizationId, take } = work
-  const head = yield* log.open(organizationId)
+  const head = yield* work.start(organizationId)
+  if (O.isNone(head)) {
+    const outcome = yield* dropCopy(organizationId)
+    return { outcome, anew: false }
+  }
   const id = yield* random.uuidV4()
   const generation = ComparisonGenerationId.make(id)
-  yield* copies.begin({ generation, head })
+  yield* copies.begin({ generation, head: head.value })
   const filled = yield* fillFrom({ organizationId, take, generation, after: O.none() })
-  if (!filled) {
-    return RelayOutcome.cases.Stopped.make({ organizationId, reason: "Superseded" })
-  }
-  const carried = yield* carryOn(work)
-  return O.isSome(carried) ? carried.value : RelayOutcome.cases.Stopped.make({ organizationId, reason: "Differs" })
+  return filled
+    ? yield* carryOn(work)
+    : { outcome: RelayOutcome.cases.Stopped.make({ organizationId, reason: "Superseded" }), anew: false }
+})
+
+/** What the first try came to, or one new build where that may repair it. Never a second. */
+const orBuildAnew = Effect.fnUntraced(function* (input: {
+  readonly work: BuildWork
+  readonly first: Effect.Effect<Carried, Troubled, Services>
+}): Effect.fn.Return<RelayOutcome, Troubled, Services> {
+  const tried = yield* input.first
+  const { outcome } = tried.anew ? yield* build(input.work) : tried
+  return outcome
 })
 
 /** Carries on a build that is full, and starts a new one in every other case. */
-const relay = Effect.fnUntraced(function* (work: Work): Effect.fn.Return<RelayOutcome, Troubled, Services> {
+const relay = Effect.fnUntraced(function* (work: BuildWork): Effect.fn.Return<RelayOutcome, Troubled, Services> {
   const copies = yield* ComparisonCopy
   const progress = yield* copies.progress(work.organizationId)
-  if (!O.exists(progress, ({ standing }) => standing !== "Filling")) {
-    return yield* build(work)
-  }
-  const carried = yield* carryOn(work)
-  return O.isSome(carried) ? carried.value : yield* build(work)
+  const full = O.exists(progress, ({ standing }) => standing !== "Filling")
+  return yield* orBuildAnew({ work, first: full ? carryOn(work) : build(work) })
 })
 
 /** A stored item that cannot be read stops its own organization and no other. */
@@ -232,14 +276,20 @@ const stopWhenUnreadable = Effect.fnUntraced(function* (input: {
  *
  * The log is opened first and its position noted, then the stored items are read page by page, then every change
  * after that position is made. A change to an item that was read already arrives that way. The copy published before
- * stays readable until the new one is checked.
+ * stays readable until the new one is checked. A build that cannot be finished, because another relay moved the log
+ * on meanwhile, is started once more. An organization that does not exist any more is answered `Dropped`.
  *
  * @category programs
  */
 export const backfill = Effect.fn("Comparison.backfill")(function* (
   work: Work
 ): Effect.fn.Return<RelayOutcome, StorageUnavailable, Services> {
-  return yield* stopWhenUnreadable({ organizationId: work.organizationId, work: build(work) })
+  const log = yield* ChangeLog
+  const opening: BuildWork = { ...work, start: log.open }
+  return yield* stopWhenUnreadable({
+    organizationId: work.organizationId,
+    work: orBuildAnew({ work: opening, first: build(opening) })
+  })
 })
 
 /** Every page of ids that `pageAfter` gives, `take` at a time. */
@@ -276,7 +326,8 @@ const dropDeparted = Effect.fnUntraced(function* (
  * **Details**
  *
  * One organization that stops does not hold up another. It stays as it was last published until `backfill` builds it
- * anew. A copy that follows another log, or that differs from the inventory, is built anew once here.
+ * anew. A copy that follows another log or differs from the inventory is built anew once here, and so is one that
+ * misses a change before it was ever published. An organization that leaves during the pass is dropped.
  *
  * **Gotchas**
  *
@@ -294,7 +345,7 @@ export const relayAll = Effect.fn("Comparison.relayAll")(function* (pages: {
   const held = yield* allIds({ take, after: O.none(), pageAfter: log.organizations })
   const relayed = yield* Effect.forEach(
     held,
-    (organizationId) => stopWhenUnreadable({ organizationId, work: relay({ organizationId, take }) }),
+    (organizationId) => stopWhenUnreadable({ organizationId, work: relay({ organizationId, take, start: log.head }) }),
     { concurrency: 1 }
   )
   const copied = yield* allIds({ take, after: O.none(), pageAfter: copies.organizations })

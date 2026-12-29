@@ -6,6 +6,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -27,10 +28,10 @@ import { LogEntry } from "@inventory/catalog-domain/Comparison/values/LogPage.va
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { itemOf, northline, prairie, put } from "./comparisonBench.ts"
+import { itemOf, northline, opened, prairie, put } from "./comparisonBench.ts"
 
 type Services = ChangeLog | InventoryMemory
-type Failure = S.SchemaError | StorageUnavailable | UnreadableItem
+type Failure = S.SchemaError | StorageUnavailable | UnreadableItem | Cause.NoSuchElementError
 
 const start = LogPosition.make(0)
 
@@ -91,7 +92,7 @@ export const changeLogContract = (subject: {
         yield* put({ organizationId: prairie, sku: "AAA-0001", unitCost: "1" })
         yield* put({ organizationId: prairie, sku: "AAA-0002", unitCost: "1" })
         yield* put({ organizationId: prairie, sku: "AAA-0003", unitCost: "1" })
-        const end = yield* log.open(prairie)
+        const end = yield* opened(prairie)
         const all = yield* entriesAfter({ organizationId: prairie, after: start })
         const pages = yield* Effect.forEach(
           A.take(A.map(all, positionOf), 1),
@@ -122,12 +123,12 @@ export const changeLogContract = (subject: {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
         const log = yield* ChangeLog
         const before = yield* log.head(prairie)
-        const opened = yield* log.open(prairie)
-        const again = yield* log.open(prairie)
+        const first = yield* opened(prairie)
+        const again = yield* opened(prairie)
         const cut = yield* log.cut(prairie)
         expect(before).toEqual(O.none())
-        expect(opened.position).toBe(start)
-        expect(again).toEqual(opened)
+        expect(first.position).toBe(start)
+        expect(again).toEqual(first)
         expect(O.map(cut, Struct.get("count"))).toEqual(O.some(0))
       })
     )
@@ -137,17 +138,17 @@ export const changeLogContract = (subject: {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
         const log = yield* ChangeLog
         yield* put({ organizationId: prairie, sku: "AAA-0001", unitCost: "1" })
-        const reached = yield* log.open(prairie)
+        const reached = yield* opened(prairie)
         yield* put({ organizationId: prairie, sku: "AAA-0002", unitCost: "1" })
         const early = yield* log.prune({ organizationId: prairie, take: 10 })
         yield* log.acknowledge(reached)
         const pruned = yield* log.prune({ organizationId: prairie, take: 10 })
         const left = yield* entriesAfter({ organizationId: prairie, after: start })
-        const end = yield* log.open(prairie)
+        const end = yield* opened(prairie)
         yield* log.acknowledge(end)
         yield* log.prune({ organizationId: prairie, take: 10 })
         yield* put({ organizationId: prairie, sku: "AAA-0003", unitCost: "1" })
-        const later = yield* log.open(prairie)
+        const later = yield* opened(prairie)
         expect([early, pruned]).toEqual([0, 1])
         expect(A.map(left, told)).toEqual(["stored AAA-0002"])
         expect(later.position).toBeGreaterThan(end.position)
@@ -160,7 +161,7 @@ export const changeLogContract = (subject: {
         const log = yield* ChangeLog
         yield* put({ organizationId: prairie, sku: "AAA-0001", unitCost: "1" })
         yield* put({ organizationId: prairie, sku: "AAA-0002", unitCost: "1" })
-        const end = yield* log.open(prairie)
+        const end = yield* opened(prairie)
         yield* log.acknowledge(end)
         const pruned = yield* log.prune({ organizationId: prairie, take: 1 })
         const left = yield* entriesAfter({ organizationId: prairie, after: start })
@@ -174,9 +175,9 @@ export const changeLogContract = (subject: {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
         const log = yield* ChangeLog
         yield* put({ organizationId: prairie, sku: "AAA-0001", unitCost: "1" })
-        const first = yield* log.open(prairie)
+        const first = yield* opened(prairie)
         yield* put({ organizationId: prairie, sku: "AAA-0002", unitCost: "1" })
-        const second = yield* log.open(prairie)
+        const second = yield* opened(prairie)
         const elsewhere = ComparisonSourceId.make(Str.repeat("0", 32))
         const past = LogPosition.make(second.position + 1)
         yield* log.acknowledge(ScopeHead.make(Struct.assign(second, { source: elsewhere })))
@@ -241,13 +242,27 @@ export const changeLogContract = (subject: {
     )
 
     test.effect(
-      "names a new source when the database was replaced",
+      "opens no log for an organization that left",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
         const log = yield* ChangeLog
         const inventory = yield* InventoryMemory
-        const before = yield* log.open(prairie)
+        yield* put({ organizationId: prairie, sku: "AAA-0001", unitCost: "1" })
+        yield* inventory.depart(prairie)
+        const refused = yield* log.open(prairie)
+        const head = yield* log.head(prairie)
+        const other = yield* log.open(northline)
+        expect([refused, head]).toEqual([O.none(), O.none()])
+        expect(O.map(other, ({ position }) => position)).toEqual(O.some(0))
+      })
+    )
+
+    test.effect(
+      "names a new source when the database was replaced",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
+        const inventory = yield* InventoryMemory
+        const before = yield* opened(prairie)
         yield* inventory.startAgain
-        const after = yield* log.open(prairie)
+        const after = yield* opened(prairie)
         expect(after.source).not.toBe(before.source)
       })
     )

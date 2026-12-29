@@ -34,9 +34,10 @@ export interface ChangeLogShape {
   readonly head: (organizationId: OrganizationId) => Effect.Effect<O.Option<ScopeHead>, StorageUnavailable>
   /**
    * Where the organization's log stands. An organization that never stored an item has no log yet: this makes one, at
-   * position 0. Opening an open log changes nothing. Open it only for an organization that exists.
+   * position 0. Opening an open log changes nothing. None, and no log made, when the organization does not exist or
+   * exists no more. Whether it exists is asked in the same step that makes the log.
    */
-  readonly open: (organizationId: OrganizationId) => Effect.Effect<ScopeHead, StorageUnavailable>
+  readonly open: (organizationId: OrganizationId) => Effect.Effect<O.Option<ScopeHead>, StorageUnavailable>
   /**
    * The head, and up to `take` entries after the position, oldest first, all read at one moment. None when the
    * organization has no log. An entry that cannot be decoded is answered in its place and never skipped.

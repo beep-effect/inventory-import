@@ -5,6 +5,8 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -20,18 +22,22 @@ import { ComparisonSourceId } from "@inventory/catalog-contract/Comparison/value
 import { CoverageMarker } from "@inventory/catalog-contract/Comparison/values/Coverage.value"
 import { LogPosition } from "@inventory/catalog-contract/Comparison/values/LogPosition.value"
 import { ScopeHead, SourceCut } from "@inventory/catalog-contract/Comparison/values/SourceCut.value"
+import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { CopyRows } from "@inventory/catalog-domain/Comparison/ComparisonCopy.memory"
 import { ComparisonCopy } from "@inventory/catalog-domain/Comparison/ComparisonCopy.port"
 import type { UnreadableItem } from "@inventory/catalog-domain/Comparison/UnreadableItem.rejection"
+import { ComparisonScope } from "@inventory/catalog-domain/Comparison/values/ComparisonScope.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { itemOf, northline, prairie } from "./comparisonBench.ts"
+import { awkwardItemOf, itemOf, northline, prairie } from "./comparisonBench.ts"
 
-type Services = ComparisonCopy | Digest.Digest
+type Services = ComparisonCopy | CopyRows | Digest.Digest
 type Failure = S.SchemaError | StorageUnavailable | UnreadableItem
 
 const first = ComparisonGenerationId.make("10000000-0000-4000-8000-000000000001")
 const second = ComparisonGenerationId.make("10000000-0000-4000-8000-000000000002")
+const abandoned = ComparisonGenerationId.make("10000000-0000-4000-8000-000000000003")
 const source = ComparisonSourceId.make(Str.repeat("a", 32))
 
 const headAt = (input: { readonly organizationId: OrganizationId; readonly position: number }): ScopeHead =>
@@ -97,6 +103,24 @@ const markerOf = Effect.fnUntraced(function* (input: {
 })
 
 const stored = [{ sku: "AAA-0001", unitCost: "12.33" }]
+
+/** The SKUs and costs held for the organization's first build and for its second. */
+const heldRows = Effect.fnUntraced(function* (
+  organizationId: OrganizationId
+): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, never, CopyRows> {
+  const rows = yield* CopyRows
+  const builds = yield* Effect.forEach(
+    [first, second],
+    (generation) => rows.of(ComparisonScope.make({ organizationId, generation })),
+    {
+      concurrency: 1
+    }
+  )
+  return A.map(
+    builds,
+    A.map(({ sku, unitCost }: ItemFields) => `${sku} ${BigDecimal.format(unitCost)}`)
+  )
+})
 
 /** The first full build of an organization, and the marker that fits it. */
 const publishableBuild = Effect.gen(function* () {
@@ -233,6 +257,65 @@ export const comparisonCopyContract = (subject: {
     )
 
     test.effect(
+      "keeps the published items readable while a new build is filled, and removes them when that is published",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
+        const copies = yield* ComparisonCopy
+        const old = yield* publishableBuild
+        yield* copies.publish(old)
+        const item = yield* itemOf({ sku: "BBB-0002", unitCost: "1" })
+        const page = { organizationId: prairie, generation: second, items: [item] }
+        const change = yield* upsert({ organizationId: prairie, sku: "CCC-0003", unitCost: "2", from: 4, to: 5 })
+        yield* copies.begin({ generation: abandoned, head: headAt({ organizationId: prairie, position: 4 }) })
+        yield* copies.begin({ generation: second, head: headAt({ organizationId: prairie, position: 4 }) })
+        const begun = yield* heldRows(prairie)
+        yield* copies.fill({ ...page, last: true })
+        yield* copies.apply({ generation: second, change })
+        const beside = yield* heldRows(prairie)
+        const fresh = yield* copies.contents(prairie)
+        yield* Effect.forEach(O.toArray(fresh), copies.publish, { concurrency: 1 })
+        const after = yield* heldRows(prairie)
+        expect(begun).toEqual([["AAA-0001 12.33"], []])
+        expect(beside).toEqual([["AAA-0001 12.33"], ["BBB-0002 1", "CCC-0003 2"]])
+        expect(after).toEqual([[], ["BBB-0002 1", "CCC-0003 2"]])
+      })
+    )
+
+    test.effect(
+      "removes the items of an unfinished build when another replaces it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
+        const copies = yield* ComparisonCopy
+        yield* fullBuild({ organizationId: prairie, generation: first })
+        yield* copies.begin({ generation: second, head: headAt({ organizationId: prairie, position: 4 }) })
+        const held = yield* heldRows(prairie)
+        expect(held).toEqual([[], []])
+      })
+    )
+
+    test.effect(
+      "gives back a NUL and an unpaired surrogate as they were stored",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
+        const copies = yield* ComparisonCopy
+        const rows = yield* CopyRows
+        const filled = yield* awkwardItemOf({ sku: "AAA-0001", unitCost: "1" })
+        const changed = yield* awkwardItemOf({ sku: "AAA-0002", unitCost: "2" })
+        const change = ComparisonChange.cases.Upsert.make({
+          organizationId: prairie,
+          position: LogPosition.make(5),
+          previousPosition: LogPosition.make(4),
+          fields: changed
+        })
+        yield* copies.begin({ generation: first, head: headAt({ organizationId: prairie, position: 4 }) })
+        yield* copies.fill({ organizationId: prairie, generation: first, items: [filled], last: true })
+        yield* copies.apply({ generation: first, change })
+        const held = yield* rows.of(ComparisonScope.make({ organizationId: prairie, generation: first }))
+        const contents = yield* copies.contents(prairie)
+        const digest = yield* comparisonDigest({ organizationId: prairie, items: [filled, changed] })
+        expect(held).toEqual([filled, changed])
+        expect(O.map(contents, ({ cut }) => cut.digest)).toEqual(O.some(digest))
+      })
+    )
+
+    test.effect(
       "takes neither items nor changes for a build that was replaced",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
         const copies = yield* ComparisonCopy
@@ -306,12 +389,23 @@ export const comparisonCopyContract = (subject: {
       "drops one organization and leaves the other",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
         const copies = yield* ComparisonCopy
-        const before = yield* bothFull(northline)
+        const old = yield* publishableBuild
+        yield* copies.publish(old)
+        yield* fullBuild({ organizationId: prairie, generation: second })
+        yield* fullBuild({ organizationId: northline, generation: first })
+        const before = yield* copies.contents(northline)
         yield* copies.drop(prairie)
         yield* copies.drop(prairie)
         const left = yield* copies.organizations({ after: O.none(), take: 5 })
         const progress = yield* copies.progress(prairie)
+        const published = yield* copies.published(prairie)
+        const rows = yield* Effect.forEach([prairie, northline], heldRows, { concurrency: 1 })
         const after = yield* copies.contents(northline)
+        expect(rows).toEqual([
+          [[], []],
+          [["AAA-0001 12.33"], []]
+        ])
+        expect(published).toEqual(O.none())
         expect(left).toEqual([northline])
         expect(progress).toEqual(O.none())
         expect(after).toEqual(before)

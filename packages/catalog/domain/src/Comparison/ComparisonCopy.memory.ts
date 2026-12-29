@@ -1,16 +1,18 @@
 /**
- * `ComparisonCopy` in memory. One state holds each organization's build and its published marker, and each write is
+ * `ComparisonCopy` in memory. One state holds each organization's builds and its published marker, and each write is
  * one step from a state to the next, as it is one transaction in PostgreSQL.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
@@ -25,16 +27,28 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 
 import { cutOf } from "../internal/cutOf.ts"
 import { idPage } from "../internal/idPage.ts"
+import { $I } from "../internal/identity.ts"
 import type { ComparisonCopyShape } from "./ComparisonCopy.port.ts"
 import { ComparisonCopy } from "./ComparisonCopy.port.ts"
 import type { UnreadableItem } from "./UnreadableItem.rejection.ts"
 import type { ApplyOutcome } from "./values/ApplyOutcome.value.ts"
+import type { ComparisonScope } from "./values/ComparisonScope.value.ts"
 import { CopyProgress, CopyStanding } from "./values/CopyProgress.value.ts"
 
-/** The build that takes an organization's changes, its items by SKU, and the marker published last. */
+/** The items of one build, by SKU. */
+interface Rows {
+  readonly generation: ComparisonGenerationId
+  readonly items: HashMap.HashMap<string, ItemFields>
+}
+
+/**
+ * The build that takes an organization's changes, its items by SKU, and the marker published last. While that build is
+ * new, the published one's items are kept beside it.
+ */
 interface Build {
   readonly progress: CopyProgress
-  readonly items: HashMap.HashMap<string, ItemFields>
+  readonly items: Rows["items"]
+  readonly beside: O.Option<Rows>
   readonly published: O.Option<CoverageMarker>
 }
 
@@ -53,6 +67,10 @@ const itemsAfter = (input: { readonly items: Build["items"]; readonly change: Co
     Upsert: ({ fields }) => HashMap.set(input.items, fields.sku, ItemFields.make(fields)),
     Delete: ({ sku }) => HashMap.remove(input.items, sku)
   })
+
+/** The items a reader may still be shown once a new build starts: the published build's, wherever they are held. */
+const readable = ({ progress, items, beside }: Build): O.Option<Rows> =>
+  progress.standing === "Published" ? O.some({ generation: progress.generation, items }) : beside
 
 /** What becomes of the change on this build. */
 const outcomeOn = ({
@@ -83,13 +101,31 @@ const publishable = ({ progress, marker }: { readonly progress: CopyProgress; re
   progress.generation === marker.generation &&
   Eq.equals(headOf(progress), headOf(marker.cut))
 
+const bySku = Order.mapInput(Order.String, (item: ItemFields) => item.sku)
+
 /**
- * `ComparisonCopy` in memory.
+ * What a test reads of the copy behind its contract.
+ *
+ * @category services
+ */
+export interface CopyRowsShape {
+  /** The items held for one build of an organization's copy, by SKU. Empty when nothing is held for it. */
+  readonly of: (scope: ComparisonScope) => Effect.Effect<ReadonlyArray<ItemFields>>
+}
+
+/**
+ * The items of the copy, one build at a time, as a browser would be sent them.
+ *
+ * @category services
+ */
+export class CopyRows extends Context.Service<CopyRows, CopyRowsShape>()($I.id("CopyRows")) {}
+
+/**
+ * `ComparisonCopy` in memory, and the items a test reads behind it.
  *
  * @category layers
  */
-export const ComparisonCopyMemory: Layer.Layer<ComparisonCopy, never, Digest.Digest> = Layer.effect(
-  ComparisonCopy,
+export const ComparisonCopyMemory: Layer.Layer<ComparisonCopy | CopyRows, never, Digest.Digest> = Layer.effectContext(
   Effect.gen(function* () {
     const digest = yield* Digest.Digest
     const ref = yield* Ref.make<Builds>(HashMap.empty())
@@ -122,13 +158,15 @@ export const ComparisonCopyMemory: Layer.Layer<ComparisonCopy, never, Digest.Dig
       Effect.map(buildOf(organizationId), O.map(Struct.get("progress")))
 
     const begin: ComparisonCopyShape["begin"] = ({ generation, head }) =>
-      Ref.update(ref, (builds) =>
-        HashMap.set(builds, head.organizationId, {
+      Ref.update(ref, (builds) => {
+        const before = HashMap.get(builds, head.organizationId)
+        return HashMap.set(builds, head.organizationId, {
           progress: CopyProgress.make(Struct.assign(head, { generation, standing: CopyStanding.Enum.Filling })),
           items: HashMap.empty<string, ItemFields>(),
-          published: O.flatMap(HashMap.get(builds, head.organizationId), Struct.get("published"))
+          beside: O.flatMap(before, readable),
+          published: O.flatMap(before, Struct.get("published"))
         })
-      )
+      })
 
     const fill: ComparisonCopyShape["fill"] = ({ organizationId, generation, items, last }) =>
       stepWhen({
@@ -144,6 +182,7 @@ export const ComparisonCopyMemory: Layer.Layer<ComparisonCopy, never, Digest.Dig
             build.items,
             A.map(items, (item) => Tuple.make(item.sku, item))
           ),
+          beside: build.beside,
           published: build.published
         })
       })
@@ -154,11 +193,12 @@ export const ComparisonCopyMemory: Layer.Layer<ComparisonCopy, never, Digest.Dig
           HashMap.get(change.organizationId),
           O.match({
             onNone: () => Tuple.make("Superseded", builds),
-            onSome: ({ progress: at, items, published: marker }) => {
+            onSome: ({ progress: at, items, beside, published: marker }) => {
               const outcome = outcomeOn({ progress: at, generation, change })
               const next: Build = {
                 progress: moved({ progress: at, position: change.position, standing: at.standing }),
                 items: itemsAfter({ items, change }),
+                beside,
                 published: marker
               }
               return Tuple.make(
@@ -189,6 +229,7 @@ export const ComparisonCopyMemory: Layer.Layer<ComparisonCopy, never, Digest.Dig
         next: (build) => ({
           progress: moved({ progress: build.progress, position: build.progress.position, standing: "Published" }),
           items: build.items,
+          beside: O.none(),
           published: O.some(marker)
         })
       })
@@ -198,16 +239,22 @@ export const ComparisonCopyMemory: Layer.Layer<ComparisonCopy, never, Digest.Dig
 
     const drop: ComparisonCopyShape["drop"] = (organizationId) => Ref.update(ref, HashMap.remove(organizationId))
 
-    return ComparisonCopy.of({
-      organizations,
-      progress,
-      begin,
-      fill,
-      apply,
-      contents,
-      publish,
-      published,
-      drop
-    })
+    const rowsOf: CopyRowsShape["of"] = ({ organizationId, generation }) =>
+      Effect.map(buildOf(organizationId), (build) => {
+        const builds = A.flatMap(O.toArray(build), ({ progress: at, items, beside }) => [
+          { generation: at.generation, items },
+          ...O.toArray(beside)
+        ])
+        const asked = A.filter(builds, (rows) => rows.generation === generation)
+        return A.sort(
+          A.flatMap(asked, ({ items }) => items.pipe(HashMap.values, A.fromIterable)),
+          bySku
+        )
+      })
+
+    return Context.make(
+      ComparisonCopy,
+      ComparisonCopy.of({ organizations, progress, begin, fill, apply, contents, publish, published, drop })
+    ).pipe(Context.add(CopyRows, CopyRows.of({ of: rowsOf })))
   })
 )
