@@ -446,7 +446,8 @@ const askedOf = (census: Census) => (event: CensusEvent) => {
 }
 
 /**
- * The jobs no run of an event gave a runner in the window, skipped or cancelled while they waited, one sentence for each event that has any.
+ * The jobs no run of an event gave a runner in the window, skipped or cancelled while they waited, one sentence for each
+ * event that has any.
  *
  * **Details**
  *

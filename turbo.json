@@ -65,10 +65,10 @@
     },
 
     // One TypeScript pass over the workspace writes each package's documentation model and the targets a link to it may
-    // name, and leaves a package whose inputs are unchanged as it is. Its inputs are the files its TypeScript projects load: every
-    // package's sources and manifests, the test files and settings the projects load beside their sources, the
-    // root's projects, the lockfile, and git's ignore rules, since it lists files through git. A project that starts to
-    // load another file needs a line here. Never replayed: the inputs say which changes reach it (`beep ci
+    // name, and leaves a package whose inputs are unchanged as it is. Its inputs are the files its TypeScript projects
+    // load: every package's sources and manifests, the test files and settings the projects load beside their sources,
+    // the root's projects, the lockfile, and git's ignore rules, since it lists files through git. A project that starts
+    // to load another file needs a line here. Never replayed: the inputs say which changes reach it (`beep ci
     // relevance`), not when a stored model may stand in.
     "@beep/repo-cli#doc-workspace-inputs": {
       "dependsOn": ["@inventory/patches#patches:installed"],

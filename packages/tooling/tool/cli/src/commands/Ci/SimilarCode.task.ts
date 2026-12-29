@@ -825,13 +825,38 @@ const noScan = (folder: string): ScanFound => ({
 })
 
 /**
+ * The discoveries of a scan that kept a record, with the slices it did not finish. A discovery of such a slice is not
+ * read: it may be cut off in the middle, and its slice is named as missing.
+ */
+const recordedScan = Effect.fn("Ci.similarCodeRecorded")(function* (input: {
+  readonly path: string
+  readonly discoveries: ReadonlyArray<string>
+}): Effect.fn.Return<ScanFound, never, Repo> {
+  const { path, discoveries } = input
+  const repo = yield* Repo
+  const record = yield* Effect.option(repo.json(ScanRecord)(repo.resolve(repo.root, repo.join(path, scanRecordFile))))
+  if (O.isNone(record)) return noScan(path)
+  const { slices, done } = record.value
+  const missing = A.difference(slices, done)
+  return {
+    files: A.map(
+      A.filter(discoveries, (name) => A.contains(done, sliceOf(name))),
+      (name) => repo.join(path, name)
+    ),
+    reached: O.some(`${done.length} of ${slices.length} slices scanned.`),
+    missed: A.isReadonlyArrayEmpty(missing)
+      ? []
+      : [SimilarCodeFinding.cases.Unscanned.make({ folder: path, slices: slices.length, missing })]
+  }
+})
+
+/** Whether a file of a scan's folder is a discovery, not its record nor the verdicts a review wrote beside one. */
+const isDiscovery = (name: string): boolean =>
+  Str.endsWith(".json")(name) && !Str.endsWith(verdictsSuffix)(name) && name !== scanRecordFile
+
+/**
  * The discoveries a path stands for, a folder's in the order of their names or the file itself, with what the folder's
  * scan did not reach.
- *
- * **Details**
- *
- * Where the scan kept a record, a discovery of a slice it did not finish is not read: it may be cut off in the middle,
- * and its slice is named as missing.
  */
 const scanAt = Effect.fn("Ci.similarCodeScanAt")(function* (
   path: string
@@ -844,29 +869,8 @@ const scanAt = Effect.fn("Ci.similarCodeScanAt")(function* (
   if (!O.exists(found, (entry) => entry.directory)) return { files: [path], reached: O.none(), missed: [] }
   const held = yield* repo.entries(whole)
   const names = A.map(held, (entry) => entry.name)
-  const discoveries = A.sort(
-    A.filter(
-      names,
-      (name) => Str.endsWith(".json")(name) && !Str.endsWith(verdictsSuffix)(name) && name !== scanRecordFile
-    ),
-    Order.String
-  )
-  if (A.contains(names, scanRecordFile)) {
-    const record = yield* Effect.option(repo.json(ScanRecord)(repo.join(whole, scanRecordFile)))
-    if (O.isNone(record)) return noScan(path)
-    const { slices, done } = record.value
-    const missing = A.difference(slices, done)
-    return {
-      files: A.map(
-        A.filter(discoveries, (name) => A.contains(done, sliceOf(name))),
-        (name) => repo.join(path, name)
-      ),
-      reached: O.some(`${done.length} of ${slices.length} slices scanned.`),
-      missed: A.isReadonlyArrayEmpty(missing)
-        ? []
-        : [SimilarCodeFinding.cases.Unscanned.make({ folder: path, slices: slices.length, missing })]
-    }
-  }
+  const discoveries = A.sort(A.filter(names, isDiscovery), Order.String)
+  if (A.contains(names, scanRecordFile)) return yield* recordedScan({ path, discoveries })
   if (A.isReadonlyArrayEmpty(discoveries)) return noScan(path)
   return { files: A.map(discoveries, (name) => repo.join(path, name)), reached: O.none(), missed: [] }
 })
