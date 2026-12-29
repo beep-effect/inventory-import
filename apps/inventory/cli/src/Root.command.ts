@@ -21,6 +21,7 @@ import { devCommand } from "./commands/Dev/Dev.command.ts"
 import { i18nCommand } from "./commands/I18n/I18n.command.ts"
 import { journeyCommand } from "./commands/Journey/Journey.command.ts"
 import { lighthouseCommand } from "./commands/Lighthouse/Lighthouse.command.ts"
+import { offlineMeasureCommand } from "./commands/OfflineMeasure/OfflineMeasure.command.ts"
 import { parityCommand } from "./commands/Parity/Record.command.ts"
 import { quickBooksSandboxCommand } from "./commands/QuickBooks/QuickBooksSandbox.command.ts"
 import { seedCommand } from "./commands/Seeds/Seed.command.ts"
@@ -50,6 +51,7 @@ export const rootCommand = Command.make("inventory").pipe(
     lighthouseCommand,
     i18nCommand,
     journeyCommand,
+    offlineMeasureCommand,
     seedCommand,
     helpTreeCommand({ root: (): Command.Command.Any => rootCommand, door })
   ])
