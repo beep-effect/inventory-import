@@ -36,6 +36,7 @@ import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as Fold from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import type * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
@@ -264,6 +265,28 @@ export const liveReviewDecisionsOf = perKey((id: ImportId) =>
 const isGroupDecision = QueuedCommand.guards.DecideGroup
 
 /**
+ * What a refused decision's line shows of it: the decision, why it cannot be sent, and what to say of a column matched
+ * again. Only one that can be sent is read on the columns as they are now: what is left of it, or why none is.
+ */
+const shownOnMatching = ({
+  command,
+  matchedAgain,
+  read,
+  unsaved
+}: {
+  readonly command: DecideRow.Command
+  readonly matchedAgain: string
+  readonly read: ReviewRead
+  readonly unsaved: O.Option<string>
+}): Pick<Side, "decision" | "refused"> & Pick<LineShown, "moved"> => {
+  const decision = FlagsText.decodeOption(command.flags)
+  if (O.isSome(unsaved)) return { decision, refused: unsaved, moved: O.none() }
+  const left = O.flatMap(decision, (decision) => leftOnMatching({ command, decision, read }))
+  const moved = Eq.equals(left, decision) ? O.none() : O.some(matchedAgain)
+  return O.isSome(left) ? { decision: left, refused: O.none(), moved } : { decision, refused: moved, moved: O.none() }
+}
+
+/**
  * A refused row stays visible with the saved decision and the tab's own side. A tab's older decision that its newest one
  * does not hold waits behind it, and has the line once that one is settled.
  *
@@ -285,24 +308,18 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
       Filter.fromPredicateOption((entry) => {
         const { command } = entry.act
         if (!isRow(command)) return O.none()
-        const decision = FlagsText.decodeOption(command.flags)
         const held = A.findFirst(read.value.decisions, (row) => row.row === command.row)
         const unsaved =
           ReviewActEntry.guards.NotSaved(entry) && !lifted(entry)
             ? O.map(entry.refusal, ({ rejection }) => sentenceOf({ command, rejection }).sentence)
             : O.none()
-        // Only a decision that can be sent is read on the columns as they are now: what is left of it, or why none is.
-        const left = O.isSome(unsaved)
-          ? decision
-          : O.flatMap(decision, (decision) => leftOnMatching({ command, decision, read: read.value }))
-        const rematched = Eq.equals(left, decision) ? O.none() : O.some(matchedAgain)
-        const refused = O.isSome(left) ? unsaved : O.orElse(unsaved, () => rematched)
+        const { decision, moved, refused } = shownOnMatching({ command, matchedAgain, read: read.value, unsaved })
         const overtaken =
           ReviewActEntry.guards.Held(entry) &&
           !O.exists(entry.refusal, ({ outcome }) => Outcome.is.SentAgainWithout(outcome)) &&
           !O.exists(held, ({ by }) => O.contains(me, by))
         const side = Side.make({
-          decision: O.orElse(left, () => decision),
+          decision,
           madeOn: command.madeOn,
           here: O.match(entry.act.originTab, { onNone: () => true, onSome: (origin) => O.contains(tab, origin) }),
           overtaken,
@@ -312,7 +329,7 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
           row: command.row,
           side,
           saved: O.map(held, (row) => row.decision),
-          moved: O.isSome(left) ? rematched : O.none(),
+          moved,
           overtaken
         })
       })
