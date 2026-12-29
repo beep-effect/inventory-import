@@ -86,7 +86,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { itemsChangedFailure, storedSinceFailure } from "../Confirm/ConfirmChanged.rules.ts"
 import { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
 import { ImportResultStore } from "../Draft/ImportResultStore.port.ts"
-import { takeBackUnderWay, toldHistoryOf } from "../Draft/StoredHistory.rules.ts"
+import { importedNothing, takeBackUnderWay, toldHistoryOf } from "../Draft/StoredHistory.rules.ts"
 import { StoredEvent } from "../Draft/values/StoredEvent.value.ts"
 import type { WrittenResult } from "../Draft/values/StoredResult.value.ts"
 import { FixedCounts, StoredResult } from "../Draft/values/StoredResult.value.ts"
@@ -1514,7 +1514,19 @@ export const importsEndpoints = Effect.gen(function* () {
         StillBeingTakenBack: () => Effect.fail(keptDuringTakeBack),
         // Closed by a confirm since it was read.
         NotOpen: () => Effect.fail(kept(Struct.assign(draft, { status: DraftStatus.Enum.Imported }))),
-        HasItemsInForce: () => Effect.fail(kept(draft)),
+        // A confirm in force keeps the import even when it wrote nothing: its words then name no items.
+        HasItemsInForce: () =>
+          results
+            .history({ importId: draft.id, organizationId: actor.organizationId })
+            .pipe(
+              Effect.flatMap((events) =>
+                Effect.fail(
+                  importedNothing(events)
+                    ? ImportKept.make({ detail: failure.KeptNothingImported.make({ fileName: draft.fileName }) })
+                    : kept(draft)
+                )
+              )
+            ),
         ReviewMovedOn: ({ last }) => {
           const { change } = placeMovedOn({ draft, seen: payload.seen, last })
           const detail = failure.MovedRemove.make({ fileName: draft.fileName })

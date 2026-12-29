@@ -68,6 +68,8 @@ export const reviewFailures = {
       "{$fileName} changed since your screen read it, so nothing was removed. Look at it again, then remove it.",
     KeptDuringTakeBack: "This import is still being taken back. Remove it once that finishes.",
     KeptOpen: "{$fileName} has items in the system, so it stays with them. Nothing was removed.",
+    KeptNothingImported:
+      "{$fileName} was confirmed, so it stays with its result, even though its last confirm imported nothing. Nothing was removed.",
     KeptConfirmed: "{$fileName} was confirmed, so it stays with the items and results it wrote. Nothing was removed.",
     ChangedItem:
       "{$sku} ({$name}) changed since this review, so nothing was changed. Look at it again before you confirm.",
@@ -183,6 +185,13 @@ export const reviewFailures = {
       on: "2026-12-03",
       reviewed: false
     }),
+    KeptNothingImported: modelEntry({
+      text: "{$fileName} fue confirmado, así que se queda con su resultado, aunque su última confirmación no importó nada. No se eliminó nada.",
+      sourceHash: "53cd3bb99fc2c6b8add792853d6c383e794a39a55006f8323245bab55d30cc4b",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
+      reviewed: false
+    }),
     KeptConfirmed: modelEntry({
       text: "{$fileName} fue confirmado, así que se queda con los artículos y resultados que escribió. No se eliminó nada.",
       sourceHash: "c6cea2f4a80e439d2cb1b6269356258f655d1f42e1ef47ca7cee0831ab488c60",
@@ -214,14 +223,14 @@ export const reviewFailures = {
     StoredSince: modelEntry({
       text: "Otra importación guardó {$sku} ({$name}){$others} desde esta revisión, así que no se importó nada. Vuelva a revisarla antes de confirmar.",
       sourceHash: "46213a0262638a007f9b6462c490ea7c20faf425689694e3b6703afb6c3f72fe",
-      model: "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
     }),
     ChangedStored: modelEntry({
       text: "La revisión de este archivo da ahora un resultado distinto del que muestra su pantalla, así que no se importó nada. Vuelva a revisarla antes de confirmar.",
       sourceHash: "7af6e219d1bd878537cbfc321dbc181f34eb8c478a64b15a7d074dc37b3d5aa4",
-      model: "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
     }),

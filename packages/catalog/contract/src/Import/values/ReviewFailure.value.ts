@@ -40,6 +40,7 @@ export const ReviewFailure = S.TaggedUnion({
   MovedRemove: { fileName: FileName },
   KeptDuringTakeBack: {},
   KeptOpen: { fileName: FileName },
+  KeptNothingImported: { fileName: FileName },
   KeptConfirmed: { fileName: FileName },
   ChangedItem: { sku: Sku, name: Name },
   ChangedCompared: { sku: Sku, name: Name, others: Others },
@@ -320,6 +321,25 @@ export declare namespace ReviewFailure {
     export type Encoded = { readonly _tag: "KeptOpen"; readonly fileName: string }
   }
   /**
+   * Narrows `ReviewFailure` to records whose `_tag` is `"KeptNothingImported"`. Read the decoded payload from `fileName`.
+   *
+   * @category models
+   */
+  export type KeptNothingImported = Extract<ReviewFailure, { readonly _tag: "KeptNothingImported" }>
+  /**
+   * The wire representation of the `KeptNothingImported` case of `ReviewFailure` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace KeptNothingImported {
+    /**
+     * The `KeptNothingImported` case of `ReviewFailure` in its serialized form, with `fileName`.
+     *
+     * @category models
+     */
+    export type Encoded = { readonly _tag: "KeptNothingImported"; readonly fileName: string }
+  }
+  /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"KeptConfirmed"`. Read the decoded payload from `fileName`.
    *
    * @category models
@@ -547,6 +567,7 @@ export declare namespace ReviewFailure {
     | MovedRemove.Encoded
     | KeptDuringTakeBack.Encoded
     | KeptOpen.Encoded
+    | KeptNothingImported.Encoded
     | KeptConfirmed.Encoded
     | ChangedItem.Encoded
     | ChangedCompared.Encoded

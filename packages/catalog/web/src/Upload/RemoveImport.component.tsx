@@ -1,6 +1,6 @@
 /**
- * The Remove button of an import nobody has confirmed, with the question it asks first. One that has already created
- * items has none: the server keeps it with what it wrote.
+ * The Remove button of an open import, with the question it asks first. One whose confirm wrote has none until that is
+ * taken back: the server keeps it with what it wrote.
  *
  * @packageDocumentation
  */
@@ -34,8 +34,8 @@ import { removalNote, removeOffered } from "./UploadStep.rules.ts"
 export type RemoveImportProps = { readonly view: ImportView }
 
 /**
- * Removes an import nobody has confirmed, after asking: the decisions made on it go with it. Draws nothing for one
- * whose confirm still stands.
+ * Removes an import after asking: the decisions made on it go with it. Draws nothing where `removeOffered` says no: while
+ * items it created are stored, or a confirm of it created or replaced items and was not taken back since.
  *
  * @category constructors
  */
