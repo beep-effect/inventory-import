@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:59913f55e4d735276201245514ac00678fa16c0d46cbea74a7429f8d43a12e05",
+  "review_key": "similar-code:review:v1:78fceb53efdad33e1535ceaee3feacbbbb009b3c83fd18406512e2b341e6526e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readingsOf splits a thread's lines into readings that each hold a line once, and calls counted on each of them. counted only adds up one such reading by session and folder. One is a step of the other."
+}

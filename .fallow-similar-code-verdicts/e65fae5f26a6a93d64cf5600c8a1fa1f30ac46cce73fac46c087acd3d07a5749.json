@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e65fae5f26a6a93d64cf5600c8a1fa1f30ac46cce73fac46c087acd3d07a5749",
+  "review_key": "similar-code:review:v1:c42170cd882615cdc476884ce860a29c3af804ad697274dfd458f0432cc654c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inWords makes a sort key of one reading, in the rules themselves. The test's said writes every reading that readingsOf gives in words a person can compare. If the test used the sort key, a change to the key would change what the test expects."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:10653c7a967916e5246c67ea5ec9424dff28fc9c48c59a23d44bfac4544055a3",
+  "review_key": "similar-code:review:v1:2f03352791ed3fe25266cb6229d9b9b3ab3b8103b03ecb7a5f3cb1c5154944ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withoutSource finds the sessions whose source has no transcript here or is not named. leftOutAmong finds the sessions a private model ran in or that hold words of one, and calls withoutSource for the rest. They start from different sessions. The step they share, following copies onward, is already one helper, withThoseAfter."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f683e390fcfc03c86daa294ca076c4220e3f72b46b4bc2da36ccec60b4fe9b3",
+  "review_key": "similar-code:review:v1:af19f7f30780378a1d22e0151588f1be2e7ab64d2d592f515f81af2391986c16",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "counted takes lines that are already different ones and counts them by session and folder. inOneFile has no session, and in each folder it first drops the lines that carry the same identifier. Using counted for it would count a repeated line twice, which is the mistake inOneFile was written to repair."
+}
