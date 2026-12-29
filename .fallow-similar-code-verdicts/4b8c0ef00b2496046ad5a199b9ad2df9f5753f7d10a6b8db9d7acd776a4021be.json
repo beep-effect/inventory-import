@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b8c0ef00b2496046ad5a199b9ad2df9f5753f7d10a6b8db9d7acd776a4021be",
+  "review_key": "similar-code:review:v1:b7bf4d252253f2e70e700e185228658194b29f752c9a69e6702abab189f7edba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "qmarksTestNoExt rejects names starting with a dot, while qmarksTestNoExtDot accepts them and rejects only . and ..; both count code points, and they are the dot and no-dot fast paths minimatch keeps apart."
+}

@@ -1,8 +1,9 @@
 # Local settings and secrets for `bun run dev`. Copy to .dev.vars (git-ignored). The app runs without it: AI features
 # then say they are off and the app uses its non-AI path. `bun run dev` reads the settings below (`localSettingNames`
 # in packages/infra/src/StagePlan.rules.ts) and the sign-in secret, and holds them in memory; restart it after a change.
-# Both Workers get the OpenRouter key, the three AI_ settings, the collector's address and headers, and the sign-in
-# secret. The model Worker alone gets the TypeSafe key and the Discord bot token; the site's Worker alone gets the rest.
+# Both Workers get the OpenRouter key, the three AI_ settings, the collector's address and headers, the operators and
+# the sign-in secret. The model Worker alone gets the TypeSafe key and the Discord bot token; the site's Worker alone
+# gets the rest.
 # Plain Vite (`bun run --cwd apps/inventory dev`) reads the whole file.
 #
 # Every variable here is read on the server through effect/Config (src/server/Settings.config.ts), from one ConfigProvider the
@@ -76,6 +77,10 @@ DISCORD_BOT_TOKEN=
 # build, open in development. A value that is not exactly `open` never opens it. The person whose email is named signs
 # up and is the admin of the organization they create; nobody else can make an account.
 # SIGN_UP=you@example.com
+# The operators' emails, separated by commas. Default under `bun run dev`: priya@example-works.test, who founds the
+# stored organizations each time the app starts. Keep that address in a list of your own, or the start cannot
+# found them. Plain Vite has no operator by default, and naming one there closes opening an organization of your own.
+# AUTH_OPERATOR_EMAILS=priya@example-works.test,you@example.com
 # Google and Microsoft sign-in. Set both lines of a provider, or leave them unset: either one missing leaves that
 # provider off, including One Tap. The secret stays on the server. The page receives only the Google client id.
 # GOOGLE_CLIENT_ID=

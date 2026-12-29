@@ -17,7 +17,7 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 
-import { localWorkerSettings } from "@beep/infra/InventoryLocal"
+import { keptStackSettings, localWorkerSettings } from "@beep/infra/InventoryLocal"
 
 /** A stand-in for the app's `.dev.vars`, so no test reads the real one. */
 const dotEnvOf = (lines: ReadonlyArray<string>) =>
@@ -34,14 +34,15 @@ const dotEnv = dotEnvOf([
   "OTEL_EXPORTER_OTLP_HEADERS=authorization=synthetic"
 ])
 
-const configured = (port: string) =>
+const withPort = (port: string) =>
   Effect.provideService(
-    localWorkerSettings,
     ConfigProvider.ConfigProvider,
     ConfigProvider.fromEnv({
       env: { INVENTORY_MANAGED_OTLP_PORT: port }
     })
   )
+
+const configured = (port: string) => localWorkerSettings.pipe(withPort(port))
 
 layer(dotEnv)("local Worker telemetry settings", (it) => {
   it.effect(
@@ -102,3 +103,19 @@ layer(
     })
   )
 })
+
+for (const { lines, operators, when } of [
+  { when: "names no operator", lines: ["LOG_LEVEL=Debug"], operators: "priya@example-works.test" },
+  { when: "leaves the operators blank", lines: ["AUTH_OPERATOR_EMAILS="], operators: "priya@example-works.test" },
+  { when: "names its own", lines: ["AUTH_OPERATOR_EMAILS=ada@example.test"], operators: "ada@example.test" }
+]) {
+  layer(dotEnvOf(lines))(`the operators of a kept stack when .dev.vars ${when}`, (it) => {
+    it.effect(
+      `are ${operators}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, FileSystem.FileSystem | Path.Path> {
+        const settings = yield* keptStackSettings.pipe(withPort("0"))
+        expect(Redacted.value(settings.AUTH_OPERATOR_EMAILS)).toBe(operators)
+      })
+    )
+  })
+}

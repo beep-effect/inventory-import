@@ -23,6 +23,8 @@
  *    extglobs), guarded at MAX_NESTING_DEPTH.
  * 5. maxExtglobRecursion is validated by assertCap at fromGlob — a NaN or
  *    non-integer cap is a wiring bug and dies as an InvalidCap defect.
+ * 6. Every expression has the `u` flag, so a character outside the basic
+ *    plane is one character. Upstream 10.x set it for a POSIX class only.
  * The shared option types come from the extracted types leaf (upstream let
  * ast.ts and index.ts import each other circularly; noImportCycles forbids
  * it here). The debug/inspect id plumbing is kept for diffability.
@@ -47,6 +49,7 @@ import { defect } from "@beep/utils/Defect"
 import { parseClass } from "./braceExpressions.ts"
 import type { Buffer } from "./buffer.ts"
 import { makeBuffer } from "./buffer.ts"
+import { splitsPair } from "./codePoints.ts"
 import { $I } from "./identity.ts"
 import { GuardExceeded, MAX_EXTGLOB_RECURSION, MAX_NESTING_DEPTH, assertCap } from "./limits.ts"
 import type { EngineOptionsInput, MMRegExp } from "./types.ts"
@@ -191,8 +194,8 @@ const startNoDotUnanchoredSinceRootBindsTheStart = "(?!\\.)"
 
 const dotGuardStartCharsParenLeftToChildExtglobs = HashSet.make("[", ".")
 const dotSegmentsMatchOnlyExactly = HashSet.make("..", ".")
-const reSpecials = HashSet.fromIterable("().*{}+?[]^$\\!")
-const regExpEscape = Str.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")
+const reSpecials = HashSet.fromIterable("().*{}+?[]^$\\")
+const regExpEscape = Str.replace(/[[\]{}()*+?.\\^$|]/g, "\\$&")
 
 const qmark = "[^/]"
 
@@ -313,7 +316,7 @@ class LiteralScanner {
   })
 }
 
-type RegExpSourceResult = readonly [re: string, body: string, hasMagic: boolean, uflag: boolean]
+type RegExpSourceResult = readonly [re: string, body: string, hasMagic: boolean]
 
 /** Where a source is compiled from: whether a leading dot may match, and how deep the node sits. */
 interface RegExpSourceOptions {
@@ -328,7 +331,8 @@ interface NestingDepth {
 
 type ResetByAssigningUndefinedSoNotOptional<A> = A | undefined
 
-const caseFlags = (options: EngineOptionsInput): string => (options.nocase === true ? "i" : "")
+/** Every segment is compiled by code point, so no wildcard, class or negation takes half of a pair. */
+const segmentFlags = (options: EngineOptionsInput): string => (options.nocase === true ? "iu" : "u")
 
 const needsNoTraversal: {
   (src: string, dot: boolean): boolean
@@ -370,7 +374,6 @@ interface GlobPieceScan {
   readonly inStar: MutableRef.MutableRef<boolean>
   readonly noEmpty: boolean | undefined
   readonly re: MutableRef.MutableRef<string>
-  readonly uflag: MutableRef.MutableRef<boolean>
 }
 
 const appendSource: {
@@ -425,10 +428,9 @@ const globPieceBackslash = (scan: GlobPieceScan): void => {
 }
 
 const globPieceClass = (scan: GlobPieceScan): boolean => {
-  const [src, needUflag, consumed, magic] = parseClass(scan.glob, MutableRef.get(scan.i))
+  const [src, _, consumed, magic] = parseClass(scan.glob, MutableRef.get(scan.i))
   if (consumed === 0 || Number.isNaN(consumed)) return false
   appendSource(scan, src)
-  MutableRef.update(scan.uflag, (uflag) => uflag || needUflag)
   MutableRef.update(scan.i, (i) => i + consumed - 1)
   MutableRef.update(scan.hasMagic, (hasMagic) => hasMagic || magic)
   return true
@@ -459,10 +461,10 @@ const segmentRegExp: {
   (compiled: RegExpSourceResult): (options: EngineOptionsInput) => RegExp
 } = dual(
   2,
-  (options: EngineOptionsInput, [source, , , unicode]: RegExpSourceResult): RegExp =>
+  (options: EngineOptionsInput, [source]: RegExpSourceResult): RegExp =>
     new RegExp(
       `^(?:${Str.replace(startNoDotUnanchoredSinceRootBindsTheStart, "")(Str.replace(startNoTraversal, "")(source))})$`,
-      caseFlags(options) + (unicode ? "u" : "")
+      segmentFlags(options)
     )
 )
 
@@ -483,7 +485,7 @@ const scanEnds: {
 } = dual(3, (regexp: RegExp, candidate: string, start: number): Array<number> => {
   const ends: Array<number> = []
   for (let end = start; end <= candidate.length; end++) {
-    if (regexp.test(Str.slice(start, end)(candidate))) ends.push(end)
+    if (!splitsPair(candidate, end) && regexp.test(Str.slice(start, end)(candidate))) ends.push(end)
   }
   return ends
 })
@@ -494,7 +496,7 @@ const scanEndSet: {
 } = dual(3, (regexp: RegExp, candidate: string, start: number): HashSet.HashSet<number> => {
   let ends = HashSet.empty<number>()
   for (let end = start; end <= candidate.length; end++) {
-    if (regexp.test(Str.slice(start, end)(candidate))) ends = HashSet.add(ends, end)
+    if (!splitsPair(candidate, end) && regexp.test(Str.slice(start, end)(candidate))) ends = HashSet.add(ends, end)
   }
   return ends
 })
@@ -504,7 +506,7 @@ const fixedEndSet: {
   (candidate: string, start: number, length: number): (regexp: RegExp) => HashSet.HashSet<number>
 } = dual(4, (regexp: RegExp, candidate: string, start: number, length: number): HashSet.HashSet<number> => {
   const end = start + length
-  return end <= candidate.length && regexp.test(Str.slice(start, end)(candidate))
+  return end <= candidate.length && !splitsPair(candidate, end) && regexp.test(Str.slice(start, end)(candidate))
     ? HashSet.add(HashSet.empty<number>(), end)
     : HashSet.empty<number>()
 })
@@ -670,20 +672,6 @@ export class AST {
    * @category models
    */
   readonly #hasMagic = MutableRef.make<ResetByAssigningUndefinedSoNotOptional<boolean>>(undefined)
-  /**
-   * Tracks whether generated character-class source requires the Unicode flag.
-   *
-   * **Example** (Inspect the Unicode requirement of a literal)
-   *
-   * ```ts
-   * import { AST } from "./ast.ts"
-   *
-   * AST.fromGlob("cat").toRegExpSource()[3] // => false
-   * ```
-   *
-   * @category models
-   */
-  readonly #uflag = MutableRef.make(false)
   /**
    * Stores literal sequence pieces or the alternative nodes of an extglob.
    *
@@ -1704,11 +1692,11 @@ export class AST {
   toMMPattern(): MMRegExp | string {
     if (this !== this.#root) return this.#root.toMMPattern()
     const glob = this.toString()
-    const [re, body, hasMagic, uflag] = this.toRegExpSource()
+    const [re, body, hasMagic] = this.toRegExpSource()
     if (!(hasMagic || MutableRef.get(this.#hasMagic) || this.#needsCaseRegExp(glob))) {
       return body
     }
-    return AST.#compileRoot(this, re, glob, uflag)
+    return AST.#compileRoot(this, re, glob)
   }
 
   #needsCaseRegExp(glob: string): boolean {
@@ -1720,16 +1708,15 @@ export class AST {
   }
 
   static readonly #compileRoot: {
-    (self: AST, re: string, glob: string, uflag: boolean): MMRegExp
-    (re: string, glob: string, uflag: boolean): (self: AST) => MMRegExp
-  } = dual(4, (self: AST, re: string, glob: string, uflag: boolean): MMRegExp => {
-    const flags = (self.#options.nocase === true ? "i" : "") + (uflag ? "u" : "")
-    return Object.assign(new RegExp(`^${re}$`, flags), {
+    (self: AST, re: string, glob: string): MMRegExp
+    (re: string, glob: string): (self: AST) => MMRegExp
+  } = dual(3, (self: AST, re: string, glob: string): MMRegExp =>
+    Object.assign(new RegExp(`^${re}$`, segmentFlags(self.#options)), {
       _src: re,
       _glob: glob,
       ...(self.#hasRepeat() ? { _matchSegment: self.#makeSegmentMatcher() } : {})
     })
-  })
+  )
 
   /**
    * Detects repeated extglobs that need a memoized segment matcher.
@@ -1818,12 +1805,12 @@ export class AST {
     (node: AST, part: string): SegmentStep
     (part: string): (node: AST) => SegmentStep
   } = dual(2, (node: AST, part: string): SegmentStep => {
-    const [source, body, magic, unicode] = AST.#parseGlob(part, undefined, undefined)
-    const regexp = new RegExp(`^(?:${source})$`, caseFlags(node.#options) + (unicode ? "u" : ""))
+    const [source, body, magic] = AST.#parseGlob(part, undefined, undefined)
+    const regexp = new RegExp(`^(?:${source})$`, segmentFlags(node.#options))
     return dual(
       4,
       (candidate: string, start: number, _allowDot: boolean, _memo: SegmentMemo): ReadonlyArray<number> => {
-        if (!magic) return regexp.test(Str.slice(start, start + body.length)(candidate)) ? [start + body.length] : []
+        if (!magic) return A.fromIterable(fixedEndSet(regexp, candidate, start, body.length))
         return scanEnds(regexp, candidate, start)
       }
     )
@@ -2014,7 +2001,7 @@ export class AST {
       let result = HashSet.empty<number>()
       if (forbidden || blocked) return result
       for (let end = start + (MutableRef.get(self.#emptyExt) ? 1 : 0); end <= candidate.length; end++)
-        result = HashSet.add(result, end)
+        if (!splitsPair(candidate, end)) result = HashSet.add(result, end)
       return result
     }
   )
@@ -2065,9 +2052,8 @@ export class AST {
    *
    * **Details**
    *
-   * The tuple contains regular-expression source, the unescaped body, whether
-   * glob magic requires a regular expression, and whether POSIX character classes
-   * require the Unicode flag. allowDot overrides the root dot option.
+   * The tuple contains regular-expression source, the unescaped body, and whether
+   * glob magic requires a regular expression. allowDot overrides the root dot option.
    * Root generation flattens compatible extglobs and fills negative-extglob tails
    * before assembling source.
    *
@@ -2081,7 +2067,7 @@ export class AST {
    * ```ts
    * import { AST } from "./ast.ts"
    *
-   * AST.fromGlob("cat").toRegExpSource() // => ["cat", "cat", false, false]
+   * AST.fromGlob("cat").toRegExpSource() // => ["cat", "cat", false]
    * ```
    *
    * @category converting
@@ -2113,18 +2099,17 @@ export class AST {
     const final = AST.#sequenceStart(self, src, dot, allowDot) + src + self.#negTailEnd()
     const hasMagic = MutableRef.get(self.#hasMagic) === true
     MutableRef.set(self.#hasMagic, hasMagic)
-    return [final, unescapePattern(src), hasMagic, MutableRef.get(self.#uflag)]
+    return [final, unescapePattern(src), hasMagic]
   })
 
   static readonly #partSource: {
     (self: AST, p: string | AST, noEmpty: boolean, allowDot: boolean | undefined, depth: number): string
     (p: string | AST, noEmpty: boolean, allowDot: boolean | undefined, depth: number): (self: AST) => string
   } = dual(5, (self: AST, p: string | AST, noEmpty: boolean, allowDot: boolean | undefined, depth: number): string => {
-    const [re, _, hasMagic, uflag] = P.isString(p)
+    const [re, _, hasMagic] = P.isString(p)
       ? AST.#parseGlob(p, MutableRef.get(self.#hasMagic), noEmpty)
       : p.toRegExpSource({ allowDot, depth: depth + 1 })
     MutableRef.set(self.#hasMagic, MutableRef.get(self.#hasMagic) || hasMagic)
-    MutableRef.set(self.#uflag, MutableRef.get(self.#uflag) || uflag)
     return re
   })
 
@@ -2170,7 +2155,7 @@ export class AST {
       const final = AST.#extglobFinal(self, type, start + body, dot, allowDot, Str.isNonEmpty(bodyDotAllowed))
       const hasMagic = MutableRef.get(self.#hasMagic) === true
       MutableRef.set(self.#hasMagic, hasMagic)
-      return [final, unescapePattern(body), hasMagic, MutableRef.get(self.#uflag)]
+      return [final, unescapePattern(body), hasMagic]
     }
   )
 
@@ -2213,7 +2198,7 @@ export class AST {
     this.#parts.replace([s])
     MutableRef.set(this.#type, null)
     MutableRef.set(this.#hasMagic, undefined)
-    return [s, unescapePattern(this.toString()), false, false]
+    return [s, unescapePattern(this.toString()), false]
   }
 
   static readonly #repeatBodyRecompiledInDotMode: {
@@ -2364,8 +2349,7 @@ export class AST {
         if (P.isString(p)) {
           return defect(AstError.make({ message: "string type in extglob ast??" }))
         }
-        const [re, _, _alwaysMagicAsAnExtglob, uflag] = p.toRegExpSource({ allowDot: dot, depth: depth + 1 })
-        MutableRef.set(self.#uflag, MutableRef.get(self.#uflag) || uflag)
+        const [re] = p.toRegExpSource({ allowDot: dot, depth: depth + 1 })
         return re
       }),
       A.filter((p) => !(self.isStart() && self.isEnd()) || Str.isNonEmpty(p)),
@@ -2380,7 +2364,7 @@ export class AST {
    *
    * Consecutive stars coalesce into one wildcard. A wildcard covering an entire
    * path portion can be required to match at least one character. Escapes and
-   * POSIX character classes are handled while the magic and Unicode flags are collected.
+   * POSIX character classes are handled while the magic flag is collected.
    *
    * **Example** (Compile a wildcard piece)
    *
@@ -2403,17 +2387,11 @@ export class AST {
       i: MutableRef.make(0),
       re: MutableRef.make(""),
       hasMagic: MutableRef.make(hasMagicInput),
-      uflag: MutableRef.make(false),
       escaping: MutableRef.make(false),
       inStar: MutableRef.make(false)
     }
     for (; MutableRef.get(scan.i) < glob.length; MutableRef.increment(scan.i))
       globPieceStep(scan, String(glob[MutableRef.get(scan.i)]))
-    return [
-      MutableRef.get(scan.re),
-      unescapePattern(glob),
-      MutableRef.get(scan.hasMagic) === true,
-      MutableRef.get(scan.uflag)
-    ]
+    return [MutableRef.get(scan.re), unescapePattern(glob), MutableRef.get(scan.hasMagic) === true]
   })
 }

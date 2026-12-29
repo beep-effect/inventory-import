@@ -10,6 +10,9 @@
  * upstream's recursion per prefix, so long prefix runs cannot exhaust the
  * call stack; output is identical to upstream.
  *
+ * The bracket escapes are read as minimatch@11.0.23 reads them: a character outside the basic plane is one
+ * character, and one escape may follow another (`[a][b]`).
+ *
  * @packageDocumentation
  */
 
@@ -30,12 +33,12 @@ const removeEscapes: {
 } = dual(3, (s: string, windowsPathsNoEscape: boolean, magicalBraces: boolean): string => {
   if (magicalBraces) {
     return windowsPathsNoEscape
-      ? Str.replace(/\[([^/\\])]/g, "$1")(s)
-      : Str.replace(/\\([^/])/g, "$1")(Str.replace(/((?!\\).|^)\[([^/\\])]/g, "$1$2")(s))
+      ? Str.replace(/\[([^/\\])\]/gu, "$1")(s)
+      : Str.replace(/\\([^/])/g, "$1")(Str.replace(/(\\.)|\[([^/\\])\]/gu, "$1$2")(s))
   }
   return windowsPathsNoEscape
-    ? Str.replace(/\[([^/\\{}])]/g, "$1")(s)
-    : Str.replace(/\\([^/{}])/g, "$1")(Str.replace(/((?!\\).|^)\[([^/\\{}])]/g, "$1$2")(s))
+    ? Str.replace(/\[([^/\\{}])\]/gu, "$1")(s)
+    : Str.replace(/\\([^/{}])/g, "$1")(Str.replace(/(\\.)|\[([^/\\{}])\]/gu, "$1$2")(s))
 })
 
 /**

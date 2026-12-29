@@ -4,11 +4,16 @@
  * @packageDocumentation
  */
 
+import { DatabaseSync } from "node:sqlite"
+
 import { expect, it } from "@effect/vitest"
 import { assertFailure, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import * as Str from "effect/String"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -16,8 +21,10 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import { OrganizationId, RequestId, UserId } from "@inventory/kernel/Ids"
 
 import { FoundingAsked, StoredFoundingAsked } from "../../src/api/Founding.contract.ts"
+import type { AppShape } from "../src/App.service.ts"
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { adminCommand } from "../src/commands/Admin/Admin.command.ts"
+import type { RanIn } from "./support/folder.ts"
 import { cliOf, ranIn } from "./support/folder.ts"
 
 const key = "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"
@@ -223,5 +230,94 @@ it.effect(
         })
       )
     }
+  })
+)
+
+const localSite = "https://inventory-checkout.localhost:2443"
+
+// One database for each stack this checkout ever ran. Only the running site's holds the session it just opened.
+const keptDatabases = [
+  { file: Str.repeat(64)("a"), session: "earlier", account: "usr_earlier" },
+  { file: Str.repeat(64)("b"), session: "opened", account: "usr_hal" }
+]
+
+const withDatabases = Effect.fnUntraced(function* (
+  root: string
+): Effect.fn.Return<Partial<AppShape>, never, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const directory = path.join(root, ".alchemy", "local", "d1", "cloudflare-runtime-D1DatabaseObject")
+  yield* fs.makeDirectory(directory, { recursive: true }).pipe(Effect.orDie)
+  yield* Effect.sync(() => {
+    for (const { file, session, account } of keptDatabases) {
+      using db = new DatabaseSync(path.join(directory, `${file}.sqlite`))
+      db.exec("CREATE TABLE session (token TEXT); CREATE TABLE user (id TEXT, email TEXT)")
+      db.prepare("INSERT INTO session VALUES (?)").run(session)
+      db.prepare("INSERT INTO user VALUES (?, 'hal@example.test')").run(account)
+    }
+  })
+  return { file: (...segments) => path.join(root, "apps", "inventory", ...segments) }
+})
+
+type Sent = { readonly path: string; readonly cookie: O.Option<string>; readonly body: string }
+
+/** Found on this machine with no token set. Answers how it ended and each request the site was sent. */
+const foundLocally = Effect.fnUntraced(function* (
+  founder: string
+): Effect.fn.Return<{ readonly answer: RanIn<unknown>; readonly sent: ReadonlyArray<Sent> }> {
+  const sent: Array<Sent> = []
+  const client = HttpClient.make((request) => {
+    assertTrue(request.body instanceof HttpBody.Uint8Array)
+    expect(request.headers).not.toHaveProperty("authorization")
+    expect(request.headers.origin).toBe(localSite)
+    const { pathname } = new URL(request.url)
+    sent.push({
+      path: pathname,
+      cookie: O.fromUndefinedOr(request.headers.cookie),
+      body: new TextDecoder().decode(request.body.body)
+    })
+    const answer =
+      pathname === "/api/auth/sign-in/email"
+        ? new Response("{}", { headers: { "set-cookie": "inventory.session_token=opened.signature; Path=/" } })
+        : new Response(receipt, { status: 201 })
+    return Effect.succeed(HttpClientResponse.fromWeb(request, answer))
+  })
+  const words = ["admin", "found-organization", "--url", localSite, "--name", "Harbor", "--founder", founder]
+  const answer = yield* ranIn({
+    tree: {},
+    env: {},
+    tools: withDatabases,
+    run: cliOf(adminCommand)([...words, "--idempotency-key", key]).pipe(
+      Effect.provideService(HttpClient.HttpClient, client)
+    )
+  })
+  return { answer, sent }
+})
+
+it.effect.each(["usr_hal", "hal@example.test"])(
+  "founds on this machine as the local operator, without a token, for %s",
+  Effect.fnUntraced(function* (founder): Effect.fn.Return<void> {
+    const { answer, sent } = yield* foundLocally(founder)
+    assertSuccess(answer.result, undefined)
+    expect(answer.out).toEqual([receipt])
+    expect(A.map(sent, ({ path }) => path)).toEqual(["/api/auth/sign-in/email", "/api/model/access/admin"])
+    expect(sent[0]?.body).toContain('"email":"priya@example-works.test"')
+    expect(sent[1]?.cookie).toEqual(O.some("inventory.session_token=opened.signature"))
+    assertSome(
+      FoundingAsked.decodeJsonOption(sent[1]?.body ?? ""),
+      FoundingAsked.make({ name: "Harbor", founder: UserId.make("usr_hal"), idempotencyKey: RequestId.make(key) })
+    )
+  })
+)
+
+it.effect(
+  "founds nothing on this machine for an address no account signs in with",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const { answer, sent } = yield* foundLocally("nobody@example.test")
+    assertFailure(
+      answer.result,
+      CommandFailed.make({ message: "No account on the local site signs in with nobody@example.test." })
+    )
+    expect(A.map(sent, ({ path }) => path)).toEqual(["/api/auth/sign-in/email"])
   })
 )
