@@ -7,11 +7,14 @@
  * that fails (exit 2), and a run with a mutant held, one let through, one that does not apply and one that is no
  * longer code (exit 1).
  *
+ * A test may meet the patched package only through others that import it. That case has a stand-in of its own, in which
+ * node resolves the imports from the copy.
+ *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertNone } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -44,12 +47,53 @@ const mutantsFile = json({
   ]
 })
 
+/** An engine two packages reach, one through the other, and a dependency that is not installed. */
+const engineTree = {
+  "node_modules/engine/package.json": json({ name: "engine", type: "module" }),
+  "node_modules/engine/lib/guard.js": guard,
+  "node_modules/library/package.json": json({
+    name: "library",
+    type: "module",
+    exports: "./index.js",
+    dependencies: { engine: "1.0.0" }
+  }),
+  "node_modules/library/index.js": 'export { isGood } from "engine/lib/guard.js"\n',
+  "node_modules/shell/package.json": json({
+    name: "shell",
+    type: "module",
+    exports: "./index.js",
+    peerDependencies: { library: "1.0.0" }
+  }),
+  "node_modules/shell/index.js": 'export { isGood } from "library"\n',
+  "node_modules/vitest/vitest.mjs": "\n",
+  "packages/patches/package.json": json({
+    name: "@inventory/patches",
+    dependencies: { engine: "1.0.0", library: "1.0.0" },
+    devDependencies: { shell: "1.0.0", absent: "1.0.0" }
+  }),
+  "packages/patches/vitest.config.ts": "export default {}\n",
+  "packages/patches/test/engine/01-a-guard/A.test.ts": 'import { isGood } from "shell"\n',
+  "packages/patches/test/engine/01-a-guard/mutants.json": json({
+    package: "engine",
+    mutants: [
+      {
+        key: "engine-always",
+        file: "lib/guard.js",
+        old: "value === 1",
+        new: "true",
+        why: "a guard that always says yes"
+      }
+    ]
+  })
+}
+
 const tree = {
   // Node 22, the pinned one, checks a `.js` file as an ES module only when its package says so: with no
   // `package.json`, `node --check` passes a broken `export` line, and the NOT CODE case would read as held.
   "node_modules/guarded/package.json": json({ name: "guarded", type: "module" }),
   "node_modules/guarded/lib/guard.js": guard,
   "node_modules/vitest/vitest.mjs": "\n",
+  "packages/patches/package.json": json({ name: "@inventory/patches", dependencies: { guarded: "1.0.0" } }),
   "packages/patches/vitest.config.ts": "export default {}\n",
   "packages/patches/test/guarded/01-a-guard/A.test.ts": "// the patch's test\n",
   "packages/patches/test/guarded/01-a-guard/mutants.json": mutantsFile
@@ -87,18 +131,54 @@ const standIn = (baselineFails: boolean) =>
     })
   )
 
+/** What a test that imports `shell` prints from a copy: whether the guard it reaches tells 1 from 2. */
+const asked = 'import { isGood } from "shell"; process.stdout.write(`${isGood(1) && !isGood(2)}`)'
+
+/**
+ * Vitest stood in for on a test that imports `shell`: node itself runs that import in the copy, so each package is
+ * found where a real test finds it, in the copy or in the repository's install.
+ */
+const throughShell = Layer.effect(
+  Vitest,
+  Effect.gen(function* () {
+    const repo = yield* Repo
+    const missing: VitestShape["missing"] = Effect.succeedNone
+    const run: VitestShape["run"] = Effect.fn("throughShell.run")(function* (request): Effect.fn.Return<
+      VitestAnswer,
+      RepoError
+    > {
+      const answer = yield* repo.run("node", ["--input-type=module", "--eval", asked], { cwd: request.copy })
+      const sound = answer.stdout === "true"
+      const report = VitestReport.make({
+        testResults: [
+          TestFile.make({
+            name: repo.join(request.copy, "A.test.ts"),
+            status: sound ? "passed" : "failed",
+            message: "",
+            assertionResults: [sound ? passing("it holds") : failing("it holds")]
+          })
+        ]
+      })
+      return Vitest.Answer.cases.Completed.make({ report: O.some(report), tail: "", exit: sound ? 0 : 1 })
+    })
+    return Vitest.of({ missing, run })
+  })
+)
+
 /** Runs `beep mutants patches <args>` in the tree: what it printed, and how it ended. */
 const run = ({
   args,
-  baselineFails = false
+  files = tree,
+  vitest = standIn(false)
 }: {
   readonly args: ReadonlyArray<string>
-  readonly baselineFails?: boolean
+  readonly files?: Readonly<Record<string, string>>
+  readonly vitest?: ReturnType<typeof standIn>
 }) =>
   inTree(
-    tree,
+    files,
     Effect.gen(function* () {
-      const services = yield* standIn(baselineFails).pipe(Layer.merge(TestConsole.layer), Layer.build)
+      const services = yield* vitest.pipe(Layer.merge(TestConsole.layer), Layer.build)
       const exit = yield* Command.runWith(Command.make("beep").pipe(Command.withSubcommands([mutantsCommand])), {
         version: "0.0.0"
       })(["mutants", "patches", ...args]).pipe(Effect.provideContext(services), Effect.result)
@@ -132,7 +212,7 @@ describe("mutants patches", () => {
   it.effect(
     "stops with exit 2 when the unchanged copy does not pass",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const { exit, printed } = yield* run({ args: [], baselineFails: true })
+      const { exit, printed } = yield* run({ args: [], vitest: standIn(true) })
       assertFailure(exit, CheckStopped.make({}))
       expect(printed).toEqual([
         "mutants: test/guarded/01-a-guard does not pass in an unchanged copy ((1, 1)): nothing can be said of its mutants"
@@ -162,6 +242,19 @@ describe("mutants patches", () => {
       const { exit, printed } = yield* run({ args: ["--only", "guard-always"] })
       expect(Result.isSuccess(exit)).toBe(true)
       expect(A.takeRight(printed, 1)).toEqual(["mutants OK  1 of 1 held by the patch's test"])
+    })
+  )
+
+  it.effect(
+    "holds a mutant of a package its test meets only through the packages that import it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { exit, printed } = yield* run({ args: [], files: engineTree, vitest: throughShell })
+      expect(printed).toEqual([
+        "baseline  test/engine/01-a-guard: 1 tests pass in an unchanged copy",
+        "held          engine-always: 1 of 1 tests fail",
+        "mutants OK  1 of 1 held by the patch's test"
+      ])
+      assertSuccess(exit, undefined)
     })
   )
 })

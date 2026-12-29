@@ -175,7 +175,8 @@ patch is held to more than its test passing:
 - **Its wrong readings are written down and run.** `mutants.json` beside the test lists them, each one text replaced
   in one file of the installed package: a guard that reads the tag alone, `isAnyOf` that reads only its first case, a
   check ignored, a missing field allowed. `bun run --cwd packages/patches mutants` copies the installed package for
-  each, makes the change in the copy and runs the test there, where it has to fail. A mutant the test lets through is
+  each, with the packages that import it as the proof does, makes the change in the copy and runs the test there, where
+  it has to fail. A mutant the test lets through is
   a wrong model the test cannot tell from the right one: add the rule that tells them apart. Run it after a change
   to a patch with a mutation manifest or to its tests. Use `bun run beep mutants patches --list` for the current inventory,
   including provider patches, and `--only <keys>` to select specific mutations. Run it separately from `bun run check`.

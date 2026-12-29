@@ -29,7 +29,6 @@ import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -41,9 +40,18 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { patchHeader, patchPreparation } from "./Patches.schema.ts"
-import { ImportingManifest, TestRun, patchesFolder } from "./Patches.schema.ts"
+import { TestRun, patchesFolder } from "./Patches.schema.ts"
 import type { PatchFile, PatchSet } from "./PatchesRead.task.ts"
-import { firstLine, gitApply, headerOf, installedAt, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
+import {
+  firstLine,
+  gitApply,
+  headerOf,
+  importersOf,
+  installedAt,
+  isKeptFile,
+  readPatches,
+  unpack
+} from "./PatchesRead.task.ts"
 
 const patch = S.String.pipe(S.annotateKey({ description: "The patch file, from the root" }))
 const test = S.String.pipe(S.annotateKey({ description: "Its test, from the root" }))
@@ -552,42 +560,6 @@ export const withoutSome: {
     return patchPreparation.Attempted.make({ refused })
   })
 )
-
-/**
- * The packages the patches' tests can import that are installed and import this one, by themselves or through one
- * another: a proof copies them beside it, or they would find the installed one.
- */
-const importersOf = Effect.fnUntraced(function* (
-  name: string
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const repo = yield* Repo
-  const read = repo.json(ImportingManifest)
-  const workspace = yield* read(repo.join(repo.root, patchesFolder, "package.json"))
-  const tested = A.dedupe([...R.keys(workspace.dependencies), ...R.keys(workspace.devDependencies)])
-  const installed = yield* Effect.filter(
-    A.filter(tested, (other) => other !== name),
-    (other) => repo.exists(repo.join(repo.root, installedAt(other), "package.json"))
-  )
-  const imports = yield* Effect.forEach(
-    installed,
-    (other) =>
-      Effect.map(read(repo.join(repo.root, installedAt(other), "package.json")), (manifest) => ({
-        name: other,
-        imported: [...R.keys(manifest.dependencies), ...R.keys(manifest.peerDependencies)]
-      })),
-    { concurrency: 1 }
-  )
-  const reaching = (found: ReadonlyArray<string>): ReadonlyArray<string> => {
-    const next = A.filter(
-      imports,
-      (other) =>
-        !A.contains(found, other.name) &&
-        A.some(other.imported, (imported) => imported === name || A.contains(found, imported))
-    )
-    return A.isReadonlyArrayEmpty(next) ? found : reaching([...found, ...A.map(next, (other) => other.name)])
-  }
-  return reaching([])
-})
 
 /**
  * Runs every patch's test beside its package with that one patch left out, and says which patches that shows to be
