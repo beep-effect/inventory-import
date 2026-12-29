@@ -27,7 +27,13 @@ could not fail. This goal owns the time before a push and the telling of a refus
 1. **The number.** Over the recorded late refusals, at least 20 of them with a known write time, the time from a
    mistake being written to the agent reading its refusal has a median of at most 40 seconds and a 90th percentile of at most 3 minutes. It is taken over the late
    checks: the checks of `ci.yml` that did not run at the edit on 2026-12-10. A late check's refusal counts
-   wherever it is now read, at the edit, the commit, the push or in CI.
+   wherever it is now read, at the edit, the commit, the push or in CI. The 90th percentile covers only the late
+   checks that can answer before a push
+   ([Benjamin, 2026-12-29](../../explorations/check-selection/decisions/2026-12-29-the-three-minutes-cover-only-what-can-answer-early.md)):
+   the laws, and the type check. A refusal of one of those first read in CI counts as too late, and so does a failed
+   job whose reason cannot be read. Tests, builds, package lint, proofs and the Fallow reviews run only in CI and are
+   left out ([Benjamin, the same day, on the reviews](../../explorations/check-selection/decisions/2026-12-29-the-fallow-reviews-stay-out-of-the-three-minutes.md)).
+   The report prints their share beside the number.
 2. **A report says it.** One command prints each refusal of a window with its check, its stage and its time, from
    the edit hook's record and the runs of `ci.yml`.
 3. **Every harness has the edit stage.** Claude Code, Codex, Cursor, Junie and Grok run the same command after an
@@ -41,9 +47,10 @@ could not fail. This goal owns the time before a push and the telling of a refus
 
 A hosted runner is waited for 3.1 minutes at the median, so CI alone cannot answer in 40 seconds. The median line
 is met only when more than half of the late checks' refusals are read before a push, and the 90th percentile only
-when nine in ten are, or when the rest are read within 3 minutes of the write. Tests, proofs and reviews of the
-whole repository may not fit under the ceiling. Step 0 counts each kind. If that count shows the 90th percentile
-cannot be met under the ceilings, the line is put to Benjamin with the numbers before step 4 starts.
+when nine in ten of those that can answer before a push are, or when the rest are read within 3 minutes of the write.
+Tests, proofs and reviews of the whole repository may not fit under the ceiling. Step 0 counts each kind. If that
+count shows the 90th percentile cannot be met under the ceilings, the line is put to Benjamin with the numbers before
+step 4 starts.
 
 ## Non-goals
 
@@ -115,3 +122,5 @@ Answered by Benjamin by dialog on 2026-12-10, in
 4. [Split tracks: back-pressure steps 0–2 proceed on 2026-12-17](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (2026-12-15).
 5. [Count Preview separately while the app is local-only](../../explorations/check-selection/decisions/2026-12-21-count-preview-separately-while-local-only.md) (2026-12-21).
 6. [Runs are counted, not days](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md) (2026-12-29): no measured week and no freeze. The targets stay.
+7. [The three minutes cover only what can answer early](../../explorations/check-selection/decisions/2026-12-29-the-three-minutes-cover-only-what-can-answer-early.md) (2026-12-29).
+8. [The Fallow reviews stay out of the three minutes](../../explorations/check-selection/decisions/2026-12-29-the-fallow-reviews-stay-out-of-the-three-minutes.md) (2026-12-29).

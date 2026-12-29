@@ -207,7 +207,9 @@ another file of that folder. A failed build leaves the refresh in place, and the
 - Git supplies `GIT_EXEC_PATH` for staged lint and lockfile fixes, commit trailers, merge page
   regeneration, orphan folder cleanup and boundary sync. The publication hook uses
   `BEEP_GIT_PRE_PUSH=1`. It takes one thing from the pushed branch, the fingerprints of the workflows, so a branch
-  that changes a workflow and writes its fingerprint passes. Git's branch, index, input and arguments stay with the invoking
+  that changes a workflow and writes its fingerprint passes. A branch that adds a CI partition passes too: the hook
+  names the partition it does not know, leaves it to CI and runs every law it knows. Any other fault in the plan
+  refuses the push. Git's branch, index, input and arguments stay with the invoking
   worktree. Generators and checks that the hook starts there still read that checkout.
 - Calls without their launcher variable and unrelated commands run locally. This includes
   `bun run beep ci preflight HEAD` and an untagged `bun run beep hook edit`.

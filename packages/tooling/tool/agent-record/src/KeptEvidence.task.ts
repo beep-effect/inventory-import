@@ -34,12 +34,8 @@ const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunNa
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
 )
 
-/**
- * Where one listed object belongs: its sender and run, its file in the run, and the run's folder on this disk.
- *
- * @category models
- */
-export interface Listed {
+/** Where one listed object belongs: its sender and run, its file in the run, and the run's folder on this disk. */
+interface Listed {
   readonly key: string
   readonly person: GitHubLogin
   readonly machine: MachineName
@@ -65,12 +61,7 @@ export interface KeptObject extends Listed {
  */
 export type StoppedAt = (where: string) => RebuildStopped
 
-/**
- * The part of the Worker's client that lists the evidence and reads it.
- *
- * @category models
- */
-export type Client = Effect.Success<ReturnType<typeof remote>>["rebuild"]
+type Client = Effect.Success<ReturnType<typeof remote>>["rebuild"]
 type Failure = PlatformError.PlatformError | RebuildStopped
 
 /** The start of the name of one reader's own folder. No sender's login starts with a dot. */
@@ -134,12 +125,8 @@ export const readerFolders = Effect.fn("agents.readerFolders")(function* (
   return A.sort(A.filter(names, Str.startsWith(working)), Str.Order)
 })
 
-/**
- * Every object the Worker lists, over all pages. A key that is not evidence stops the reader.
- *
- * @category getters
- */
-export const listEvidence = Effect.fnUntraced(function* (input: {
+/** Every object the Worker lists, over all pages. A key that is not evidence stops the reader. */
+const listEvidence = Effect.fnUntraced(function* (input: {
   readonly client: Client
   readonly stopped: StoppedAt
 }): Effect.fn.Return<ReadonlyArray<Listed>, RebuildStopped> {
