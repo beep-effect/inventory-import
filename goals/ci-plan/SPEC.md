@@ -2,7 +2,7 @@
 type: Goal
 title: "ci-plan"
 description: "A push's required check answers within 15 minutes at p95, queue time counted, by spending fewer jobs: a census that judges it, the forced run moved from main's push to the merge group, a plan job that allocates only the partitions a change reaches, and the longest jobs cut at an 8-minute ceiling."
-status: active
+status: done
 from: explorations/ci-sharding
 ---
 
@@ -77,8 +77,9 @@ request, a merge group and a push, with the wait for a runner counted.
 - Moved to [five-minute-jobs](../five-minute-jobs/SPEC.md) on 2026-12-24, with a lower ceiling: no job's work is over
   8 minutes at p95. Every job now answers to 300 seconds, the search of the catalog's model and the Fallow similar code
   review too.
-- [ ] A census after step 3 in which `main` was green, over at least 20 answered runs of each event, shows the required
+- [x] A census after step 3 in which `main` was green, over at least 20 answered runs of each event, shows the required
       names answered within 15 minutes at p95 on each event. If it does not, the overflow question is put to Benjamin with the census.
+      Met: 704, 664 and 602 seconds for the slower name ([the verdict](history/2026-12-29-the-verdict.md)).
 - [x] `docs/standards/engineering.md`, "The check on CI", says what the plan is and where the table lives.
       Met: its paragraph "The plan".
 
