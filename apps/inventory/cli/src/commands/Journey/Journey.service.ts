@@ -25,15 +25,12 @@ import { chromium } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
-import { testAccountPassword } from "@inventory/access-host/TestAccounts"
-
 import { $I } from "../../../../src/internal/identity.ts"
 import type { Running } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
-import { SeedOperator } from "../Seeds/Seed.schema.ts"
-import { seedPeople } from "../Seeds/SeedPeople.task.ts"
+import { seedLocalPeople } from "../Seeds/LocalFounding.task.ts"
 import type { JourneyFailed } from "./Journey.errors.ts"
 import { BrowserMissing, ServerLate, ServerStopped, StepThrew } from "./Journey.errors.ts"
 import { catalogOrigin, serverLimit, servesOn, withoutColour } from "./Journey.rules.ts"
@@ -154,17 +151,8 @@ const make = Effect.gen(function* () {
       env: { NO_COLOR: "1", FORCE_COLOR: "0", INVENTORY_JOURNEY_SEED: "true" }
     })
     const origin = yield* waitForServer({ server, port: 1337, originFrom: catalogOrigin })
-    // Only this disposable server gives Priya the operator role. Fail here with the seed's
-    // diagnostic before a browser can try to open an account with no organization.
-    const operator = yield* SeedOperator.decodeEffect({
-      email: "priya@example-works.test",
-      password: testAccountPassword
-    }).pipe(
-      Effect.mapError(() => CommandFailed.make({ message: "The disposable journey's seed operator is invalid." }))
-    )
-    yield* seedPeople({ site: { origin, access: O.none() }, operator, adminPassword: operator.password }).pipe(
-      Effect.provideService(HttpClient.HttpClient, http)
-    )
+    // Fail here with the seed's diagnostic before a browser can try to open an account with no organization.
+    yield* seedLocalPeople(origin).pipe(Effect.provideService(HttpClient.HttpClient, http))
     return origin
   })
 

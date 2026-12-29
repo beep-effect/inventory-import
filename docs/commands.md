@@ -53,8 +53,8 @@ says the same, with its flags and an example.
 
 More on these lines:
 
-- **`bun run dev`** starts the Inventory site and model Workers through Alchemy and prints the checkout's HTTPS URL. The dev command writes a sign-in secret to `apps/inventory/.dev.vars` on first run. The site opens signed in as the first test account. The Workers keep their data under `.alchemy/state` and `.alchemy/local`. Each linked worktree gets distinct Worker names so its site finds its own model. [Local development in a worktree](local-development.md)
-- **`bun run --cwd apps/inventory dev`** starts the lightweight Inventory site Worker at its own HTTPS URL. Models run in the site Worker's memory, and their live updates reach every open tab. A restart forgets what the models held, while the database keeps its rows; root `bun run dev` keeps both. The lightweight app keeps its database under `apps/inventory/.wrangler/state`.
+- **`bun run dev`** starts the Inventory site and model Workers through Alchemy and prints the checkout's HTTPS URL. The dev command writes a sign-in secret to `apps/inventory/.dev.vars` on first run. The site opens signed in as the first test account. The Workers keep their data under `.alchemy/state` and `.alchemy/local`. Each linked worktree gets distinct Worker names so its site finds its own model. Each start founds the stored organizations the model has no record of, so changes on People work. [Local development in a worktree](local-development.md)
+- **`bun run --cwd apps/inventory dev`** starts the lightweight Inventory site Worker at its own HTTPS URL. Models run in the site Worker's memory, and their live updates reach every open tab. A restart forgets what the models held, while the database keeps its rows; root `bun run dev` keeps both. The lightweight app keeps its database under `apps/inventory/.wrangler/state`. It founds no organization, so make People changes under root `bun run dev`.
 - **`bun run build`**: The production build through turbo and the check's runner, bounded by the host's budget (`bun run beep check build`); a failing package no longer stops the rest
 - **`bun run test`**: Every test: fast, the proofs, the search, slow and live (Vitest, Node), through the check's runner and bounded by the host's budget (`bun run beep check tests`); a failing task no longer stops the rest. Not the fold or the mutants: `bun run beep check proofs`
 - **`bun run format`**: oxfmt, writes files: `bun run format -- <files>` for only yours, since a bare run rewrites every file. `format:check` only reports. It also holds the order of imports (IM-1) and of Tailwind class names, and in a domain's `*.rules.ts` and `*.transition.ts` a wrapped `&&` or `||` starts its line; the scripts of each `package.json` are in order by name
@@ -844,7 +844,7 @@ Manage organizations as a verified operator
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep app admin found-organization` | Found a new or stored organization using INVENTORY_OPERATOR_TOKEN |
+| `bun run beep app admin found-organization` | Found a new or stored organization using INVENTORY_OPERATOR_TOKEN, or without it on this machine as the local operator |
 | `bun run beep app admin remove-organization` | Permanently delete one organization after typing its exact slug using INVENTORY_OPERATOR_TOKEN |
 
 ### `bun run beep app analytics`

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6a43f71e338312989a293f95615e1445554e82e3dbbc555e75f9e94d0a9e807f",
+  "review_key": "similar-code:review:v1:b952048a64080271a9e78a1f8863b2303e464c5d11b5059c114fe44ca059156f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "qmarksNocaseWith lower-cases both sides and refuses an ending that starts inside a surrogate pair, while qmarksCaseWith compares the ending as written, by half; minimatch answers differently in the two cases."
+}
