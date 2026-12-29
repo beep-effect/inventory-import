@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1ec7874ee00042ec61f278afb1635b0526fe5edf232f51f0b2b5c485406ea5c7",
+  "review_key": "similar-code:review:v1:2b1785d5efec4e76796f3d13ed566f9a2d0776b682edf572bccdafea47b96035",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "placeDoubts lists the paths that leave an owner uncertain. signsOf calls it, drops the doubts that a private folder settles, and adds the owners, servers and opened files to make the whole set of signs. One is a part of the other and is also used alone."
+}

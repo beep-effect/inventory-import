@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eac95343cbd2c27faf9421baf1f6cd465d0e4ac7d3560606a96b61da01bc7bd9",
+  "review_key": "similar-code:review:v1:7fb8b1c2245f52b5dd9042a7e7a3c00b2ca3684ce238ec958bd08e27f825e632",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "leftLines turns the counts of a finished run into sentences for the report. learntNow builds the record of one session that the next run reads. Both only take one large input apart, and their results have nothing in common."
+}

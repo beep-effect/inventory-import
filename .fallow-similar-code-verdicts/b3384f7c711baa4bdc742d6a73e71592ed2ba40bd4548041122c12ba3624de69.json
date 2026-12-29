@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b3384f7c711baa4bdc742d6a73e71592ed2ba40bd4548041122c12ba3624de69",
+  "review_key": "similar-code:review:v1:60611937a3c17727b4894437b429f7e91d19921572a876e6d0bfda5be21eac10",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "privateSignsOf keeps, for the threads of sessions that are left out, a hash and the signs that pass on to their copies, never a path. learntNow keeps a captured session's own paths, lines and verdicts. The two records differ on purpose, since the first must tell nothing about a private session."
+}

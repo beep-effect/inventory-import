@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5bf1ebbdb8ac830086f157433b08d3937e8bf497114efa0fdbce9a1c83cc4781",
+  "review_key": "similar-code:review:v1:36b81b1b343fa0eb3e96f6edef513fe8efafe4309912cc3cbabf3d629a57c5c7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "linesRan lists the folders of a thread's different lines, each line once. reasonsAgainst uses that list to see where most lines ran, among many other reasons. One is a step of the other."
+}

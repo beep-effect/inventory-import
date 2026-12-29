@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f4238dc6f88a61d75e441c016913d17258b9bba680e27d742582e05aee3e851",
+  "review_key": "similar-code:review:v1:c64c59a3b588d94d932adaa1743ad5010e674018e857b0be6ef555849ab65dc4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "usesOf lists every use of a place by one session, opened files too, and repeats those that several sessions made. linesRan counts lines and not uses: it takes a whole thread, leaves out opened files and holds a copied line once. Merging them would mix up what the test must keep apart."
+}

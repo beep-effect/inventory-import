@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:382911fa54974cc8980624d4e5c1840e061ee2b26982c57cd955c5cac386eadb",
+  "review_key": "similar-code:review:v1:be7eb282322bcebd57b529e5edbc8857fbb5df223469574ec912259b3b52d645",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeHeldVerdicts reads the list of owners and returns the functions that hold an earlier verdict beside today's or let a line lift it. learntNow uses those functions to build the one record that is kept of a session. One makes the rule, the other applies it, and they return different things."
+}

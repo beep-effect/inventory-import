@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4bdf61f47fc9c694014f06a0090c24e504be08003451e4c74c57cd0f96a4254",
+  "review_key": "similar-code:review:v1:8b7aaf5a2bf112068b08c557cb4ae294adfd5bd1e0d4e7db685a4548dd12d1a5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "usesOf lists the places one invented session used, each with its time. reasonsAgainst judges those uses for a whole thread and returns words. The first makes the input of the second."
+}

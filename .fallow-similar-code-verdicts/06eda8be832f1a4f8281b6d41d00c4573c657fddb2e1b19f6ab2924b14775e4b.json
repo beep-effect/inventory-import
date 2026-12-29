@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:06eda8be832f1a4f8281b6d41d00c4573c657fddb2e1b19f6ab2924b14775e4b",
+  "review_key": "similar-code:review:v1:0735dde76db150d3d8e76d73a3dd0c49ea9f9d70655344788ddb1c10b86437c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recallAmong compares all sessions of an earlier run with today's files and says which are gone or replaced. learntNow writes down what this run found of one session, given that answer. They are the reading and the writing half of the same memory and share no steps."
+}
