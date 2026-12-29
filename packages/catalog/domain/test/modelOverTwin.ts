@@ -254,7 +254,7 @@ const commandsOverTwin = Effect.gen(function* () {
       said: removedLine({
         fileName: draft.fileName,
         rowCount: draft.rowCount,
-        imported: O.isSome(draft.confirmed)
+        takenBack: A.some(confirms, (one) => ofImport(one) && O.isSome(one.takeBack))
       })
     })
     yield* Ref.update(memory, (state) =>

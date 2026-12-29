@@ -10,7 +10,6 @@ import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as Cause from "effect/Cause"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -78,8 +77,6 @@ import {
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import type { ImportResultStoreShape } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
-import { BatchCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
-import { StoredEvent } from "@inventory/catalog-domain/Draft/values/StoredEvent.value"
 import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
@@ -92,6 +89,7 @@ import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
 import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
+import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { StoredTakeBackPreview } from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
@@ -1257,19 +1255,35 @@ describe("a press the model refuses as behind the import, while the stored rows 
   })
 })
 
-// A reopened import whose confirm stands is kept by the model, whatever that confirm wrote.
-describe("an open import the model keeps for its confirm", () => {
+// The screen offers Remove for what it read. The model can know more, and the person reads why the import stays.
+describe("an open import the model keeps", () => {
   layer(App, { buildPerTest: true })("asked to be removed", (it) => {
-    it.effect.each([
+    const unfinished =
+      "The last import of kept.csv is not recorded as finished, so kept.csv stays. Nothing was removed."
+    it.effect.each<{
+      readonly why: string
+      readonly answers: Partial<ImportCommandsShape>
+      readonly says: string
+    }>([
       {
-        created: 0,
-        says: "kept.csv was confirmed, so it stays with its result, even though its last confirm imported nothing. Nothing was removed."
+        why: "has items in force",
+        answers: { remove: () => Effect.fail(HasItemsInForce.make({})) },
+        says: "kept.csv has items in the system, so it stays with them. Nothing was removed."
       },
-      { created: 1, says: "kept.csv has items in the system, so it stays with them. Nothing was removed." }
+      {
+        why: "has a confirm not recorded as written",
+        answers: { remove: () => Effect.fail(ItemsStillBeingWritten.make({})) },
+        says: unfinished
+      },
+      {
+        why: "has a confirm the stored rows do not say yet",
+        answers: { heldConfirm: beingWritten },
+        says: unfinished
+      }
     ])(
-      "says what is true of a confirm that created $created",
+      "says what is true of one that $why",
       Effect.fnUntraced(function* ({
-        created,
+        answers,
         says
       }): Effect.fn.Return<
         void,
@@ -1277,20 +1291,7 @@ describe("an open import the model keeps for its confirm", () => {
         Effect.Services<typeof importsEndpoints>
       > {
         const view = yield* stage(tableOf({ fileName: "kept.csv", lines: fiveLines })).pipe(as(marcus))
-        const results = yield* ImportResultStore
-        const confirmed = StoredEvent.cases.Confirmed.make({
-          confirm: "confirm-1",
-          by: marcus.name,
-          at: DateTime.makeUnsafe(0),
-          counts: O.some(BatchCounts.make({ created, updated: 0, already: 0, notImported: 5 })),
-          writtenAt: O.none()
-        })
-        const keeping = yield* endpointsWith({ remove: () => Effect.fail(HasItemsInForce.make({})) }).pipe(
-          Effect.provideService(ImportResultStore, {
-            ...results,
-            history: () => Effect.succeed([confirmed])
-          })
-        )
+        const keeping = yield* endpointsWith(answers)
         const payload = RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: view.change })
         const refused = yield* keeping.remove({ params: { id: view.id }, payload }).pipe(as(marcus), Effect.flip)
         assertTrue(ImportKept.is(refused), "the import is kept")

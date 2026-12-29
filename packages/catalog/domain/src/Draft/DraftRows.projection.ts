@@ -483,6 +483,14 @@ const standingAt: {
     ).standing
 )
 
+/** Whether the import was ever taken back. A take-back of an open import leaves it open, where a reopen opens a closed one. */
+const wasTakenBack = (facts: ReadonlyArray<DraftFact>): boolean =>
+  A.some(
+    stoodOf(facts),
+    ({ change, standing }) =>
+      standing === "TakenBack" || (standing === "Open" && change > 0 && standingAt(facts, change - 1) === "Open")
+  )
+
 /** The facts one input adds, read from its event; `before` is what the import held before it. */
 const factsOf: {
   (before: ReadonlyArray<DraftFact>): (input: DraftRowsInput) => ReadonlyArray<DraftFact>
@@ -744,10 +752,7 @@ export const writesOf = (input: {
                   ...removedLine({
                     fileName: fileSays(input.compared).fileName,
                     rowCount: fileSays(input.compared).rowCount,
-                    imported: A.some(
-                      stoodOf(facts),
-                      (fact) => fact.change < event.change && fact.standing === "Imported"
-                    )
+                    takenBack: wasTakenBack(facts)
                   }),
                   operator: DisplayName.decodeOption(event.operator)
                 })

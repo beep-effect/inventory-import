@@ -71,6 +71,7 @@ import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/Import
 import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
 import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -360,6 +361,55 @@ describe("DraftRows, through the handler its Layer builds", () => {
       expect(state.marks).toEqual(
         HashSet.fromIterable(A.map([1, 2, 3], (seq) => InputPlace.make({ stream: importStream, seq })))
       )
+    })
+  )
+
+  const confirm = (input: { readonly change: number; readonly created: number }) =>
+    ImportConfirmed.Event.make({
+      ...input,
+      plan: `confirm-${input.change}`,
+      updated: 0,
+      already: 1 - input.created,
+      notImported: 0,
+      by: "ana"
+    })
+  const takeBack = (input: { readonly change: number; readonly removed: number }) =>
+    ImportTakenBack.Event.make({ ...input, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+  const reopened = (change: number) => ImportReopened.Event.make({ change, by: "ana" })
+  const nothing = "items.csv: 1 row, nothing had been imported"
+  const takenBack = "items.csv: 1 row, every item it created had been taken back"
+  it.effect.each([
+    { why: "its confirm wrote nothing", acts: [confirm({ change: 1, created: 0 }), reopened(2)], says: nothing },
+    {
+      why: "it was taken back, then opened again",
+      acts: [confirm({ change: 1, created: 1 }), takeBack({ change: 2, removed: 1 }), reopened(3)],
+      says: takenBack
+    },
+    {
+      why: "it was taken back while it was open",
+      acts: [confirm({ change: 1, created: 1 }), reopened(2), takeBack({ change: 3, removed: 1 })],
+      says: takenBack
+    },
+    {
+      why: "it was taken back, and a later confirm wrote nothing",
+      acts: [
+        confirm({ change: 1, created: 1 }),
+        takeBack({ change: 2, removed: 1 }),
+        reopened(3),
+        confirm({ change: 4, created: 0 }),
+        reopened(5)
+      ],
+      says: takenBack
+    }
+  ])(
+    "the line of a removed import says what became of its items: $why",
+    Effect.fnUntraced(function* ({ acts, says }): Effect.fn.Return<void> {
+      const start = ofImport(ImportStaged.Event.make(Struct.assign(staged, { rows: oneRow.rows.length })), 1)
+      const before = A.map(acts, (act, at) => ofImport(act, at + 2))
+      const remove = ofImport(ImportRemoved.Event.make({ change: acts.length + 1, by: "ben" }), acts.length + 2)
+      const state = yield* handedWithFile([start, ...before], [remove])
+      const line = state.activity.pipe(HashMap.get(id), O.flatMap(A.last))
+      expect(O.map(line, ({ detail }) => detail)).toEqual(O.some(says))
     })
   )
 

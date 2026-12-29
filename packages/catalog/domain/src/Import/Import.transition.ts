@@ -374,7 +374,8 @@ export const ARemovedImportStaysRemoved: Rule = ({ before, after }) =>
   !ImportState.guards.Removed(before) || ImportState.guards.Removed(after)
 
 /**
- * An import is removed only while open, with no item in force, no confirm standing and no unfinished take-back.
+ * An import is removed only while open, with no item in force, no replacement in force, its last confirm recorded as
+ * written and no unfinished take-back.
  *
  * @category properties
  */
@@ -383,7 +384,8 @@ export const OnlyAnImportWithNothingInForceIsRemoved: Rule = ({ before, after })
   || ImportState.guards.Removed(before)
   || (ImportState.guards.Open(before)
     && before.inForce === 0
-    && before.standing === 0
+    && before.replaced === 0
+    && before.writtenAt === before.confirmedAt
     && before.tookBackAt === before.walkedAt)
 
 /**

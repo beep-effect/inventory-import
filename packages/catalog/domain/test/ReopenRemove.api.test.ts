@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -198,7 +199,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
   )
 
   it.effect(
-    "an open import whose confirm still stands is refused HasItemsInForce",
+    "an open import whose confirm created an item is refused HasItemsInForce",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | NotSignedIn
@@ -240,6 +241,55 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       const refused = yield* Effect.flip(server.RemoveImport({ importId, seen: 2 }))
       expect(refused).toEqual(HasItemsInForce.make({}))
       expect(commitCount()).toBe(before)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "an open import whose confirm wrote nothing is removed, and its Activity says nothing had been imported",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | {
+          readonly reply: void
+          readonly stream: string
+          readonly version: number
+          readonly commits: readonly { readonly stream: string; readonly version: number }[]
+        }
+      | NotOpen
+      | HasItemsInForce
+      | ReviewMovedOn
+      | StillBeingTakenBack
+      | PlanBehind
+      | NotWhatWasShown
+      | ConfirmPlanExpired
+      | CountsDoNotAddUp
+      | NotClosed
+      | ItemsStillBeingWritten
+      | RpcClientError.RpcClientError
+      | StorageUnavailable
+      | CommandIdReused,
+      Scope.Scope
+    > {
+      const { member, server, applied, activity } = yield* staged
+      yield* server.ConfirmImport({ ...plan, created: 0, already: 1 }).pipe(Effect.flatMap(applied))
+      yield* server.MarkItemsWritten({ importId, plan: plan.planId, created: 0, updated: 0, skipped: [] })
+      yield* member.ReopenImport({ importId, seen: 1 }).pipe(Effect.flatMap(applied))
+      yield* server.RemoveImport({ importId, seen: 2 }).pipe(Effect.flatMap(applied))
+      const lines = yield* activity
+      expect(O.flatMap(lines, A.last)).toEqual(
+        O.some({
+          by: "ana",
+          operator: O.none(),
+          kind: "Import",
+          action: "RemovedAnImport",
+          fact: O.some(ActivityFact.cases.RemovedOpen.make({ fileName: "items.csv", rows: 2 })),
+          detail: "items.csv: 2 rows, nothing had been imported"
+        })
+      )
     }, Effect.scoped)
   )
 
@@ -423,6 +473,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ReviewMovedOn
       | StillBeingTakenBack
       | HasItemsInForce
+      | ItemsStillBeingWritten
       | RpcClientError.RpcClientError
       | StorageUnavailable
       | CommandIdReused,

@@ -255,7 +255,7 @@ export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: uniq
     detail: S.Union([
       ReviewFailure.cases.KeptConfirmed,
       ReviewFailure.cases.KeptOpen,
-      ReviewFailure.cases.KeptNothingImported,
+      ReviewFailure.cases.KeptUnfinished,
       ReviewFailure.cases.KeptDuringTakeBack
     ])
   },
@@ -287,7 +287,7 @@ export declare namespace ImportKept {
     readonly _tag: "ImportKept"
     readonly detail: Extract<
       ReviewFailure.Encoded,
-      { readonly _tag: "KeptConfirmed" | "KeptOpen" | "KeptNothingImported" | "KeptDuringTakeBack" }
+      { readonly _tag: "KeptConfirmed" | "KeptOpen" | "KeptUnfinished" | "KeptDuringTakeBack" }
     >
   }
 }
