@@ -1,23 +1,35 @@
 /**
- * Both heading cases reach the same provisional outcomes without a shared import.
+ * Both heading cases reach the same provisional outcomes without a shared import. With a copy of the inventory the
+ * review says what is stored, what differs and which checks are still to come, and never more than the copy knows.
  *
  * @packageDocumentation
  */
 
 import { RegistryContext } from "@effect/atom-react"
 import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { afterAll, vi } from "vitest"
 
+import { Coverage, CoverageMarker } from "@inventory/catalog-contract/Comparison/values/Coverage.value"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { firstDecisions, itemsOfRow, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { firstDecisions, itemsOfRow, noHistory, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
 import { OfflineMatch } from "@inventory/catalog-web/Match/OfflineMatch.screen"
+import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
+import { comparedKeys } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 import { OfflineReview } from "@inventory/catalog-web/Review/OfflineReview.screen"
 
 import { sample, textFile } from "../support/files.ts"
@@ -68,6 +80,7 @@ it.effect(
           table,
           choices,
           decisions,
+          comparison: O.none(),
           unsaved: O.none(),
           busy: false,
           editable: true,
@@ -75,11 +88,121 @@ it.effect(
           edit: vi.fn()
         })
       )
+      expect(html).toContain("Inventory has never synced. Provisional totals · 25 rows · ")
       expect(html).toContain("Ready 25 · Needs a decision 0 · Cannot import 0 · Left out 0 · Already there 0")
       expect(Str.split(html, "Inventory check pending")).toHaveLength(26)
       expect(html).toContain("Quantity on hand for SHH-9574")
       expect(html).toContain('value="3845"')
       expect(html).not.toMatch(/Confirm|Import 25|will be inserted/)
     }
+  })
+)
+
+const lastCheck = S.decodeEffect(CoverageMarker)({
+  generation: "0199f0a0-0000-4000-8000-000000000001",
+  cut: {
+    organizationId: "org_prairie",
+    source: "0123456789abcdef0123456789abcdef",
+    position: 2,
+    count: 2,
+    digest: "v1:" + Str.repeat("0", 64)
+  }
+}).pipe(Effect.map((marker) => ({ marker, verifiedAt: DateTime.makeUnsafe("2026-12-29T14:05:00Z") })))
+
+/** The clean sample beside a copy that holds GZN-1338 as the file has it and, where wanted, SHH-9574 at $13.45. */
+const reviewed = Effect.gen(function* () {
+  const table = yield* stage(sample("items_clean.csv"))
+  const draft = { table, choices: [], decisions: {} }
+  const { rows } = review({ ...draft, formatters: englishReviewFormatters, storedItems: [], ...noHistory })
+  const itemOf = (sku: string) =>
+    A.filterMap(
+      rows,
+      Filter.fromPredicateOption((row) => O.filter(row.item, (item) => item.sku === sku))
+    )
+  const same = itemOf("GZN-1338")
+  const dearer = yield* Effect.forEach(
+    itemOf("SHH-9574"),
+    (item) =>
+      ItemFields.encodeEffect(item).pipe(
+        Effect.flatMap((fields) => ItemFields.decodeEffect(Struct.assign(fields, { unitCost: "13.45" })))
+      ),
+    { concurrency: 1 }
+  )
+  expect(A.length(same) + A.length(dearer)).toBe(2)
+  const keys = comparedKeys(draft)
+  expect(keys).toHaveLength(25)
+  const check = yield* lastCheck
+  const show = (comparison: Comparison) =>
+    render(
+      React.createElement(OfflineReview, {
+        ...draft,
+        comparison: O.some(comparison),
+        unsaved: O.none(),
+        busy: false,
+        editable: true,
+        history: null,
+        edit: vi.fn()
+      })
+    )
+  return { asked: HashSet.fromIterable(keys), check, dearer, same, show }
+})
+
+const pendingIn = (html: string) => Str.split(html, "Inventory check pending").length - 1
+const verifiedLine =
+  /Inventory last verified <time dateTime="2026-12-29T14:05:00.000Z">Dec 29, 2:05\sPM UTC<\/time>\. Provisional/
+
+it.effect(
+  "says that inventory never synced while the copy was never checked",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const { asked, show } = yield* reviewed
+    const html = show({ coverage: Coverage.cases.Never.make({}), items: [], asked })
+    expect(html).toContain("Inventory has never synced. Provisional totals")
+    expect(html).toContain("Ready 25 · Needs a decision 0 · Cannot import 0 · Left out 0 · Already there 0")
+    expect(pendingIn(html)).toBe(25)
+  })
+)
+
+it.effect(
+  "shows both values of a stored item that differs and offers no way to replace it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const { asked, check, dearer, same, show } = yield* reviewed
+    const html = show({ coverage: Coverage.cases.Verified.make(check), items: [...dearer, ...same], asked })
+    expect(html).toMatch(verifiedLine)
+    expect(html).toContain("Ready 23 · Needs a decision 1 · Cannot import 0 · Left out 0 · Already there 1")
+    expect(html).toContain("Unit cost is “$13.45” in Items, “$12.33” in this file.")
+    expect(html).toContain("SKU GZN-1338 is already there. It is skipped, not changed.")
+    expect(pendingIn(html)).toBe(0)
+    expect(html).not.toMatch(/replace it|Confirm|will be inserted/i)
+  })
+)
+
+it.effect(
+  "takes a SKU for absent only from a verified copy that was asked for it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const { asked, check, same, show } = yield* reviewed
+    const coverage = Coverage.cases.Verified.make(check)
+    const html = show({ coverage, items: same, asked })
+    expect(html).toContain("Ready 24 · Needs a decision 0 · Cannot import 0 · Left out 0 · Already there 1")
+    expect(pendingIn(html)).toBe(0)
+    // The answer is older than the draft: one SKU on screen was not in the question.
+    const older = show({ coverage, items: same, asked: HashSet.remove(asked, "SHH-9574") })
+    expect(pendingIn(older)).toBe(1)
+  })
+)
+
+it.effect(
+  "keeps the last time and the comparisons it has while the copy lags or is read again",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const { asked, check, dearer, same, show } = yield* reviewed
+    const coverage = Coverage.cases.Behind.make(check)
+    const lagging = show({ coverage, items: same, asked })
+    expect(lagging).toMatch(verifiedLine)
+    expect(lagging).toContain("Ready 24 · Needs a decision 0 · Cannot import 0 · Left out 0 · Already there 1")
+    expect(pendingIn(lagging)).toBe(24)
+    const refetching = show({ coverage, items: [...same, ...dearer], asked })
+    expect(refetching).toMatch(verifiedLine)
+    expect(refetching).toContain("Ready 23 · Needs a decision 1 ·")
+    expect(refetching).toContain("“$13.45” in Items, “$12.33” in this file.")
+    expect(pendingIn(refetching)).toBe(23)
   })
 )

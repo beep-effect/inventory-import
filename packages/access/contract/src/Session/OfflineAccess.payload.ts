@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -59,7 +60,7 @@ const checked = {
  *
  * **Details**
  *
- * A grant or explicit removal. All wire times are Unix milliseconds.
+ * A grant or explicit removal. All wire times are Unix milliseconds. A grant without `feed` offers no inventory feed.
  *
  * @see {@link OfflineClaim.Encoded} for the signed JSON fields
  *
@@ -72,7 +73,12 @@ export const OfflineClaim = S.TaggedUnion({
     deadline: S.DateTimeUtcFromMillis.pipe(
       S.annotateKey({ description: "Earlier of session expiry and 24 hours after verification" })
     ),
-    role: Role.pipe(S.annotateKey({ description: "The current membership role" }))
+    role: Role.pipe(S.annotateKey({ description: "The current membership role" })),
+    feed: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.annotateKey({ description: "Whether the server offers the inventory feed" })
+    )
   },
   Removed: checked
 }).pipe(
@@ -114,6 +120,7 @@ export declare namespace OfflineClaim {
       readonly sessionEnds: number
       readonly deadline: number
       readonly role: Role.Encoded
+      readonly feed?: boolean
     }
   }
 

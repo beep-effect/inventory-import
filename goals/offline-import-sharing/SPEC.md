@@ -49,21 +49,12 @@ A prepared editor chooses a CSV offline, matches a column and edits a cell. When
 - [ ] A confirmed removal clears that membership's file, choices, delivery records and copied inventory in all tabs, and leaves another membership's. An expired session or an unanswered check only locks. Proved by the journey.
 - [ ] When another account signs in or another organization becomes active, no draft work is sent under it. Proved by route tests and the journey.
 - [ ] A choice the server refuses is shown with its reason, and a late copy of it cannot land after the device gave it up. When a colleague confirmed first, the stored Result is shown with the local choices it does not include. Seen on screen in the journey.
+- [ ] The shared draft still opens offline on this device until its import is confirmed and the stored Result was read here. Choices the Result does not include are listed first. Then the copy is gone, also after a restart and in a second tab, and a second offline file can be started. An import that a colleague confirmed counts the same. Seen on screen in the journey.
 - [ ] While a choice of this device is waiting, uncertain or refused, Confirm on this device is blocked and says why. Seen on screen in the journey.
 - [ ] The online review compares with the inventory as it is then. With SHH-9574 changed to $13.45 after the file was chosen, the review shows $12.33 and $13.45 before Confirm. Seen on screen in the journey.
 - [ ] Reconnecting, retrying and resuming send no Confirm. The stored items are unchanged until the press, and the journey counts one Confirm request after it.
 - [ ] `bun run beep app journey offline-import-draft`, `inventory-comparison-feed` and `import-sample` still pass, the first still counting any upload or edit request as unexpected.
 - [ ] The lost-reply, late-arrival and ownership drills pass at least 20 runs back to back on one unchanged revision. The [run count](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md) replaces any wait for days.
-
-## Open, Benjamin's
-
-**When does the device let go of its copy of a shared draft?** A browser holds one offline draft for each membership. Today it goes only when offline access is turned off, at sign-out or after a confirmed removal, so a second file cannot be started while the first is there. No recorded decision answers this. The rest of the plan does not depend on it: until it is answered the copy stays, as today.
-
-| Option | What happens to the person's data |
-| --- | --- |
-| After the import is confirmed and its stored Result was read here (recommended) | The draft stays available offline while it is open. Choices the Result does not include are listed before the copy goes. A second file waits until then |
-| As soon as the server has accepted every choice | The next file can be chosen at once. The shared draft can then be opened only online |
-| When the person removes it | Nothing goes by itself. The person has one more thing to do before each new file |
 
 ## Decisions
 
@@ -72,6 +63,7 @@ Benjamin chose:
 - [The draft is shared after reauthorization](../../decisions/2026-12-21-offline-draft-sharing.md) and [Confirm waits for a fresh check and a press](../../decisions/2026-12-21-offline-import-scope.md).
 - [Undo cancels unsent work and reconciles an uncertain send](../../decisions/2026-12-21-offline-undo.md).
 - [A viewer keeps a read-only draft and resumes explicitly](../../decisions/2026-12-21-offline-role-change.md), [removal clears one membership](../../decisions/2026-12-21-offline-membership-removal.md) and [the permission window](../../decisions/2026-12-21-offline-permission-window.md).
+- [The device keeps a shared draft until its import is confirmed](../../decisions/2026-12-29-the-device-keeps-a-shared-draft-until-its-import-is-confirmed.md).
 - [One transaction path in the browser](../../explorations/local-first-import/decisions/2026-12-21-local-writers.md).
 
 The agent chose these under his delegation, and he [confirmed them with the brief](../../explorations/local-first-import/decisions/2026-12-21-brief-confirmed.md):
