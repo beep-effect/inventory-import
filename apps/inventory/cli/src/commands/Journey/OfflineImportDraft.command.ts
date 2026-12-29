@@ -11,7 +11,6 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -23,9 +22,7 @@ import type { Page } from "playwright-core"
 import * as Utf8 from "@beep/text/Utf8"
 
 import { App } from "../../App.service.ts"
-import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { identity } from "../Build/Identity.command.ts"
 import { beginEvidence, publishEvidence } from "./Evidence.task.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
@@ -34,6 +31,7 @@ import { accessCases, privateIndex } from "./OfflineAccess.task.ts"
 import { offlineApp } from "./OfflineApp.task.ts"
 import type { Profile } from "./OfflineBrowser.task.ts"
 import { offlineProfile } from "./OfflineBrowser.task.ts"
+import { builtOffline } from "./OfflineBuild.task.ts"
 import { cleanupCases } from "./OfflineCleanup.task.ts"
 import { ensure, stateOf, verifyEdit } from "./OfflineProbe.task.ts"
 import { disconnected, fullDisk, matchManually, reconnect, saveEdit, takeOver } from "./OfflineRecovery.task.ts"
@@ -48,47 +46,6 @@ const upload = "Choose a synthetic CSV"
 const review = "Provisional totals"
 const original = { value: "3845", pending: 1 }
 const edited = { value: "3846", pending: 2 }
-
-// Cloudflare cleans its output relative to the Vite root. Use a unique sibling of the
-// evidence directory at the same depth as the app so workspace imports still resolve.
-const buildRoot = Effect.gen(function* () {
-  const app = yield* App
-  const fs = yield* FileSystem.FileSystem
-  const root = yield* fs
-    .makeTempDirectoryScoped({
-      directory: app.file("../../.scratch"),
-      prefix: "offline-build-"
-    })
-    .pipe(JourneyFailed.mapError())
-  // The preview bundler follows every project reference, including test and CLI configs.
-  const projects = yield* fs.glob("tsconfig*.json", { root: app.dir }).pipe(JourneyFailed.mapError())
-  yield* fs.makeDirectory(root + "/cli").pipe(JourneyFailed.mapError())
-  for (const file of [
-    "src",
-    "public",
-    "index.html",
-    "cloudflare.config.ts",
-    "vite.config.ts",
-    "package.json",
-    "cli/tsconfig.json",
-    ...projects
-  ]) {
-    yield* fs.copy(app.file(file), root + "/" + file).pipe(JourneyFailed.mapError())
-  }
-  return root
-})
-
-const build = Effect.gen(function* () {
-  const app = yield* App
-  const vite = yield* app.installed("vite/bin/vite.js")
-  const code = yield* app.attach({
-    command: "node",
-    args: [vite, "build", "--mode", "offline-rehearsal"],
-    env: { WRANGLER_SEND_METRICS: "false", INVENTORY_OFFLINE_MIGRATIONS: "trial" }
-  })
-  if (code !== 0) return yield* CommandFailed.make({ message: "Could not build the isolated offline rehearsal." })
-  yield* identity()
-})
 
 const automaticMatch = (run: Rehearsal) =>
   Effect.fnUntraced(function* ({
@@ -166,9 +123,7 @@ const play = Effect.gen(function* () {
   yield* ensure("The control file no longer starts with the expected SKU heading.")(Str.startsWith("sku,")(csv))
   const manual = Str.replace(/^sku,/, "Bin X7,")(csv)
   yield* fs.writeFileString(renamed, manual).pipe(JourneyFailed.mapError())
-  const root = yield* buildRoot
-  const rehearsal = yield* Layer.build(App.inFolder(root))
-  yield* build.pipe(Effect.provideContext(rehearsal))
+  const rehearsal = yield* builtOffline
   yield* mark("Built the local application and checked its sign-in boundary")
   const { origin, counts } = yield* offlineApp.pipe(Effect.provideContext(rehearsal))
   yield* mark("The isolated preview announced its assigned port")

@@ -99,6 +99,28 @@ serializes these operations within the checkout. Use these commands when a runni
 collector. They let the Workers release the old endpoint before Docker can reassign its port. If the container was
 removed directly through Docker, rerun `up` to rediscover its ports.
 
+## Inventory feed for the offline rehearsal
+
+The offline rehearsal can keep a copy of the organization's stored items in the browser. The copy reaches it through
+PostgreSQL and Electric, which run in Docker on loopback ports under this checkout's own Compose project. An ordinary
+build serves none of it.
+
+1. Run `bun run beep app feed up`. It makes the passwords on the first start, waits until both services answer and
+   writes the site's settings to `apps/inventory/.wrangler/private-feed/worker.json`. It prints no secret.
+2. Run `bun run beep app feed site` in a second terminal. It builds the rehearsal, serves it with those settings on a
+   free `http://127.0.0.1` port and prints the address. The site has the two seeded organizations and no items. Ctrl-C
+   stops it and discards its database.
+3. Run `bun run beep app feed relay --origin <the printed address>` after each change that should reach the browser.
+   One run copies every organization's changes once. Until you run it, the change stays in D1.
+4. Run `bun run beep app feed down` to stop both services and delete the copy and its secrets. D1 keeps the inventory.
+
+After `feed down` and `feed up` the secrets and ports are new. Restart a rehearsal that is still running. It keeps the
+old settings, so it goes on offering the feed on its Prepare screen, and it refuses the relay. If `feed up` cannot
+bring the copy's tables up to date, run `feed down`, then `feed up`.
+
+`bun run beep app feed status` says whether the feed answers. Electric's place in PostgreSQL's log is limited to
+256 MB. If Electric stays stopped for longer than that allows, readers fetch their copy again.
+
 ## Add another Docker service
 
 Put the service's containers, network and any named volumes under the checkout's Compose project. Let Compose name

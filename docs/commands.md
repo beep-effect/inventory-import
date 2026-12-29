@@ -783,6 +783,7 @@ The app's own commands: its database, its dev server, its build, its checks and 
 | `bun run beep app api` | The versioned HTTP API's own document |
 | `bun run beep app dev` | The dev server |
 | `bun run beep app telemetry` | The optional telemetry stack, in Docker |
+| `bun run beep app feed` | The inventory feed's local services, in Docker |
 | `bun run beep app build` | What runs after the build |
 | `bun run beep app parity` | The spreadsheet readers' snapshots |
 | `bun run beep app quickbooks-sandbox` | Run the opt-in sandbox authorization and accounting acceptance scenario |
@@ -882,6 +883,18 @@ The optional telemetry stack, in Docker
 | `bun run beep app telemetry up` | Start the telemetry stack and wait until it answers |
 | `bun run beep app telemetry status` | Check this checkout’s Docker container, Grafana and collector without starting them |
 | `bun run beep app telemetry down` | Stop the telemetry stack and remove it |
+
+### `bun run beep app feed`
+
+The inventory feed's local services, in Docker
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app feed up` | Start the feed's PostgreSQL and Electric and wait until they answer |
+| `bun run beep app feed status` | Check this checkout's feed without starting it |
+| `bun run beep app feed site` | Build and serve the offline rehearsal with the feed, until it is stopped |
+| `bun run beep app feed relay` | Copy the inventory of a running offline rehearsal into the feed, once |
+| `bun run beep app feed down` | Stop the feed and remove it with its copy |
 
 ### `bun run beep app build`
 

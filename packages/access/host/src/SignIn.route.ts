@@ -247,12 +247,12 @@ export const SignInRoute = BetterAuth.route({
  *
  * @category layers
  */
-export const offlineAccessRoute = (origin: string) =>
+export const offlineAccessRoute = (site: { readonly origin: string; readonly feed: boolean }) =>
   HttpRouter.use(
     Effect.fnUntraced(function* (
       router: HttpRouter.HttpRouter
     ): Effect.fn.Return<void, never, BetterAuth | MemberDirectory> {
-      const handler = yield* offlineHandler(origin)
+      const handler = yield* offlineHandler(site)
       if (O.isSome(handler)) yield* router.add("POST", "/api/auth/offline-import", handler.value)
     })
   )
