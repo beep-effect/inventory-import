@@ -36,7 +36,7 @@ import type { Patch } from "../Review/values/Patch.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { allowedOf } from "./ChoiceDelivery.rules.ts"
 import { columnPick, columnsPicked } from "./ColumnPick.rules.ts"
-import { rowBasis } from "./ReviewBasis.rules.ts"
+import { matchingOf, rowBasis } from "./ReviewBasis.rules.ts"
 import {
   cellReads,
   columnGivenBy,
@@ -180,6 +180,26 @@ export const editCommand = (input: OnRow & { readonly patch: Edit }): Effect.Eff
   decideCommand({ ...input, decision: laidOver(input).decision })
 
 /**
+ * Whether the import is certain to record nothing when a row is given the decision it already has.
+ *
+ * **Details**
+ *
+ * The same decision made again after a new match is a change of its own, recorded by whoever sent it. A colleague's
+ * decision would then read as this draft's, and the next choice on the row would pass over it without a word.
+ *
+ * @category predicates
+ */
+export const recordsNothing = ({ read, row }: Pick<OnRow, "read" | "row">): boolean =>
+  O.match(R.get(read.own, row), {
+    onNone: () => true,
+    onSome: ({ madeOn }) => madeOn === matchingOf(read)
+  })
+
+/** Whether the row's decision holds a value typed in the column. Whose it is, the review does not say. */
+const isTyped = ({ read, row, column }: Pick<OnRow, "read" | "row"> & { readonly column: string }): boolean =>
+  O.exists(decisionOf({ read, row }), ({ edits }) => R.has(edits, column))
+
+/**
  * The hold of a value that goes to one cell, or none.
  *
  * **Details**
@@ -187,7 +207,8 @@ export const editCommand = (input: OnRow & { readonly patch: Edit }): Effect.Eff
  * `mine` is what the person wants the cell to read, `reads` what it reads now, and `isMoved` whether that is news to
  * them. A cell that already reads what the person wants is no news, whoever made it so, but a colleague's own unseen
  * decision on the row still is. A row the review no longer lists has no cell to write to, so nothing lets the value
- * pass there.
+ * pass there. Whoever moved the column is named only while the cell reads that column. A decision names its last author
+ * alone, who may have found the typed value there, so nobody is named for one.
  *
  * @category getters
  */
@@ -207,7 +228,9 @@ export const rowHold = (input: {
   const cellChanged = HoldReason.cases.CellChanged.make({
     mine,
     reads,
-    by: O.flatMap(fieldNamed(column), (field) => columnGivenBy({ draft, read, field, columnCount }))
+    by: isTyped(input)
+      ? O.none()
+      : O.flatMap(fieldNamed(column), (field) => columnGivenBy({ draft, read, field, columnCount }))
   })
   const isNews = input.isMoved && !O.contains(reads, mine)
   if (O.isNone(reads)) return O.some(ChoiceHold.make({ shown: O.none(), why: cellChanged }))
@@ -228,8 +251,8 @@ export const rowHold = (input: {
  * The command carries the row's whole decision, so it builds on what the import holds for the row now. A colleague's
  * decision on any cell of the row holds it until the person was shown that decision. `observed` is what the cell read
  * on the device before the value was typed. `step` is the choice's id in the draft, which names it when it is
- * withdrawn. A value that leaves the row's decision as it is changes nothing a colleague decided, so it is sent without
- * a hold, unless a group decided on the row since.
+ * withdrawn. A value that leaves the row's decision as it is goes without a hold only where the import records nothing
+ * for it. After a new match it would record a colleague's decision as this draft's, and a group may have decided since.
  *
  * **Gotchas**
  *
@@ -253,7 +276,7 @@ export const editBuild = Effect.fnUntraced(function* (input: {
   if (O.isSome(notTaken)) return notTaken.value
   const reads = cellReads({ ...input, column })
   const { decidedAt, groupedAt } = rowShown({ read, row, reads })
-  const isAsDecided = laidOver(input).isSame && groupedAt < decidedAt
+  const isAsDecided = laidOver(input).isSame && groupedAt < decidedAt && recordsNothing(input)
   const hold = isAsDecided
     ? O.none()
     : rowHold({ ...input, id: step, column, mine, reads, isMoved: !O.contains(reads, observed) })

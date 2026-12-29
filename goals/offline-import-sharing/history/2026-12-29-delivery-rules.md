@@ -18,11 +18,13 @@ plan says. This page holds what the later steps have to know.
   gives it up.
 - Only an answer of the import settles a choice. A read can be older than the import, so a choice that the read shows
   as done already is sent too, without a hold. The import checks it and answers change 0 when it recorded nothing. After
-  a new match it may record the same decision anew, which changes no value.
+  a new match it would record the row's same decision anew, now as this draft's own. A colleague's unseen decision is
+  therefore shown first there, also when both values are equal. Otherwise the next choice on the row would overwrite it.
 - A value equal to what the cell reads is still sent, because a later match could otherwise lose it. A colleague's own
   unseen decision on the row, or a newer group that names it, holds it first.
 - A hold names a person for a column only if a match of theirs gave that field the column it reads. `by` is kept for
-  each field and can be null.
+  each field and can be null. For a cell that reads a typed value nobody is named: the review names the last author of
+  the row's whole decision, who may have found that value there.
 - An Undo pressed while a send is uncertain can find the choice recorded. The record then keeps the owed take-back, and
   Confirm waits for it. The delivery of a choice has three more states for this: take-back owed, take-back sent and
   taken back.
@@ -49,8 +51,12 @@ plan says. This page holds what the later steps have to know.
   command, also with change 0.
 - An Undo pressed on a choice that was accepted a moment before must say that it is already shared.
 - A stored offline draft whose review lacks a required field under the new column rule should open on Match.
-- When a read shows a newer opening and nothing waits, save it with `dropped`. Otherwise the next choice made on the
-  reopened import is dropped once more.
+- When a read shows a newer opening and every choice is settled, save it with `dropped`. Otherwise the next choice made
+  on the reopened import is dropped once more. While a sent command has no settled outcome, `dropped` changes nothing:
+  save the opening once the choice is settled. A choice or take-back that still waits is left to the delivery, which can
+  tell from the read whether the import took it back before the confirm.
+- Keep the intent of an undone choice until its take-back is settled. Without it the take-back cannot be built, and
+  every run ends Unsettled with nothing for the person to press.
 - A held choice takes "Use mine" or "Use theirs", each with the hold the screen showed.
 - A withdrawal can stay unanswered for good. If the import no longer exists on the server and the withdrawal is not yet
   known, no answer will ever settle the choice, so it stays Cancelling. A command that always refuses an uncertain
@@ -59,6 +65,8 @@ plan says. This page holds what the later steps have to know.
 
 ## For step 7, the screens
 
+- Not built: on a held take-back "Use mine" writes the value the file had, also where an undo would still bring back a
+  colleague's value under it. The hold shows that truthfully. Offering the value the undo would restore is better.
 - Dropped choices are named before Confirm, with no "Use mine". One without a record is left out of what the device
   shows, or the next choice is held against a value the import never had.
 - A choice is shown as waiting, held, uncertain, refused, dropped, on its way back or shared. A held one shows both values with
