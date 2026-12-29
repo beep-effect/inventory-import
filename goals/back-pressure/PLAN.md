@@ -28,9 +28,9 @@ refusals by check, and is what every later step is compared with.
 ## Blocker
 
 The [comparison on December 21](history/2026-12-21-refusal-steps.md) matched all 28 job counts.
-The late list needs the steps behind those counts. The [December 24 reading](history/2026-12-24-hook-cost-and-late-shares.md)
-says which clause is missing and how to fill it. The planner still selects Preview while
-the workflow keeps it off during local-only operation.
+The late list now has the steps behind those counts: all 32 refusing steps of `ci.yml` have
+[a stage and a share](history/2026-12-29-late-check-steps.md). No step accounts for 99 of the 2,324 failures, and they are
+listed as the remainder. The planner still selects Preview while the workflow keeps it off during local-only operation.
 
 Steps 0 to 5, 7 and 8 are done. Step 2 closed on December 29: version `e0cba2a014` of the hook read 2,136 ms and 245 MiB
 at the 95th percentile over 2,852 calls, and the three newer versions with at least 20 calls
@@ -45,11 +45,18 @@ imports from its two programs (`hookDigest` in [HookDigest.task.ts](../../packag
 them starts a new version, which is judged on at least 20 calls of its own. The targets stay, and a missed target is
 fixed before the goal closes.
 
-**The shared type checker is restarted every four hours.** It was killed at its 2 GiB limit at
-2026-12-25T03:29:51Z and was down until 07:23:59Z. It fills that limit in 6 to 9 hours of use, so a user timer on
-DankStation (`inventory-type-check-restart.timer`) restarts it at 00, 04, 08, 12, 16 and 20 UTC. The limit and the
-server's code are unchanged. Each restart changes the server's id in the edit record and leaves edits a few seconds
-without type feedback.
+**The shared type checker looks after itself.** It was killed at its 2 GiB limit at 2026-12-25T03:29:51Z and was down
+until 07:23:59Z, because it filled that limit in 6 to 9 hours of use. A user timer then restarted it every four hours. The
+limit is unchanged, and three changes of December 29 do the timer's work:
+
+- **Memory.** The server replaces its compiler when an answer leaves more than 1.25 GiB in use. In
+  [a trial on the service](history/2026-12-29-the-checker-replaces-its-compiler.md) memory peaked at 1.80 GiB.
+- **Failure.** When the compiler gives no answer within 10 seconds, the server
+  [ends with a failure](history/2026-12-29-a-silent-compiler-restarts-the-checker.md) and the service starts a new one.
+- **Merged code.** The five-minute refresh [restarts the server](history/2026-12-29-the-refresh-restarts-the-checker.md)
+  when a file it loads has changed. The first real restart left it down for 90 seconds, which is
+  [repaired](history/2026-12-29-the-restart-does-not-wait.md). The first one after the repair took 0.3 seconds
+  ([the proof on the service](history/2026-12-29-the-restart-on-the-real-service.md)).
 
 **Long shell commands in Claude Code are followed again since 2026-12-29T08:58Z.** Claude Code on DankStation moves a
 command to the background after 60 seconds. The workstation's shell hook, which is not in this repository, now keeps its
