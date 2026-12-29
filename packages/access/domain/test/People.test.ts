@@ -54,7 +54,7 @@ import { AccessReason, Forbidden, NotSignedIn } from "@inventory/kernel/AccessEr
 import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { ActingOperator } from "@inventory/kernel/Actor"
-import { ActivityId } from "@inventory/kernel/Ids"
+import { ActivityId, MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
@@ -225,6 +225,9 @@ describe("people", () => {
         assertNone(viewer.email)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(priya)), Forbidden)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(marcus)), Forbidden)
+        // Refused before the account is looked up, so neither learns whether an email has signed up.
+        yield* refusedAs(add("nobody@example.test", "editor").pipe(as(priya)), Forbidden)
+        yield* refusedAs(add("nobody@example.test", "editor").pipe(as(marcus)), Forbidden)
         const held = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
           effect.pipe(as(dana), Effect.provideService(OperatorMembership, { held: true }), Effect.result)
         const acting = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -385,6 +388,12 @@ describe("people", () => {
         const change = changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) })
         yield* refusedAs(change.pipe(as(marcus)), Forbidden)
         yield* refusedAs(change.pipe(as(priya)), Forbidden)
+        // Refused before the person is looked up, so an editor does not learn whether an id is a member.
+        const unknown = changeRole({
+          member: MemberId.make("mem_nobody"),
+          command: ChangeRole.make({ role: "admin" })
+        })
+        yield* refusedAs(unknown.pipe(as(marcus)), Forbidden)
         const people = yield* listPeople().pipe(as(dana))
         assertSome(
           O.map(
@@ -394,6 +403,67 @@ describe("people", () => {
           "editor"
         )
         yield* reads(lines.pipe(as(dana)), [])
+      })
+    )
+  })
+
+  // The site's own writer still serves these organizations, so its own checks and lines are held here.
+  layer(App)("an organization the model does not hold", (it) => {
+    it.effect(
+      "adds, refuses and removes by the site's own writer, with one line for each change by the admin who made it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | void
+        | Person
+        | Forbidden
+        | LastAdmin
+        | ListBehind
+        | PersonNotFound
+        | S.SchemaError
+        | AddPersonProblem
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
+        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+      > {
+        const sam = yield* add("sam@example.test", "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
+        expect(sam.role).toBe("editor")
+        const [line] = yield* recentActivity().pipe(as(dana))
+        assertDefined(line)
+        expect([line.actorId, line.actorName]).toEqual([dana.member.id, "Dana Whitfield"])
+        const other = yield* add("sam@example.test", "viewer").pipe(as(dana))
+        assertFailure(
+          other,
+          AddPersonProblem.make({
+            kind: "AlreadyMember",
+            problem: Redacted.make("Sam Okafor is already in Example Works (test) as an editor."),
+            todo: "Change their role in the list instead."
+          })
+        )
+        // Elena's account is in the other organization, which does not make them a member of this one.
+        const joined = yield* elenaAccount.email.pipe(
+          Redacted.value,
+          add("viewer"),
+          as(dana),
+          Effect.flatMap(Effect.fromResult)
+        )
+        expect(joined.memberId).not.toBe(elena.member.id)
+
+        yield* refusedAs(
+          changeRole({ member: MemberId.make("mem_nobody"), command: ChangeRole.make({ role: "viewer" }) }).pipe(
+            as(dana)
+          ),
+          PersonNotFound
+        )
+        yield* refusedAs(removePerson(dana.member.id).pipe(as(dana)), LastAdmin)
+        yield* removePerson(marcus.member.id).pipe(as(dana))
+        const left = yield* listPeople().pipe(as(dana))
+        expect(A.map(left, (person) => person.memberId)).not.toContain(marcus.member.id)
+        expect(A.map(left, (person) => person.memberId)).toContain(dana.member.id)
+        yield* reads(lines.pipe(as(dana)), [
+          "RemovedPerson: Marcus Oyelaran (editor)",
+          `AddedPerson: ${joined.name} as viewer`,
+          "AddedPerson: Sam Okafor as editor"
+        ])
       })
     )
   })
@@ -722,6 +792,12 @@ describe("people", () => {
           reads(missing)
         )
         yield* removePerson(member).pipe(as(dana), Effect.flip, reads(missing))
+        // The site's own read finds the member in their organization only, whatever the model would answer.
+        const store = yield* PeopleStore
+        const elsewhere = yield* store.find({ organization: dana.member.organizationId, member })
+        assertNone(elsewhere)
+        const atHome = yield* store.find({ organization: elena.member.organizationId, member })
+        assertSome(atHome.pipe(O.map((person) => person.role)), "viewer")
         const people = yield* listPeople().pipe(as(elena))
         assertSome(
           O.map(
