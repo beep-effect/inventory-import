@@ -47,6 +47,7 @@ import {
 } from "./Inventory.stack.ts"
 import { localSettingNames } from "./StagePlan.rules.ts"
 import { refusalsAsConfig, secretOf } from "./internal/deployment.ts"
+import { localOperatorEmail } from "./internal/localOperator.ts"
 
 /**
  * The resource whose record is kept on disk: the local database, named so in the stack (`Inventory.stack.ts`).
@@ -175,6 +176,23 @@ export const localWorkerSettings = Effect.flatMap(devVars, (provider) =>
 )
 
 /**
+ * The settings of a stack that keeps its data: {@link localWorkerSettings} and the operators who may found its
+ * organizations. `.dev.vars` may name others; without a list, the seeded operator alone.
+ *
+ * @category programs
+ */
+export const keptStackSettings = Effect.gen(function* () {
+  const settings = yield* localWorkerSettings
+  const provider = yield* devVars
+  const named = yield* secretOf("AUTH_OPERATOR_EMAILS").parse(provider)
+  return {
+    ...settings,
+    AUTH_OPERATOR_EMAILS: Redacted.make(localOperatorEmail),
+    ...R.getSomes({ AUTH_OPERATOR_EMAILS: named })
+  }
+})
+
+/**
  * The linked worktree this checkout is, as its folder's absolute path: a linked worktree's `.git` is a file naming its
  * clone, the primary clone's is a folder. None for the primary clone, and when there is no `.git` at all.
  */
@@ -203,7 +221,7 @@ export const localStack = (name: "inventory" | "inventory-preview") =>
       Effect.provideService(KeptAcrossRestarts, true),
       Effect.provideServiceEffect(GivenSignInSecret, devVarsSecret),
       Effect.provideServiceEffect(LinkedWorktree, linkedWorktree),
-      Effect.provideServiceEffect(GivenLocalSettings, localWorkerSettings),
+      Effect.provideServiceEffect(GivenLocalSettings, keptStackSettings),
       Effect.provideServiceEffect(InfraStage, InfraStage.personal),
       refusalsAsConfig
     )

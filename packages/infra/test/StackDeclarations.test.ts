@@ -36,7 +36,13 @@ import type { State } from "alchemy/State"
 import { authTrialWorkflow } from "@beep/infra/AuthTrialWorkflow"
 import { github } from "@beep/infra/GitHub"
 import { InfraStage } from "@beep/infra/InfraStage"
-import { GivenLocalSettings, KeptAcrossRestarts, ServeProductionBuild, inventory } from "@beep/infra/Inventory"
+import {
+  GivenLocalSettings,
+  KeptAcrossRestarts,
+  OfflinePreview,
+  ServeProductionBuild,
+  inventory
+} from "@beep/infra/Inventory"
 import {
   MissingModelKey,
   MissingPreviewAccess,
@@ -58,6 +64,7 @@ import {
   turnstileTestKeys
 } from "../src/internal/authIntegration.ts"
 import { refusalsAsConfig } from "../src/internal/deployment.ts"
+import { offlineSettings } from "../src/internal/inventoryOffline.ts"
 import { StagingIsolationRefused } from "../src/internal/staging.ts"
 import { assertRefusedAsConfig } from "./assertRefused.ts"
 import { declarationLayer, workerProvider } from "./declarationLayer.ts"
@@ -718,7 +725,7 @@ for (const name of ["inventory", "inventory-preview"]) {
     )
   )(`local ${name} HTTPS`, (it) => {
     it.effect(
-      "the named local model Worker reads the secure cookie and excludes the disposable test operator",
+      "the named local model Worker reads the secure cookie and both Workers name the local operator",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         RenderError,
@@ -747,7 +754,10 @@ for (const name of ["inventory", "inventory-preview"]) {
         const model = stack.resources.ModelWorker
         assertDefined(model)
         expect(model.Props.env.BETTER_AUTH_SECURE_COOKIES).toBe("true")
-        expect(model.Props.env).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+        const modelOperators = yield* readSecret(model.Props.env.AUTH_OPERATOR_EMAILS)
+        const siteOperators = yield* readSecret(websiteEnv(stack).AUTH_OPERATOR_EMAILS)
+        expect(modelOperators).toBe("ada@example.test")
+        expect(siteOperators).toBe("ada@example.test")
         expect(websiteEnv(stack).BETTER_AUTH_URL).toBe(origin)
       })
     )
@@ -807,6 +817,26 @@ layer(
       expect(result.telemetry).toBe(
         "the site and model Workers send traces, logs and metrics to the configured collector"
       )
+    })
+  )
+
+  it.effect(
+    "names the seeded operator on both Workers of the offline preview",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof localInventory> | Alchemy.Stack | State
+    > {
+      yield* localInventory.pipe(
+        Effect.provideService(ServeProductionBuild, true),
+        Effect.provideService(OfflinePreview, O.some({ root: "/synthetic", port: 4456 })),
+        Effect.provideService(GivenLocalSettings, offlineSettings("http://127.0.0.1:4456"))
+      )
+      const stack = yield* Alchemy.Stack
+      const modelOperators = yield* readSecret(modelEnv(stack).AUTH_OPERATOR_EMAILS)
+      const siteOperators = yield* readSecret(websiteEnv(stack).AUTH_OPERATOR_EMAILS)
+      expect(modelOperators).toBe("priya@example-works.test")
+      expect(siteOperators).toBe("priya@example-works.test")
     })
   )
 

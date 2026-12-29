@@ -161,8 +161,9 @@ export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<st
  * The settings a personal stage's two Workers are given from the app's `.dev.vars` (`localSettingNames`), each as a
  * secret, since some are: the local stack (`InventoryLocal.stack.ts`) reads them, and they are held in memory, never
  * in Alchemy's state on disk. The site is given all but the scoring key and the bot token; the model Worker is given
- * those two, the AI settings and the collector's. Each one given wins over the stack's own setting of that name, as
- * `.dev.vars` wins over `cloudflare.config.ts` when Vite runs the Worker alone. A deployed stage never reads them.
+ * those two, the AI settings, the operators and the collector's. Each one given wins over the stack's own setting of
+ * that name, as `.dev.vars` wins over `cloudflare.config.ts` when Vite runs the Worker alone. A deployed stage never
+ * reads them.
  *
  * @category services
  */
@@ -362,16 +363,13 @@ const modelSettingNames = [...aiSettingNames, ...modelOnlySettingNames]
 /** Which of the local settings each Worker is given. */
 const sharedLocalSettings = ({
   local,
-  kept,
   localSettings
 }: {
   readonly local: boolean
-  readonly kept: boolean
   readonly localSettings: R.ReadonlyRecord<string, Redacted.Redacted<string>>
 }) => {
-  // The stack test supplies its operator through GivenLocalSettings. Only the disposable local stack
-  // shares this setting with the model Worker. It is absent from the settings read from .dev.vars.
-  const testOperators = local && !kept ? R.get(localSettings, "AUTH_OPERATOR_EMAILS") : O.none()
+  // The model Worker reads the operator list itself, so it is given the same one as the site.
+  const localOperators = local ? R.get(localSettings, "AUTH_OPERATOR_EMAILS") : O.none()
   const localCollector = local
     ? O.map(R.get(localSettings, "OTEL_EXPORTER_OTLP_ENDPOINT"), (endpoint) => ({
         endpoint,
@@ -380,7 +378,7 @@ const sharedLocalSettings = ({
     : O.none()
   const localModel = local ? R.filter(localSettings, (_, name) => A.contains(modelSettingNames, name)) : {}
   const siteSettings = R.filter(localSettings, (_, name) => !A.contains(modelOnlySettingNames, name))
-  return { localCollector, testOperators, localModel, siteSettings }
+  return { localCollector, localOperators, localModel, siteSettings }
 }
 
 /** How the two Workers run and which local settings and collector they share. */
@@ -395,11 +393,7 @@ const workerSettings = Effect.gen(function* () {
   const previewBuild = local && (yield* ServeProductionBuild)
   const kept = personal ? yield* KeptAcrossRestarts : false
   const localSettings = personal ? yield* GivenLocalSettings : {}
-  const { localCollector, testOperators, localModel, siteSettings } = sharedLocalSettings({
-    local,
-    kept,
-    localSettings
-  })
+  const { localCollector, localOperators, localModel, siteSettings } = sharedLocalSettings({ local, localSettings })
   const linkedWorktree = kept ? yield* LinkedWorktree : O.none()
   const named = (worker: string) =>
     kept
@@ -408,7 +402,7 @@ const workerSettings = Effect.gen(function* () {
         )
       : O.none()
   const site = yield* checkoutWebsite({ local, kept, dev })
-  return { previewBuild, siteSettings, localCollector, testOperators, localModel, named, local, site }
+  return { previewBuild, siteSettings, localCollector, localOperators, localModel, named, local, site }
 })
 
 /**
@@ -611,7 +605,7 @@ export const inventory = Effect.gen(function* () {
   // decision: 2026-11-26-model-worker-constructs-its-auth-service
   // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
-  const { previewBuild, siteSettings, localCollector, testOperators, localModel, named, local, site } =
+  const { previewBuild, siteSettings, localCollector, localOperators, localModel, named, local, site } =
     yield* workerSettings
   const discord = yield* discordOf(plan.discord)
   const discordEnv = O.match(discord, {
@@ -667,7 +661,7 @@ export const inventory = Effect.gen(function* () {
             O.orElse(() => O.map(standing.bound, ({ connection }) => connection))
           ),
           localTelemetry: localCollector,
-          operators: O.orElse(operators, () => testOperators),
+          operators: O.orElse(operators, () => localOperators),
           knowledge
         })
       }),
