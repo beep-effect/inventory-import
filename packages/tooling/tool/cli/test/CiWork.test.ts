@@ -98,6 +98,7 @@ describe("workRun", () => {
       "rest-docs",
       "rest-app",
       "rest-app-companions",
+      "rest-agent-record",
       "web"
     ])
     expect(A.some(partitions, ({ id }) => O.exists(runOf({ id }), (run) => "PROPERTY_RUNS" in run.env))).toBe(false)

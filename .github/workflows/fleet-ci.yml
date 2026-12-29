@@ -39,7 +39,8 @@ env:
   # again, twice at most. That covers the whole download only when there is one: `filter: blob:none` fetches the files in
   # a second one that is never tried again, so no job uses it. Most jobs that derive the plan again fetch 50 commits
   # deep, their own and main.
-  # The plan, the laws, the night's report, the preview, the Fallow audit and the similar code review take every commit.
+  # The plan of a pull request and of a night, the laws, the night's report, the preview and the Fallow audit take every
+  # commit.
   # goals/five-minute-jobs/history/2026-12-25-one-download-for-a-checkout.md
   GIT_HTTP_LOW_SPEED_LIMIT: "1000000"
   GIT_HTTP_LOW_SPEED_TIME: "45"
@@ -54,8 +55,8 @@ jobs:
   # below takes its matrix from this job's outputs and derives the plan again before its work (`ci plan --verify`), so
   # a plan that left out a partition with work fails the run. A job the plan gives no work is skipped, and the required
   # name that waits for it says so.
-  # The jobs of their own a pull request starts (the preview, the Fallow audit, the similar code review) are listed in
-  # `started` and start only when the plan lists them (goals/check-relevance, step 4).
+  # The jobs of their own a pull request starts (the preview, the Fallow audit) and the night's scan for similar functions
+  # are listed in `started` and start only when the plan lists them (goals/check-relevance, step 4).
   plan:
     name: The plan of this run
     if: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
@@ -83,10 +84,12 @@ jobs:
       docs_law_parts: ${{ steps.plan.outputs.docs_law_parts }}
       plan: ${{ steps.plan.outputs.plan }}
     steps:
-      # The whole history, so the change can be compared with the commit it started from.
+      # Enough history to compare the change with the commit it started from: the whole of it for a pull request, whose
+      # laws below find where the branch left main; the last 50 for a merge group and a push, whose base is that near. A
+      # base that lies further back leaves the change unread, and the plan then runs everything.
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ (github.event_name == 'merge_group' || github.event_name == 'push') && 50 || 0 }}
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
@@ -420,6 +423,8 @@ jobs:
         run: |
           "$CHROME_PATH" --version
           bun run --cwd apps/inventory two-reviewers -- --expect chosen
+      # For a run whose table still names this journey: one made before the import series read the reference itself. Its
+      # plan is held against main's workflow, so the step goes once no such run is left.
       - name: Send a read from each development API reference document
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'ApiReference') }}
         run: bun run beep app journey api-reference
@@ -432,7 +437,7 @@ jobs:
       - name: Redeem a browser handoff and refuse its reuse
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'BrowserHandoff') }}
         run: bun run beep app journey browser-handoff
-      - name: Repeat sample imports and take back the final upload
+      - name: Read the API reference, repeat sample imports and take back the final upload
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'ImportSeries') }}
         run: bun run beep app journey import-series
       - name: Keep the disposable import evidence
@@ -1066,83 +1071,23 @@ jobs:
           bun run beep ci security "$BASE" "$PR"
           if [[ -d .fallow ]]; then mv .fallow "$(mktemp -d "$RUNNER_TEMP/fallow.XXXXXXXX")/analysis"; fi
 
-  # Similar functions, moved from fallow.yml (decision 2026-12-05-fallow-gate-clones-and-similar-code): every candidate
-  # of a pair with a function the change touched must have a verdict in .fallow-similar-code-verdicts/, or the job
-  # fails. Missing vectors after four scans also fail the review. Other partial stages warn. `--changed-since` keeps every pair
-  # with one function in a changed file, the other anywhere. It is a required check on main (decision
-  # 2026-12-08-fallow-similar-code-review-is-required), so it runs on a pull request and in the merge queue's groups.
-  # The plan reads a group's whole change, from the main it was built on (`GROUP_BASE`), for this job alone. A pull
-  # request or a group whose whole change is documents only skips it with no runner, and GitHub counts a job skipped by its condition as passing the required check (decision
-  # 2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner). A plan job that failed or was
-  # cancelled on its own starts it all the same, so a review a broken plan left out cannot pass unrun. `REVIEW` is the
-  # condition again, which every step reads: a job that always starts and only says why it skipped (the short-runner
-  # fallback) takes its allocation out of `if` and changes nothing else.
+  # A required check on main that does nothing (decision 2026-12-26-similar-code-is-reported-at-night-and-blocks-nothing):
+  # the night's scan below lists the similar functions, and nothing waits for it. The rule on main still asks for this
+  # name, so the job stays until the rule is applied without it, and without it no pull request could merge. GitHub
+  # counts a job skipped by its condition as passing, and gives it no runner. It waits for no other job, so nothing
+  # that fails or is cancelled can keep the name from answering.
   similar-code-review:
     name: Fallow similar code review
-    needs: plan
-    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
+    if: ${{ false }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
-    env:
-      FALLOW_TELEMETRY_DISABLED: "1"
-      FALLOW_UPDATE_CHECK: "off"
+    timeout-minutes: 1
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      # The plan derived again, when the plan job gave one.
-      - name: The plan holds this job's work
-        env:
-          BASE: HEAD^1
-          PLAN: ${{ needs.plan.outputs.plan }}
-        run: bun run beep ci plan --verify similar-code-review "$BASE"
-      # The pinned local model, from the cache the nightly job keeps, under the same key (decision 6).
-      - uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/fallow/similar-code/models
-          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
-          restore-keys: fallow-similar-code-model-
-      - run: bunx fallow similar-code setup --local --yes
-      # Never saved here, nor are the vectors below: main saves both. Each pull request and each queue group saved its
-      # own copy of the 282 MB model whenever its lockfile differed from main's, 34 copies of one model on 2026-12-10,
-      # and the repository's 10 GB of caches then dropped main's vectors. A change restores main's by the prefix.
-      # fallow's vectors of each function, keyed by its source, kept between runs: a function the base already had
-      # reuses its vector, so only the changed ones go through the model. Main's push saves them under its own commit
-      # (fallow.yml, `similar-code-vectors`), the key a group or pull request built on that commit asks for first. A
-      # vectors cache from before a lockfile change is still restored: fallow files each vector under the model's
-      # revision and its source, so a stale one is never read, and without it every group embedded all 7,900
-      # functions again, fifty minutes each. A new major version of fallow reads none of them and starts an empty
-      # store, so the change that brings one embeds every function until main has saved the new vectors.
-      - uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/fallow/similar-code/vectors
-          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
-          restore-keys: |
-            fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
-            fallow-similar-code-vectors-
-      - name: Similar functions
-        run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code"
-      # Fails on each candidate with no verdict, naming its two functions and how to record one; warns of a partial
-      # discovery, naming what stopped it.
-      - name: Every candidate has a verdict
-        run: bun run beep ci similar-code "$RUNNER_TEMP"/similar-code/slice-*.json
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: fallow-similar-code-review
-          path: ${{ runner.temp }}/similar-code/*.json
-          if-no-files-found: warn
+      - run: exit 1
 
-  # The night's scan of the whole repository, one runner for each part: a pair no change touched, and one a skipped
-  # review left out, is found here. Every part cuts the same list of source files into the same slices and scans each
-  # eighth one (`scanSlices`), so together the parts scan each slice once, and a red part makes the night red. fallow
+  # The night's scan of the whole repository, one runner for each part, which lists each pair of similar functions that
+  # has no verdict in the run's summary and its log. It blocks nothing and turns no night red: neither a pair it found
+  # nor a scan that stopped short fails its job. Every part cuts the same list of source files into the same slices and
+  # scans each eighth one (`scanSlices`), so together the parts scan each slice once. fallow
   # reads at most 10,000 functions a run, a slice's own first and then the rest in path order, so the last files go
   # unread; a slice among them is compared a second time with those files alone (`last-NNN.json`). Each first run warns
   # with the count (`input-limit`).
@@ -1151,8 +1096,8 @@ jobs:
     needs: plan
     if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
     runs-on: ubuntu-latest
-    # The two long steps stop first. A step past its own limit fails the job, so the night is red; a job past its limit is
-    # cancelled, and the merge gate passes a cancelled night over.
+    # The two long steps stop first, and the job goes on after them: a job past its own limit is cancelled, and the merge
+    # gate passes a cancelled night over.
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -1205,11 +1150,13 @@ jobs:
             fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
             fallow-similar-code-vectors-
       - name: Similar functions across the repository
+        continue-on-error: true
         timeout-minutes: 8
         run: bun run beep ci similar-code-full --part ${{ matrix.part }} "$RUNNER_TEMP/similar-code"
-      - name: Every candidate has a verdict
+      - name: List the pairs that have no verdict
+        continue-on-error: true
         timeout-minutes: 4
-        run: bun run beep ci similar-code "$RUNNER_TEMP/similar-code"
+        run: bun run beep ci similar-code --report "$RUNNER_TEMP/similar-code"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

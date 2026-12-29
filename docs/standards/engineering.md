@@ -111,7 +111,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
 - **A pull request runs what its change can fail** (`goals/change-classification`). CI's plan job allocates each
   partition by its profile rule (`bun run beep check profile <job>`'s) and leaves out, with a stated skip, one whose
   change is documents only or reaches nothing it runs; the jobs of their own a pull request starts beside the check
-  (the preview, the Fallow audit, the Fallow similar code review) are jobs of `fleet-ci.yml` the plan lists in `started`,
+  (the preview and the Fallow audit) are jobs of `fleet-ci.yml` the plan lists in `started`,
   and one it leaves out takes no runner: Markdown under `docs/`, `goals/`, `explorations/`, the root's
   `decisions/`, `.agents/` or at the root is a document, unless a package's task names it as an input; any file the
   command does not know is code. Tracked root files outside workspaces (`.oxlintrc*`, `.oxfmtrc.json`,
@@ -140,7 +140,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   (`rest-catalog-domain`), the CLI's second and third test sets (`cli-tests-second`, `cli-tests-third`), and the
   catalog's screens (`web`) run three tasks and three test workers.
   The app (`rest-app`) runs two tasks and three test workers. The slowest modeling packages (`rest-modeling-heavy`) run
-  two tasks and two test workers, and the app's companions (`rest-app-companions`) three tasks and two test workers.
+  two tasks and two test workers, the app's companions (`rest-app-companions`) three tasks and two test workers, and the agent record
+  (`rest-agent-record`) two tasks and four test workers.
   Other package checks use one test worker. The entry point
   `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`, and a release branch calls its own
   copy. The latter reads each partition's width and worker count from the partition table and sets `--continue` so a
@@ -150,14 +151,15 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   Slow tests use two workers per task, and the app's four named sets (`SLOW_SET`: `first`, `second`, `third`, `fourth`)
   use three. With one worker the app ran its slow files one after another on
   one core of four (`goals/ci-speed`, step 15).
-  The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for ten groups
+  The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for eleven groups
   selected by `--part`. They cover the CLI (`rest-longest`), the catalog's domain (`rest-catalog-domain`), drivers
   without `@beep/github-actions` and with `@beep/epistemics` (`rest-drivers`), the other modeling packages with three
   packages moved from `rest-others` (`rest-modeling-heavy` and `rest-modeling`), the documentation site
   (`rest-docs`), the app alone (`rest-app`), its longest companions with `@beep/github-actions`
-  (`rest-app-companions`), five short packages (`rest-short`) and the remaining packages (`rest-others`). A change that
-  reaches the fast tests of one of the first four companions, or of the client, the vocabulary or the catalog's
-  contract, also runs `rest-app`'s, so the `UiVerification` step runs for it.
+  (`rest-app-companions`), the agent record (`rest-agent-record`), five short packages (`rest-short`) and the remaining
+  packages (`rest-others`). A change that
+  reaches the fast tests of the agent record, the model app, the patches or the review region, or of the client, the
+  vocabulary or the catalog's contract, also runs `rest-app`'s, so the `UiVerification` step runs for it.
   The matrix also runs the catalog screens, browser journeys and the CLI's second and third sets of fast tests
   (`test:second` and `test:third`; the first, `test`, runs with `rest-longest`). The CLI's `vitest.config.ts` splits
   tests by file glob. Its `test/TestSets.test.ts` checks that each file belongs to exactly one set. The start-up
@@ -173,7 +175,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   `@beep/app-map`'s `Attack.slow.test.ts` through `test:slow:second` with the `SystemChrome` extra, whose
   `test/SlowSets.test.ts` checks that each slow file belongs to exactly one set.
   Three browser runners split the journeys whenever the two reviewers run: `two-reviewers` (`TwoReviewers`,
-  `Username`), `journeys-second` (`ImportSeries`, `ApiReference`) and `journeys-third` (`BrowserAccounts`,
+  `Username`), `journeys-second` (`ImportSeries`, which reads the API reference first) and `journeys-third` (`BrowserAccounts`,
   `BrowserHandoff`).
   The `model` matrix runs the proofs, the search of the access model (`verify-access`) and of the other models
   (`verify`, all three at once), the two fold sets and the two mutant samples. The fold's files are in two sets, `fold` and `fold:second`, split by file glob in the web package's `vitest.config.ts`; its
@@ -231,8 +233,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   (`TaskSpec` in `TaskInputs.schema.ts`, with `!test/**` keeping unit tests off `transit`/`build` and `apps/docs`
   `test:reference` separated from `build`; passing via `PLAN` to `beep check packages --part`), with workspace
   manifests, workspace `turbo.json` exceptions, `bun.lock`, non-rule CLI files, root settings, and
-  `decisions/`/`.agents/` markdown separated cleanly from run-everything; non-queue pushes and nights allocate every
-  non-PR-only partition. On documents-only pull requests (`runsLawsInPlan`), `plan`
+  `decisions/`/`.agents/` markdown separated cleanly from run-everything; nights allocate every partition but the
+  pull request's own, and non-queue pushes the same but the night's scan for similar functions. On documents-only pull requests (`runsLawsInPlan`), `plan`
   connects to the shared cache read-only and runs the selected root and documentation laws inline before any heavy job takes a runner, leaving the
   `laws` matrix out of `jobs`; code pull requests, merge groups (which run forced `laws-root` in `laws`),
   pushes (keeping `LEDGER_BASE` ledger comparisons in `laws`), and nights keep the `laws` matrix. `ci plan --github` writes the plan's computed marks
@@ -242,7 +244,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   build" and "Proofs and search of the model" pass a job skipped by the plan and fail on a failed `plan` or any planned
   job that failed, was cancelled, or never reported. Every night at 03:17 UTC (and on `workflow_dispatch`), `ci.yml`
   runs every task forced on `main` including the similar-code scan of the whole repository, in eight parts
-  (`similar-code-night`: `ci similar-code-full --part <n>` + `ci similar-code`); a red
+  (`similar-code-night`: `ci similar-code-full --part <n>` + `ci similar-code --report`), which lists the pairs that have
+  no verdict and fails for none of them; a red
   night opens or updates the `main-nightly` issue and blocks `bun run beep pr merge` until a green night clears it.
   The proofs workflow reports failures on `proofs-nightly`. Only scheduled or dispatched runs on `main` report
   to either issue. Once every required job passes, including all matrix shards, the workflow comments with the

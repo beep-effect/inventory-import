@@ -12,6 +12,8 @@ options:
   - "Push to both gates"
 recommended: "Write to refusal"
 answer: "Write to refusal"
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-29-the-three-minutes-cover-only-what-can-answer-early#the checks the 90th percentile is taken over"
 ---
 
 # Back pressure is measured from the write to the refusal

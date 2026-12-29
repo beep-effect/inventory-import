@@ -21,8 +21,8 @@ refusals by check, and is what every later step is compared with.
 | 4 | The checks that read more than a file: each whole-tree law, the Fallow audit and the similar-code review, with what it can say at the edit or the commit under the ceiling, proved against the whole run, or the reason it stays in CI | the kinds that fail first most often, earlier or named | step 0's counts | done [check placement](history/2026-12-21-check-placement.md) |
 | 5 | The red job told: the failing job's refusal lines reach the session that owns the pull request, which asks GitHub nothing more for them | the two minutes between asks, and the read of a log, gone | step 0 | done [told whole](history/2026-12-14-step-5-done.md) |
 | 6 | The "after" reading against the line, over at least 20 late refusals with a known write time and at least 20 calls of one hook version, the documents, and the closing note | the goal's proof | steps 1 to 5 | todo |
-| 7 | The two checks around each shell command, the push guard (`hook bash`) and the secret hiding (`hook redact`), started from [one small prebuilt file](#step-7-the-two-shell-checks) | about 0.3 s less on every shell command | nothing | todo |
-| 8 | The edit check (`hook edit`) made faster, in [two parts](#step-8-a-faster-edit-check): the repository's files listed once per call, then one warm process a checkout | a faster start for every edit check, and perhaps room for the schema hint within the limits | Benjamin, for the server's memory limit | todo |
+| 7 | The two checks around each shell command, the push guard (`hook bash`) and the secret hiding (`hook redact`), started from [one small prebuilt file](#step-7-the-two-shell-checks) | about 0.3 s less on every shell command | nothing | done [prebuilt file](history/2026-12-29-prebuilt-shell-hooks.md) |
+| 8 | The edit check (`hook edit`) made faster: the repository's files [listed once per call](#step-8-a-faster-edit-check) | about 0.25 s less on an edit check, measured on one small file | nothing | done [the measurements](history/2026-12-29-step-8-measurements.md) |
 
 ## Blocker
 
@@ -49,10 +49,11 @@ built no program did. The recorded calls have to show it.
 
 **No week is waited for and no file is frozen.** On December 29 Benjamin chose to
 [count runs, not days](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md). Step 6 reads the
-calls and refusals already recorded, and at least 20 new ones where a change needs them. The freeze on the 11 files behind
-the hook's version (`hookDigestOf` in [EditOnce.task.ts](../../packages/tooling/tool/cli/src/commands/Hook/EditOnce.task.ts))
-is lifted. A change to one of them starts a new version, which is judged on at least 20 calls of its own. The targets stay,
-and a missed target is fixed before the goal closes.
+calls and refusals already recorded, and at least 20 new ones where a change needs them. The freeze on the files
+behind the hook's version is lifted. That version is the digest of every source file the hook loads, found by following
+imports from its two programs (`hookDigest` in [HookDigest.task.ts](../../packages/tooling/tool/cli/src/commands/Hook/HookDigest.task.ts), 167 files on December 29). A change to one of
+them starts a new version, which is judged on at least 20 calls of its own. The targets stay, and a missed target is
+fixed before the goal closes.
 
 **The shared type checker is restarted every four hours.** It was killed at its 2 GiB limit at
 2026-12-25T03:29:51Z and was down until 07:23:59Z. It fills that limit in 6 to 9 hours of use, so a user timer on
@@ -99,50 +100,21 @@ and not to 0.04 s.
 The same audit of slow tool calls on DankStation handed this step over on December 25. The audit reports that Benjamin
 chose to have it done. It was agreed that this goal builds it after the measured weeks. Since December 29 it
 [waits for no week](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md).
-Both parts change files behind the hook's version, so each starts a new version.
 
-It has two purposes. Every edit check starts faster, and the schema hint, which left the edit check for CI because of
-its cost, may come back if it then fits the limits. The numbers to improve on are those recorded for `e0cba2a014`. About
-3,192 ms and 333 MiB at the 95th percentile are expected, as read over 386 calls that built no program.
+**What was built: the files are listed once per call.** One call ran the same `git ls-files` over the whole repository
+five times, each time to find the parts of one ledger. The fixing and the laws now share one list, and it is read again
+when the fixing has added or removed a file. A test fails without that second read. This landed on December 29 in
+[#2500](https://github.com/beep-effect/inventory-import/pull/2500), which starts a new version of the hook. The
+[measurements](history/2026-12-29-step-8-measurements.md) hold the times before and after.
 
-**What was measured on December 25.** A throwaway clone at `76f7f60c0e`, hook version `fcd63ba1d1`, three files, on a
-loaded machine (load about 45). Nothing was written to the edit record.
-
-- A whole call in a new process took 1.76 to 3.03 s over nine runs, with a peak of 195 to 360 MiB.
-- The same call in a process that was already warm took about 1.1 to 1.6 s in the same conditions. A warm process alone
-  saves about 40%, so nobody should plan for ten times.
-- One call starts 34 to 36 programs, nearly all of them git. Nine of them list files across the whole repository, at 30
-  to 50 ms each. Together they took 300 to 470 ms of a warm call of 620 to 1,210 ms.
-- Five of the nine are the same command, `git ls-files -z --cached --others --exclude-standard --deduplicate`, and took
-  185 to 325 ms. Listing once should save an estimated 0.15 to 0.25 s per edit. That is an estimate: it was not built.
-
-**Where the five come from**, traced by reading the code at `8b63250f1d`. Each is a `readLedger` that lists every file
-to find the parts of one ledger (`ledgerPartsIn` in `Laws/internal/ledger.ts`).
-
-- Four are in the fix stage: `ledgersOf` in `Fix/SafeFixes.service.ts`, once for each safe fix whose law has a ledger.
-- One is in the laws stage: `unionsFiles` in `Laws/Unions.check.ts`. When the edited file compares a word by hand, that
-  law also lists every code file, so such an edit has one listing more.
-
-**What to build first: list the files once per call.**
-
-1. Read the list once and let the ledgers of that call share it.
-2. Read it again after the fix stage has changed which files exist. The part is done when a test fails without that
-   second read.
-
-**What to build second: a warm process.**
-
-1. One process a checkout, never shared between checkouts, because each has its own laws and ledgers.
-2. Keep today's command as the fallback when the process is missing, does not answer or is older than its sources.
-3. Record the server's memory as well as the client's. The edit record measures the calling process only, so a small
-   client would otherwise hide a large server.
-4. Its memory limit is an [open question for Benjamin](#benjamins), asked once its numbers are measured.
+**No warm process.** A second part would have kept one process a checkout loaded between edits. On December 29 Benjamin
+chose to [drop it](decisions/2026-12-29-drop-the-always-running-edit-check-process.md). The schema ownership hint
+[stays in CI](../../explorations/check-selection/decisions/2026-12-25-leave-the-schema-ownership-hint-to-ci.md).
 
 ## Benjamin's
 
 - **Step 3’s ceiling.** On December 21 Benjamin chose [2 GiB on DankStation](../../explorations/check-selection/decisions/2026-12-21-limit-the-shared-type-checker-to-two-gib.md)
   after the [initial measurement](history/2026-12-20-step-3-measurement.md) and the [live session results](history/2026-12-21-step-3-live-sessions.md).
-- **The memory limit of step 8's process**, asked once its numbers are measured. It is one process a checkout, so
-  what counts is the sum over the checkouts in use, beside the 2 GiB of the shared type checker.
 - **The ceiling of a call**, answered 2026-12-17: 5 seconds and 1 GiB, each read at the 95th percentile of one hook
   version's calls
   ([decision](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md)).

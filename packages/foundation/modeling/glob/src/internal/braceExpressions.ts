@@ -7,7 +7,8 @@
  *
  * verbatim modulo house strictness (indexed access narrowed with
  * locals). Position-bounded iteration over one [...] class — no recursion, no
- * guard.
+ * guard. A class is read by code point, so a character outside the basic
+ * plane is one member and may end a range.
  *
  * @packageDocumentation
  */
@@ -16,6 +17,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Regex from "effect/RegExp"
 import * as S from "effect/Schema"
@@ -98,7 +100,7 @@ const posixClassesAsLocaleIndependentUnicodeProperties: R.ReadonlyRecord<
 }
 
 const escapeOnlyTheFewMetacharsBracketsNeed = Str.replace(/[[\]\\-]/g, "\\$&")
-const regexpEscape = Str.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")
+const regexpEscape = Str.replace(/[[\]{}()*+?.\\^$|]/g, "\\$&")
 
 const joinAlreadyEscapedRanges = (ranges: ReadonlyArray<string>): string => A.join(ranges, "")
 
@@ -208,7 +210,10 @@ interface ClassScan {
 }
 
 const classStep = (scan: ClassScan): boolean => {
-  const c = String(scan.glob[MutableRef.get(scan.i)])
+  const c = O.match(Str.codePointAt(MutableRef.get(scan.i))(scan.glob), {
+    onNone: () => "",
+    onSome: (code) => String.fromCodePoint(code)
+  })
   const control = classControlStep(scan, c)
   if (control !== undefined) return control
   if (c === "[" && !MutableRef.get(scan.escaping)) {
@@ -293,38 +298,41 @@ const classCharacter: {
   (c: string): (scan: ClassScan) => void
 } = dual(2, (scan: ClassScan, c: string): void => {
   MutableRef.set(scan.escaping, false)
+  MutableRef.update(scan.uflag, (uflag) => uflag || c.length === 2)
   const rangeStart = MutableRef.get(scan.rangeStart)
   if (Str.isNonEmpty(rangeStart)) {
     closeRange(scan, c)
     return
   }
-  const i = MutableRef.get(scan.i)
-  if (scan.glob[i + 1] === "-" && scan.glob[i + 2] === "]") {
+  const next = MutableRef.get(scan.i) + c.length
+  if (scan.glob[next] === "-" && scan.glob[next + 1] === "]") {
     scan.ranges.push(escapeOnlyTheFewMetacharsBracketsNeed(`${c}-`))
-    MutableRef.set(scan.i, i + 2)
+    MutableRef.set(scan.i, next + 1)
     return
   }
-  if (scan.glob[i + 1] === "-") {
+  if (scan.glob[next] === "-") {
     MutableRef.set(scan.rangeStart, c)
-    MutableRef.set(scan.i, i + 2)
+    MutableRef.set(scan.i, next + 1)
     return
   }
   scan.ranges.push(escapeOnlyTheFewMetacharsBracketsNeed(c))
-  MutableRef.set(scan.i, i + 1)
+  MutableRef.set(scan.i, next)
 })
+
+const byCodePoint = Order.mapInput(Order.Number, (c: string) => O.getOrElse(Str.codePointAt(c, 0), () => 0))
 
 const closeRange: {
   (scan: ClassScan, c: string): void
   (c: string): (scan: ClassScan) => void
 } = dual(2, (scan: ClassScan, c: string): void => {
   const rangeStart = MutableRef.get(scan.rangeStart)
-  if (c > rangeStart) {
+  if (Order.isGreaterThan(byCodePoint)(c, rangeStart)) {
     scan.ranges.push(`${escapeOnlyTheFewMetacharsBracketsNeed(rangeStart)}-${escapeOnlyTheFewMetacharsBracketsNeed(c)}`)
   } else if (c === rangeStart) {
     scan.ranges.push(escapeOnlyTheFewMetacharsBracketsNeed(c))
   }
   MutableRef.set(scan.rangeStart, "")
-  MutableRef.increment(scan.i)
+  MutableRef.update(scan.i, (i) => i + c.length)
 })
 
 const finishClass = (scan: ClassScan): ParseClassResult => {
@@ -355,8 +363,8 @@ const singleLiteralCharClassIsAnEscapeNotMagic = (scan: ClassScan): ParseClassRe
   const soleRange = ranges[0]
   if (A.isReadonlyArrayNonEmpty(negs) || ranges.length !== 1 || soleRange === undefined || MutableRef.get(scan.negate))
     return undefined
-  if (!/^\\?.$/.test(soleRange)) return undefined
-  const r = soleRange.length === 2 ? Str.slice(-1)(soleRange) : soleRange
+  if (!/^\\?.$/u.test(soleRange)) return undefined
+  const r = Str.startsWith("\\")(soleRange) ? Str.slice(1)(soleRange) : soleRange
   return [regexpEscape(r), false, MutableRef.get(scan.endPos) - scan.pos, false]
 }
 

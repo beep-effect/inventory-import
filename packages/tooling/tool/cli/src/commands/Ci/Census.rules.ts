@@ -382,21 +382,25 @@ export const secondsCell = (time: O.Option<Duration.Duration>): string =>
   O.match(time, { onNone: () => "-", onSome: secondsWord })
 
 /**
- * The fewest answered runs of an event, and the fewest measured runs of a job on it, whose p95 is judged: by nearest
- * rank, the first count that lets one run be slow.
+ * The fewest answered runs an event is judged on, and the fewest measured runs of a job on it that let one run be slow:
+ * by nearest rank, the p95 of fewer is the slowest of them.
  *
  * @category constants
  */
 export const answeredFloor = 20
 
-/** What an event asked of one job over the window: how many runs started it, and how many of those were measured. */
+/**
+ * What an event asked of one job over the window: how many runs started it, how many of those were measured, and
+ * the longest p95 among the runners that held it, which is its slowest run when fewer than the floor were measured.
+ */
 const askedOf = (census: Census) => (event: CensusEvent) => {
   const tallies = A.filter(census.jobs, (tally) => tally.event === event)
   const held = A.flatMap(tallies, (tally) =>
     A.map(Str.split(" + ")(tally.name), (name) => ({
       name,
       started: tally.runs - tally.skipped,
-      measured: tally.runs - tally.leftOut
+      measured: tally.runs - tally.leftOut,
+      p95: tally.work.p95
     }))
   )
   const names = A.sort(A.dedupe(A.map(held, (one) => one.name)), Order.String)
@@ -405,7 +409,8 @@ const askedOf = (census: Census) => (event: CensusEvent) => {
     return {
       name,
       started: Num.sumAll(A.map(ofJob, (one) => one.started)),
-      measured: Num.sumAll(A.map(ofJob, (one) => one.measured))
+      measured: Num.sumAll(A.map(ofJob, (one) => one.measured)),
+      longest: A.last(A.sort(A.getSomes(A.map(ofJob, (one) => one.p95)), Duration.Order))
     }
   })
 }
@@ -435,14 +440,40 @@ export const notStarted = (census: Census): ReadonlyArray<string> =>
   )
 
 /**
+ * The jobs each event started and that have fewer than {@link answeredFloor} measured runs on it, one sentence for each
+ * event that has any, each job with its slowest run.
+ *
+ * **Details**
+ *
+ * Some jobs start only for a change that reaches them, so an event with enough runs can hold few of theirs. Such a job
+ * is judged by its slowest run, the strictest reading its runs allow: none of them may be over. {@link ceilingProblems}
+ * holds a job that has no measured run at all.
+ *
+ * @category getters
+ */
+export const slowestJudged = (census: Census): ReadonlyArray<string> =>
+  A.filterMap(
+    census.events,
+    Filter.fromPredicateOption(({ event }: EventTally) => {
+      const few = A.filter(askedOf(census)(event), (job) => job.measured > 0 && job.measured < answeredFloor)
+      const each = A.map(few, (job) => `${job.name} (${groupedCount(job.measured)}, ${secondsCell(job.longest)} s)`)
+      return A.isReadonlyArrayNonEmpty(each)
+        ? O.some(
+            `${event}: judged by the slowest run, with fewer than ${answeredFloor} measured (runs, slowest): ${A.join(each, ", ")}.`
+          )
+        : O.none()
+    })
+  )
+
+/**
  * What keeps a census from passing a ceiling on each job's work, one sentence for each reason.
  *
  * **Details**
  *
  * A job is over when the p95 of its work on one event is longer than the ceiling. A job at the ceiling passes. An event
  * with fewer than {@link answeredFloor} runs that ended in success or failure is a reason too, so a window
- * that saw no merge group cannot pass. So is a job the event started and that has fewer than {@link answeredFloor}
- * measured runs, or none.
+ * that saw no merge group cannot pass. So is a job the event started that no run measured. A job with fewer than
+ * {@link answeredFloor} measured runs is over when one of them is: {@link slowestJudged} names those jobs.
  *
  * The plan packs short jobs onto one runner, whose name joins theirs with " + ", and packs them differently from one
  * pull request to the next. So a job's measured runs are counted over every runner that held it, while each runner's own
@@ -461,11 +492,11 @@ export const ceilingProblems = (input: {
       ? O.some(`${tally.event}: ${groupedCount(answered)} answered runs in this window; a p95 needs ${answeredFloor}.`)
       : O.none()
   }
-  const undersampled = ({ event }: EventTally): ReadonlyArray<string> =>
+  const unmeasured = ({ event }: EventTally): ReadonlyArray<string> =>
     A.map(
-      A.filter(askedOf(census)(event), (job) => job.started > 0 && job.measured < answeredFloor),
+      A.filter(askedOf(census)(event), (job) => job.started > 0 && job.measured === 0),
       (job) =>
-        `${event}: ${job.name} was measured in ${groupedCount(job.measured)} of the ${groupedCount(job.started)} runs that started it; a p95 needs ${answeredFloor}.`
+        `${event}: ${job.name} was measured in none of the ${groupedCount(job.started)} runs that started it, so nothing says how long it takes.`
     )
   const over = (tally: JobTally): O.Option<string> =>
     tally.work.p95.pipe(
@@ -477,7 +508,7 @@ export const ceilingProblems = (input: {
     )
   return [
     ...A.filterMap(census.events, Filter.fromPredicateOption(tooFew)),
-    ...A.flatMap(census.events, undersampled),
+    ...A.flatMap(census.events, unmeasured),
     ...A.filterMap(census.jobs, Filter.fromPredicateOption(over))
   ]
 }

@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect"
 import * as P from "effect/Predicate"
 import * as Command from "effect/cli/Command"
 
-import type { Page, Response } from "playwright-core"
+import type { Browser, Page, Response } from "playwright-core"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
@@ -67,8 +67,17 @@ const sendRead = Effect.fnUntraced(function* (input: {
   )
 })
 
-const play = Effect.gen(function* () {
-  const { origin, browser } = yield* servedInChromium
+/**
+ * Send a read from each document of the API reference on a development site that is already served.
+ *
+ * @see {@link apiReferenceCommand} for the same on a site of its own
+ * @category programs
+ */
+export const readReferences = Effect.fn("journey.readReferences")(function* (site: {
+  readonly origin: string
+  readonly browser: Browser
+}): Effect.fn.Return<void, CommandFailed> {
+  const { origin, browser } = site
   const page = yield* step("Chromium did not open.")(() => browser.newPage({ viewport: { width: 1440, height: 900 } }))
   yield* step("The disposable Inventory site did not open.")(() => page.goto(origin))
   yield* step("The disposable browser did not sign in as Dana.")(() =>
@@ -92,6 +101,7 @@ const play = Effect.gen(function* () {
   yield* Console.log(
     "Authentication returned Dana's session. Inventory API returned database health. Both requests were sent from the reference page."
   )
+  yield* step("The reference page did not close.")(() => page.close())
 })
 
 /**
@@ -99,7 +109,9 @@ const play = Effect.gen(function* () {
  *
  * @category commands
  */
-export const apiReferenceCommand = Command.make("api-reference", {}, () => play.pipe(Effect.scoped)).pipe(
+export const apiReferenceCommand = Command.make("api-reference", {}, () =>
+  servedInChromium.pipe(Effect.flatMap(readReferences), Effect.scoped)
+).pipe(
   Command.withDescription("Read the signed-in member and database health from the two API reference documents"),
   example({ words: "", does: "Selects Authentication and Inventory API and sends a GET from each" })
 )
