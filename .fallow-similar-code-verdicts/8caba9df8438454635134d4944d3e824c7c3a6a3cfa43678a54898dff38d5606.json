@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8caba9df8438454635134d4944d3e824c7c3a6a3cfa43678a54898dff38d5606",
+  "review_key": "similar-code:review:v1:27879805f5b4d1067c4e5ee7d245f6c9e8ea5ac37c2e15a5b52d66e30fb36f9c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnImportWithNothingInForceIsRemoved says when an import may be removed, from what it has in force and whether its confirm and take-back are finished. AndGetsTheNextNumber says an act on a row that records something raises the import's count of changes by one. They share the form of a rule and the guard for an open import, and compare different fields."
+}

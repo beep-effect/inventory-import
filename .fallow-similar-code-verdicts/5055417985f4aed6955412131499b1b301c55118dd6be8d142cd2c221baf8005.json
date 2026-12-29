@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5055417985f4aed6955412131499b1b301c55118dd6be8d142cd2c221baf8005",
+  "review_key": "similar-code:review:v1:b9be0e099dd03626e8c553c1f378a28cda85ec3b39b96370763f5444e7b53f06",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnImportWithNothingInForceIsRemoved says when an open import may become removed: nothing in force, its confirm and take-back finished. isOneChangeMore says an open import stays open and its count of changes grows by exactly one. One is about leaving the open state and the other about staying in it; only the guard for an open import is shared."
+}
