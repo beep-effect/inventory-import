@@ -17,7 +17,7 @@ One pull request a step; steps 1 and 2 are the first slice and may land in eithe
 | 3a | The plan, without the workflow: `Partition` and `CiPlan` schemas, the table (each partition naming the rule of `CheckProfile.schema.ts` that says what reaches it, its weight and, where it runs alone, the reason), `bun run beep ci plan` printing the matrix for an event and a change, the derive-again check a job runs, and the law that holds the table to the workspace. `ci.yml` is not touched | 1, for the weights | done |
 | 3b | The planned matrix in `ci.yml`: a plan job, the jobs allocated from its output, each deriving the plan again, short work packed by weight, the two aggregates passing a stated skip; the hook reading the table; the fingerprint | 2 and 3a, which change the same file and the table | done |
 | 4 | The cuts: the root laws and the CLI with the catalog's domain, cut in the table by what turbo's kept times show, until no job's work passes 8 minutes at p95 | 3b | done [fourth cut](history/2026-12-10-cuts-4.md) |
-| 5 | The verdict: a census after step 3 in which `main` was green, over at least 20 answered runs of each event. Over 15 minutes at p95, the overflow question goes to Benjamin | 3 | todo |
+| 5 | The verdict: a census after step 3 in which `main` was green, over at least 20 answered runs of each event. Over 15 minutes at p95, the overflow question goes to Benjamin | 3 | done [verdict](history/2026-12-29-the-verdict.md) |
 
 ## Baseline
 
@@ -204,3 +204,17 @@ One afternoon read job by job is in [report 01](../../explorations/ci-sharding/r
 - 2026-12-18. Forced `merge_group` runs `50228356066` and `50259862936` showed `Fleet / The documentation laws` at `1,164–1,336 s` (`897 s` in `@beep/repo-cli:doc-ledgers:check` installing and scanning `LEDGER_BASE` in `DocCompanionBase.task.ts`), and `483–603 s` across several other non-excepted partitions after `667fb7e7cd` switched CI to GitHub-hosted `ubuntu-latest` runners. Benjamin decided to [hold post-step-4 cuts until the December 24 census](../../explorations/ci-sharding/decisions/2026-12-18-hold-post-step-4-cuts-until-the-december-24-census.md) so the `2026-12-16`–`2026-12-23` UTC measurement week stays undisturbed until `scheduled-task:aec5bf7e-6186-497a-b49e-60f01f7b380d` runs `bun run beep ci census` at `2026-12-24T00:15:00.000Z`.
 - 2026-12-29. Benjamin chose to [count runs, not days](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md).
   Step 5 waits for no seven-day window: it reads the runs already recorded, and at least 20 answered runs of each event.
+
+## Closing note
+
+Closed on 2026-12-29.
+
+- **What changed.** A plan job starts only the jobs a change reaches, the merge group does the forced run, and the
+  longest jobs were cut. A required name is now answered in 704 seconds or less at p95 on every event. Before, it took
+  up to 2,201 on a pull request and 5,353 on a push.
+- **What was learned.** Most of the old p95 was the wait for a runner, so the number of jobs a change starts counts as much
+  as their length. Jobs grow back as workspaces are added, so a ceiling needs a census that names the job over it.
+- **What goes on elsewhere.** [five-minute-jobs](../five-minute-jobs/SPEC.md) holds each job to 300 seconds, and
+  [check-selection](../check-selection/SPEC.md) reports what a merge costs.
+- **What would open it again.** A census over at least 20 answered runs of an event in which a required name takes more
+  than 900 seconds at p95 while `main` is green. The overflow question then goes to Benjamin.
