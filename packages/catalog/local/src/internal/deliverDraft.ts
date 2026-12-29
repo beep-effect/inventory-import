@@ -33,15 +33,16 @@ import {
   frozen,
   held,
   holdOf,
+  isInImport,
   nextDelivery,
   takeBackAnswered,
-  withdrawn
+  withdrawn,
+  withdrawnFromNothing
 } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
 import { columnsAfter } from "@inventory/catalog-domain/Delivery/ColumnPick.rules"
 import { begun, finished, notTaken, paused } from "@inventory/catalog-domain/Delivery/DraftSharing.rules"
 import { editTakeBack, matchTakeBack } from "@inventory/catalog-domain/Delivery/TakeBack.rules"
 import { ChoiceBuild } from "@inventory/catalog-domain/Delivery/values/ChoiceBuild.value"
-import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { ChoiceHold } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
 import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import type { NextDeliveryKind } from "@inventory/catalog-domain/Delivery/values/NextDelivery.value"
@@ -181,10 +182,6 @@ const upload = Effect.fnUntraced(function* (input: {
   yield* record.change({ draftId, step: (draft) => finished({ draft, key, importId }) })
   return O.none()
 })
-
-/** Whether the import has the choice, one whose take-back came after a confirm included. */
-const isInImport = (delivery: ChoiceDelivery): boolean =>
-  ChoiceDelivery.guards.Accepted(delivery) || (ChoiceDelivery.guards.Dropped(delivery) && O.isSome(delivery.recorded))
 
 /** What every field reads on the device just before the next choice: by the headings and the choices accepted so far. */
 const deviceColumns = (kept: KeptDraft): FieldColumns => {
@@ -352,7 +349,22 @@ const withdraw = Effect.fnUntraced(function* (input: {
   const { choice: id, sent, withdrawal: withdrawalId } = next
   const delivery = yield* DraftDelivery
   const record = yield* DraftRecord
-  const answer = yield* delivery.cancel({ id: withdrawalId, importId: sent.command.importId, step: id })
+  const { importId } = sent.command
+  const asked = yield* delivery.cancel({ id: withdrawalId, importId, step: id }).pipe(
+    Effect.asSome,
+    Effect.catchIf(
+      ({ why }) => StopReason.is.NotFound(why),
+      () => Effect.succeedNone
+    )
+  )
+  if (O.isNone(asked)) {
+    yield* record.change({
+      draftId: kept.draft.draftId,
+      step: (draft) => withdrawnFromNothing({ draft, id, withdrawalId })
+    })
+    return O.none()
+  }
+  const answer = asked.value
   if (answer === "Closed") {
     const sharing = yield* stillSharing(kept.draft.draftId)
     return O.isSome(sharing) ? yield* send({ kept: sharing.value, next }) : O.none()

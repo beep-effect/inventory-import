@@ -6,6 +6,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import type * as S from "effect/Schema"
@@ -15,8 +16,13 @@ import type * as HttpClient from "effect/http/HttpClient"
 
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
 
+import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
+import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+
 import type { Start } from "../Draft.schema.ts"
 import { Command, Compare, Enrollment, Reply, Request } from "../Draft.schema.ts"
+import { layer as deliveryLayer } from "./draftDeliveryHttp.ts"
+import { keepSending } from "./draftSender.ts"
 import { execute } from "./draftStore.ts"
 import { keepCurrent } from "./inventoryFeed.ts"
 import { InventoryReplica } from "./inventoryReplica.ts"
@@ -37,12 +43,16 @@ const answer = Effect.fnUntraced(function* (input: {
     const found = yield* replica.compare({ skus: command.skus, guard })
     return Reply.cases.Compared.make({ ...route, ...found })
   }
-  const draft = yield* execute({ request, guard })
-  return Reply.cases.Saved.make({ ...route, draft })
+  const saved = yield* execute({ request, guard })
+  return Reply.cases.Saved.make({ ...route, ...saved })
 })
 
+/** Whether a command only asks. Every other one may give the delivery something to send. */
+const onlyAsks = (command: Request["command"]): boolean => Command.guards.Read(command) || Compare.is(command)
+
 /**
- * Serve one enrollment until the scope closes, and keep its copy of the inventory current when the feed is offered.
+ * Serve one enrollment until the scope closes, keep its copy of the inventory current when the feed is offered, and
+ * send its shared draft when the page names whose it is.
  *
  * @category programs
  */
@@ -85,12 +95,23 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
   channel.postMessage(ready)
   input.announce(ready)
   if (feed) yield* keepCurrent({ origin, scope: enrollment.scope, guard: check(false) }).pipe(Effect.forkScoped)
+  const wake = yield* Queue.sliding<void>(1)
+  if (O.isSome(start.sharesAs)) {
+    const server = yield* Layer.build(deliveryLayer({ origin, sharesAs: start.sharesAs.value }))
+    const saved = Effect.fnUntraced(function* (sharing: SharedDraft): Effect.fn.Return<void> {
+      const id = Uuid.make(SecureRandom.uuidV4Unsafe())
+      const delivered = Reply.cases.Delivered.make({ enrollment, owner, tab: owner, id, sharing })
+      const wire = yield* Reply.encodeEffect(delivered).pipe(Effect.orDie)
+      channel.postMessage(wire)
+    })
+    yield* keepSending({ check, wake, saved }).pipe(Effect.provideContext(server), Effect.forkScoped)
+  }
   for (;;) {
     const request = yield* Queue.take(inbox)
     const { command, id, tab } = request
     const guard = Effect.suspend(() =>
       request.owner === owner && request.enrollment.grant === enrollment.grant
-        ? check(!Command.guards.Read(command) && !Compare.is(command))
+        ? check(!onlyAsks(command))
         : Effect.fail(denied())
     )
     const result = yield* answer({ request, guard }).pipe(
@@ -98,5 +119,6 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
     )
     const wire = yield* Reply.encodeEffect(result)
     channel.postMessage(wire)
+    if (Reply.guards.Saved(result) && !onlyAsks(command)) yield* Queue.offer(wake, undefined)
   }
 })

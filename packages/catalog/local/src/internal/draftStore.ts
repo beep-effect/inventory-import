@@ -1,6 +1,6 @@
 /**
- * Run one command in one Drizzle transaction. The only unsent work is the prefix before the cursor.
- * Moving it and appending a press cannot commit separately.
+ * Run one command in one Drizzle transaction. Moving the cursor, appending a press and changing how the press is
+ * delivered cannot commit separately.
  *
  * @packageDocumentation
  */
@@ -8,94 +8,32 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { and, asc, eq, gte } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 
 import type { Builders } from "@beep/pglite/Database"
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
+import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
+import { chosen, isInImport, undone } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
+import type { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
+import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
+import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 
-import type { Request } from "../Draft.schema.ts"
-import { Change, Command, Compare, Draft, Intent, Source } from "../Draft.schema.ts"
+import type { KeptBecause, Request } from "../Draft.schema.ts"
+import { Change, Command, Compare, Draft, Intent, SharingCommand } from "../Draft.schema.ts"
 import { privateDraft } from "./privateDraft.ts"
-import { privatePiece } from "./privatePiece.ts"
-import { privatePress } from "./privatePress.ts"
+import { readDraft, rewrite, stage } from "./privateRows.ts"
+import type { SharedRows } from "./sharedRows.ts"
+import { readShared, saveShared } from "./sharedRows.ts"
+import { decide } from "./sharingStore.ts"
 
 const refused = () => DatabaseFailure.make({ during: "Transaction" })
 const query = Effect.mapError(refused)
-
-const read = Effect.fn("PrivateDraft.read")(function* (
-  tx: Builders
-): Effect.fn.Return<O.Option<Draft>, DatabaseFailure | S.SchemaError> {
-  const heads = yield* tx.select().from(privateDraft).pipe(query)
-  const head = A.head(heads)
-  if (O.isNone(head)) return O.none()
-  const { id, cursor, revision, reviewing } = head.value
-  const start = yield* Source.Head.decodeEffect(head.value.head)
-  const pieces = yield* tx
-    .select()
-    .from(privatePiece)
-    .where(eq(privatePiece.draft, id))
-    .orderBy(asc(privatePiece.seq))
-    .pipe(query)
-  const chunks = yield* Effect.forEach(pieces, ({ body }) => Source.Piece.decodeEffect(body), { concurrency: 1 })
-  const source = yield* Source.makeEffect({ id, start, chunks }).pipe(query)
-  const rows = yield* tx
-    .select()
-    .from(privatePress)
-    .where(eq(privatePress.draft, id))
-    .orderBy(asc(privatePress.seq))
-    .pipe(query)
-  const history = yield* Effect.forEach(rows, ({ body }) => Intent.FromJson.decodeEffect(body), { concurrency: 1 })
-  if (
-    heads.length !== 1 ||
-    cursor > rows.length ||
-    !A.every(pieces, (piece, index) => piece.seq === index && piece.body.length <= maxChunkChars) ||
-    !A.every(
-      rows,
-      (row, i) =>
-        row.seq === i &&
-        O.exists(
-          A.get(history, i),
-          (intent) =>
-            row.id === intent.id &&
-            intent.revision < revision &&
-            (i === 0 || O.exists(A.get(history, i - 1), (before) => intent.revision > before.revision)) &&
-            O.match(intent.after, {
-              onNone: () => i === 0,
-              onSome: (id) => O.exists(A.get(history, i - 1), (before) => id === before.id)
-            })
-        )
-    )
-  )
-    return yield* refused()
-  return yield* Draft.makeEffect({
-    source,
-    revision,
-    reviewing,
-    pending: A.take(history, cursor),
-    redo: A.drop(history, cursor)
-  }).pipe(query, Effect.asSome)
-})
-
-const stage = Effect.fn("PrivateDraft.stage")(function* (input: {
-  readonly tx: Builders
-  readonly source: Source
-}): Effect.fn.Return<void, DatabaseFailure | S.SchemaError> {
-  const { tx, source } = input
-  const head = yield* Source.Head.encodeEffect(source.start)
-  const empty = Draft.make({ source, revision: 0, reviewing: false, pending: [], redo: [] })
-  const reviewing = A.isReadonlyArrayEmpty(Draft.inputs(empty).missing)
-  yield* tx.insert(privateDraft).values({ id: source.id, head, reviewing }).pipe(query)
-  for (const piece of source.chunks) {
-    const body = yield* Source.Piece.encodeEffect(piece)
-    if (body.length > maxChunkChars) return yield* refused()
-    yield* tx.insert(privatePiece).values({ draft: source.id, seq: piece.seq, body }).pipe(query)
-  }
-})
 
 const allowed = ({ draft, change }: { readonly draft: Draft; readonly change: Change }) =>
   Change.match(change, {
@@ -135,40 +73,99 @@ const position = ({ draft, command }: { readonly draft: Draft; readonly command:
   return allowed({ draft, change: command.change }) ? O.some({ cursor: cursor + 1, reviewing }) : O.none()
 }
 
-const append = Effect.fn("PrivateDraft.append")(function* (input: {
+/** How the draft and its record stand when a command reaches them. */
+interface Pressed {
   readonly tx: Builders
   readonly draft: Draft
+  readonly shared: O.Option<SharedRows>
   readonly request: Request
-  readonly change: Change
+}
+
+const newWithdrawal = () => FrozenCommand.fields.id.make(SecureRandom.uuidV4Unsafe())
+
+const deliveryOf = ({ rows, id }: { readonly rows: SharedRows; readonly id: Uuid }): O.Option<ChoiceDelivery> =>
+  O.map(
+    A.findFirst(rows.draft.choices, (choice) => choice.id === id),
+    ({ delivery }) => delivery
+  )
+
+/** True when the last press has already reached the import, whose own review then holds its Undo. */
+const isPastUndo = ({ draft, shared }: Pick<Pressed, "draft" | "shared">): boolean =>
+  O.exists(A.last(draft.pending), ({ id }) =>
+    shared.pipe(
+      O.flatMap((rows) => deliveryOf({ rows, id })),
+      O.exists(isInImport)
+    )
+  )
+
+/** Changes the record of a shared draft with the press. A private draft has none, and nothing is written. */
+const record = Effect.fnUntraced(function* (input: {
+  readonly pressed: Pressed
+  readonly intents: ReadonlyArray<Intent>
+  readonly step: (draft: SharedDraft) => SharedDraft
 }): Effect.fn.Return<void, DatabaseFailure | S.SchemaError> {
-  const { tx, draft, request, change } = input
-  const id = draft.source.id
-  const size = draft.pending.length
-  const intent = Intent.make({
-    id: request.id,
-    tab: request.tab,
-    revision: draft.revision,
-    after: O.map(A.last(draft.pending), (press) => press.id),
-    change
-  })
-  const body = yield* Intent.FromJson.encodeEffect(intent)
-  yield* tx
-    .delete(privatePress)
-    .where(and(eq(privatePress.draft, id), gte(privatePress.seq, size)))
-    .pipe(query)
-  yield* tx.insert(privatePress).values({ id: intent.id, draft: id, seq: size, body }).pipe(query)
+  const { pressed, intents, step } = input
+  const { shared, tx } = pressed
+  if (O.isSome(shared)) yield* saveShared({ tx, held: shared.value, draft: step(shared.value.draft), intents })
 })
 
-const revise = Effect.fn("PrivateDraft.revise")(function* (input: {
-  readonly tx: Builders
-  readonly draft: Draft
-  readonly command: RevisionCommand
-  readonly request: Request
-  readonly guard: Effect.Effect<void, DatabaseFailure>
+const append = Effect.fn("PrivateDraft.append")(function* (input: {
+  readonly pressed: Pressed
+  readonly change: Change
 }): Effect.fn.Return<void, DatabaseFailure | S.SchemaError> {
-  const { tx, draft, command, request, guard } = input
+  const { pressed, change } = input
+  const { tx, draft, request } = pressed
+  const { id, tab } = request
+  const after = O.map(A.last(draft.pending), (press) => press.id)
+  const intent = Intent.make({ id, tab, revision: draft.revision, after, change })
+  yield* rewrite({ tx, id: draft.source.id, kept: draft.pending, rest: [intent] })
+  yield* record({ pressed, intents: [intent], step: (held) => chosen({ draft: held, id }) })
+})
+
+const undo = Effect.fn("PrivateDraft.undo")(function* (
+  pressed: Pressed
+): Effect.fn.Return<void, DatabaseFailure | S.SchemaError> {
+  const withdrawalId = newWithdrawal()
+  yield* Effect.forEach(
+    A.last(pressed.draft.pending).pipe(O.toArray),
+    ({ id }) => record({ pressed, intents: [], step: (draft) => undone({ draft, id, withdrawalId }) }),
+    { concurrency: 1, discard: true }
+  )
+})
+
+/**
+ * A press whose Undo may still be on its way to the import comes back as a choice of its own, under a new id: the old
+ * one can be withdrawn there for good.
+ */
+const redo = Effect.fn("PrivateDraft.redo")(function* (
+  pressed: Pressed
+): Effect.fn.Return<void, DatabaseFailure | S.SchemaError> {
+  const { tx, draft, shared, request } = pressed
+  const press = A.head(draft.redo)
+  if (O.isNone(shared) || O.isNone(press)) return
+  const isRecorded = O.isSome(deliveryOf({ rows: shared.value, id: press.value.id }))
+  const again = isRecorded ? Intent.make(Struct.assign(press.value, { id: request.id })) : press.value
+  if (isRecorded)
+    yield* rewrite({
+      tx,
+      id: draft.source.id,
+      kept: draft.pending,
+      rest: A.prepend(A.drop(draft.redo, 1), again)
+    })
+  yield* record({ pressed, intents: [again], step: (held) => chosen({ draft: held, id: again.id }) })
+})
+
+/** Makes the press, or answers why the draft stays as it is. */
+const revise = Effect.fn("PrivateDraft.revise")(function* (input: {
+  readonly pressed: Pressed
+  readonly command: RevisionCommand
+  readonly guard: Effect.Effect<void, DatabaseFailure>
+}): Effect.fn.Return<O.Option<KeptBecause>, DatabaseFailure | S.SchemaError> {
+  const { pressed, command, guard } = input
+  const { tx, draft } = pressed
   const { id, revision } = command
   if (draft.source.id !== id || revision !== draft.revision) return yield* refused()
+  if (Command.guards.Undo(command) && isPastUndo(pressed)) return O.some("AlreadyShared")
   const next = position({ draft, command })
   if (O.isNone(next)) return yield* refused()
   yield* tx
@@ -177,7 +174,58 @@ const revise = Effect.fn("PrivateDraft.revise")(function* (input: {
     .where(eq(privateDraft.id, id))
     .pipe(query)
   yield* guard
-  if (Command.guards.Apply(command)) yield* append({ tx, draft, request, change: command.change })
+  yield* Command.match(command, {
+    Read: () => Effect.void,
+    Stage: () => Effect.void,
+    Continue: () => Effect.void,
+    Apply: ({ change }) => append({ pressed, change }),
+    Undo: () => undo(pressed),
+    Redo: () => redo(pressed)
+  })
+  return O.none()
+})
+
+/**
+ * The draft after a command, how it is shared, and why the command left it as it was.
+ *
+ * @category models
+ */
+export interface Outcome {
+  readonly draft: O.Option<Draft>
+  readonly sharing: O.Option<SharedDraft>
+  readonly kept: O.Option<KeptBecause>
+}
+
+const recordOf = Effect.fnUntraced(function* (input: {
+  readonly tx: Builders
+  readonly draft: O.Option<Draft>
+}): Effect.fn.Return<O.Option<SharedRows>, DatabaseFailure | S.SchemaError> {
+  const { tx, draft } = input
+  return O.isSome(draft) ? yield* readShared({ tx, draftId: draft.value.source.id }) : O.none()
+})
+
+const isSharing = S.is(SharingCommand)
+
+type ChangeCommand = Exclude<Request["command"], Compare | { readonly _tag: "Read" }>
+
+/** Carries out a command that may change what is stored. */
+const change = Effect.fnUntraced(function* (input: {
+  readonly tx: Builders
+  readonly request: Request
+  readonly command: ChangeCommand
+  readonly current: O.Option<Draft>
+  readonly guard: Effect.Effect<void, DatabaseFailure>
+}): Effect.fn.Return<O.Option<KeptBecause>, DatabaseFailure | S.SchemaError> {
+  const { tx, request, command, current, guard } = input
+  if (Command.guards.Stage(command)) {
+    if (O.isSome(current)) return yield* refused()
+    yield* stage({ tx, source: command.source })
+    return O.none()
+  }
+  const shared = yield* recordOf({ tx, draft: current })
+  if (isSharing(command)) return yield* decide({ tx, draft: current, shared, command })
+  if (O.isNone(current)) return yield* refused()
+  return yield* revise({ pressed: { tx, draft: current.value, shared, request }, command, guard })
 })
 
 /**
@@ -188,30 +236,22 @@ const revise = Effect.fn("PrivateDraft.revise")(function* (input: {
 export const execute = Effect.fn("PrivateDraft.execute")(function* (input: {
   readonly request: Request
   readonly guard: Effect.Effect<void, DatabaseFailure>
-}): Effect.fn.Return<O.Option<Draft>, DatabaseFailure, Database> {
+}): Effect.fn.Return<Outcome, DatabaseFailure, Database> {
   const db = yield* Database
   const { request, guard } = input
   const { command } = request
   // The copy of the inventory answers this one. A draft has nothing to say about it.
   if (Compare.is(command)) return yield* refused()
   return yield* db.transaction(
-    Effect.fnUntraced(function* (tx): Effect.fn.Return<O.Option<Draft>, DatabaseFailure | S.SchemaError> {
+    Effect.fnUntraced(function* (tx): Effect.fn.Return<Outcome, DatabaseFailure | S.SchemaError> {
       yield* guard
-      const current = yield* read(tx)
-      if (Command.guards.Read(command)) {
-        yield* guard
-        return current
-      }
-      if (Command.guards.Stage(command)) {
-        if (O.isSome(current)) return yield* refused()
-        yield* stage({ tx, source: command.source })
-      } else {
-        if (O.isNone(current)) return yield* refused()
-        yield* revise({ tx, draft: current.value, command, request, guard })
-      }
-      const saved = yield* read(tx)
+      const current = yield* readDraft(tx)
+      const isRead = Command.guards.Read(command)
+      const kept = isRead ? O.none() : yield* change({ tx, request, command, current, guard })
+      const draft = isRead ? current : yield* readDraft(tx)
+      const shared = yield* recordOf({ tx, draft })
       yield* guard
-      return saved
+      return { draft, sharing: O.map(shared, (rows) => rows.draft), kept }
     })
   )
 })

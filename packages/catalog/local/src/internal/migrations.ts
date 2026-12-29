@@ -44,5 +44,20 @@ export const migrations = [
     single boolean primary key default true constraint "comparisonCoverage_single" check (single),
     marker text not null, "verifiedAt" text not null, "current" boolean not null
   )`
+  ],
+  [
+    `create table "sharedDraft" (
+    draft uuid primary key references "privateDraft"(id) on delete cascade,
+    state text not null, paused boolean not null default false,
+    opening integer not null default 0 constraint "sharedDraft_opening_natural" check (opening >= 0),
+    run uuid
+  )`,
+    `create table "sharedChoice" (
+    id uuid not null unique,
+    draft uuid not null references "sharedDraft"(draft) on delete cascade,
+    seq integer not null constraint "sharedChoice_seq_natural" check (seq >= 0),
+    opening integer not null constraint "sharedChoice_opening_natural" check (opening >= 0),
+    intent text not null, delivery text not null, primary key (draft, seq)
+  )`
   ]
 ]

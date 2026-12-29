@@ -533,6 +533,38 @@ export const withdrawn = (input: {
 }
 
 /**
+ * The draft once the server answered a withdrawal with a definite "there is no such import".
+ *
+ * **Details**
+ *
+ * No copy of the choice can be recorded any more, so it is settled as cancelled. A lost answer proves nothing of the
+ * kind and must never lead here.
+ *
+ * @category converting
+ */
+export const withdrawnFromNothing = (input: {
+  readonly draft: SharedDraft
+  readonly id: Uuid
+  readonly withdrawalId: RequestId
+}): SharedDraft =>
+  moved({
+    ...input,
+    to: (delivery) =>
+      ChoiceDelivery.guards.Cancelling(delivery) && delivery.withdrawal.id === input.withdrawalId
+        ? Cancelled.make({})
+        : delivery
+  })
+
+/**
+ * Whether the import has the choice, one whose take-back came after a confirm included. Undo then belongs to the
+ * shared review.
+ *
+ * @category predicates
+ */
+export const isInImport = (delivery: ChoiceDelivery): boolean =>
+  ChoiceDelivery.guards.Accepted(delivery) || (ChoiceDelivery.guards.Dropped(delivery) && O.isSome(delivery.recorded))
+
+/**
  * What Undo does to a choice.
  *
  * **Details**
