@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9a6f6bb8122fce461b3948b29307bff65656cf08ecc3c572f502471f704806b9",
+  "review_key": "similar-code:review:v1:f0725e15957cc7a967465e3daa352ef92ae85cf4f781eb96fb9e7f29480b8d03",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readerActHeldNow chooses what to say of a refused act once the role allows it, from what became of the review since and whether another decision is on its way. It then calls namedFor, which puts any sentence under the name of its row, group decision or undo. A caller and the helper it already shares with readerActFailure."
+}
