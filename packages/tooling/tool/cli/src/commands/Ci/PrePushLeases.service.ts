@@ -86,8 +86,8 @@ const leaseFile = ".beep-lease"
 const leaseFileMost = ByteSize.bytes(64)
 const macSocketPathCapacity = ByteSize.bytes(104)
 
-/** The SCIM PostgreSQL trial binds this far below TMPDIR, including mkdtemp's six characters. */
-const postgresSocketSuffix = "/inventory-scim-XXXXXX/.s.PGSQL.5432"
+/** A slow test's temporary PostgreSQL binds this far below TMPDIR, including mkdtemp's six characters. */
+const postgresSocketSuffix = "/inventory-postgres-XXXXXX/.s.PGSQL.5432"
 
 /** An unpublished or retired TMPDIR carries its whole owner name here, even during recursive removal. */
 const stagePrefix = ".lease-"

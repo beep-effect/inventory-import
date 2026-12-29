@@ -69,9 +69,32 @@ const headOf = (progress: CopyProgress): ScopeHead =>
 const astray = ({ page, progress }: { readonly page: LogPage; readonly progress: CopyProgress }): boolean =>
   page.head.source !== progress.source || page.head.position < progress.position
 
-/** What a page without entries means: nothing is left to do, or entries are gone. */
-const whenEmpty = ({ page, progress }: { readonly page: LogPage; readonly progress: CopyProgress }): Drained =>
-  page.head.position === progress.position ? "CaughtUp" : "Gap"
+/** Whether the copy still stands where it did: the same build, at the same position. */
+const unmoved = Effect.fnUntraced(function* (
+  before: CopyProgress
+): Effect.fn.Return<boolean, StorageUnavailable, ComparisonCopy> {
+  const copies = yield* ComparisonCopy
+  const now = yield* copies.progress(before.organizationId)
+  return O.exists(now, ({ generation, position }) => generation === before.generation && position === before.position)
+})
+
+/**
+ * What a page without entries means: nothing is left to do, or entries are gone. None when the copy moved since its
+ * progress was read. Another relay may take and prune the changes between the two reads, so they are to be read again.
+ */
+const whenEmpty = Effect.fnUntraced(function* ({
+  page,
+  progress
+}: {
+  readonly page: LogPage
+  readonly progress: CopyProgress
+}): Effect.fn.Return<O.Option<Drained>, StorageUnavailable, ComparisonCopy> {
+  if (page.head.position === progress.position) {
+    return O.some("CaughtUp")
+  }
+  const gap = yield* unmoved(progress)
+  return gap ? O.some("Gap") : O.none()
+})
 
 /** Makes the entries in order, up to the first that cannot be made. None when all were. */
 const applyAll = Effect.fnUntraced(function* (input: {
@@ -110,16 +133,15 @@ const takeChanges = Effect.fnUntraced(function* (
   if (astray(now)) {
     return "Rebuild"
   }
-  if (A.isReadonlyArrayEmpty(page.value.entries)) {
-    return whenEmpty(now)
-  }
-  const stopped = yield* applyAll({ generation, entries: page.value.entries })
+  const { entries } = page.value
+  const stopped = yield* A.isReadonlyArrayEmpty(entries) ? whenEmpty(now) : applyAll({ generation, entries })
   return O.isSome(stopped) ? stopped.value : yield* takeChanges(work)
 })
 
 /**
  * Tells the log how far the copy has come, whatever ended the reading. A crash between a change and this note leaves
- * entries the copy already holds, and the next pass notes them here.
+ * entries the copy already holds, and the next pass notes them here. Every entry the copy holds is then removed, a page
+ * at a time.
  */
 const acknowledgeCopy = Effect.fnUntraced(function* (
   work: Work
@@ -129,7 +151,7 @@ const acknowledgeCopy = Effect.fnUntraced(function* (
   const progress = yield* copies.progress(work.organizationId)
   if (O.isSome(progress)) {
     yield* log.acknowledge(headOf(progress.value))
-    yield* log.prune(work)
+    yield* log.prune(work).pipe(Effect.repeat({ while: (removed) => removed >= work.take }))
   }
 })
 

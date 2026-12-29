@@ -14,6 +14,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Cookies from "effect/http/Cookies"
 
 import { D1, D1Binding } from "@beep/d1/D1"
+import { temporaryPostgres } from "@beep/postgres/TemporaryPostgres"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { AccessAdaptersD1, accessServices } from "@inventory/access-host/Host"
@@ -24,7 +25,6 @@ import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 
-import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import {

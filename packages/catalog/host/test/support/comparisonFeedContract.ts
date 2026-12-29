@@ -161,9 +161,10 @@ export const comparisonFeedContract = (subject: {
     )
 
     test.effect(
-      "ends equal to the inventory when items change while they are being copied",
+      "ends equal to the inventory when items change while they are being copied, without a second build",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed> {
         const log = yield* ChangeLog
+        const copies = yield* ComparisonCopy
         const inventory = yield* InventoryMemory
         const changed = yield* itemOf({ sku: "AAA-0001", unitCost: "13.45" })
         const added = yield* itemOf({ sku: "AAA-0000", unitCost: "1" })
@@ -173,6 +174,10 @@ export const comparisonFeedContract = (subject: {
           { concurrency: 1 }
         )
         const pagesRead = yield* Ref.make(0)
+        // A second build would copy the items as they are by then, and hide a change the first one lost.
+        const builds = yield* Ref.make(0)
+        const begin: typeof copies.begin = (asked) =>
+          Effect.andThen(Ref.update(builds, Num.increment), copies.begin(asked))
         const scan: typeof log.scan = Effect.fnUntraced(function* (asked): Effect.fn.Return<
           Effect.Success<ReturnType<typeof log.scan>>,
           StorageUnavailable | UnreadableItem
@@ -188,10 +193,13 @@ export const comparisonFeedContract = (subject: {
           return page
         })
         const outcome = yield* backfill({ organizationId: prairie, take: 2 }).pipe(
-          Effect.provideService(ChangeLog, ChangeLog.of({ ...log, scan }))
+          Effect.provideService(ChangeLog, ChangeLog.of({ ...log, scan })),
+          Effect.provideService(ComparisonCopy, ComparisonCopy.of({ ...copies, begin }))
         )
         const held = yield* complete(prairie)
+        const begun = yield* Ref.get(builds)
         expect(outcome.kind).toBe("Current")
+        expect(begun).toBe(1)
         expect(held).toBe(true)
       })
     )
@@ -214,6 +222,22 @@ export const comparisonFeedContract = (subject: {
         const left = yield* log.read({ organizationId: prairie, after: LogPosition.make(0), take: 10 })
         expect([crashed, held]).toEqual([true, true])
         expect(kinds(outcomes)).toEqual(["Current", "Current"])
+        expect(O.map(left, Struct.get("entries"))).toEqual(O.some([]))
+      })
+    )
+
+    test.effect(
+      "leaves no change in the log that the copy holds, however many there are",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed> {
+        const log = yield* ChangeLog
+        yield* bothCurrent
+        yield* Effect.forEach(
+          ["1", "2", "3", "4", "5"],
+          (unitCost) => put({ organizationId: prairie, sku: "AAA-0001", unitCost }),
+          { concurrency: 1 }
+        )
+        yield* relayAll(pages)
+        const left = yield* log.read({ organizationId: prairie, after: LogPosition.make(0), take: 10 })
         expect(O.map(left, Struct.get("entries"))).toEqual(O.some([]))
       })
     )
@@ -447,6 +471,35 @@ export const comparisonFeedContract = (subject: {
         )
         const held = yield* complete(prairie)
         expect([...kinds(others), outcome.kind]).toEqual(["Current", "Current"])
+        expect(held).toBe(true)
+      })
+    )
+
+    test.effect(
+      "is current when another relay takes and prunes the changes between its two reads",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed> {
+        const log = yield* ChangeLog
+        yield* bothCurrent
+        yield* Effect.forEach(
+          ["1", "2", "3"],
+          (unitCost) => put({ organizationId: prairie, sku: "AAA-0001", unitCost }),
+          { concurrency: 1 }
+        )
+        const services = yield* Effect.context<Feed>()
+        const overtaken = yield* Ref.make(false)
+        const read: typeof log.read = Effect.fnUntraced(function* (asked): Effect.fn.Return<
+          O.Option<LogPage>,
+          StorageUnavailable
+        > {
+          if (asked.organizationId === prairie) {
+            const before = yield* Ref.getAndSet(overtaken, true)
+            yield* before ? Effect.void : Effect.provide(relayAll(pages), services)
+          }
+          return yield* log.read(asked)
+        })
+        const outcomes = yield* relayAll(pages).pipe(Effect.provideService(ChangeLog, ChangeLog.of({ ...log, read })))
+        const held = yield* complete(prairie)
+        expect(kinds(outcomes)).toEqual(["Current", "Current"])
         expect(held).toBe(true)
       })
     )

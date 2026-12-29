@@ -81,6 +81,14 @@ host and asserts each exports one table, under the file's name in camelCase, wit
 `CatalogTables.test.ts` holds the same rule for its 25 files and their exact package entries. No law reads a
 table's declaration.
 
+The PostgreSQL copy of the inventory declares its two tables in
+[`comparisonRow.ts`](../../packages/catalog/host/src/internal/comparisonRow.ts) and
+[`comparisonBuild.ts`](../../packages/catalog/host/src/internal/comparisonBuild.ts), one `pgTable` a file under the
+host's `src/internal/`. They must never be named `*.table.ts`, because drizzle-kit would then write them into D1's
+migrations. Their own migrations are the statements in
+[`comparisonMigrations.ts`](../../packages/catalog/host/src/internal/comparisonMigrations.ts), which `@beep/postgres`
+applies and records in a ledger inside the copy's database.
+
 Check: `bun run beep laws block-files`, `bun run beep laws boundaries`
 
 ### TB-3. Tables live in their context's host
@@ -117,8 +125,8 @@ adds two exceptions for worker source. `bun run beep laws boundaries` checks the
   Keep raw clients, tables and queries private. Bundle the worker migrations. Neither package may import
   Drizzle Kit, a Node migration loader, a server host or a D1 driver.
 
-For D1, `drizzle-orm` and `drizzle-kit` are imported only in `@beep/d1`, `@beep/better-auth`, the hosts, the app's server and
-CLI, and `drizzle.config.ts`. One table import in a contract would ship sqlite-core to the browser
+On the server, `drizzle-orm` and `drizzle-kit` are imported only in `@beep/d1`, `@beep/better-auth`, `@beep/postgres`,
+the hosts, the app's server and CLI, and `drizzle.config.ts`. One table import in a contract would ship sqlite-core to the browser
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-law-keeps-drizzle-out-of-contract-domain-kernel-and-web.md)).
 Two more places may import Drizzle and a host's tables: the app's server tests, `apps/inventory/test/server/`, for
 step 8's parity test, and the model Worker's source, `apps/model/src/`, which has no browser code; no other folder of
@@ -127,20 +135,20 @@ either app's tests
 The app imports a host, any file of it and a type included, only on its server side: its `src/server/`, `cli/` and
 `drizzle.config.ts`, `apps/inventory/test/server/`, and anywhere in `apps/model/`
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-app-imports-a-host-only-on-its-server-side.md)).
-The rest of the app is its browser code, and of `@beep/d1` and `@beep/better-auth` it imports only the browser half,
+The rest of the app is its browser code, and of `@beep/d1`, `@beep/better-auth` and `@beep/postgres` it imports only the browser half,
 `@beep/better-auth/Client` and `/ClientSchema`, as a web package does
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-apps-browser-code-takes-only-a-drivers-browser-half.md)).
 
-Built. `bun run beep laws boundaries`, in `bun run check`, refuses a workspace other than those two drivers,
+Built. `bun run beep laws boundaries`, in `bun run check`, refuses a workspace other than those three drivers,
 a host or an app, and the repository's root, that declares `drizzle-orm`, `drizzle-kit` or
 `@better-auth/drizzle-adapter` or maps a `#` alias of its `imports` to one; and an import of any of them, or of an
 entry that loads one (`better-auth/adapters/drizzle`, `@alchemy.run/better-auth/Drizzle`), a type, a `require()` and a
 `#` alias included, in any code file of a workspace (every folder but `node_modules`, a hidden one, `dist` and
-`coverage`) or of the root outside those two drivers, a host, an app's `src/server/` and `cli/`, its
+`coverage`) or of the root outside those three drivers, a host, an app's `src/server/` and `cli/`, its
 `drizzle.config.ts`, `apps/inventory/test/server/` and `apps/model/src/` (`drizzleAppPlaces`), each with what to
 write instead. Outside those places the app imports no host's `.table.ts` or `.relations.ts`, and a web package
-imports only `@beep/better-auth/Client` and `/ClientSchema` of those two drivers. Outside the app's server side
-(`hostAppPlaces`) the app imports no entry of a host (`HostOutside`) and no entry of those two drivers but their
+imports only `@beep/better-auth/Client` and `/ClientSchema` of those three drivers. Outside the app's server side
+(`hostAppPlaces`) the app imports no entry of a host (`HostOutside`) and no entry of those three drivers but their
 browser half (`BrowserServerHalf`), a type, a test, a `#` alias and a configuration file such as `vite.config.ts`
 included, so a host's adapter or `@beep/d1/Drizzle`, which load Drizzle through another file of their package, stays
 out of the browser. Each starts at zero.

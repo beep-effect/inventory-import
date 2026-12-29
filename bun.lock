@@ -71,6 +71,7 @@
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
+        "@beep/postgres": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/text": "workspace:*",
         "@beep/utils": "workspace:*",
@@ -151,7 +152,6 @@
         "compression": "1.8.2",
         "drizzle-kit": "catalog:",
         "drizzle-orm": "catalog:",
-        "embedded-postgres": "catalog:",
         "esbuild": "0.28.2",
         "messageformat": "4.1.0",
         "n3": "catalog:",
@@ -423,6 +423,7 @@
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
+        "@beep/postgres": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/text": "workspace:*",
         "@distilled.cloud/discord": "1.0.0-rc.23",
@@ -437,6 +438,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "alchemy": "2.0.0-beta.88-9e728c6",
@@ -1094,6 +1096,31 @@
         "@types/node": "catalog:",
         "vitest": "catalog:",
       },
+    },
+    "packages/drivers/postgres": {
+      "name": "@beep/postgres",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "drizzle-orm": "catalog:",
+        "effect": "catalog:",
+        "pg": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/platform-node": "catalog:",
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "@types/pg": "catalog:",
+        "embedded-postgres": "catalog:",
+        "vitest": "catalog:",
+      },
+      "peerDependencies": {
+        "embedded-postgres": "catalog:",
+      },
+      "optionalPeers": [
+        "embedded-postgres",
+      ],
     },
     "packages/drivers/quickbooks-online": {
       "name": "@beep/quickbooks-online",
@@ -2892,6 +2919,8 @@
     "@beep/phoenix": ["@beep/phoenix@workspace:packages/drivers/phoenix"],
 
     "@beep/poppler": ["@beep/poppler@workspace:packages/drivers/poppler"],
+
+    "@beep/postgres": ["@beep/postgres@workspace:packages/drivers/postgres"],
 
     "@beep/quickbooks-online": ["@beep/quickbooks-online@workspace:packages/drivers/quickbooks-online"],
 

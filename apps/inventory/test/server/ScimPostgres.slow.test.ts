@@ -24,6 +24,7 @@ import { drizzle } from "drizzle-orm/node-postgres"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+import { temporaryPostgres } from "@beep/postgres/TemporaryPostgres"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { agentAccess } from "@inventory/access-host/AgentAuth"
@@ -35,7 +36,6 @@ import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { postgresDatabaseOver } from "@inventory/access-host/TrialPostgres"
 import * as schema from "@inventory/access-host/TrialSchema"
 
-import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import { ModelsInMemory, TestDatabase, noNetwork, settingsLayer, testOrigin, testSettings } from "./support/app.ts"
