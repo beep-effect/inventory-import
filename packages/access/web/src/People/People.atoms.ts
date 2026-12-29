@@ -71,6 +71,15 @@ export const organizationSetUp = Atom.map(setUpRead, (read): O.Option<Organizati
 export const setUpFailed = Atom.map(setUpRead, readFailure)
 
 /**
+ * Whether the last read of the set-up failed, also while the page asks again: the list is drawn without Remove until an
+ * answer arrives.
+ *
+ * @see {@link setUpFailed} for what the page says once it has stopped asking
+ * @category getters
+ */
+export const setUpUnread = Atom.map(setUpRead, AsyncResult.isFailure)
+
+/**
  * Whether the organization's people can be changed: known, and set up. A control that changes them is drawn only then.
  *
  * @see {@link organizationSetUp} for the answer behind it

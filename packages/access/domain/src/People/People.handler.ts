@@ -24,7 +24,11 @@ import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import type {
+  LastAdmin,
+  OrganizationNotSetUp,
+  PersonNotFound
+} from "@inventory/access-contract/People/People.rejection"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
@@ -40,6 +44,7 @@ import { addedBeforeTheList, removedBeforeTheList, roleChangedBeforeTheList } fr
 import {
   missingPersonError,
   notPermittedNow,
+  notSetUpError,
   operatorRefused,
   recordsDisagree,
   sayMemberActRefusal
@@ -77,7 +82,10 @@ const listedAfterAct = (act: {
   readonly actor: Member
   readonly person: Person
   readonly sent: ReturnType<MemberCommandsShape["changeRole"]>
-}): Effect.Effect<O.Option<ReadonlyArray<Person>>, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable> =>
+}): Effect.Effect<
+  O.Option<ReadonlyArray<Person>>,
+  Forbidden | PersonNotFound | LastAdmin | OrganizationNotSetUp | StorageUnavailable
+> =>
   act.sent.pipe(
     sayMemberActRefusal({ actor: act.actor, person: act.person }),
     Effect.flatMap((commits) => act.model.people(commits).pipe(listedAfter))
@@ -102,7 +110,11 @@ const addOnModel = Effect.fnUntraced(function* (add: {
   readonly email: AddPerson["email"]
   readonly role: Role
   readonly store: Pick<PeopleStoreShape, "membershipOfAccount">
-}): Effect.fn.Return<AddPersonOutcome | ListBehind, Forbidden | StorageUnavailable, SecureRandom.SecureRandom> {
+}): Effect.fn.Return<
+  AddPersonOutcome | ListBehind,
+  Forbidden | OrganizationNotSetUp | StorageUnavailable,
+  SecureRandom.SecureRandom
+> {
   const stored = yield* add.store.membershipOfAccount({
     organization: add.actor.organizationId,
     userId: add.account.userId
@@ -139,7 +151,7 @@ const addOnModel = Effect.fnUntraced(function* (add: {
     Effect.catchTags({
       NotPermitted: notPermittedNow(add.actor),
       OperatorNotPermitted: () => operatorRefused(add.actor),
-      OrganizationNotFounded: () => recordsDisagree("People.add"),
+      OrganizationNotFounded: () => Effect.fail(notSetUpError()),
       PersonNotFound: () => recordsDisagree("People.add"),
       AlreadyMember: ({ memberId }) =>
         add.model.people([]).pipe(
@@ -234,7 +246,7 @@ export const addPerson = Effect.fnUntraced(function* (
   command: AddPerson
 ): Effect.fn.Return<
   AddPersonOutcome | ListBehind,
-  Forbidden | StorageUnavailable,
+  Forbidden | OrganizationNotSetUp | StorageUnavailable,
   CurrentActor | PeopleStore | MemberCommands | SecureRandom.SecureRandom
 > {
   yield* refuseOperator()
@@ -302,7 +314,7 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   readonly command: ChangeRole
 }): Effect.fn.Return<
   Person | ListBehind,
-  Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
+  Forbidden | PersonNotFound | LastAdmin | OrganizationNotSetUp | StorageUnavailable,
   CurrentActor | PeopleStore | MemberCommands
 > {
   const { actor, before } = yield* adminOver(change.member)
@@ -344,7 +356,7 @@ export const removePerson = Effect.fnUntraced(function* (
   member: MemberId
 ): Effect.fn.Return<
   void | ListBehind,
-  Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
+  Forbidden | PersonNotFound | LastAdmin | OrganizationNotSetUp | StorageUnavailable,
   CurrentActor | PeopleStore | MemberCommands
 > {
   const { actor, store, before } = yield* adminOver(member)
@@ -354,7 +366,7 @@ export const removePerson = Effect.fnUntraced(function* (
   if (O.isNone(account)) {
     // Where nobody has set up the organization the member may well be in it, so they are not said to be missing.
     const founded = yield* model.founded(actor.organizationId)
-    return yield* founded ? missingPerson() : recordsDisagree("People.remove")
+    return yield* founded ? missingPerson() : Effect.fail(notSetUpError())
   }
   const listed = yield* listedAfterAct({
     model,

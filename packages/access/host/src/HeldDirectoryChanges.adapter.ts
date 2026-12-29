@@ -25,6 +25,7 @@ import type { HeldDirectoryKey } from "@inventory/access-contract/People/values/
 import { HeldDirectoryChange } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import type { HeldDirectoryChangesShape } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
 import { HeldDirectoryChanges } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
+import { organizationNotSetUpSentence } from "@inventory/access-domain/People/LastAdmin.rules"
 import type { MemberCommandsShape } from "@inventory/access-domain/People/MemberCommands.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
@@ -232,6 +233,7 @@ const send = Effect.fn("HeldDirectoryChanges.send")(function* ({
       model.changeRole({ command: ChangeRole.Command.make({ ...actorInput, memberId, role }), commandId })
   })
   return yield* act.pipe(
+    Effect.catchTag("OrganizationNotFounded", () => Effect.fail(refused(organizationNotSetUpSentence))),
     Effect.mapError((failure) => {
       if (StorageUnavailable.is(failure) || DirectoryChangeRefused.is(failure)) return failure
       return refused("The membership could not be changed. Review the person’s current access and try again.")

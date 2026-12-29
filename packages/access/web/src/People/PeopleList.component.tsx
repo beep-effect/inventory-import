@@ -26,7 +26,7 @@ import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 
 import { peopleLabels } from "./Groups.atoms.ts"
 import { HeldDirectoryChangesPanel } from "./HeldDirectoryChanges.component.tsx"
-import { askPeopleAgain, organizationSetUp, people, setUpFailed } from "./People.atoms.ts"
+import { askPeopleAgain, organizationSetUp, people, setUpFailed, setUpUnread } from "./People.atoms.ts"
 import { readFailure } from "./People.rules.ts"
 import { adminPeopleBinding, peopleBinding } from "./PeopleTable.atoms.ts"
 import { peopleTable } from "./PeopleTable.data.ts"
@@ -87,20 +87,43 @@ function ReadOnlyLine() {
   )
 }
 
+/** Says to an admin that the page cannot tell whether people can be changed, with a way to ask again. Nothing where the
+ * list itself failed: {@link Directory} says that, and its Retry asks for both. */
+function SetUpUnread() {
+  const say = useAtomValue(peopleLabels)
+  const list = useAtomValue(people)
+  const unread = useAtomValue(setUpFailed)
+  const askAgain = useAtomSet(askPeopleAgain)
+  if (list.pipe(readFailure, O.isSome)) return null
+  return unread.pipe(
+    O.map((error) => sayError(error, { fields: {} })),
+    O.match({
+      onNone: () => null,
+      onSome: ({ sentence, reference }) => (
+        <div className="pb-3">
+          <ReadFailed title={say("SetUpFailed")} sentence={sentence} reference={reference} onRetry={askAgain} />
+        </div>
+      )
+    })
+  )
+}
+
 /** The people of the organization, drawn for an admin with Remove ({@link adminPeopleBinding}) and for anyone else
  * without it ({@link peopleBinding}). Admins also see {@link HeldDirectoryChangesPanel} above the list. Where no
  * operator has set up the organization ({@link OrganizationSetUp}), an admin reads the same list as anyone else under
- * a line that says why.
+ * a line that says why. Where that could not be read, an admin reads the same list under a notice with Try again.
  *
  * @category constructors
  */
 export function PeopleList({ admin }: PeopleListProps) {
   const readOnly = O.exists(useAtomValue(organizationSetUp), OrganizationSetUp.guards.NotSetUp)
+  const unread = useAtomValue(setUpUnread)
   return (
     <>
       {admin && readOnly ? <ReadOnlyLine /> : null}
+      {admin ? <SetUpUnread /> : null}
       {admin ? <HeldDirectoryChangesPanel /> : null}
-      <Directory admin={admin && !readOnly} />
+      <Directory admin={admin && !readOnly && !unread} />
     </>
   )
 }
@@ -108,7 +131,6 @@ export function PeopleList({ admin }: PeopleListProps) {
 function Directory({ admin }: PeopleListProps) {
   const say = useAtomValue(peopleLabels)
   const list = useAtomValue(people)
-  const unknownSetUp = useAtomValue(setUpFailed)
   const askAgain = useAtomSet(askPeopleAgain)
   const columnLabel = (property: string) => {
     if (property === "name") return say("Name")
@@ -138,8 +160,6 @@ function Directory({ admin }: PeopleListProps) {
   }))
   return list.pipe(
     readFailure,
-    // Only an admin is offered changes, so only an admin is told that the page cannot say whether they can be made.
-    O.orElse(() => (admin ? unknownSetUp : O.none())),
     O.match({
       onSome: (error) => (
         <ReadFailed

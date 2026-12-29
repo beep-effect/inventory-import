@@ -10,14 +10,14 @@ import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { LastAdmin, OrganizationNotSetUp, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { lastAdminSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
+import { lastAdminSentence, organizationNotSetUpSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
 import * as Membership from "./Membership.rejection.ts"
 
 const MemberActRefusal = S.Union([
@@ -75,10 +75,16 @@ export const missingPersonError = () => PersonNotFound.make({ reason: personNotF
 export const lastAdminError = (who: { readonly person: string; readonly organization: string }) =>
   LastAdmin.make({ reason: lastAdminSentence(who) })
 
+/** Uses {@link organizationNotSetUpSentence} for the {@link OrganizationNotSetUp} error.
+ *
+ * @category constructors
+ */
+export const notSetUpError = () => OrganizationNotSetUp.make({ reason: organizationNotSetUpSentence })
+
 /**
- * A refusal the model's record makes that the page ruled out before it offered the change (an organization nobody has
- * set up, a new id another account holds): logged, and answered as {@link StorageUnavailable}, since nothing is known
- * to be wrong with the person named.
+ * A refusal the model's record makes that the page ruled out before it offered the change (a new member id the record
+ * says is not there): logged, and answered as {@link StorageUnavailable}, since nothing is known to be wrong with the
+ * person named.
  *
  * @category programs
  */
@@ -91,7 +97,7 @@ export const recordsDisagree = (step: string): Effect.Effect<never, StorageUnava
 /** Translates {@link Membership.MembershipRefusal} and {@link Membership.LastAdmin} for the site and screen.
  * {@link notPermittedNow} and {@link operatorRefused} explain denied access. {@link missingPersonError} and
  * {@link lastAdminError} explain a missing member or the loss of the last admin. An organization nobody has set up is
- * {@link recordsDisagree}: the person named is not said to be missing.
+ * {@link notSetUpError}: the person named is not said to be missing.
  *
  * @category programs
  */
@@ -105,7 +111,7 @@ export const sayMemberActRefusal =
         MemberActRefusal.match(refusal, {
           NotPermitted: notPermittedNow(scope.actor),
           OperatorNotPermitted: () => operatorRefused(scope.actor),
-          OrganizationNotFounded: () => recordsDisagree("People.act"),
+          OrganizationNotFounded: () => Effect.fail(notSetUpError()),
           PersonNotFound: () => Effect.fail(missingPersonError()),
           LastAdmin: () =>
             Effect.fail(lastAdminError({ person: scope.person.name, organization: scope.actor.organizationName }))
