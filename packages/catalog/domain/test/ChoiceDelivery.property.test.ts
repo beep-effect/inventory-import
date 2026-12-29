@@ -61,16 +61,22 @@ const shared = SharedDraft.make({
 })
 const start = frozen({ draft: chosen({ draft: shared, id }), id, sent })
 
-/** Request: the device sends what comes next. Arrive: one request reaches the server. Hear: one answer comes back. */
+/**
+ * Request: the device sends what comes next. Arrive: one request reaches the server. Hear: one answer comes back. Confirm
+ * closes the import for good, so it does so only when nothing is `left` to wait for, one time in ten.
+ */
 const Happening = S.Union([
   S.TaggedStruct("Request", {}),
   S.TaggedStruct("Arrive", { which: S.Int.check(S.isBetween({ minimum: 0, maximum: 5 })) }),
   S.TaggedStruct("Hear", { which: S.Int.check(S.isBetween({ minimum: 0, maximum: 5 })) }),
   S.TaggedStruct("Undo", {}),
   S.TaggedStruct("Conflict", { now: S.Boolean }),
-  S.TaggedStruct("Confirm", {})
+  S.TaggedStruct("Confirm", { left: S.Int.check(S.isBetween({ minimum: 0, maximum: 9 })) })
 ]).pipe(S.toTaggedUnion("_tag"))
 type Happening = typeof Happening.Type
+
+/** Most arrays drawn have the least length allowed, so that is long enough for a choice to be settled. */
+const Walk = S.Array(Happening).check(S.isMinLength(24), S.isMaxLength(40))
 
 interface World {
   readonly draft: SharedDraft
@@ -192,7 +198,7 @@ const happened: {
       draft: undone({ draft: world.draft, id, withdrawalId })
     }),
     Conflict: ({ now }) => ({ ...world, conflict: now }),
-    Confirm: () => ({ ...world, closed: true })
+    Confirm: ({ left }) => ({ ...world, closed: world.closed || left === 0 })
   })
 )
 
@@ -209,6 +215,18 @@ const nothing: World = {
   answeredUndos: HashMap.empty(),
   takenBack: false
 }
+
+/** Undo was pressed before the choice was heard to be recorded, so a take-back is owed: chance rarely gets this far. */
+const takeBackOwed = A.reduce(
+  [
+    Happening.cases.Request.make({}),
+    Happening.cases.Arrive.make({ which: 0 }),
+    Happening.cases.Undo.make({}),
+    Happening.cases.Hear.make({ which: 0 })
+  ],
+  nothing,
+  happened
+)
 
 /** What the draft says has become of the choice. */
 interface End {
@@ -244,10 +262,10 @@ describe("a choice whose requests and answers cross", () => {
   // a choice that turns out to be recorded reads as accepted after its Undo.
   it.effect.prop(
     "is accepted or taken back only once it is, and cancelled only when no copy can be recorded any more",
-    [Arbitrary.schema(S.Array(Happening).check(S.isMinLength(6), S.isMaxLength(24)))],
-    ([happenings]) =>
+    [Arbitrary.schema(Walk), Arbitrary.schema(S.Boolean)],
+    ([happenings, isTakeBackOwed]) =>
       Effect.sync(() => {
-        const worlds = A.scan(happenings, nothing, happened)
+        const worlds = A.scan(happenings, isTakeBackOwed ? takeBackOwed : nothing, happened)
         A.forEach(worlds, (world, at) => {
           const delivery = deliveryIn(world.draft)
           const end = endOf(world)
