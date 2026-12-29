@@ -4,7 +4,7 @@ title: CI sharding
 description: Whether and how the CI check is cut into shards as beep-effect's is, so a run answers sooner without waiting longer for a runner.
 status: graduated
 stage: graduated
-next: Two goals run from here. ci-plan is judged on counted runs and waits for no week, and five-minute-jobs goes first.
+next: ci-plan is done since 2026-12-29. five-minute-jobs still runs, judged on counted runs.
 ---
 
 # CI sharding
@@ -103,4 +103,4 @@ Graduated on 2026-12-05 to [ci-plan](../../goals/ci-plan/SPEC.md), from [the bri
 - 2026-12-24: Benjamin asked that every CI job finish in under five minutes. Four decisions by dialog, each as
   recommended, opened `five-minute-jobs` and lowered the 8-minute ceiling to 300 seconds at p95.
 - 2026-12-29: [runs are counted, not days](../ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md), so
-  `ci-plan`'s verdict waits for no seven-day window.
+  `ci-plan`'s verdict waits for no seven-day window. It was reached the same day, and the goal is closed.
