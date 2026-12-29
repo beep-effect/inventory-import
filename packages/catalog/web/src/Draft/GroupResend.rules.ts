@@ -29,6 +29,37 @@ type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 const movedAtLarge: O.Option<ReadonlyArray<string>> = O.some([])
 
 /**
+ * What these acts of the import did: who took each, the rows they touched, and how many of them tell their rows. A
+ * group act tells its rows only while the group's decision is among the acts.
+ */
+const actsTold = Effect.fnUntraced(function* (
+  acts: ReadonlyArray<Stream.Success<ReturnType<typeof importActs>>>
+): Effect.fn.Return<
+  { readonly actors: ReadonlyArray<string>; readonly rows: ReadonlyArray<string>; readonly told: number },
+  S.SchemaError
+> {
+  const groups = A.filter(acts, GroupDecided.Event.is)
+  const rowActs = A.filter(acts, ActCounted.Event.is)
+  const groupActs = A.filter(acts, GroupCounted.Event.is)
+  const decided = A.filterMap(
+    groupActs,
+    Filter.fromPredicateOption((act) => A.findFirst(groups, (group) => group.step === act.step))
+  )
+  const grouped = yield* Effect.forEach(decided, (group) => decodeGroupRows(group.rows), { concurrency: 1 })
+  return {
+    actors: A.appendAll(
+      A.map(rowActs, (act) => act.actor),
+      A.map(groupActs, (act) => act.by)
+    ),
+    rows: A.appendAll(
+      A.map(rowActs, (act) => act.row),
+      A.flatten(A.flatten(grouped))
+    ),
+    told: rowActs.length + decided.length
+  }
+})
+
+/**
  * What keeps a refused group decision from being saved as it was made: none when nothing does, otherwise the group's
  * rows that changed since, with no row when the change was not on one of them or cannot be told.
  *
@@ -59,23 +90,9 @@ export const groupMovedSince = Effect.fnUntraced(function* ({
   if (read.opening !== command.opening || matchingOf(read) !== command.madeOn) return movedAtLarge
   if (last === seen) return O.none()
   const since = importActs({ client, importId, where: { change: { gt: seen, lte: last } } })
-  const acts = yield* Stream.runCollect(since)
-  const groups = A.filter(acts, GroupDecided.Event.is)
-  const rowActs = A.filter(acts, ActCounted.Event.is)
-  const groupActs = A.filter(acts, GroupCounted.Event.is)
-  // The rows of each group act, a decision or its undo. A group decided before `seen` is not among these.
-  const decided = A.filterMap(
-    groupActs,
-    Filter.fromPredicateOption((act) => A.findFirst(groups, (group) => group.step === act.step))
-  )
-  const grouped = yield* Effect.forEach(decided, (group) => decodeGroupRows(group.rows), { concurrency: 1 })
-  const touched = A.appendAll(
-    A.map(rowActs, (act) => act.row),
-    A.flatten(A.flatten(grouped))
-  )
+  const { actors, rows, told } = yield* since.pipe(Stream.runCollect, Effect.flatMap(actsTold))
   const own = yield* decodeGroupRows(command.rows)
-  const changed = A.intersection(A.dedupe(A.flatten(own)), touched)
-  const allTold = rowActs.length + decided.length === last - seen
-  const allMine = A.every(rowActs, (act) => act.actor === me) && A.every(groupActs, (act) => act.by === me)
-  return allTold && allMine && A.isReadonlyArrayEmpty(changed) ? O.none() : O.some(changed)
+  const changed = A.intersection(A.dedupe(A.flatten(own)), rows)
+  const onlyMine = told === last - seen && A.every(actors, (actor) => actor === me)
+  return onlyMine && A.isReadonlyArrayEmpty(changed) ? O.none() : O.some(changed)
 })
