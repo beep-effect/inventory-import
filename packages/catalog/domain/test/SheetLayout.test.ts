@@ -350,7 +350,7 @@ describe("the column a table starts in", () => {
     {
       name: "one row",
       rows: [[t("BLT-1"), n(5), t("loose")]],
-      message: "Row 2 has values in column C, beyond the named columns; they are not imported."
+      message: "Row 2 has values beyond the named columns, in C; they are not imported."
     },
     {
       name: "two rows, the later one nearer the headings",
@@ -358,7 +358,7 @@ describe("the column a table starts in", () => {
         [t("BLT-1"), n(5), Cell.empty, t("far")],
         [t("BLT-2"), n(5), t("near")]
       ],
-      message: "Rows 2 and 3 have values in columns C and D, beyond the named columns; they are not imported."
+      message: "Rows 2 and 3 have values beyond the named columns, in C and D; they are not imported."
     }
   ])(
     "says values past the last heading are not imported, by their letters: $name",

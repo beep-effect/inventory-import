@@ -91,7 +91,7 @@
       {
         "kind": "ExtraCells",
         "level": "Warning",
-        "message": "Row 5 has values in columns G and H, beyond the named columns; they are not imported.",
+        "message": "Row 5 has values beyond the named columns, in G and H; they are not imported.",
         "rows": [5]
       },
       {

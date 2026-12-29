@@ -575,7 +575,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       note({
         kind: "ExtraCells",
         level: "Warning",
-        message: `${Rows(withExtra)} ${withExtra.length === 1 ? "has values" : "have values"} in ${extraColumns.length === 1 ? "column" : "columns"} ${listOf(extraColumns)}, beyond the named columns; they are not imported.`,
+        message: `${Rows(withExtra)} ${withExtra.length === 1 ? "has values" : "have values"} beyond the named columns, in ${listOf(extraColumns)}; they are not imported.`,
         rows: withExtra
       })
     ),
