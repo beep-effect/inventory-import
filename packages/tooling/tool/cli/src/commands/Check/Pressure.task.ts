@@ -1,6 +1,6 @@
 /**
  * The pure reading of a window's refusals: edit-hook lines and CI jobs become one report, with the late checks' median
- * taken only where both the write and the read are known.
+ * counting a refusal whose write or read is unknown as over the limit.
  *
  * **Details**
  *
@@ -8,7 +8,8 @@
  * written as the call returns, and the agent reads the hook's answer then. A failed or timed-out CI job is one
  * refusal named by the job, refused when the job ended, with the write unknown. Its read is when the tell sent its
  * refusal lines to the session that owns the pull request, the session's first sight of the log; a job the tell's
- * record does not hold as sent keeps the read unknown. Without a write, a CI refusal stays out of the median. A job is late when its name is a late check, a partition, or a workflow job whose name is written in
+ * record does not hold as sent keeps the read unknown. Without a write, a late CI refusal counts as over the limit. A
+ * job is late when any check its name joins is a late check, a partition, or a workflow job whose name is written in
  * `ci.yml` and that holds a refusing step.
  *
  * @packageDocumentation
@@ -33,13 +34,16 @@ import { EditOutcome } from "../Hook/EditOnce.schema.ts"
 import { staticLateJobs } from "../Laws/LateChecks.check.ts"
 import type { ToldEntry } from "../Orchestrator/Tell.schema.ts"
 import { ToldOutcome } from "../Orchestrator/Tell.schema.ts"
-import { bareJobName } from "./CiPartition.schema.ts"
+import type { Partition } from "./CiPartition.schema.ts"
+import { PartitionWork, bareJobName, checksInJob } from "./CiPartition.schema.ts"
 import { previousPartitionNames } from "./CiPartitions.data.ts"
 import { ByFileLaw } from "./LawsByFile.schema.ts"
 import {
   DiagnosticTiming,
   EditStage,
   FirstDiagnostic,
+  LateReading,
+  LateTime,
   PressureReport,
   PressureShare,
   PressureStage,
@@ -50,10 +54,16 @@ import {
 /** Laws that ran as by-file ledger laws at the baseline before their ledgers were worked down and removed. */
 const baselineGraduatedLaws: ReadonlyArray<string> = ["comment-paths"]
 
+/** The name `hook edit` refuses a type error under. The type-check ran only in CI at the baseline. */
+const typeCheckName = "types"
+
+/** The late checks `hook edit` answers for, by the names it refuses under. */
+const lateAtEdit: ReadonlyArray<string> = A.flatten([ByFileLaw.literals, baselineGraduatedLaws, [typeCheckName]])
+
 /**
  * The names a refusal is late under: the committed late checks, the partition names GitHub shows for matrix jobs, and
- * the workflow jobs whose names are written beside a refusing step. At the December 10 baseline the ledger laws
- * ran only in CI. Keep counting them when the edit stage reports a law by its own name.
+ * the workflow jobs whose names are written beside a refusing step. At the December 10 baseline the ledger laws and
+ * the type-check ran only in CI. Keep counting them when the edit stage reports them by their own names.
  *
  * @category converting
  */
@@ -67,11 +77,41 @@ export const lateNamesOf = (input: {
       input.listed,
       input.partitions,
       A.map(previousPartitionNames, (previous) => previous.name),
-      ByFileLaw.literals,
-      baselineGraduatedLaws,
+      lateAtEdit,
       staticLateJobs(input.workflow)
     ])
   )
+
+/**
+ * The names of the late checks that can answer before a push: those `hook edit` runs on the written file, and the law
+ * partitions, which the pre-push hook runs before anything leaves the machine.
+ *
+ * **Details**
+ *
+ * Every other partition answers only in CI: the package checks with their tests and builds, the slow tests, the
+ * journeys, the proofs and Fallow. A former partition name counts when any partition that took over its work is a law
+ * partition.
+ *
+ * @category converting
+ */
+export const answerableNamesOf = (table: ReadonlyArray<Partition>): HashSet.HashSet<string> => {
+  const laws = A.filter(table, (partition) => PartitionWork.guards.Laws(partition.work))
+  const isLaw = (id: Partition["id"]) => A.some(laws, (partition) => partition.id === id)
+  const former = A.filter(previousPartitionNames, (previous) => A.some(previous.ids, isLaw))
+  return HashSet.fromIterable(
+    A.flatten([lateAtEdit, A.map(laws, (partition) => partition.name), A.map(former, (previous) => previous.name)])
+  )
+}
+
+/**
+ * Whether any of the checks one refusal's name joins is among the names.
+ *
+ * @category predicates
+ */
+export const holdsAnyOf =
+  (names: HashSet.HashSet<string>) =>
+  (check: string): boolean =>
+    A.some(checksInJob(check), (part) => HashSet.has(names, part))
 
 /**
  * The value at a percentile of a sorted list, by nearest rank: `ceil(p / 100 * n) - 1`.
@@ -106,6 +146,34 @@ const ranked = (input: {
 /** The time from the write to the read, when both are known. */
 const spanOf = (refusal: Pick<Refusal, "written" | "read">): O.Option<Duration.Duration> =>
   O.flatMap(refusal.written, (written) => O.map(refusal.read, (read) => DateTime.distance(written, read)))
+
+/** The goal's limits for the time from the write to the read of a late refusal. */
+const lateLimits = { median: Duration.seconds(40), p90: Duration.minutes(3) }
+
+/** Nearest rank over a whole group: the known times in order, then every refusal missing an end. */
+const lateTimeOf = (input: {
+  readonly refusals: ReadonlyArray<Refusal>
+  readonly percentile: number
+  readonly limit: Duration.Duration
+}): LateTime => {
+  const spans = A.map(input.refusals, spanOf)
+  const known = A.getSomes(spans)
+  const times = A.map(A.sort(known, Duration.Order), (time): LateTime => LateTime.cases.Known.make({ time }))
+  const over = A.map(A.filter(spans, O.isNone), (): LateTime => LateTime.cases.Over.make({ limit: input.limit }))
+  return O.getOrElse(nearestRank({ sorted: A.appendAll(times, over), percentile: input.percentile }), () =>
+    LateTime.cases.NoRefusal.make({})
+  )
+}
+
+const lateReadingOf = (refusals: ReadonlyArray<Refusal>): LateReading => {
+  const onlyCi = A.length(A.filter(refusals, (one) => PressureStage.is.ci(one.stage)))
+  return LateReading.make({
+    beforePush: refusals.length - onlyCi,
+    onlyCi,
+    median: lateTimeOf({ refusals, percentile: 50, limit: lateLimits.median }),
+    p90: lateTimeOf({ refusals, percentile: 90, limit: lateLimits.p90 })
+  })
+}
 
 const highest = (peaks: ReadonlyArray<ByteSize.ByteSize>): O.Option<ByteSize.ByteSize> =>
   A.last(A.sort(peaks, ByteSize.Order))
@@ -327,6 +395,7 @@ export const reportOf = (input: {
   readonly jobs: ReadonlyArray<WorkflowJob>
   readonly told: ReadonlyArray<ToldEntry>
   readonly late: (check: string) => boolean
+  readonly answerable: (check: string) => boolean
 }): PressureReport => {
   const ofJob = refusalOfJob(toldReads(input.told))
   const edits = A.map(input.records, (record) => ({ record, refusals: refusalsOfRecord(record) }))
@@ -349,8 +418,8 @@ export const reportOf = (input: {
     refusals,
     lateComplete: complete.length,
     lateIncomplete: late.length - complete.length,
-    lateMedian: ranked({ durations: complete, percentile: 50 }),
-    lateP90: ranked({ durations: complete, percentile: 90 }),
+    every: lateReadingOf(late),
+    answerable: lateReadingOf(A.filter(late, (one) => input.answerable(one.check))),
     shares: sharesOf(late),
     byDigest: costsByDigest(input.records),
     byHook: costsByHook(input.records),
@@ -380,10 +449,17 @@ interface Reading {
   readonly note: O.Option<string>
 }
 
-const weeklySampleOf = ({ span, asOf, report, note }: Reading): PressureTake["weekly"] => {
+/** The fewest calls of one hook version, and the fewest timed late refusals, a window is read from. */
+const fewestRuns = 20
+
+const hasEnoughCalls = (report: PressureReport): boolean =>
+  A.some(report.byDigest, (row) => O.isSome(row.hookDigest) && row.editCalls >= fewestRuns)
+
+const sampleOf = ({ span, asOf, report, note }: Reading): PressureTake["sample"] => {
   if (DateTime.isGreaterThan(span.until, asOf)) return "OpenWindow"
-  if (!span.since.pipe(DateTime.distance(span.until), Duration.equals(Duration.days(7)))) return "DifferentDuration"
   if (O.isSome(note)) return "PartialCensus"
+  if (!hasEnoughCalls(report)) return "TooFewCalls"
+  if (report.lateComplete < fewestRuns) return "TooFewTimedLate"
   if (report.useful.samples === 0) return "NoUsefulReplies"
   if (report.lateUseful.samples === 0) return "NoUsefulLateReplies"
   return "Measured"
@@ -391,15 +467,43 @@ const weeklySampleOf = ({ span, asOf, report, note }: Reading): PressureTake["we
 
 /**
  * Keep the requested window and the census start with the observed counts.
- * A complete census alone cannot establish a useful weekly sample.
+ * A complete census alone cannot establish a useful sample.
  *
  * @category converting
  */
 export const pressureTakeOf = (reading: Reading): PressureTake =>
-  PressureTake.make({ ...reading, complete: O.isNone(reading.note), weekly: weeklySampleOf(reading) })
+  PressureTake.make({ ...reading, complete: O.isNone(reading.note), sample: sampleOf(reading) })
 
 const timingLine = (timing: PressureReport["useful"]): string =>
-  `useful ${timing.samples}  generic ${timing.generic}  unknown ${timing.unknown}  median ${shown(timing.median)}  p90 ${shown(timing.p90)}`
+  `useful ${timing.samples}  generic ${timing.generic}  unknown ${timing.unknown}  median of useful ${shown(timing.median)}  p90 of useful ${shown(timing.p90)}`
+
+const lateTimeWord = (time: LateTime): string =>
+  LateTime.match(time, {
+    NoRefusal: () => "none",
+    Known: (known) => Duration.format(known.time),
+    Over: (over) => `over ${Duration.format(over.limit)}`
+  })
+
+const shareWord = (at: { readonly count: number; readonly of: number }): string =>
+  at.of === 0 ? "0 of 0" : `${at.count} of ${at.of} (${((at.count / at.of) * 100).toFixed(1)}%)`
+
+const readingLines = (at: {
+  readonly name: string
+  readonly reading: PressureReport["every"]
+}): ReadonlyArray<string> => {
+  const { beforePush, onlyCi, median, p90 } = at.reading
+  const of = beforePush + onlyCi
+  return [
+    `${at.name}: caught before a push ${shareWord({ count: beforePush, of })}  seen only in CI ${shareWord({ count: onlyCi, of })}`,
+    `${at.name}: median ${lateTimeWord(median)}  p90 ${lateTimeWord(p90)}, an unknown write counted as over the limit`
+  ]
+}
+
+/** An aggregate that leaves refusals out says so in place of a percentile, which would read as the whole window's. */
+const aggregateLine = (timing: PressureReport["useful"]): string =>
+  timing.unknown === 0
+    ? timingLine(timing)
+    : `useful ${timing.samples}  generic ${timing.generic}  unknown ${timing.unknown}  no percentile while some are unknown`
 
 /**
  * The lines `check pressure` prints for one take.
@@ -419,12 +523,12 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
   })
   const medianLines = take.complete
     ? [
-        `first diagnostic  ${timingLine(report.useful)}`,
-        `first diagnostic, late checks  ${timingLine(report.lateUseful)}`,
+        `first diagnostic  ${aggregateLine(report.useful)}`,
+        `first diagnostic, late checks  ${aggregateLine(report.lateUseful)}`,
         ...A.map(report.byCheck, (row) => `${row.check}  ${row.harness}  ${timingLine(row.timing)}`),
         `late with both ends: ${report.lateComplete}`,
-        `late median: ${shown(report.lateMedian)}`,
-        `late 90th: ${shown(report.lateP90)}`,
+        ...readingLines({ name: "every late check", reading: report.every }),
+        ...readingLines({ name: "late checks that can answer before a push", reading: report.answerable }),
         ...R.collect(reasons, (why, ones) => `late with an unknown end: ${ones.length} (${why})`)
       ]
     : ["The median is withheld until every run of the window is read."]
@@ -446,7 +550,7 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
   )
   return A.flatten([
     [
-      `${take.repository}  ${DateTime.formatIso(take.span.since)} to ${DateTime.formatIso(take.span.until)}  weekly sample: ${take.weekly}`
+      `${take.repository}  ${DateTime.formatIso(take.span.since)} to ${DateTime.formatIso(take.span.until)}  sample: ${take.sample}`
     ],
     O.match(take.note, { onNone: () => A.empty<string>(), onSome: (note) => [note] }),
     refusalLines,

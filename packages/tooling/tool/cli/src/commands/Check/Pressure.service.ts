@@ -14,7 +14,6 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
@@ -31,7 +30,7 @@ import { ToldRecord } from "../Orchestrator/ToldRecord.service.ts"
 import { partitions } from "./CiPartitions.data.ts"
 import { lateCheckNames, lateChecks } from "./LateChecks.data.ts"
 import type { PressureTake } from "./Pressure.schema.ts"
-import { lateNamesOf, pressureTakeOf, reportOf } from "./Pressure.task.ts"
+import { answerableNamesOf, holdsAnyOf, lateNamesOf, pressureTakeOf, reportOf } from "./Pressure.task.ts"
 
 /**
  * One window as `check pressure` reads it: the take, and the calls the census made.
@@ -102,7 +101,8 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
       records: kept,
       jobs: A.flatMap(read.reads, (one) => one.jobs),
       told,
-      late: (check) => HashSet.has(late, check)
+      late: holdsAnyOf(late),
+      answerable: holdsAnyOf(answerableNamesOf(partitions))
     })
     const complete = read.plan.left === 0
     return {
