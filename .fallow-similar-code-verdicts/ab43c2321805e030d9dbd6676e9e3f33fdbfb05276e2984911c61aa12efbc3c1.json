@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ab43c2321805e030d9dbd6676e9e3f33fdbfb05276e2984911c61aa12efbc3c1",
+  "review_key": "similar-code:review:v1:02640a695d0e79c3422c54a23550f66b79c1757caf8709cb56aaa8d95c1f816f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One reads the last take-back while the import stands taken back and counts removed, restored and kept items; the other reads the last confirm while it stands imported and counts created and replaced ones. The opening words are alike; the event, the condition and the counts differ."
+}

@@ -49,8 +49,9 @@ type Refusal = StorageUnavailable | ImportNotFound | NotSignedIn
 type Server = {
   readonly press: MutableRef.MutableRef<Effect.Effect<PressStanding, Refusal>>
   readonly view: Deferred.Deferred<ImportView>
-  readonly reads: MutableRef.MutableRef<Effect.Effect<ImportView>>
+  readonly reads: MutableRef.MutableRef<Effect.Effect<ImportView, Refusal>>
   readonly asked: MutableRef.MutableRef<number>
+  readonly viewed: MutableRef.MutableRef<number>
 }
 
 type Page = Server & {
@@ -72,13 +73,18 @@ const loadedWith = Effect.fnUntraced(function* (keeps: O.Option<string>): Effect
   const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
   const press = MutableRef.make<Effect.Effect<PressStanding, Refusal>>(Effect.succeed("NotReceived"))
   const view = yield* Deferred.make<ImportView>()
-  const reads = view.pipe(Deferred.await, MutableRef.make)
+  const reads = view.pipe(Deferred.await, MutableRef.make<Effect.Effect<ImportView, Refusal>>)
   const asked = MutableRef.make(0)
+  const viewed = MutableRef.make(0)
   const registry = yield* registryOnTestClock({
     ...registryStart,
     endpoints: {
       imports: {
-        get: () => Effect.suspend(() => MutableRef.get(reads)),
+        get: () =>
+          Effect.suspend(() => {
+            MutableRef.update(viewed, Num.increment)
+            return MutableRef.get(reads)
+          }),
         press: ({ params }: { readonly params: { readonly commandId: ConfirmId } }) =>
           Effect.suspend(() => {
             if (params.commandId === commandId) MutableRef.update(asked, Num.increment)
@@ -98,6 +104,7 @@ const loadedWith = Effect.fnUntraced(function* (keeps: O.Option<string>): Effect
     view,
     reads,
     asked,
+    viewed,
     kept: () => storage.getItem(key),
     found: () => registry.get(pressBeforeOf(id))
   }
@@ -125,7 +132,7 @@ describe("a press made before the page was loaded again", () => {
       expect(t.found()).toEqual(O.some("Checking"))
       yield* TestClock.adjust("33 seconds")
       expect(t.found()).toEqual(O.some("Checking"))
-      yield* TestClock.adjust("4 seconds")
+      yield* TestClock.adjust("6 seconds")
       expect(t.found()).toEqual(O.some("Lost"))
     })
   )
@@ -162,7 +169,7 @@ describe("a press made before the page was loaded again", () => {
       const t = yield* loadedAgain
       MutableRef.set(t.press, Effect.succeed("Sent"))
       yield* read({ page: t, answer: open })
-      yield* TestClock.adjust("37 seconds")
+      yield* TestClock.adjust("39 seconds")
       expect(t.found()).toEqual(O.some("Unknown"))
     })
   )
@@ -184,7 +191,7 @@ describe("a press made before the page was loaded again", () => {
     "is said nothing more of once the person presses again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadedAgain
-      yield* TestClock.adjust("37 seconds")
+      yield* TestClock.adjust("39 seconds")
       const again = ConfirmId.make("8d1f0b1e-6c2a-4f0e-8b39-5f2f9c0b7a22")
       keepPress({ registry: t.registry, id, commandId: again })
       yield* settle
@@ -198,7 +205,7 @@ describe("a press made before the page was loaded again", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadedAgain
       yield* read({ page: t, answer: open })
-      yield* TestClock.adjust("37 seconds")
+      yield* TestClock.adjust("39 seconds")
       expect(t.found()).toEqual(O.some("Lost"))
       MutableRef.set(t.press, Effect.succeed("Sent"))
       yield* TestClock.adjust("30 seconds")
@@ -216,7 +223,7 @@ describe("a press made before the page was loaded again", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const kept = yield* loadedAgain.pipe(
         Effect.tap((page) => read({ page, answer: open })),
-        Effect.tap(() => TestClock.adjust("37 seconds")),
+        Effect.tap(() => TestClock.adjust("39 seconds")),
         Effect.map((page) => {
           expect(page.found()).toEqual(O.some("Lost"))
           return O.fromNullOr(page.kept())
@@ -238,7 +245,7 @@ describe("a press made before the page was loaded again", () => {
       const t = yield* loadedWith(press)
       yield* read({ page: t, answer: open })
       expect(t.found()).toEqual(O.some("CheckingLater"))
-      yield* TestClock.adjust("37 seconds")
+      yield* TestClock.adjust("39 seconds")
       expect([t.found(), t.kept()]).toEqual([O.some("Lost"), null])
     })
   )
@@ -247,7 +254,7 @@ describe("a press made before the page was loaded again", () => {
     "is none where an older release kept the id alone",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadedWith(O.some(commandId))
-      yield* TestClock.adjust("37 seconds")
+      yield* TestClock.adjust("39 seconds")
       expect([t.found(), MutableRef.get(t.asked)]).toEqual([O.none(), 0])
     })
   )
@@ -259,7 +266,7 @@ describe("a press made before the page was loaded again", () => {
       yield* TestClock.adjust("2 minutes")
       expect(t.found()).toEqual(O.some("Checking"))
       yield* read({ page: t, answer: open })
-      yield* TestClock.adjust("2 seconds")
+      yield* TestClock.adjust("4 seconds")
       expect(t.found()).toEqual(O.some("Lost"))
     })
   )
@@ -277,6 +284,117 @@ describe("a press made before the page was loaded again", () => {
       yield* Deferred.succeed(answers, open)
       yield* settle
       expect([t.found(), t.kept()]).toEqual([O.none(), null])
+    })
+  )
+
+  it.effect(
+    "is asked about for ten minutes at most, every half minute once it was told of, and its line stays after",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadedAgain
+      yield* read({ page: t, answer: open })
+      yield* TestClock.adjust("39 seconds")
+      const told = MutableRef.get(t.asked)
+      yield* TestClock.adjust("5 minutes")
+      expect(MutableRef.get(t.asked)).toBe(told + 10)
+      yield* TestClock.adjust("5 minutes")
+      const asked = MutableRef.get(t.asked)
+      expect(asked).toBeLessThanOrEqual(told + 20)
+      yield* TestClock.adjust("1 hour")
+      expect([MutableRef.get(t.asked), t.found()]).toEqual([asked, O.some("Lost")])
+      // Recorded after the asking stopped: an ordinary read of the import finds it closed.
+      MutableRef.set(t.reads, Effect.succeed(imported))
+      importViewOf(id).askAgain(t.registry, O.none())
+      yield* settle
+      expect(t.found()).toEqual(O.none())
+    })
+  )
+
+  it.effect(
+    "is asked about every half minute once the import's read failed, and often while that read is still out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadedAgain
+      yield* TestClock.adjust("40 seconds")
+      const out = MutableRef.get(t.asked)
+      yield* TestClock.adjust("20 seconds")
+      expect(MutableRef.get(t.asked)).toBe(out + 10)
+      yield* read({ page: t, answer: open })
+      MutableRef.set(t.reads, unread)
+      importViewOf(id).askAgain(t.registry, O.none())
+      yield* settle
+      yield* TestClock.adjust("2 seconds")
+      const failed = MutableRef.get(t.asked)
+      yield* TestClock.adjust("2 minutes")
+      expect(MutableRef.get(t.asked)).toBe(failed + 4)
+    })
+  )
+
+  it.effect(
+    "is asked about every half minute from the first failure of the import's read, just after the page was loaded too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadedAgain
+      yield* read({ page: t, answer: open })
+      MutableRef.set(t.reads, unread)
+      importViewOf(id).askAgain(t.registry, O.none())
+      yield* settle
+      yield* TestClock.adjust("2 seconds")
+      const failed = MutableRef.get(t.asked)
+      yield* TestClock.adjust("28 seconds")
+      expect(MutableRef.get(t.asked)).toBe(failed)
+      yield* TestClock.adjust("2 seconds")
+      expect(MutableRef.get(t.asked)).toBe(failed + 1)
+    })
+  )
+
+  it.effect(
+    "has the import read again once for each new answer, not at every question",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadedAgain
+      yield* read({ page: t, answer: open })
+      MutableRef.set(t.reads, Effect.succeed(open))
+      const viewed = MutableRef.get(t.viewed)
+      MutableRef.set(t.press, Effect.succeed("Sent"))
+      yield* TestClock.adjust("5 minutes")
+      expect([MutableRef.get(t.viewed), t.found()]).toEqual([viewed + 1, O.some("Unknown")])
+      MutableRef.set(t.press, Effect.succeed("Recorded"))
+      yield* TestClock.adjust("30 seconds")
+      expect([MutableRef.get(t.viewed), t.found()]).toEqual([viewed + 2, O.none()])
+    })
+  )
+
+  it.effect(
+    "stays unknown while the import is being read again, and is not told of again by the next page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const kept = yield* loadedAgain.pipe(
+        Effect.tap(
+          Effect.fnUntraced(function* (page): Effect.fn.Return<void, never, Scope.Scope> {
+            MutableRef.set(page.press, Effect.succeed("Sent"))
+            yield* read({ page, answer: open })
+            yield* TestClock.adjust("39 seconds")
+            expect(page.found()).toEqual(O.some("Unknown"))
+            MutableRef.set(page.reads, Effect.never)
+            importViewOf(id).askAgain(page.registry, O.none())
+            yield* TestClock.adjust("1 minute")
+            expect(page.found()).toEqual(O.some("Unknown"))
+          })
+        ),
+        Effect.map((page) => O.fromNullOr(page.kept())),
+        Effect.scoped
+      )
+      const next = yield* loadedWith(kept)
+      yield* TestClock.adjust("2 minutes")
+      expect([next.found(), MutableRef.get(next.asked)]).toEqual([O.none(), 0])
+    })
+  )
+
+  it.effect(
+    "is not said to have left the import open where a read made for it finds it imported",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* loadedAgain
+      yield* read({ page: t, answer: open })
+      MutableRef.set(t.reads, Effect.succeed(imported))
+      yield* TestClock.adjust("2 minutes")
+      const status = O.map(importViewOf(id).peek(t.registry), (view) => view.status)
+      expect([status, t.found()]).toEqual([O.some("Imported"), O.none()])
     })
   )
 

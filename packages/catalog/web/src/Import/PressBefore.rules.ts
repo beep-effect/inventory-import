@@ -60,45 +60,75 @@ const mayArriveFor = Duration.seconds(35)
 export const isLate = (input: { readonly loaded: DateTime.Utc; readonly asked: DateTime.Utc }): boolean =>
   input.loaded.pipe(DateTime.distance(input.asked), Duration.isGreaterThanOrEqualTo(mayArriveFor))
 
-/** What one question about the press found: the server's answer where there was one, and the page as it stood then. */
-type Heard = {
-  readonly standing: O.Option<PressStanding>
-  readonly late: boolean
-  readonly open: boolean
-}
+/** How long a loaded page asks. A press recorded after that shows through the ordinary reads of the import. */
+const askedFor = Duration.minutes(10)
 
 /**
- * How long to wait before the press is asked about again. One the server has no record of is asked about often until
- * the import is on screen, so that it is told of as soon as the import is.
+ * Whether a page loaded then still asks about the press now.
+ *
+ * @category predicates
+ */
+export const isStillAsked = (input: { readonly loaded: DateTime.Utc; readonly now: DateTime.Utc }): boolean =>
+  input.loaded.pipe(DateTime.distance(input.now), Duration.isLessThan(askedFor))
+
+/**
+ * How long to wait before the press is asked about again. One the server has no record of is asked about often until it
+ * is told of, which waits for the import to be read. Seldom from the first failure of that read: the server is in
+ * trouble then, and each answer about the press has the failed read made again.
  *
  * @category getters
  */
-export const askedAgainIn = ({ standing, late, open }: Heard): Duration.Duration => {
-  const untold = !open && O.exists(standing, PressStanding.is.NotReceived)
-  return late && !untold ? askedLaterEvery : askedEvery
+export const askedAgainIn = (input: {
+  readonly standing: O.Option<PressStanding>
+  readonly late: boolean
+  readonly failed: boolean
+  readonly found: O.Option<PressFound>
+}): Duration.Duration => {
+  const told = O.exists(input.found, PressFound.is.Lost)
+  const soon = !input.late || (!told && O.exists(input.standing, PressStanding.is.NotReceived))
+  return soon && !input.failed ? askedEvery : askedLaterEvery
 }
 
-const foundSent = PressFound.pick(["Arrived", "Unknown"]).is
+/**
+ * Whether the import is to be read again for what the server says of the press: the one on screen was read before that,
+ * and only a read made after it says what came of the press. Once for each answer that differs from the last.
+ *
+ * @category predicates
+ */
+export const isReadFor = (input: {
+  readonly standing: PressStanding
+  readonly late: boolean
+  readonly open: boolean
+  readonly since: boolean
+}): boolean => input.open && !input.since && (input.late || !PressStanding.is.NotReceived(input.standing))
 
 /**
  * What is found of the press now: `before` where the server did not answer. `late` says the answer was asked for after
- * the request of the page that left is most likely over; `open` that the page has read the import, and it is still open.
- * Neither an unknown press nor an open import is told of over an import that is not on screen yet.
+ * the request of the page that left is most likely over; `open` that the import on screen is read and open; `since`
+ * that it was read after the server first gave this answer. An import is called open only where all three hold.
  *
  * @category getters
  */
-export const pressFoundOf = (input: Heard & { readonly before: PressFound }): PressFound =>
-  O.match(input.standing, {
+export const pressFoundOf = (input: {
+  readonly standing: O.Option<PressStanding>
+  readonly late: boolean
+  readonly open: boolean
+  readonly since: boolean
+  readonly before: PressFound
+}): PressFound => {
+  const stillOpen = input.late && input.open && input.since
+  return O.match(input.standing, {
     onNone: () => input.before,
     onSome: PressStanding.match({
       Recorded: () => PressFound.Enum.Arrived,
-      // The model may have refused it: an import read again after the press was found, and still open this long after,
-      // is not said to be on its way.
+      // The model may have refused it: an import still open this long after is not said to be on its way, and that stays
+      // said while the import is being read again.
       Sent: () =>
-        input.late && input.open && foundSent(input.before) ? PressFound.Enum.Unknown : PressFound.Enum.Arrived,
-      NotReceived: () => (input.late && input.open ? PressFound.Enum.Lost : input.before)
+        stillOpen || PressFound.is.Unknown(input.before) ? PressFound.Enum.Unknown : PressFound.Enum.Arrived,
+      NotReceived: () => (stillOpen ? PressFound.Enum.Lost : input.before)
     })
   })
+}
 
 /**
  * The words for what was found of the press.

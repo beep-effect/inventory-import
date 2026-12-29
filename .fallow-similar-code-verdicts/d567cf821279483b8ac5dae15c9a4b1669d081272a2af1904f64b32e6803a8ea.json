@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d567cf821279483b8ac5dae15c9a4b1669d081272a2af1904f64b32e6803a8ea",
+  "review_key": "similar-code:review:v1:40fa94198f12d9f157ef76a8220ca5c4c55aeb5bcc96721cf44722c8549408eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "headerLineSentence is the grey line that always stands under the title: who took the import back or imported it, and when, or that it is being taken back. finishedLateSentence is an optional notice, present only for a take-back that finished late, and names neither person nor time. They share only the search for the last take-back."
+}

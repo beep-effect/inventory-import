@@ -341,7 +341,7 @@ describe("the import page", () => {
       const t = yield* world(pageStart)
       t.registry.mount(followPressOf(id))
       yield* readsAnswer
-      yield* TestClock.adjust("37 seconds")
+      yield* TestClock.adjust("39 seconds")
       const unknown = yield* drawn(t.registry)
       expect([pressSaid(unknown), says(unknown)]).toEqual([["has not gone through so far"], ["THE REVIEW"]])
       MutableRef.set(t.press, Effect.succeed("Sent"))

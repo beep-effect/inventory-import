@@ -14,6 +14,7 @@ import type * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -263,15 +264,20 @@ describe("the review's confirm", () => {
   )
 
   it.effect.each([
-    { came: "lost", kept: true, refusal: StorageUnavailable.make({ during: "Write" }) },
+    { came: "lost", kept: true, ends: Exit.fail(StorageUnavailable.make({ during: "Write" })) },
     {
       came: "a refusal",
       kept: false,
-      refusal: DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), change: 0 })
+      ends: Exit.fail(DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), change: 0 }))
+    },
+    {
+      came: "imported",
+      kept: false,
+      ends: Exit.succeed(viewAt({ id: importNo(62), change: 1, status: "Imported", result: O.none() }))
     }
   ])(
     "keeps the press for a page loaded again until its answer: $came",
-    Effect.fnUntraced(function* ({ kept, refusal }): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+    Effect.fnUntraced(function* ({ kept, ends }): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const { storage } = yield* installTabStorage()
       const id = importNo(62)
       const t = yield* world(id)
@@ -286,7 +292,7 @@ describe("the review's confirm", () => {
           O.map((press) => press.commandId)
         )
       expect(keeps()).toEqual(O.some(commandId))
-      yield* Deferred.fail(first.answer, refusal)
+      yield* Deferred.done(first.answer, ends)
       yield* settle
       expect(keeps()).toEqual(kept ? O.some(commandId) : O.none())
     })

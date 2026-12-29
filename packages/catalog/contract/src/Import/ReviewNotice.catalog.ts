@@ -120,7 +120,7 @@ export const reviewNotices = {
     PressLost:
       "Your press on Import has not gone through so far, and this import is still open. Once its rows are shown, you can press Import again: two presses never import the file twice.",
     PressUnknown:
-      "Your press on Import arrived, but this import is still open and the app cannot tell yet what came of the press. Once its rows are shown, you can check them and press Import again: two presses never import the file twice. This page asks again by itself.",
+      "Your press on Import arrived, but this import is still open and the app cannot tell yet what came of the press. Once its rows are shown, you can check them and press Import again: two presses never import the file twice.",
     NoneImported: "Nothing was imported",
     AnotherDraft:
       "This review was showing decisions another person made in this browser, not saved yet. It now shows the import for you: check it, then import.",
@@ -342,8 +342,8 @@ export const reviewNotices = {
       reviewed: false
     }),
     PressUnknown: modelEntry({
-      text: "Tu pulsación en Importar llegó, pero esta importación sigue abierta y la aplicación todavía no puede saber qué resultó de la pulsación. Cuando se muestren sus filas, puedes revisarlas y pulsar Importar de nuevo: dos pulsaciones nunca importan el archivo dos veces. Esta página vuelve a preguntar por sí sola.",
-      sourceHash: "8efcd6a2cb5b5f0ead8fb11e1f9ba986327e5f1e58e5fc292bbaccc323edba77",
+      text: "Tu pulsación en Importar llegó, pero esta importación sigue abierta y la aplicación todavía no puede saber qué resultó de la pulsación. Cuando se muestren sus filas, puedes revisarlas y pulsar Importar de nuevo: dos pulsaciones nunca importan el archivo dos veces.",
+      sourceHash: "e15a229408dbf303066eafd3a7823dda66760517b12b90d48ba762602043965e",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-28",
       reviewed: false

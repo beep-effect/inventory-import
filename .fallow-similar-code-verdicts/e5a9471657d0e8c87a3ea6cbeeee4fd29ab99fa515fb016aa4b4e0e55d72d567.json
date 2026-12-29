@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e5a9471657d0e8c87a3ea6cbeeee4fd29ab99fa515fb016aa4b4e0e55d72d567",
+  "review_key": "similar-code:review:v1:3706edca8fbd6c3f47f4ca6c8fb92f3db56d08cb104823e44e1d34419061f3f9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ReadFailed is the UI package's red alert that takes the place of what could not be read, with Try again. NotReadAgain is a quiet line above a step that stays drawn, saying that it may be out of date and when it is read again. ReadFailed in its place would call a page that is still usable failed."
+}

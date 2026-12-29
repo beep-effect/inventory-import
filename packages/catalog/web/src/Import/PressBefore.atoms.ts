@@ -1,6 +1,7 @@
 /**
  * A press on Import whose page was loaded again before it was answered: it is kept in the tab, and the page loaded
- * after it asks the server what became of it, beside the reads of the import, which wait while an import is written.
+ * after it asks the server what became of it, for ten minutes at most, beside the reads of the import, which wait while
+ * an import is written.
  * The one thing not to break: the press is asked about and never sent again.
  *
  * @packageDocumentation
@@ -28,7 +29,15 @@ import { member } from "@inventory/client/Member.atoms"
 import { call } from "../Catalog.runtime.ts"
 import { MemberRef } from "../Draft/values/MemberRef.value.ts"
 import { importViewOf } from "./ImportView.atoms.ts"
-import { askedAgainIn, firstFoundOf, isLate, pressFoundOf, pressKey } from "./PressBefore.rules.ts"
+import {
+  askedAgainIn,
+  firstFoundOf,
+  isLate,
+  isReadFor,
+  isStillAsked,
+  pressFoundOf,
+  pressKey
+} from "./PressBefore.rules.ts"
 import { readAgainByItself } from "./ReadAgain.rules.ts"
 import { KeptPress } from "./values/KeptPress.value.ts"
 import { PressFound } from "./values/PressFound.value.ts"
@@ -62,8 +71,8 @@ const foundOf = perKey((key: string) =>
   ).pipe(Atom.keepAlive)
 )
 
-/** Whether the press was found recorded: an import read after that and still open was opened again since. */
-const recordedOf = perKey((_key: string) => Atom.make(false).pipe(Atom.keepAlive))
+/** The server's last answer about the press that the import was read again for. */
+const readForOf = perKey((_key: string) => Atom.make(O.none<PressStanding>()).pipe(Atom.keepAlive))
 
 type PressKept = { readonly commandId: ConfirmId; readonly at: DateTime.Utc; readonly loaded: DateTime.Utc }
 
@@ -117,13 +126,10 @@ const saidOnce = PressFound.pick(["Lost", "Unknown"]).is
 const readOpen = (read: Atom.Type<ReturnType<typeof importViewOf>>): boolean =>
   AsyncResult.isSuccess(read) && !read.waiting && ImportStatus.is.Open(read.value.status)
 
-/**
- * Reads the import again once the server has the press: the one on screen was read before that, and only a read made
- * after it says what came of the press.
- */
-const readSince = (input: PressOn & { readonly standing: PressStanding }): void => {
+/** Reads the import again for what the server says of the press now. */
+const readFor = (input: PressOn & { readonly standing: PressStanding }): void => {
   const { registry, id, key, standing } = input
-  if (PressStanding.is.Recorded(standing)) registry.set(recordedOf(key), true)
+  registry.set(readForOf(key), O.some(standing))
   importViewOf(id).askAgain(registry, O.none())
 }
 
@@ -141,16 +147,22 @@ const askedOnce = Effect.fnUntraced(function* (
   const { registry, id, key, loaded } = input
   const asked = yield* DateTime.now
   const standing = yield* standingOf(input)
-  const heard = { standing, late: isLate({ loaded, asked }), open: readOpen(registry.get(importViewOf(id))) }
-  const found = O.map(registry.get(foundOf(key)), (before) => pressFoundOf({ before, ...heard }))
+  const late = isLate({ loaded, asked })
+  const read = registry.get(importViewOf(id))
+  const open = readOpen(read)
+  const since = O.exists(O.all([standing, registry.get(readForOf(key))]), ([now, last]) => now === last)
+  const found = O.map(registry.get(foundOf(key)), (before) => pressFoundOf({ before, standing, late, open, since }))
   registry.set(foundOf(key), found)
   if (O.exists(found, saidOnce)) tabStorage.remove(key)
-  const arrived = O.filter(standing, (now) => heard.open && !PressStanding.is.NotReceived(now))
-  O.map(arrived, (standing) => readSince({ registry, id, key, standing }))
-  return askedAgainIn(heard)
+  const unread = O.filter(standing, (standing) => isReadFor({ standing, late, open, since }))
+  O.map(unread, (standing) => readFor({ registry, id, key, standing }))
+  return askedAgainIn({ standing, late, failed: AsyncResult.isFailure(read), found })
 })
 
-/** The server will not answer about the press: a removed import has none, and any other failure is asked about later. */
+/**
+ * The server will not answer about the press: a removed import has none, and after any other failure this page says
+ * nothing more, and the next one loaded asks again.
+ */
 const unanswerable =
   (press: PressAt) =>
   (error: unknown): Effect.Effect<void> =>
@@ -166,14 +178,21 @@ const askedOf = perKey((id: ImportId) =>
     return O.match(asking, {
       onNone: () => Effect.void,
       onSome: (press) =>
-        askedOnce(press).pipe(Effect.flatMap(Effect.sleep), Effect.forever, Effect.catch(unanswerable(press)))
+        askedOnce(press).pipe(
+          Effect.flatMap(Effect.sleep),
+          Effect.andThen(DateTime.now),
+          Effect.repeat({ while: (now) => isStillAsked({ loaded: press.loaded, now }) }),
+          Effect.asVoid,
+          Effect.catch(unanswerable(press))
+        )
     })
   })
 )
 
 /**
  * Mounted by the page while the address names an import: a press made before the page was loaded again is asked about
- * until the import is read closed or the person presses again.
+ * until the import is read closed, the person presses again or the page has been loaded for ten minutes. What was last
+ * said of it then stays, and an import read closed after that still ends it.
  *
  * @category constructors
  */
@@ -189,7 +208,10 @@ export const followPressOf = perKey((id: ImportId) =>
           O.exists((view) => !ImportStatus.is.Open(view.status))
         )
         const asked = registry.get(pressKeyOf(id)).pipe(O.filter((key) => !registry.get(pressOverOf(key))))
-        const over = O.filter(asked, (key) => closed || (registry.get(recordedOf(key)) && readOpen(read)))
+        const over = O.filter(
+          asked,
+          (key) => closed || (O.exists(registry.get(readForOf(key)), PressStanding.is.Recorded) && readOpen(read))
+        )
         O.map(over, (key) => settled({ registry, key }))
       },
       { immediate: true }
