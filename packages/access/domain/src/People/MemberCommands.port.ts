@@ -4,11 +4,10 @@
  *
  * **Details**
  *
- * Each organization has one writer. If the membership store has already recorded a projection,
- * `peopleFounded` selects the model. Otherwise it calls `founded` on {@link MemberCommandsShape}
- * to check whether the model has founded the organization.
+ * The model is the only writer of an organization's people. Until an operator has founded an organization there, the
+ * model refuses each act, and `founded` on {@link MemberCommandsShape} says so before one is offered.
  *
- * decision: 2026-12-16-an-organizations-people-writes-move-to-the-model-at-its-founding
+ * decision: 2026-12-29-people-are-changed-only-after-an-organization-is-set-up
  *
  * @packageDocumentation
  */
@@ -45,7 +44,7 @@ export interface Sent<Command> {
  * @category services
  */
 export interface MemberCommandsShape {
-  /** Whether the access model holds the organization as founded: its people acts then go to the model. */
+  /** Whether an operator has founded the organization on the access model: until then every people act is refused. */
   readonly founded: (organization: OrganizationId) => Effect.Effect<boolean, StorageUnavailable>
   /** Send {@link AddMember.Command} as the requester and return the commit position. */
   readonly add: (
@@ -75,12 +74,12 @@ export interface MemberCommandsShape {
  *
  * The site gives it over the model's two Apis (`AccessServerApi` for `founded` and the add, `AccessMemberApi` for the
  * change of a role, the removal and the list), carrying the request's session, so the model judges the sender
- * itself. A People handler reads it as optional: where none is given (a test of today's path), every organization is written as today.
+ * itself.
  *
  * **Gotchas**
  *
  * A refusal the model declares comes back typed; anything else (a model that cannot be reached, a session the model
- * refuses) is {@link StorageUnavailable}, as a records store that cannot be reached is today.
+ * refuses) is {@link StorageUnavailable}, as a records store that cannot be reached is.
  *
  * @see {@link MemberCommandsShape} for the commands and reads available to the site
  * @category services

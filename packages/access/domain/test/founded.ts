@@ -335,66 +335,81 @@ const isActRefusal = S.is(S.Union([...ChangeRole.Command.rejects]))
 const isTimeout = S.is(ConsistencyTimeout)
 
 /** The people acts as the model takes them from the requester, each delivered to the site's rows before it answers. */
-const FoundedCommands = Layer.effect(
-  MemberCommands,
-  Effect.gen(function* () {
-    const { model, drain } = yield* modelOverTheSite
-    yield* foundAll(model)
-    yield* drain
-    const serverApi = Effect.flatMap(asRequester, (session) => serverAs({ model, session }))
-    const memberApi = Effect.flatMap(asRequester, (session) =>
-      AccessMemberApi.clientInProcess.pipe(Effect.provideService(Session, session), Effect.provideContext(model))
-    )
-    const sent = Effect.fnUntraced(function* (
-      act: (
-        member: ClientOf<typeof AccessMemberApi>
-      ) => ReturnType<ClientOf<typeof AccessMemberApi>["ChangeRole" | "RemoveMember"]>
-    ): Effect.fn.Return<Query.AtLeastInput, ChangeRole.Refusal, Scope.Scope> {
-      const member = yield* memberApi
-      const receipt = yield* act(member).pipe(Effect.catchIf(isActRefusal, Effect.fail, Effect.die))
+const commandsAfter = (setUp: (model: Hosted) => Effect.Effect<void, never, AccessMemoryRef | Scope.Scope>) =>
+  Layer.effect(
+    MemberCommands,
+    Effect.gen(function* () {
+      const { model, drain } = yield* modelOverTheSite
+      yield* setUp(model)
       yield* drain
-      return receipt.commits
+      const serverApi = Effect.flatMap(asRequester, (session) => serverAs({ model, session }))
+      const memberApi = Effect.flatMap(asRequester, (session) =>
+        AccessMemberApi.clientInProcess.pipe(Effect.provideService(Session, session), Effect.provideContext(model))
+      )
+      const sent = Effect.fnUntraced(function* (
+        act: (
+          member: ClientOf<typeof AccessMemberApi>
+        ) => ReturnType<ClientOf<typeof AccessMemberApi>["ChangeRole" | "RemoveMember"]>
+      ): Effect.fn.Return<Query.AtLeastInput, ChangeRole.Refusal, Scope.Scope> {
+        const member = yield* memberApi
+        const receipt = yield* act(member).pipe(Effect.catchIf(isActRefusal, Effect.fail, Effect.die))
+        yield* drain
+        return receipt.commits
+      })
+      const founded: MemberCommandsShape["founded"] = Effect.fnUntraced(function* (
+        organization: OrganizationId
+      ): Effect.fn.Return<boolean, never, Scope.Scope> {
+        const server = yield* serverApi
+        const record = yield* Effect.orDie(server.OrganizationRecord.get(organization))
+        return O.exists(O.fromNullOr(record), OrganizationState.guards.Founded)
+      }, Effect.scoped)
+      const add: MemberCommandsShape["add"] = Effect.fnUntraced(function* ({
+        command
+      }): Effect.fn.Return<Query.AtLeastInput, AddMember.Refusal, Scope.Scope> {
+        const server = yield* serverApi
+        const receipt = yield* server.AddMember(command).pipe(Effect.catchIf(isAddRefusal, Effect.fail, Effect.die))
+        yield* drain
+        return receipt.commits
+      }, Effect.scoped)
+      const changeRole: MemberCommandsShape["changeRole"] = Effect.fnUntraced(function* ({
+        command
+      }): Effect.fn.Return<Query.AtLeastInput, ChangeRole.Refusal, Scope.Scope> {
+        return yield* sent((member) => member.ChangeRole(command))
+      }, Effect.scoped)
+      const remove: MemberCommandsShape["remove"] = Effect.fnUntraced(function* ({
+        command
+      }): Effect.fn.Return<Query.AtLeastInput, RemoveMember.Refusal, Scope.Scope> {
+        return yield* sent((member) => member.RemoveMember(command))
+      }, Effect.scoped)
+      const people: MemberCommandsShape["people"] = Effect.fnUntraced(function* (
+        atLeast
+      ): Effect.fn.Return<ReadonlyArray<Person>, ConsistencyTimeout, Scope.Scope> {
+        const member = yield* memberApi
+        return yield* member.People({}, { atLeast }).pipe(Effect.catchIf(isTimeout, Effect.fail, Effect.die))
+      }, Effect.scoped)
+      return MemberCommands.of({ founded, add, changeRole, remove, people })
     })
-    const founded: MemberCommandsShape["founded"] = Effect.fnUntraced(function* (
-      organization: OrganizationId
-    ): Effect.fn.Return<boolean, never, Scope.Scope> {
-      const server = yield* serverApi
-      const record = yield* Effect.orDie(server.OrganizationRecord.get(organization))
-      return O.exists(O.fromNullOr(record), OrganizationState.guards.Founded)
-    }, Effect.scoped)
-    const add: MemberCommandsShape["add"] = Effect.fnUntraced(function* ({
-      command
-    }): Effect.fn.Return<Query.AtLeastInput, AddMember.Refusal, Scope.Scope> {
-      const server = yield* serverApi
-      const receipt = yield* server.AddMember(command).pipe(Effect.catchIf(isAddRefusal, Effect.fail, Effect.die))
-      yield* drain
-      return receipt.commits
-    }, Effect.scoped)
-    const changeRole: MemberCommandsShape["changeRole"] = Effect.fnUntraced(function* ({
-      command
-    }): Effect.fn.Return<Query.AtLeastInput, ChangeRole.Refusal, Scope.Scope> {
-      return yield* sent((member) => member.ChangeRole(command))
-    }, Effect.scoped)
-    const remove: MemberCommandsShape["remove"] = Effect.fnUntraced(function* ({
-      command
-    }): Effect.fn.Return<Query.AtLeastInput, RemoveMember.Refusal, Scope.Scope> {
-      return yield* sent((member) => member.RemoveMember(command))
-    }, Effect.scoped)
-    const people: MemberCommandsShape["people"] = Effect.fnUntraced(function* (
-      atLeast
-    ): Effect.fn.Return<ReadonlyArray<Person>, ConsistencyTimeout, Scope.Scope> {
-      const member = yield* memberApi
-      return yield* member.People({}, { atLeast }).pipe(Effect.catchIf(isTimeout, Effect.fail, Effect.die))
-    }, Effect.scoped)
-    return MemberCommands.of({ founded, add, changeRole, remove, people })
-  })
-)
+  )
+
+const siteAfter = ({
+  seed,
+  setUp
+}: {
+  readonly seed: AccessSeedInput.Encoded
+  readonly setUp: Parameters<typeof commandsAfter>[0]
+}) =>
+  Layer.mergeAll(commandsAfter(setUp), siteStores, SecureRandom.layerWebCrypto).pipe(
+    Layer.provideMerge(AccessMemoryRef.seeded(seed))
+  )
 
 /**
  * The site's twins on a seed whose organizations the access model holds. {@link MemberCommands} is given, so a people
  * handler sends its acts to the model, and the twins read back what the model wrote.
  */
-export const foundedSite = (seed: AccessSeedInput.Encoded) =>
-  Layer.mergeAll(FoundedCommands, siteStores, SecureRandom.layerWebCrypto).pipe(
-    Layer.provideMerge(AccessMemoryRef.seeded(seed))
-  )
+export const foundedSite = (seed: AccessSeedInput.Encoded) => siteAfter({ seed, setUp: foundAll })
+
+/**
+ * The site's twins on a seed whose organizations no operator has set up. The members are stored, and the access model
+ * answers for organizations it does not hold.
+ */
+export const unfoundedSite = (seed: AccessSeedInput.Encoded) => siteAfter({ seed, setUp: () => Effect.void })

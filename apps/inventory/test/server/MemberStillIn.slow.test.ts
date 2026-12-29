@@ -1,7 +1,7 @@
 /**
  * The member check the session lookup's `memberNow` makes, on D1 with the real migrations and the seeded people: a
  * member is found only in their own organization, and not once they were removed from it. The removal is a real
- * People remove through the handlers, not a row edited by hand. The rule that would hurt if wrong: a member of
+ * People remove over HTTP, not a row edited by hand. The rule that would hurt if wrong: a member of
  * another organization, or a removed one, found by `memberNow`, which a guarded read is to trust on every push.
  *
  * @packageDocumentation
@@ -13,26 +13,18 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import type { SchemaError } from "effect/Schema"
-import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
-import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import type { HttpClientError } from "effect/http/HttpClientError"
 
-import type { RequestRejected } from "@beep/locale/RequestValidation"
-
-import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { Api } from "../../src/api/v1/Api.contract.ts"
-import type { TestApiNeeds } from "./support/app.ts"
-import { TestAuth, TypedApp, as, authStart, settingsLayer, testSettings } from "./support/app.ts"
+import type { TestFetch } from "./support/app.ts"
+import { TestAuth, authStart, browser, settingsLayer, testSettings } from "./support/app.ts"
+import { Deliveries, FoundedApp } from "./support/foundedPeople.ts"
 
 const prairie = OrganizationId.make("org_prairie")
 const northline = OrganizationId.make("org_northline")
@@ -55,49 +47,47 @@ const memberNow: {
     Effect.flatMap(SessionLookup, (sessions) => sessions.memberNow({ id: MemberId.make(id), organizationId }))
 )
 
-layer(Layer.merge(TypedApp, Lookup))("a member, as the session lookup finds them now", (it) => {
-  it.effect(
-    "is found in their own organization with their record, and not in another one",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, SessionLookup> {
-      const dana = yield* memberNow("mem_dana", prairie)
-      expect(O.map(dana, (member) => [member.id, member.role, member.organizationId, member.name])).toEqual(
-        O.some(["mem_dana", "admin", "org_prairie", "Dana Whitfield"])
-      )
-      const danaElsewhere = yield* memberNow("mem_dana", northline)
-      assertNone(danaElsewhere)
-      const elenaHere = yield* memberNow("mem_elena", prairie)
-      assertNone(elenaHere)
-    })
-  )
+layer(Lookup.pipe(Layer.provideMerge(FoundedApp)), { timeout: "60 seconds" })(
+  "a member, as the session lookup finds them now",
+  (it) => {
+    it.effect(
+      "is found in their own organization with their record, and not in another one",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, SessionLookup> {
+        const dana = yield* memberNow("mem_dana", prairie)
+        expect(O.map(dana, (member) => [member.id, member.role, member.organizationId, member.name])).toEqual(
+          O.some(["mem_dana", "admin", "org_prairie", "Dana Whitfield"])
+        )
+        const danaElsewhere = yield* memberNow("mem_dana", northline)
+        assertNone(danaElsewhere)
+        const elenaHere = yield* memberNow("mem_elena", prairie)
+        assertNone(elenaHere)
+      })
+    )
 
-  it.effect(
-    "is not found once an admin removed them, though their row stays",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | SchemaError
-      | Forbidden
-      | NotSignedIn
-      | StorageUnavailable
-      | PersonNotFound
-      | LastAdmin
-      | BadRequestProblem
-      | RequestRejected
-      | InternalServerErrorProblem
-      | CrossSiteRequest
-      | HttpClientError,
-      SessionLookup | TestApiNeeds<"people"> | MemberDirectory
-    > {
-      const client = yield* HttpApiTest.groups(Api, ["people"])
-      const before = yield* memberNow("mem_marcus", prairie)
-      expect(O.map(before, (member) => member.id)).toEqual(O.some("mem_marcus"))
-      yield* client.people.remove({ params: { memberId: MemberId.make("mem_marcus") } }).pipe(as("mem_dana"))
-      const after = yield* memberNow("mem_marcus", prairie)
-      assertNone(after)
-      // Removed, not deleted: the row is still there for the audit lines that name them, so it is `removedAt` alone
-      // that keeps them out.
-      const directory = yield* MemberDirectory
-      const row = yield* directory.byId(MemberId.make("mem_marcus"))
-      expect(O.map(row, (member) => member.organizationId)).toEqual(O.some("org_prairie"))
-    })
-  )
-})
+    it.effect(
+      "is not found once an admin removed them, though their row stays",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        StorageUnavailable,
+        Deliveries | MemberDirectory | SessionLookup | TestFetch
+      > {
+        const { settled } = yield* Deliveries
+        const admin = browser("203.0.113.18")
+        const signedIn = yield* admin.signIn("dana@example-works.test")
+        expect(signedIn.status).toBe(200)
+        const before = yield* memberNow("mem_marcus", prairie)
+        expect(O.map(before, (member) => member.id)).toEqual(O.some("mem_marcus"))
+        const removed = yield* admin.send("/api/v1/people/mem_marcus", { method: "DELETE", body: O.none(), extra: {} })
+        expect(removed.status).toBe(204)
+        yield* settled
+        const after = yield* memberNow("mem_marcus", prairie)
+        assertNone(after)
+        // Removed, not deleted: the row is still there for the audit lines that name them, so it is `removedAt` alone
+        // that keeps them out.
+        const directory = yield* MemberDirectory
+        const row = yield* directory.byId(MemberId.make("mem_marcus"))
+        expect(O.map(row, (member) => member.organizationId)).toEqual(O.some("org_prairie"))
+      })
+    )
+  }
+)

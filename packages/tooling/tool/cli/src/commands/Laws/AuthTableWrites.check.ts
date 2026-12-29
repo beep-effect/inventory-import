@@ -60,12 +60,6 @@ export const authTableWritesSpec: ListedSpec = {
         "The locked trial transaction deletes apikey, member and organization once each after operator confirmation (decision 2026-12-24-only-departure-deletes-the-organizations-auth-rows)."
     },
     {
-      file: "packages/access/host/src/PeopleStore.adapter.ts",
-      places: 1,
-      reason:
-        'PeopleStore.remove keeps the member row with userId cleared and removedAt stamped because activity and imports reference member.id, whereas Better Auth\'s removeMember deletes the row (decision "2026-12-09-removing-a-member-stays-our-own-write")'
-    },
-    {
       file: "packages/access/host/src/GroupStore.adapter.ts",
       places: 1,
       reason:

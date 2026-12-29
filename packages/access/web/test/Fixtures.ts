@@ -51,14 +51,20 @@ export const accessRegistry = ({
   })
 }
 
-/** Supply only the audit read. Tests of stored rosters must keep sending their people calls through HTTP. */
-export const auditModel = (read: (typeof AccessMemberApi.Client.Service)["AuditTrail"]) => {
-  const unexpected = () => Effect.die(Invariant.make({ message: "Unexpected people call on the audit client" }))
+/** The access model answering reads only: Activity by `read`, and the people by `people`. A change sent to it dies. */
+export const readingModel = ({
+  people,
+  read
+}: {
+  readonly people: (typeof AccessMemberApi.Client.Service)["People"]
+  readonly read: (typeof AccessMemberApi.Client.Service)["AuditTrail"]
+}) => {
+  const unexpected = () => Effect.die(Invariant.make({ message: "Unexpected change sent to a reading client" }))
   return O.some(
     Layer.succeed(
       AccessMemberApi.Client,
       AccessMemberApi.Client.of({
-        People: unexpected,
+        People: people,
         ChangeRole: unexpected,
         RemoveMember: unexpected,
         AuditTrail: read
@@ -66,3 +72,10 @@ export const auditModel = (read: (typeof AccessMemberApi.Client.Service)["AuditT
     )
   )
 }
+
+/** {@link readingModel} for a screen that must not read the people. */
+export const auditModel = (read: (typeof AccessMemberApi.Client.Service)["AuditTrail"]) =>
+  readingModel({
+    read,
+    people: () => Effect.die(Invariant.make({ message: "Unexpected people read on the audit client" }))
+  })

@@ -40,14 +40,7 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
-import {
-  AddPersonWrite,
-  PeopleStore,
-  RemovePersonWrite,
-  RoleLine,
-  SetRoleWrite
-} from "@inventory/access-domain/People/PeopleStore.port"
-import { Account } from "@inventory/access-domain/People/values/Account.value"
+import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { withActingHeaders } from "@inventory/access-host/AccessTest"
@@ -98,8 +91,6 @@ const unreadSessions = Layer.effect(
     const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
     const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
     const base = yield* BetterAuth.memoryApi
-    const addMember: BetterAuthDriverApi["addMember"] = failingEndpoint
-    const updateMemberRole: BetterAuthDriverApi["updateMemberRole"] = failingEndpoint
     const createTeam: BetterAuthDriverApi["createTeam"] = failingEndpoint
     const updateTeam: BetterAuthDriverApi["updateTeam"] = failingEndpoint
     const removeTeam: BetterAuthDriverApi["removeTeam"] = failingEndpoint
@@ -109,8 +100,6 @@ const unreadSessions = Layer.effect(
     const updateUser: BetterAuthDriverApi["updateUser"] = failingEndpoint
     const api: BetterAuthShape["api"] = {
       ...base,
-      addMember,
-      updateMemberRole,
       createTeam,
       updateTeam,
       removeTeam,
@@ -200,8 +189,7 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
 
   it.effect(
     "every batch refuses as a write, so the person reads that nothing was saved",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, PeopleStore | GroupStore | ReaderPreferences> {
-      const people = yield* PeopleStore
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, GroupStore | ReaderPreferences> {
       const groups = yield* GroupStore
       const preferences = yield* ReaderPreferences
       const acting = withActingHeaders(new globalThis.Headers())
@@ -221,28 +209,6 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
       })
       const refusals = yield* Effect.all(
         [
-          refusal(
-            people.add(
-              AddPersonWrite.make({
-                member: MemberId.make("mem_new"),
-                account: Account.make({ userId: UserId.make("usr_new"), name: DisplayName.make("New Person") }),
-                role: "viewer",
-                audit
-              })
-            )
-          ),
-          refusal(
-            people
-              .setRole(
-                SetRoleWrite.make({
-                  member: dana,
-                  role: "editor",
-                  lines: [RoleLine.make({ from: "admin", audit: audit })]
-                })
-              )
-              .pipe(acting)
-          ),
-          refusal(people.remove(RemovePersonWrite.make({ member: dana, audit }))),
           refusal(
             groups.createTeam({
               organization: prairie,
@@ -279,7 +245,7 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
         ],
         { concurrency: 1 }
       )
-      expect(refusals).toEqual(A.makeBy(10, () => write))
+      expect(refusals).toEqual(A.makeBy(7, () => write))
     })
   )
 })

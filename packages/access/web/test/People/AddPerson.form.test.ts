@@ -34,9 +34,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 import { vi } from "vitest"
 
-import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
 import { AddPerson, AddPersonOutcome } from "@inventory/access-contract/People/People.payload"
-import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -59,7 +58,7 @@ import { DisplayName, Sentence } from "@inventory/kernel/Text"
 
 import type { AddPersonForm } from "../../src/People/AddPerson.form.ts"
 import { addPersonForm, emailMissing, roleRefused } from "../../src/People/AddPerson.form.ts"
-import { accessRegistry, auditModel, mount } from "../Fixtures.ts"
+import { accessRegistry, mount, readingModel } from "../Fixtures.ts"
 
 // The form toasts through the kit and the client's `Toast.browser.ts` through ui-sdk's own: both get the same stub,
 // whose `success` this test reads.
@@ -327,7 +326,7 @@ const payloadOf = (request: HttpClientRequest.HttpClientRequest): O.Option<AddPe
  *
  * **Details**
  *
- * {@link AddPersonOutcome} encodes the reply for the stored write path configured by {@link answeringAs}.
+ * {@link AddPersonOutcome} encodes the reply that {@link answering} gives.
  */
 const opened = (outcome: Result.Result<Person, AddPersonProblem>) =>
   outcome.pipe(
@@ -356,76 +355,69 @@ interface Opened {
 }
 
 /**
- * Returns the {@link Opened} form for the given {@link PeopleWritePath}. The test network holds the write until
- * `answer` completes and serves updated People and Activity lists on refresh. {@link opened} uses the Stored writer.
+ * Returns the {@link Opened} form. The test network holds the add until `answer` completes. The access model serves
+ * updated People and Activity lists on refresh.
  */
-const answeringAs = (writer: PeopleWritePath) =>
-  Effect.fn("AddPersonTest.answering")(function* (
-    answer: Effect.Effect<Response>
-  ): Effect.fn.Return<Opened, never, Scope.Scope> {
-    const sent: Array<O.Option<AddPerson>> = []
-    const routes: Array<string> = []
-    const addArrived = yield* Deferred.make<void>()
-    const readsRefreshed = yield* Deferred.make<void>()
-    const refreshed: Array<string> = []
-    const peopleBody = yield* Person.Collection.JsonValue.encodeEffect([sam]).pipe(Effect.orDie)
-    const model = auditModel(
-      Effect.fnUntraced(function* (): Effect.fn.Return<AuditTrail> {
-        routes.push("AuditTrail")
-        if (A.filter(routes, (route) => route === "AuditTrail").length === 1) return []
-        refreshed.push("AuditTrail")
-        if (refreshed.length === 2) yield* Deferred.succeed(readsRefreshed, undefined)
-        return [addedSam]
-      })
-    )
-    const network = HttpClient.make(
-      Effect.fnUntraced(function* (
-        request: HttpClientRequest.HttpClientRequest,
-        url: URL
-      ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
-        const route = `${request.method} ${url.pathname}`
-        routes.push(route)
-        if (url.pathname === "/api/v1/people/write-path") {
-          return HttpClientResponse.fromWeb(request, Response.json(writer))
-        }
-        if (request.method === "GET") {
-          if (A.filter(routes, (seen) => seen === route).length === 2) {
-            refreshed.push(route)
-            if (refreshed.length === 2) yield* Deferred.succeed(readsRefreshed, undefined)
-            return HttpClientResponse.fromWeb(request, Response.json(peopleBody))
-          }
-          return HttpClientResponse.fromWeb(request, Response.json([]))
-        }
-        sent.push(payloadOf(request))
-        yield* Deferred.succeed(addArrived, undefined)
-        const response = yield* answer
-        return HttpClientResponse.fromWeb(request, response)
-      })
-    )
-    const registry = yield* accessRegistry({ network, model, initialValues: [] })
-    yield* AtomRegistry.mount(registry, addOpen)
-    yield* AtomRegistry.mount(registry, refreshAfterAdd)
-    registry.set(addOpen, true)
-    const api = makeForm(registry)
-    yield* AtomRegistry.mount(registry, form.submitOf(api))
-    yield* mount(api.mount)
-    yield* mount(() => new FieldApi({ form: api, name: "email" }).mount())
-    yield* mount(() => new FieldApi({ form: api, name: "role" }).mount())
-    // Where the dialog draws the form, as the boxes are drawn: Email, then Role. Node has no document, so its first
-    // marked box is the first of the two TanStack holds a problem for, and focusing it is written down.
-    const focused: Array<string> = []
-    drawnIn(api, () =>
-      O.map(
-        A.findFirst(["email", "role"] as const, (name) =>
-          O.exists(O.fromUndefinedOr(api.getFieldMeta(name)), (meta) => A.isReadonlyArrayNonEmpty(meta.errors))
-        ),
-        (name) => ({ focus: () => focused.push(name) })
-      )
-    )
-    return { api, registry, sent, focused, routes, addArrived, readsRefreshed }
+const answering = Effect.fn("AddPersonTest.answering")(function* (
+  answer: Effect.Effect<Response>
+): Effect.fn.Return<Opened, never, Scope.Scope> {
+  const sent: Array<O.Option<AddPerson>> = []
+  const routes: Array<string> = []
+  const addArrived = yield* Deferred.make<void>()
+  const readsRefreshed = yield* Deferred.make<void>()
+  const refreshed: Array<string> = []
+  // The first answer of a read is what is there before the add; the second is the refresh after it.
+  const answered = Effect.fnUntraced(function* <Entry>(asked: {
+    readonly read: string
+    readonly after: Entry
+  }): Effect.fn.Return<ReadonlyArray<Entry>> {
+    routes.push(asked.read)
+    if (A.filter(routes, (route) => route === asked.read).length === 1) return []
+    refreshed.push(asked.read)
+    if (refreshed.length === 2) yield* Deferred.succeed(readsRefreshed, undefined)
+    return [asked.after]
   })
-
-const answering = answeringAs(PeopleWritePath.cases.Stored.make({}))
+  const model = readingModel({
+    people: () => answered({ read: "People", after: sam }),
+    read: () => answered({ read: "AuditTrail", after: addedSam })
+  })
+  const network = HttpClient.make(
+    Effect.fnUntraced(function* (
+      request: HttpClientRequest.HttpClientRequest,
+      url: URL
+    ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
+      routes.push(`${request.method} ${url.pathname}`)
+      if (request.method === "GET") {
+        return HttpClientResponse.fromWeb(request, Response.json(OrganizationSetUp.cases.SetUp.make({})))
+      }
+      sent.push(payloadOf(request))
+      yield* Deferred.succeed(addArrived, undefined)
+      const response = yield* answer
+      return HttpClientResponse.fromWeb(request, response)
+    })
+  )
+  const registry = yield* accessRegistry({ network, model, initialValues: [] })
+  yield* AtomRegistry.mount(registry, addOpen)
+  yield* AtomRegistry.mount(registry, refreshAfterAdd)
+  registry.set(addOpen, true)
+  const api = makeForm(registry)
+  yield* AtomRegistry.mount(registry, form.submitOf(api))
+  yield* mount(api.mount)
+  yield* mount(() => new FieldApi({ form: api, name: "email" }).mount())
+  yield* mount(() => new FieldApi({ form: api, name: "role" }).mount())
+  // Where the dialog draws the form, as the boxes are drawn: Email, then Role. Node has no document, so its first
+  // marked box is the first of the two TanStack holds a problem for, and focusing it is written down.
+  const focused: Array<string> = []
+  drawnIn(api, () =>
+    O.map(
+      A.findFirst(["email", "role"] as const, (name) =>
+        O.exists(O.fromUndefinedOr(api.getFieldMeta(name)), (meta) => A.isReadonlyArrayNonEmpty(meta.errors))
+      ),
+      (name) => ({ focus: () => focused.push(name) })
+    )
+  )
+  return { api, registry, sent, focused, routes, addArrived, readsRefreshed }
+})
 
 /** Presses Add through {@link submitForm} and waits for the form’s submit atom to return a result. */
 const saved = Effect.fn("saved")(function* (opened: Opened): Effect.fn.Return<Opened, PressFailure> {
@@ -435,18 +427,16 @@ const saved = Effect.fn("saved")(function* (opened: Opened): Effect.fn.Return<Op
 })
 
 describe("Save, through the people endpoint", () => {
-  it.effect.each([PeopleWritePath.cases.Stored.make({}), PeopleWritePath.cases.Model.make({})])(
-    "uses the site POST and shows the Add 202 notice for either writer",
-    Effect.fnUntraced(function* (
-      writer: PeopleWritePath
-    ): Effect.fn.Return<void, PressFailure | S.SchemaError, Scope.Scope> {
+  it.effect(
+    "sends the add to the site and says a 202 as news, the dialog closed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure | S.SchemaError, Scope.Scope> {
       toastStub.info.mockClear()
       const behind = ListBehind.make({
         person: sam,
         reason: Sentence.make("Sam Okafor was added. The list will show the change in a moment.")
       })
       const body = yield* ListBehind.JsonValue.encodeEffect(behind)
-      const opened = yield* answeringAs(writer)(Effect.succeed(Response.json(body, { status: 202 })))
+      const opened = yield* answering(Effect.succeed(Response.json(body, { status: 202 })))
       yield* AtomRegistry.mount(opened.registry, peoplePage)
       opened.api.setFieldValue("email", "sam@example.test")
       yield* saved(opened)
@@ -553,7 +543,7 @@ describe("Save, through the people endpoint", () => {
       )
       expect(peopleAfter).toEqual([sam])
       expect(activityAfter).toEqual([addedSam])
-      expect(A.filter(routes, (route) => route === "GET /api/v1/people")).toHaveLength(2)
+      expect(A.filter(routes, (route) => route === "People")).toHaveLength(2)
       expect(A.filter(routes, (route) => route === "AuditTrail")).toHaveLength(2)
     })
   )

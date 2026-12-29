@@ -41,8 +41,9 @@ browser ── cookie inventory.session_token ──> Worker
   and `member` tables, and its roles are `admin`, `editor` and `viewer` (`packages/access/host/src/AuthOptions.config.ts`). `admin`
   holds the plugin's owner permissions (change roles, add members); `editor` and `viewer` hold none. What an editor
   may do and a viewer may not is `requireRole` in the handlers. `member.role` keeps its CHECK constraint, so no other
-  role can be stored. Leaving and deleting an organization are off. Removing a member is the People page's own
-  (`packages/access/host/src/PeopleStore.adapter.ts`): the row stays, with `userId` emptied and `removedAt` set, because the audit trail, the
+  role can be stored. Leaving and deleting an organization are off. People are added, changed and removed by the
+  access model, once an operator has set up the organization; until then the People page can only be read. Removing a
+  member is our own write (`packages/access/host/src/MemberRowStore.adapter.ts`): the row stays, with `userId` emptied and `removedAt` set, because the audit trail, the
   imports and the decisions they made point at it; every read of members skips a removed one.
 - **The active organization** is on the session. A new session opens in the person's earliest membership; the
   organization picker at the top of the sidebar switches with the plugin's `set-active`, which checks membership

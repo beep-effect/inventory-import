@@ -41,8 +41,6 @@ import type { HeldDirectoryChangesShape } from "@inventory/access-domain/People/
 import { HeldDirectoryChanges } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
 import type { MemberCommandsShape } from "@inventory/access-domain/People/MemberCommands.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
-import type { PeopleFoundingShape } from "@inventory/access-domain/People/PeopleFounding.port"
-import { PeopleFounding } from "@inventory/access-domain/People/PeopleFounding.port"
 import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { peopleEndpoints } from "@inventory/access-host/Http"
@@ -58,13 +56,14 @@ import { Sentence } from "@inventory/kernel/Text"
 
 import { dana, danaAccount, danaMembership } from "./support/dana.ts"
 
-const founded: PeopleFoundingShape["founded"] = () => Effect.succeed(true)
+const founded: MemberCommandsShape["founded"] = () => Effect.succeed(true)
 // The model writer and the review store of the directory tests: each act records nothing.
-const noCommits: MemberCommandsShape["add"] & MemberCommandsShape["remove"] & MemberCommandsShape["changeRole"] = () =>
-  Effect.succeed([])
-const nobody: MemberCommandsShape["people"] = () => Effect.succeed([])
+const add: MemberCommandsShape["add"] = () => Effect.succeed([])
+const remove: MemberCommandsShape["remove"] = () => Effect.succeed([])
+const changeRole: MemberCommandsShape["changeRole"] = () => Effect.succeed([])
+const people: MemberCommandsShape["people"] = () => Effect.succeed([])
 const holdsNothing: HeldDirectoryChangesShape["hold"] = () => Effect.void
-const modelFounding = Layer.succeed(PeopleFounding, PeopleFounding.of({ founded }))
+const modelWriter = Layer.succeed(MemberCommands, MemberCommands.of({ founded, add, remove, changeRole, people }))
 
 /** The access ports the people endpoints and the session identity read, without the rows they start from. */
 const peoplePorts = Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, GroupStore.memory)
@@ -72,7 +71,7 @@ const peoplePorts = Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, G
 const twins = Layer.mergeAll(
   peoplePorts.pipe(Layer.provide(AccessMemoryRef.seeded({ accounts: [danaAccount], memberships: [danaMembership] }))),
   SecureRandom.layerWebCrypto,
-  modelFounding
+  modelWriter
 )
 
 layer(twins)("peopleEndpoints request scope", (it) => {
@@ -196,7 +195,7 @@ it.effect(
         impersonatorName: O.some("Casey Operator")
       })
     )
-    const services = Layer.mergeAll(impersonatedTwins, impersonatedSession, SecureRandom.layerWebCrypto, modelFounding)
+    const services = Layer.mergeAll(impersonatedTwins, impersonatedSession, SecureRandom.layerWebCrypto, modelWriter)
     const mounted = TestPeopleApi.pipe(
       HttpApiBuilder.layer,
       Layer.provide(TestPeopleLive),
@@ -292,7 +291,7 @@ layer(twins)("directory review authorization", (it) => {
 
 layer(twins)("directory review actions", (it) => {
   it.effect(
-    "passes the People services and preserves a superseded review's refusal",
+    "passes the access model's writer and preserves a superseded review's refusal",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       DirectoryChangeRefused | Forbidden | StorageUnavailable | void,
@@ -305,14 +304,7 @@ layer(twins)("directory review actions", (it) => {
         reason: Sentence.make("A newer directory change replaced this one.")
       })
       const refuseOld = (key: HeldDirectoryKey) => (key.revision === old.revision ? Effect.fail(replaced) : Effect.void)
-      const store = yield* PeopleStore
-      const writes = MemberCommands.of({
-        founded,
-        add: noCommits,
-        remove: noCommits,
-        changeRole: noCommits,
-        people: nobody
-      })
+      const writes = yield* MemberCommands
       const review = HeldDirectoryChanges.of({
         hold: holdsNothing,
         list: Effect.succeed([]),
@@ -322,23 +314,16 @@ layer(twins)("directory review actions", (it) => {
         ): Effect.fn.Return<
           void,
           DirectoryChangeRefused | Forbidden | StorageUnavailable,
-          CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
+          CurrentActor | MemberCommands
         > {
           const actor = yield* CurrentActor
           const model = yield* MemberCommands
-          const isFounded = yield* model.founded(actor.organizationId)
-          const served = yield* PeopleStore
-          expect(isFounded).toBe(true)
           expect(actor).toEqual(admin)
-          expect(served).toBe(store)
-          yield* SecureRandom.SecureRandom
+          expect(model).toBe(writes)
           yield* refuseOld(key)
         })
       })
-      const endpoints = yield* peopleEndpoints.pipe(
-        Effect.provideService(HeldDirectoryChanges, review),
-        Effect.provideService(MemberCommands, writes)
-      )
+      const endpoints = yield* peopleEndpoints.pipe(Effect.provideService(HeldDirectoryChanges, review))
       yield* endpoints.confirmDirectoryChange({ payload: latest }).pipe(Effect.provideService(CurrentActor, admin))
       const refusals = yield* Effect.all(
         [
