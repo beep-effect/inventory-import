@@ -161,9 +161,10 @@ export const comparisonFeedContract = (subject: {
     )
 
     test.effect(
-      "ends equal to the inventory when items change while they are being copied",
+      "ends equal to the inventory when items change while they are being copied, without a second build",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed> {
         const log = yield* ChangeLog
+        const copies = yield* ComparisonCopy
         const inventory = yield* InventoryMemory
         const changed = yield* itemOf({ sku: "AAA-0001", unitCost: "13.45" })
         const added = yield* itemOf({ sku: "AAA-0000", unitCost: "1" })
@@ -173,6 +174,10 @@ export const comparisonFeedContract = (subject: {
           { concurrency: 1 }
         )
         const pagesRead = yield* Ref.make(0)
+        // A second build would copy the items as they are by then, and hide a change the first one lost.
+        const builds = yield* Ref.make(0)
+        const begin: typeof copies.begin = (asked) =>
+          Effect.andThen(Ref.update(builds, Num.increment), copies.begin(asked))
         const scan: typeof log.scan = Effect.fnUntraced(function* (asked): Effect.fn.Return<
           Effect.Success<ReturnType<typeof log.scan>>,
           StorageUnavailable | UnreadableItem
@@ -188,10 +193,13 @@ export const comparisonFeedContract = (subject: {
           return page
         })
         const outcome = yield* backfill({ organizationId: prairie, take: 2 }).pipe(
-          Effect.provideService(ChangeLog, ChangeLog.of({ ...log, scan }))
+          Effect.provideService(ChangeLog, ChangeLog.of({ ...log, scan })),
+          Effect.provideService(ComparisonCopy, ComparisonCopy.of({ ...copies, begin }))
         )
         const held = yield* complete(prairie)
+        const begun = yield* Ref.get(builds)
         expect(outcome.kind).toBe("Current")
+        expect(begun).toBe(1)
         expect(held).toBe(true)
       })
     )
