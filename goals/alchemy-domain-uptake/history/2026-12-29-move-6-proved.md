@@ -1,7 +1,7 @@
 ---
 type: History
 title: Move 6, and what one full run after it covers
-description: On December 29 the last item of the inventory landed. A full CI run on main was started after it. This page says what that run covers and what it does not show.
+description: On December 29 the last item of the inventory landed. A full CI run on main passed after it. This page says what that run covers and what it does not show.
 ---
 
 # Move 6, and what one full run after it covers
@@ -16,7 +16,9 @@ also the last commit on `main` that changes a TypeScript file of an app or a pac
 
 [CI run 52575702139](https://github.com/beep-effect/inventory-import/actions/runs/52575702139), started by hand on
 `main` at [14bd5b3b39](https://github.com/beep-effect/inventory-import/commit/14bd5b3b3958b1eec1676aa7f11155b7953e4257)
-on December 29, 17:32 UTC. **It was still going when this page was written, so its result is not here yet.**
+on December 29, 17:32 UTC. It ended as a success at 17:44 UTC: 55 jobs passed, 6 were skipped and none failed. The six
+are the preview, the two Fallow jobs, the night made red on purpose, the job that starts the weekly CI relevance report
+and one listed only as "Fleet".
 
 What it runs is known from its plan:
 

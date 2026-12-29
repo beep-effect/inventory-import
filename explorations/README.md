@@ -73,7 +73,7 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
 - [alchemy-domain](alchemy-domain/README.md): everything `@alchemy.run/domain` and what plugs into it offers, concept
   by concept, with how this app would use each. Research, seven rounds of trials, and a brief whose decisions 1 to 40
   he has answered but for 21a (9 fell away, 24 stands on an earlier answer). He signed the brief on 2026-11-26.
-  Graduated to the goal `alchemy-domain-uptake`, which is being built; `quality` names it too.
+  Graduated to the goal `alchemy-domain-uptake`, done on 2026-12-29; `quality` names it too.
 - [module-taxonomy](module-taxonomy/README.md): whether the per-unit module shape tried on RPCs in beep-effect gives
   the library's blocks, and the rest of this repository, one consistent structure. A reading, two scratch
   experiments, the whole catalog model tried in the shape, and its decisions, none open. Graduated to the goal

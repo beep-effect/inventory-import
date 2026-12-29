@@ -60,7 +60,7 @@ web-26. host-23 was read again after #2419 and #2424. The other `done` and `clos
 audit as they were.
 The [acceptance list](SPEC.md#acceptance) also needs the paired check results for each move. A merge alone supplies neither.
 Moves 3, 4, 5, 8, 9 and 10 have them in [one full run on December 29](history/2026-12-29-the-finished-moves-proved.md), made after all six.
-A second full run was [started after move 6's last code change](history/2026-12-29-move-6-proved.md).
+A second full run, [made after move 6's last code change](history/2026-12-29-move-6-proved.md), passed with all ten moves in it.
 
 ### Open inventory items
 
@@ -907,11 +907,15 @@ Next: catalog-19 and catalog-23 (the Result step), then catalog-17 (Activity), t
 - Signed the brief on 2026-11-26.
 - Answers each move's open decisions when it opens. (Moves 5–10 open decisions `D21a`, `D43`–`D55`, `D60`–`D62` and keeping `Usage` on Durable Objects in Move 7 were settled upfront on 2026-12-14: [Moves 5 and 6](../../explorations/alchemy-domain/decisions/2026-12-14-moves-5-and-6-decisions-d43-d44-d21a.md), [Move 7 Durable Objects](../../explorations/alchemy-domain/decisions/2026-12-14-usage-stays-on-durable-objects-no-cluster-in-move-7.md), [Moves 8–10](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md).)
 - Dropped on 2026-12-14 ([decision](../../explorations/alchemy-domain/decisions/2026-12-14-drop-row-11-items-from-alchemy-domain-uptake.md)): the nine non-move Row 11 items (`catalog-48`, `host-35`, `ops-11`, `ops-12`, `ops-13`, `tests-39`, `usage-12`, `usage-13`, `web-43`) are dropped while earlier answered decisions (`25`, `26`, `38`, `39`) stay in force (`tests-40`, `tests-41`, and `tests-42` are `done`).
-- Says when module-kinds-everywhere's steps 13, 14 and 16 are in main, which catalog-02, catalog-14 and the `reply` on the four act commands wait for (his answer of 2026-11-29), and which goal goes first for each later item that edits a file steps 13 to 19 move.
-- Read the table of the refusals' words (research 11) on 2026-12-03: [fifteen drafts as drafted](../../decisions/2026-12-03-fifteen-refusals-are-said-in-research-11-s-drafted-words.md), [a second Open again or Take back says nothing](../../decisions/2026-12-03-a-second-open-again-or-take-back-says-nothing.md), ["decided since" keeps today's words](../../decisions/2026-12-03-decided-since-keeps-someone-else-or-another-tab.md). Still his: the three new sentences of web-18, whether a held take-back is sent by itself once the items are written, and whether a row left out by a keep has no "Put back".
-- Reads "You left this row out.".
-- Words the refusal of an agent held below the act (access-05): today `requireRole` says "Suggestions acts for you with at most the editor role. This needs the admin role.", and `NotPermitted { required }` cannot carry the agent's cap. Nothing on screen changes until an agent capped at viewer sends a command.
-- Decides whether "Put back" on a rival of a kept row puts it back, and whether such a rival offers "Leave out" (found on screen at a2885948).
+- Nothing is left to say about module-kinds-everywhere. [That goal](../module-kinds-everywhere/PLAN.md) is done, its steps 13, 14 and 16 included, and so are catalog-02, catalog-14 and the `reply` on the act commands, which waited for them. He chose which goal went first on [2026-11-29](../../explorations/alchemy-domain/DECISIONS.md).
+- Read the table of the refusals' words (research 11) on 2026-12-03: [fifteen drafts as drafted](../../decisions/2026-12-03-fifteen-refusals-are-said-in-research-11-s-drafted-words.md), [a second Open again or Take back says nothing](../../decisions/2026-12-03-a-second-open-again-or-take-back-says-nothing.md), ["decided since" keeps today's words](../../decisions/2026-12-03-decided-since-keeps-someone-else-or-another-tab.md).
+- Answered what the dated notes above still call his. Each was looked up in the decisions and in the code on December 29:
+  - **What a rival of a kept row says** (web-18): its reason names the kept row, and the toast counts the rivals left out ([2026-11-29](../../DECISIONS.md), "What a kept row's rivals say"). The app says "SKU … is also on row 4 with different values. Row 4 was kept, so this row is left out.", "This row is a copy of row 4, which was kept. It is left out." or, in the kit, "Row 4 was kept, so this row is left out." He was asked what they say, not for each exact wording.
+  - **What such a rival offers**: "see row N" and "Type another SKU", with no "Put back" ([2026-11-29](../../DECISIONS.md), "What a row left out by a keep of its rival offers"). It offers no "Leave out" either, because the rule has already left it out.
+  - **A take-back pressed while the items are still being written**: it is never sent by itself. The person presses again ([2026-11-29](../../DECISIONS.md), "A take-back pressed while"). The app answers "The items of … are still being written, so nothing was taken back. Take it back again in a moment."
+  - **"You left this row out."**: the Left out view shows each row's reason ([2026-11-29](../../DECISIONS.md), "Whether the Review step's Left out view shows each row's reason"). This is the reason on a row the person left out. He was not asked for the exact wording.
+  - **An agent held below the act** (access-05): no agent sends a command above its cap today, so no screen can show this refusal. If one did, `requireRole` would say "… acts for you with at most the viewer role. This needs the editor role. Do this yourself to continue." No other sentence is needed.
+- Has one question open, about "Put back". The [closing note](#closing-note) states it.
 - Enabled Access on the Cloudflare account on 2026-11-29 ([infra](../infra/PLAN.md)); previews have deployed behind it since ([where the stages stand](history/2026-12-03-access-and-deploys.md)).
 - Nothing here needs a deployment ([December 29 decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md)). tests-21 runs on the local stack ([decision](../../explorations/alchemy-domain/decisions/2026-12-03-the-whole-flow-test-runs-on-the-local-stack-only.md)).
 
@@ -937,6 +941,8 @@ All 40 have been read since, and each has its status in the [audit list](#invent
   [decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md). The proof
   pages list what was never tried: [moves 3, 4, 5, 8, 9 and 10](history/2026-12-29-the-finished-moves-proved.md) and
   [move 6](history/2026-12-29-move-6-proved.md).
-- **What is still Benjamin's.** [What Benjamin does by hand](#what-benjamin-does-by-hand) lists a few questions about
-  words and about "Put back" on a rival. No acceptance item rests on them, and I did not check which he has answered
-  since.
+- **What is still Benjamin's.** One question, on which no acceptance item rests. Two rows share a SKU and the person has
+  left one of them out. The other is then kept. "Put back" on the row left out says "Row put back", but the row stays
+  left out, now because the other was kept. It was seen on screen at a2885948
+  ([QA](../../docs/qa/QA.md), 2026-11-29) and the review kit still did it on December 29. The counts and the stored
+  decisions are right. The message is not. No decision covers it.

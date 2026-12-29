@@ -492,7 +492,7 @@ row 9. This settles the finding independently of the remaining Alchemy work.
 
 | Waits for | What it gives this goal | Where it stands |
 | --- | --- | --- |
-| [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) | The review's acts on the model, so the bridge "D1 wins and it is logged" is gone and nothing at the reference point is half moved | active |
+| [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) | The review's acts on the model, so the bridge "D1 wins and it is logged" is gone and nothing at the reference point is half moved | done, 2026-12-29 |
 | [repository-acceptance](../repository-acceptance/PLAN.md#closing-review-december-15) | The two reviewers' journey and the staging import with its take-back | Completion gate passed on December 16 |
 | [package-quality-loop](../package-quality-loop/PLAN.md#the-end-acceptance-on-main) | The package reviews before the re-rating | Completion gate passed on December 16 |
 | [ci-speed](../ci-speed/PLAN.md#closing-note) | The median longest job fell to 380 seconds against a 420-second target | Closed with an exception. Three November 29 pushes failed the full check. |
