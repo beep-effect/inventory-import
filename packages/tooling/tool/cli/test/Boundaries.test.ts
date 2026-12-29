@@ -1484,7 +1484,7 @@ describe("laws boundaries", () => {
       })
     )
     it.effect(
-      "lets the two drivers, a host, an app's server and cli and its drizzle.config.ts declare and import it",
+      "lets the three drivers, a host, an app's server and cli and its drizzle.config.ts declare and import it",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(
           {
@@ -1503,6 +1503,13 @@ describe("laws boundaries", () => {
             }),
             "packages/drivers/better-auth/src/Auth.service.ts":
               'import { drizzleAdapter } from "@better-auth/drizzle-adapter"\nexport { drizzleAdapter }\n',
+            "packages/drivers/postgres/package.json": json({
+              name: "@beep/postgres",
+              beep: { family: "drivers" },
+              dependencies: drizzle
+            }),
+            "packages/drivers/postgres/src/Postgres.service.ts":
+              'import { sql } from "drizzle-orm/pg-core"\nexport { sql }\n',
             "packages/catalog/host/package.json": context(["catalog", "host", drizzle]),
             "packages/catalog/host/src/ItemRow.table.ts":
               'import { sqliteTable } from "drizzle-orm/sqlite-core"\nexport const itemRow = sqliteTable\n',
@@ -1513,7 +1520,7 @@ describe("laws boundaries", () => {
           },
           checked
         )
-        expect(printed(report)).toEqual(["out: check-boundaries OK  7 workspaces"])
+        expect(printed(report)).toEqual(["out: check-boundaries OK  8 workspaces"])
       })
     )
 
@@ -1543,9 +1550,9 @@ describe("laws boundaries", () => {
           checked
         )
         const outside = ([where, imported]: readonly [where: string, imported: string]) =>
-          `err:   ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
+          `err:   ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, @beep/postgres, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
         const declares = ([name, dependency]: readonly [name: string, dependency: string]) =>
-          `err:   ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
+          `err:   ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, @beep/postgres, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
         expect(printed(report)).toEqual([
           "err: check-boundaries FAIL",
           outside(["apps/shop/src/web/Items.screen.tsx", "drizzle-orm"]),
@@ -1561,9 +1568,9 @@ describe("laws boundaries", () => {
     )
 
     const outside = ([where, imported]: readonly [where: string, imported: string]) =>
-      `err:   ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
+      `err:   ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, @beep/postgres, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
     const declares = ([name, dependency]: readonly [name: string, dependency: string]) =>
-      `err:   ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
+      `err:   ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, @beep/postgres, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
 
     it.effect(
       "reads a # alias through its package.json, and refuses a map to Drizzle where Drizzle may not be declared",
@@ -1680,7 +1687,7 @@ describe("laws boundaries", () => {
     const hostOutside = ([where, specifier]: readonly [where: string, specifier: string]) =>
       `err:   ${where} imports ${specifier}, an entry of a host, which loads Drizzle: the app imports a host, a type included, only on its server side, its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/ (docs/standards/tables.md, TB-4). Move this file there, or reach the context through its contract, its domain or its web package`
     const browserHalf = ([where, specifier]: readonly [where: string, specifier: string]) =>
-      `err:   ${where} imports ${specifier}: the app's browser code, outside its server side (its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/), imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries`
+      `err:   ${where} imports ${specifier}: the app's browser code, outside its server side (its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/), imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1, @beep/better-auth and @beep/postgres runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries`
     const tableOutside = ([where, specifier, ending]: readonly [where: string, specifier: string, ending: string]) =>
       `err:   ${where} imports ${specifier}, a .${ending}.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4)`
     const accessHost = json({
@@ -1738,7 +1745,7 @@ describe("laws boundaries", () => {
           "err: check-boundaries FAIL",
           hostOutside(["apps/shop/src/web/Preload.browser.ts", "@x/access-host/Member.table"]),
           hostOutside(["apps/shop/src/web/Preload.browser.ts", "@x/access-host/AuthRelations"]),
-          "err:   packages/access/web/src/Auth.browser.ts imports @beep/better-auth/Drizzle: a web package imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4)"
+          "err:   packages/access/web/src/Auth.browser.ts imports @beep/better-auth/Drizzle: a web package imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1, @beep/better-auth and @beep/postgres runs on Drizzle (docs/standards/tables.md, TB-4)"
         ])
       })
     )

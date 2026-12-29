@@ -22,6 +22,7 @@ import type { SCIMOptions } from "@better-auth/scim"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { D1, D1Binding } from "@beep/d1/D1"
+import { temporaryPostgres } from "@beep/postgres/TemporaryPostgres"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
@@ -57,7 +58,6 @@ import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 
-import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import {

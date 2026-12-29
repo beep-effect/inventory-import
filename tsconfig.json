@@ -123,6 +123,7 @@
     { "path": "./packages/knowledge/host/tsconfig.test.json" },
     { "path": "./packages/drivers/cloudflare-analytics/tsconfig.test.json" },
     { "path": "./packages/drivers/pglite/tsconfig.test.json" },
-    { "path": "./packages/catalog/local/tsconfig.test.json" }
+    { "path": "./packages/catalog/local/tsconfig.test.json" },
+    { "path": "./packages/drivers/postgres/tsconfig.test.json" }
   ]
 }

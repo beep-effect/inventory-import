@@ -17,8 +17,8 @@ import type * as Scope from "effect/Scope"
 import * as Cookies from "effect/http/Cookies"
 
 import type { D1Binding } from "@beep/d1/D1"
+import type { temporaryPostgres } from "@beep/postgres/TemporaryPostgres"
 
-import type { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { SeededAccounts, TestDatabase } from "./support/app.ts"
 import type { TrialApp } from "./support/trialApp.ts"
 import { callSite, loginWithOrg, mergeCookies, openTrialApp, readJson } from "./support/trialApp.ts"

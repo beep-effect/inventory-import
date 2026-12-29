@@ -23,11 +23,13 @@ import type * as Scope from "effect/Scope"
 import * as Digest from "effect/crypto/Digest"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import type { TemporaryPostgresFailure } from "@beep/postgres/TemporaryPostgres"
+import { temporaryPostgres } from "@beep/postgres/TemporaryPostgres"
+
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { compareStores, copyStore } from "../src/commands/Auth/AuthStoreCopy.task.ts"
 import type { D1Read } from "../src/commands/Auth/AuthStores.service.ts"
 import { AuthStores, authStoresOver } from "../src/commands/Auth/AuthStores.service.ts"
-import { temporaryPostgres } from "../src/commands/Auth/TemporaryPostgres.resource.ts"
 
 const at = "2026-12-01T10:00:00.000Z"
 
@@ -138,7 +140,7 @@ layer(Layer.mergeAll(NodeServices.layer, TestConsole.layer, Digest.layerWebCrypt
       Effect.fnUntraced(
         function* (): Effect.fn.Return<
           void,
-          CommandFailed | PlatformError.PlatformError,
+          CommandFailed | PlatformError.PlatformError | TemporaryPostgresFailure,
           FileSystem.FileSystem | Path.Path | Scope.Scope | Digest.Digest
         > {
           const { db, read } = yield* d1StandIn

@@ -203,6 +203,8 @@
       "packages/drivers/phoenix/tsconfig.test.json",
       "packages/drivers/poppler/tsconfig.json",
       "packages/drivers/poppler/tsconfig.test.json",
+      "packages/drivers/postgres/tsconfig.json",
+      "packages/drivers/postgres/tsconfig.test.json",
       "packages/drivers/quickbooks-online/tsconfig.json",
       "packages/drivers/quickbooks-online/tsconfig.test.json",
       "packages/drivers/rdf-canonize/tsconfig.json",

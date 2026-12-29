@@ -18,6 +18,7 @@ import * as Cookies from "effect/http/Cookies"
 import { vi } from "vitest"
 
 import { Drizzle } from "@beep/d1/Drizzle"
+import { temporaryPostgres } from "@beep/postgres/TemporaryPostgres"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { OrganizationRecordsD1, departureRun } from "@inventory/access-host/OrganizationRecordsD1"
@@ -27,7 +28,6 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { DepartureRequest } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { SeededAccounts, TestDatabase, testOrigin } from "./support/app.ts"
 import { applyTrialMigrations } from "./support/scim/migrations.ts"
 import { callSite, loginWithOrg, openTrialApp } from "./support/trialApp.ts"

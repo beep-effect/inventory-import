@@ -259,11 +259,11 @@ export const BoundariesFinding = S.TaggedUnion({
         ),
       DrizzleOutside: ({ where, imported }) =>
         err(
-          `  ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
+          `  ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, @beep/postgres, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
         ),
       DeclaresDrizzle: ({ name, dependency }) =>
         err(
-          `  ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
+          `  ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, @beep/postgres, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
         ),
       TableOutside: ({ where, specifier, ending }) =>
         err(
@@ -275,7 +275,7 @@ export const BoundariesFinding = S.TaggedUnion({
         ),
       DriverServerHalf: ({ where, specifier }) =>
         err(
-          `  ${where} imports ${specifier}: a web package imports only a driver's browser half (${A.join(webDriverEntries, ", ")}), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4)`
+          `  ${where} imports ${specifier}: a web package imports only a driver's browser half (${A.join(webDriverEntries, ", ")}), since the rest of @beep/d1, @beep/better-auth and @beep/postgres runs on Drizzle (docs/standards/tables.md, TB-4)`
         ),
       HostOutside: ({ where, specifier }) =>
         err(
@@ -283,7 +283,7 @@ export const BoundariesFinding = S.TaggedUnion({
         ),
       BrowserServerHalf: ({ where, specifier }) =>
         err(
-          `  ${where} imports ${specifier}: the app's browser code, outside its server side (${serverSide}), imports only a driver's browser half (${A.join(webDriverEntries, ", ")}), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries`
+          `  ${where} imports ${specifier}: the app's browser code, outside its server side (${serverSide}), imports only a driver's browser half (${A.join(webDriverEntries, ", ")}), since the rest of @beep/d1, @beep/better-auth and @beep/postgres runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries`
         ),
       OneFileKey: ({ where, key, layer }) =>
         err(
@@ -1438,12 +1438,13 @@ export const tablesOnly = "table"
 export const drizzlePackages: ReadonlyArray<string> = ["drizzle-orm", "drizzle-kit", "@better-auth/drizzle-adapter"]
 
 /**
- * The two drivers that may import Drizzle: the D1 driver, which holds the Drizzle service and its batch bridge, and the
- * Better Auth driver, which runs Better Auth on its Drizzle adapter.
+ * The three drivers that may import Drizzle: the D1 driver, which holds the Drizzle service and its batch bridge, the
+ * Better Auth driver, which runs Better Auth on its Drizzle adapter, and the PostgreSQL driver, which runs Drizzle's
+ * builders inside its transactions.
  *
  * @category constants
  */
-export const drizzleDrivers: ReadonlyArray<string> = ["@beep/d1", "@beep/better-auth"]
+export const drizzleDrivers: ReadonlyArray<string> = ["@beep/d1", "@beep/better-auth", "@beep/postgres"]
 
 /**
  * The entries of other packages that load Drizzle, held as its packages are: Better Auth's own subpath re-exports its
