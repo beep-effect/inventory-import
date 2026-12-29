@@ -69,9 +69,14 @@ const headOf = (progress: CopyProgress): ScopeHead =>
 const astray = ({ page, progress }: { readonly page: LogPage; readonly progress: CopyProgress }): boolean =>
   page.head.source !== progress.source || page.head.position < progress.position
 
-/** What a page without entries means: nothing is left to do, or entries are gone. */
-const whenEmpty = ({ page, progress }: { readonly page: LogPage; readonly progress: CopyProgress }): Drained =>
-  page.head.position === progress.position ? "CaughtUp" : "Gap"
+/** Whether the copy still stands where it did: the same build, at the same position. */
+const unmoved = Effect.fnUntraced(function* (
+  before: CopyProgress
+): Effect.fn.Return<boolean, StorageUnavailable, ComparisonCopy> {
+  const copies = yield* ComparisonCopy
+  const now = yield* copies.progress(before.organizationId)
+  return O.exists(now, ({ generation, position }) => generation === before.generation && position === before.position)
+})
 
 /** Makes the entries in order, up to the first that cannot be made. None when all were. */
 const applyAll = Effect.fnUntraced(function* (input: {
@@ -91,7 +96,10 @@ const applyAll = Effect.fnUntraced(function* (input: {
   return O.none()
 })
 
-/** Takes changes until none are left or one cannot be taken. */
+/**
+ * Takes changes until none are left or one cannot be taken. Another relay may take and prune the changes between the
+ * two reads, so an empty page below the log's head is a gap only when the copy has not moved.
+ */
 const takeChanges = Effect.fnUntraced(function* (
   work: Work
 ): Effect.fn.Return<Drained, StorageUnavailable, ChangeLog | ComparisonCopy> {
@@ -111,7 +119,11 @@ const takeChanges = Effect.fnUntraced(function* (
     return "Rebuild"
   }
   if (A.isReadonlyArrayEmpty(page.value.entries)) {
-    return whenEmpty(now)
+    if (page.value.head.position === position) {
+      return "CaughtUp"
+    }
+    const gap = yield* unmoved(progress.value)
+    return gap ? "Gap" : yield* takeChanges(work)
   }
   const stopped = yield* applyAll({ generation, entries: page.value.entries })
   return O.isSome(stopped) ? stopped.value : yield* takeChanges(work)

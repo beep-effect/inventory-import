@@ -476,6 +476,35 @@ export const comparisonFeedContract = (subject: {
     )
 
     test.effect(
+      "is current when another relay takes and prunes the changes between its two reads",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed> {
+        const log = yield* ChangeLog
+        yield* bothCurrent
+        yield* Effect.forEach(
+          ["1", "2", "3"],
+          (unitCost) => put({ organizationId: prairie, sku: "AAA-0001", unitCost }),
+          { concurrency: 1 }
+        )
+        const services = yield* Effect.context<Feed>()
+        const overtaken = yield* Ref.make(false)
+        const read: typeof log.read = Effect.fnUntraced(function* (asked): Effect.fn.Return<
+          O.Option<LogPage>,
+          StorageUnavailable
+        > {
+          if (asked.organizationId === prairie) {
+            const before = yield* Ref.getAndSet(overtaken, true)
+            yield* before ? Effect.void : Effect.provide(relayAll(pages), services)
+          }
+          return yield* log.read(asked)
+        })
+        const outcomes = yield* relayAll(pages).pipe(Effect.provideService(ChangeLog, ChangeLog.of({ ...log, read })))
+        const held = yield* complete(prairie)
+        expect(kinds(outcomes)).toEqual(["Current", "Current"])
+        expect(held).toBe(true)
+      })
+    )
+
+    test.effect(
       "builds anew in a pass when a build that was never published misses a change",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed> {
         yield* put({ organizationId: prairie, sku: "AAA-0001", unitCost: "1" })
