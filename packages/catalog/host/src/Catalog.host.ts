@@ -13,6 +13,7 @@ import { ModelAllowanceViaUsage } from "./ModelAllowance.adapter.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 import { TakeBackPreviewStoreD1 } from "./TakeBackPreviewStore.adapter.ts"
 import { TeamChannelSettingD1, TeamChannelWriterD1 } from "./TeamChannelSetting.adapter.ts"
+import { UploadAttemptsD1 } from "./UploadAttempts.adapter.ts"
 
 /**
  * The catalog stores and allowance. The site supplies the table reader through its model binding.
@@ -21,6 +22,7 @@ import { TeamChannelSettingD1, TeamChannelWriterD1 } from "./TeamChannelSetting.
  */
 export const CatalogLive = Layer.mergeAll(
   ImportStoreD1,
+  UploadAttemptsD1,
   TeamChannelSettingD1,
   TeamChannelWriterD1,
   SuggestionStoreD1,

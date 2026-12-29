@@ -68,7 +68,8 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
         "ItemRow.table.ts",
         "ItemRowCopy.table.ts",
         "ProjectionMarker.table.ts",
-        "TeamChannel.table.ts"
+        "TeamChannel.table.ts",
+        "UploadAttempt.table.ts"
       ])
       A.forEach(files, ({ file, exported }) => {
         const sqlName = Str.uncapitalize(Str.takeLeft(file, file.length - ".table.ts".length))

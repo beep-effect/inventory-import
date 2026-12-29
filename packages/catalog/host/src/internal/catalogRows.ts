@@ -21,6 +21,7 @@ import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ExpiringConfirmPlan } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
+import { UploadAttempt } from "@inventory/catalog-domain/Delivery/values/UploadAttempt.value"
 import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DraftStanding } from "@inventory/catalog-domain/Draft/values/DraftStanding.value"
@@ -446,5 +447,6 @@ export const catalogRows = {
   importFileRow: ImportFileRowRecord,
   importBatchRow: ImportBatchRowRecord,
   importChangeRow: ImportChangeRowRecord,
-  importLineRow: ImportLineRowRecord
+  importLineRow: ImportLineRowRecord,
+  uploadAttempt: UploadAttempt
 }
