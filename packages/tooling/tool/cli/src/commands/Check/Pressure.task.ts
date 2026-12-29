@@ -37,7 +37,7 @@ import { ToldOutcome } from "../Orchestrator/Tell.schema.ts"
 import type { Partition } from "./CiPartition.schema.ts"
 import { PartitionWork, bareJobName, checksInJob } from "./CiPartition.schema.ts"
 import { previousPartitionNames } from "./CiPartitions.data.ts"
-import { answersBeforePush, reasonWords } from "./JobReasons.rules.ts"
+import { answersBeforePush, partitionNamesWhere, reasonWords } from "./JobReasons.rules.ts"
 import { ByFileLaw } from "./LawsByFile.schema.ts"
 import {
   DiagnosticTiming,
@@ -91,19 +91,12 @@ export const lateNamesOf = (input: {
  * **Details**
  *
  * No other name settles it. The slow tests, the journeys, the proofs and Fallow answer only in CI. A package check may
- * have failed on a type error or on a test, so its job's reason decides. A former partition name counts when any
- * partition that took over its work is a law partition.
+ * have failed on a type error or on a test, so its job's reason decides.
  *
  * @category converting
  */
-export const answerableNamesOf = (table: ReadonlyArray<Partition>): HashSet.HashSet<string> => {
-  const laws = A.filter(table, (partition) => PartitionWork.guards.Laws(partition.work))
-  const isLaw = (id: Partition["id"]) => A.some(laws, (partition) => partition.id === id)
-  const former = A.filter(previousPartitionNames, (previous) => A.some(previous.ids, isLaw))
-  return HashSet.fromIterable(
-    A.flatten([lateAtEdit, A.map(laws, (partition) => partition.name), A.map(former, (previous) => previous.name)])
-  )
-}
+export const answerableNamesOf = (table: ReadonlyArray<Partition>): HashSet.HashSet<string> =>
+  HashSet.fromIterable(A.appendAll(lateAtEdit, partitionNamesWhere({ table, passes: PartitionWork.guards.Laws })))
 
 /**
  * Whether any of the checks one refusal's name joins is among the names.

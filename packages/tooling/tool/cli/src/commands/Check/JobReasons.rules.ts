@@ -37,6 +37,28 @@ const checksTypes = (work: PartitionWork): boolean =>
   PartitionWork.guards.Packages(work) || (PartitionWork.guards.Turbo(work) && A.contains(work.tasks, typeCheckTask))
 
 /**
+ * The names of the partitions whose work passes, present and former.
+ *
+ * **Details**
+ *
+ * A former name counts when any partition that took over its work passes.
+ *
+ * @category converting
+ */
+export const partitionNamesWhere = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly passes: (work: PartitionWork) => boolean
+}): ReadonlyArray<string> => {
+  const passing = A.filter(input.table, (partition) => input.passes(partition.work))
+  const isPassing = (id: Partition["id"]) => A.some(passing, (partition) => partition.id === id)
+  const former = A.filter(previousPartitionNames, (previous) => A.some(previous.ids, isPassing))
+  return A.appendAll(
+    A.map(passing, (partition) => partition.name),
+    A.map(former, (previous) => previous.name)
+  )
+}
+
+/**
  * The names of the jobs whose failure may be a type error, which the name alone does not settle.
  *
  * **Details**
@@ -47,14 +69,8 @@ const checksTypes = (work: PartitionWork): boolean =>
  *
  * @category converting
  */
-export const unsettledNamesOf = (table: ReadonlyArray<Partition>): HashSet.HashSet<string> => {
-  const checking = A.filter(table, (partition) => checksTypes(partition.work))
-  const isChecking = (id: Partition["id"]) => A.some(checking, (partition) => partition.id === id)
-  const former = A.filter(previousPartitionNames, (previous) => A.some(previous.ids, isChecking))
-  return HashSet.fromIterable(
-    A.flatten([[planningJob], A.map(checking, (partition) => partition.name), A.map(former, (one) => one.name)])
-  )
-}
+export const unsettledNamesOf = (table: ReadonlyArray<Partition>): HashSet.HashSet<string> =>
+  HashSet.fromIterable(A.prepend(partitionNamesWhere({ table, passes: checksTypes }), planningJob))
 
 /**
  * The reason a failed job's annotations give.
