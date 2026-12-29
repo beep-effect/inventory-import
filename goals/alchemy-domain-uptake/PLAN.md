@@ -35,8 +35,9 @@ with [#2472](https://github.com/beep-effect/inventory-import/pull/2472), and hos
 December 29. The same day catalog-18, catalog-40, catalog-43, host-20, host-25 and web-41 were closed on tests that
 need no deployment, after the [December 29 decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md)
 took away every requirement for something deployed. Then web-14 was [timed](history/2026-12-29-the-early-view-request-timed.md)
-and web-35 [seen on screen](history/2026-12-29-the-history-lines-seen-on-screen.md), both on the local app. That makes
-it **192 done, 27 closed, 2 open**.
+and web-35 [seen on screen](history/2026-12-29-the-history-lines-seen-on-screen.md), both on the local app. Last came
+access-08, with [#2530](https://github.com/beep-effect/inventory-import/pull/2530). That makes
+it **193 done, 27 closed, 1 open**.
 The earlier audit of the same day, read at [718aa281cf](https://github.com/beep-effect/inventory-import/commit/718aa281cf39af8340e910634f9940c45ffd683e),
 counted 157 done, 27 closed and 37 open. The pull requests merged since finished 24 of those 37, and none of the 157
 was reopened. The last four are ops-01, ops-02 and web-26, with [#2421](https://github.com/beep-effect/inventory-import/pull/2421),
@@ -62,15 +63,13 @@ Move 6 needs its own.
 
 ### Open inventory items
 
-- **Move 6** (2) access-08, access-22.
+- **Move 6** (1) access-22.
 
 By what each one waits for:
 
 - **Code or a test that can be built now** (0): none. All ten
   [settled steps](history/2026-12-25-how-the-old-import-tables-leave.md) that end the second write to D1 and drop the
   old import tables are merged.
-- **The code of a decision taken on December 29** (1): access-08. Benjamin chose to remove create-organization
-  everywhere, so it no longer waits for the people model's release.
 - **The end of the site's own writer of people** (1): access-22. Every organization on every stage has to be founded
   first, and then that writer is removed. Nobody starts on it before.
 
@@ -426,7 +425,8 @@ See the [People previews](history/2026-12-16-move-6-held-directory.md), [members
   [ChangingRole.prove.test.ts](../../packages/access/domain/test/ChangingRole.prove.test.ts), [RemovingMember.prove.test.ts](../../packages/access/domain/test/RemovingMember.prove.test.ts), [Members.story.test.ts](../../packages/access/domain/test/Members.story.test.ts)
 - **access-07** `done` The account claim prevents double joins and permits a fresh join after removal.
   [Adding.story.test.ts](../../packages/access/domain/test/Adding.story.test.ts), [AddingMember.prove.test.ts](../../packages/access/domain/test/AddingMember.prove.test.ts)
-- **access-08** `open` Better Auth's member, invitation and delete routes are closed on every stage, and founding is one operator decision. `/organization/create` stays open on a stage that allows it, and rename, teams and custom roles stay open. The browser's client still offers `createOrganization`. On December 29 Benjamin chose to remove create-organization everywhere ([decision](../../decisions/2026-12-29-only-an-operator-founds-an-organization-everywhere.md)). The code follows in its own pull request.
+- **access-08** `done` Better Auth's create, member, invitation and delete routes are closed on every stage, and founding is one operator decision ([decision](../../decisions/2026-12-29-only-an-operator-founds-an-organization-everywhere.md)). The browser's client offers no call that writes an organization or a member. Rename, teams and custom roles stay open. The site test signs up with no operator named and is refused the create route.
+  [BetterAuthClient.test.ts](../../packages/drivers/better-auth/test/BetterAuthClient.test.ts), [SignUp.slow.test.ts](../../apps/inventory/test/server/SignUp.slow.test.ts), [AuthOptions.slow.test.ts](../../packages/access/host/test/AuthOptions.slow.test.ts)
   [OrganizationEndpoints.slow.test.ts](../../packages/access/host/test/OrganizationEndpoints.slow.test.ts), [Auth.slow.test.ts](../../apps/inventory/test/server/Auth.slow.test.ts), [Founding.story.test.ts](../../packages/access/domain/test/Founding.story.test.ts), [Founding.prove.test.ts](../../packages/access/domain/test/Founding.prove.test.ts)
 - **access-09** `done` The admin and member surfaces reject missing sessions and wrong roles.
   [AccessApis.api.test.ts](../../packages/access/domain/test/AccessApis.api.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
@@ -584,7 +584,8 @@ confirmed removal and recovery (ops-01, ops-02) and records new imports in a
 private history on staging (ops-10). The [implementation and its test cases](history/2026-12-24-departure-and-history.md)
 are described there. That page was written before the merge and still says its checks await CI. ops-10 is done.
 ops-01 and ops-02 were done with [#2421](https://github.com/beep-effect/inventory-import/pull/2421).
-access-08 stays open for the part named above. Nothing was deployed.
+access-08 stayed open then for the browser's client and the create route, and is done with
+[#2530](https://github.com/beep-effect/inventory-import/pull/2530). Nothing was deployed.
 
 ## Homes
 
@@ -677,7 +678,7 @@ That closes the following five items.
 
 ## Current blocker
 
-None for move 1. He signed the brief on 2026-11-26 ("I've approved", the exploration's DECISIONS). Moves 1 to 5 and 7 to 10 are done. Move 6 is open for access-08 and access-22. The pin holds `@alchemy.run/better-auth` since his re-pin of 2026-11-26 (`@alchemy.run/test` is npm's build, which the registry never makes). The move's decisions so far are answered (the exploration's DECISIONS, "Move 2 opens" to "after the second round"); what a later slice raises is put to him in rounds.
+None for move 1. He signed the brief on 2026-11-26 ("I've approved", the exploration's DECISIONS). Moves 1 to 5 and 7 to 10 are done. Move 6 is open for access-22. The pin holds `@alchemy.run/better-auth` since his re-pin of 2026-11-26 (`@alchemy.run/test` is npm's build, which the registry never makes). The move's decisions so far are answered (the exploration's DECISIONS, "Move 2 opens" to "after the second round"); what a later slice raises is put to him in rounds.
 
 Move 2's state on 2026-11-27. Built, with no host calling it yet: the `Usage` model and its contract (`packages/usage`: usage-01, usage-04, usage-05), the session middleware and the role refusals in both models (access-03), the catalog's refusals over its Api (the catalog halves of tests-09 and tests-14), the client's model atoms and held live reads (web-01, web-04's watched read, web-05a), the allowance's mutants and the runner in the CLI (tests-12), and library patch 04.
 
