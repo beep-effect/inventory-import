@@ -132,7 +132,9 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
       ReviewFailure.cases.MovedRemove,
       ReviewFailure.cases.ChangedItem,
       ReviewFailure.cases.ChangedCompared,
-      ReviewFailure.cases.ChangedReplacement
+      ReviewFailure.cases.ChangedReplacement,
+      ReviewFailure.cases.StoredSince,
+      ReviewFailure.cases.ChangedStored
     ]),
     change: S.Int.annotateKey({
       description:
@@ -177,6 +179,8 @@ export declare namespace DraftMoved {
           | "ChangedItem"
           | "ChangedCompared"
           | "ChangedReplacement"
+          | "StoredSince"
+          | "ChangedStored"
       }
     >
     readonly change: number

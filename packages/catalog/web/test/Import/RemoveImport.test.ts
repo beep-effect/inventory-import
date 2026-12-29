@@ -22,6 +22,7 @@ import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
+import { confirmedImports } from "@inventory/catalog-web/Activity/PastImports.atoms"
 import { importTableOf, openWorkbookOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { OpenWorkbook } from "@inventory/catalog-web/Import/values/OpenWorkbook.value"
@@ -57,7 +58,7 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
   })
   const second = viewAt({ id: importNo(22), change: 1, fileName: "b.csv" })
   // An import removed, or found already gone, is no longer in the list the server answers (`gone`).
-  const asked = { open: 0, table: 0, gone: MutableHashSet.empty<ImportId>() }
+  const asked = { open: 0, past: 0, table: 0, gone: MutableHashSet.empty<ImportId>() }
   return registryOnTime({
     ...registryStart,
     time,
@@ -70,6 +71,11 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
               views: A.filter([first, second], (view) => !MutableHashSet.has(asked.gone, view.id)),
               older: 0
             })
+          }),
+        confirmed: () =>
+          Effect.sync(() => {
+            asked.past++
+            return []
           }),
         table: () =>
           Effect.sync(() => {
@@ -195,6 +201,19 @@ describe("removing an open import", () => {
       expect(exit).toEqual(Exit.fail(moved))
       assertSome(t.listed(), ["a.csv", "b.csv"])
       expect(t.asked.open).toBe(2)
+    })
+  )
+
+  it.effect(
+    "asks for the past imports again, where one that was taken back is listed until it is removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world(() => Effect.void)
+      t.registry.mount(confirmedImports)
+      yield* settle
+      expect(t.asked).toMatchObject({ open: 1, past: 1 })
+      yield* t.press(t.first)
+      yield* settle
+      expect(t.asked).toMatchObject({ open: 2, past: 2 })
     })
   )
 

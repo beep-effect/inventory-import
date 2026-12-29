@@ -75,6 +75,10 @@ export const reviewFailures = {
       "An item this import would replace, or one it compares with, changed since this review, so nothing was changed. Look again at {$sku} ({$name}){$others} before you confirm.",
     ChangedReplacement:
       "An item this import would replace changed since this review, so nothing was changed. Look again at {$sku} ({$name}){$others} before you confirm.",
+    StoredSince:
+      "Another import stored {$sku} ({$name}){$others} since this review, so nothing was imported. Look at it again before you confirm.",
+    ChangedStored:
+      "What is stored for the SKUs in this file changed since this review, so nothing was imported. Look at it again before you confirm.",
     AsWritten: "{$text}",
     AlreadyStoredAtWrite: "This SKU is already there. It is skipped, not changed.",
     ChangedAfterConfirm: "{$sku} changed after you confirmed",
@@ -205,6 +209,20 @@ export const reviewFailures = {
       sourceHash: "cfddc8e356cf0952e21cb4121918f8f816168024a8a5bdf4198064a7ec316cf5",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    StoredSince: modelEntry({
+      text: "Otra importación guardó {$sku} ({$name}){$others} desde esta revisión, así que no se importó nada. Vuelva a revisarla antes de confirmar.",
+      sourceHash: "46213a0262638a007f9b6462c490ea7c20faf425689694e3b6703afb6c3f72fe",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    ChangedStored: modelEntry({
+      text: "Lo que está guardado para los SKU de este archivo cambió desde esta revisión, así que no se importó nada. Vuelva a revisarla antes de confirmar.",
+      sourceHash: "d6639a54acda8ea5fe0883ad1295b2e38f13bb09d9ed7236f7e426adbe86a9fb",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-28",
       reviewed: false
     }),
     AsWritten: modelEntry({

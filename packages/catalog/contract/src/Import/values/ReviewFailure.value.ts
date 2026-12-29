@@ -44,6 +44,8 @@ export const ReviewFailure = S.TaggedUnion({
   ChangedItem: { sku: Sku, name: Name },
   ChangedCompared: { sku: Sku, name: Name, others: Others },
   ChangedReplacement: { sku: Sku, name: Name, others: Others },
+  StoredSince: { sku: Sku, name: Name, others: Others },
+  ChangedStored: {},
   AsWritten: { text: S.String.annotateKey({ description: "The original recorded words of a legacy outcome" }) },
   AlreadyStoredAtWrite: {},
   ChangedAfterConfirm: { sku: Sku },
@@ -404,6 +406,49 @@ export declare namespace ReviewFailure {
     }
   }
   /**
+   * Narrows `ReviewFailure` to records whose `_tag` is `"StoredSince"`.
+   *
+   * @category models
+   */
+  export type StoredSince = Extract<ReviewFailure, { readonly _tag: "StoredSince" }>
+  /**
+   * The wire representation of the `StoredSince` case of `ReviewFailure` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace StoredSince {
+    /**
+     * The `StoredSince` case of `ReviewFailure` in its serialized form, with `sku`, `name`, `others`.
+     *
+     * @category models
+     */
+    export type Encoded = {
+      readonly _tag: "StoredSince"
+      readonly sku: string
+      readonly name: string
+      readonly others: number
+    }
+  }
+  /**
+   * Narrows `ReviewFailure` to records whose `_tag` is `"ChangedStored"`.
+   *
+   * @category models
+   */
+  export type ChangedStored = Extract<ReviewFailure, { readonly _tag: "ChangedStored" }>
+  /**
+   * The wire representation of the `ChangedStored` case of `ReviewFailure` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace ChangedStored {
+    /**
+     * The `ChangedStored` case of `ReviewFailure` in its serialized form.
+     *
+     * @category models
+     */
+    export type Encoded = { readonly _tag: "ChangedStored" }
+  }
+  /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"AsWritten"`. Read the decoded payload from `text`.
    *
    * @category models
@@ -506,6 +551,8 @@ export declare namespace ReviewFailure {
     | ChangedItem.Encoded
     | ChangedCompared.Encoded
     | ChangedReplacement.Encoded
+    | StoredSince.Encoded
+    | ChangedStored.Encoded
     | AsWritten.Encoded
     | AlreadyStoredAtWrite.Encoded
     | ChangedAfterConfirm.Encoded

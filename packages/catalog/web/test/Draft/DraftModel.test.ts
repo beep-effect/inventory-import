@@ -974,7 +974,8 @@ it.effect(
     const denied = NotPermitted.make({ required: "editor" })
     const secondRefusal = yield* Deferred.make<void>()
     const registry = yield* world.registryOver({
-      who: ana,
+      // Refused for the role she holds: one she held again would not be said as refused any more.
+      who: Member.make(Struct.assign(ana, { role: "viewer" as const })),
       client: {
         ...sender,
         DecideRow: () => Deferred.succeed(secondRefusal, undefined).pipe(Effect.andThen(Effect.fail(denied)))

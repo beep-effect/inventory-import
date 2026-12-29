@@ -20,6 +20,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
@@ -90,8 +91,25 @@ it("explains who can make a queued row decision or undo a group step", () => {
   expect(sayReviewActFailure({ command: undo, rejection: NotYourStep.make({}) })).toMatchObject({
     title: "The review decision was not saved",
     sentence:
-      "Undo group decision. You can only undo your own steps that are still in effect. If someone else took this step, they need to undo it."
+      "The group decision was not undone. You can only undo your own steps that are still in effect. If someone else took this step, they need to undo it."
   })
+})
+
+it("says a refused group decision did not happen before it names it", () => {
+  const command = DecideGroup.Command.make({
+    importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"),
+    step: "press-2",
+    label: "2 rows left out",
+    opening: 0,
+    madeOn: 0,
+    seen: 0,
+    count: 2,
+    patch: '[{"kind":"LeaveOut"}]',
+    rows: '[["row-2"],["row-3"]]'
+  })
+  expect(sayReviewActFailure({ command, rejection: NotPermitted.make({ required: "editor" }) }).sentence).toBe(
+    "Not saved: 2 rows left out. Ask an admin in your organization for the editor role."
+  )
 })
 
 it.effect(
@@ -118,10 +136,10 @@ it.effect(
     expect(unavailable.otherAuthor).toBe(false)
     const rejection = yield* NotYourStep.decodeEffect(sent)
     expect(sayReviewActFailure({ command: group, rejection }).sentence).toBe(
-      "Undo group decision. Someone else took this step. You can only undo your own steps."
+      "The group decision was not undone. Someone else took this step. You can only undo your own steps."
     )
     expect(sayReviewActFailure({ command: row, rejection }).sentence).toBe(
-      "Undo on row 7.2. Someone else took this step. You can only undo your own steps."
+      "Row 7.2 was not undone. Someone else took this step. You can only undo your own steps."
     )
     expect(outcomeOf("GroupUndo", rejection)).toBe("NotSaved")
     expect(outcomeOf("RowUndo", rejection)).toBe("NotSaved")

@@ -8,6 +8,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import {
   AlertDialog,
   AlertDialogClose,
@@ -21,8 +22,9 @@ import {
 import { Button } from "@inventory/ui/components/button"
 
 import { removeImportOf } from "../Import/Imports.atoms.ts"
+import { removalNotes } from "./RemovalNote.catalog.ts"
 import { count } from "./UploadProgress.rules.ts"
-import { removeOffered } from "./UploadStep.rules.ts"
+import { removalNote, removeOffered } from "./UploadStep.rules.ts"
 
 /**
  * The import whose Remove this is.
@@ -41,6 +43,7 @@ export function RemoveImport(props: RemoveImportProps) {
   const { view } = props
   const removing = useAtomValue(removeImportOf(view.id)).waiting
   const remove = useAtomSet(removeImportOf(view.id))
+  const say = useAtomValue(readerWording).say(removalNotes)
   if (!removeOffered(view)) return null
   return (
     <AlertDialog>
@@ -51,8 +54,8 @@ export function RemoveImport(props: RemoveImportProps) {
         <AlertDialogHeader>
           <AlertDialogTitle>Remove {view.fileName}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This deletes the {count(view.rowCount, "row")} it loaded from this file and any decisions made on them.
-            Nothing from it was imported, and the file itself is untouched.
+            This deletes the {count(view.rowCount, "row")} it loaded from this file and any decisions made on them.{" "}
+            {say(removalNote(view.history))}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

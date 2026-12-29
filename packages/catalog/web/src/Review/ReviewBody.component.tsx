@@ -173,7 +173,7 @@ function Lines(props: LoadedProps) {
       <ReviewLines id={view.id} canDecide={props.canImport} onSettle={(picks) => settleModel(picks)} />
       <ReviewRefusals id={view.id} />
       <NotImportedYet why={heldBack} replacing={replacingSentences({ current: props.current, reader })} />
-      <NotSavedYet rows={notSaved} onSaveAgain={() => retryModel()} />
+      <NotSavedYet id={view.id} rows={notSaved} onSaveAgain={() => retryModel()} />
       <MatchTakeBacks taken={matchNotices} />
       <ReaderWarnings table={props.table} />
     </>

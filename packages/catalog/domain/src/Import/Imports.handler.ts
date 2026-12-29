@@ -83,7 +83,7 @@ import { ownValue } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { itemsChangedFailure } from "../Confirm/ConfirmChanged.rules.ts"
+import { itemsChangedFailure, storedSinceFailure } from "../Confirm/ConfirmChanged.rules.ts"
 import { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
 import { ImportResultStore } from "../Draft/ImportResultStore.port.ts"
 import { takeBackUnderWay, toldHistoryOf } from "../Draft/StoredHistory.rules.ts"
@@ -699,7 +699,7 @@ export const importsEndpoints = Effect.gen(function* () {
   }: {
     readonly actor: Member
     readonly draft: Draft
-    readonly itemsChanged: ReturnType<typeof itemsChangedFailure>
+    readonly itemsChanged: Effect.Effect<O.Option<DraftMoved["detail"]>>
     readonly payload: ConfirmRequest
   }): Effect.Effect<void, ConfirmSendRefused> =>
     commands
@@ -719,11 +719,13 @@ export const importsEndpoints = Effect.gen(function* () {
           // it compares with: the refusal names what the server knows of it.
           NotWhatWasShown: () =>
             itemsChanged.pipe(
-              O.match({
-                onNone: () => moved(draft),
-                onSome: (detail) => DraftMoved.make({ detail, change: draft.change })
-              }),
-              Effect.fail
+              Effect.map(
+                O.match({
+                  onNone: () => DraftMoved.make({ detail: failure.ChangedStored.make({}), change: draft.change }),
+                  onSome: (detail) => DraftMoved.make({ detail, change: draft.change })
+                })
+              ),
+              Effect.flatMap(Effect.fail)
             ),
           PlanBehind: ({ last }) => Effect.fail(moved({ change: Math.max(last, draft.change) })),
           ReviewMovedOn: ({ last }) => Effect.fail(moved(placeMovedOn({ draft, seen: payload.seen, last })))
@@ -752,9 +754,26 @@ export const importsEndpoints = Effect.gen(function* () {
       if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
       const table = yield* imports.table(draft, actor.organizationId)
       const created = yield* createdStill({ actor, draft })
-      const { current, storedItems } = yield* reviewOf(actor, draft, table, created)
+      const reviewed = yield* reviewOf(actor, draft, table, created)
+      const { current, storedItems } = reviewed
       yield* Span.note(rowCounts(current.counts))
-      const itemsChanged = itemsChangedFailure({ rows: current.rows, storedItems })
+      // Worked out only for a refused press: an item another import stored since is named first, being proved.
+      const itemsChanged = storedSinceFailure({
+        compared: reviewed.compared,
+        rows: current.rows,
+        shown: payload.shown,
+        rowsWith: (items) =>
+          review({
+            formatters: englishReviewFormatters,
+            table,
+            choices: reviewed.choices,
+            decisions: reviewed.decisions,
+            storedItems: A.map(items, fieldsOf),
+            createdIds: reviewed.createdIds,
+            itemsOf,
+            suggestions: reviewed.suggestions
+          }).rows
+      }).pipe(Effect.map(O.orElse(() => itemsChangedFailure({ rows: current.rows, storedItems }))))
       yield* sent(confirmSent({ actor, draft, itemsChanged, payload }))
       // Counted once the model took the press: a refused one counts nothing.
       yield* countRows(current.counts)

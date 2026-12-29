@@ -9,11 +9,13 @@ import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 import type { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
 
 import { wholeNumber } from "../Import/ImportWords.rules.ts"
 import { ImportStep } from "../Import/values/ImportStep.value.ts"
+import { RemovalNote } from "./RemovalNote.catalog.ts"
 
 /**
  * A file whose upload stopped with the page, and when its progress was saved.
@@ -62,6 +64,26 @@ export const continueOffered = (input: {
  */
 export const removeOffered = (view: Pick<ImportView, "createdRows">): boolean =>
   A.isReadonlyArrayEmpty(view.createdRows)
+
+/**
+ * What a person is told of a file they are about to remove: whether anything was imported from it, read from its
+ * confirms and take-backs, oldest first.
+ *
+ * **Details**
+ *
+ * What a take-back kept had changed since the import, and removing the file leaves it alone. When a confirm stands that
+ * was not taken back, the note claims nothing of it: the server decides whether that file can go.
+ *
+ * @category getters
+ */
+export const removalNote = (history: ImportView["history"]): RemovalNote => {
+  const wrote = A.some(history, (event) => ImportEvent.guards.Confirmed(event) && event.created + event.updated > 0)
+  if (!wrote) return RemovalNote.cases.NothingImported.make({})
+  if (!O.exists(A.last(history), ImportEvent.guards.TakenBack)) return RemovalNote.cases.StillImported.make({})
+  return A.some(history, (event) => ImportEvent.guards.TakenBack(event) && event.kept > 0)
+    ? RemovalNote.cases.TakenBackInPart.make({})
+    : RemovalNote.cases.TakenBack.make({})
+}
 
 /**
  * The picker's reasons are codes (`file-type`, `too-many-files`), not the person's words: say what the file is not, or
