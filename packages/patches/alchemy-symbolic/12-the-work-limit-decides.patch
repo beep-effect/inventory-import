@@ -1,5 +1,5 @@
 Package: @alchemy.run/symbolic
-Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-symbolic-9e728c6.tgz
 Upstream: not yet reported
 Why: The solver is meant to stop after a fixed amount of work, so that a question has one answer on every machine. Its
  60 second clock stopped heavy questions at about half of that work, so a busy or slow machine left undecided what
