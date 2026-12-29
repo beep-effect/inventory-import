@@ -43,6 +43,26 @@ export const ComparisonCopyLive = (
     Layer.provide(Postgres.layer({ url, ledger: comparisonLedger, migrations: comparisonMigrations }))
   )
 
+/**
+ * Brings the copy's tables up to date in the database at `url`, and copies nothing.
+ *
+ * @category programs
+ */
+export const comparisonTables = (url: Redacted.Redacted<string>): Effect.Effect<void, PostgresFailure> =>
+  Postgres.layer({ url, ledger: comparisonLedger, migrations: comparisonMigrations }).pipe(
+    Layer.build,
+    Effect.scoped,
+    Effect.asVoid
+  )
+
+/**
+ * The build a member may read, from a database that the relay keeps. A role that may only read the rows is enough.
+ *
+ * @category layers
+ */
+export const ShapeScopeLive = (url: Redacted.Redacted<string>): Layer.Layer<ShapeScope> =>
+  ShapeScopePostgres.pipe(Layer.provide(Postgres.existing(url)))
+
 /** Four more tries, over 15 seconds. */
 const lostStorage = Schedule.max([Schedule.exponential("1 second"), Schedule.recurs(4)])
 
