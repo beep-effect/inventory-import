@@ -166,6 +166,61 @@ layer(Digest.layerWebCrypto)("shared hook programs", (it) => {
     )
   )
 
+  it.effect("adds the build step to a service installed before it, and leaves that service as it was", () =>
+    inGitTree(
+      tree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("git", ["remote", "add", "origin", repo.root])
+        const home = repo.join(repo.root, "test home")
+        const calls: Array<string> = []
+        const at = (bun: string) =>
+          repoRunLayer((tool, args, options) => {
+            if (A.contains(args, "systemctl")) {
+              calls.push(
+                A.lastNonEmpty(["", ...A.filter(args, (word) => word === "daemon-reload" || word === "enable")])
+              )
+              return success
+            }
+            if (A.contains(args, "process.execPath"))
+              return Effect.succeed(toolAnswer({ code: 0, stderr: "", stdout: `${bun}\n`, bytes: new Uint8Array() }))
+            return repo.run(tool, args, options)
+          })
+        const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: home }))
+        const share = (bun: string) => shareHooks({ once: false }).pipe(within(settings), given(at(bun)))
+        const reloads = () => A.filter(calls, Str.isNonEmpty)
+        yield* share("/opt/one/bin/bun")
+        expect(reloads()).toEqual([])
+        const folder = repo.join(home, ".config/systemd/user")
+        const listed = yield* repo.run("ls", [folder])
+        const service = A.findFirst(Str.split("\n")(listed.stdout), Str.endsWith(".service"))
+        const name = yield* Effect.fromOption(service).pipe(Effect.orDie)
+        const before = yield* repo.text(repo.join(folder, name))
+
+        const step = `${cli}/systemd/${unit}.build.conf`
+        const template = yield* repo.text(new URL(`../systemd/${unit}.build.conf`, import.meta.url).pathname)
+        yield* repo.write(repo.join(repo.root, step), template)
+        yield* repo.run("git", ["add", step])
+        yield* repo.run("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "step"])
+        yield* repo.run("git", ["branch", "-f", "main", "HEAD"])
+        const added = repo.join(folder, `${name}.d`, "build.conf")
+        yield* share("/opt/one/bin/bun")
+        yield* share("/opt/one/bin/bun")
+        expect(reloads()).toEqual(["daemon-reload"])
+        const first = yield* repo.text(added)
+        expect(first).toContain('"PATH=/opt/one/bin:/usr/bin:/bin" bun ')
+        expect(first).toContain("hook build --moved")
+
+        yield* share("/opt/two/bin/bun")
+        expect(reloads()).toEqual(["daemon-reload", "daemon-reload"])
+        const second = yield* repo.text(added)
+        expect(second).toContain("PATH=/opt/two/bin:")
+        const after = yield* repo.text(repo.join(folder, name))
+        expect(after).toBe(before)
+      })
+    )
+  )
+
   it.effect("refreshes from the local tracking ref on each install without a user manager or a fetch", () =>
     inGitTree(
       tree,
