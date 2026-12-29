@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ef8e90f15a146120fc1863d59329cc917f44a7827fc63e60a154ef8b73e2cbcf",
+  "review_key": "similar-code:review:v1:6738343ed79360b1ad1de1ec9bf6518cd275cc979ccc95e51b9cfc3dca37ef2b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parsed asks oxc-parser which modules of this repository a file loads while it runs, and leaves out imports for types alone. importSpecifiers reads every `from` path and bare import with a regular expression, types and installed packages included, because YamlLint's test must also refuse a type import of YamlFormat. Each would give the other's test the wrong set."
+}

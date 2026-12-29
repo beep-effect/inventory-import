@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:34f7aeb74500fe59ef870e8d4d25c93e917bb22e9daa2f9d9ef4a344590b4057",
+  "review_key": "similar-code:review:v1:13bf7a1ba712a3f2b5b76f691551b23b90377a17eba157a136b9a582035b3b5b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parsed asks oxc-parser which modules of this repository a file loads, and HookDigest.test.ts compares it with loadedBy, a regular expression. runtimeImportsOf is a regular expression over comment-stripped text that returns every package and matches import text inside a string. The test needs an answer that does not come from another expression, so sharing runtimeImportsOf would remove what it proves."
+}
