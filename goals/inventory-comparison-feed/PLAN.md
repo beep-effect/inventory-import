@@ -15,7 +15,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 0 | [Write this packet](#step-0-the-packet) | `bun run beep docs check` passes and `bun run beep docs links explorations/local-first-import` lists the goal | done |
 | 1 | [Schemas, canonical encoding and digest](#step-1-schemas) | Property tests in the catalog contract package | done |
 | 2 | [Service contracts with in-memory twins](#step-2-contracts) | Relay and backfill programs run on the twins | done |
-| 3 | [Capture changes in D1](#step-3-capture-in-d1) | Tests through the real item store on a migrated database | todo |
+| 3 | [Capture changes in D1](#step-3-capture-in-d1) | Tests through the real item store on a migrated database | done |
 | 4 | [PostgreSQL driver, copy and relay](#step-4-postgresql-and-the-relay) | Slow tests with a real PostgreSQL and a real D1 test database | todo |
 | 5 | [Local services and the Shape proxy](#step-5-local-services-and-the-proxy) | Route tests through the whole app, then one edit seen in the right Shape | todo |
 | 6 | [The copy in the browser](#step-6-the-copy-in-the-browser) | Browser tests against a fake Shape server | todo |

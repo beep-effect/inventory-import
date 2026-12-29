@@ -90,6 +90,8 @@ layer(TestDatabase)("tenancy in the database", (it) => {
       expect(A.map(tenant, (table) => table.name)).toEqual([
         "accessProjectionMarker",
         "activity",
+        "changeLogEntry",
+        "changeLogHead",
         "confirmPlan",
         "confirmPlanPiece",
         "importBatchRow",

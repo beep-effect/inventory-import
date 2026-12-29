@@ -231,9 +231,9 @@ export const tablesQuery = "select name, sql from sqlite_master where type = 'ta
 
 /**
  * What a listed table is: the app's rows; a full-text index or a table SQLite keeps for one; SQLite's or Cloudflare's
- * own; or the migrations' ledger. Only the app's are dumped.
+ * own; the migrations' ledger; or the log `itemRow`'s triggers write. Only the app's are dumped.
  */
-const TableKind = LiteralKit(["App", "SearchIndex", "System", "Ledger"])
+const TableKind = LiteralKit(["App", "SearchIndex", "System", "Ledger", "ChangeLog"])
 type TableKind = typeof TableKind.Type
 
 /**
@@ -242,12 +242,19 @@ type TableKind = typeof TableKind.Type
  */
 const ledgers: ReadonlyArray<string> = ["d1_migrations", "__alchemy_migrations"]
 
+/**
+ * The outbox of the comparison feed. Loading the items writes it again, so rows of the source's would collide with those
+ * at the same positions, and a restored database is a new log, which each copy is built from anew.
+ */
+const changeLog: ReadonlyArray<string> = ["changeLogEntry", "changeLogHead"]
+
 const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.startsWith("CREATE VIRTUAL TABLE")(sql))
 
 /**
  * The tables a dump names: every table that holds the app's rows. Left out are a full-text index and the tables
  * SQLite keeps for it (`itemRowSearch`, `itemRowSearch_data`, …), which D1 refuses to export and `itemRow`'s
- * triggers rebuild; SQLite's and Cloudflare's own (`sqlite_…`, `_cf_…`); and the migrations' ledger (wrangler's
+ * triggers rebuild; the change log (`changeLogEntry`, `changeLogHead`), which the same table's triggers write as the
+ * items load; SQLite's and Cloudflare's own (`sqlite_…`, `_cf_…`); and the migrations' ledger (wrangler's
  * `d1_migrations` or Alchemy's `__alchemy_migrations`), which a new database already has.
  *
  * **Example** (Keeping application tables while excluding search indexes and migrations)
@@ -277,7 +284,9 @@ export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<st
         ? "System"
         : A.contains(ledgers, name)
           ? "Ledger"
-          : "App"
+          : A.contains(changeLog, name)
+            ? "ChangeLog"
+            : "App"
   return A.filter(
     A.map(listed, (table) => table.name),
     (name) => TableKind.is.App(kindOf(name))

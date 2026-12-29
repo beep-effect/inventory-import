@@ -32,6 +32,7 @@ import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { changeLogRows } from "./changeLogRows.ts"
 import { PieceKind, piecePayloads } from "./confirmPlanPieces.ts"
 import { JournalEntry } from "./draftJournal.ts"
 import { $I } from "./identity.ts"
@@ -424,6 +425,8 @@ class TeamChannelRecord extends S.Opaque<TeamChannelRecord, { readonly brand: un
  * @category constants
  */
 export const catalogRows = {
+  changeLogEntry: changeLogRows.changeLogEntry,
+  changeLogHead: changeLogRows.changeLogHead,
   teamChannel: TeamChannelRecord,
   importUpload: ImportUploadStorageRow,
   importDraft: ImportDraftStorageRow,
