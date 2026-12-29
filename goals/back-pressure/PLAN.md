@@ -23,6 +23,7 @@ refusals by check, and is what every later step is compared with.
 | 6 | The "after" reading against the line, over at least 20 late refusals with a known write time and at least 20 calls of one hook version, the documents, and the closing note | the goal's proof | steps 1 to 5 | todo |
 | 7 | The two checks around each shell command, the push guard (`hook bash`) and the secret hiding (`hook redact`), started from [one small prebuilt file](#step-7-the-two-shell-checks) | about 0.3 s less on every shell command | nothing | done [prebuilt file](history/2026-12-29-prebuilt-shell-hooks.md) |
 | 8 | The edit check (`hook edit`) made faster: the repository's files [listed once per call](#step-8-a-faster-edit-check) | about 0.25 s less on an edit check, measured on one small file | nothing | done [the measurements](history/2026-12-29-step-8-measurements.md) |
+| 9 | The five-minute refresh of the shared hook checkout builds step 7's file, only when it moved the checkout and the file no longer matches its sources | no shell command waits for the full checks because a merge changed one of the file's sources | step 7 | done [how often it was out of date](history/2026-12-29-prebuilt-shell-hooks.md#how-often-the-file-is-out-of-date) |
 
 ## Blocker
 

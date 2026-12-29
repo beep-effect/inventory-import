@@ -51,6 +51,12 @@ const turn = Flag.String("turn").pipe(
   ),
   Flag.optional
 )
+const night = Flag.String("night").pipe(
+  Flag.withDescription(
+    "With --turn <total>: the whole number its part is counted from in place of tonight's, so runs on one day can take different parts; left empty, tonight's own"
+  ),
+  Flag.optional
+)
 const judge = Flag.Literals("judge", JudgeMode.literals).pipe(
   Flag.withDescription(
     "What a mutant is judged on: every-file runs its proof and every story file; evidence-first runs the file on record as holding it, and every file only where that no longer does; compare runs both and fails where they differ"
@@ -99,7 +105,24 @@ const said = (finding: MutantsFinding) => {
  */
 export const mutantsCommand = Command.make(
   "mutants",
-  { folder, all, sample, list, only, except, shard, turn, judge, jobs, keep, baseline, nice, timeout, proofLimit },
+  {
+    folder,
+    all,
+    sample,
+    list,
+    only,
+    except,
+    shard,
+    turn,
+    night,
+    judge,
+    jobs,
+    keep,
+    baseline,
+    nice,
+    timeout,
+    proofLimit
+  },
   (flags) => Effect.flatMap(mutants(flags, said), emit(MutantsFindingSchema.mutantsSentence))
 ).pipe(
   Command.withShortDescription(

@@ -25,6 +25,7 @@ const source = "refs/remotes/origin/main"
 const key = "beep.editHookRoot"
 const unit = "inventory-import-edit-hook"
 const cli = "packages/tooling/tool/cli"
+const buildStep = `${unit}.build.conf`
 
 const run = Effect.fn("ShareHooks.run")(function* (input: {
   readonly tool: string
@@ -150,12 +151,40 @@ const writeNew = Effect.fn("ShareHooks.writeNew")(function* (input: {
 const systemctl = (...words: ReadonlyArray<string>) => run({ tool: "systemctl", args: ["--user", ...words] })
 const userManager = systemctl("show", "--property=Version")
 
-const startTimer = Effect.fn("ShareHooks.startTimer")(function* (
-  timer: string
-): Effect.fn.Return<void, RepoError, Repo> {
-  const enabled = yield* Effect.isSuccess(systemctl("is-enabled", "--quiet", timer))
-  if (enabled && (yield* Effect.isSuccess(systemctl("is-active", "--quiet", timer)))) return
+/**
+ * Adds the build step to a refresh service, and answers whether anything was written. It is a drop-in of its own, so a
+ * service installed before it stays as it is. The file is this command's, and is replaced when the Bun it names moved.
+ */
+const writeBuildStep = Effect.fn("ShareHooks.writeBuildStep")(function* (input: {
+  readonly root: string
+  readonly service: string
+}): Effect.fn.Return<boolean, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const template = repo.join(input.root, cli, "systemd", buildStep)
+  // A shared copy older than this step has no template, and no command for it to start.
+  if (!(yield* repo.exists(template))) return false
+  const bun = yield* run({ tool: "bun", args: ["-p", "process.execPath"] })
+  if (/[\r\n"\\%$]/.test(bun))
+    return yield* RepoError.make({ path: bun, message: "Install Bun under a path systemd reads as it is written." })
+  const text = yield* repo.text(template)
+  const content = Str.replaceAll(text, "@BUN_FOLDER@", repo.dirname(bun))
+  const file = repo.join(`${input.service}.d`, "build.conf")
+  if ((yield* repo.exists(file)) && (yield* repo.text(file)) === content) return false
+  yield* repo.write(file, content)
+  return true
+})
+
+const startTimer = Effect.fn("ShareHooks.startTimer")(function* (input: {
+  readonly timer: string
+  readonly changed: boolean
+}): Effect.fn.Return<void, RepoError, Repo> {
+  const { timer, changed } = input
+  const running =
+    (yield* Effect.isSuccess(systemctl("is-enabled", "--quiet", timer))) &&
+    (yield* Effect.isSuccess(systemctl("is-active", "--quiet", timer)))
+  if (running && !changed) return
   yield* systemctl("daemon-reload")
+  if (running) return
   yield* systemctl("enable", "--now", timer)
 })
 
@@ -186,7 +215,8 @@ const enableTimer = Effect.fn("ShareHooks.enableTimer")(function* (input: {
     yield* writeNew({ file, content: Str.replace(template, unit + ".env", name + ".env") })
   }
   const timer = name + ".timer"
-  yield* startTimer(timer)
+  const changed = yield* writeBuildStep({ root, service: repo.join(folder, "systemd/user", `${name}.service`) })
+  yield* startTimer({ timer, changed })
   return timer
 })
 

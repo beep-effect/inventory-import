@@ -71,6 +71,13 @@ const selectSources = Effect.fn("LatestEdit.selectSources")(function* (
 export const sharedSources = Effect.fn("LatestEdit.sharedSources")(() => selectSources(false))
 
 /**
+ * The same directory for a caller that may itself run from the nominated checkout, as the refresh timer does.
+ *
+ * @category programs
+ */
+export const nominatedSources = Effect.fn("LatestEdit.nominatedSources")(() => selectSources(true))
+
+/**
  * Loads the shared edit program only for a named agent. A manual run or a relay stays local.
  * Loading can fall back to the caller. Once the chosen program starts, no failure retries the edit.
  *
