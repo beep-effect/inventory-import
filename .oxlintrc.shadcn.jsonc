@@ -5,7 +5,7 @@
   // and size comes from the theme in @inventory/ui/theme.css. Every rule is an error. No disable comments, no allow-lists,
   // no contracts: a finding is fixed in the code or the theme.
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [],
+  "plugins": ["react"],
   "categories": {
     "correctness": "off",
     "suspicious": "off",
@@ -46,13 +46,15 @@
       // call their own variant factories. Their arbitrary values (shadcn's own `focus-visible:ring-[3px]`,
       // `h-[calc(100%-1px)]`, Radix size variables) and inline styles (virtualised row offsets, floating positions,
       // chart variables) are upstream implementation; rewriting them would fork every file from its registry.
-      // Raw colours and unknown classes still fail here: those break the theme or generate no CSS.
+      // Raw colours and unknown classes still fail here: those break the theme or generate no CSS. So does a comment
+      // drawn as text between two tags, which `.oxlintrc.web.jsonc` refuses in every other file with screens.
       "files": ["packages/foundation/ui-system/ui/src/components/**", "**/ui/src/components/**"],
       "rules": {
         "shadcn/no-restyle": "off",
         "shadcn/require-static-classes": "off",
         "shadcn/no-arbitrary-values": "off",
-        "shadcn/no-inline-styles": "off"
+        "shadcn/no-inline-styles": "off",
+        "react/jsx-no-comment-textnodes": "error"
       }
     }
   ]

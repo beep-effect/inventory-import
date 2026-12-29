@@ -3,6 +3,8 @@ import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
@@ -16,15 +18,22 @@ import { GridRow } from "@inventory/review/Grid/GridRow.component"
 import { reasonColumn } from "@inventory/review/Grid/ReviewGrid.data"
 import { ReaderScope } from "@inventory/review/Region/RegionReader.atoms"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+import { Choice } from "@inventory/review/Region/values/Choice.value"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import type { OverlayProps } from "@inventory/review/Row/Overlay.component"
 
 vi.hoisted(() => {
   vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
 })
 afterAll(() => vi.unstubAllGlobals())
+// A closed panel draws nothing in static markup: every panel is drawn open, its body beside its trigger.
+vi.mock("@inventory/review/Row/Overlay.component", () => ({
+  Overlay: ({ children, trigger }: OverlayProps) =>
+    h(React.Fragment, null, trigger, P.isFunction(children) ? children(noop) : children)
+}))
 
 const h = React.createElement
 const name = ReviewColumn.make({ id: "name", label: "Name", display: identity })
@@ -183,4 +192,44 @@ it("keeps the action cell empty for a read-only row that would otherwise ask for
   const markup = draw({ row: missingUnit, props: { rowAction: O.some(rowAction), readOnly: true } })
   expect(markup).not.toContain("data-first-action")
   expect(rowAction).not.toHaveBeenCalled()
+})
+
+/** The words of each button in the markup, tags taken out, as a person reads them. */
+const buttonWords = (markup: string): ReadonlyArray<string> =>
+  A.map(A.fromIterable(Str.matchAll(/<button[^>]*>.*?<\/button>/gs)(markup)), ([button]) =>
+    Str.replace(/<[^>]*>/g, "")(button)
+  )
+
+it.each([
+  {
+    question: "a stored item that differs",
+    choices: [
+      Choice.make({ value: "Keep", label: "Keep the stored item, Unit cost “$4.50”" }),
+      Choice.make({ value: "Replace", label: "Replace it with this row, Unit cost “$9.99”" })
+    ],
+    read: ["Keep the stored item, Unit cost “$4.50”", "Replace it with this row, Unit cost “$9.99”"]
+  },
+  {
+    question: "a unit with a suggestion and its long reason",
+    choices: [
+      Choice.make({
+        value: "L",
+        label: "40 L",
+        note: O.some("as 6 of the 7 lines for this item say, and as its name says"),
+        suggested: true
+      }),
+      Choice.make({ value: "EA", label: "40 EA" })
+    ],
+    read: ["40 L, as 6 of the 7 lines for this item say, and as its name says (suggested)", "40 EA"]
+  }
+])("says the answer and nothing else on each choice button ($question)", ({ choices, read }) => {
+  const row = ReviewRow.make({
+    id: "asked",
+    line: 12,
+    cells: { name: "Hex bolt", unit: "" },
+    standing: ReviewRow.standingOf(
+      O.some(Problem.make({ kind: "unit", answer: { kind: "Pick", column: "unit", choices } }))
+    )
+  })
+  expect(buttonWords(draw({ row, props: { readOnly: false } }))).toEqual(expect.arrayContaining(read))
 })
