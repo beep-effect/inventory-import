@@ -8,8 +8,6 @@ asked: dialog
 decides: goals/check-relevance
 supersedes:
   - "explorations/check-selection/decisions/2026-12-15-merge-group-and-queue-pushes-select-by-plan#where the laws of a documents-only merge group and queue push run"
-  - "explorations/check-selection/decisions/2026-12-15-merge-group-and-queue-pushes-select-by-plan#the base a merge group is planned against"
-  - "explorations/check-selection/decisions/2026-12-05-the-merge-group-proves-and-main-replays#the merge group asks the profile against main"
   - "explorations/check-selection/decisions/2026-12-21-caller-tests-run-on-a-pull-request-only-when-the-app-is-reached#the merge queue runs all 34 tests for a documents-only change"
 options:
   - "Yes, the same short check"
@@ -39,9 +37,7 @@ I chose "Yes, the same short check"; the agent recommended the same.
 
 ## What it binds
 
-- A merge group is judged by its whole change since the group ahead of it, or since `main` when none is ahead, and a push by all of its
-  commits. The queue lands a group only after the ones ahead of it, whose own runs check what they brought. Any code in either is
-  selected by the plan as before, and a change that cannot be read runs everything.
+- Any code in a merge group or a push is selected by the plan as before, and a change that cannot be read runs everything.
 - A group of documents alone runs its laws again with nothing taken from the shared cache, and writes nothing to it. The push to `main`
   then runs again the laws those documents changed.
 - The push to `main` keeps comparing the bans' ledgers with the last passing push.
