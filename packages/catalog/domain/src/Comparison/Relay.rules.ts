@@ -78,6 +78,24 @@ const unmoved = Effect.fnUntraced(function* (
   return O.exists(now, ({ generation, position }) => generation === before.generation && position === before.position)
 })
 
+/**
+ * What a page without entries means: nothing is left to do, or entries are gone. None when the copy moved since its
+ * progress was read. Another relay may take and prune the changes between the two reads, so they are to be read again.
+ */
+const whenEmpty = Effect.fnUntraced(function* ({
+  page,
+  progress
+}: {
+  readonly page: LogPage
+  readonly progress: CopyProgress
+}): Effect.fn.Return<O.Option<Drained>, StorageUnavailable, ComparisonCopy> {
+  if (page.head.position === progress.position) {
+    return O.some("CaughtUp")
+  }
+  const gap = yield* unmoved(progress)
+  return gap ? O.some("Gap") : O.none()
+})
+
 /** Makes the entries in order, up to the first that cannot be made. None when all were. */
 const applyAll = Effect.fnUntraced(function* (input: {
   readonly generation: ComparisonGenerationId
@@ -96,10 +114,7 @@ const applyAll = Effect.fnUntraced(function* (input: {
   return O.none()
 })
 
-/**
- * Takes changes until none are left or one cannot be taken. Another relay may take and prune the changes between the
- * two reads, so an empty page below the log's head is a gap only when the copy has not moved.
- */
+/** Takes changes until none are left or one cannot be taken. */
 const takeChanges = Effect.fnUntraced(function* (
   work: Work
 ): Effect.fn.Return<Drained, StorageUnavailable, ChangeLog | ComparisonCopy> {
@@ -118,14 +133,8 @@ const takeChanges = Effect.fnUntraced(function* (
   if (astray(now)) {
     return "Rebuild"
   }
-  if (A.isReadonlyArrayEmpty(page.value.entries)) {
-    if (page.value.head.position === position) {
-      return "CaughtUp"
-    }
-    const gap = yield* unmoved(progress.value)
-    return gap ? "Gap" : yield* takeChanges(work)
-  }
-  const stopped = yield* applyAll({ generation, entries: page.value.entries })
+  const { entries } = page.value
+  const stopped = yield* A.isReadonlyArrayEmpty(entries) ? whenEmpty(now) : applyAll({ generation, entries })
   return O.isSome(stopped) ? stopped.value : yield* takeChanges(work)
 })
 
