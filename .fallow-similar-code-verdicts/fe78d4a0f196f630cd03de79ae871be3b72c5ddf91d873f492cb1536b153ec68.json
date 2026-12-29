@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fe78d4a0f196f630cd03de79ae871be3b72c5ddf91d873f492cb1536b153ec68",
+  "review_key": "similar-code:review:v1:4465af06f6a35b1aa4d0ff52fdd5ddda2760fb5a4460a015ff4aa88dcd2fae7d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both build an ItemFields.Encoded fixture. stored in the contract's Comparison test returns one fully filled item and lets a test change any field; its exact values are pinned by a digest. recordFields in the domain's test support takes four required values and leaves the optional fields empty. The contract package cannot import the domain's test support, and sharing the values would tie the pinned digest to unrelated tests."
+}

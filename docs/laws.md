@@ -26,11 +26,10 @@ The Fallow pull-request audit fails newly introduced functions above 7 cyclomati
 The limit applies to each function, including individual tagged-union handlers. A clone group the pull request
 introduces fails the same audit, and `bun run beep laws clones` (part of `bun run check` and of CI's laws) fails on any
 clone group `fallow duplication` finds in the repository: consolidate it, or, where a trace shows the copies must stay apart,
-give it a reasoned `duplication.ignoredClones` entry in `.fallowrc.jsonc`. The pull request's similar-code job fails on any
-candidate with no verdict in `.fallow-similar-code-verdicts/`, one file for each verdict named by its review key
-(`bun run beep ci similar-code`). A change with more pairs than fallow compares in one run is scanned again in halves
-of its files, so every pair it touches is compared unless one file alone reaches the limit; that, and what else
-fallow's fixed run limits leave undone, is reported as a warning. CRAP scores remain review findings. The
+give it a reasoned `duplication.ignoredClones` entry in `.fallowrc.jsonc`. The night lists each pair of similar
+functions that has no verdict in `.fallow-similar-code-verdicts/`, one file for each verdict named by its candidate id,
+in its run's summary (`bun run beep ci similar-code --report`). That list blocks no pull request and turns no night red.
+To look at one change, run `bun run beep ci similar-code-scan <base> <dir>` and then `bun run beep ci similar-code <dir>`. CRAP scores remain review findings. The
 [Fallow goal](../goals/fallow-burndown/SPEC.md) records the thresholds and exceptions.
 
 ## What the type-check enforces

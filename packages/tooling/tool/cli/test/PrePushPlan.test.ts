@@ -19,6 +19,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import type { PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -106,7 +107,8 @@ const planWith = Effect.fn("planWith")(function* ({
                 "rest-short",
                 "rest-docs",
                 "rest-app",
-                "rest-app-companions"
+                "rest-app-companions",
+                "rest-agent-record"
               ],
               id
             )
@@ -251,13 +253,17 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "check",
               "packages",
               "--",
-              "--filter=@beep/agent-record",
               "--filter=@inventory/model-app",
               "--filter=@inventory/patches",
               "--filter=@inventory/review",
               "--filter=@beep/github-actions",
               ...packageOptions
             ),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI packages (the agent record)",
+            args: beep("check", "packages", "--", "--filter=@beep/agent-record", ...packageOptions),
             env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
@@ -342,11 +348,11 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@inventory/catalog-domain",
               "--filter=!@inventory/docs",
               "--filter=!@inventory/app",
-              "--filter=!@beep/agent-record",
               "--filter=!@inventory/model-app",
               "--filter=!@inventory/patches",
               "--filter=!@inventory/review",
               "--filter=!@beep/github-actions",
+              "--filter=!@beep/agent-record",
               "--filter=!@beep/app-map",
               "--filter=!@beep/file-processing",
               "--filter=!@beep/langextract",
@@ -412,7 +418,6 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     },
     { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
     { name: "CI two reviewers", args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"] },
-    { name: "CI API reference", args: ["run", "beep", "app", "journey", "api-reference"] },
     { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
     { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
     { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
@@ -473,6 +478,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI CLI tests (third set)": [2, 1],
   "CI packages (the app)": [2, 2],
   "CI packages (app companions and github-actions)": [2, 1],
+  "CI packages (the agent record)": [2, 1],
   "CI packages (documentation site)": [2, 1],
   "CI packages (drivers)": [2, 1],
   "CI packages (heaviest modeling packages)": [2, 1],
@@ -707,7 +713,7 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 25 of 44 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 25 of 45 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
@@ -717,6 +723,7 @@ describe("the push's plan", () => {
         "CI ONLY: CI CLI tests (third set)",
         "CI ONLY: CI packages (the app)",
         "CI ONLY: CI packages (app companions and github-actions)",
+        "CI ONLY: CI packages (the agent record)",
         "CI ONLY: CI packages (documentation site)",
         "CI ONLY: CI packages (drivers)",
         "CI ONLY: CI packages (heaviest modeling packages)",
@@ -732,6 +739,148 @@ describe("the push's plan", () => {
         "CI ONLY: Fallow security candidates (advisory findings)",
         "CI ONLY: Remaining workstation check tasks"
       ])
+    })
+  )
+})
+
+describe("a plan of another version of the CLI", () => {
+  const added = { partition: "rest-added", why: "reached", tasks: null }
+
+  /** What the hook makes of a plan whose JSON `edit` changed, and what it printed. */
+  const pushing = Effect.fn("pushing")(function* (
+    edit: (plan: CiPlan.Encoded) => unknown
+  ): Effect.fn.Return<
+    { readonly steps: ReadonlyArray<PrePushStep>; readonly printed: ReadonlyArray<string> },
+    RepoError | Config.ConfigError | PlatformError
+  > {
+    // A change that reaches no law but the root's: what the plan itself would run is less than what is asked for.
+    const line = yield* planLine({
+      allocated: ["laws-root"],
+      reason: LeftOutReason.cases.NotReached.make({ sentence: "skips: nothing here reads the change" })
+    })
+    const plan = yield* CiPlan.FromJson.decodeEffect(Str.slice("plan=".length)(line)).pipe(Effect.orDie)
+    const encoded = yield* S.encodeEffect(CiPlan)(plan).pipe(Effect.orDie)
+    const edited = json(edit(encoded))
+    const mark = yield* consoleMark
+    const steps = yield* inTree(
+      {
+        "bin/bun": '#!/bin/sh\n[ "$4" = "ci" ] && [ "$5" = "plan" ] || exit 1\ncat profile.txt\n',
+        "profile.txt": `plan=${edited}\n`
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
+        return yield* prePushPlan({ cwd: repo.root, base: "0123abc", stage: "first" }).pipe(
+          withEnv({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
+        )
+      })
+    )
+    const [logs] = yield* linesSince(mark)
+    return { steps, printed: A.flatMap(logs, (each) => Str.split("\n")(String(each))) }
+  })
+
+  /** Why the hook refused a plan; a plan it takes fails the test. */
+  const refusal = (edit: (plan: CiPlan.Encoded) => unknown) => pushing(edit).pipe(Effect.flip, Effect.orDie)
+
+  /** The law partitions the steps name, by name. */
+  const lawParts = (steps: ReadonlyArray<PrePushStep>) =>
+    A.sort(
+      A.flatMap(steps, ({ args }) =>
+        A.flatMap(args, (arg, index) => (arg === "--part" ? O.toArray(A.get(args, index + 1)) : []))
+      ),
+      Order.String
+    )
+  const everyLaw = A.sort(
+    A.map(
+      A.filter(partitions, ({ work }) => PartitionWork.guards.Laws(work)),
+      ({ id }) => id
+    ),
+    Order.String
+  )
+  const sentence =
+    "CI ONLY: the partition rest-added, which this copy of the hook does not know: CI runs it, and every law this copy knows runs here"
+
+  it.effect(
+    "runs every law it knows and names a partition it does not, allocated or left out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const plain = yield* pushing((plan) => plan)
+      expect(lawParts(plain.steps)).toEqual(["laws-root"])
+      const allocated = yield* pushing((plan) => ({ ...plan, allocated: [...plan.allocated, added] }))
+      expect(lawParts(allocated.steps)).toEqual(everyLaw)
+      expect(allocated.printed).toContain(sentence)
+      const leftOut = yield* pushing((plan) => ({
+        ...plan,
+        leftOut: [
+          ...plan.leftOut,
+          ...A.map(A.take(plan.leftOut, 1), (entry) => ({ ...entry, partition: "rest-added" }))
+        ]
+      }))
+      expect(lawParts(leftOut.steps)).toEqual(everyLaw)
+      expect(leftOut.printed).toContain(sentence)
+    })
+  )
+
+  it.effect(
+    "takes a plan without a partition the branch removed, and asks the branch for no law it no longer has",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const without = (plan: CiPlan.Encoded) => ({
+        ...plan,
+        leftOut: A.filter(plan.leftOut, ({ partition }) => !A.contains(["laws-scratch", "rest-short"], partition))
+      })
+      const removed = yield* pushing(without)
+      expect(lawParts(removed.steps)).toEqual(["laws-root"])
+      const replaced = yield* pushing((plan) => ({ ...without(plan), allocated: [...plan.allocated, added] }))
+      expect(lawParts(replaced.steps)).toEqual(A.filter(everyLaw, (id) => id !== "laws-scratch"))
+    })
+  )
+
+  it.effect(
+    "refuses a plan with any other fault, beside a new name too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const faults: ReadonlyArray<
+        readonly [string, (plan: CiPlan.Encoded) => { readonly allocated: ReadonlyArray<object> }]
+      > = [
+        [
+          "a reason it does not know",
+          (plan) => ({
+            ...plan,
+            leftOut: [{ partition: "rest-short", reason: R.singleton("_tag", "Elsewhere") }]
+          })
+        ],
+        ["an entry with no reason why", (plan) => ({ ...plan, allocated: [{ partition: "rest-short", tasks: null }] })],
+        [
+          "a new partition with no reason why",
+          (plan) => ({
+            ...plan,
+            allocated: [{ partition: "rest-added", tasks: null }]
+          })
+        ],
+        ["an empty name", (plan) => ({ ...plan, allocated: [{ ...added, partition: "" }] })],
+        ["an event it does not know", (plan) => ({ ...plan, event: "release" })],
+        ["no list of what is left out", ({ event, allocated }) => ({ event, allocated })]
+      ]
+      for (const [fault, edit] of faults) {
+        const alone = yield* refusal(edit)
+        expect(alone.message, fault).toContain("The CI plan could not be read")
+        const beside = yield* refusal((plan) => {
+          const faulty = edit(plan)
+          return { ...faulty, allocated: [...faulty.allocated, added] }
+        })
+        expect(beside.message, fault).toContain("The CI plan could not be read")
+      }
+    })
+  )
+
+  it.effect(
+    "leaves a misspelt partition to the plan's own reader, which every job of CI reads the plan with",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const misspelt = json({ event: "pull_request", allocated: [added], leftOut: [] })
+      const read = yield* CiPlan.FromJson.decodeEffect(misspelt).pipe(
+        Effect.as("read"),
+        Effect.catchTag("SchemaError", ({ message }) => Effect.succeed(message))
+      )
+      expect(read).toContain("PartitionId")
     })
   )
 })
@@ -1241,6 +1390,7 @@ describe("the draft path", () => {
         "CI CLI tests (third set)",
         "CI packages (the app)",
         "CI packages (app companions and github-actions)",
+        "CI packages (the agent record)",
         "CI packages (documentation site)",
         "CI packages (drivers)",
         "CI packages (heaviest modeling packages)",
@@ -1388,6 +1538,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI CLI tests (third set)", "2x1", "2x1"],
         ["CI packages (the app)", "2x2", "2x2"],
         ["CI packages (app companions and github-actions)", "2x1", "2x1"],
+        ["CI packages (the agent record)", "2x1", "2x1"],
         ["CI packages (documentation site)", "2x1", "2x1"],
         ["CI packages (drivers)", "2x1", "2x1"],
         ["CI packages (heaviest modeling packages)", "2x1", "2x1"],
@@ -1406,7 +1557,6 @@ describe("the push's widths on this host's budget", () => {
         ["CI slow tests (app-map attack)", "2x2", "2x2"],
         ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],
-        ["CI API reference", "no turbo", "no turbo"],
         ["CI browser accounts", "no turbo", "no turbo"],
         ["CI username", "no turbo", "no turbo"],
         ["CI browser handoff", "no turbo", "no turbo"],
@@ -1441,6 +1591,7 @@ describe("the push's widths on this host's budget", () => {
         "rest-docs",
         "rest-app",
         "rest-app-companions",
+        "rest-agent-record",
         "laws-promises",
         "laws-ledgers",
         "laws-scratch",
@@ -1469,6 +1620,7 @@ describe("the push's widths on this host's budget", () => {
                 "rest-docs",
                 "rest-app",
                 "rest-app-companions",
+                "rest-agent-record",
                 "web"
               ],
               partition

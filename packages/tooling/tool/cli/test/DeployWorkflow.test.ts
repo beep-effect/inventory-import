@@ -943,7 +943,8 @@ layer(here)("the deploy workflow", (it) => {
           name: S.optionalKey(S.String),
           run: S.optionalKey(S.String),
           env: S.optionalKey(S.Record(S.String, S.String)),
-          "timeout-minutes": S.optionalKey(S.Int)
+          "timeout-minutes": S.optionalKey(S.Int),
+          "continue-on-error": S.optionalKey(S.Boolean)
         })
       )
       const source = yield* text("fleet-ci.yml")
@@ -951,7 +952,7 @@ layer(here)("the deploy workflow", (it) => {
         S.Struct({
           jobs: S.Struct({
             night: S.Struct({ needs: S.Array(S.String), steps }),
-            "similar-code-review": S.Struct({ name: S.String, if: S.String, steps }),
+            "similar-code-review": S.Struct({ name: S.String, if: S.String, needs: S.optionalKey(S.Json) }),
             "similar-code-night": S.Struct({
               name: S.String,
               if: S.String,
@@ -973,18 +974,21 @@ layer(here)("the deploy workflow", (it) => {
         "max-parallel": 4,
         matrix: { part: A.range(1, scanParts) }
       })
-      // A step past its limit fails the job; a job past its own is cancelled, and the merge gate skips that night.
-      const limits = A.flatMap(scan.steps, (step) => O.toArray(O.fromUndefinedOr(step["timeout-minutes"])))
+      // A pair it finds and a scan that stops short fail neither the job nor the night. The two steps stop before the job
+      // does: a job past its own limit is cancelled, and the merge gate skips that night.
+      const limited = A.filter(scan.steps, (step) => step["timeout-minutes"] !== undefined)
+      const limits = A.flatMap(limited, (step) => O.toArray(O.fromUndefinedOr(step["timeout-minutes"])))
+      expect(A.map(limited, (step) => step["continue-on-error"])).toEqual([true, true])
       expect(limits).toHaveLength(2)
       expect(Num.sumAll(limits)).toBeLessThan(scan["timeout-minutes"])
       expect(scan.name).toBe(`Fallow similar code, part \${{ matrix.part }} of ${scanParts}`)
       expect(runs).toContain('bun run beep ci similar-code-full --part ${{ matrix.part }} "$RUNNER_TEMP/similar-code"')
-      expect(runs).toContain('bun run beep ci similar-code "$RUNNER_TEMP/similar-code"')
+      expect(runs).toContain('bun run beep ci similar-code --report "$RUNNER_TEMP/similar-code"')
       expect(scan.if).toContain("(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')")
       expect(jobs["similar-code-review"].name).toBe("Fallow similar code review")
-      expect(jobs["similar-code-review"].if).toContain(
-        "(github.event_name == 'pull_request' || github.event_name == 'merge_group')"
-      )
+      // The rule on `main` asks for this name. Skipped by its own condition on every event, it counts as passing, and it
+      // waits for no job, since one that waited for a cancelled job would be cancelled too.
+      expect(jobs["similar-code-review"]).toEqual({ name: "Fallow similar code review", if: "${{ false }}" })
       const waited = A.filter(jobs.night.needs, (job) => job !== "rehearsal")
       const results = A.findFirst(jobs.night.steps, (step) => step.run === "bun run beep ci night-green").pipe(
         O.flatMap((step) => O.fromUndefinedOr(step.env?.NIGHT_RESULTS))

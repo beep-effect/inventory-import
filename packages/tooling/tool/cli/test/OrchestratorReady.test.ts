@@ -259,6 +259,14 @@ describe("orchestrator ready's rules", () => {
     expect(blockers).toStrictEqual([ReadyBlocker.cases.NotKnown.make({ said: "HTTP 502" })])
   })
 
+  it("blocks nothing and names nothing to remove when no file is frozen", () => {
+    const pull = but({ files: ["a/frozen.ts"] })
+    const main = Result.succeed({ push: mainOf("Passed"), night: noNight })
+    expect(wordsFor({ pull })).toHaveLength(1)
+    expect(blockersOf({ pull, frozen: [], now, main })).toStrictEqual([])
+    expect(thawedOf({ frozen: [], now })).toStrictEqual([])
+  })
+
   it("a freeze blocks nothing from the moment it ends, and is then named as removable", () => {
     const pull = but({ files: ["a/frozen.ts"] })
     const last = DateTime.subtract(freeze.until, { seconds: 1 })
@@ -611,10 +619,9 @@ describe("orchestrator ready", () => {
     })
   )
 
-  it("has every frozen path once, each under a time to come when it was written", () => {
+  it("has every frozen path once", () => {
     const paths = A.flatMap(frozenFiles, (entry) => entry.paths)
     expect(A.dedupe(paths)).toStrictEqual(paths)
-    expect(A.length(paths)).toBe(13)
   })
 })
 

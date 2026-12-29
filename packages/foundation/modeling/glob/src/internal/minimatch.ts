@@ -27,6 +27,11 @@
  *   upstream spells it, levelOneOptimize, levelTwoFileOptimize,
  *   firstPhasePreProcess, secondPhasePreProcess, partsMatch) are kept
  *   unchanged behind optimizationLevel.
+ * - Characters are counted by code point, as minimatch counts them since
+ *   11.0.0, so every expression has the `u` flag. Other answers stay those of
+ *   10.x. Where half of a pair in a pattern stands beside a wildcard and the
+ *   path has the whole pair, upstream compares by half; an expression here
+ *   does not.
  *
  * @packageDocumentation
  */
@@ -51,6 +56,7 @@ import { AST } from "./ast.ts"
 import { expand } from "./braceExpansion.ts"
 import type { Buffer } from "./buffer.ts"
 import { makeBuffer } from "./buffer.ts"
+import { codePointLength, splitsPair } from "./codePoints.ts"
 import { $I } from "./identity.ts"
 import { GuardExceeded, MAX_GLOBSTAR_RECURSION, MAX_SPLIT_CELLS, assertCap } from "./limits.ts"
 import type { EngineOptionsInput, MMRegExp, ParseReturn, ParseReturnFiltered } from "./types.ts"
@@ -155,13 +161,16 @@ const sliceOf: {
 const starDotExtRE = /^\*+([^+@!?*[(]*)$/
 const starDotExtTest = (ext: string) => (f: string) => !Str.startsWith(".")(f) && Str.endsWith(ext)(f)
 const starDotExtTestDot = (ext: string) => (f: string) => Str.endsWith(ext)(f)
+/** Whether a text ends with these whole characters. As upstream, only `nocase` asks it: with the case kept, half of a pair may end a text. */
+const endsWithWhole = (end: string) => (text: string) =>
+  Str.endsWith(end)(text) && !splitsPair(text, text.length - end.length)
 const starDotExtTestNocase = (ext: string) => {
   const lower = Str.toLowerCase(ext)
-  return (f: string) => !Str.startsWith(".")(f) && Str.endsWith(lower)(Str.toLowerCase(f))
+  return (f: string) => !Str.startsWith(".")(f) && endsWithWhole(lower)(Str.toLowerCase(f))
 }
 const starDotExtTestNocaseDot = (ext: string) => {
   const lower = Str.toLowerCase(ext)
-  return (f: string) => Str.endsWith(lower)(Str.toLowerCase(f))
+  return (f: string) => endsWithWhole(lower)(Str.toLowerCase(f))
 }
 const starDotStarRE = /^\*+\.\*+$/
 const starDotStarTest = (f: string) => !Str.startsWith(".")(f) && Str.includes(".")(f)
@@ -173,12 +182,12 @@ const starTest = (f: string) => Str.isNonEmpty(f) && !Str.startsWith(".")(f)
 const starTestDot = (f: string) => Str.isNonEmpty(f) && f !== "." && f !== ".."
 const qmarksRE = /^\?+([^+@!?*[(]*)?$/
 const qmarksTestNoExt = ([$0]: [string]) => {
-  const len = $0.length
-  return (f: string) => f.length === len && !Str.startsWith(".")(f)
+  const len = codePointLength($0)
+  return (f: string) => codePointLength(f) === len && !Str.startsWith(".")(f)
 }
 const qmarksTestNoExtDot = ([$0]: [string]) => {
-  const len = $0.length
-  return (f: string) => f.length === len && f !== "." && f !== ".."
+  const len = codePointLength($0)
+  return (f: string) => codePointLength(f) === len && f !== "." && f !== ".."
 }
 const qmarksNocaseWith =
   (noextFor: (m: [string]) => (f: string) => boolean) =>
@@ -186,7 +195,7 @@ const qmarksNocaseWith =
     const noext = noextFor([$0])
     if (Str.isEmpty(ext)) return noext
     const lower = Str.toLowerCase(ext)
-    return (f: string) => noext(f) && Str.endsWith(lower)(Str.toLowerCase(f))
+    return (f: string) => noext(f) && endsWithWhole(lower)(Str.toLowerCase(f))
   }
 const qmarksCaseWith =
   (noextFor: (m: [string]) => (f: string) => boolean) =>
@@ -325,7 +334,7 @@ const collapseParentSegments: {
 })
 
 const globMagic = /[?*]|[+@!]\(.*?\)|\[|]/
-const regExpEscape = Str.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&")
+const regExpEscape = Str.replace(/[[\]{}()*+?.\\^$|]/g, "\\$&")
 
 const fastTestForMostCommonPartShapesFirstMatchWins: {
   (pattern: string, options: EngineOptionsInput): null | ((f: string) => boolean)
@@ -2312,7 +2321,7 @@ export class Minimatch {
         : options.dot === true
           ? twoStarAnySegmentsButDotOrDotDot
           : twoStarNoSegmentStartingWithDot
-    const flags = MutableHashSet.fromIterable(options.nocase === true ? ["i"] : [])
+    const flags = MutableHashSet.fromIterable(options.nocase === true ? ["i", "u"] : ["u"])
 
     let re = pipe(
       set,

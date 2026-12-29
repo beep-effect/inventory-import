@@ -8,11 +8,14 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Cookies from "effect/http/Cookies"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -28,10 +31,14 @@ import {
   adminRoute,
   departureRoute
 } from "../../../../src/api/Founding.contract.ts"
+import type { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+import { signInLocalOperator } from "../Seeds/LocalFounding.task.ts"
+import { localAccount, localDatabase } from "../Seeds/LocalRoster.task.ts"
 
-const loopbackHosts = ["localhost", "127.0.0.1", "[::1]"]
+const isLoopback = ({ hostname }: URL) =>
+  A.contains(["localhost", "127.0.0.1", "[::1]"], hostname) || Str.endsWith(".localhost")(hostname)
 
 const failed = (message: string) => CommandFailed.make({ message })
 
@@ -68,7 +75,7 @@ const refusal = (status: number) => {
 
 // Both commands send a bearer. Allow plain HTTP only for a site on this machine.
 const requireSecureSite = (url: URL) =>
-  url.protocol === "https:" || (url.protocol === "http:" && A.contains(loopbackHosts, url.hostname))
+  url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url))
     ? Effect.void
     : Effect.fail(failed("Give an HTTPS site URL; plain HTTP is accepted only for localhost."))
 
@@ -76,12 +83,54 @@ const operatorToken = Config.Redacted("INVENTORY_OPERATOR_TOKEN").pipe(
   Effect.mapError(() => failed("Set INVENTORY_OPERATOR_TOKEN to the operator's OAuth bearer."))
 )
 
+type FoundNeeds = App | FileSystem.FileSystem | HttpClient.HttpClient
+
+type FoundingFlags = {
+  readonly url: URL
+  readonly name: O.Option<string>
+  readonly founder: O.Option<string>
+  readonly organization: O.Option<string>
+}
+type Signed = (request: HttpClientRequest.HttpClientRequest) => HttpClientRequest.HttpClientRequest
+
+/** On this machine the founder may be named by the address they sign in with. */
+const founderId = Effect.fnUntraced(function* (input: {
+  readonly founder: string
+  readonly cookies: Cookies.Cookies
+}): Effect.fn.Return<string, CommandFailed, App | FileSystem.FileSystem> {
+  if (!Str.includes("@")(input.founder)) return input.founder
+  const file = yield* localDatabase(input.cookies)
+  return yield* localAccount({ file, email: input.founder })
+})
+
+/** Sign a founding with the operator's bearer, or on this machine as the local site's own operator. */
+const foundingAccess = Effect.fnUntraced(function* (
+  flags: FoundingFlags
+): Effect.fn.Return<{ readonly founder: O.Option<string>; readonly signed: Signed }, CommandFailed, FoundNeeds> {
+  const { url, founder } = flags
+  const given = yield* Config.option(Config.String("INVENTORY_OPERATOR_TOKEN")).pipe(Effect.orElseSucceed(O.none))
+  if (O.isSome(given) || !isLoopback(url)) {
+    const token = yield* operatorToken
+    return { founder, signed: HttpClientRequest.bearerToken(token) }
+  }
+  const { origin } = url
+  const cookies = yield* signInLocalOperator(origin)
+  const id = yield* founder.pipe(
+    O.map((named) => founderId({ founder: named, cookies })),
+    Effect.transposeOption
+  )
+  return { founder: id, signed: HttpClientRequest.setHeaders({ origin, cookie: Cookies.toCookieHeader(cookies) }) }
+})
+
 const found = Command.make(
   "found-organization",
   {
     url: Flag.String("url").pipe(Flag.withSchema(S.URLFromString), Flag.withDescription("The inventory site URL")),
     name: Flag.String("name").pipe(Flag.withDescription("The new organization's name"), Flag.optional),
-    founder: Flag.String("founder").pipe(Flag.withDescription("The first admin's account id"), Flag.optional),
+    founder: Flag.String("founder").pipe(
+      Flag.withDescription("The first admin's account id, or on this machine the address they sign in with"),
+      Flag.optional
+    ),
     organization: Flag.String("organization").pipe(
       Flag.withDescription("A stored organization id instead of --name and --founder"),
       Flag.optional
@@ -97,18 +146,18 @@ const found = Command.make(
     readonly founder: O.Option<string>
     readonly organization: O.Option<string>
     readonly idempotencyKey: O.Option<string>
-  }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+  }): Effect.fn.Return<void, CommandFailed, FoundNeeds> {
     yield* requireSecureSite(flags.url)
     const key = O.getOrElse(flags.idempotencyKey, () => RequestId.make(SecureRandom.uuidV4Unsafe()))
-    const body = yield* foundingBody({ ...flags, idempotencyKey: key })
-    const token = yield* operatorToken
+    const { founder, signed } = yield* foundingAccess(flags)
+    const body = yield* foundingBody({ ...flags, founder, idempotencyKey: key })
     const request = yield* HttpClientRequest.post(new URL(adminRoute, flags.url)).pipe(
       HttpClientRequest.bodyJson(body),
       Effect.mapError(() => failed("The founding request could not be written."))
     )
     if (O.isNone(flags.idempotencyKey)) yield* Console.error(`--idempotency-key ${key}`)
     const response = yield* request.pipe(
-      HttpClientRequest.bearerToken(token),
+      signed,
       HttpClient.execute,
       Effect.mapError(() => failed("The site could not be reached. Retry with the same idempotency key."))
     )
@@ -125,7 +174,9 @@ const found = Command.make(
     yield* Console.log(text)
   })
 ).pipe(
-  Command.withDescription("Found a new or stored organization using INVENTORY_OPERATOR_TOKEN"),
+  Command.withDescription(
+    "Found a new or stored organization using INVENTORY_OPERATOR_TOKEN, or without it on this machine as the local operator"
+  ),
   example({
     words: "--url https://inventory.example --name Harbor --founder usr_hal",
     does: "Founds Harbor with usr_hal as its first admin"

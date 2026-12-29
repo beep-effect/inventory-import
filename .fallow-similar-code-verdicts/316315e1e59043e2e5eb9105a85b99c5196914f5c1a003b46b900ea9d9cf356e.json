@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:316315e1e59043e2e5eb9105a85b99c5196914f5c1a003b46b900ea9d9cf356e",
+  "review_key": "similar-code:review:v1:959057a6b4f6c0e31e7b5bc54450c856c05620e4d1f442b663e5c4765e756a2d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both read a file's runtime imports with a regular expression. loadedBy keeps only this repository's modules and matches an import at the start of a line. runtimeImportsOf strips comments, returns installed packages too, and also matches import text inside a string. On the hook's 167 files they differ on 147, and on 2 (LoopLaws.check.ts, scriptsCode.ts) after the same filter, where runtimeImportsOf reports an import that is only text. That would add a file to the hook's digest that it does not load. runtimeImportsOf is also test support of a foundation package that exports none of it, and loadedBy is product code."
+}

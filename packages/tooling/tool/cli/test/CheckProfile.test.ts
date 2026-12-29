@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
@@ -21,7 +22,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { profileFacts } from "../src/commands/Check/CheckProfile.command.ts"
+import { profileFacts, readChange } from "../src/commands/Check/CheckProfile.command.ts"
 import {
   AlwaysRunPath,
   ChangeKind,
@@ -69,7 +70,7 @@ import {
 import { prePushPlan } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { fleetRevision, uncoveredPartitions } from "../src/commands/Ci/WorkflowCoverage.rules.ts"
 import { planLine } from "./support/plan.ts"
-import { inTree, json } from "./support/tree.ts"
+import { inGitTree, inTree, json } from "./support/tree.ts"
 
 const label = (path: string) =>
   alwaysRunMatch(path).pipe(
@@ -925,7 +926,7 @@ layer(here)("on this repository", (it) => {
     ])
   })
   it.effect(
-    "the preview and the two fallow jobs start from the plan's `started` list, derive it again, and ask no profile of their own",
+    "the preview, the Fallow audit and the night's scan start from the plan's `started` list, derive it again, and ask no profile of their own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const ci = yield* repo.text(repo.join(repo.root, ".github/workflows/fleet-ci.yml"))
@@ -939,12 +940,7 @@ layer(here)("on this repository", (it) => {
         expect(Str.includes(`run: bun run beep ci plan --verify ${partition} "$BASE"`)(ci), job).toBe(true)
       }
       // Heavy jobs wait for `plan` (and its first-stage laws) to succeed. The night scans the whole repository in a job
-      // of its own, `similar-code-night`, as the backstop for skipped pull-request reviews.
-      expect(
-        Str.includes(
-          "if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}"
-        )(ci)
-      ).toBe(true)
+      // of its own, `similar-code-night`.
       expect(
         Str.includes(
           "if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}"
@@ -1073,6 +1069,7 @@ const fakePlan = (documents: boolean) =>
           "rest-docs",
           "rest-app",
           "rest-app-companions",
+          "rest-agent-record",
           "laws-promises",
           "laws-ledgers",
           "laws-scratch",
@@ -1086,6 +1083,44 @@ const fakePlan = (documents: boolean) =>
         ],
         reason: LeftOutReason.cases.NotReached.make({ sentence: "not reached" })
       })
+
+describe("a base the checkout does not hold", () => {
+  it.effect(
+    "leaves the change unread, so every job runs, whether history stops before the base or the base is missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const read = yield* inGitTree(
+        { "docs/a.md": "# A\n" },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const base = Str.trim((yield* repo.run("git", ["rev-parse", "HEAD"])).stdout)
+          yield* repo.write(repo.join(repo.root, "docs", "a.md"), "# B\n")
+          yield* repo.run("git", [
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.test",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qam",
+            "a document"
+          ])
+          const whole = yield* readChange(base)
+          const missing = yield* readChange("0123456789012345678901234567890123456789")
+          const head = Str.trim((yield* repo.run("git", ["rev-parse", "HEAD"])).stdout)
+          yield* repo.write(repo.join(repo.root, ".git", "shallow"), `${head}\n`)
+          const cut = yield* readChange(base)
+          return { base, whole, missing, cut }
+        })
+      )
+      // The same change with its base in reach is not unread for want of one.
+      expect(read.whole).not.toEqual(ChangeRead.cases.Unread.make({ why: `HEAD has no merge base with ${read.base}` }))
+      expect(read.cut).toEqual(ChangeRead.cases.Unread.make({ why: `HEAD has no merge base with ${read.base}` }))
+      expect(ChangeRead.guards.Unread(read.missing)).toBe(true)
+      expect(R.every(jobs, (_, job) => ChangeKind.runsEverything(profileOfRead(read.cut)(job).change))).toBe(true)
+    })
+  )
+})
 
 describe("static reference in the publication plan", () => {
   for (const documents of [true, false]) {

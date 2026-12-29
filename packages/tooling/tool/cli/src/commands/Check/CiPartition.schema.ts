@@ -47,6 +47,7 @@ export const PartitionId = LiteralKit([
   "rest-docs",
   "rest-app",
   "rest-app-companions",
+  "rest-agent-record",
   "laws-promises",
   "laws-ledgers",
   "laws-scratch",
@@ -111,6 +112,7 @@ export declare namespace PartitionId {
     | "rest-docs"
     | "rest-app"
     | "rest-app-companions"
+    | "rest-agent-record"
     | "laws-promises"
     | "laws-ledgers"
     | "laws-scratch"
@@ -151,13 +153,12 @@ export declare namespace PartitionId {
  * **Details**
  *
  * `Check` is "Check, test and build" and `Proofs` is "Proofs and search of the model", two names the rule on main
- * requires; `Itself` is a job whose own name the rule requires, with no other name waiting for it ("Fallow similar code
- * review"); `Neither` is a partition no required name waits for.
+ * requires; `Neither` is a partition no required name waits for.
  *
  * @see {@link RequiredName.Encoded} for the input alternatives including `"Check"` and `"Proofs"`
  * @category models
  */
-export const RequiredName = LiteralKit(["Check", "Proofs", "Itself", "Neither"]).pipe(
+export const RequiredName = LiteralKit(["Check", "Proofs", "Neither"]).pipe(
   $I.annotate("RequiredName", { description: "The required name a partition's result is held by" })
 )
 
@@ -170,7 +171,7 @@ export declare namespace RequiredName {
    * @see {@link RequiredName} for the schema that distinguishes the cases including `"Check"` and `"Proofs"`
    * @category models
    */
-  export type Encoded = "Check" | "Proofs" | "Itself" | "Neither"
+  export type Encoded = "Check" | "Proofs" | "Neither"
 }
 
 const packageNames = (description: string) => S.Array(S.NonEmptyString).pipe(S.annotateKey({ description }))
@@ -516,17 +517,16 @@ export declare namespace LawSelection {
  *
  * **Details**
  *
- * `TwoReviewers` is two reviewers on one draft, expecting the chosen value; `ApiReference` sends a read from each
- * development API reference document; `BrowserAccounts` switches and signs out two accounts on one browser;
- * `Username` changes a sign-in username and checks both sign-in methods; `BrowserHandoff` redeems a browser handoff
- * and refuses its reuse. `ImportSeries` checks repeated uploads and take-back on one disposable site.
+ * `TwoReviewers` is two reviewers on one draft, expecting the chosen value; `BrowserAccounts` switches
+ * and signs out two accounts on one browser; `Username` changes a sign-in username and checks both sign-in methods;
+ * `BrowserHandoff` redeems a browser handoff and refuses its reuse. `ImportSeries` sends a read from each development
+ * API reference document, then checks repeated uploads and take-back, all on one disposable site.
  *
- * @see {@link Journey.Encoded} for the input alternatives including `"TwoReviewers"` and `"ApiReference"`
+ * @see {@link Journey.Encoded} for the input alternatives including `"TwoReviewers"` and `"BrowserAccounts"`
  * @category models
  */
 export const Journey = LiteralKit([
   "TwoReviewers",
-  "ApiReference",
   "BrowserAccounts",
   "Username",
   "BrowserHandoff",
@@ -539,16 +539,10 @@ export declare namespace Journey {
   /**
    * `Journey` as it is written.
    *
-   * @see {@link Journey} for the schema that distinguishes the cases including `"TwoReviewers"` and `"ApiReference"`
+   * @see {@link Journey} for the schema that distinguishes the cases including `"TwoReviewers"` and `"BrowserAccounts"`
    * @category models
    */
-  export type Encoded =
-    | "TwoReviewers"
-    | "ApiReference"
-    | "BrowserAccounts"
-    | "Username"
-    | "BrowserHandoff"
-    | "ImportSeries"
+  export type Encoded = "TwoReviewers" | "BrowserAccounts" | "Username" | "BrowserHandoff" | "ImportSeries"
 }
 
 const extras = S.Array(PartitionExtra).pipe(S.annotateKey({ description: "The steps it runs beside turbo, in order" }))
@@ -843,9 +837,8 @@ export declare namespace RunnerSettings {
  *
  * `Every` is every change, documents included: the root laws; `Profiled` is what the named job's profile rule says
  * (`check profile <job>`), the same rule the job asks today; `PullRequests` is that rule on a pull request and no
- * other event, as the preview and the Fallow audit start on a pull request alone; `GroupChange` is that rule on a
- * pull request and on a merge group's whole change, and a push runs it: the similar code review's, the one row a
- * merge group reads its change for, until a merge group's selection reads it for every row.
+ * other event, as the preview and the Fallow audit start on a pull request alone; `Night` is the nightly run,
+ * scheduled or asked for by hand, and no other event: the scan for similar functions, which reports and blocks nothing.
  *
  * @see {@link PartitionReach.Encoded} for the input alternatives including `Every.Encoded` and `Profiled.Encoded`
  * @category models
@@ -854,7 +847,7 @@ export const PartitionReach = S.TaggedUnion({
   Every: {},
   Profiled: { job: ProfileJob },
   PullRequests: { job: ProfileJob },
-  GroupChange: { job: ProfileJob }
+  Night: {}
 }).pipe($I.annotate("PartitionReach", { description: "Which change reaches a partition" }))
 
 export type PartitionReach = typeof PartitionReach.Type
@@ -926,25 +919,24 @@ export declare namespace PartitionReach {
     }
   }
   /**
-   * Narrows `PartitionReach` to records whose `_tag` is `"GroupChange"`. Read the decoded payload from `job`.
+   * Narrows `PartitionReach` to records whose `_tag` is `"Night"`.
    *
    * @category models
    */
-  export type GroupChange = Extract<PartitionReach, { readonly _tag: "GroupChange" }>
+  export type Night = Extract<PartitionReach, { readonly _tag: "Night" }>
   /**
-   * The wire representation of the `GroupChange` case of `PartitionReach` is available as `Encoded`.
+   * The wire representation of the `Night` case of `PartitionReach` is available as `Encoded`.
    *
    * @category models
    */
-  export namespace GroupChange {
+  export namespace Night {
     /**
-     * The `GroupChange` case of `PartitionReach` in its serialized form, with `job`.
+     * The `Night` case of `PartitionReach` in its serialized form.
      *
      * @category models
      */
     export interface Encoded {
-      readonly _tag: "GroupChange"
-      readonly job: ProfileJob.Encoded
+      readonly _tag: "Night"
     }
   }
   /**
@@ -953,7 +945,7 @@ export declare namespace PartitionReach {
    * @see {@link PartitionReach} for the schema that distinguishes the cases including `Every.Encoded` and `Profiled.Encoded`
    * @category models
    */
-  export type Encoded = Every.Encoded | Profiled.Encoded | PullRequests.Encoded | GroupChange.Encoded
+  export type Encoded = Every.Encoded | Profiled.Encoded | PullRequests.Encoded | Night.Encoded
 }
 
 /**
@@ -1041,8 +1033,8 @@ export declare namespace PlanEvent {
  * **Details**
  *
  * `DocumentsOnly`: the change is documents only, which reaches no package task; `NotReached`: the partition's profile
- * rule says no changed file reaches it, in the profile's own sentence; `PullRequestsOnly`: the event is not a pull
- * request, and the partition starts on a pull request alone.
+ * rule says no changed file reaches it, in the profile's own sentence, or no change does, as the partition starts at
+ * night alone; `PullRequestsOnly`: the event is not a pull request, and the partition starts on a pull request alone.
  *
  * @see {@link LeftOutReason.Encoded} for the input alternatives including `DocumentsOnly.Encoded` and `NotReached.Encoded`
  * @category models
@@ -1500,6 +1492,13 @@ export const FLEET_JOB_PREFIX = "Fleet / "
  */
 export const bareJobName = (name: string): string =>
   Str.startsWith(FLEET_JOB_PREFIX)(name) ? Str.slice(FLEET_JOB_PREFIX.length)(name) : name
+
+/**
+ * The checks one job's name holds: one, or several joined by " + " where CI's plan packed them onto one runner.
+ *
+ * @category converting
+ */
+export const checksInJob = (name: string): ReadonlyArray<string> => Str.split(" + ")(bareJobName(name))
 
 export declare namespace MatrixRow {
   /**

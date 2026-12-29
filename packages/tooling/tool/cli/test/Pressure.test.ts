@@ -1,6 +1,6 @@
 /**
  * A refusal's report: an old edit line still decodes, nearest rank matches the baseline's "27th of 30", and a window
- * of fixture lines and jobs keeps a CI refusal out of the median.
+ * of fixture lines and jobs counts a CI refusal as over the limit.
  *
  * @packageDocumentation
  */
@@ -23,8 +23,10 @@ import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { lateChecks } from "../src/commands/Check/LateChecks.data.ts"
 import { ByFileLaw } from "../src/commands/Check/LawsByFile.schema.ts"
 import type { PressureHarness } from "../src/commands/Check/Pressure.schema.ts"
-import { PressureTake } from "../src/commands/Check/Pressure.schema.ts"
+import { LateReading, LateTime, PressureTake } from "../src/commands/Check/Pressure.schema.ts"
 import {
+  answerableNamesOf,
+  holdsAnyOf,
   lateNamesOf,
   nearestRank,
   pressureLines,
@@ -50,6 +52,9 @@ const week = {
   span: CensusSpan.make({ since: at("2026-12-10T00:00:00Z"), until: at("2026-12-17T00:00:00Z") }),
   note: O.none<string>()
 }
+
+const known = (ms: number): LateTime => LateTime.cases.Known.make({ time: Duration.millis(ms) })
+const over = (limit: Duration.Duration): LateTime => LateTime.cases.Over.make({ limit })
 
 const oldLine =
   '{"v":1,"at":"2026-12-05T10:00:00.000Z","hook":"edit","outcome":"Passed","fixEnd":"NotRun","passes":0,"deferred":0,"failed":[],"laws":[],"ms":{"fix":0,"total":10}}'
@@ -132,7 +137,8 @@ describe("a window's refusals", () => {
         ],
         jobs: [],
         told: [],
-        late: () => false
+        late: () => false,
+        answerable: () => false
       })
       expect(report.editCalls).toBe(5)
       expect(O.map(report.editP95, Duration.toMillis)).toEqual(O.some(200))
@@ -167,7 +173,7 @@ describe("a window's refusals", () => {
           programBuilt: O.some(true)
         })
       ]
-      const report = reportOf({ records, jobs: [], told: [], late: () => false })
+      const report = reportOf({ records, jobs: [], told: [], late: () => false, answerable: () => false })
       expect(
         A.map(report.byDigest, (row) => [
           A.map(row.stages, ({ stage, samples, p95 }) => [stage, samples, O.map(p95, Duration.toMillis)]),
@@ -211,7 +217,13 @@ describe("a window's refusals", () => {
           })
         )
       )
-      const report = reportOf({ records: [old, ...records], jobs: [], told: [], late: () => false })
+      const report = reportOf({
+        records: [old, ...records],
+        jobs: [],
+        told: [],
+        late: () => false,
+        answerable: () => false
+      })
       const take = pressureTakeOf({ ...week, report })
       const encoded = yield* PressureTake.FromJson.encodeEffect(take)
       const decoded = yield* UnknownValue.FromJson.decodeEffect(encoded)
@@ -265,7 +277,7 @@ describe("a window's refusals", () => {
       )
       const line = yield* EditRecord.FromJson.encodeEffect(edit)
       const decoded = yield* EditRecord.FromJson.decodeEffect(line)
-      const report = reportOf({ records: [old, decoded], jobs: [], told: [], late: () => true })
+      const report = reportOf({ records: [old, decoded], jobs: [], told: [], late: () => true, answerable: () => true })
       const encoded = yield* PressureTake.FromJson.encodeEffect(pressureTakeOf({ ...week, report }))
       const take = yield* UnknownValue.FromJson.decodeEffect(encoded)
       expect(take).toMatchObject({
@@ -315,14 +327,16 @@ describe("a window's refusals", () => {
       records: [record],
       jobs: [job],
       told: [],
-      late: (check) => HashSet.has(late, check)
+      late: holdsAnyOf(late),
+      answerable: () => false
     })
     expect(A.map(report.refusals, (one) => one.check)).toEqual(["shapes", "Fallow audit"])
     expect(report.lateComplete).toBe(1)
     expect(report.lateIncomplete).toBe(1)
     expect(report.useful).toMatchObject({ samples: 0, unknown: 2, generic: 0 })
-    expect(O.map(report.lateMedian, Duration.toMillis)).toEqual(O.some(900))
-    expect(O.map(report.lateP90, Duration.toMillis)).toEqual(O.some(900))
+    expect(report.every).toEqual(
+      LateReading.make({ beforePush: 1, onlyCi: 1, median: known(900), p90: over(Duration.minutes(3)) })
+    )
     expect(O.map(A.head(report.refusals), (one) => one.read)).toEqual(
       began.pipe(DateTime.addDuration(Duration.millis(900)), O.some, O.some)
     )
@@ -333,7 +347,7 @@ describe("a window's refusals", () => {
     const lines = pressureLines(pressureTakeOf({ ...week, report }))
     expect(A.some(lines, (line) => line === "shapes  edit  claude-code  900ms")).toBe(true)
     expect(A.some(lines, (line) => line === "Fallow audit  ci  ci  write or read unknown")).toBe(true)
-    expect(A.some(lines, (line) => line === "late median: 900ms")).toBe(true)
+    expect(A.some(lines, Str.startsWith("every late check: median 900ms  p90 over 3m,"))).toBe(true)
   })
 
   it("counts just the first correction in a batch reply and keeps generic or unmeasured failures out of the distribution", () => {
@@ -374,7 +388,8 @@ describe("a window's refusals", () => {
       ],
       jobs: [],
       told: [],
-      late: (check) => HashSet.has(late, check)
+      late: holdsAnyOf(late),
+      answerable: () => false
     })
     expect(report.refusals).toHaveLength(24)
     expect(report.diagnostics).toHaveLength(8)
@@ -386,23 +401,18 @@ describe("a window's refusals", () => {
       expect.objectContaining({ check: "comment-paths", harness: "codex", timing: report.lateUseful })
     )
     expect(report.byCheck).toContainEqual(expect.objectContaining({ check: "unions", harness: "cursor" }))
-    expect(pressureTakeOf({ ...week, report }).weekly).toBe("Measured")
-    const earlyOnly = reportOf({ records: [unions], jobs: [], told: [], late: () => false })
-    expect(pressureTakeOf({ ...week, report: earlyOnly }).weekly).toBe("NoUsefulLateReplies")
     const unread = pressureTakeOf({ ...week, report, note: O.some("one run unread") })
-    expect(unread).toMatchObject({ complete: false, weekly: "PartialCensus" })
+    expect(unread).toMatchObject({ complete: false, sample: "PartialCensus" })
     const partial = pressureLines(unread)
     expect(A.some(partial, Str.includes("p90"))).toBe(false)
   })
 
   it.effect(
-    "records the requested week even when the census is complete but time or observations are missing",
+    "records the requested window even when the census is complete but time or observations are missing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const report = reportOf({ records: [], jobs: [], told: [], late: () => true })
+      const report = reportOf({ records: [], jobs: [], told: [], late: () => true, answerable: () => true })
       const future = pressureTakeOf({ ...week, report, asOf: at("2026-12-16T23:59:59.999Z") })
-      expect(future).toMatchObject({ complete: true, weekly: "OpenWindow" })
-      const shorter = CensusSpan.make({ since: at("2026-12-10T00:00:00.001Z"), until: week.span.until })
-      expect(pressureTakeOf({ ...week, span: shorter, report }).weekly).toBe("DifferentDuration")
+      expect(future).toMatchObject({ complete: true, sample: "OpenWindow" })
       const take = pressureTakeOf({ ...week, report })
       const encoded = yield* PressureTake.FromJson.encodeEffect(take)
       const read = yield* UnknownValue.FromJson.decodeEffect(encoded)
@@ -411,17 +421,19 @@ describe("a window's refusals", () => {
         span: { since: "2026-12-10T00:00:00.000Z", until: "2026-12-17T00:00:00.000Z" },
         asOf: "2026-12-17T00:00:00.000Z",
         complete: true,
-        weekly: "NoUsefulReplies"
+        sample: "TooFewCalls"
       }
       expect(read).toMatchObject(expected)
     })
   )
 
   it("does not assign a percentile to an empty window", () => {
-    const report = reportOf({ records: [], jobs: [], told: [], late: () => true })
+    const report = reportOf({ records: [], jobs: [], told: [], late: () => true, answerable: () => true })
     expect(report.useful.samples).toBe(0)
     expect(report.useful.median).toEqual(O.none())
     expect(report.useful.p90).toEqual(O.none())
+    const none = LateTime.cases.NoRefusal.make({})
+    expect(report.every).toEqual(LateReading.make({ beforePush: 0, onlyCi: 0, median: none, p90: none }))
     expect(report.byCheck).toEqual([])
   })
 
@@ -435,6 +447,113 @@ describe("a window's refusals", () => {
       completed_at: O.some(ended)
     })
 
+  const lateNames = lateNamesOf({
+    workflow,
+    listed: A.map(lateChecks, (row) => row.check),
+    partitions: A.map(partitions, (partition) => partition.name)
+  })
+
+  /** Refused edits of one hook version, each read 900 ms after its write. */
+  const refusedEdits = (input: { readonly count: number; readonly law: string }): ReadonlyArray<EditRecord> =>
+    A.map(A.range(1, input.count), (second) => {
+      const written = DateTime.addDuration(at("2026-12-10T12:00:00.000Z"), Duration.seconds(second))
+      return EditRecord.make({
+        v: 1,
+        at: written,
+        hook: "edit",
+        ending: O.some("ts"),
+        outcome: "Refused",
+        fixEnd: "Settled",
+        passes: 1,
+        deferred: 0,
+        failed: [],
+        laws: [LawCount.make({ law: input.law, fixed: 0, refusedLines: 1 })],
+        ms: EditTimes.make({ fix: 40, total: 900 }),
+        harness: O.some("claude-code"),
+        hookDigest: O.some(Str.repeat(64)("a")),
+        diagnostic: O.some({
+          written,
+          delivered: DateTime.addDuration(written, Duration.millis(900)),
+          first: O.some(input.law)
+        }),
+        peak: O.none()
+      })
+    })
+
+  const lateReport = (input: { readonly records: ReadonlyArray<EditRecord>; readonly jobs: ReadonlyArray<string> }) =>
+    reportOf({
+      records: input.records,
+      jobs: A.map(input.jobs, failedJob),
+      told: [],
+      late: holdsAnyOf(lateNames),
+      answerable: holdsAnyOf(answerableNamesOf(partitions))
+    })
+
+  it("counts a type error refused at the edit as late", () => {
+    const report = lateReport({ records: refusedEdits({ count: 1, law: "types" }), jobs: [] })
+    expect(report.lateComplete).toBe(1)
+    expect(report.answerable).toMatchObject({ beforePush: 1, onlyCi: 0 })
+  })
+
+  it("counts a job that joins several checks as one late refusal when any of them is late", () => {
+    const joined = "The root laws, the ledgers + The root laws, the code"
+    const report = lateReport({
+      records: [],
+      jobs: [joined, `Fleet / Unlisted job + The model's proofs`, "Unlisted job + Another"]
+    })
+    expect(A.map(report.shares, (share) => share.check)).toHaveLength(2)
+    expect(report.every).toMatchObject({ beforePush: 0, onlyCi: 2 })
+    expect(report.answerable).toMatchObject({ beforePush: 0, onlyCi: 1 })
+  })
+
+  it("prints no 90th percentile inside three minutes when half the late refusals came only from CI", () => {
+    const report = lateReport({
+      records: refusedEdits({ count: 20, law: "readonly" }),
+      jobs: A.map(A.range(1, 20), () => "The root laws, the code")
+    })
+    const half = LateReading.make({ beforePush: 20, onlyCi: 20, median: known(900), p90: over(Duration.minutes(3)) })
+    expect(report.every).toEqual(half)
+    expect(report.answerable).toEqual(half)
+    const lines = pressureLines(pressureTakeOf({ ...week, report }))
+    expect(lines).toContain("every late check: caught before a push 20 of 40 (50.0%)  seen only in CI 20 of 40 (50.0%)")
+    const ofOneCheck = (line: string) =>
+      Str.includes("  claude-code  useful ")(line) || Str.includes("  ci  useful ")(line)
+    const totals = A.filter(lines, (line) => Str.includes("p90")(line) && !ofOneCheck(line))
+    expect(totals).toHaveLength(2)
+    expect(A.every(totals, Str.includes("p90 over 3m,"))).toBe(true)
+  })
+
+  it("leaves checks that only CI can answer out of the second reading and keeps them in the first", () => {
+    const report = lateReport({
+      records: refusedEdits({ count: 18, law: "readonly" }),
+      jobs: [
+        "The root laws, the three longest",
+        "The model's proofs",
+        "Fallow audit",
+        "The app's slow tests, the first set"
+      ]
+    })
+    expect(report.every).toMatchObject({ beforePush: 18, onlyCi: 4, p90: over(Duration.minutes(3)) })
+    expect(report.answerable).toMatchObject({ beforePush: 18, onlyCi: 1, p90: known(900) })
+  })
+
+  it("reads a window of any length once one hook version has 20 calls and 20 late refusals are timed", () => {
+    const sample = (records: ReadonlyArray<EditRecord>) =>
+      pressureTakeOf({
+        ...week,
+        span: CensusSpan.make({ since: at("2026-12-10T00:00:00Z"), until: at("2026-12-11T00:00:00Z") }),
+        report: lateReport({ records, jobs: [] })
+      }).sample
+    const enough = refusedEdits({ count: 20, law: "readonly" })
+    const fewer = refusedEdits({ count: 19, law: "readonly" })
+    const early = refusedEdits({ count: 1, law: "defaults" })
+    const unversioned = A.map(early, (record) => EditRecord.make(Struct.assign(record, { hookDigest: O.none() })))
+    expect(sample(enough)).toBe("Measured")
+    expect(sample(fewer)).toBe("TooFewCalls")
+    expect(sample([...fewer, ...unversioned])).toBe("TooFewCalls")
+    expect(sample([...fewer, ...early])).toBe("TooFewTimedLate")
+  })
+
   it("counts failures under both former root law names as late even without a write time", () => {
     const late = lateNamesOf({
       workflow,
@@ -447,11 +566,11 @@ describe("a window's refusals", () => {
       records: [],
       jobs: [failedJob(ledgers), failedJob(`Fleet / ${scratch}`), failedJob("Unlisted job")],
       told: [],
-      late: (check) => HashSet.has(late, check)
+      late: holdsAnyOf(late),
+      answerable: () => false
     })
     expect(report.lateIncomplete).toBe(2)
-    expect(report.lateMedian).toEqual(O.none())
-    expect(report.lateP90).toEqual(O.none())
+    expect(report.every).toMatchObject({ median: over(Duration.seconds(40)), p90: over(Duration.minutes(3)) })
     expect(report.shares).toHaveLength(2)
     for (const check of [ledgers, scratch]) {
       expect(report.shares).toContainEqual(expect.objectContaining({ check, count: 1, of: 2 }))
@@ -482,7 +601,8 @@ describe("a window's refusals", () => {
         told({ job: "Fleet / The root laws", toldAt: "2026-12-10T12:14:50.000Z", outcome: "Sent" }),
         told({ job: "Fallow audit", toldAt: "2026-12-10T12:14:30.000Z", outcome: "Unreachable" })
       ],
-      late: () => true
+      late: () => true,
+      answerable: () => true
     })
     const reads = A.map(report.refusals, (one) => [one.check, O.map(one.read, DateTime.formatIso), one.written])
     expect(reads).toEqual([
@@ -529,7 +649,7 @@ describe("a window's refusals", () => {
   })
 
   it("keeps the before week at job granularity and refuses new jobs and steps independently", () => {
-    expect(lateChecks).toHaveLength(46)
+    expect(lateChecks).toHaveLength(47)
     expect(A.reduce(lateChecks, 0, (sum, row) => sum + O.getOrElse(row.share, () => -1))).toBeCloseTo(1)
     const editStage = ByFileLaw.literals
     const findings = lateCheckFindings({

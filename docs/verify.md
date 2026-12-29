@@ -7,7 +7,7 @@ tags: [verify, model, review, effect]
 
 # Break a rule and watch Verify catch it
 
-The hosted Review screen sends row and group decisions to the Catalog model. Verify exercises the same domain
+The Review screen sends row and group decisions to the Catalog model. Verify exercises the same domain
 commands in memory (`packages/catalog/domain`). The model contains:
 
 - `Import`, the import's lifecycle, which numbers every change;
@@ -19,9 +19,9 @@ commands in memory (`packages/catalog/domain`). The model contains:
   replaced, restored and removed, each only on the version its command names; a restore or a removal of an item
   changed since, or not stored, is accepted, writes nothing and answers `Kept`.
 
-[ReviewBody](../packages/catalog/web/src/Review/ReviewBody.component.tsx) selects the model-backed press and
-history handlers for a modeled draft. [LiveReview](../packages/catalog/web/src/Review/LiveReview.atoms.ts) queues
-the command and reads the projected review at its receipt. The fallback review still uses the old save.
+[ReviewBody](../packages/catalog/web/src/Review/ReviewBody.component.tsx) draws the live review and gives the review
+region its press and history handlers. [LiveReview](../packages/catalog/web/src/Review/LiveReview.atoms.ts) queues
+the command and reads the projected review at its receipt.
 
 ## What is proved, and what tests hold
 
@@ -60,14 +60,14 @@ the nightly search use that witness for take-back and reopen reachability and re
 other commands.
 
 **A press over a group, and the group's undo.** A press on a row a group in force covers either changes how the row
-reads or it does not. When it does not, it is no change: nothing is recorded, and when the group is taken back the
-row gives up the group's effect with the rest (Benjamin, 2026-11-22: "No change, Ana's undo applies"; the story
-"a press that leaves a row reading as it reads is no change"). When it does, the row keeps that person's whole
-decision, the group's effect included, after the group is taken back, and the screen names it ("Row 14 stays
-whole"). On the fallback review, the region's `act` restores the row as it was before the group. The modeled screen
-keeps the later decision. The fold test "row 14 stays whole" checks this case separately. The
-[two-reviewer journey](../apps/inventory/cli/src/commands/Journey/TwoReviewers.command.ts) checks it on both
-screens after a reload.
+reads or it does not. When it does not, it is no change: nothing is recorded, and when the group is taken back the row
+gives up the group's effect with the rest (Benjamin, 2026-11-22: "No change, Ana's undo applies"; the story "a press
+that leaves a row reading as it reads is no change"). When it does, the row keeps that person's whole decision, the
+group's effect included, after the group is taken back, and the screen names it ("Row 14 stays whole"). The Review
+screen keeps the later decision. A review region given no recorded history, such as the one in the component gallery,
+restores the row as it was before the group. The fold test "row 14 stays whole" checks this case separately. The
+[two-reviewer journey](../apps/inventory/cli/src/commands/Journey/TwoReviewers.command.ts) checks it on both screens
+after a reload.
 
 Which of the two a press is, the model cannot tell: it keeps no reading of a row through its groups. The sender says
 it, in `DecideRow`'s `covered` (a group in force covers the row since its own decision) and `asItReads` (the press
@@ -92,11 +92,11 @@ the story "a press that matches what the row holds is held when its screen is be
 What follows was settled by one rule and not asked (the decision log lists each, for Benjamin to overrule): a press
 from a screen that is behind is never dropped without a word and never applied; it is held and shown.
 
-One of them is a row's undo from under a later group: Dana's decision is under Ana's group in force, so Dana's undo
-is refused naming that group (`GroupedAfter`), nothing is recorded, and once the group is taken back the same undo is
-taken. The fallback region's `act` takes the step back at once and restores the row to its earlier value,
-so the group's effect goes from that row while its other rows keep it. The fold's test "a row's undo under a later
-group is refused naming the group, and taken once the group is taken back" shows it.
+One of them is a row's undo from under a later group: Dana's decision is under Ana's group in force, so Dana's undo is
+refused naming that group (`GroupedAfter`), nothing is recorded, and once the group is taken back the same undo is
+taken. A region given no recorded history takes the step back at once and restores the row to its earlier value, so
+the group's effect goes from that row while its other rows keep it. The fold's test "a row's undo under a later group
+is refused naming the group, and taken once the group is taken back" shows it.
 
 - The same text made again on a newer matching is a change, and is recorded on the matching now. Whatever it decides,
   a press made on an older matching is refused.
@@ -384,9 +384,9 @@ ports, as it answers an external system.
 `TakeBackItemsOnTakenBack`, `MailOnConfirm`, `TellTheChannel` and `TellTheChannelWhenWritten` are not left out, but
 Verify reports them idle: no sequence it runs records an event for them, so the report is no evidence for them.
 `MailOnConfirm.story.test.ts` runs both of the mail's notices, and `TellTheChannel.story.test.ts` both of the
-channel's: the final counts once the items are written, and the take-back.
-The take-back's route, from `TakeBackImport` through `ItemsTakenBack`, is run by `test/TakeBackHosted.test.ts` on the
-hosted `Catalog` (the walk, an item changed since kept and named by its row, the reopen after it), by
+channel's: the final counts once the items are written, and the take-back. The take-back's route, from
+`TakeBackImport` through `ItemsTakenBack`, is run by `test/TakeBackHosted.test.ts` on the `Catalog` as a host builds
+it, on the memory host (the walk, an item changed since kept and named by its row, the reopen after it), by
 `test/TakeBackItems.test.ts`, by the take-back stories, and on the app's harness by the catalog-22 case of
 `apps/inventory/test/server/TakeBack.slow.test.ts`. These are tests of what each valid act does, not proofs: the sagas
 and policies have no rule the prover reads. Verify still requires every locked rule, including the guards against

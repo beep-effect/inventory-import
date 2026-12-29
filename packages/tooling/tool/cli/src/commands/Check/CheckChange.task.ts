@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -81,8 +82,9 @@ export const workspacePackages = Effect.fn("Check.workspacePackages")(function* 
 > {
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
+  // By folder, as a file system lists folders in an order of its own and what a plan says must not follow it.
   return A.filterMap(
-    workspaces,
+    A.sortWith(workspaces, ({ dir }) => dir, Order.String),
     Filter.fromPredicateOption(({ dir, manifest }) =>
       O.map(manifest.name, (name) =>
         ProfilePackage.make({
