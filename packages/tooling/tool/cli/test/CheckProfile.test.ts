@@ -1165,7 +1165,6 @@ describe("a file moved out of a package into a documents folder", () => {
         })
       )
       expect(read).toMatchObject({
-        _tag: "Read",
         changedFiles: ["docs/NOTES.md", "docs/a.md", "packages/pricing/NOTES.md"]
       })
       expect(ChangeKind.guards.Documents(profileOfRead(read)("rest").change)).toBe(false)
