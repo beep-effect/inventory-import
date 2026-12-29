@@ -815,7 +815,7 @@ interface ScanFound {
 }
 
 /** The slice a discovery belongs to: its halves and its second comparison with the last files bear its number. */
-const sliceOf = (name: string): string => Str.takeLeft(Str.replace(/^last/, "slice")(name), "slice-000".length)
+const sliceOf = (name: string): string => Str.replace(/^(?:slice|last)-(\d+).*$/, "slice-$1")(name)
 
 /** What the review has of a folder that holds no scan, or whose record was cut off as it was written. */
 const noScan = (folder: string): ScanFound => ({
@@ -1133,7 +1133,7 @@ const scanSlice = Effect.fn("Ci.similarCodeSlice")(function* (
 })
 
 /** A discovery a scan names itself, whole or halved, or the verdicts a review wrote beside one. */
-const ownFile = /^(?:slice|last)-\d{3}[ab]*\.json(?:\.verdicts\.json)?$/
+const ownFile = /^(?:slice|last)-\d{3,}[ab]*\.json(?:\.verdicts\.json)?$/
 
 /** Removes what an earlier scan of the same folder left, whose halves this one may not write over, and its record. */
 const clearSlices = Effect.fn("Ci.similarCodeClear")(function* (dir: string): Effect.fn.Return<void, RepoError, Repo> {
