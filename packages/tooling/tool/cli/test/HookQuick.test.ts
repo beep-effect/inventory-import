@@ -25,7 +25,7 @@ import { given } from "../src/Groups.command.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { buildQuick } from "../src/commands/Hook/BuildQuick.task.ts"
 import type { QuickHook } from "../src/commands/Hook/Quick.schema.ts"
-import { QuickRecord } from "../src/commands/Hook/Quick.schema.ts"
+import { QuickRecord, QuickStamp } from "../src/commands/Hook/Quick.schema.ts"
 import { shareHooks } from "../src/commands/Hook/ShareHooks.task.ts"
 import { claudeSettingsSource } from "./support/rootSources.ts"
 import { committed, inGitTree, json, repoRunLayer } from "./support/tree.ts"
@@ -45,7 +45,7 @@ const copied = [
       "commands/Hook/Quick.schema.ts",
       "commands/Hook/Redact.rules.ts",
       "commands/Hook/Redact.schema.ts",
-      "commands/Ci/PrePushWorkflows.schema.ts",
+      "Sha256Hex.schema.ts",
       "internal/identity.ts"
     ],
     (file) => `${cli}/src/${file}`
@@ -304,6 +304,24 @@ layer(Digest.layerWebCrypto)("the prebuilt hook file", (it) => {
           expect(A.dedupe(A.map(lines, ({ build }) => build))).toHaveLength(2)
           const left = yield* repo.run("ls", ["-A", repo.dirname(file)])
           expect(Str.split("\n")(Str.trim(left.stdout))).toEqual(["hook-quick.js", "hook-quick.ndjson"])
+        })
+      ),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "holds no source of another command, whose every change would leave it out of date",
+    () =>
+      inClone(
+        Effect.fnUntraced(function* ({ file, shared }: Clone): Effect.fn.Return<void, Failure, Services> {
+          const repo = yield* Repo
+          const built = yield* repo.text(file)
+          const last = Str.replace("//! ", "")(A.lastNonEmpty(Str.split("\n")(built)))
+          const { inputs } = yield* QuickStamp.FromJson.decodeEffect(last)
+          const commands = `${repo.join(shared, cli, "src/commands")}/`
+          const held = A.map(A.filter(inputs, Str.startsWith(commands)), Str.slice(commands.length))
+          expect(held).toContain("Hook/Hook.rules.ts")
+          expect(A.filter(held, (name) => !Str.startsWith("Hook/")(name))).toEqual([])
         })
       ),
     { timeout: 60_000 }

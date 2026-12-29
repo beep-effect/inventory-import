@@ -36,6 +36,7 @@ const tree = {
 }
 const refresh = shareHooks({ once: true })
 const success = Effect.succeed(toolAnswer({ code: 0, stderr: "", stdout: "", bytes: new Uint8Array() }))
+const unavailable = Effect.succeed(toolAnswer({ code: 1, stderr: "unavailable", stdout: "", bytes: new Uint8Array() }))
 
 layer(Digest.layerWebCrypto)("shared hook programs", (it) => {
   it.effect("selects the same detached copy from a linked checkout and advances only that copy", () =>
@@ -71,6 +72,27 @@ layer(Digest.layerWebCrypto)("shared hook programs", (it) => {
     )
   )
 
+  it.effect("still refreshes when the hook file cannot be built, and says so", () =>
+    inGitTree(
+      { ...tree, [`${cli}/src/commands/Hook/Quick.main.ts`]: "// the entry\n" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("git", ["remote", "add", "origin", repo.root])
+        const broken = repoRunLayer((tool, args, options) =>
+          A.contains(args, "build") ? unavailable : repo.run(tool, args, options)
+        )
+        const said = yield* refresh.pipe(given(broken))
+        expect(said).toContain("Refreshed once")
+        expect(said).toContain("Did not build the hook file")
+        expect(said).toContain("unavailable")
+        const selected = yield* sharedSources()
+        assertSome(selected, repo.join(repo.root, ".claude/worktrees/beep-edit-runtime", cli, "src"))
+        const built = yield* repo.exists(repo.join(repo.root, ".git/beep/hook-quick.js"))
+        expect(built).toBe(false)
+      })
+    )
+  )
+
   it.effect("refuses an unrelated worktree or a different existing selection", () =>
     inGitTree(
       tree,
@@ -90,9 +112,6 @@ layer(Digest.layerWebCrypto)("shared hook programs", (it) => {
     )
   )
 
-  const unavailable = Effect.succeed(
-    toolAnswer({ code: 1, stderr: "unavailable", stdout: "", bytes: new Uint8Array() })
-  )
   const canonical = "https://github.com/beep-effect/inventory-import.git"
   const tracking = "refs/remotes/origin/main"
 

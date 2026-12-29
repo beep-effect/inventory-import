@@ -28,18 +28,23 @@ with the routes taking turns. Times are milliseconds.
 | `hook bash`, no file | 207.7 | 243.3 |
 | `hook redact`, no file | 212.6 | 242.8 |
 
-The two medians add up to 386 ms today and 105 ms with the file, about 0.28 s less for each shell command. An
+The two medians add up to 386 ms today and 105 ms with the file, about 0.28 s less for a command whose two hooks the
+file both answers. Over all commands, by the shares below, the average is about 0.25 s less. An
 earlier reading at load 26 gave 273 ms for today's two, so expect less on a quieter machine.
 
 I put the 44,151 Bash commands of the Claude Code sessions active here in the last four days through the same
-rules. The file can answer 78% of them. The other 22% save on `hook redact` only, and 3% pay for the attempt as well.
+rules. The file can answer 78% of them. Another 19% save on `hook redact` only, about 0.14 s, and the last 3%
+save there and pay for the attempt, which leaves about 0.07 s.
 
 ## When it does not save
 
 - The file is built by `hook share`, by each dependency install that shares the hooks and by `hook build`. The timer
   that refreshes the shared checkout runs git alone and does not build. After a merge that changes one of the file's
-  sources, both hooks run the full command, about 65 ms slower each than before, until one of the three runs. Eighteen
-  commits changed those sources in the 30 days before.
+  sources, both hooks run the full command, about 65 ms slower each than before, until one of the three runs. Twenty-four
+  commits changed those sources in the 30 days before. It would be 56 with the pre-push rules, which the file held
+  only for their SHA-256 schema until that got a module of its own.
+- The built file applies the rules of the shared checkout, which follows `main`. A branch that tightens
+  `Hook.rules.ts` or `Redact.rules.ts` does not see its own new rule in its own session until it has landed.
 - Only Claude Code's settings start these two hooks, so the other harnesses are unchanged.
 
 The hook appends one line per answer to `beep/hook-quick.ndjson` in the git common dir, with the digest of the

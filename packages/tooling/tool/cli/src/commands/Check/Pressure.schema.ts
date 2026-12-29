@@ -18,9 +18,9 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { Sha256Hex } from "../../Sha256Hex.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { CensusSpan } from "../Ci/Census.schema.ts"
-import { Sha256Hex } from "../Ci/PrePushWorkflows.schema.ts"
 
 /**
  * Where a check refused
