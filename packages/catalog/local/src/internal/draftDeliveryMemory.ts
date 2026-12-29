@@ -5,7 +5,7 @@
  * **Details**
  *
  * A row is held as the model holds it, with the decisions under the current one, so an undo puts back what was there.
- * Group decisions are not in it: a draft made on a device sends none.
+ * A colleague's group decisions lie over the rows, as in the model. A draft made on a device sends none itself.
  *
  * @packageDocumentation
  */
@@ -13,6 +13,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -60,7 +61,14 @@ import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsA
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { ColumnsText, FieldColumns, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
-import { NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
+import {
+  DecidedBeforeTheConfirm,
+  GroupedAfter,
+  GroupedSince,
+  NotYourStep,
+  UndoneSince
+} from "@inventory/catalog-domain/Review/Review.rejection"
+import * as ReviewFold from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
@@ -69,7 +77,7 @@ import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.eve
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
 import { chunkProblem } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
-import { noLevel, seal, sizesAreTrue } from "@inventory/catalog-domain/values/Level.value"
+import { letGo, noLevel, seal, sizesAreTrue } from "@inventory/catalog-domain/values/Level.value"
 
 import type { DraftDeliveryShape } from "./draftDelivery.ts"
 import { DeliveryStopped, DraftDelivery, FileNotTaken } from "./draftDelivery.ts"
@@ -132,9 +140,15 @@ export interface ServerImport {
   readonly standing: DraftStanding
   /** The confirms counted so far. A command made before one is refused after it. */
   readonly opening: number
+  /** The change of the last confirm. A decision made up to it is not taken back in the review. */
+  readonly confirmedAt: number
   readonly changes: number
   readonly columnsAt: ColumnsAt
   readonly rows: R.ReadonlyRecord<string, ServerRow>
+  /** The group decisions in force, oldest first. */
+  readonly groups: ImportReviewRead["groups"]
+  /** The change of the last group decision, or of the last one taken back. */
+  readonly lastGroup: number
   /** The name of whoever made each change, by its number. */
   readonly names: R.ReadonlyRecord<string, string>
 }
@@ -246,6 +260,7 @@ const staged = (start: UploadStart): ServerImport => ({
   start,
   standing: "Open",
   opening: 0,
+  confirmedAt: 0,
   changes: 1,
   columnsAt: [
     MatchingColumns.make({
@@ -255,6 +270,8 @@ const staged = (start: UploadStart): ServerImport => ({
     })
   ],
   rows: {},
+  groups: [],
+  lastGroup: 0,
   names: {}
 })
 
@@ -363,12 +380,65 @@ const undoneBy = (input: {
   }
 }
 
+/** The import once a member decided a group of rows in one act. */
+const groupedBy = (input: {
+  readonly held: ServerImport
+  readonly by: string
+  readonly step: string
+  readonly part: ServerImport["groups"][number]["parts"][number]
+}): ServerImport => {
+  const { held, by, step, part } = input
+  const change = held.changes + 1
+  return {
+    ...held,
+    changes: change,
+    groups: A.append(held.groups, { step, change, madeOn: matchingOf(held), by, parts: [part] }),
+    lastGroup: change,
+    names: R.set(held.names, String(change), by)
+  }
+}
+
+/** The import once a member took its last group decision back. */
+const ungroupedBy = ({ held, by }: { readonly held: ServerImport; readonly by: string }): ServerImport => {
+  if (A.isReadonlyArrayEmpty(held.groups)) return held
+  const change = held.changes + 1
+  return {
+    ...held,
+    changes: change,
+    groups: A.dropRight(held.groups, 1),
+    lastGroup: change,
+    names: R.set(held.names, String(change), by)
+  }
+}
+
+/** The import once it was confirmed and opened again. */
+const confirmedAndReopened = (held: ServerImport): ServerImport => {
+  const change = held.changes + 1
+  return { ...held, standing: "Open", opening: held.opening + 1, confirmedAt: change, changes: change }
+}
+
+/** The import once the decisions under a row's current one were let go, as a history that grew too long is. */
+const historyCut = ({ held, row }: { readonly held: ServerImport; readonly row: string }): ServerImport => {
+  const { state } = rowOf({ held, row })
+  if (!RowState.guards.Decided(state)) return held
+  const cut = RowState.cases.Decided.make(Struct.assign(state, { under: letGo, below: "" }))
+  return { ...held, rows: R.set(held.rows, row, { state: cut, under: [] }) }
+}
+
 /**
  * What a colleague does to an import while a draft is on its way to it.
  *
  * @category converting
  */
-export const colleagueDoes = { matchedBy, decidedBy, undoneBy }
+export const colleagueDoes = {
+  matchedBy,
+  decidedBy,
+  undoneBy,
+  groupedBy,
+  ungroupedBy,
+  confirmedAndReopened,
+  historyCut
+}
 
 /** The refusal of any act on an import that is confirmed, or was confirmed since the act was made. */
 const openRefusal = (input: {
@@ -379,6 +449,10 @@ const openRefusal = (input: {
   if (!DraftStanding.is.Open(held.standing)) return O.some(NotOpen.make({}))
   return command.opening === held.opening ? O.none() : O.some(ConfirmedSince.make({}))
 }
+
+/** The refusal of an act on a row whose sender had not received the last act on a group. */
+const groupedRefusal = (input: { readonly held: ServerImport; readonly sawGroup: number }): O.Option<ChoiceRefusal> =>
+  input.sawGroup === input.held.lastGroup ? O.none() : O.some(GroupedSince.make({}))
 
 /** The refusal of a decision made on another state of the row than the import holds. */
 const rowRefusal = (input: { readonly state: RowState.State; readonly saw: number }): O.Option<ChoiceRefusal> => {
@@ -430,12 +504,17 @@ const decideStep =
   (command: DecideRow.Command): Step =>
   (held) => {
     const { state } = rowOf({ held, row: command.row })
-    const { flags, madeOn, saw, sawUndone } = command
+    const { madeOn, saw, sawGroup, sawUndone } = command
     return unless({
-      refusals: [openRefusal({ held, command }), rowRefusal({ state, saw }), matchingRefusal({ held, madeOn })],
+      refusals: [
+        openRefusal({ held, command }),
+        groupedRefusal({ held, sawGroup }),
+        rowRefusal({ state, saw }),
+        matchingRefusal({ held, madeOn })
+      ],
       next: () =>
         // The same text on a newer matching is a change, for the decision holds on the columns it was made on.
-        RowState.leavesAsItIs({ row: state, flags, madeOn })
+        DecideRow.changesNothing({ row: state, command })
           ? Result.succeed(held)
           : unless({
               refusals: [undoneRefusal({ state, sawUndone })],
@@ -456,10 +535,24 @@ const underRefusal = (input: {
   return O.exists(under, (sealed) => !isTrue(sealed)) ? O.some(UndoRowStep.NotWhatWasUnder.make({})) : O.none()
 }
 
+/** The refusal of an undo of a decision that a group, a confirm or a history let go keeps in place. */
+const keptRefusal = (input: {
+  readonly held: ServerImport
+  readonly state: RowState.State
+  readonly covered: boolean
+}): O.Option<ChoiceRefusal> => {
+  const { held, state, covered } = input
+  if (!RowState.guards.Decided(state)) return O.none()
+  const last = O.match(A.last(held.groups), { onNone: () => 0, onSome: ({ change }) => change })
+  if (covered) return O.some(GroupedAfter.make({ last }))
+  if (state.change <= held.confirmedAt) return O.some(DecidedBeforeTheConfirm.make({}))
+  return state.under.change < 0 ? O.some(UndoRowStep.HistoryEnds.make({})) : O.none()
+}
+
 const undoStep =
   (command: UndoRowStep.Command): Step =>
   (held) => {
-    const { row, step, undo, madeOn, sawUndone } = command
+    const { row, step, undo, covered, madeOn, sawGroup, sawUndone } = command
     const at = rowOf({ held, row })
     const { state } = at
     const holdsStep = RowState.guards.Decided(state) && state.change === undo
@@ -467,9 +560,11 @@ const undoStep =
     return unless({
       refusals: [
         openRefusal({ held, command }),
+        groupedRefusal({ held, sawGroup }),
         isTheirs ? O.none() : O.some(NotYourStep.make({ otherAuthor: holdsStep })),
         undoneRefusal({ state, sawUndone }),
         matchingRefusal({ held, madeOn }),
+        keptRefusal({ held, state, covered }),
         holdsStep ? underRefusal({ state, command }) : O.none()
       ],
       next: () => Result.succeed(undoneBy({ held, by: member, row, step }))
@@ -546,7 +641,7 @@ const importRead = (input: {
 
 /** The review as the server sends it. What only a screen draws is left at nothing. */
 const reviewOf = (held: ServerImport): ImportReviewRead => {
-  const { start, standing, opening, changes, columnsAt, rows, names } = held
+  const { start, standing, opening, changes, columnsAt, rows, groups, lastGroup, names } = held
   const { head, rowCount } = start
   const own = R.getSomes(
     R.map(rows, ({ state }) =>
@@ -560,6 +655,27 @@ const reviewOf = (held: ServerImport): ImportReviewRead => {
         : O.none()
     )
   )
+  const instances = ReviewFold.Instances.make({
+    own: R.map(own, ({ change, decision }) => ReviewFold.Own.make({ change, decision })),
+    groups: A.map(groups, ({ change, parts }) => ReviewFold.GroupUnit.make({ change, parts, undoneAt: 0 }))
+  })
+  const reached = A.dedupe([...R.keys(own), ...A.flatMap(groups, ({ parts }) => A.flatMap(parts, (part) => part.rows))])
+  const decisions = A.filterMap(
+    reached,
+    Filter.fromPredicateOption((row) =>
+      O.map(ReviewFold.foldRow(instances, row), (decision) => {
+        const acts = [
+          ...A.map(R.get(own, row).pipe(O.toArray), (one) => ({ change: one.change, by: one.by })),
+          ...A.map(
+            A.filter(groups, ({ parts }) => A.some(parts, (part) => A.contains(part.rows, row))),
+            (one) => ({ change: one.change, by: one.by })
+          )
+        ]
+        const last = A.reduce(acts, { change: 0, by: "" }, (newest, one) => (one.change > newest.change ? one : newest))
+        return DecisionRow.make({ row: DecisionRow.fields.row.make(row), decision, holds: last.change, by: last.by })
+      })
+    )
+  )
   const undone = R.filter(
     R.map(rows, ({ state }) => state.undone.change),
     (change) => change > 0
@@ -568,15 +684,13 @@ const reviewOf = (held: ServerImport): ImportReviewRead => {
   return ImportReviewRead.make({
     place: DraftPlace.make({ change: changes, standing }),
     press: PressPicture.make({ seen: changes, shown: "" }),
-    decisions: A.map(R.toEntries(own), ([row, { decision, change, by }]) =>
-      DecisionRow.make({ row: DecisionRow.fields.row.make(row), decision, holds: change, by })
-    ),
+    decisions,
     own,
     namesByChange: names,
     undone,
-    lastGroup: 0,
+    lastGroup,
     opening,
-    groups: [],
+    groups,
     takenBack: [],
     columnsAt,
     fileName: head.fileName,

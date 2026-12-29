@@ -65,6 +65,12 @@ const recordedBy = (draft: SharedDraft): HashSet.HashSet<number> =>
           O.toArray
         )
       }
+      if (ChoiceDelivery.guards.Dropped(delivery)) {
+        return delivery.recorded.pipe(
+          O.map(({ change }) => change),
+          O.toArray
+        )
+      }
       return ChoiceDelivery.isAnyOf(["Accepted", "TakeBackOwed", "TakeBackSent"])(delivery) ? [delivery.change] : []
     })
   ).pipe(HashSet.remove(0))
@@ -184,16 +190,32 @@ export const unseenOnRow = (input: {
 }
 
 /**
- * The last match of the import, when it is not one of this draft's.
+ * Who gave a field the column it reads in the import, or none when that was this draft, the file's own heading or
+ * somebody the review does not name.
+ *
+ * **Details**
+ *
+ * The match that moved this field counts, and no later one that moved others: a person is never named for a column
+ * somebody else changed.
  *
  * @category getters
  */
-export const unseenMatch = (input: {
+export const columnGivenBy = (input: {
   readonly draft: SharedDraft
   readonly read: ImportReviewRead
-}): O.Option<Unseen> => {
-  const { change } = columnsNow(input.read)
-  return HashSet.has(recordedBy(input.draft), change) ? O.none() : O.some({ by: nameAt({ read: input.read, change }) })
+  readonly field: Field
+  readonly columnCount: number
+}): O.Option<string> => {
+  const { draft, read, field, columnCount } = input
+  const columnIn = ({ columns }: MatchingColumns) => columnRead(columns, { field, columnCount })
+  const recorded = recordedBy(draft)
+  const isMove = ([before, after]: readonly [MatchingColumns, MatchingColumns]) =>
+    !sameColumn(columnIn(before), columnIn(after))
+  return A.findLast(A.zip(read.columnsAt, A.drop(read.columnsAt, 1)), isMove).pipe(
+    O.map(([, { change }]) => change),
+    O.filter((change) => !HashSet.has(recorded, change)),
+    O.flatMap((change) => nameAt({ read, change }))
+  )
 }
 
 /** What a match has to know to tell what it would change unseen. */
@@ -214,30 +236,33 @@ interface MatchAgainst {
 export const columnsHold = (
   input: MatchAgainst & { readonly device: FieldColumns; readonly columnCount: number }
 ): O.Option<ChoiceHold> => {
-  const { read, allowed, field, mine, device, columnCount } = input
+  const { draft, read, allowed, field, mine, device, columnCount } = input
   const at = columnsNow(read)
   if (FieldColumns.equivalence(device, at.columns)) return O.none()
   if (O.exists(allowed, ({ matching }) => matching === at.change)) return O.none()
-  return O.map(unseenMatch(input), ({ by }) => {
-    const both = A.map(fields, (one) => ({
-      field: one,
-      device: columnRead(device, { field: one, columnCount }),
-      shared: columnRead(at.columns, { field: one, columnCount })
-    }))
-    return ChoiceHold.make({
+  if (HashSet.has(recordedBy(draft), at.change)) return O.none()
+  const both = A.map(fields, (one) => ({
+    field: one,
+    device: columnRead(device, { field: one, columnCount }),
+    shared: columnRead(at.columns, { field: one, columnCount }),
+    by: columnGivenBy({ draft, read, field: one, columnCount })
+  }))
+  const moved = A.filter(both, (one) => !sameColumn(one.device, one.shared))
+  return O.some(
+    ChoiceHold.make({
       shown: O.some(ShownImport.make({ matching: at.change })),
-      why: HoldReason.cases.ColumnsChanged.make({
-        field,
-        mine,
-        fields: A.filter(both, (one) => !sameColumn(one.device, one.shared)),
-        by
-      })
+      why: HoldReason.cases.ColumnsChanged.make({ field, mine, fields: moved })
     })
-  })
+  )
 }
 
 /**
- * The hold of a match that would take back decisions this draft did not record, or none.
+ * The hold of a match that would take back parts of decisions, or none.
+ *
+ * **Details**
+ *
+ * This draft records typed values, which no match takes back. A lost part is therefore somebody else's, also where a
+ * value typed here recorded the row's whole decision again. Nobody is named for such a part.
  *
  * @category getters
  */
@@ -267,7 +292,7 @@ export const lostHold = (
     takenBack,
     Filter.fromPredicateOption((part) =>
       changeOf(part).pipe(
-        O.filter((change) => part.matching === next.matching && !HashSet.has(recorded, change)),
+        O.filter(() => part.matching === next.matching),
         O.map((change) => ({ part, change }))
       )
     )
@@ -279,7 +304,7 @@ export const lostHold = (
     row: part.rowId,
     field: part.field,
     part: part.kind,
-    by: nameAt({ read, change })
+    by: HashSet.has(recorded, change) ? O.none() : nameAt({ read, change })
   }))
   return O.some(
     ChoiceHold.make({ shown: O.some(shown), why: HoldReason.cases.DecisionsLost.make({ field, mine, rows }) })

@@ -29,6 +29,7 @@ import { editBuild, matchBuild } from "@inventory/catalog-domain/Delivery/Choice
 import {
   alreadySo,
   answered,
+  dropped,
   frozen,
   held,
   holdOf,
@@ -181,9 +182,13 @@ const upload = Effect.fnUntraced(function* (input: {
   return O.none()
 })
 
+/** Whether the import has the choice, one whose take-back came after a confirm included. */
+const isInImport = (delivery: ChoiceDelivery): boolean =>
+  ChoiceDelivery.guards.Accepted(delivery) || (ChoiceDelivery.guards.Dropped(delivery) && O.isSome(delivery.recorded))
+
 /** What every field reads on the device just before the next choice: by the headings and the choices accepted so far. */
 const deviceColumns = (kept: KeptDraft): FieldColumns => {
-  const accepted = A.filter(kept.draft.choices, ({ delivery }) => ChoiceDelivery.guards.Accepted(delivery))
+  const accepted = A.filter(kept.draft.choices, ({ delivery }) => isInImport(delivery))
   const made = A.flatMap(accepted, ({ id }) => A.filter(kept.intents, (intent) => intent.id === id))
   const head = StagedHead.make(kept.source.start.head)
   return A.lastNonEmpty(columnsAfter({ head, picks: Intent.picks(made) })).columns
@@ -213,7 +218,9 @@ const settle = Effect.fnUntraced(function* (input: {
       Effect.as(
         record.change({ draftId, step: (draft) => held({ draft, id, hold: ChoiceHold.make(hold) }) }),
         O.some<DeliveryRun>(DeliveryRun.cases.Held.make({ choice: id, hold: ChoiceHold.make(hold) }))
-      )
+      ),
+    Dropped: ({ opening }) =>
+      Effect.as(record.change({ draftId, step: (draft) => dropped({ draft, opening }) }), O.none<DeliveryRun>())
   })
 })
 
@@ -232,7 +239,10 @@ interface ReadAgainst {
   }
 }
 
-/** A choice's content with a fresh read of the import, or none when the device lost the content. */
+/**
+ * A choice's content with a fresh read of the import, or none when the device lost the content or the read is of
+ * before a confirm the draft knows of.
+ */
 const readAgainst = Effect.fnUntraced(function* (input: {
   readonly kept: KeptDraft
   readonly id: Uuid
@@ -245,6 +255,7 @@ const readAgainst = Effect.fnUntraced(function* (input: {
   const intent = intentOf(input)
   if (O.isNone(intent)) return O.none()
   const read = yield* delivery.read({ importId, after })
+  if (read.opening < draft.opening) return O.none()
   const against = { draft, id, read, importId, table: Source.table(source) }
   return O.some({ made: intent.value.change, against })
 })
@@ -257,7 +268,8 @@ const build = Effect.fnUntraced(function* (input: {
   const { kept, next } = input
   const { choice: id, importId, after } = next
   const found = yield* readAgainst({ kept, id, importId, after })
-  // A choice whose content the device lost can never be sent, and must not let the ones after it pass.
+  // A choice whose content the device lost can never be sent, and must not let the ones after it pass. After a read
+  // that is too old the next run asks again.
   if (O.isNone(found)) return O.some(DeliveryRun.cases.Unsettled.make({}))
   const { made, against } = found.value
   const built = yield* Change.match(made, {

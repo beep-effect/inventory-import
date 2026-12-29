@@ -23,7 +23,8 @@ import { WithdrawalAnswer } from "./WithdrawalAnswer.value.ts"
 /**
  * Unsent: it never left the device. Sent: its outcome is unknown. Cancelling: it is being withdrawn. Accepted: the
  * import has it. TakeBackOwed: the import has it and it has to be taken back. TakeBackSent: the outcome of that is
- * unknown. TakenBack: the import no longer holds it. Cancelled: the import never will. Refused: the import said no
+ * unknown. TakenBack: the import no longer holds it. Cancelled: the import never will. Refused: the import said no.
+ * Dropped: the import was confirmed before the choice, or its take-back, reached it
  *
  * @see {@link ChoiceDeliveryKind.Encoded} for the input alternatives including `"Unsent"` and `"Sent"`
  * @see {@link ChoiceDelivery} for the cases these tags distinguish
@@ -38,11 +39,12 @@ export const ChoiceDeliveryKind = LiteralKit([
   "TakeBackSent",
   "TakenBack",
   "Cancelled",
-  "Refused"
+  "Refused",
+  "Dropped"
 ]).pipe(
   $I.annotate("ChoiceDeliveryKind", {
     description:
-      "Unsent: it never left the device. Sent: its outcome is unknown. Cancelling: it is being withdrawn. Accepted: the import has it. TakeBackOwed: the import has it and it has to be taken back. TakeBackSent: the outcome of that is unknown. TakenBack: the import no longer holds it. Cancelled: the import never will. Refused: the import said no"
+      "Unsent: it never left the device. Sent: its outcome is unknown. Cancelling: it is being withdrawn. Accepted: the import has it. TakeBackOwed: the import has it and it has to be taken back. TakeBackSent: the outcome of that is unknown. TakenBack: the import no longer holds it. Cancelled: the import never will. Refused: the import said no. Dropped: the import was confirmed before the choice, or its take-back, reached it"
   })
 )
 export type ChoiceDeliveryKind = typeof ChoiceDeliveryKind.Type
@@ -63,6 +65,7 @@ export declare namespace ChoiceDeliveryKind {
     | "TakenBack"
     | "Cancelled"
     | "Refused"
+    | "Dropped"
 }
 
 const sent = {
@@ -116,17 +119,23 @@ class ChoiceCancelling extends S.Opaque<ChoiceCancelling, { readonly brand: uniq
 class ChoiceAccepted extends S.Opaque<ChoiceAccepted, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Accepted"),
-    sent: S.OptionFromNullOr(FrozenCommand).annotateKey({
-      description: "What was sent, or null when the import already read that way and nothing had to be"
-    }),
+    ...sent,
     change: Change.check(S.isGreaterThanOrEqualTo(0)).annotateKey({
-      description: "The change that recorded it, or 0 when the import already read that way and nothing was recorded"
+      description: "The change that recorded it, or 0 when the import answered that it already read that way"
     })
   }).pipe($I.annotate("ChoiceAccepted", { description: "The import has the choice" }))
 ) {}
 
 class ChoiceTakeBackOwed extends S.Opaque<ChoiceTakeBackOwed, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("TakeBackOwed"), ...recorded, ...held }).pipe(
+  S.Struct({
+    kind: S.tag("TakeBackOwed"),
+    ...recorded,
+    ...held,
+    refusal: S.OptionFromNullOr(ChoiceRefusal).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Why the import refused the last take-back, or null while it refused none" })
+    )
+  }).pipe(
     $I.annotate("ChoiceTakeBackOwed", {
       description: "The choice was recorded before its withdrawal, so the person's Undo has still to reach the import"
     })
@@ -178,6 +187,20 @@ class ChoiceRefused extends S.Opaque<ChoiceRefused, { readonly brand: unique sym
   )
 ) {}
 
+class ChoiceDropped extends S.Opaque<ChoiceDropped, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("Dropped"),
+    recorded: S.OptionFromNullOr(S.Struct(recorded)).annotateKey({
+      description:
+        "The choice as the import has it, when only its take-back came too late, or null when it never got in"
+    })
+  }).pipe(
+    $I.annotate("ChoiceDropped", {
+      description: "The import was confirmed before the choice, or its take-back, reached it, and takes neither since"
+    })
+  )
+) {}
+
 /**
  * How one choice made offline stands with the shared import
  *
@@ -199,7 +222,8 @@ export const ChoiceDelivery = ChoiceDeliveryKind.mapMembers(() =>
     ChoiceTakeBackSent,
     ChoiceTakenBack,
     ChoiceCancelled,
-    ChoiceRefused
+    ChoiceRefused,
+    ChoiceDropped
   )
 ).pipe(
   $I.annotate("ChoiceDelivery", { description: "How one choice made offline stands with the shared import" }),
@@ -225,13 +249,14 @@ export declare namespace ChoiceDelivery {
         readonly sent: FrozenCommand.Encoded
         readonly withdrawal: { readonly id: string; readonly answer: WithdrawalAnswer.Encoded }
       }
-    | { readonly kind: "Accepted"; readonly sent: FrozenCommand.Encoded | null; readonly change: number }
+    | { readonly kind: "Accepted"; readonly sent: FrozenCommand.Encoded; readonly change: number }
     | {
         readonly kind: "TakeBackOwed"
         readonly sent: FrozenCommand.Encoded
         readonly change: number
         readonly held: ChoiceHold.Encoded | null
         readonly allowed: ShownImport.Encoded | null
+        readonly refusal: ChoiceRefusal.Encoded | null
       }
     | {
         readonly kind: "TakeBackSent"
@@ -246,4 +271,8 @@ export declare namespace ChoiceDelivery {
       }
     | { readonly kind: "Cancelled" }
     | { readonly kind: "Refused"; readonly sent: FrozenCommand.Encoded; readonly reason: ChoiceRefusal.Encoded }
+    | {
+        readonly kind: "Dropped"
+        readonly recorded: { readonly sent: FrozenCommand.Encoded; readonly change: number } | null
+      }
 }

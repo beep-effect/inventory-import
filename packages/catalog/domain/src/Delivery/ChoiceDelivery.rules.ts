@@ -6,6 +6,7 @@
  *
  * Every rule reads the saved record and the answer alone, because an answer can be lost, come late or come twice.
  * Choices are sent one at a time in the order they were made: everything after the first unsettled choice is unsent.
+ * A confirm of the import drops every choice that still waits, and names it: a choice made before it is not taken.
  *
  * @packageDocumentation
  */
@@ -31,7 +32,7 @@ import { SendAnswer } from "./values/SendAnswer.value.ts"
 import { SharedChoice, SharedDraft } from "./values/SharedDraft.value.ts"
 import { SharingState } from "./values/Sharing.value.ts"
 
-const { Unsent, Sent, Cancelling, Accepted, TakeBackOwed, TakeBackSent, TakenBack, Cancelled, Refused } =
+const { Unsent, Sent, Cancelling, Accepted, TakeBackOwed, TakeBackSent, TakenBack, Cancelled, Refused, Dropped } =
   ChoiceDelivery.cases
 const sameDelivery = S.toEquivalence(ChoiceDelivery)
 
@@ -43,14 +44,13 @@ const settledUnchanged = {
   TakeBackOwed: unchanged,
   TakeBackSent: unchanged,
   TakenBack: unchanged,
-  Cancelled: unchanged
+  Cancelled: unchanged,
+  Dropped: unchanged
 }
 
 /** True once nothing more has to be sent for the choice: the import has it, holds it no longer, or never will. */
 const isSettled = ({ delivery }: SharedChoice): boolean =>
-  ChoiceDelivery.guards.Accepted(delivery)
-  || ChoiceDelivery.guards.TakenBack(delivery)
-  || ChoiceDelivery.guards.Cancelled(delivery)
+  ChoiceDelivery.isAnyOf(["Accepted", "TakenBack", "Cancelled", "Dropped"])(delivery)
 
 /** The two deliveries whose command has still to be made, which are the ones that can wait for the person. */
 type Unmade = Extract<ChoiceDelivery, { readonly kind: "Unsent" | "TakeBackOwed" }>
@@ -67,7 +67,7 @@ const unmadeWith = (input: {
   const { delivery, held, allowed } = input
   return ChoiceDelivery.guards.Unsent(delivery)
     ? Unsent.make({ held, allowed })
-    : TakeBackOwed.make({ sent: delivery.sent, change: delivery.change, held, allowed })
+    : TakeBackOwed.make(Struct.assign(delivery, { held, allowed }))
 }
 
 const deliveryOf = ({ draft, id }: { readonly draft: SharedDraft; readonly id: Uuid }): O.Option<ChoiceDelivery> =>
@@ -90,9 +90,10 @@ const moved = (input: {
     })
   )
 
-/** The command of the newest change this draft recorded for a choice: its own, or the one that took it back. */
+/** The command of the newest answer the import gave for a choice: to its own, or to the one that took it back. */
 const recordedBy = ({ delivery }: SharedChoice): O.Option<FrozenCommand> => {
-  if (ChoiceDelivery.guards.Accepted(delivery)) return O.map(delivery.sent, (sent) => FrozenCommand.make(sent))
+  if (ChoiceDelivery.guards.Accepted(delivery)) return O.some(FrozenCommand.make(delivery.sent))
+  if (ChoiceDelivery.guards.Dropped(delivery)) return O.map(delivery.recorded, ({ sent }) => FrozenCommand.make(sent))
   return ChoiceDelivery.guards.TakenBack(delivery)
     ? O.map(delivery.undo, ({ sent }) => FrozenCommand.make(sent))
     : O.none()
@@ -123,6 +124,7 @@ const nextChoice = ({ draft, importId }: { readonly draft: SharedDraft; readonly
           Accepted: (): NextDelivery => NextDelivery.cases.Rest.make({ why: "Settled" }),
           TakenBack: (): NextDelivery => NextDelivery.cases.Rest.make({ why: "Settled" }),
           Cancelled: (): NextDelivery => NextDelivery.cases.Rest.make({ why: "Settled" }),
+          Dropped: (): NextDelivery => NextDelivery.cases.Rest.make({ why: "Settled" }),
           Refused: (): NextDelivery => NextDelivery.cases.Rest.make({ why: "Waiting" })
         })
     }
@@ -185,11 +187,12 @@ export const frozen = (input: {
 }
 
 /**
- * The draft with a choice settled without a send, because the import reads as the choice, or its take-back, asks.
+ * The draft with a take-back settled without a send, because the import took the choice back already.
  *
  * **Details**
  *
- * No change of this draft recorded it, so what a colleague did there still counts as unseen for a later choice.
+ * An undo in the import never turns round, so a read of any age proves it. That the import reads as a choice asks
+ * proves nothing: a colleague may have changed it since the read, so a choice is settled by an answer alone.
  *
  * @category converting
  */
@@ -200,9 +203,51 @@ export const alreadySo = (input: { readonly draft: SharedDraft; readonly id: Uui
         to: (delivery) =>
           ChoiceDelivery.guards.TakeBackOwed(delivery)
             ? TakenBack.make({ change: delivery.change, undo: O.none() })
-            : Accepted.make({ sent: O.none(), change: 0 })
+            : delivery
       })
     : input.draft
+
+/** A choice that waits, once a confirm has closed the import to it. One that was sent is settled by its answer. */
+const droppedDelivery = (delivery: ChoiceDelivery): ChoiceDelivery => {
+  if (ChoiceDelivery.guards.Unsent(delivery)) return Dropped.make({ recorded: O.none() })
+  return ChoiceDelivery.guards.TakeBackOwed(delivery)
+    ? Dropped.make({ recorded: O.some({ sent: delivery.sent, change: delivery.change }) })
+    : delivery
+}
+
+/**
+ * The draft once the import is known to have been confirmed since its waiting choices were made.
+ *
+ * **Details**
+ *
+ * `opening` is how often the import has been confirmed. Every choice and take-back that still waits is dropped and
+ * stays in the record to be named. A choice made afterwards counts from the new opening. An opening the draft knows
+ * already changes nothing.
+ *
+ * @category converting
+ */
+export const dropped = ({ draft, opening }: { readonly draft: SharedDraft; readonly opening: number }): SharedDraft =>
+  opening <= draft.opening
+    ? draft
+    : SharedDraft.make(
+        Struct.assign(draft, {
+          opening,
+          choices: A.map(draft.choices, ({ id, delivery }) =>
+            SharedChoice.make({ id, delivery: droppedDelivery(delivery) })
+          )
+        })
+      )
+
+/** The draft once a refusal says that the import was confirmed after the refused command was made. */
+const droppedSince = (input: {
+  readonly draft: SharedDraft
+  readonly sent: SentCommand
+  readonly answer: SendAnswer
+}): SharedDraft => {
+  const { draft, sent, answer } = input
+  const isConfirmedSince = SendAnswer.guards.Refused(answer) && ChoiceRefusal.guards.ConfirmedSince(answer.reason)
+  return isConfirmedSince ? dropped({ draft, opening: sent.command.opening + 1 }) : draft
+}
 
 /**
  * The draft with the reason a choice waits for the person saved with it.
@@ -237,6 +282,16 @@ export const holdOf = (input: { readonly draft: SharedDraft; readonly id: Uuid }
  */
 export const allowedOf = (input: { readonly draft: SharedDraft; readonly id: Uuid }): O.Option<ShownImport> =>
   O.flatMap(deliveryOf(input), (delivery) => (isUnmade(delivery) ? delivery.allowed : O.none()))
+
+/**
+ * Why the import refused the last take-back of a choice, or none.
+ *
+ * @category getters
+ */
+export const refusalOf = (input: { readonly draft: SharedDraft; readonly id: Uuid }): O.Option<ChoiceRefusal> =>
+  O.flatMap(deliveryOf(input), (delivery) =>
+    ChoiceDelivery.guards.TakeBackOwed(delivery) ? delivery.refusal : O.none()
+  )
 
 const isHeldAs = (input: { readonly draft: SharedDraft; readonly id: Uuid; readonly hold: ChoiceHold }): boolean =>
   O.exists(holdOf(input), (hold) => ChoiceHold.equivalence(hold, input.hold))
@@ -297,7 +352,7 @@ export const useTheirs = (input: {
 type SentCommand = Pick<FrozenCommand, "id" | "command">
 
 const accepted = ({ sent, change }: { readonly sent: SentCommand; readonly change: number }): ChoiceDelivery =>
-  Accepted.make({ sent: O.some(FrozenCommand.make(sent)), change })
+  Accepted.make({ sent: FrozenCommand.make(sent), change })
 
 /** A choice that was recorded although its withdrawal was asked for has to be taken back, if it recorded anything. */
 const toTakeBack = ({ sent, change }: { readonly sent: SentCommand; readonly change: number }): ChoiceDelivery =>
@@ -327,6 +382,10 @@ const stopped = (delivery: ChoiceDelivery): ChoiceDelivery =>
 const isFinal = (reason: ChoiceRefusal): boolean =>
   ChoiceRefusal.guards.NotOpen(reason) || ChoiceRefusal.guards.ConfirmedSince(reason)
 
+/** A refused choice. One the import was confirmed under is dropped, for no later copy of it can land either. */
+const saidNo = ({ sent, reason }: { readonly sent: SentCommand; readonly reason: ChoiceRefusal }): ChoiceDelivery =>
+  isFinal(reason) ? Dropped.make({ recorded: O.none() }) : Refused.make({ sent, reason })
+
 const refused = (input: {
   readonly delivery: ChoiceDelivery
   readonly asked: ChoiceDelivery
@@ -337,7 +396,7 @@ const refused = (input: {
   const current = sameDelivery(delivery, asked)
   return ChoiceDelivery.match(delivery, {
     Unsent: unchanged,
-    Sent: (state): ChoiceDelivery => (current ? Refused.make({ sent: state.sent, reason }) : state),
+    Sent: (state): ChoiceDelivery => (current ? saidNo({ sent: state.sent, reason }) : state),
     Cancelling: (state): ChoiceDelivery =>
       isFinal(reason) || (current && state.withdrawal.answer === "Withdrawn") ? Cancelled.make({}) : state,
     ...settledUnchanged,
@@ -352,7 +411,8 @@ const refused = (input: {
  *
  * `asked` is how the choice stood when it was sent. A choice that turns out to be recorded while it is being withdrawn
  * has to be taken back, whichever of its sends the answer belongs to. A refusal settles a withdrawal only when the
- * choice was sent after the withdrawal was accepted, or when a confirm has closed the import to it for good.
+ * choice was sent after the withdrawal was accepted, or when a confirm has closed the import to it for good. A
+ * confirm drops the choice, and with one that was opened again since every other choice that waits.
  *
  * @category converting
  */
@@ -363,7 +423,7 @@ export const answered = (input: {
   readonly answer: SendAnswer
 }): SharedDraft => {
   const { asked, answer } = input
-  return moved({
+  const draft = moved({
     ...input,
     to: (delivery) =>
       SendAnswer.match(answer, {
@@ -371,6 +431,29 @@ export const answered = (input: {
         Refused: ({ reason }) => refused({ delivery, asked, reason }),
         Withdrawn: () => stopped(delivery)
       })
+  })
+  return ChoiceDelivery.isAnyOf(["Sent", "Cancelling"])(asked)
+    ? droppedSince({ draft, sent: asked.sent, answer })
+    : draft
+}
+
+/**
+ * A take-back the import refused. It is still owed, except after a confirm, which leaves the choice in the import
+ * for good.
+ */
+const takeBackRefused = (input: {
+  readonly delivery: Extract<ChoiceDelivery, { readonly kind: "TakeBackSent" }>
+  readonly reason: ChoiceRefusal
+}): ChoiceDelivery => {
+  const { delivery, reason } = input
+  const { sent, change } = delivery
+  if (ChoiceRefusal.guards.ConfirmedSince(reason)) return Dropped.make({ recorded: O.some({ sent, change }) })
+  const why = HoldReason.cases.TakeBackRefused.make({ reason })
+  return TakeBackOwed.make({
+    sent,
+    change,
+    held: O.some(ChoiceHold.make({ shown: O.none(), why })),
+    refusal: O.some(reason)
   })
 }
 
@@ -381,7 +464,8 @@ export const answered = (input: {
  *
  * A refused take-back is still owed: the import changed while it was on its way, so the choice waits for the person
  * until it is read against the import again. A copy of the refused one cannot land later, for each refusal names a
- * change, a matching or a confirm that never goes back.
+ * change, a matching or a confirm that never goes back. After a confirm the take-back is dropped, and every other
+ * choice that waits with it.
  *
  * @category converting
  */
@@ -390,24 +474,28 @@ export const takeBackAnswered = (input: {
   readonly id: Uuid
   readonly undo: RequestId
   readonly answer: SendAnswer
-}): SharedDraft =>
-  moved({
+}): SharedDraft => {
+  const { answer } = input
+  const asked = deliveryOf(input).pipe(
+    O.filter(ChoiceDelivery.guards.TakeBackSent),
+    O.filter(({ undo }) => undo.id === input.undo)
+  )
+  if (O.isNone(asked)) return input.draft
+  const delivery = asked.value
+  const { change, undo } = delivery
+  const draft = moved({
     ...input,
-    to: (delivery) => {
-      if (!ChoiceDelivery.guards.TakeBackSent(delivery) || delivery.undo.id !== input.undo) return delivery
-      const { sent, change, undo } = delivery
-      return SendAnswer.match(input.answer, {
-        Recorded: (answer): ChoiceDelivery =>
-          TakenBack.make({ change, undo: O.some({ sent: undo, change: answer.change }) }),
-        Refused: ({ reason }): ChoiceDelivery => {
-          const why = HoldReason.cases.TakeBackRefused.make({ reason })
-          return TakeBackOwed.make({ sent, change, held: O.some(ChoiceHold.make({ shown: O.none(), why })) })
-        },
+    to: () =>
+      SendAnswer.match(answer, {
+        Recorded: (receipt): ChoiceDelivery =>
+          TakenBack.make({ change, undo: O.some({ sent: undo, change: receipt.change }) }),
+        Refused: ({ reason }) => takeBackRefused({ delivery, reason }),
         // Nothing withdraws a take-back, so this answer settles nothing.
         Withdrawn: (): ChoiceDelivery => delivery
       })
-    }
   })
+  return droppedSince({ draft, sent: undo, answer })
+}
 
 /**
  * The draft once the import accepted a withdrawal. The choice is not settled yet: it may have been recorded first.

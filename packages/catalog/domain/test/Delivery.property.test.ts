@@ -81,14 +81,17 @@ const deliveriesOf = ({
   ChoiceDelivery.cases.Unsent.make({ held: O.some(hold), allowed: hold.shown }),
   ChoiceDelivery.cases.Sent.make({ sent }),
   ChoiceDelivery.cases.Cancelling.make({ sent, withdrawal: { id: sent.id, answer: "NotYetKnown" } }),
-  ChoiceDelivery.cases.Accepted.make({ sent: O.some(sent), change: 3 }),
-  ChoiceDelivery.cases.Accepted.make({ sent: O.none(), change: 0 }),
+  ChoiceDelivery.cases.Accepted.make({ sent, change: 3 }),
+  ChoiceDelivery.cases.Accepted.make({ sent, change: 0 }),
   ChoiceDelivery.cases.TakeBackOwed.make({ sent, change: 3, held: O.some(hold), allowed: hold.shown }),
+  ChoiceDelivery.cases.TakeBackOwed.make({ sent, change: 3, refusal: O.some(NotOpen.make({})) }),
   ChoiceDelivery.cases.TakeBackSent.make({ sent, change: 3, undo: sent }),
   ChoiceDelivery.cases.TakenBack.make({ change: 3, undo: O.some({ sent, change: 4 }) }),
   ChoiceDelivery.cases.TakenBack.make({ change: 3, undo: O.none() }),
   ChoiceDelivery.cases.Cancelled.make({}),
-  ChoiceDelivery.cases.Refused.make({ sent, reason: NotOpen.make({}) })
+  ChoiceDelivery.cases.Refused.make({ sent, reason: NotOpen.make({}) }),
+  ChoiceDelivery.cases.Dropped.make({ recorded: O.none() }),
+  ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change: 3 }) })
 ]
 
 const same = S.toEquivalence(SharedDraft)
@@ -97,7 +100,9 @@ const draftId = "3f2b8c1e-5d47-4a90-9b6e-0c8a7d21f4b3"
 const other = "9a1d6e52-7c38-4f0b-8e24-b5f3c60d17a9"
 
 const readsSharing = (state: unknown) =>
-  Effect.isSuccess(S.decodeUnknownEffect(SharedDraft)({ draftId, sharing: { state, paused: false }, choices: [] }))
+  Effect.isSuccess(
+    S.decodeUnknownEffect(SharedDraft)({ draftId, sharing: { state, paused: false }, opening: 0, choices: [] })
+  )
 
 describe("what a device keeps about sharing a draft", () => {
   for (const [name, schema] of R.toEntries(schemas)) {

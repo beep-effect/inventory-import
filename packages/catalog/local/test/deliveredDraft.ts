@@ -42,6 +42,7 @@ import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values
 import { FieldColumns } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { applyPatch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { Part } from "@inventory/catalog-domain/Review/values/Part.value"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import * as RowState from "@inventory/catalog-domain/Row/Row.state"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
@@ -115,8 +116,11 @@ export const delivered = Effect.fnUntraced(function* (
 /** The fates under which the import, once it has the file, records the next choice and nobody hears it did. */
 export const lostReply: ReadonlyArray<Fate> = ["Answered", "LostReply"]
 
-/** True for a choice the person has undone, whatever is still to be done about it. */
-const isOver = ChoiceDelivery.isAnyOf(["Cancelled", "Cancelling", "TakeBackOwed", "TakeBackSent", "TakenBack"])
+const isUndone = ChoiceDelivery.isAnyOf(["Cancelled", "Cancelling", "TakeBackOwed", "TakeBackSent", "TakenBack"])
+
+/** True for a choice the person has undone, whatever is still to be done about it, and for one a confirm kept out. */
+const isOver = (delivery: ChoiceDelivery): boolean =>
+  isUndone(delivery) || (ChoiceDelivery.guards.Dropped(delivery) && O.isNone(delivery.recorded))
 
 /** The choices still in force on the device, oldest first. */
 const live = ({ draft, intents }: KeptDraft): ReadonlyArray<Intent> => {
@@ -175,7 +179,10 @@ export const picks = ({ field, column }: { readonly field: Field; readonly colum
 export const undoes = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Kept> {
   const device = yield* Kept
   const { draft } = yield* device.kept
-  const open = A.filter(draft.choices, ({ delivery }) => !isOver(delivery) && !ChoiceDelivery.guards.Accepted(delivery))
+  const open = A.filter(
+    draft.choices,
+    ({ delivery }) => !isOver(delivery) && !ChoiceDelivery.isAnyOf(["Accepted", "Dropped"])(delivery)
+  )
   yield* Effect.forEach(
     A.takeRight(open, 1),
     ({ id }) => onDraft((held) => undone({ draft: held, id, withdrawalId: newRequest() })),
@@ -207,7 +214,11 @@ export const colleague = Effect.fnUntraced(function* (
   step: (held: ServerImport) => ServerImport
 ): Effect.fn.Return<void, never, DeliveryServer> {
   const server = yield* DeliveryServer
-  yield* server.change((state) => ({ ...state, imports: HashMap.map(state.imports, step) }))
+  yield* server.change((state) => {
+    const imports = HashMap.map(state.imports, step)
+    // A read that is behind may show the import as it was between two acts of a colleague.
+    return { ...state, imports, past: A.appendAll(state.past, HashMap.toEntries(imports)) }
+  })
 })
 
 /** A colleague decides something about the row, over whatever it holds. */
@@ -240,17 +251,39 @@ export const colleagueDecides = Effect.fnUntraced(function* (
 export const colleagueTypes = ({ field, value }: { readonly field: Field; readonly value: string }) =>
   colleagueDecides(Patch.cases.Edit.make({ column: field, value }))
 
-/** A colleague gives a field another column. Picking the one it reads already changes nothing. */
-export const colleaguePicks = ({ field, column }: { readonly field: Field; readonly column: O.Option<number> }) =>
-  colleague((held) =>
-    O.match(A.last(held.columnsAt), {
-      onNone: () => held,
-      onSome: (at) => {
-        const columns = columnsPicked({ at, head: StagedHead.make(held.start.head), field, column })
-        return FieldColumns.equivalence(at.columns, columns) ? held : colleagueDoes.matchedBy({ held, by, columns })
-      }
-    })
-  )
+/** Somebody else gives a field another column. Picking the one it reads already changes nothing. */
+const picksAs =
+  (who: string) =>
+  ({ field, column }: { readonly field: Field; readonly column: O.Option<number> }) =>
+    colleague((held) =>
+      O.match(A.last(held.columnsAt), {
+        onNone: () => held,
+        onSome: (at) => {
+          const columns = columnsPicked({ at, head: StagedHead.make(held.start.head), field, column })
+          return FieldColumns.equivalence(at.columns, columns)
+            ? held
+            : colleagueDoes.matchedBy({ held, by: who, columns })
+        }
+      })
+    )
+
+export const colleaguePicks = picksAs(by)
+
+/** A second colleague, for a test that has to tell two apart. */
+export const danaPicks = picksAs("Dana")
 
 /** The row's current decision is taken back in the shared review. */
 export const colleagueUndoes = colleague((held) => colleagueDoes.undoneBy({ held, by, row, step: uuid() }))
+
+/** A colleague decides a group that holds the row, in one act. */
+export const colleagueGroups = (patch: Patch) =>
+  colleague((held) => colleagueDoes.groupedBy({ held, by, step: uuid(), part: Part.make({ rows: [row], patch }) }))
+
+/** A colleague takes the last group decision back. */
+export const colleagueUngroups = colleague((held) => colleagueDoes.ungroupedBy({ held, by }))
+
+/** The import is confirmed and opened again. */
+export const confirmedAndReopened = colleague(colleagueDoes.confirmedAndReopened)
+
+/** The import lets go of the decisions under the row's current one. */
+export const historyCut = colleague((held) => colleagueDoes.historyCut({ held, row }))

@@ -80,7 +80,8 @@ export declare namespace ShownImport {
 /**
  * CellChanged: the shared cell reads otherwise. RowDecided: a colleague changed the row. ColumnsChanged: a colleague
  * matched a column. DecisionsLost: the match would take back others' decisions. ImportClosed: the import takes no
- * choice. TakeBackRefused: the import refused the take-back
+ * choice. TakeBackRefused: the import refused the take-back. ValueNotPutBack: the import cannot put back what was
+ * under the choice
  *
  * @see {@link HoldReasonKind.Encoded} for the input alternatives including `"CellChanged"` and `"RowDecided"`
  * @see {@link HoldReason} for the cases these tags distinguish
@@ -92,11 +93,12 @@ export const HoldReasonKind = LiteralKit([
   "ColumnsChanged",
   "DecisionsLost",
   "ImportClosed",
-  "TakeBackRefused"
+  "TakeBackRefused",
+  "ValueNotPutBack"
 ]).pipe(
   $I.annotate("HoldReasonKind", {
     description:
-      "CellChanged: the shared cell reads otherwise. RowDecided: a colleague changed the row. ColumnsChanged: a colleague matched a column. DecisionsLost: the match would take back others' decisions. ImportClosed: the import takes no choice. TakeBackRefused: the import refused the take-back"
+      "CellChanged: the shared cell reads otherwise. RowDecided: a colleague changed the row. ColumnsChanged: a colleague matched a column. DecisionsLost: the match would take back others' decisions. ImportClosed: the import takes no choice. TakeBackRefused: the import refused the take-back. ValueNotPutBack: the import cannot put back what was under the choice"
   })
 )
 export type HoldReasonKind = typeof HoldReasonKind.Type
@@ -114,6 +116,7 @@ export declare namespace HoldReasonKind {
     | "DecisionsLost"
     | "ImportClosed"
     | "TakeBackRefused"
+    | "ValueNotPutBack"
 }
 
 const values = {
@@ -124,7 +127,7 @@ const values = {
 }
 const by = {
   by: S.OptionFromNullOr(S.String).annotateKey({
-    description: "The name of who made the shared change, or null when the review does not say"
+    description: "The name of who made the shared change, or null when nobody outside this draft is known to have"
   })
 }
 
@@ -154,10 +157,12 @@ class HoldColumnsChanged extends S.Opaque<HoldColumnsChanged, { readonly brand: 
       S.Struct({
         field: Field,
         device: position.annotateKey({ description: "The column it reads on the device, or null for none" }),
-        shared: position.annotateKey({ description: "The column it reads in the import, or null for none" })
+        shared: position.annotateKey({ description: "The column it reads in the import, or null for none" }),
+        by: S.OptionFromNullOr(S.String).annotateKey({
+          description: "Who gave it that column in the import, or null when nobody outside this draft is known to have"
+        })
       })
-    ).annotateKey({ description: "Every field that reads another column in the import than on the device" }),
-    ...by
+    ).annotateKey({ description: "Every field that reads another column in the import than on the device" })
   }).pipe($I.annotate("HoldColumnsChanged", { description: "The import's columns were matched outside this draft" }))
 ) {}
 
@@ -193,6 +198,20 @@ class HoldTakeBackRefused extends S.Opaque<HoldTakeBackRefused, { readonly brand
   }).pipe($I.annotate("HoldTakeBackRefused", { description: "The import changed while the take-back was on its way" }))
 ) {}
 
+class HoldValueNotPutBack extends S.Opaque<HoldValueNotPutBack, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("ValueNotPutBack"),
+    ...values,
+    reason: S.OptionFromNullOr(ChoiceRefusal).annotateKey({
+      description: "Why the import refused to put it back, or null when it does not say what was there"
+    })
+  }).pipe(
+    $I.annotate("HoldValueNotPutBack", {
+      description: "The cell would read what the file had, although a colleague's value may have been under the choice"
+    })
+  )
+) {}
+
 /**
  * What keeps a choice, or its take-back, on the device
  *
@@ -206,7 +225,8 @@ export const HoldReason = HoldReasonKind.mapMembers(() =>
     HoldColumnsChanged,
     HoldDecisionsLost,
     HoldImportClosed,
-    HoldTakeBackRefused
+    HoldTakeBackRefused,
+    HoldValueNotPutBack
   )
 ).pipe(
   $I.annotate("HoldReason", { description: "What keeps a choice, or its take-back, on the device" }),
@@ -242,8 +262,8 @@ export declare namespace HoldReason {
           readonly field: Field.Encoded
           readonly device: number | null
           readonly shared: number | null
+          readonly by: string | null
         }>
-        readonly by: string | null
       }
     | {
         readonly kind: "DecisionsLost"
@@ -253,6 +273,12 @@ export declare namespace HoldReason {
       }
     | { readonly kind: "ImportClosed"; readonly standing: DraftStanding.Encoded }
     | { readonly kind: "TakeBackRefused"; readonly reason: ChoiceRefusal.Encoded }
+    | {
+        readonly kind: "ValueNotPutBack"
+        readonly mine: string
+        readonly reads: string | null
+        readonly reason: ChoiceRefusal.Encoded | null
+      }
 
   /**
    * One part of a decision a match would take back, as it is encoded.

@@ -4,8 +4,9 @@
  *
  * **Details**
  *
- * A choice the import already reads is settled without a send. One whose place in the import a colleague changed is
- * held on the device until the person has seen that change and chosen.
+ * A choice the import already reads is sent too, for only the import can say that it still reads so, and it records
+ * nothing then. One whose place in the import a colleague changed is held on the device until the person has seen that
+ * change and chosen. One made before a confirm is dropped.
  *
  * @packageDocumentation
  */
@@ -38,12 +39,13 @@ import { columnPick, columnsPicked } from "./ColumnPick.rules.ts"
 import { rowBasis } from "./ReviewBasis.rules.ts"
 import {
   cellReads,
+  columnGivenBy,
   columnsHold,
   columnsNow,
   decisionOf,
+  fieldNamed,
   lostHold,
   rowShown,
-  unseenMatch,
   unseenOnRow
 } from "./UnseenChange.rules.ts"
 import { ChoiceBuild } from "./values/ChoiceBuild.value.ts"
@@ -64,12 +66,37 @@ export const closedHold = ({ place: { standing } }: ImportReviewRead): O.Option<
     : O.some(ChoiceHold.make({ shown: O.none(), why: HoldReason.cases.ImportClosed.make({ standing }) }))
 
 /**
- * The command for a column picked on the device, that nothing has to be sent, or why the choice waits.
+ * What becomes of any choice on an import that takes none, or none while the import takes this draft's.
+ *
+ * **Details**
+ *
+ * An import that is confirmed holds the choice. One that was opened again since drops it.
+ *
+ * @category getters
+ */
+export const notTakenBuild = ({
+  draft,
+  read
+}: {
+  readonly draft: SharedDraft
+  readonly read: ImportReviewRead
+}): O.Option<ChoiceBuild> => {
+  const { opening } = read
+  const isPast = opening > draft.opening
+  return closedHold(read).pipe(
+    O.map(held),
+    O.orElse(() => (isPast ? O.some(ChoiceBuild.cases.Dropped.make({ opening })) : O.none()))
+  )
+}
+
+/**
+ * The command for a column picked on the device, why the choice waits, or that a confirm dropped it.
  *
  * **Details**
  *
  * `device` is what every field read on the device just before the pick. The match sends every field's column, so a
- * colleague's match of any other field holds it too. A pick the import already reads is settled before that.
+ * colleague's match of any other field holds it too. A pick the import already reads changes none, so it is sent
+ * without a hold, and the import checks it and records nothing.
  *
  * @category constructors
  */
@@ -84,16 +111,17 @@ export const matchBuild = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<ChoiceBuild, S.SchemaError> {
   const { draft, read, importId, table, device } = input
   const { field, column } = input.choice
-  const closed = closedHold(read)
-  if (O.isSome(closed)) return held(closed.value)
+  const notTaken = notTakenBuild(input)
+  if (O.isSome(notTaken)) return notTaken.value
   const at = columnsNow(read)
   const head = StagedHead.make(table)
   const columns = columnsPicked({ at, head, field, column })
-  if (FieldColumns.equivalence(at.columns, columns)) return ChoiceBuild.cases.AlreadySo.make({})
   const against = { draft, read, allowed: allowedOf(input), field, mine: column }
-  const hold = O.orElse(columnsHold({ ...against, device, columnCount: head.columns.length }), () =>
-    lostHold({ ...against, table, columns })
-  )
+  const hold = FieldColumns.equivalence(at.columns, columns)
+    ? O.none()
+    : O.orElse(columnsHold({ ...against, device, columnCount: head.columns.length }), () =>
+        lostHold({ ...against, table, columns })
+      )
   if (O.isSome(hold)) return held(hold.value)
   const command = yield* columnPick({ importId, opening: read.opening, at, head, field, column })
   return ChoiceBuild.cases.Ready.make({ command })
@@ -102,26 +130,30 @@ export const matchBuild = Effect.fnUntraced(function* (input: {
 /** A value typed into one cell. */
 type Edit = Extract<Patch, { readonly kind: "Edit" }>
 
-/**
- * The decision that lays one typed value over what the import holds for a row now, or none when the row's whole
- * decision stays exactly as it is.
- *
- * @category constructors
- */
-export const editCommand = Effect.fnUntraced(function* (input: {
+/** What a decision on one row is written from. `step` is the id the import records it under. */
+interface OnRow {
   readonly read: ImportReviewRead
   readonly importId: ImportId
   readonly step: Uuid
   readonly row: RowId
-  readonly patch: Edit
-}): Effect.fn.Return<O.Option<DecideRow.Command>, S.SchemaError> {
-  const { read, importId, step, row, patch } = input
-  const before = decisionOf(input)
-  const decision = applyPatch(before, patch)
-  if (O.exists(before, (one) => RowDecision.equivalence(one, decision))) return O.none()
+}
+
+/**
+ * The command that gives a row a whole decision, made on what the import holds for the row now.
+ *
+ * **Details**
+ *
+ * With the decision the row already has, the import checks that it still has it and records nothing.
+ *
+ * @category constructors
+ */
+export const decideCommand = Effect.fnUntraced(function* (
+  input: OnRow & { readonly decision: RowDecision }
+): Effect.fn.Return<DecideRow.Command, S.SchemaError> {
+  const { read, importId, step, row, decision } = input
   const flags = yield* FlagsText.encodeEffect(decision)
   const notice = yield* ActionNoticeText.decodeEffect(ActionNotice.cases.ActionChanged.make({}))
-  const command = yield* DecideRow.Command.makeEffect({
+  return yield* DecideRow.Command.makeEffect({
     importId,
     row,
     step,
@@ -130,8 +162,22 @@ export const editCommand = Effect.fnUntraced(function* (input: {
     ...rowBasis({ read, row, decision }),
     flags
   }).pipe(Effect.mapError((issue) => new S.SchemaError(issue)))
-  return O.some(command)
 })
+
+/** A row's decision with one typed value laid over it, and whether that leaves it exactly as it is. */
+const laidOver = (input: Pick<OnRow, "read" | "row"> & { readonly patch: Edit }) => {
+  const before = decisionOf(input)
+  const decision = applyPatch(before, input.patch)
+  return { decision, isSame: O.exists(before, (one) => RowDecision.equivalence(one, decision)) }
+}
+
+/**
+ * The decision that lays one typed value over what the import holds for a row now.
+ *
+ * @category constructors
+ */
+export const editCommand = (input: OnRow & { readonly patch: Edit }): Effect.Effect<DecideRow.Command, S.SchemaError> =>
+  decideCommand({ ...input, decision: laidOver(input).decision })
 
 /**
  * The hold of a value that goes to one cell, or none.
@@ -139,7 +185,9 @@ export const editCommand = Effect.fnUntraced(function* (input: {
  * **Details**
  *
  * `mine` is what the person wants the cell to read, `reads` what it reads now, and `isMoved` whether that is news to
- * them. A row the review no longer lists has no cell to write to, so nothing lets the value pass there.
+ * them. A cell that already reads what the person wants is no news, whoever made it so, but a colleague's own unseen
+ * decision on the row still is. A row the review no longer lists has no cell to write to, so nothing lets the value
+ * pass there.
  *
  * @category getters
  */
@@ -154,31 +202,34 @@ export const rowHold = (input: {
   readonly reads: O.Option<string>
   readonly isMoved: boolean
 }): O.Option<ChoiceHold> => {
-  const { draft, read, row, mine, reads, isMoved } = input
+  const { draft, read, table, row, column, mine, reads } = input
+  const columnCount = table.columns.length
   const cellChanged = HoldReason.cases.CellChanged.make({
     mine,
     reads,
-    by: O.flatMap(unseenMatch(input), ({ by }) => by)
+    by: O.flatMap(fieldNamed(column), (field) => columnGivenBy({ draft, read, field, columnCount }))
   })
+  const isNews = input.isMoved && !O.contains(reads, mine)
   if (O.isNone(reads)) return O.some(ChoiceHold.make({ shown: O.none(), why: cellChanged }))
   const now = rowShown({ read, row, reads })
   if (O.exists(allowedOf(input), (seen) => ShownImport.equivalence(seen, now))) return O.none()
   const why = O.match(unseenOnRow({ draft, read, shown: now }), {
-    onNone: (): O.Option<HoldReason> => (isMoved ? O.some(cellChanged) : O.none()),
+    onNone: (): O.Option<HoldReason> => (isNews ? O.some(cellChanged) : O.none()),
     onSome: ({ by }) => O.some(HoldReason.cases.RowDecided.make({ mine, reads, by, decision: decisionOf(input) }))
   })
   return O.map(why, (reason) => ChoiceHold.make({ shown: O.some(now), why: reason }))
 }
 
 /**
- * The command for a value typed on the device, that nothing has to be sent, or why the choice waits.
+ * The command for a value typed on the device, why the choice waits, or that a confirm dropped it.
  *
  * **Details**
  *
  * The command carries the row's whole decision, so it builds on what the import holds for the row now. A colleague's
  * decision on any cell of the row holds it until the person was shown that decision. `observed` is what the cell read
  * on the device before the value was typed. `step` is the choice's id in the draft, which names it when it is
- * withdrawn.
+ * withdrawn. A value that leaves the row's decision as it is changes nothing a colleague decided, so it is sent without
+ * a hold, unless a group decided on the row since.
  *
  * **Gotchas**
  *
@@ -196,15 +247,18 @@ export const editBuild = Effect.fnUntraced(function* (input: {
   readonly patch: Edit
   readonly observed: string
 }): Effect.fn.Return<ChoiceBuild, S.SchemaError> {
-  const { step, patch, observed } = input
+  const { step, read, row, patch, observed } = input
   const { column, value: mine } = patch
-  const closed = closedHold(input.read)
-  if (O.isSome(closed)) return held(closed.value)
-  const command = yield* editCommand(input)
-  if (O.isNone(command)) return ChoiceBuild.cases.AlreadySo.make({})
+  const notTaken = notTakenBuild(input)
+  if (O.isSome(notTaken)) return notTaken.value
   const reads = cellReads({ ...input, column })
-  const hold = rowHold({ ...input, id: step, column, mine, reads, isMoved: !O.contains(reads, observed) })
-  return O.isSome(hold) ? held(hold.value) : ChoiceBuild.cases.Ready.make({ command: command.value })
+  const { decidedAt, groupedAt } = rowShown({ read, row, reads })
+  const isAsDecided = laidOver(input).isSame && groupedAt < decidedAt
+  const hold = isAsDecided
+    ? O.none()
+    : rowHold({ ...input, id: step, column, mine, reads, isMoved: !O.contains(reads, observed) })
+  if (O.isSome(hold)) return held(hold.value)
+  return ChoiceBuild.cases.Ready.make({ command: yield* editCommand(input) })
 })
 
 /**

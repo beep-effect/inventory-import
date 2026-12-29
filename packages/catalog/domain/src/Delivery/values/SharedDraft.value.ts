@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
@@ -59,13 +60,17 @@ const ownId = ({ draftId, sharing }: { readonly draftId: string; readonly sharin
  * The draft's id, the upload key and the import's id are three values. A record is kept after everything in it is
  * settled: that all of it was shared is no reason to remove it.
  *
- * @see {@link SharedDraft.Encoded} for the `draftId`, `sharing` and `choices` fields
+ * @see {@link SharedDraft.Encoded} for the `draftId`, `sharing`, `opening` and `choices` fields
  * @category models
  */
 export class SharedDraft extends S.Opaque<SharedDraft, { readonly brand: unique symbol }>()(
   S.Struct({
     draftId: Uuid.annotateKey({ description: "The draft's id on this device" }),
     sharing: Sharing.annotateKey({ description: "How the file is shared" }),
+    opening: S.Natural.pipe(
+      S.withConstructorDefault(Effect.succeed(0)),
+      S.annotateKey({ description: "How often the import had been confirmed when the waiting choices were made" })
+    ),
     choices: S.Array(SharedChoice).annotateKey({ description: "Every choice of the draft, oldest first" })
   })
     .check(S.makeFilter(ownId, { expected: "a draft id that is neither the upload key nor the import's id" }))
@@ -79,12 +84,13 @@ export declare namespace SharedDraft {
   /**
    * The `SharedDraft` shape as it is encoded.
    *
-   * @see {@link SharedDraft} for the schema that checks the `draftId`, `sharing` and `choices` fields
+   * @see {@link SharedDraft} for the schema that checks the `draftId`, `sharing`, `opening` and `choices` fields
    * @category models
    */
   export interface Encoded {
     readonly draftId: string
     readonly sharing: Sharing.Encoded
+    readonly opening: number
     readonly choices: ReadonlyArray<SharedChoice.Encoded>
   }
 }

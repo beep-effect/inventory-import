@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -23,6 +24,7 @@ import {
   answered,
   chosen,
   confirmBlock,
+  dropped,
   frozen,
   held,
   holdOf,
@@ -38,9 +40,9 @@ import { ChoiceHold, HoldReason, ShownImport } from "@inventory/catalog-domain/D
 import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { NextDelivery } from "@inventory/catalog-domain/Delivery/values/NextDelivery.value"
 import { SendAnswer } from "@inventory/catalog-domain/Delivery/values/SendAnswer.value"
-import { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import { MatchedSince, NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import { ConfirmedSince, MatchedSince, NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import { RequestId } from "@inventory/kernel/Ids"
 
@@ -63,7 +65,8 @@ const start = frozen({ draft: chosen({ draft: shared, id }), id, sent })
 
 /**
  * Request: the device sends what comes next. Arrive: one request reaches the server. Hear: one answer comes back. Confirm
- * closes the import for good, so it does so only when nothing is `left` to wait for, one time in ten.
+ * stops every choice made before it for good, so it comes only when nothing is `left` to wait for, one time in ten.
+ * Reopen lets the import take choices again, though none of those.
  */
 const Happening = S.Union([
   S.TaggedStruct("Request", {}),
@@ -71,7 +74,8 @@ const Happening = S.Union([
   S.TaggedStruct("Hear", { which: S.Int.check(S.isBetween({ minimum: 0, maximum: 5 })) }),
   S.TaggedStruct("Undo", {}),
   S.TaggedStruct("Conflict", { now: S.Boolean }),
-  S.TaggedStruct("Confirm", { left: S.Int.check(S.isBetween({ minimum: 0, maximum: 9 })) })
+  S.TaggedStruct("Confirm", { left: S.Int.check(S.isBetween({ minimum: 0, maximum: 9 })) }),
+  S.TaggedStruct("Reopen", {})
 ]).pipe(S.toTaggedUnion("_tag"))
 type Happening = typeof Happening.Type
 
@@ -85,7 +89,9 @@ interface World {
   readonly recorded: boolean
   readonly withdrawn: boolean
   readonly conflict: boolean
+  /** True from the first confirm on, and whether the import was opened again after it. */
   readonly closed: boolean
+  readonly openAgain: boolean
   /** True once Undo was pressed on a choice that may have been recorded. */
   readonly undoAsked: boolean
   /** The take-backs made so far, the import's answer to each, and whether one was recorded. */
@@ -97,11 +103,15 @@ interface World {
 const deliveryIn = ({ choices }: SharedDraft): ChoiceDelivery =>
   A.matchLeft(choices, { onEmpty: () => ChoiceDelivery.cases.Unsent.make({}), onNonEmpty: ({ delivery }) => delivery })
 
+/** What the import answers a command made before its confirm. */
+const afterConfirm = ({ openAgain }: World): SendAnswer =>
+  SendAnswer.cases.Refused.make({ reason: openAgain ? ConfirmedSince.make({}) : NotOpen.make({}) })
+
 /** What the import answers a copy of the choice: its receipt first, then the withdrawal, then its own rules. */
 const answerTo = (world: World): SendAnswer => {
   if (world.recorded) return SendAnswer.cases.Recorded.make({ change: 4 })
   if (world.withdrawn) return SendAnswer.cases.Withdrawn.make({})
-  if (world.closed) return SendAnswer.cases.Refused.make({ reason: NotOpen.make({}) })
+  if (world.closed) return afterConfirm(world)
   return world.conflict
     ? SendAnswer.cases.Refused.make({ reason: MatchedSince.make({ matching: 2 }) })
     : SendAnswer.cases.Recorded.make({ change: 4 })
@@ -119,7 +129,7 @@ const copyOf =
   }
 
 const withdrawal = (world: World): World =>
-  world.closed
+  world.closed && !world.openAgain
     ? world
     : {
         ...world,
@@ -127,9 +137,9 @@ const withdrawal = (world: World): World =>
         answers: A.append(world.answers, (draft: SharedDraft) => withdrawn({ draft, id, withdrawalId }))
       }
 
-/** What the import answers a take-back. A refusal names a change or a confirm that never goes back, so it stays. */
+/** What the import answers a take-back it has not recorded. */
 const undoAnswer = (world: World): SendAnswer => {
-  if (world.closed) return SendAnswer.cases.Refused.make({ reason: NotOpen.make({}) })
+  if (world.closed) return afterConfirm(world)
   return world.conflict
     ? SendAnswer.cases.Refused.make({ reason: MatchedSince.make({ matching: 2 }) })
     : SendAnswer.cases.Recorded.make({ change: 5 })
@@ -138,10 +148,10 @@ const undoAnswer = (world: World): SendAnswer => {
 const takeBackOf =
   (undo: FrozenCommand["id"]) =>
   (world: World): World => {
-    const answeredUndos = HashMap.modifyAt(
-      world.answeredUndos,
-      undo,
-      O.orElseSome(() => undoAnswer(world))
+    // An earlier refusal stays, for a matching never goes back. A confirm since refuses for its own reason.
+    const stands = O.filter((given: SendAnswer) => !world.closed || SendAnswer.guards.Recorded(given))
+    const answeredUndos = HashMap.modifyAt(world.answeredUndos, undo, (given) =>
+      stands(given).pipe(O.orElseSome(() => undoAnswer(world)))
     )
     const answer = HashMap.getUnsafe(answeredUndos, undo)
     return {
@@ -152,8 +162,9 @@ const takeBackOf =
     }
   }
 
-/** Saves the take-back's command, as a read of the import would let the device make it. */
+/** Saves the take-back's command, as a read would let the device make it, or drops it where the read tells of a confirm. */
 const builds = (world: World): World => {
+  if (world.openAgain) return { ...world, draft: dropped({ draft: world.draft, opening: 1 }) }
   const undos = world.undos + 1
   const undo = sentWith(`00000000-0000-4000-8000-${Str.padStart(12, "0")(String(undos))}`)
   return { ...world, undos, draft: frozen({ draft: world.draft, id, sent: undo }) }
@@ -198,7 +209,8 @@ const happened: {
       draft: undone({ draft: world.draft, id, withdrawalId })
     }),
     Conflict: ({ now }) => ({ ...world, conflict: now }),
-    Confirm: ({ left }) => ({ ...world, closed: world.closed || left === 0 })
+    Confirm: ({ left }) => ({ ...world, closed: world.closed || left === 0 }),
+    Reopen: () => ({ ...world, openAgain: world.closed })
   })
 )
 
@@ -210,6 +222,7 @@ const nothing: World = {
   withdrawn: false,
   conflict: false,
   closed: false,
+  openAgain: false,
   undoAsked: false,
   undos: 0,
   answeredUndos: HashMap.empty(),
@@ -233,6 +246,8 @@ interface End {
   readonly taken: boolean
   readonly stopped: boolean
   readonly back: boolean
+  readonly keptOut: boolean
+  readonly keptIn: boolean
 }
 
 const endOf = (world: World): End => {
@@ -240,37 +255,39 @@ const endOf = (world: World): End => {
   return {
     taken: ChoiceDelivery.guards.Accepted(delivery),
     stopped: ChoiceDelivery.guards.Cancelled(delivery),
-    back: ChoiceDelivery.guards.TakenBack(delivery)
+    back: ChoiceDelivery.guards.TakenBack(delivery),
+    keptOut: ChoiceDelivery.guards.Dropped(delivery) && O.isNone(delivery.recorded),
+    keptIn: ChoiceDelivery.guards.Dropped(delivery) && O.isSome(delivery.recorded)
   }
 }
 
-/** Which of the ends the draft claims are not so at the server. */
-const untrueOf = ({ world, end }: { readonly world: World; readonly end: End }): End => {
-  const { recorded, withdrawn, closed, undoAsked, takenBack } = world
-  const canLand = recorded || (!withdrawn && !closed)
-  return {
-    taken: end.taken && (!recorded || undoAsked),
-    stopped: end.stopped && canLand,
-    back: end.back && !takenBack
-  }
-}
+/** The ends that would be true of the server now. */
+const trueOf = ({ recorded, withdrawn, closed, undoAsked, takenBack }: World): End => ({
+  taken: recorded && !undoAsked,
+  stopped: !recorded && (withdrawn || closed),
+  back: takenBack,
+  keptOut: !recorded && closed,
+  keptIn: recorded && closed && !takenBack
+})
 
-const allTrue: End = { taken: false, stopped: false, back: false }
+/** The names of the ends that are so. */
+const named = (end: End): ReadonlyArray<string> => R.keys(R.filter({ ...end }, (is) => is))
 
 describe("a choice whose requests and answers cross", () => {
   // Breaks when a withdrawal alone cancels a choice, when an answer to an earlier send settles a later state, or when
   // a choice that turns out to be recorded reads as accepted after its Undo.
   it.effect.prop(
-    "is accepted or taken back only once it is, and cancelled only when no copy can be recorded any more",
-    [Arbitrary.schema(Walk), Arbitrary.schema(S.Boolean)],
-    ([happenings, isTakeBackOwed]) =>
+    "is accepted or taken back only once it is, and cancelled or dropped only when no copy can be recorded any more",
+    [Arbitrary.schema(Walk), Arbitrary.schema(S.Boolean), Arbitrary.schema(S.Boolean)],
+    ([happenings, isTakeBackOwed, isConfirmed]) =>
       Effect.sync(() => {
-        const worlds = A.scan(happenings, isTakeBackOwed ? takeBackOwed : nothing, happened)
+        const start = isTakeBackOwed ? takeBackOwed : nothing
+        const worlds = A.scan(happenings, { ...start, closed: isConfirmed }, happened)
         A.forEach(worlds, (world, at) => {
           const delivery = deliveryIn(world.draft)
           const end = endOf(world)
-          expect({ end, untrue: untrueOf({ world, end }) }).toEqual({ end, untrue: allTrue })
-          const isOver = end.taken || end.stopped || end.back
+          expect(named(trueOf(world)), "the server agrees").toEqual(expect.arrayContaining([...named(end)]))
+          const isOver = A.isReadonlyArrayNonEmpty(named(end))
           expect(O.isNone(confirmBlock(world.draft))).toBe(isOver)
           // What is settled stays as it is, whatever is heard after it.
           const after = A.drop(worlds, at)
@@ -301,6 +318,37 @@ describe("undoing a choice", () => {
   // Breaks when a choice that never left the device is withdrawn at the server.
   it("takes out one that was never sent", () => {
     expect(undone({ draft: chosen({ draft: shared, id }), id, withdrawalId })).toEqual(shared)
+  })
+})
+
+describe("a confirm that came since", () => {
+  // Breaks when a choice made after the import was opened again is dropped with the ones made before the confirm.
+  it("drops what waits, and nothing that is chosen after it", () => {
+    const before = dropped({ draft: chosen({ draft: shared, id }), opening: 1 })
+    expect(deliveryIn(before)).toEqual(ChoiceDelivery.cases.Dropped.make({ recorded: O.none() }))
+    const next = Uuid.make("c4a86d13-2f7b-49e0-8c35-90d1b7e6a2f4")
+    const after = chosen({ draft: before, id: next })
+    expect(dropped({ draft: after, opening: 1 })).toEqual(after)
+  })
+
+  // Breaks when a take-back stays owed because an earlier choice had told of the confirm already.
+  it("drops a take-back that hears of it after the draft did", () => {
+    const delivery = ChoiceDelivery.cases.TakeBackSent.make({ sent, change: 4, undo: sent })
+    const draft = SharedDraft.make({ ...shared, opening: 1, choices: [SharedChoice.make({ id, delivery })] })
+    const answer = SendAnswer.cases.Refused.make({ reason: ConfirmedSince.make({}) })
+    expect(deliveryIn(takeBackAnswered({ draft, id, undo: sent.id, answer }))).toEqual(
+      ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change: 4 }) })
+    )
+  })
+
+  // Breaks when the next read may be older than a choice that is in the import although its take-back was dropped.
+  it("leaves the next choice to be made on a read that holds the recorded one", () => {
+    const delivery = ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change: 4 }) })
+    const next = Uuid.make("c4a86d13-2f7b-49e0-8c35-90d1b7e6a2f4")
+    const before = SharedDraft.make({ ...shared, opening: 1, choices: [SharedChoice.make({ id, delivery })] })
+    expect(nextDelivery(chosen({ draft: before, id: next }))).toEqual(
+      NextDelivery.cases.Build.make({ choice: next, importId, after: O.some(sent) })
+    )
   })
 })
 
@@ -346,6 +394,7 @@ describe("a choice that waits for the person", () => {
     const next = Uuid.make("c4a86d13-2f7b-49e0-8c35-90d1b7e6a2f4")
     const draft = chosen({ draft: start, id: next })
     expect(alreadySo({ draft, id: next })).toEqual(draft)
+    expect(alreadySo({ draft: unsent, id }), "no read settles a choice that was not sent").toEqual(unsent)
     expect(held({ draft, id: next, hold })).toEqual(draft)
   })
 })

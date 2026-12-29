@@ -1,6 +1,6 @@
 /**
  * What a choice becomes when it is read against the shared import as it stands now: a command to send, nothing
- * where the import reads that way already, or the reason it stays on the device.
+ * where the import took it back already, the reason it stays on the device, or that a confirm has dropped it.
  *
  * @packageDocumentation
  */
@@ -15,15 +15,17 @@ import { ChoiceHold } from "./ChoiceHold.value.ts"
 import { ChoiceCommand } from "./FrozenCommand.value.ts"
 
 /**
- * Ready: it can be sent. AlreadySo: the import reads that way without it. Held: it waits for the person
+ * Ready: it can be sent. AlreadySo: the import took the choice back already. Held: it waits for the person. Dropped:
+ * the import was confirmed since it was made
  *
  * @see {@link ChoiceBuildKind.Encoded} for the input alternatives including `"Ready"` and `"AlreadySo"`
  * @see {@link ChoiceBuild} for the cases these tags distinguish
  * @category models
  */
-export const ChoiceBuildKind = LiteralKit(["Ready", "AlreadySo", "Held"]).pipe(
+export const ChoiceBuildKind = LiteralKit(["Ready", "AlreadySo", "Held", "Dropped"]).pipe(
   $I.annotate("ChoiceBuildKind", {
-    description: "Ready: it can be sent. AlreadySo: the import reads that way without it. Held: it waits for the person"
+    description:
+      "Ready: it can be sent. AlreadySo: the import took the choice back already. Held: it waits for the person. Dropped: the import was confirmed since it was made"
   })
 )
 export type ChoiceBuildKind = typeof ChoiceBuildKind.Type
@@ -34,7 +36,7 @@ export declare namespace ChoiceBuildKind {
    * @see {@link ChoiceBuildKind} for the schema that distinguishes cases such as `"Ready"` and `"AlreadySo"`
    * @category models
    */
-  export type Encoded = "Ready" | "AlreadySo" | "Held"
+  export type Encoded = "Ready" | "AlreadySo" | "Held" | "Dropped"
 }
 
 class BuildReady extends S.Opaque<BuildReady, { readonly brand: unique symbol }>()(
@@ -48,7 +50,9 @@ class BuildReady extends S.Opaque<BuildReady, { readonly brand: unique symbol }>
 
 class BuildAlreadySo extends S.Opaque<BuildAlreadySo, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("AlreadySo") }).pipe(
-    $I.annotate("BuildAlreadySo", { description: "Sending it would change nothing, so the choice is settled" })
+    $I.annotate("BuildAlreadySo", {
+      description: "The change that recorded the choice was taken back in the import, which never turns round"
+    })
   )
 ) {}
 
@@ -59,13 +63,26 @@ class BuildHeld extends S.Opaque<BuildHeld, { readonly brand: unique symbol }>()
   }).pipe($I.annotate("BuildHeld", { description: "The choice stays on the device until the person decides" }))
 ) {}
 
+class BuildDropped extends S.Opaque<BuildDropped, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("Dropped"),
+    opening: S.Natural.annotateKey({ description: "How often the import had been confirmed when it was read" })
+  }).pipe(
+    $I.annotate("BuildDropped", {
+      description: "The choice was made before a confirm, so it is named and dropped with every other that waits"
+    })
+  )
+) {}
+
 /**
  * What a choice becomes when it is read against the shared import as it stands now
  *
  * @see {@link ChoiceBuild.Encoded} for the cases, including those tagged `Ready` and `AlreadySo`
  * @category models
  */
-export const ChoiceBuild = ChoiceBuildKind.mapMembers(() => Tuple.make(BuildReady, BuildAlreadySo, BuildHeld)).pipe(
+export const ChoiceBuild = ChoiceBuildKind.mapMembers(() =>
+  Tuple.make(BuildReady, BuildAlreadySo, BuildHeld, BuildDropped)
+).pipe(
   $I.annotate("ChoiceBuild", {
     description: "What a choice becomes when it is read against the shared import as it stands now"
   }),
@@ -83,4 +100,5 @@ export declare namespace ChoiceBuild {
     | { readonly kind: "Ready"; readonly command: ChoiceCommand.Encoded }
     | { readonly kind: "AlreadySo" }
     | { readonly kind: "Held"; readonly hold: ChoiceHold.Encoded }
+    | { readonly kind: "Dropped"; readonly opening: number }
 }
