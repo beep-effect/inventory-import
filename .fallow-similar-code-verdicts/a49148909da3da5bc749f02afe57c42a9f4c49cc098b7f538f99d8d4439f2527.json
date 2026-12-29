@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a49148909da3da5bc749f02afe57c42a9f4c49cc098b7f538f99d8d4439f2527",
+  "review_key": "similar-code:review:v1:c2078af4144ced3ecf2cc1faaef4803a04fbd88ff9f6b20a9df3820f5d9c532d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "clientsBehind starts from an empty answer and gives the clients as hidden by a private line. onTheWay keeps the whole answer and takes the person's own owner out. They share only the class they return."
+}

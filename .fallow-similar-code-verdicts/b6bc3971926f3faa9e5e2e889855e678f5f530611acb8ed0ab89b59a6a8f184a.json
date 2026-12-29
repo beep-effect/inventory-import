@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b6bc3971926f3faa9e5e2e889855e678f5f530611acb8ed0ab89b59a6a8f184a",
+  "review_key": "similar-code:review:v1:ce8390e7c7037a5286f68dd94f3e1f9c3e5e8df9e36bc92728514e9515d60ab0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isGone asks whether nothing stood at the place at the first look, with no line that said whose it was. isNamedPrivate asks whether a private line of a list names the folder or its source, whatever stood there."
+}

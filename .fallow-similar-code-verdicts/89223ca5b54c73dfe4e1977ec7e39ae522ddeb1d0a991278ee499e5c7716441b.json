@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:89223ca5b54c73dfe4e1977ec7e39ae522ddeb1d0a991278ee499e5c7716441b",
+  "review_key": "similar-code:review:v1:ee73553f562a021f2dabe8ecbfe1502e8a5571818aa2d580432a54962a622730",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One takes a single answer from memory and sets some owners apart. The other joins several answers into one and drops nothing. They share only the class they return."
+}

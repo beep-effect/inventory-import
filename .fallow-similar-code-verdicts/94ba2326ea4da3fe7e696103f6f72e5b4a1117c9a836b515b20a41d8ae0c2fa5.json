@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94ba2326ea4da3fe7e696103f6f72e5b4a1117c9a836b515b20a41d8ae0c2fa5",
+  "review_key": "similar-code:review:v1:d19024a96164ecc977f8882b54ef89a6a3fa32a5264df24940a0cb8476554e31",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both print counted folders through the one shared function, countedFolders. olderLines also names the folders whose age the disk does not tell, prints its heading only where there are sessions, and asks for nothing. anothersLines tells the person which line of the list would settle the sessions."
+}

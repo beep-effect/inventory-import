@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98d1ec1bca79b6ce8a3b79803204787f50fb2888286b61fe9bcaad78980b81a8",
+  "review_key": "similar-code:review:v1:54e0e9e040b0966dc7205211d26febdd93c02ba598293c2708f5e94e58f20256",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The first calls the second. onlyOwners keeps the owners that pass a condition. othersOnly does that with one condition and also sets the private owners apart, as what an earlier run alone said."
+}

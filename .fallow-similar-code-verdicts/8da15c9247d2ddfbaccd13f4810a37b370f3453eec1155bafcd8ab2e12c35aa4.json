@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8da15c9247d2ddfbaccd13f4810a37b370f3453eec1155bafcd8ab2e12c35aa4",
+  "review_key": "similar-code:review:v1:45cdf340883139a0f8bdb1006201a9b8460acbd0b11e577ef7eb75cb9454751d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The second calls the first. usesOf lists the places that one session used, with the time of each. reasonsAgainst judges those of its whole thread and says in words why the session cannot be the person's."
+}

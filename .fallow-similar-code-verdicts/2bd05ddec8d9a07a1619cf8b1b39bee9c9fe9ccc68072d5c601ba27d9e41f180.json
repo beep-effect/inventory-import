@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2bd05ddec8d9a07a1619cf8b1b39bee9c9fe9ccc68072d5c601ba27d9e41f180",
+  "review_key": "similar-code:review:v1:5cf3fc7a40ae3089bcf8feb3ed4212686abe36187e03ff34f2452025efc10af9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openedLines gives one sentence with one number, the sessions that are private only by an opened file, names no folder and asks for nothing. anothersLines lists the folders that an earlier list gave to another owner and says which line settles them. They count different things."
+}

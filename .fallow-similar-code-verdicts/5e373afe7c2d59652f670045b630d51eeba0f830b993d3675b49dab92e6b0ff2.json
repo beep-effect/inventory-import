@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e373afe7c2d59652f670045b630d51eeba0f830b993d3675b49dab92e6b0ff2",
+  "review_key": "similar-code:review:v1:5e51e0f2b2031b959ef0ba9edcf5d47844920f6d28fb2474c01567f35cf3816c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeIsLifted answers for one kept verdict whether the list now names every place it is about, with one line that is new. makePrivatePlaces writes down what is kept of a private session's paths, for a later run to ask. How deep a line has to go is already one function, makeDepthsOn, that both call."
+}

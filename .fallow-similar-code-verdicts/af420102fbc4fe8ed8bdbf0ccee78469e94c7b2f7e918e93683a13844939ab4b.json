@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af420102fbc4fe8ed8bdbf0ccee78469e94c7b2f7e918e93683a13844939ab4b",
+  "review_key": "similar-code:review:v1:7f2ad3429e648aaeb6cd8b2ed8d8ccc80c6a79ff9f375b7b2dc8a076d9743b8c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "privateSignsOf works on all sessions of a private model at once: it follows their links, settles which clients and doubts stay, and keeps no path of an ordinary one. learntNow makes the entry kept of one ordinary session, with its places and links. The first must keep less, so one function for both could write down what may not be kept."
+}

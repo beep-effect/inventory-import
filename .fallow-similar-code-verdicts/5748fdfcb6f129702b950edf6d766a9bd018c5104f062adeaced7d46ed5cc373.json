@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5748fdfcb6f129702b950edf6d766a9bd018c5104f062adeaced7d46ed5cc373",
+  "review_key": "similar-code:review:v1:d0d8d71cb3b4bc90459a51d75a35fed7fdd25622c7a905808a9e40e90be4fafd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "hidesPlace is true for every error but the few that say nothing is there. isShutBy is true for a refused permission alone, because only a shut folder is treated as standing. A dead mount hides a place and is not shut, so one cannot stand for the other."
+}

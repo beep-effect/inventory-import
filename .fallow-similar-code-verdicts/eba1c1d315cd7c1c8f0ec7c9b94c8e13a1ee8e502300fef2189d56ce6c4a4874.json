@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eba1c1d315cd7c1c8f0ec7c9b94c8e13a1ee8e502300fef2189d56ce6c4a4874",
+  "review_key": "similar-code:review:v1:2cd91d1d8a13cd13c74920abba96436708aeed61287c497bba4596e99c5ba44a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isNobodys asks whether a stranger's repository or a plain folder stood at a place that no line of the person's names. isNamedPrivate asks whether a private line names the folder or its source. One rests on what stood there, the other on the list alone."
+}

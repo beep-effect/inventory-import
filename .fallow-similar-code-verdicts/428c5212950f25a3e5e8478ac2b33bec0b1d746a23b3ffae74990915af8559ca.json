@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:428c5212950f25a3e5e8478ac2b33bec0b1d746a23b3ffae74990915af8559ca",
+  "review_key": "similar-code:review:v1:3d2dd1121f082d4ea47e48253f1acc7afa455832817636719e96c9450928223a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "listing makes a new list from folders of the person's and entries of others. alsoMine takes a list that a case has and gives it one more line, which is what those cases are about. They share only the class they return."
+}

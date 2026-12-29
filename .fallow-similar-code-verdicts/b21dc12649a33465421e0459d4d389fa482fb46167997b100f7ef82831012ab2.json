@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b21dc12649a33465421e0459d4d389fa482fb46167997b100f7ef82831012ab2",
+  "review_key": "similar-code:review:v1:319c894dd6e1fa7bc868370018bf92d2399a3cadf37eff5b69b9f8f98d790e64",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The second works on what the first gives. linkThreads finds by words and times which thread gave a session its first message. placeTrusted places the threads into stores, and does so again without each starter whose words a thread of another store gave earlier. They share the types and no step."
+}

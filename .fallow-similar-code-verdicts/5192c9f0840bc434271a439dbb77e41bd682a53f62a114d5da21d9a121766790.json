@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5192c9f0840bc434271a439dbb77e41bd682a53f62a114d5da21d9a121766790",
+  "review_key": "similar-code:review:v1:b3cf008014e0117d734927fefe2d16639f8a7fa9b8821ffe739ee786710704d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "byMemory keeps the clients as owners and sets the person's and the private ones apart as what was once there. clientsBehind names no owner and tells the clients alone, as hidden by a private line. They fill different fields for different rules."
+}

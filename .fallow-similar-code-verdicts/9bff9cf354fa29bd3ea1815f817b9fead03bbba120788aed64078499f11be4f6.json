@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9bff9cf354fa29bd3ea1815f817b9fead03bbba120788aed64078499f11be4f6",
+  "review_key": "similar-code:review:v1:85a7937a42c4d6ef184cbec301684e9684d3177214923f914ac1dccca2acddde",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The two are the opposite ends of one memory. learntNow builds the entry to keep of a session that was read. recallAmong sets the kept entries against the files that stand now and answers which sessions lost one and which links to keep. They share the types and no step."
+}

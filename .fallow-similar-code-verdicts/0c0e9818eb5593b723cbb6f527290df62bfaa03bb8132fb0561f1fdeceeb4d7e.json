@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c0e9818eb5593b723cbb6f527290df62bfaa03bb8132fb0561f1fdeceeb4d7e",
+  "review_key": "similar-code:review:v1:11db7b57f987604059167d634e41719c8039b1129f9c969edfccf67b42855565",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "hidesPlace is true for an error that leaves open what stands at a path. The other asks in a test whether any cause at all is the report that the exiftool program is missing. They are true for opposite cases and take different values."
+}

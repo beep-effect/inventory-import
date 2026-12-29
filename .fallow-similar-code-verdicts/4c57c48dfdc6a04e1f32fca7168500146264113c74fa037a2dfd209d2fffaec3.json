@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c57c48dfdc6a04e1f32fca7168500146264113c74fa037a2dfd209d2fffaec3",
+  "review_key": "similar-code:review:v1:5a713ab488c6b20b7f44f7c04976573e2b1fae12e096d8cef57c64951dffb9c6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inEachFolder groups the folders that several files ran in and reduces their numbers of lines with a function it is given, for the rule on where most lines ran. countedFolders counts sessions by folder and sorts them, the most first, for a report. One adds up lines and keeps the order, the other counts entries."
+}

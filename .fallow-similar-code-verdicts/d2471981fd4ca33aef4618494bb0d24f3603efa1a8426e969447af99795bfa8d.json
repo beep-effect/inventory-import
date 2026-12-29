@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2471981fd4ca33aef4618494bb0d24f3603efa1a8426e969447af99795bfa8d",
+  "review_key": "similar-code:review:v1:f3d319d24a4247a8361fff4ca5bff6397b581b10ca08cfd30202f9f9e935f0b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One is a test's builder of an invented part of a thread, with defaults for what the case leaves out. The other is a rule that takes a part it is given, removes its starter and adds the doubt that the starter is not known. They share only the class they return."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb1e20f87915a70af9ea9f08ebd94ee453ca239b0890abe968b7c16db8f1b8e8",
+  "review_key": "similar-code:review:v1:eaeebc580019209c69d95d0b68b73d842a875bb1cfe8e8b96ab45b10fb8e72d1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both make a list of owners for a test. listing takes folders and remotes of three owners. ownedBy takes folders of the person's and the enrolled repositories, which no story with three owners has."
+}

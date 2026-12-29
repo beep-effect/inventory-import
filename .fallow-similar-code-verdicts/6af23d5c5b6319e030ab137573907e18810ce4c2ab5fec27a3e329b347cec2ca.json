@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6af23d5c5b6319e030ab137573907e18810ce4c2ab5fec27a3e329b347cec2ca",
+  "review_key": "similar-code:review:v1:24bc23ac62b5dd96ff91251af08e144502dc700de076aaf1ddbd2a92f9eb5aaf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The first calls the second. makeCovering finds which kept verdicts count for one path. makeHeldVerdicts builds the whole set of rules for a list: what a verdict is made of, which are lifted, what is held and what is kept after a run."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:77e57b2df335db9dc9aa059d13035f9457af01b30ab18b56b490acba74240275",
+  "review_key": "similar-code:review:v1:e07277fbbc53cc34838f1d73649aac6ce273cff248d25ebe9fa7af27ea1bebb5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inRepositories turns the repositories around a path into their folders, their remotes and whether they all stand, and knows no owner. together joins several answers on owners into one. They share only the way each list is made free of repeats, which is one library call."
+}

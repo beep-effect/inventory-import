@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:257ce18b92dd93261b4e4996aa2e592a7acd3b32f2346287953ded377d0eb36b",
+  "review_key": "similar-code:review:v1:8716e1504c22e9d2ad3ea7772565ea045e0e429fab586b42f624d0167c931a37",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The first makes a new list from folders and repositories. The second takes a list that a case has and gives it one more line, which is what those cases are about. They share only the class they return."
+}

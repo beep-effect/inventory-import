@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:56fb8a3a3030b5446e204e392c363d6d22342a7f97e3527d429e0ddcacb01f50",
+  "review_key": "similar-code:review:v1:48a8a2ac6f547fca49b0ab4425fbea16187ad3d85576713abf0ef437621519bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both make a list of owners for a test. listing gives the person one fixed remote and takes entries of other owners. ownedBy takes the enrolled repositories and has no remote and no other owner. Each shows only what its cases are about."
+}

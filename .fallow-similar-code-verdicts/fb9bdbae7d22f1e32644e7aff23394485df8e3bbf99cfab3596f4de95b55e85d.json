@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fb9bdbae7d22f1e32644e7aff23394485df8e3bbf99cfab3596f4de95b55e85d",
+  "review_key": "similar-code:review:v1:64b40c281ca475be69a63801fc19fb86aa1014018aabfe133a1db5a781e60904",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both print counted folders through the one shared function, countedFolders. olderLines reports sessions older than the repository at their place and the folders without an age. nobodysLines reports sessions that an earlier verdict holds and says how to let them in."
+}

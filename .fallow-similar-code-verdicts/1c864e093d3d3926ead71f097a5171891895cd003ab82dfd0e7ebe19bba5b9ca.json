@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c864e093d3d3926ead71f097a5171891895cd003ab82dfd0e7ebe19bba5b9ca",
+  "review_key": "similar-code:review:v1:baa02b733acb23a6145d815f6422d60d33cf623acd9e076694df2007b1abdc73",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The first calls the second. placeTrusted places the threads into stores. heldOnlySo places them once more, as if no earlier run had found nobody's folder, and gives the sessions that would then be the person's own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:08dd369137385839cdd46a7c07d3a8941ab493fee3247609a10a3d504fadd0bd",
+  "review_key": "similar-code:review:v1:1362a17e3cdc85c2671e859f654050ba3c5f95cf7088c82e25cf074a99b82d62",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One answers yes or no on whether a file error leaves open what is there, with three reasons and one code that do not. The other gives the word that a failed start of Java is reported with. The results and their use have nothing in common."
+}
