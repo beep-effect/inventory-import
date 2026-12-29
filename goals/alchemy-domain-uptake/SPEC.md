@@ -72,8 +72,10 @@ use here" with a reason that still holds.
 
 ## Acceptance
 
-- [ ] Every item in [INVENTORY](INVENTORY.md) has a status in [PLAN](PLAN.md): `done` with its check named, or
+- [x] Every item in [INVENTORY](INVENTORY.md) has a status in [PLAN](PLAN.md): `done` with its check named, or
       `closed` with its reason.
+      Counted on December 29 over the [audit list](PLAN.md#inventory-audit-on-december-25): 221 items, the same 221 ids
+      in both files, 194 `done` each with a linked check, 27 `closed` each with a reason, none open.
 - [ ] `bun run check` and `bun run check:full` pass after each move.
 - [x] `bun run --cwd packages/catalog/domain verify` passes, with the lock committed.
       [Verification on main](history/2026-12-21-catalog-verification.md).
