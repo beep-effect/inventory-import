@@ -11,8 +11,8 @@ form.
 
 ## Pick an account
 
-1. Read `~/.local/state/beep/palantiri/account-headroom.json` (or `bun run beep accounts status --json` in
-   beep-effect). Never ask Benjamin which account has usage.
+1. Read `~/.local/state/beep/palantiri/account-headroom.json` or run `machine-tools accounts status --json`
+   from any directory on DankStation. Never ask Benjamin which account has usage.
 2. In T3 Code, name the instance: `delegate_task` with `target.providerInstanceId`, or
    `t3 thread start --provider <instance> --model <model>`. `orchestrator_capabilities` lists the instances a
    machine has.
@@ -42,7 +42,8 @@ Never sign an account in or out, copy a sign-in file between machines, or route 
 
 ## A machine lacks an instance
 
-In beep-effect: `bun run beep accounts pool status` shows each machine, `accounts pool enroll --host <name>` applies
-the manifest again and changes nothing that is already right. A ChatGPT instance that says it is not connected, or a
+From any directory on DankStation, run `machine-tools accounts pool status` to check each machine.
+Run `machine-tools accounts pool enroll --host <name>` to reapply the manifest to one machine.
+It changes only what differs from the manifest. A ChatGPT instance that says it is not connected, or a
 Claude plan whose token is missing, needs Benjamin: hand it up under **Needs Benjamin**, naming the machine and the
 instance.

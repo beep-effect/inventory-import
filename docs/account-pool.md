@@ -78,13 +78,13 @@ The order is `usageLimitFailover` in each machine's `~/.t3/userdata/settings.jso
 
 ## Changing it
 
-The manifest is a private file on DankStation, `~/.config/beep/account-pool.yaml`; its schema and an example are in
-beep-effect. In beep-effect:
+The manifest is a private file on DankStation, `~/.config/beep/account-pool.yaml`. The `machine-tools` folder in
+`dankstation-ops` contains its schema and an example. Run these commands from any directory on DankStation.
 
-- `bun run beep accounts pool plan` prints what a machine would get, secrets redacted.
-- `bun run beep accounts pool enroll [--host <name>]` applies it; a second run changes nothing.
-- `bun run beep accounts pool status` reads each machine back.
-- `bun run beep accounts pool token <plan>` stores a plan's one-year token in 1Password after Benjamin signs in.
+- `machine-tools accounts pool plan` prints what a machine would get, secrets redacted.
+- `machine-tools accounts pool enroll [--host <name>]` applies it. A second run changes nothing.
+- `machine-tools accounts pool status` reads each machine back.
+- `machine-tools accounts pool token <plan>` stores a plan's one-year token in 1Password after Benjamin signs in.
 
 Signing in is Benjamin's: a plan's token once a year, and each ChatGPT plan once a machine in T3 Code's Settings,
 Providers.
