@@ -79,11 +79,10 @@ export const lateCheckNames = [
   "Read the static reference and load its graphs",
   "Record Website startup CPU",
   "Two reviewers, one draft",
-  "Send a read from each development API reference document",
   "Switch and sign out two accounts on one browser",
   "Change a sign-in username and verify both sign-in methods",
   "Redeem a browser handoff and refuse its reuse",
-  "Repeat sample imports and take back the final upload",
+  "Read the API reference, repeat sample imports and take back the final upload",
   "Check affected domains",
   "Check every domain",
   "Gate 9, the reasoner",
@@ -91,9 +90,8 @@ export const lateCheckNames = [
   "Fallow audit",
   "Enforce complexity limits on introduced test functions",
   "Security candidates",
-  "Similar functions",
   "Similar functions across the repository",
-  "Every candidate has a verdict"
+  "List the pairs that have no verdict"
 ] as const
 
 // Failed jobs from the December 10–17 UTC census, including every matrix partition.
@@ -141,6 +139,7 @@ const beforeWeek = [
   ["The app-map attack slow tests", 0],
   ["Check, test and build of the catalog's domain", 0],
   ["Check, test and build of the app's longest companions and github-actions", 0],
+  ["Check, test and build of the agent record", 0],
   ["Slow tests (CLI and access host)", 0],
   ["Browser accounts and handoff", 0],
   ["A sample of the catalog model's mutants", 0],

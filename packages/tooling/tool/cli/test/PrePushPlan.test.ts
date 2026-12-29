@@ -106,7 +106,8 @@ const planWith = Effect.fn("planWith")(function* ({
                 "rest-short",
                 "rest-docs",
                 "rest-app",
-                "rest-app-companions"
+                "rest-app-companions",
+                "rest-agent-record"
               ],
               id
             )
@@ -251,13 +252,17 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "check",
               "packages",
               "--",
-              "--filter=@beep/agent-record",
               "--filter=@inventory/model-app",
               "--filter=@inventory/patches",
               "--filter=@inventory/review",
               "--filter=@beep/github-actions",
               ...packageOptions
             ),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI packages (the agent record)",
+            args: beep("check", "packages", "--", "--filter=@beep/agent-record", ...packageOptions),
             env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
@@ -342,11 +347,11 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@inventory/catalog-domain",
               "--filter=!@inventory/docs",
               "--filter=!@inventory/app",
-              "--filter=!@beep/agent-record",
               "--filter=!@inventory/model-app",
               "--filter=!@inventory/patches",
               "--filter=!@inventory/review",
               "--filter=!@beep/github-actions",
+              "--filter=!@beep/agent-record",
               "--filter=!@beep/app-map",
               "--filter=!@beep/file-processing",
               "--filter=!@beep/langextract",
@@ -412,7 +417,6 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     },
     { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
     { name: "CI two reviewers", args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"] },
-    { name: "CI API reference", args: ["run", "beep", "app", "journey", "api-reference"] },
     { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
     { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
     { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
@@ -473,6 +477,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI CLI tests (third set)": [2, 1],
   "CI packages (the app)": [2, 2],
   "CI packages (app companions and github-actions)": [2, 1],
+  "CI packages (the agent record)": [2, 1],
   "CI packages (documentation site)": [2, 1],
   "CI packages (drivers)": [2, 1],
   "CI packages (heaviest modeling packages)": [2, 1],
@@ -707,7 +712,7 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 25 of 44 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 25 of 45 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
@@ -717,6 +722,7 @@ describe("the push's plan", () => {
         "CI ONLY: CI CLI tests (third set)",
         "CI ONLY: CI packages (the app)",
         "CI ONLY: CI packages (app companions and github-actions)",
+        "CI ONLY: CI packages (the agent record)",
         "CI ONLY: CI packages (documentation site)",
         "CI ONLY: CI packages (drivers)",
         "CI ONLY: CI packages (heaviest modeling packages)",
@@ -1241,6 +1247,7 @@ describe("the draft path", () => {
         "CI CLI tests (third set)",
         "CI packages (the app)",
         "CI packages (app companions and github-actions)",
+        "CI packages (the agent record)",
         "CI packages (documentation site)",
         "CI packages (drivers)",
         "CI packages (heaviest modeling packages)",
@@ -1388,6 +1395,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI CLI tests (third set)", "2x1", "2x1"],
         ["CI packages (the app)", "2x2", "2x2"],
         ["CI packages (app companions and github-actions)", "2x1", "2x1"],
+        ["CI packages (the agent record)", "2x1", "2x1"],
         ["CI packages (documentation site)", "2x1", "2x1"],
         ["CI packages (drivers)", "2x1", "2x1"],
         ["CI packages (heaviest modeling packages)", "2x1", "2x1"],
@@ -1406,7 +1414,6 @@ describe("the push's widths on this host's budget", () => {
         ["CI slow tests (app-map attack)", "2x2", "2x2"],
         ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],
-        ["CI API reference", "no turbo", "no turbo"],
         ["CI browser accounts", "no turbo", "no turbo"],
         ["CI username", "no turbo", "no turbo"],
         ["CI browser handoff", "no turbo", "no turbo"],
@@ -1441,6 +1448,7 @@ describe("the push's widths on this host's budget", () => {
         "rest-docs",
         "rest-app",
         "rest-app-companions",
+        "rest-agent-record",
         "laws-promises",
         "laws-ledgers",
         "laws-scratch",
@@ -1469,6 +1477,7 @@ describe("the push's widths on this host's budget", () => {
                 "rest-docs",
                 "rest-app",
                 "rest-app-companions",
+                "rest-agent-record",
                 "web"
               ],
               partition

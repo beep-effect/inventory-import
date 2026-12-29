@@ -622,7 +622,7 @@ const namingFindings =
       Every: () => A.empty<CiPartitionsFinding>(),
       Profiled: ({ job }) => ruleFindings(job),
       PullRequests: ({ job }) => ruleFindings(job),
-      GroupChange: ({ job }) => ruleFindings(job)
+      Night: () => A.empty<CiPartitionsFinding>()
     })(partition.reach)
     return A.appendAll(unknown, rule)
   }

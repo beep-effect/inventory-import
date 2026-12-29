@@ -925,7 +925,7 @@ layer(here)("on this repository", (it) => {
     ])
   })
   it.effect(
-    "the preview and the two fallow jobs start from the plan's `started` list, derive it again, and ask no profile of their own",
+    "the preview, the Fallow audit and the night's scan start from the plan's `started` list, derive it again, and ask no profile of their own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const ci = yield* repo.text(repo.join(repo.root, ".github/workflows/fleet-ci.yml"))
@@ -939,12 +939,7 @@ layer(here)("on this repository", (it) => {
         expect(Str.includes(`run: bun run beep ci plan --verify ${partition} "$BASE"`)(ci), job).toBe(true)
       }
       // Heavy jobs wait for `plan` (and its first-stage laws) to succeed. The night scans the whole repository in a job
-      // of its own, `similar-code-night`, as the backstop for skipped pull-request reviews.
-      expect(
-        Str.includes(
-          "if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}"
-        )(ci)
-      ).toBe(true)
+      // of its own, `similar-code-night`.
       expect(
         Str.includes(
           "if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}"
@@ -1073,6 +1068,7 @@ const fakePlan = (documents: boolean) =>
           "rest-docs",
           "rest-app",
           "rest-app-companions",
+          "rest-agent-record",
           "laws-promises",
           "laws-ledgers",
           "laws-scratch",

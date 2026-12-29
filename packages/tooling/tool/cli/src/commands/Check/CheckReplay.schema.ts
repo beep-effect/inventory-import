@@ -37,7 +37,7 @@ const profileJobOf = (partition: Partition): O.Option<ProfileJob> =>
         Every: () => O.none<ProfileJob>(),
         Profiled: ({ job }) => O.some(job),
         PullRequests: ({ job }) => O.some(job),
-        GroupChange: ({ job }) => O.some(job)
+        Night: () => O.none<ProfileJob>()
       })(partition.reach)
 
 /**
