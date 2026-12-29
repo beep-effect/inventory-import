@@ -770,7 +770,7 @@ export const details = {
     FinishedImport: modelEntry({
       text: ".input {$created :integer useGrouping=never}\n{{La misma importación de {$fileName}, ya terminada: se crearon {$created} artículos{$updated}}}",
       sourceHash: "d80479ef1b9331bb0b6da8a172a7b456bb1e0774a1d082330860dabeb26eb209",
-      model: "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
     }),

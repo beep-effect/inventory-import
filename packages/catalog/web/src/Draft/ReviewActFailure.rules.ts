@@ -130,21 +130,21 @@ export const actFailureText = {
     RoleHeldNow: modelEntry({
       text: "Su rol ya lo permite. Guárdelo de nuevo o descártelo.",
       sourceHash: "be5f71552ac75daf7ec9624dfdbe7ac757b0be807f08ac8758c2432c7a591323",
-      model: "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
     }),
     RowsChangedSince: modelEntry({
       text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{La fila {$rows} cambió desde que usted decidió. Revísela, decida de nuevo si todavía quiere hacerlo y después descarte este aviso.}}\n* {{Las filas {$rows} cambiaron desde que usted decidió. Revíselas, decida de nuevo si todavía quiere hacerlo y después descarte este aviso.}}",
       sourceHash: "965ab26fad829b9a47e4fccdd637c45f66be1afc3cfdc2ee4606f4ea3d3c7a3c",
-      model: "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
     }),
     ReviewChangedSince: modelEntry({
       text: "La revisión cambió desde que usted decidió. Revise sus filas, decida de nuevo si todavía quiere hacerlo y después descarte este aviso.",
       sourceHash: "515eeaccfe9b6c040dfc672c3b565351497ed10a9aa70c34b98e85facb790526",
-      model: "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
     }),
@@ -270,21 +270,21 @@ export const actFailureText = {
     RowUndo: modelEntry({
       text: "La fila {$row} no se deshizo. {$sentence}",
       sourceHash: "2f0bd5f2a1f12eff1c72c12a55588a4039b01199d67555ba544f47f2d4503773",
-      model: "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
     }),
     GroupDecision: modelEntry({
       text: "No guardado: {$label}. {$sentence}",
       sourceHash: "6ed9773134358fb83db369f2f5f10849a0a9287665c40b539a68a039b0a79df2",
-      model: "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
     }),
     GroupUndo: modelEntry({
       text: "La decisión de grupo no se deshizo. {$sentence}",
       sourceHash: "109bafae90c77022927addf5544cd3f5b807d6bfdc9b010de92f94a37e8f99a7",
-      model: "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
     })

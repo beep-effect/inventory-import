@@ -2056,14 +2056,14 @@ export const reviewScreen = {
     ImportWaitsForUnsaved: modelEntry({
       text: "Una decisión que aparece encima de la revisión no está guardada. Resuélvala ahí y vuelva a pulsar Importar.",
       sourceHash: "7f4513b12a66175b83355f5c6621bf5ce41e708553f8a00353258cea2cea262f",
-      model: "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
     }),
     ImportWaitsForSaving: modelEntry({
       text: "Todavía se está guardando una decisión. Vuelva a pulsar Importar en un momento.",
       sourceHash: "60b229633c5b93e7607258981cc195d36827a4849b312bf9b4b16f2ef79225f6",
-      model: "anthropic/claude-haiku-5.5",
+      model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
     }),
