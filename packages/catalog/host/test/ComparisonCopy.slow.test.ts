@@ -41,7 +41,7 @@ import { itemOf, northline, prairie, put } from "./support/comparisonBench.ts"
 import { comparisonCopyContract } from "./support/comparisonCopyContract.ts"
 import { comparisonFeedContract } from "./support/comparisonFeedContract.ts"
 import { editor } from "./support/database.ts"
-import { clusterStopped, feedPostgres } from "./support/temporaryCopy.ts"
+import { clusterStopped, feedFromD1ToPostgres, feedPostgres } from "./support/temporaryCopy.ts"
 
 const subject = { name: "in PostgreSQL", layer: feedPostgres }
 
@@ -106,6 +106,7 @@ const heldOpen = Effect.fnUntraced(function* (
 layer(clusterStopped, { timeout: "60 seconds" })("one PostgreSQL cluster", () => {
   comparisonCopyContract(subject)
   comparisonFeedContract(subject)
+  comparisonFeedContract({ name: "from D1 to PostgreSQL", layer: feedFromD1ToPostgres })
 
   layer(feedPostgres, { timeout: "60 seconds" })("the copy in PostgreSQL", (it) => {
     it.effect(

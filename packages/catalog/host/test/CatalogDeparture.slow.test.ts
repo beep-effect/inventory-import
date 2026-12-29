@@ -12,6 +12,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -39,6 +40,9 @@ const atNorthline = (row: StoredRow): StoredRow =>
   R.map(row, (value) =>
     P.isString(value) ? pipe(value, Str.replaceAll(prairie, north), Str.replaceAll("mem_marcus", "mem_tom")) : value
   )
+
+/** The triggers on `itemRow` write a row of each when the test inserts its items, so the test inserts none itself. */
+const writtenByTriggers = ["changeLogEntry", "changeLogHead"] as const
 
 const insert = Effect.fnUntraced(function* ({
   table,
@@ -108,7 +112,7 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog rows of an organizat
         concurrency: 1
       })
 
-      for (const [name, row] of R.toEntries(catalogFixtures)) {
+      for (const [name, row] of R.toEntries(Struct.omit(catalogFixtures, writtenByTriggers))) {
         yield* insert({ table: catalogTables[name], rows: [row, atNorthline(row)] })
       }
       const before = yield* read(catalog)

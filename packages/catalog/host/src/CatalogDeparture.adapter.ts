@@ -14,6 +14,8 @@ import { Drizzle } from "@beep/d1/Drizzle"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
 
+import { changeLogEntry } from "./ChangeLogEntry.table.ts"
+import { changeLogHead } from "./ChangeLogHead.table.ts"
 import { confirmPlan } from "./ConfirmPlan.table.ts"
 import { confirmPlanPiece } from "./ConfirmPlanPiece.table.ts"
 import { importBatchRow } from "./ImportBatchRow.table.ts"
@@ -54,6 +56,9 @@ const inDeletionOrder = [
   importOutcomeRow,
   itemRowCopy,
   itemRow,
+  // After `itemRow`: its delete trigger writes to both.
+  changeLogEntry,
+  changeLogHead,
   projectionMarker,
   teamChannel
 ] as const

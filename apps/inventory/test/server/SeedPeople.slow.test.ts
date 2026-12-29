@@ -27,6 +27,7 @@ import { D1Binding } from "@beep/d1/D1"
 import { D1Test } from "@beep/d1/D1Test"
 import { Drizzle } from "@beep/d1/Drizzle"
 
+import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { accessProjectionMarker } from "@inventory/access-host/AccessProjectionMarker.table"
 import { activity } from "@inventory/access-host/Activity.table"
@@ -244,6 +245,11 @@ layer(fixture, { timeout: "60 seconds" })("seeding stored memberships", (it) => 
       yield* settled
       const caughtUp = yield* marcus.send("/api/v1/identity/session", reading)
       expect(caughtUp.json).toMatchObject({ status: "Ready", actor: { id: "mem_marcus", role: "viewer" } })
+      const trail = yield* dana.send("/api/v1/activity", reading)
+      const lines = yield* answerAs(trail, AuditTrail)
+      expect(A.map(lines, (line) => [line.action, line.detail, line.actorName])).toEqual([
+        ["ChangedRole", "Marcus Oyelaran: editor to viewer", "Dana Whitfield"]
+      ])
     }),
     120_000
   )

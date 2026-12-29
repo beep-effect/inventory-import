@@ -23,6 +23,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
@@ -231,9 +232,9 @@ export const tablesQuery = "select name, sql from sqlite_master where type = 'ta
 
 /**
  * What a listed table is: the app's rows; a full-text index or a table SQLite keeps for one; SQLite's or Cloudflare's
- * own; or the migrations' ledger. Only the app's are dumped.
+ * own; the migrations' ledger; or the log `itemRow`'s triggers write. Only the app's are dumped.
  */
-const TableKind = LiteralKit(["App", "SearchIndex", "System", "Ledger"])
+const TableKind = LiteralKit(["App", "SearchIndex", "System", "Ledger", "ChangeLog"])
 type TableKind = typeof TableKind.Type
 
 /**
@@ -242,12 +243,21 @@ type TableKind = typeof TableKind.Type
  */
 const ledgers: ReadonlyArray<string> = ["d1_migrations", "__alchemy_migrations"]
 
+/**
+ * The outbox of the comparison feed. Loading the items writes it again, so rows of the source's would collide with those
+ * at the same positions. A restored database is a new log, from which the copy of each organization that has an item is
+ * built anew. An organization with no items gets no head from the load: `relayAll` drops the copy it had, and it has
+ * none until an item is stored or `backfill` is called for it.
+ */
+const changeLog: ReadonlyArray<string> = ["changeLogEntry", "changeLogHead"]
+
 const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.startsWith("CREATE VIRTUAL TABLE")(sql))
 
 /**
  * The tables a dump names: every table that holds the app's rows. Left out are a full-text index and the tables
  * SQLite keeps for it (`itemRowSearch`, `itemRowSearch_data`, …), which D1 refuses to export and `itemRow`'s
- * triggers rebuild; SQLite's and Cloudflare's own (`sqlite_…`, `_cf_…`); and the migrations' ledger (wrangler's
+ * triggers rebuild; the change log (`changeLogEntry`, `changeLogHead`), which the same table's triggers write as the
+ * items load; SQLite's and Cloudflare's own (`sqlite_…`, `_cf_…`); and the migrations' ledger (wrangler's
  * `d1_migrations` or Alchemy's `__alchemy_migrations`), which a new database already has.
  *
  * **Example** (Keeping application tables while excluding search indexes and migrations)
@@ -270,14 +280,23 @@ const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.sta
  */
 export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<string> => {
   const virtual = A.map(A.filter(listed, madeVirtual), (table) => table.name)
-  const kindOf = (name: string): TableKind =>
+  const keptForIndex = (name: string) =>
     A.contains(virtual, name) || A.some(virtual, (index) => Str.startsWith(`${index}_`)(name))
-      ? "SearchIndex"
-      : Str.startsWith("sqlite_")(name) || Str.startsWith("_cf_")(name)
-        ? "System"
-        : A.contains(ledgers, name)
-          ? "Ledger"
-          : "App"
+  const systemOwned = (name: string) => Str.startsWith("sqlite_")(name) || Str.startsWith("_cf_")(name)
+  const kindOf = (name: string): TableKind =>
+    Match.value(name).pipe(
+      Match.when(keptForIndex, () => TableKind.Enum.SearchIndex),
+      Match.when(systemOwned, () => TableKind.Enum.System),
+      Match.when(
+        (listedName) => A.contains(ledgers, listedName),
+        () => TableKind.Enum.Ledger
+      ),
+      Match.when(
+        (listedName) => A.contains(changeLog, listedName),
+        () => TableKind.Enum.ChangeLog
+      ),
+      Match.orElse(() => TableKind.Enum.App)
+    )
   return A.filter(
     A.map(listed, (table) => table.name),
     (name) => TableKind.is.App(kindOf(name))

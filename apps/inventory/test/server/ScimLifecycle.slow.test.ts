@@ -16,6 +16,7 @@ import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
 
+import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { SCIMOptions } from "@better-auth/scim"
 
@@ -54,16 +55,18 @@ import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CurrentActor } from "@inventory/kernel/Actor"
-import { MemberId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 
+import { StoredFoundingAsked, adminRoute } from "../../src/api/Founding.contract.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import {
   ModelsInMemory,
   SeededAccounts,
   TestDatabase,
+  modelsWithMemberRows,
   noNetwork,
   settingsLayer,
   testOrigin,
@@ -163,7 +166,10 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           })
         )
         const reviewStore = heldDirectoryChanges(Effect.succeed(pool))
-        const settings = settingsLayer(testSettings)
+        const settings = settingsLayer({ ...testSettings, AUTH_OPERATOR_EMAILS: "priya@example-works.test" })
+        const memory = yield* Effect.clockWith((clock) =>
+          Effect.sync(() => InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() }))
+        )
         const site = yield* Effect.acquireRelease(
           Effect.sync(() =>
             toServe(
@@ -173,7 +179,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
                 database: D1.layer({ db: source }),
                 identity: SessionIdentityLive,
                 sessions: SessionLookupLive,
-                models: ModelsInMemory,
+                models: modelsWithMemberRows(memory.layer),
                 production: false,
                 docs: false,
                 http: noNetwork,
@@ -210,12 +216,16 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
               ...R.getSomes({ body: request.body })
             })
           )
-        const danaCredentials = yield* UnknownValue.FromJson.encodeEffect({
-          email: "dana@example-works.test",
-          password: testAccountPassword
+        const signInWith = Effect.fnUntraced(function* (email: string): Effect.fn.Return<Response, S.SchemaError> {
+          const credentials = yield* UnknownValue.FromJson.encodeEffect({ email, password: testAccountPassword })
+          return yield* authed({
+            path: "/api/auth/sign-in/email",
+            cookie: "",
+            method: "POST",
+            body: O.some(credentials)
+          })
         })
-        const signIn = () =>
-          authed({ path: "/api/auth/sign-in/email", cookie: "", method: "POST", body: O.some(danaCredentials) })
+        const signIn = () => signInWith("dana@example-works.test")
         const identity = (cookie: string) =>
           authed({ path: "/api/v1/identity/me", cookie, method: "GET", body: O.none() })
         const signed = yield* signIn()
@@ -597,6 +607,35 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           })
         })
         expect(granted.status).toBe(200)
+        // Every queued delivery has run: `MemberRows` has written what the commands before it recorded.
+        const settled = Effect.yieldNow.pipe(
+          Effect.andThen(memory.control.idle),
+          Effect.repeat({ until: (done) => done })
+        )
+        const operator = yield* signInWith("priya@example-works.test")
+        const asked = yield* StoredFoundingAsked.encodeEffect(
+          StoredFoundingAsked.make({
+            organizationId: OrganizationId.make("org_prairie"),
+            idempotencyKey: RequestId.make(SecureRandom.uuidV4Unsafe())
+          })
+        ).pipe(Effect.flatMap(UnknownValue.FromJson.encodeEffect))
+        const founded = yield* authed({
+          path: adminRoute,
+          cookie: cookieOf(operator),
+          method: "POST",
+          body: O.some(asked)
+        })
+        expect(founded.status).toBe(201)
+        const linked = yield* authed({
+          path: "/api/v1/people",
+          cookie: prairieCookie,
+          method: "POST",
+          body: O.some('{"email":"marcus@example-works.test","role":"admin"}')
+        })
+        expect(linked.status).toBe(200)
+        const joined: unknown = yield* Effect.promise(() => linked.json())
+        expect(joined).toMatchObject({ success: { memberId: "mem_marcus", role: "admin" } })
+        yield* settled
         const writePath = yield* authed({
           path: "/api/v1/people/write-path",
           cookie: prairieCookie,
@@ -605,7 +644,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         })
         expect(writePath.status).toBe(200)
         const path = yield* Effect.promise(() => writePath.json())
-        expect(path).toEqual(PeopleWritePath.cases.Stored.make({}))
+        expect(path).toEqual(PeopleWritePath.cases.Model.make({}))
         const confirmMarcus = Effect.fnUntraced(function* (
           kind: HeldDirectoryChange["kind"]
         ): Effect.fn.Return<void, S.SchemaError> {
@@ -616,6 +655,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           const currentFound = yield* Effect.fromOption(current).pipe(Effect.orDie)
           const confirmed = yield* decide({ action: "confirm", cookie: prairieCookie, key: currentFound.key })
           expect(confirmed.status).toBe(204)
+          yield* settled
         })
         yield* confirmMarcus("ViewerGrant")
         const activeMarcus = () =>

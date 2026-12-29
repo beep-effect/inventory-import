@@ -75,7 +75,15 @@ const searchTables = [
   "itemRowSearch_docsize",
   "itemRowSearch_config"
 ]
-const triggers = ["itemRow_search_insert", "itemRow_search_update", "itemRow_search_delete", "confirmPlanGeneration"]
+const triggers = [
+  "itemRow_search_insert",
+  "itemRow_search_update",
+  "itemRow_search_delete",
+  "itemRow_change_insert",
+  "itemRow_change_update",
+  "itemRow_change_delete",
+  "confirmPlanGeneration"
+]
 const accounted = [...searchTables, "d1_migrations", "__alchemy_migrations", "__drizzle_migrations"]
 
 type TableConfig = ReturnType<typeof getTableConfig>

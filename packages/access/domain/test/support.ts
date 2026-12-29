@@ -110,8 +110,7 @@ export const seed = {
 } satisfies AccessSeedInput.Encoded
 
 /**
- * The memory layers the site's people handlers run on for an organization the access model does not hold, to be
- * given one `AccessMemoryRef`: a person added through {@link PeopleStore} then signs in through
+ * The memory layers the site's people handlers run on, to be given one `AccessMemoryRef`: a person added through {@link PeopleStore} then signs in through
  * {@link MemberDirectory}, and their line reads back from {@link AuditTrailStore}.
  */
 export const siteStores = Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, AuditTrailStore.memory)

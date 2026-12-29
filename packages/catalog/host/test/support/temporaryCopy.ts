@@ -26,6 +26,7 @@ import { ComparisonCopyLive } from "@inventory/catalog-host/ComparisonCopy"
 import { comparisonLedger, comparisonMigrations } from "../../src/internal/comparisonMigrations.ts"
 import { comparisonRow, markerKey } from "../../src/internal/comparisonRow.ts"
 import type { Feed } from "./comparisonBench.ts"
+import { changeLogOnD1 } from "./inventoryD1.ts"
 
 const scope = Scope.makeUnsafe()
 const cluster = Layer.buildWithScope(NodeServices.layer, scope).pipe(
@@ -64,14 +65,28 @@ const CopyRowsPostgres = Layer.effect(
 const platform = Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCrypto)
 
 /**
- * The feed with its copy in an empty PostgreSQL database and its log in memory. `Postgres` is a second pool on that
- * database, for what a test does behind the copy's back.
+ * The copy in an empty PostgreSQL database. `Postgres` is a second pool on that database, for what a test does behind
+ * the copy's back.
  */
-export const feedPostgres: Layer.Layer<Feed | Postgres> = Layer.unwrap(
+const copyPostgres = Layer.unwrap(
   Effect.gen(function* () {
     const { fresh } = yield* cluster
     const url = yield* fresh
     const beside = Postgres.layer({ url, ledger: comparisonLedger, migrations: comparisonMigrations })
     return Layer.merge(ComparisonCopyLive(url), Layer.provideMerge(CopyRowsPostgres, beside))
   })
-).pipe(Layer.provideMerge(changeLogMemory), Layer.provideMerge(platform), Layer.orDie)
+)
+
+/** The feed with its copy in PostgreSQL and its log in memory. */
+export const feedPostgres: Layer.Layer<Feed | Postgres> = copyPostgres.pipe(
+  Layer.provideMerge(changeLogMemory),
+  Layer.provideMerge(platform),
+  Layer.orDie
+)
+
+/** The feed with its copy in PostgreSQL and its inventory and log on a migrated D1: the two real databases. */
+export const feedFromD1ToPostgres: Layer.Layer<Feed | Postgres> = copyPostgres.pipe(
+  Layer.provideMerge(changeLogOnD1),
+  Layer.provideMerge(platform),
+  Layer.orDie
+)
