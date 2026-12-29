@@ -31,7 +31,7 @@ import { ToldRecord } from "../Orchestrator/ToldRecord.service.ts"
 import { partitions } from "./CiPartitions.data.ts"
 import { unsettledNamesOf } from "./JobReasons.rules.ts"
 import { jobReasonsIn } from "./JobReasons.task.ts"
-import { lateCheckNames, lateChecks } from "./LateChecks.data.ts"
+import { lateChecks, lateSteps } from "./LateChecks.data.ts"
 import type { PressureTake } from "./Pressure.schema.ts"
 import { answerableNamesOf, hasFailed, holdsAnyOf, lateNamesOf, pressureTakeOf, reportOf } from "./Pressure.task.ts"
 
@@ -95,7 +95,7 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
     const late = lateNamesOf({
       workflow,
       listed: A.appendAll(
-        lateCheckNames,
+        A.map(lateSteps, (one) => one.check),
         A.map(lateChecks, (one) => one.check)
       ),
       partitions: A.map(partitions, (partition) => partition.name)
