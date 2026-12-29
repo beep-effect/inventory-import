@@ -6,21 +6,29 @@
  * @packageDocumentation
  */
 
+import type * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, vi } from "@effect/vitest"
 import { assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
+import * as Sink from "effect/Sink"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import type * as HttpClient from "effect/http/HttpClient"
+import type * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { RelayOutcome } from "@inventory/catalog-domain/Comparison/values/RelayOutcome.value"
@@ -68,7 +76,112 @@ const dockerAnswering = (stdout: string) => {
   return { calls, tools: () => Effect.succeed({ capture }) }
 }
 
-const secretsOf = (known: FeedSecrets) => A.map(R.values(composeEnv(known)), Redacted.value)
+/** All six: the five that Compose is given, and the one the relay shows the site. */
+const secretsOf = (known: FeedSecrets) => A.map([...R.values(composeEnv(known)), known.relaySecret], Redacted.value)
+
+const notUp = CommandFailed.make({ message: "The inventory feed is not up. Start it with bun run beep app feed up." })
+
+const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
+
+/** A process that said `stdout` and ended with `code`. */
+const ended = ({ stdout, code }: { readonly stdout: string; readonly code: number }) => {
+  const said = Stream.make(stdout).pipe(Stream.encodeText)
+  const exit = ChildProcessSpawner.ExitCode(code)
+  return ChildProcessSpawner.makeHandle({
+    pid: ChildProcessSpawner.ProcessId(1),
+    exitCode: Effect.succeed(exit),
+    exitStatus: Effect.succeed(Exited({ code: exit })),
+    isRunning: Effect.succeed(false),
+    kill: () => Effect.void,
+    stdin: Sink.drain,
+    stdout: said,
+    stderr: Stream.empty,
+    all: said,
+    getInputFd: () => Sink.drain,
+    getOutputFd: () => Stream.empty,
+    unref: Effect.succeed(Effect.void)
+  })
+}
+
+const worker = ".cloudflare/output/v1/workers/inventory"
+
+/** What the rehearsal's build reads of a checkout, with the two tools it looks for. */
+const checkout = {
+  ...R.fromIterableWith(
+    [
+      ...["src/main.ts", "public/robots.txt", "index.html", "cloudflare.config.ts", "vite.config.ts", "package.json"],
+      ...["tsconfig.json", "cli/tsconfig.json"]
+    ],
+    (file) => [`apps/inventory/${file}`, ""]
+  ),
+  "node_modules/vite/bin/vite.js": "",
+  "node_modules/alchemy/bin/cli.js": ""
+}
+
+/**
+ * `feed site` on a fresh checkout whose feed was started when Docker published other ports. Docker, the build and the
+ * preview are stood in for: the build leaves a Worker, and the preview stops at once. Gives how the command ended,
+ * and the settings the preview was started with beside those in the feed's own file.
+ */
+const servingSite = Effect.fnUntraced(function* (health: number): Effect.fn.Return<
+  {
+    readonly failure: unknown
+    readonly given: O.Option<string>
+    readonly kept: string
+    readonly started: ReadonlyArray<string>
+  },
+  unknown,
+  App | NodeServices.NodeServices | HttpClient.HttpClient | Scope.Scope
+> {
+  const whole = yield* App
+  const fs = yield* FileSystem.FileSystem
+  const started = MutableRef.make(A.empty<ChildProcess.StandardCommand>())
+  const spawner = ChildProcessSpawner.make(
+    Effect.fnUntraced(function* (
+      command: ChildProcess.Command
+    ): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle, PlatformError.PlatformError> {
+      if (command._tag !== "StandardCommand") return ended({ stdout: "", code: 1 })
+      MutableRef.update(started, A.append(command))
+      if (command.command === "docker") return ended({ stdout: "127.0.0.1:40100\n", code: 0 })
+      if (command.command !== "node") return ended({ stdout: "", code: 7 })
+      const output = `${command.options.cwd}/${worker}`
+      yield* fs.makeDirectory(`${output}/bundle/assets`, { recursive: true })
+      yield* fs.writeFileString(`${output}/worker.config.json`, "{}")
+      yield* fs.writeFileString(`${output}/bundle/index.js`, "")
+      return ended({ stdout: "", code: 0 })
+    })
+  )
+  const answering = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(null, { status: health }))
+  const run = Effect.gen(function* () {
+    const app = yield* App
+    const journey = yield* Journey
+    const project = yield* feedProject
+    const known = yield* project.mint
+    yield* project.publishSettings({ known, postgres: 39_001, electric: 39_002 })
+    const failure = yield* cliOf(feedCommand)(["feed", "site"]).pipe(
+      Effect.provideService(Journey, Journey.of({ ...journey, freePort: Effect.succeed(40_199) })),
+      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ PATH: "/bin", HOME: app.dir })),
+      Effect.flip
+    )
+    const kept = yield* fs.readFileString(app.file(".wrangler", "private-feed", "worker.json"))
+    const commands = MutableRef.get(started)
+    const given = A.findFirst(commands, ({ command }) => command === "bun").pipe(
+      O.flatMap(({ options }) => O.fromNullishOr(options.env?.INVENTORY_FEED)),
+      O.map((value) => (Redacted.isRedacted(value) ? Redacted.value(value) : value))
+    )
+    return { failure, given, kept, started: A.dedupe(A.map(commands, ({ command }) => command)) }
+  })
+  return yield* run.pipe(
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: whole.dir })),
+    built(
+      Layer.merge(SecureRandom.layerWebCrypto, Journey.layer).pipe(
+        Layer.provideMerge(App.inFolder(whole.file("apps", "inventory")))
+      )
+    ),
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    Effect.provideService(FetchHttpClient.Fetch, answering)
+  )
+})
 
 describe("the inventory feed's commands", () => {
   it.effect(
@@ -118,7 +231,7 @@ describe("the inventory feed's commands", () => {
             const project = yield* feedProject
             const known = yield* project.mint
             const secrets = secretsOf(known)
-            expect(A.dedupe(secrets)).toHaveLength(5)
+            expect(A.dedupe(secrets)).toHaveLength(6)
             const port = yield* project.port({ known, of: "electric" })
             expect(port).toBe(40100)
             yield* project.publishSettings({ known, postgres: 40101, electric: port })
@@ -193,7 +306,7 @@ describe("the inventory feed's commands", () => {
             yield* start
             const second = yield* kept
             expect(stepsOf(MutableRef.get(calls))).toEqual(steps)
-            expect(first).toHaveLength(5)
+            expect(first).toHaveLength(6)
             expect(second).toEqual(first)
             expect(A.dedupe(MutableRef.get(databases))).toHaveLength(1)
             const words = A.flatMap(MutableRef.get(calls), ({ args }) => args)
@@ -263,6 +376,75 @@ describe("the inventory feed's commands", () => {
       )
       assertNone(relayRefusal(200))
       assertSome(relayRefusal(404), "The site offers no inventory feed. Start it with bun run beep app feed site.")
+    })
+  )
+
+  it.effect(
+    "says that a site which does not answer was not relayed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { tools } = dockerAnswering("127.0.0.1:40100\n")
+      const refused = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new TypeError("fetch failed"))
+      const ran = yield* ranIn({
+        tree: {},
+        tools,
+        run: holdingLock(
+          feedProject.pipe(
+            Effect.flatMap(({ mint }) => mint),
+            Effect.andThen(feed(["feed", "relay", "--origin", "http://127.0.0.1:4791"])),
+            Effect.provideService(FetchHttpClient.Fetch, refused)
+          )
+        )
+      })
+      assertFailure(
+        ran.result,
+        CommandFailed.make({
+          message: "The inventory could not be relayed: the site or the feed's database did not answer."
+        })
+      )
+      expect(refused).toHaveBeenCalledOnce()
+    })
+  )
+
+  it.effect(
+    "builds the site in a fresh checkout and gives it the settings with the ports of now",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const ran = yield* ranIn({
+        tree: checkout,
+        run: Effect.gen(function* () {
+          const { failure, given, kept, started } = yield* servingSite(200)
+          // The build and the preview both ran, and the preview is the one that stopped.
+          expect(started).toEqual(["docker", "node", "bun"])
+          expect(failure).toMatchObject({ message: expect.stringContaining("exited with code 7 before it was ready") })
+          assertSome(given, kept)
+          const electric = O.map(ComparisonFeedSettings.decodeJsonOption(kept), (settings) => settings.electric.href)
+          assertSome(electric, "http://127.0.0.1:40100/")
+        }).pipe(Effect.scoped)
+      })
+      assertSuccess(ran.result, undefined)
+    })
+  )
+
+  it.effect(
+    "refuses the site before its build while the feed does not answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const ran = yield* ranIn({
+        tree: checkout,
+        run: Effect.gen(function* () {
+          const { failure, given, started } = yield* servingSite(503)
+          expect(failure).toEqual(notUp)
+          assertNone(given)
+          expect(started).toEqual(["docker"])
+        }).pipe(Effect.scoped)
+      })
+      assertSuccess(ran.result, undefined)
+    })
+  )
+
+  it.effect(
+    "refuses the site without a feed of its own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const ran = yield* ranIn({ tree: {}, tools: noTools, run: holdingLock(feed(["feed", "site"])) })
+      assertFailure(ran.result, notUp)
     })
   )
 
