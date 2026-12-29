@@ -20,7 +20,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 5 | [Local services and the Shape proxy](#step-5-local-services-and-the-proxy) | Route tests through the whole app, then one edit seen in the right Shape | done |
 | 6 | [The copy in the browser](#step-6-the-copy-in-the-browser) | Browser tests against a fake Shape server | done |
 | 7 | [Review reads the copy](#step-7-the-review-screen) | Component tests, then the counts of acceptance 8 on screen | done |
-| 8 | [The journey and the close](#step-8-the-journey-and-the-close) | 20 runs back to back and `bun run beep goals done inventory-comparison-feed` | todo |
+| 8 | [The journey and the close](#step-8-the-journey-and-the-close) | 20 runs back to back and `bun run beep goals done inventory-comparison-feed` | todo [what step 5 leaves](history/2026-12-29-what-step-5-leaves-for-step-8.md) |
 
 ## Order
 
@@ -241,9 +241,6 @@ Pinned images, read from the registries on 2026-12-29:
 **Traps.**
 
 - The traffic monitor counts any request that is neither a static file nor the permission check as unexpected. Count Shape requests for the new journey only, so that `offline-import-draft` still reports one as unexpected.
-- The browser's client and the server's route have never run together. This journey is the first time.
-- Two relays at once can end one as "Stopped (Superseded)" although the copy is right. Run one at a time, or tell that outcome from a real stop.
-- Step 5 left these cases unproved: an old handle sent with a new generation through the proxy, the Prepare screen seen while it checks and after a failed check, and the offline stack without the feed's setting, which no test covers.
 - A journey that CI does not run must be named in `localOnlyJourneys` with its reason.
 
 ## What the design leaves unproved
