@@ -12,15 +12,14 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Str from "effect/String"
-import * as Cookies from "effect/http/Cookies"
+import type * as Cookies from "effect/http/Cookies"
 
 import type { UserId } from "@inventory/kernel/Ids"
 
 import { App } from "../../App.service.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
-import { failed } from "../Auth/TrialSite.task.ts"
+import { failed, sessionCookie } from "../Auth/TrialSite.task.ts"
 import { LocalAccount, LocalOrganization } from "./LocalRoster.schema.ts"
 
 /**
@@ -53,11 +52,8 @@ const rowsOf = ({ file, query, values }: Asked) =>
 
 /** The token of the session cookie, which the store keeps without the signature that follows it. */
 const sessionToken = (cookies: Cookies.Cookies): O.Option<string> =>
-  cookies.pipe(
-    Cookies.toRecord,
-    R.toEntries,
-    A.findFirst(([name]) => Str.endsWith("session_token")(name)),
-    O.flatMap(([, value]) => A.head(Str.split(value, "."))),
+  sessionCookie(cookies).pipe(
+    O.flatMap((value) => A.head(Str.split(value, "."))),
     O.filter(Str.isNonEmpty)
   )
 
