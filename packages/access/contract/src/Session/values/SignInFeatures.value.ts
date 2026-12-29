@@ -42,7 +42,6 @@ export declare namespace SignUpOffer {
 
 const defaultSignUp = Effect.succeed(SignUpOffer.Enum.Closed)
 const discordOff = Effect.succeed(false)
-const selfServiceCreation = Effect.succeed(true)
 
 /**
  * Sign-in features the settings turned on or off, as the browser needs to know them.
@@ -118,11 +117,6 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
     pwnedPasswordCheck: S.Boolean.pipe(
       S.annotateKey({ description: "PWNED_PASSWORD_CHECK: a new password is checked against known data breaches." })
     ),
-    canCreateOrganization: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether an account can create its own organization on this host." }),
-      S.withConstructorDefault(selfServiceCreation),
-      S.withDecodingDefaultTypeKey(selfServiceCreation)
-    ),
     signUp: SignUpOffer.pipe(
       S.annotateKey({
         description:
@@ -160,7 +154,6 @@ export declare namespace SignInFeatures {
     readonly linkedAccounts?: boolean
     readonly connectedApps?: boolean
     readonly pwnedPasswordCheck: boolean
-    readonly canCreateOrganization?: boolean
     readonly signUp?: SignUpOffer.Encoded
   }
 }

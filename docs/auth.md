@@ -52,10 +52,10 @@ browser ── cookie inventory.session_token ──> Worker
   email, actor, organizations and the sign-in features, held by the `session` atom (never asked again on its own).
   At the first read, the atom starts loading the shared session decoder on the installed page runtime alongside the
   request. The decoder reads the response text through the session contract. A signed-out visit logs no failed request.
-  Signing in, creating an organization or switching asks the session again,
+  Signing in or switching organization asks the session again,
   and every read is kept per member and organization, so the screens start from nothing for the new one; signing out
   lets every read go and reloads the page, so nothing the previous person saw stays in memory. `SignedIn` shows
-  the sign-in screen, the "create your organization" screen, or the app.
+  the sign-in screen, the words that somebody has to add the person to an organization, or the app.
 - **Development opens signed in.** In a development build, when the session answer says nobody is signed in and
   offers test accounts, the `developmentSignIn` atom (`src/web/Shell/Shell.atoms.ts`) signs in as the first of them
   (Dana Whitfield) through Better Auth's `signIn.email` with the shared password: a real session cookie, no click.
@@ -98,7 +98,7 @@ are in `.dev.vars.example`.
 | `PWNED_PASSWORD_CHECK` | on in production, off in development | Refuses a new password found in known breaches (Have I Been Pwned). Fails closed: a sign-up is refused while the service cannot be reached |
 | `TEST_ACCOUNTS` | on in development, off in production | Offers the seeded test accounts in one click; only accounts the database holds are offered |
 | `TEST_ACCOUNT_PASSWORD` | unset | Secret. A deployed test or preview stage's own password for its test accounts, minted by its stack. Set, it opens them, the password written in the repository is refused for every account, and no test account is offered in one click (`packages/access/domain/src/Session/StagePassword.rules.ts`) |
-| `SIGN_UP` | closed in production, open in development | Who may make an account: `open`, `closed`, or the emails that may, separated by commas. Closed, the sign-in page offers no sign-up and `POST /api/auth/sign-up/email` answers 403 for anyone not named. The person named signs up and is the admin of the organization they create (decision "infra I8"; `packages/access/domain/src/Session/SignUp.rules.ts`) |
+| `SIGN_UP` | closed in production, open in development | Who may make an account: `open`, `closed`, or the emails that may, separated by commas. Closed, the sign-in page offers no sign-up and `POST /api/auth/sign-up/email` answers 403 for anyone not named. The person named makes an account, then waits until an admin adds them or an operator founds an organization for them (decision "infra I8"; `packages/access/domain/src/Session/SignUp.rules.ts`) |
 | `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` | unset | Set both to configure Discord. Blank or missing values leave the provider off. The session reports only `features.discord`. |
 | `AUTH_OPERATOR_EMAILS` | unset: nobody; `priya@example-works.test` under `bun run dev` and `bun run start` | The emails of the named operators, separated by commas, the same way `SIGN_UP` names accounts. An operator may remove a second factor, end sessions, ban or unban, and sign in as a person for one hour. An organization's admin is not an operator by that role. Setting a password, creating or removing an account, and changing a role or membership through the Admin plugin are closed |
 
@@ -282,8 +282,8 @@ order of the deploys, the readbacks and the rollback is in
 The accounts are listed once, in `packages/access/host/src/TestAccounts.config.ts`. `seeds/accounts.sql` (written by
 `bun cli/src/bin.main.ts db accounts > seeds/accounts.sql`) adds a user and a password for each seeded person, and makes
 Dana a viewer in Sample Supply so switching can be seen. `bun run dev` applies it after the migrations. It is not a
-migration, so production's database has no accounts: the first person signs up and creates their organization, and an
-admin adds others.
+migration, so production's database has no accounts: the first person signs up, an operator founds their
+organization, and its admin adds others.
 
 A deployed test or preview stage is seeded with the same accounts and gets a password of its own for them
 (`TEST_ACCOUNT_PASSWORD`, minted by the stack). There the password above opens nothing, sign-up is closed, and the

@@ -262,10 +262,10 @@ describe("the census", () => {
     expect(O.flatMap(laws, (tally) => secondsOf(tally.work.p50))).toEqual(O.some(480))
     expect(O.flatMap(laws, (tally) => secondsOf(tally.work.p95))).toEqual(O.some(600))
     const skipped = A.findFirst(found.jobs, (tally) => tally.name === "Two reviewers on one draft")
-    expect(O.map(skipped, (tally) => [tally.runs, tally.leftOut, tally.skipped])).toEqual(O.some([1, 1, 1]))
+    expect(O.map(skipped, (tally) => [tally.runs, tally.leftOut, tally.noRunner])).toEqual(O.some([1, 1, 1]))
     expect(O.flatMap(skipped, (tally) => tally.work.p95)).toEqual(O.none())
     const cancelled = A.findFirst(found.jobs, (tally) => tally.event === "push" && tally.name === "The root laws")
-    expect(O.map(cancelled, (tally) => [tally.runs, tally.leftOut, tally.skipped])).toEqual(O.some([1, 1, 0]))
+    expect(O.map(cancelled, (tally) => [tally.runs, tally.leftOut, tally.noRunner])).toEqual(O.some([1, 1, 1]))
   })
 
   it("prints jobs by name within each event", () => {
@@ -455,12 +455,40 @@ describe("the ceiling on a job's work", () => {
       )
     expect(problems(thin("2026-12-01T01:05:00Z"))).toEqual([])
     expect(slowestOn(thin("2026-12-01T01:05:00Z"))).toEqual([
-      "merge_group: judged by the slowest run, with fewer than 20 measured (runs, slowest): The model's proofs (1, 300 s), The reasoner (19, 300 s)."
+      "merge_group: judged by the slowest run, with fewer than 20 measured (measured runs, slowest): The model's proofs (1 of 1 started, 300 s), The reasoner (19 of 19 started, 300 s)."
     ])
     expect(problems(thin("2026-12-01T01:05:01Z"))).toEqual([
       "merge_group: The reasoner + The model's proofs takes 301 s at p95 over 1 runs, more than 300 s."
     ])
     expect(slowestOn(whole)).toEqual([])
+  })
+
+  it("refuses a job stopped after it held its runner for longer than the ceiling, whatever its measured runs say", () => {
+    const reasoner = "Fleet / The reasoner"
+    const stoppedAt = (input: { readonly made: string; readonly completed: string }) =>
+      besideMerges(whole)((index) =>
+        index === 0
+          ? [took(reasoner)]
+          : [jobOf({ name: reasoner, started: "2026-12-01T01:00:00Z", conclusion: "cancelled", ...input })]
+      )
+    const waited = "2026-12-01T00:59:00Z"
+    const atItsLimit = stoppedAt({ made: waited, completed: "2026-12-01T01:15:00Z" })
+    expect(problems(atItsLimit)).toEqual([
+      "merge_group: The reasoner was cancelled after 900 s on its runner, more than 300 s, so it takes longer than that."
+    ])
+    expect(slowestOn(atItsLimit)).toEqual([
+      "merge_group: judged by the slowest run, with fewer than 20 measured (measured runs, slowest): The reasoner (1 of 20 started, 60 s)."
+    ])
+    // Stopped sooner, it says nothing of its length; and one that never held a runner only waited.
+    expect(problems(stoppedAt({ made: waited, completed: "2026-12-01T01:05:00Z" }))).toEqual([])
+    const waitedOnly = stoppedAt({ made: "2026-12-01T01:00:00Z", completed: "2026-12-01T01:15:00Z" })
+    expect(problems(waitedOnly)).toEqual([])
+    expect(slowestOn(waitedOnly)).toEqual([
+      "merge_group: judged by the slowest run, with fewer than 20 measured (measured runs, slowest): The reasoner (1 of 1 started, 60 s)."
+    ])
+    const neverHeld = besideMerges(whole)(() => [jobOf({ name: reasoner, conclusion: "cancelled" })])
+    expect(problems(neverHeld)).toEqual([])
+    expect(notStartedOn(neverHeld)).toEqual(["merge_group: not started in this window, so not judged: The reasoner."])
   })
 
   it("names a job that ran every time and never gave its times", () => {

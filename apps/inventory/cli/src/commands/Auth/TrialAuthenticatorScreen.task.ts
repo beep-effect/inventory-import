@@ -29,6 +29,7 @@ import {
 } from "./TrialBrowser.task.ts"
 import { failed, holds, northlineOnly, operator } from "./TrialSite.task.ts"
 
+const waitingHeading = "An operator or an admin adds you to an organization"
 const memberMenuButton = /^Northline member\. Settings, theme and sign out$/
 const resetEntryText = "Trial operator reset the authenticator."
 
@@ -227,8 +228,8 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
     // Stage 4: Sign in as the organization-less named operator, open Authenticator app, review and reset Northline member.
     yield* step("Could not open the integration stage in the operator browser.")(() => operatorPage.goto(input.origin))
     yield* signInOnScreen({ page: operatorPage, email: operator, password: input.operatorPassword })
-    yield* step("The operator account did not open Create your organization.")(() =>
-      operatorPage.getByRole("heading", { name: "Create your organization", exact: true }).waitFor()
+    yield* step("The operator account did not open the page that waits for an organization.")(() =>
+      operatorPage.getByRole("heading", { name: waitingHeading, exact: true }).waitFor()
     )
     const opPanel = yield* openSecurity({ page: operatorPage, item: "Authenticator app" })
     yield* step("The operator panel did not offer Review another member’s authenticator.")(() =>
@@ -292,7 +293,7 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
       operatorPage.getByLabel("Email or username", { exact: true }).waitFor()
     )
     yield* Console.log(
-      `Screen [operator-recovery]: signed in as ${operator} ("Create your organization"), opened "Authenticator app", reviewed "${northlineOnly}", checked verification box, clicked "Reset authenticator for Northline member", read "Northline member’s authenticator was reset." and ${reviewedCount} "${resetEntryText}" entries.`
+      `Screen [operator-recovery]: signed in as ${operator} ("${waitingHeading}"), opened "Authenticator app", reviewed "${northlineOnly}", checked verification box, clicked "Reset authenticator for Northline member", read "Northline member’s authenticator was reset." and ${reviewedCount} "${resetEntryText}" entries.`
     )
 
     // Stage 5: Reload recovered member browser, verify session ended, bypass 2FA on fresh sign-in, read Account activity.

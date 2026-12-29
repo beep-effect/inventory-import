@@ -365,7 +365,7 @@ export declare namespace JobTimes {
  *
  * @category constants
  */
-export const runTimesVersion = 1
+export const runTimesVersion = 2
 
 /**
  * The kept times read for one run attempt, as the cache keeps them
@@ -539,6 +539,10 @@ export declare namespace Causes {
   }
 }
 
+const irrelevantSetupApartField = minutes(
+  "Minutes the change could not fail when a job's setup is waste only if none of its tasks was relevant"
+)
+
 /**
  * One event's runs and billed minutes for a pull request, and what of them the change could not fail
  *
@@ -553,7 +557,8 @@ export class EventRelevance extends S.Opaque<EventRelevance, { readonly brand: u
     cancelledMinutes: minutes("Of those, the minutes inside cancelled runs"),
     planningMinutes: minutes("The planning job's billed minutes, billed and never irrelevant"),
     wholeTree: minutes("Minutes in tasks listed by name as reading the whole tree, counted as reached"),
-    causes: Causes
+    causes: Causes,
+    irrelevantSetupApart: irrelevantSetupApartField
   }).pipe(
     $I.annotate("EventRelevance", {
       description: "One event's runs and billed minutes for a pull request, and what of them the change could not fail"
@@ -576,6 +581,7 @@ export declare namespace EventRelevance {
     readonly planningMinutes: number
     readonly wholeTree: number
     readonly causes: Causes.Encoded
+    readonly irrelevantSetupApart: number
   }
 }
 
@@ -649,7 +655,11 @@ export class RelevanceTotals extends S.Opaque<RelevanceTotals, { readonly brand:
     cancelledMinutes: minutes("Of the billed minutes, those inside cancelled runs"),
     wholeTree: minutes("Minutes in tasks listed as reading the whole tree, counted as reached"),
     planningMinutes: minutes("The planning job's minutes, billed and never irrelevant"),
-    causes: Causes
+    causes: Causes,
+    irrelevantSetupApart: irrelevantSetupApartField,
+    shareSetupApart: S.OptionFromNullOr(S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))).pipe(
+      S.annotateKey({ description: "Those over billed; null when nothing was billed" })
+    )
   }).pipe(
     $I.annotate("RelevanceTotals", {
       description: "A window's billed minutes and the share its changes could not fail, against the 10% line"
@@ -672,6 +682,8 @@ export declare namespace RelevanceTotals {
     readonly wholeTree: number
     readonly planningMinutes: number
     readonly causes: Causes.Encoded
+    readonly irrelevantSetupApart: number
+    readonly shareSetupApart: number | null
   }
 }
 

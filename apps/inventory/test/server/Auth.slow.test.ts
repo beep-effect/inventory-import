@@ -103,6 +103,31 @@ const head = (fileName: string) => ({
 })
 const begin = (fileName: string) => ({ key: `key-${fileName}`, head: head(fileName), rowCount: 1, chunkCount: 1 })
 
+/** Stores an organization with the account of `email` as its first admin, as an operator's founding leaves them. */
+const foundFor = Effect.fnUntraced(function* (founded: {
+  readonly email: string
+  readonly name: string
+  readonly slug: string
+  readonly defaultLanguage: string | null
+}): Effect.fn.Return<void, never, D1Binding> {
+  const database = yield* D1Binding
+  const organizationId = `org_${founded.slug}`
+  const createdAt = "2026-12-01T00:00:00.000Z"
+  yield* Effect.promise(() =>
+    database.batch([
+      database
+        .prepare("INSERT INTO organization (id, name, slug, createdAt, defaultLanguage) VALUES (?, ?, ?, ?, ?)")
+        .bind(organizationId, founded.name, founded.slug, createdAt, founded.defaultLanguage),
+      database
+        .prepare(
+          `INSERT INTO member (id, organizationId, userId, name, role, createdAt)
+            SELECT ?, ?, id, name, 'admin', ? FROM user WHERE email = ?`
+        )
+        .bind(`mem_${founded.slug}`, organizationId, createdAt, founded.email)
+    ])
+  )
+})
+
 // Starting workerd took 8.8 to 10.2 s on a busy machine: past Vitest's 10 s hook default.
 layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Better Auth", (it) => {
   it.effect(
@@ -146,7 +171,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
 
   it.effect(
     "resolves browser, organization and personal language and keeps the raw session private",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch | D1Binding> {
       const person = browser("10.0.0.81")
       const other = browser("10.0.0.82")
       const read = { method: "GET", body: O.none(), extra: { "accept-language": readerTags.english } } as const
@@ -166,13 +191,12 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(alone.json).toMatchObject({ status: "NoOrganization" })
       expect(alone.headers.get("content-language")).toBe(readerTags.spanish)
       expect((yield* person.send(preference, save)).status).toBe(401)
-      expect(
-        (yield* person.send("/api/auth/organization/create", {
-          method: "POST",
-          body: O.some({ name: "Readers", slug: "readers", defaultLanguage: readerTags.mexicanSpanish }),
-          extra: {}
-        })).status
-      ).toBe(200)
+      yield* foundFor({
+        email: "reader@example.test",
+        name: "Readers",
+        slug: "readers",
+        defaultLanguage: readerTags.mexicanSpanish
+      })
       expect((yield* person.send("/api/v1/imports/open", read)).headers.get("content-language")).toBe(
         readerTags.mexicanSpanish
       )
@@ -202,8 +226,8 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
   )
 
   it.effect(
-    "signs up a new person, who then creates an organization and is its admin",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+    "signs up a new person, who waits in no organization until one is founded for them, then is its admin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch | D1Binding> {
       const ada = browser("10.0.0.1")
       const signUp = yield* ada.send("/api/auth/sign-up/email", {
         method: "POST",
@@ -233,15 +257,10 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         organizations: []
       })
 
-      const created = yield* ada.send("/api/auth/organization/create", {
-        method: "POST",
-        body: O.some({ name: "Ada Works", slug: "ada-works" }),
-        extra: {}
-      })
-      expect(created.status).toBe(200)
+      yield* foundFor({ email: "ada@example.test", name: "Ada Works", slug: "ada-works", defaultLanguage: null })
       const me = yield* ada.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
       expect(me.json).toMatchObject({ name: "Ada Park", role: "admin", organizationName: "Ada Works" })
-      // The membership Better Auth wrote reads back as a person: its `createdAt` decodes as an instant.
+      // The stored membership reads back as a person: its `createdAt` decodes as an instant.
       const people = yield* ada.send("/api/v1/people", { method: "GET", body: O.none(), extra: {} })
       expect(people.status).toBe(200)
       expect(people.json).toMatchObject([{ name: "Ada Park", email: "ada@example.test", role: "admin" }])
@@ -783,7 +802,6 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
         linkedAccounts: true,
         connectedApps: true,
         pwnedPasswordCheck: false,
-        canCreateOrganization: true,
         signUp: "Closed"
       })
     })

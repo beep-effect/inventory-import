@@ -44,31 +44,18 @@ import { SignInView } from "./values/SignInView.value.ts"
 type SignInFormsProps = SignInProps
 type SignInFormsBundle = ReturnType<typeof signInFormsFor>
 type SignInBoxes = ReturnType<SignInFormsBundle["signInForm"]["useForm"]>
-type SelfServiceBoxes = ReturnType<SignInFormsBundle["signUpForm"]["useForm"]>
-type AccountBoxes = ReturnType<SignInFormsBundle["accountSignUpForm"]["useForm"]>
-type SignUpBoxes =
-  | { readonly canCreateOrganization: true; readonly form: SelfServiceBoxes }
-  | { readonly canCreateOrganization: false; readonly form: AccountBoxes }
-
-type AccountFieldProps = {
-  readonly name: "name" | "email" | "password"
-  readonly children: (
-    field: Pick<Parameters<React.ComponentProps<AccountBoxes["AppField"]>["children"]>[0], "TextField">
-  ) => React.ReactNode
-}
+type SignUpBoxes = ReturnType<SignInFormsBundle["accountSignUpForm"]["useForm"]>
 
 const signInHeading = ({
   say,
   current,
   view,
-  offer,
-  canCreateOrganization
+  offer
 }: {
   readonly say: Atom.Type<typeof signInLabels>
   readonly current: ShownForm
   readonly view: SignInView
   readonly offer: SignUpOffer
-  readonly canCreateOrganization: boolean
 }): { readonly title: string; readonly description: string } =>
   ShownForm.match(current, {
     SignIn: () => ({
@@ -93,16 +80,9 @@ const signInHeading = ({
     }),
     SignUp: () => ({
       title: say("Create"),
-      description: canCreateOrganization
-        ? SignUpOffer.matchOrElse(offer, { Invited: () => say("Invited") }, () => say("Admin"))
-        : say("Waiting")
+      description: say("Waiting")
     })
   })
-
-function AccountField({ boxes, ...props }: AccountFieldProps & { readonly boxes: SignUpBoxes }) {
-  if (boxes.canCreateOrganization) return <boxes.form.AppField {...props} />
-  return <boxes.form.AppField {...props} />
-}
 
 function SignUpFormFields({
   signUpBoxes,
@@ -120,17 +100,17 @@ function SignUpFormFields({
   readonly switchButton: React.ReactNode
 }) {
   const say = useAtomValue(signInLabels)
-  const { AppForm, FormProblem, SubmitButton } = signUpBoxes.form
+  const { AppField, AppForm, FormProblem, SubmitButton } = signUpBoxes
   return (
     <AppForm>
       <FieldGroup>
-        <AccountField boxes={signUpBoxes} name="name">
+        <AppField name="name">
           {(field) => <field.TextField label={say("Name")} autoComplete="name" required maxLength={100} />}
-        </AccountField>
-        <AccountField boxes={signUpBoxes} name="email">
+        </AppField>
+        <AppField name="email">
           {(field) => <field.TextField label={say("Email")} type="email" autoComplete="email" required />}
-        </AccountField>
-        <AccountField boxes={signUpBoxes} name="password">
+        </AppField>
+        <AppField name="password">
           {(field) => (
             <field.TextField
               label={say("Password")}
@@ -141,14 +121,7 @@ function SignUpFormFields({
               hint={passwordHint}
             />
           )}
-        </AccountField>
-        {signUpBoxes.canCreateOrganization ? (
-          <signUpBoxes.form.AppField name="organization">
-            {(field) => (
-              <field.TextField label={say("Organization")} autoComplete="organization" required maxLength={100} />
-            )}
-          </signUpBoxes.form.AppField>
-        ) : null}
+        </AppField>
         <FormProblem />
         <Field>
           <SignInSubmit reload={reloadSignUp}>
@@ -351,21 +324,7 @@ function useSignUpPolicy(features: SignInFormsProps["features"]) {
     passwordHintBook
   )
   const hasTestAccounts = O.exists(features, (loaded) => O.isSome(loaded.testAccounts))
-  const canCreateOrganization = O.exists(features, (loaded) => loaded.canCreateOrganization)
-  return { offer, passwordHint, hasTestAccounts, canCreateOrganization }
-}
-
-const putCredential = ({
-  boxes,
-  name,
-  value
-}: {
-  readonly boxes: SignUpBoxes
-  readonly name: "email" | "password"
-  readonly value: string
-}) => {
-  if (boxes.canCreateOrganization) return boxes.form.setFieldValue(name, value)
-  return boxes.form.setFieldValue(name, value)
+  return { offer, passwordHint, hasTestAccounts }
 }
 
 const copyCredentialsOnSwitch = ({
@@ -379,13 +338,13 @@ const copyCredentialsOnSwitch = ({
 }): ShownForm =>
   ShownForm.match(current, {
     SignIn: () => {
-      putCredential({ boxes: signUpBoxes, name: "email", value: signInBoxes.state.values.email })
-      putCredential({ boxes: signUpBoxes, name: "password", value: signInBoxes.state.values.password })
+      signUpBoxes.setFieldValue("email", signInBoxes.state.values.email)
+      signUpBoxes.setFieldValue("password", signInBoxes.state.values.password)
       return ShownForm.Enum.SignUp
     },
     SignUp: () => {
-      signInBoxes.setFieldValue("email", signUpBoxes.form.state.values.email)
-      signInBoxes.setFieldValue("password", signUpBoxes.form.state.values.password)
+      signInBoxes.setFieldValue("email", signUpBoxes.state.values.email)
+      signInBoxes.setFieldValue("password", signUpBoxes.state.values.password)
       return ShownForm.Enum.SignIn
     }
   })
@@ -407,7 +366,7 @@ const activeFormState = ({
 }) => ({
   pending: signingIn || signingUp,
   ownPress: ShownForm.match(current, { SignIn: () => signingIn, SignUp: () => signingUp }) && O.isNone(pressed),
-  shownBoxes: ShownForm.match(current, { SignIn: () => signInBoxes, SignUp: () => signUpBoxes.form })
+  shownBoxes: ShownForm.match(current, { SignIn: () => signInBoxes, SignUp: () => signUpBoxes })
 })
 
 function AuthCard({
@@ -437,55 +396,28 @@ function AuthCard({
 
 const isWaiting = (result: { readonly waiting: boolean }) => result.waiting
 
-/** Both sign-up forms are held, since hooks run every render; the stage's one is the one shown, sent and reset. */
-function useSignUpForms(canCreateOrganization: boolean) {
-  const { signUpForm, accountSignUpForm } = useAtomValue(readerSignInForms)
-  const selfServiceBoxes = signUpForm.useForm({ initial: {}, problems: noProblems })
-  const accountBoxes = accountSignUpForm.useForm({ initial: {}, problems: noProblems })
-  const selfServiceSubmit = signUpForm.submitOf(selfServiceBoxes)
-  const accountSubmit = accountSignUpForm.submitOf(accountBoxes)
-  const resetSelfService = useAtomSet(selfServiceSubmit)
-  const resetAccount = useAtomSet(accountSubmit)
-  const selfService: SignUpBoxes = { canCreateOrganization: true, form: selfServiceBoxes }
-  const account: SignUpBoxes = { canCreateOrganization: false, form: accountBoxes }
-  return canCreateOrganization
-    ? {
-        signUpBoxes: selfService,
-        signUpSubmit: selfServiceSubmit,
-        resetSignUp: resetSelfService,
-        clearSignUpProblems: () => signUpForm.put(selfServiceBoxes, "onServer", noProblems)
-      }
-    : {
-        signUpBoxes: account,
-        signUpSubmit: accountSubmit,
-        resetSignUp: resetAccount,
-        clearSignUpProblems: () => accountSignUpForm.put(accountBoxes, "onServer", noProblems)
-      }
-}
-
 function useCredentialForms({
   current,
-  canCreateOrganization,
   setShown,
   pressed,
   setPressed
 }: {
   readonly current: ShownForm
-  readonly canCreateOrganization: boolean
   readonly setShown: (next: ShownForm) => void
   readonly pressed: O.Option<AccountEmail>
   readonly setPressed: (next: O.Option<AccountEmail>) => void
 }) {
-  const { signInForm } = useAtomValue(readerSignInForms)
+  const { signInForm, accountSignUpForm } = useAtomValue(readerSignInForms)
   const signInBoxes = signInForm.useForm({ initial: {}, problems: noProblems })
-  const { signUpBoxes, clearSignUpProblems, signUpSubmit, resetSignUp } = useSignUpForms(canCreateOrganization)
+  const signUpBoxes = accountSignUpForm.useForm({ initial: {}, problems: noProblems })
   // Each form's own submit (`submitOf`): Reset lets go of that form's attempt only.
   const signingIn = useAtomValue(signInForm.submitOf(signInBoxes), isWaiting)
-  const signingUp = useAtomValue(signUpSubmit, isWaiting)
+  const signingUp = useAtomValue(accountSignUpForm.submitOf(signUpBoxes), isWaiting)
   // Better Auth's client did not load (a deploy replaced it): only a reload brings it, so Reload takes the button's place.
   const reloadSignIn = useAtomValue(signInForm.submitOf(signInBoxes), reloadOffered)
-  const reloadSignUp = useAtomValue(signUpSubmit, reloadOffered)
+  const reloadSignUp = useAtomValue(accountSignUpForm.submitOf(signUpBoxes), reloadOffered)
   const sendSignIn = useAtomSet(signInForm.submitOf(signInBoxes))
+  const resetSignUp = useAtomSet(accountSignUpForm.submitOf(signUpBoxes))
   const press = useAtomSet(formPressed)
   const { pending, ownPress, shownBoxes } = activeFormState({
     current,
@@ -497,15 +429,15 @@ function useCredentialForms({
   })
 
   /**
-   * To the other form, with the email and password typed here; what the other form held of its own (a name, an
-   * organization) is still there. A refusal said here, and an attempt on its way, are let go.
+   * To the other form, with the email and password typed here; what the other form held of its own (a
+   * name) is still there. A refusal said here, and an attempt on its way, are let go.
    */
   const switchForm = () => {
     const other = copyCredentialsOnSwitch({ current, signInBoxes, signUpBoxes })
     sendSignIn(Atom.Reset)
     resetSignUp(Atom.Reset)
     signInForm.put(signInBoxes, "onServer", noProblems)
-    clearSignUpProblems()
+    accountSignUpForm.put(signUpBoxes, "onServer", noProblems)
     setShown(other)
   }
 
@@ -548,9 +480,9 @@ export function SignInForms(props: SignInFormsProps) {
   const otherWay = ShownForm.is.SignIn(current) && !SignInView.is.Password(view)
   const [pressed, setPressed] = useAtom(accountPressed)
   const preload = useAtomSet(preloadAuth)
-  const { offer, passwordHint, hasTestAccounts, canCreateOrganization } = useSignUpPolicy(props.features)
-  const forms = useCredentialForms({ current, canCreateOrganization, setShown, pressed, setPressed })
-  const heading = signInHeading({ say, current, view, offer, canCreateOrganization })
+  const { offer, passwordHint, hasTestAccounts } = useSignUpPolicy(props.features)
+  const forms = useCredentialForms({ current, setShown, pressed, setPressed })
+  const heading = signInHeading({ say, current, view, offer })
   const handlePreload = () => preload()
 
   const content = otherWay ? (

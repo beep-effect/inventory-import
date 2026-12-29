@@ -122,9 +122,9 @@ session, unless you signed out in that tab; a production build always shows the 
 | `tom@sample-supply.test` | editor, Sample Supply Co. (test) |
 
 Under `bun run dev`, "Create an account" makes a new person who waits until an admin adds them on People or
-[an organization is founded for them](docs/local-development.md#people-and-organizations). In the lightweight app
-(`bun run --cwd apps/inventory dev`) a new person opens their own organization and is its admin. Someone in two
-organizations switches in the menu under their name.
+[an organization is founded for them](docs/local-development.md#people-and-organizations). In the lightweight
+app (`bun run --cwd apps/inventory dev`) an admin can add them too, but nobody can found an organization. Someone in
+two organizations switches in the menu under their name.
 
 Sessions are signed with `BETTER_AUTH_SECRET`. The first `bun run dev` writes a random one into `apps/inventory/.dev.vars`
 (git-ignored) when that file has none, so there is nothing to set up; to make your own, run `openssl rand -base64 32`

@@ -95,7 +95,7 @@ The frontmatter has no `date` key: the documents check refuses one on a Research
 | 01 | Two-factor, passkey, username and operator paths closed | held | [Authenticator.config.ts](../../../packages/access/host/src/Authenticator.config.ts):184-191, [Passkey.config.ts](../../../packages/access/host/src/Passkey.config.ts):30, [Username.config.ts](../../../packages/access/host/src/Username.config.ts):146, [Operators.config.ts](../../../packages/access/host/src/Operators.config.ts):49-56 |
 | 01 | "QR address" needs a decision | corrected (4) | see above |
 | 01 | No reset link unless `emailCode` | held | [OtherSignInMethods.component.tsx](../../../packages/access/web/src/SignIn/OtherSignInMethods.component.tsx):40-42 |
-| 01 | Three `Book` catalogues; one React hook call | held | `grep "satisfies Book<"`: 3 files; [CreateOrganization.screen.tsx](../../../packages/access/web/src/SignIn/CreateOrganization.screen.tsx):37 |
+| 01 | Three `Book` catalogues; one React hook call | held | `grep "satisfies Book<"`: 3 files; [CreateOrganization.screen.tsx](https://github.com/beep-effect/inventory-import/blob/fbfa23dbde635fd6d86fe0ccc2ae46ef0806b0ff/packages/access/web/src/SignIn/CreateOrganization.screen.tsx):37 |
 | 01 | `docs/auth.md` and `docs/standards/sign-in.md` are stale | held | [docs/auth.md](../../../docs/auth.md):232-236, [sign-in.md](../../../docs/standards/sign-in.md):21 |
 | 01 | Six open pull requests, two on People | corrected (2) | see above |
 | 01 | 16 active goals; person-session holds "new laws and new vendored libraries" | held | `grep -l "^status: active" goals/*/SPEC.md`: 16; [SPEC.md](../../../goals/person-session/SPEC.md):20-22 |

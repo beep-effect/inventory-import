@@ -270,7 +270,7 @@ const runAuditHook = <Id, Hooks>(options: {
 
 /**
  * Maps each {@link Role} to its organization plugin permissions. An admin holds every plugin permission (the plugin's owner), so
- * the person who creates an organisation can manage it; editor and viewer hold none, so membership changes need an
+ * an organization's first admin can manage it; editor and viewer hold none, so membership changes need an
  * admin. What an editor may do that a viewer may not is decided by `requireRole` in the handlers, not here.
  *
  * @category constants
@@ -486,7 +486,6 @@ type AuthOptionsInput = {
   readonly secureCookies: boolean
   /** Refuse a new password found in known breaches (PWNED_PASSWORD_CHECK). */
   readonly pwnedPasswordCheck: boolean
-  readonly canCreateOrganization?: boolean
   /** Who may make an account (SIGN_UP): asked of each new account's email. None: anyone, as the schema script needs. */
   readonly mayCreateAccount: O.Option<(email: SignUpEmail) => boolean>
   /**
@@ -593,8 +592,6 @@ export const authRules = (input: AuthRulesInput) => {
       onNone: () => true,
       onSome: (mayCreate) => O.exists(SignUpEmail.decodeUnknownOption(email), mayCreate)
     })
-  const canCreateOrganization = settings.canCreateOrganization !== false
-  const closedCreationPaths = canCreateOrganization ? [] : ["/organization/create"]
   const address = settings.baseURL
   const addressOptions: Pick<BetterAuthOptions, "baseURL"> = R.getSomes({ baseURL: address })
   const passwordOptions: Pick<NonNullable<BetterAuthOptions["emailAndPassword"]>, "password"> = R.getSomes({
@@ -686,8 +683,9 @@ export const authRules = (input: AuthRulesInput) => {
     // The app never compares names for permissions (identity is the id), and a name that changes under a decision
     // would still mislead whoever reads the activity list. Deleting an organization is off too: activity rows name
     // their member through a foreign key, so the database would refuse the delete once a member has done anything.
+    // Making one is the founding call's, for a named operator only.
     // Every route that writes a member or an invitation answers 404 as well (`closedMemberPaths`).
-    disabledPaths: ["/update-user", ...closedMemberPaths, "/organization/delete", ...closedCreationPaths],
+    disabledPaths: ["/update-user", ...closedMemberPaths, "/organization/create", "/organization/delete"],
     // Better Auth's usage telemetry reports to Better Auth's own servers: off, nothing about this app leaves it. Its
     // OpenTelemetry instrumentation does nothing inside a Worker (the `workerd` build of @better-auth/core has no
     // tracer), so the spans the telemetry sees around sign-in are the app's own (`BetterAuth.handle`, `BetterAuth.session`).
@@ -781,8 +779,7 @@ export const authRules = (input: AuthRulesInput) => {
         ac: organizationAc,
         roles: organizationRoles,
         creatorRole: "admin",
-        allowUserToCreateOrganization: canCreateOrganization,
-        organizationLimit: 5,
+        allowUserToCreateOrganization: false,
         teams: { enabled: true, allowRemovingAllTeams: true },
         dynamicAccessControl: { enabled: true },
         schema: {
@@ -817,8 +814,7 @@ export const authRules = (input: AuthRulesInput) => {
         },
         organizationHooks: {
           // Better Auth's sessionless server call with a userId bypasses the plugin's allow flag.
-          beforeCreateOrganization: () =>
-            hook(canCreateOrganization ? Effect.void : Effect.fail(APIError.fromStatus("FORBIDDEN"))),
+          beforeCreateOrganization: () => hook(Effect.fail(APIError.fromStatus("FORBIDDEN"))),
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } })),
           afterAddMember: ({ member, user }) =>
             hook(runAuditHook({ tag: OrganizationAuditHooks, run: (hooks) => hooks.onMemberAdded({ member, user }) })),

@@ -64,6 +64,7 @@ import {
   isReportDayUtc,
   jobVerdict,
   minutesCell,
+  pathsWhole,
   pausedText,
   percentCell,
   pullRelevanceOf,
@@ -73,11 +74,13 @@ import {
   relevanceLines,
   relevanceReportOf,
   runsByPull,
+  setupApartText,
   timesArtifactOf,
   timesCalls,
   timesPlanOf,
   timesPlanText,
-  unfinishedText
+  unfinishedText,
+  unlistedReach
 } from "./Relevance.rules.ts"
 import type { KeptSummary, LocalRelevance, LocalRunRelevance, RunTimes } from "./Relevance.schema.ts"
 import { LocalReport, RelevanceReport } from "./Relevance.schema.ts"
@@ -173,13 +176,18 @@ const afterWindow = { hours: 1 }
 const attemptOf = (input: { readonly repository: string; readonly run: WorkflowRun }): AttemptRef =>
   AttemptRef.make({ repository: input.repository, id: input.run.id, attempt: input.run.run_attempt })
 
+/** This checkout's workspaces and what their tasks read, as the plan has them. */
+type PlanFacts = Effect.Success<ReturnType<typeof profileFacts>>
+
 /**
  * The window's local check runs on this host, read from its check record and the turbo summaries each run's worktree
  * kept: each finished run's task time and what of it its change could not fail, with no line set.
  */
-const localRelevance = Effect.fnUntraced(function* (
-  span: CensusSpan
-): Effect.fn.Return<LocalRelevance, never, CheckRecorder | RelevanceTimes> {
+const localRelevance = Effect.fnUntraced(function* (input: {
+  readonly span: CensusSpan
+  readonly facts: PlanFacts
+}): Effect.fn.Return<LocalRelevance, never, CheckRecorder | RelevanceTimes> {
+  const { span, facts: plan } = input
   const recorder = yield* CheckRecorder
   const timesService = yield* RelevanceTimes
   const read = yield* recorder.lines
@@ -224,7 +232,8 @@ const localRelevance = Effect.fnUntraced(function* (
         paths,
         pathCount: O.match(covered, { onNone: () => 0, onSome: (some) => some.count }),
         timesFound: found.length,
-        tasks: A.flatten(found)
+        tasks: A.flatten(found),
+        unlisted: unlistedReach({ changed, packages: plan.packages, taskSpecs: plan.taskSpecs })
       })
     }),
     { concurrency: 1 }
@@ -241,9 +250,10 @@ const localRelevance = Effect.fnUntraced(function* (
 /** The local half alone: the host's record and its worktrees' summaries, with no call to GitHub. */
 const localAlone = Effect.fn("Relevance.localAlone")(function* (
   options: RelevanceOptions
-): Effect.fn.Return<void, RepoError, RelevanceTimes | CheckRecorder> {
+): Effect.fn.Return<void, RepoError, RelevanceTimes | CheckRecorder | Repo> {
   const span = yield* windowSpan({ command: "ci relevance", options })
-  const local = yield* localRelevance(span)
+  const facts = yield* profileFacts()
+  const local = yield* localRelevance({ span, facts })
   if (!options.json) return yield* Console.log(A.join(localLines({ span, local }), "\n"))
   const text = yield* LocalReport.FromJson.encodeEffect(LocalReport.make({ span, local })).pipe(
     Effect.mapError((cause) => RepoError.make({ path: "ci relevance", message: cause.message }))
@@ -268,26 +278,29 @@ const wantedTimes = (input: {
   readonly readsOf: (pull: PullRequestRead) => ReadonlyArray<RunRead>
 }): ReadonlyArray<TimesWanted> =>
   A.filter(
-    A.flatMap(input.allocated, ({ pull, allocated: ids }) =>
-      A.flatMap(
-        A.filter(input.readsOf(pull), (one: RunRead) => !O.contains(one.run.conclusion, "cancelled")),
-        (one: RunRead): ReadonlyArray<TimesWanted> => {
-          const artifacts = A.dedupe(
-            A.flatMap(
-              A.filter(
-                one.jobs,
-                (job: WorkflowJob) =>
-                  O.isSome(job.started_at) &&
-                  jobVerdict({ name: job.name, allocated: ids, table: partitions }) === "Reached"
-              ),
-              (job: WorkflowJob) => O.toArray(timesArtifactOf({ name: job.name, table: partitions }))
+    // Facts are kept for good and hold the changed paths each task read, so none are made from a list cut short.
+    A.flatMap(
+      A.filter(input.allocated, ({ pull }) => pathsWhole(pull)),
+      ({ pull, allocated: ids }) =>
+        A.flatMap(
+          A.filter(input.readsOf(pull), (one: RunRead) => !O.contains(one.run.conclusion, "cancelled")),
+          (one: RunRead): ReadonlyArray<TimesWanted> => {
+            const artifacts = A.dedupe(
+              A.flatMap(
+                A.filter(
+                  one.jobs,
+                  (job: WorkflowJob) =>
+                    O.isSome(job.started_at) &&
+                    jobVerdict({ name: job.name, allocated: ids, table: partitions }) === "Reached"
+                ),
+                (job: WorkflowJob) => O.toArray(timesArtifactOf({ name: job.name, table: partitions }))
+              )
             )
-          )
-          return A.isReadonlyArrayNonEmpty(artifacts)
-            ? A.of<TimesWanted>({ pull, read: one, artifacts })
-            : A.empty<TimesWanted>()
-        }
-      )
+            return A.isReadonlyArrayNonEmpty(artifacts)
+              ? A.of<TimesWanted>({ pull, read: one, artifacts })
+              : A.empty<TimesWanted>()
+          }
+        )
     ),
     firstByRun((one: TimesWanted) => one.read.run.id)
   )
@@ -429,7 +442,7 @@ const readWindow = Effect.fn("Relevance.readWindow")(function* (
   // The pull requests come from GraphQL and the runs from REST, which GitHub counts apart, so both are read at once.
   const { pulls, listing } = yield* Effect.all(
     {
-      pulls: pullsGitHub.pullRequestsSince(PullsQuery.make({ repository, since: span.since })),
+      pulls: pullsGitHub.pullRequestsSince(PullsQuery.make({ repository, since: span.since, files: "Every" })),
       listing: listedWindow({ query, budget: input.budget })
     },
     { concurrency: 2 }
@@ -440,13 +453,14 @@ const readWindow = Effect.fn("Relevance.readWindow")(function* (
 /** The report of a window whose every run is read, with this host's local runs of it beside it. */
 const judgedReport = Effect.fn("Relevance.judgedReport")(function* (input: {
   readonly span: CensusSpan
+  readonly facts: PlanFacts
   readonly allocated: ReadonlyArray<AllocatedPull>
   readonly readsOf: (pull: PullRequestRead) => ReadonlyArray<RunRead>
   readonly times: ReadTimesResult["times"]
 }): Effect.fn.Return<RelevanceReport, RepoError, CheckRecorder | RelevanceTimes | Repo> {
-  const { span, readsOf } = input
+  const { span, facts, readsOf } = input
   const timesByRun = HashMap.fromIterable(A.map(input.times, (one) => [one.id, one.times] as const))
-  const local = yield* localRelevance(span)
+  const local = yield* localRelevance({ span, facts })
   const rootBlobs = yield* readRootBlobs
   return relevanceReportOf({
     span,
@@ -457,6 +471,8 @@ const judgedReport = Effect.fn("Relevance.judgedReport")(function* (input: {
         pull,
         runs: A.map(readsOf(pull), (one) => ({ read: one, times: HashMap.get(timesByRun, one.run.id) })),
         allocated: ids,
+        packages: facts.packages,
+        taskSpecs: facts.taskSpecs,
         table: partitions
       })
     )
@@ -464,21 +480,20 @@ const judgedReport = Effect.fn("Relevance.judgedReport")(function* (input: {
 })
 
 /** The partitions the plan allocates for each merged pull request, over this checkout's workspaces. */
-const allocatedFor = Effect.fn("Relevance.allocatedFor")(function* (
-  merged: ReadonlyArray<PullRequestRead>
-): Effect.fn.Return<ReadonlyArray<AllocatedPull>, RepoError, Repo> {
-  const facts = yield* profileFacts()
-  return A.map(merged, (pull) => ({
+const allocatedFor = (input: {
+  readonly merged: ReadonlyArray<PullRequestRead>
+  readonly facts: PlanFacts
+}): ReadonlyArray<AllocatedPull> =>
+  A.map(input.merged, (pull) => ({
     pull,
     allocated: allocatedForPull({
       pull,
-      packages: facts.packages,
-      taskReads: facts.taskReads,
-      taskSpecs: facts.taskSpecs,
+      packages: input.facts.packages,
+      taskReads: input.facts.taskReads,
+      taskSpecs: input.facts.taskSpecs,
       table: partitions
     })
   }))
-})
 
 /** Shared GitHub relevance read of a listed window, for `ci relevance` and for each step of `ci relevance-weekly`. */
 const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
@@ -499,8 +514,10 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
   const read = yield* jobsOfListed({ repository, listing, chosen, budget, limit })
   const summary = summaryLine({ made: read.made, fromCache: read.fromCache, quota: read.quota })
   if (read.plan.left > 0) return { summary, answer: Result.fail(Unfinished.Jobs({ plan: read.plan })) }
-  const allocated = yield* limit.run(allocatedFor(merged))
-  if (O.isNone(allocated)) return { summary, answer: Result.fail(Unfinished.Planning()) }
+  const planned = yield* limit.run(profileFacts())
+  if (O.isNone(planned)) return { summary, answer: Result.fail(Unfinished.Planning()) }
+  const facts = planned.value
+  const allocated = allocatedFor({ merged, facts })
   const byRun = HashMap.fromIterable(A.map(read.reads, (one, position) => [one.run.id, { one, position }] as const))
   const readsOf = (pull: PullRequestRead): ReadonlyArray<RunRead> =>
     pipe(
@@ -513,7 +530,7 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
     )
   const kept = yield* readKeptTimes({
     repository,
-    wanted: wantedTimes({ allocated: allocated.value, readsOf }),
+    wanted: wantedTimes({ allocated, readsOf }),
     quotaRemaining: read.quota.remaining,
     budget,
     made: read.made,
@@ -523,7 +540,7 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
   if (O.isSome(kept.partial)) {
     return { summary: kept.summary, answer: Result.fail(Unfinished.Times({ plan: kept.partial.value })) }
   }
-  const report = yield* limit.run(judgedReport({ span, allocated: allocated.value, readsOf, times: kept.times }))
+  const report = yield* limit.run(judgedReport({ span, facts, allocated, readsOf, times: kept.times }))
   return { summary: kept.summary, answer: Result.fromOption(report, () => Unfinished.Judging()) }
 })
 
@@ -753,7 +770,7 @@ const printWeekly = Effect.fn("Relevance.printWeekly")(function* (input: {
   if (input.emit) return yield* emitWeeklyVerdict({ repository, report, rehearse, dryRun })
   const median = O.match(report.documents.p50, { onNone: () => "-", onSome: minutesCell })
   yield* runner.summary(
-    `### Weekly CI relevance\n\nEvery run is read; Monday's run evaluates the weekly issue line.\n\n- Share irrelevant: ${percentCell(report.totals.share)}\n- Documents-only median: ${median} min\n\n${summary}\n`
+    `### Weekly CI relevance\n\nEvery run is read; Monday's run evaluates the weekly issue line.\n\n- Share irrelevant: ${percentCell(report.totals.share)}\n- ${setupApartText(report.totals)}\n- Documents-only median: ${median} min\n\n${summary}\n`
   )
   yield* Console.log("ci relevance-weekly: skipping issue check until Monday UTC (pass --emit to run now).")
 })

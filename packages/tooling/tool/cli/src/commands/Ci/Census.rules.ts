@@ -241,6 +241,35 @@ export const endedAs = (input: {
   readonly as: ReadonlyArray<Conclusion>
 }): boolean => O.exists(input.conclusion, (said) => A.contains(input.as, said))
 
+/**
+ * Whether a job held no runner though it gives a start: a skipped job, or one cancelled while it waited.
+ *
+ * **Details**
+ *
+ * Older caches lack runner ids. For cancellations only, no start after creation then stands in for no assignment.
+ *
+ * @category predicates
+ */
+export const heldNoRunner = (job: WorkflowJob): boolean =>
+  endedAs({ conclusion: job.conclusion, as: ["skipped"] }) ||
+  (endedAs({ conclusion: job.conclusion, as: ["cancelled"] }) &&
+    O.match(job.runner_id, {
+      onNone: () => !O.exists(job.started_at, (started) => DateTime.isGreaterThan(started, job.created_at)),
+      onSome: (runner) => !O.exists(runner, (id) => id > 0)
+    }))
+
+/** How long a cancelled job held its runner before it was stopped. */
+const stoppedAfter = (job: WorkflowJob): O.Option<Duration.Duration> =>
+  !endedAs({ conclusion: job.conclusion, as: ["cancelled"] }) || heldNoRunner(job)
+    ? O.none()
+    : O.map(O.all({ started: job.started_at, completed: job.completed_at }), ({ started, completed }) =>
+        DateTime.distance(started, completed)
+      )
+
+/** The longest of some times, none when there is none. */
+const longestOf = (times: ReadonlyArray<O.Option<Duration.Duration>>): O.Option<Duration.Duration> =>
+  A.last(A.sort(A.getSomes(times), Duration.Order))
+
 /** A job's wait for a runner and its work, when it was neither cancelled nor skipped and has both times. */
 const measured = (job: WorkflowJob): O.Option<{ readonly wait: Duration.Duration; readonly work: Duration.Duration }> =>
   endedAs({ conclusion: job.conclusion, as: ["cancelled", "skipped"] }) || O.isNone(job.conclusion)
@@ -316,7 +345,8 @@ const jobTallies = (input: {
         name,
         runs: jobs.length,
         leftOut: jobs.length - times.length,
-        skipped: A.length(A.filter(jobs, (job) => endedAs({ conclusion: job.conclusion, as: ["skipped"] }))),
+        noRunner: A.length(A.filter(jobs, heldNoRunner)),
+        stopped: longestOf(A.map(jobs, stoppedAfter)),
         wait: spreadOf(A.map(times, (time) => time.wait)),
         work: spreadOf(A.map(times, (time) => time.work))
       })
@@ -398,7 +428,7 @@ const askedOf = (census: Census) => (event: CensusEvent) => {
   const held = A.flatMap(tallies, (tally) =>
     A.map(Str.split(" + ")(tally.name), (name) => ({
       name,
-      started: tally.runs - tally.skipped,
+      started: tally.runs - tally.noRunner,
       measured: tally.runs - tally.leftOut,
       p95: tally.work.p95
     }))
@@ -410,13 +440,14 @@ const askedOf = (census: Census) => (event: CensusEvent) => {
       name,
       started: Num.sumAll(A.map(ofJob, (one) => one.started)),
       measured: Num.sumAll(A.map(ofJob, (one) => one.measured)),
-      longest: A.last(A.sort(A.getSomes(A.map(ofJob, (one) => one.p95)), Duration.Order))
+      longest: longestOf(A.map(ofJob, (one) => one.p95))
     }
   })
 }
 
 /**
- * The jobs each event skipped in every run of the window, one sentence for each event that has any.
+ * The jobs no run of an event gave a runner in the window, skipped or cancelled while they waited, one sentence for each
+ * event that has any.
  *
  * **Details**
  *
@@ -441,7 +472,7 @@ export const notStarted = (census: Census): ReadonlyArray<string> =>
 
 /**
  * The jobs each event started and that have fewer than {@link answeredFloor} measured runs on it, one sentence for each
- * event that has any, each job with its slowest run.
+ * event that has any, each job with how many of the runs that started it were measured and its slowest run.
  *
  * **Details**
  *
@@ -456,10 +487,14 @@ export const slowestJudged = (census: Census): ReadonlyArray<string> =>
     census.events,
     Filter.fromPredicateOption(({ event }: EventTally) => {
       const few = A.filter(askedOf(census)(event), (job) => job.measured > 0 && job.measured < answeredFloor)
-      const each = A.map(few, (job) => `${job.name} (${groupedCount(job.measured)}, ${secondsCell(job.longest)} s)`)
+      const each = A.map(
+        few,
+        (job) =>
+          `${job.name} (${groupedCount(job.measured)} of ${groupedCount(job.started)} started, ${secondsCell(job.longest)} s)`
+      )
       return A.isReadonlyArrayNonEmpty(each)
         ? O.some(
-            `${event}: judged by the slowest run, with fewer than ${answeredFloor} measured (runs, slowest): ${A.join(each, ", ")}.`
+            `${event}: judged by the slowest run, with fewer than ${answeredFloor} measured (measured runs, slowest): ${A.join(each, ", ")}.`
           )
         : O.none()
     })
@@ -474,6 +509,10 @@ export const slowestJudged = (census: Census): ReadonlyArray<string> =>
  * with fewer than {@link answeredFloor} runs that ended in success or failure is a reason too, so a window
  * that saw no merge group cannot pass. So is a job the event started that no run measured. A job with fewer than
  * {@link answeredFloor} measured runs is over when one of them is: {@link slowestJudged} names those jobs.
+ *
+ * A cancelled run measures nothing, yet one stopped after it had held its runner for longer than the ceiling took longer
+ * than the ceiling. It is a reason whatever the p95, so a job stopped at its own time limit cannot pass on the runs that
+ * ended.
  *
  * The plan packs short jobs onto one runner, whose name joins theirs with " + ", and packs them differently from one
  * pull request to the next. So a job's measured runs are counted over every runner that held it, while each runner's own
@@ -506,10 +545,19 @@ export const ceilingProblems = (input: {
           `${tally.event}: ${tally.name} takes ${secondsWord(p95)} s at p95 over ${groupedCount(tally.runs - tally.leftOut)} runs, more than ${secondsWord(ceiling)} s.`
       )
     )
+  const cutOff = (tally: JobTally): O.Option<string> =>
+    tally.stopped.pipe(
+      O.filter(Duration.isGreaterThan(ceiling)),
+      O.map(
+        (stopped) =>
+          `${tally.event}: ${tally.name} was cancelled after ${secondsWord(stopped)} s on its runner, more than ${secondsWord(ceiling)} s, so it takes longer than that.`
+      )
+    )
   return [
     ...A.filterMap(census.events, Filter.fromPredicateOption(tooFew)),
     ...A.flatMap(census.events, unmeasured),
-    ...A.filterMap(census.jobs, Filter.fromPredicateOption(over))
+    ...A.filterMap(census.jobs, Filter.fromPredicateOption(over)),
+    ...A.filterMap(census.jobs, Filter.fromPredicateOption(cutOff))
   ]
 }
 

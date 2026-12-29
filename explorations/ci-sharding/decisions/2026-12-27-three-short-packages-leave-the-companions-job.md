@@ -13,6 +13,8 @@ options:
 recommended: "Move the three packages"
 answer: "Move the three packages"
 decides: goals/five-minute-jobs#3
+superseded_by:
+  - "explorations/ci-sharding/decisions/2026-12-29-the-three-packages-moved-with-pull-request-2480#where it stands"
 ---
 
 # Whether three short packages leave the companions' job

@@ -78,8 +78,8 @@ bun cli/src/bin.main.ts admin found-organization --url <the printed HTTPS URL> -
 On this machine the command signs in as the local operator and needs no token. If `apps/inventory/.dev.vars` sets
 `AUTH_OPERATOR_EMAILS`, keep `priya@example-works.test` in the list or neither the start nor this command can found.
 
-The lightweight app founds nothing. Its models live in memory and it has no operator, so make People changes under
-`bun run dev`.
+The lightweight app founds nothing. Its models live in memory and it has no operator, so a new account there waits
+until an admin of a seeded organization adds it on People. To found an organization, use `bun run dev`.
 
 ## Private telemetry
 
