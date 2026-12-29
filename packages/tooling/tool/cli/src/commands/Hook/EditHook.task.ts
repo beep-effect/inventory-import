@@ -51,6 +51,7 @@ import { emptyChecksSpec, moduleHeadersSpec, nativeArraysSpec } from "../Laws/Id
 import { checkoutOf } from "../Laws/Scripts.check.ts"
 import { SweepFinding, sweepFiles } from "../Laws/Sweep.check.ts"
 import { SwitchFinding, readSwitches, readsSwitches } from "../Laws/Switch.check.ts"
+import { TagsFinding, tagsFile } from "../Laws/Tags.check.ts"
 import { UnionsFinding, unionsFiles } from "../Laws/Unions.check.ts"
 import { LawRead } from "../Laws/internal/budget.ts"
 import type { EditLedger } from "../Laws/internal/ledger.ts"
@@ -180,7 +181,12 @@ const lawHooks: R.ReadonlyRecord<LawHook, LawHookSpec> = {
       byFile({ law: "readonly" }),
       byFile({ law: "test-asserts" }),
       byFile({ law: "test-bodies" }),
-      byFile({ law: "unrun-examples" })
+      byFile({ law: "unrun-examples" }),
+      {
+        law: "tags",
+        report: ({ file }) =>
+          Effect.map(tagsFile(file), judgment<TagsFinding>(TagsFinding.guards.At)(TagsFinding.tagsSentence))
+      }
     ]
   }
 }

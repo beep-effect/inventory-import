@@ -59,8 +59,16 @@ const baselineGraduatedLaws: ReadonlyArray<string> = ["comment-paths"]
 /** The name `hook edit` refuses a type error under. The type-check ran only in CI at the baseline. */
 const typeCheckName = "types"
 
+/** Laws with no ledger that ran only in CI at the baseline and answer at the edit now. */
+const movedToEditLaws: ReadonlyArray<string> = ["tags"]
+
 /** The late checks `hook edit` answers for, by the names it refuses under. */
-const lateAtEdit: ReadonlyArray<string> = A.flatten([ByFileLaw.literals, baselineGraduatedLaws, [typeCheckName]])
+const lateAtEdit: ReadonlyArray<string> = A.flatten([
+  ByFileLaw.literals,
+  baselineGraduatedLaws,
+  movedToEditLaws,
+  [typeCheckName]
+])
 
 /**
  * The names a refusal is late under: the committed late checks, the partition names GitHub shows for matrix jobs, and

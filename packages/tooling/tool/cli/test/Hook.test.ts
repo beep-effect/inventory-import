@@ -182,6 +182,45 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the hooks afte
   )
 
   it.effect(
+    "refuses a tag told apart by hand at its line with what to write, and leaves a vendored copy and the repair alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | PlatformError.PlatformError,
+      Scope.Scope | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
+    > {
+      const byHand = `${header}export const held = (x: O.Option<string>) => x._tag === "Some"\n`
+      const root = yield* checkout({
+        "packages/x/src/byHand.ts": byHand,
+        "packages/x/src/given.ts": `${header}export const held = (x: O.Option<string>) => O.isSome(x)\n`,
+        "packages/kit/vendor.json": "{}",
+        "packages/kit/src/byHand.ts": byHand
+      })
+      yield* onMain().pipe(fromRoot(root))
+      const answer = (file: string) =>
+        lawHooksAnswerOn({
+          edited: { root, file: `${root}/${file}` },
+          payload: edit(`${root}/${file}`),
+          here: root,
+          relay: false
+        }).pipe(fromRoot(root))
+      const refused = yield* answer("packages/x/src/byHand.ts")
+      const reply = O.getOrThrow(refused)
+      expect(reply.refused).toEqual([expect.objectContaining({ law: "tags", lines: 2, useful: true })])
+      const line = A.length(Str.split("\n")(header))
+      expect(O.getOrThrow(reply.refusal)).toContain(`packages/x/src/byHand.ts:${line}  `)
+      expect(O.getOrThrow(reply.refusal)).toContain("O.isSome or O.match")
+      for (const file of ["packages/x/src/given.ts", "packages/kit/src/byHand.ts"]) {
+        const passed = yield* answer(file)
+        passed.pipe(
+          O.flatMap((said) => said.refusal),
+          assertNone
+        )
+      }
+    }, Effect.scoped),
+    60_000
+  )
+
+  it.effect(
     "run the laws of this checkout on the file, and say the words of each law that refuses",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
