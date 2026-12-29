@@ -19,7 +19,7 @@ import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
-import type { Repo } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { localFolderOf } from "../Cache/CacheEnrollment.schema.ts"
 import type { LocalStage } from "../Check/CheckChanged.schema.ts"
@@ -43,12 +43,20 @@ import { workflowDrift } from "../Laws/WorkflowFingerprints.check.ts"
 import { PushCache, pushCacheOf } from "./PrePushCache.schema.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
-import { plannedWorkflows } from "./PrePushWorkflows.data.ts"
-import { WorkflowDrift } from "./PrePushWorkflows.schema.ts"
+import { WorkflowDrift, WorkflowFingerprint } from "./PrePushWorkflows.schema.ts"
+
+/** The table of fingerprints, from the root of a checkout. */
+const fingerprintTable = "packages/tooling/tool/cli/src/commands/Ci/PrePushWorkflows.data.ts"
 
 /**
  * Refuses to claim CI coverage until the current workflows have been reviewed alongside the local plan. It reads the
  * difference through `workflowDrift`, as `laws workflow-fingerprints` does, so the hook and the law cannot disagree.
+ *
+ * **Details**
+ *
+ * The fingerprints are those of the checkout under test, in `cwd`, read as text. This program can be `main`'s, whose own
+ * table names `main`'s workflows: by that one, every branch that changes a workflow would be refused, whatever
+ * fingerprint it wrote. Nothing else of the checkout has a say here. A table that is missing or cannot be read refuses.
  *
  * @category programs
  */
@@ -56,7 +64,19 @@ export const verifyPrePushWorkflows = Effect.fn("PrePush.verifyWorkflows")(funct
   cwd: string
 ): Effect.fn.Return<void, PlatformError.PlatformError | RepoError, Repo | FileSystem.FileSystem> {
   const dir = `${cwd}/.github/workflows`
-  const drifts = yield* workflowDrift({ folder: dir, planned: plannedWorkflows })
+  const repo = yield* Repo
+  const source = yield* repo.text(`${cwd}/${fingerprintTable}`)
+  const planned = yield* WorkflowFingerprint.inSource(source).pipe(
+    Effect.fromOption,
+    Effect.mapError(() =>
+      RepoError.make({
+        path: fingerprintTable,
+        message:
+          "The workflows' fingerprints could not be read. Write each row as a file name and a SHA-256, both as plain strings."
+      })
+    )
+  )
+  const drifts = yield* workflowDrift({ folder: dir, planned })
   if (A.isReadonlyArrayNonEmpty(drifts))
     return yield* RepoError.make({ path: dir, message: A.join(A.map(drifts, WorkflowDrift.driftSentence), " ") })
 })

@@ -7,10 +7,14 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { blankComments } from "../../Sync.rules.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -66,6 +70,10 @@ export declare namespace WorkflowFileName {
   export type Encoded = string
 }
 
+/** One row of the table as `PrePushWorkflows.data.ts` writes it, and how a row starts. */
+const tableRow = /WorkflowFingerprint\.make\(\{\s*file:\s*"([^"]*)",\s*sha256:\s*"([^"]*)",?\s*\}\)/g
+const rowStart = /WorkflowFingerprint\.make\(/g
+
 /**
  * A workflow file the pre-push plan was reviewed against
  *
@@ -81,7 +89,21 @@ export class WorkflowFingerprint extends S.Opaque<WorkflowFingerprint, { readonl
     file: WorkflowFileName.pipe(S.annotateKey({ description: "The file in the workflows folder" })),
     sha256: Sha256Hex.pipe(S.annotateKey({ description: "Its bytes' SHA-256 when the plan was last reviewed" }))
   }).pipe($I.annotate("WorkflowFingerprint", { description: "A workflow file the pre-push plan was reviewed against" }))
-) {}
+) {
+  /**
+   * The rows a `PrePushWorkflows.data.ts` holds, read as text and never run: none when it has no row, or one that is
+   * not a file name and a SHA-256 written out.
+   */
+  static readonly inSource = (source: string): O.Option<ReadonlyArray<WorkflowFingerprint>> => {
+    const code = blankComments(source)
+    const rows = A.map(A.fromIterable(Str.matchAll(tableRow)(code)), ([, file, sha256]) =>
+      S.decodeUnknownOption(WorkflowFingerprint)({ file, sha256 })
+    )
+    return A.isReadonlyArrayNonEmpty(rows) && rows.length === A.length(A.fromIterable(Str.matchAll(rowStart)(code)))
+      ? O.all(rows)
+      : O.none()
+  }
+}
 
 export declare namespace WorkflowFingerprint {
   /**
