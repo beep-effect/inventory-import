@@ -756,7 +756,6 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents refused` | Read the private list of a store's erased sessions, which this machine then leaves out |
 | `bun run beep agents restore` | Write one stored Claude Code session into a new folder, with its sub-agents' files, and compare each file with its original where this machine captured it. The store is read with AGENT_RECORD_REBUILD |
 | `bun run beep agents search` | Find messages of Claude Code sessions by their words, in the private table that build-briefings gathers on this machine |
-| `bun run beep agents stored-keys` | Count the secrets that still stand in the Worker's store, by kind, and the lines nobody can read. It prints numbers only and writes nothing. The store is read with AGENT_RECORD_REBUILD |
 | `bun run beep agents view` | View one locally rebuilt session as OpenTelemetry spans. The viewer listens only on loopback and closes when the command ends |
 | `bun run beep agents mcp` | Serve private briefings and read-only Witness SQL over local MCP for an enrolled repository. |
 | `bun run beep agents briefing-reads` | Print confirmed briefing reads for a session or unread tool-call coverage for a UTC day. |
