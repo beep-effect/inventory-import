@@ -16,6 +16,7 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import type { OwnerList } from "@beep/agent-record-model/Owner"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { modelLine } from "./support/ModelLines.fixture.ts"
 import type { PlannedNeeds } from "./support/PlannedRun.fixture.ts"
@@ -105,7 +106,8 @@ layer(services)("a session whose private copy used a folder that could not be re
 })
 
 /** What stands of the transcript of the copy's helper: a last line that was half written, all of it, or nothing. */
-type Beside = "Half" | "Whole" | "Nothing"
+const Beside = LiteralKit(["Half", "Whole", "Nothing"])
+type Beside = typeof Beside.Type
 
 layer(services)("a session whose private copy had a line that was only half written", (it) => {
   const cases: ReadonlyArray<{
