@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { emptyWhenLeftOut } from "@beep/schema/Wire"
+
 import { ItemWriteSkip } from "../Import/values/ItemWriteTotals.value.ts"
 import { ItemKept } from "../Import/values/TakeBackWalk.value.ts"
 import { Fields, SkuKey, Version } from "../Item/ItemText.schema.ts"
@@ -89,6 +91,13 @@ export declare namespace WriteOutcome {
   export type Encoded = Created.Encoded | Updated.Encoded | Skipped.Encoded
 }
 
+// Whether the walk names the step's row once undone: a confirm after the one that wrote it may have given it another
+// outcome. Left out of a step that is not named, as of one recorded before steps said it.
+const named = S.Boolean.pipe(
+  S.annotateKey({ description: "True when a later confirm may have given the row another outcome" }),
+  emptyWhenLeftOut({ empty: false, isEmpty: (named) => !named })
+)
+
 /**
  * The version to remove or restore for one row during a take-back
  *
@@ -96,8 +105,8 @@ export declare namespace WriteOutcome {
  * @category models
  */
 export const TakeBackStep = S.TaggedUnion({
-  Remove: { item: ItemInstance, sku: SkuKey, after: Version, row: RowKey },
-  Restore: { item: ItemInstance, sku: SkuKey, after: Version, fields: Fields, version: Version, row: RowKey }
+  Remove: { item: ItemInstance, sku: SkuKey, after: Version, row: RowKey, named },
+  Restore: { item: ItemInstance, sku: SkuKey, after: Version, fields: Fields, version: Version, row: RowKey, named }
 }).pipe($I.annotate("TakeBackStep", { description: "The version to remove or restore for one row during a take-back" }))
 export type TakeBackStep = typeof TakeBackStep.Type
 export declare namespace TakeBackStep {
@@ -121,6 +130,7 @@ export declare namespace TakeBackStep {
       readonly sku: SkuKey.Encoded
       readonly after: Version.Encoded
       readonly row: RowKey.Encoded
+      readonly named?: boolean
     }
   }
   /** The Restore case of {@link TakeBackStep}.
@@ -145,6 +155,7 @@ export declare namespace TakeBackStep {
       readonly fields: Fields.Encoded
       readonly version: Version.Encoded
       readonly row: RowKey.Encoded
+      readonly named?: boolean
     }
   }
   /** The journal record for TakeBackStep.
