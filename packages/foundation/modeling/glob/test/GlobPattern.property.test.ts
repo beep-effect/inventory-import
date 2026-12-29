@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -10,6 +11,15 @@ import { GlobPattern, GlobPatternError, GlobPatternOptions } from "@beep/glob/Gl
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+
+const outside = "\u{1000d}"
+
+// Half of the candidate's characters lie outside the basic plane, and every pattern part counts characters or is one.
+// The port keeps minimatch 10.x answers for backslashes, extglobs and the candidates "." and "..", so none is drawn.
+// literal-case: glob syntax, read as written by minimatch
+const PatternPart = S.Literals(["?", "?", "?", "*", "[!a]", "a", ".", outside])
+// literal-case: characters of a path, read as written by minimatch
+const CandidateCharacter = S.Literals(["a", ".a", outside, "\u{1f600}"])
 
 describe("GlobPattern schema and compilation laws", () => {
   it.effect.prop(
@@ -64,6 +74,23 @@ describe("GlobPattern schema and compilation laws", () => {
       assert.strictEqual(decoded.matches(candidate), minimatch(candidate, text, { platform: "linux" }))
       assert.strictEqual(recompiled.enumerationPrefix, decoded.enumerationPrefix)
       assert.strictEqual(recompiled.crossesSegments, decoded.crossesSegments)
+    }),
+    runs
+  )
+
+  it.effect.prop(
+    "counts characters outside the basic plane as the installed minimatch does",
+    [
+      Arbitrary.array(Arbitrary.schema(PatternPart), { minLength: 1, maxLength: 4 }),
+      Arbitrary.array(Arbitrary.schema(CandidateCharacter), { minLength: 1, maxLength: 4 }),
+      Arbitrary.schema(S.Boolean),
+      Arbitrary.schema(S.Boolean)
+    ],
+    Effect.fnUntraced(function* ([parts, characters, dot, nocase]): Effect.fn.Return<void, GlobPatternError> {
+      const pattern = A.join(parts, "")
+      const candidate = A.join(characters, "")
+      const compiled = yield* GlobPattern.compile(pattern, GlobPatternOptions.make({ dot, nocase }))
+      assert.strictEqual(compiled.matches(candidate), minimatch(candidate, pattern, { dot, nocase, platform: "linux" }))
     }),
     runs
   )
