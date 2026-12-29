@@ -46,14 +46,12 @@ const onePerPlace = (columns: ReadonlyArray<StagedColumn>): boolean =>
   A.dedupeWith(columns, (one, other) => one.index === other.index).length === columns.length &&
   O.exists(O.all(A.map(columns, startOf)), (starts) => A.dedupe(starts).length <= 1)
 
-/** Drawn columns made to agree: one a place, lettered from the first one's letter, or as far on as the last one fits. */
+/** Drawn columns made to agree: one a place, lettered from the first letter drawn, or as far on as the last one fits. */
 const lettered = (drawn: ReadonlyArray<StagedColumn>): ReadonlyArray<StagedColumn> => {
   const columns = A.dedupeWith(drawn, (one, other) => one.index === other.index)
   const room = A.reduce(columns, lastColumnIndex, (left, column) => Math.min(left, lastColumnIndex - column.index))
-  const start = A.head(columns).pipe(
-    O.flatMap((column) => columnFromLetters(column.letter)),
-    O.match({ onNone: () => 0, onSome: (at) => Math.min(at, room) })
-  )
+  const letters = A.getSomes(A.map(columns, (column) => columnFromLetters(column.letter)))
+  const start = A.reduce(letters, room, (left, at) => Math.min(left, at))
   return A.map(columns, (column) =>
     StagedColumn.make(Struct.assign(column, { letter: columnLetters(start + column.index) }))
   )

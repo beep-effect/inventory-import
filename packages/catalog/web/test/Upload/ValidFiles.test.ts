@@ -168,7 +168,7 @@ const receivedOf = Effect.fnUntraced(function* (
   starts: ReadonlyArray<UploadStart>
 ): Effect.fn.Return<UploadStart, S.SchemaError> {
   const [start, ...others] = starts
-  assertTrue(P.isNotUndefined(start) && others.length === 0, "expected one start")
+  assertTrue(P.isNotUndefined(start) && A.isReadonlyArrayEmpty(others), "expected one start")
   const wire = yield* UploadStart.encodeEffect(start)
   return yield* UploadStart.decodeEffect(wire)
 })

@@ -347,6 +347,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Reading/Spreadsheet.rules.ts",
       "src/Reading/values/Column.value.ts",
       "src/Reading/values/NoteKind.value.ts",
+      "src/Reading/values/RefusedFile.value.ts",
       "src/Reading/values/WorkbookFormat.value.ts",
       "src/Row/ForgetRow.rewrite.ts",
       "src/Row/Row.aggregate.ts",

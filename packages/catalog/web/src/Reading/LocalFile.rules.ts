@@ -71,11 +71,11 @@ export const readLocalFile = Effect.fn("LocalFile.read")(function* (input: {
 }): Effect.fn.Return<LocalFile, RefusedFile> {
   const { file, key, onProgress, sheet } = input
   const fileName = file.name
-  const unreadable = (said: Pick<FileProblem, "problem" | "todo"> & Partial<Pick<RefusedFile, "sheets">>) =>
+  const unreadable = (said: Pick<FileProblem, "problem" | "todo"> & Pick<RefusedFile, "sheets">) =>
     Effect.fail(
       RefusedFile.make({
         problem: FileProblem.make({ kind: "Unreadable", fileName, problem: said.problem, todo: said.todo }),
-        sheets: said.sheets ?? O.none()
+        sheets: said.sheets
       })
     )
   const todo = "Choose the file again."
@@ -107,13 +107,14 @@ export const readLocalFile = Effect.fn("LocalFile.read")(function* (input: {
           Effect.fail(
             RefusedFile.make({ problem: FileProblem.make(problem), sheets: listed(O.fromUndefinedOr(sheets)) })
           ),
-        Moved: () => unreadable({ problem: "The file changed while it was being read.", todo }),
-        Crashed: ({ message }) => unreadable({ problem: message, todo }),
+        Moved: () => unreadable({ problem: "The file changed while it was being read.", todo, sheets: O.none() }),
+        Crashed: ({ message }) => unreadable({ problem: message, todo, sheets: O.none() }),
         // Only a file of the prepared app that is not there: a damaged workbook is `Refused`.
         Outdated: () =>
           unreadable({
             problem: "The file reader could not load.",
-            todo: "Reconnect and prepare offline access again."
+            todo: "Reconnect and prepare offline access again.",
+            sheets: O.none()
           })
       })
     )
