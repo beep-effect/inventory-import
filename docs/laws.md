@@ -13,9 +13,9 @@ whose row for a law is written beside the law's command (`docs/standards/command
 take of each law and each standard, its reach, is a column of [the map](map.md#laws).
 
 At the edit, defaults, shapes and idioms include the six [by-file laws](../goals/back-pressure/history/2026-12-17-step-2-laws-at-the-edit.md).
-The hook targets 5 seconds and 1 GiB at the 95th percentile per digest. An optional shared checker
-can refuse TypeScript errors for the saved file. The [temporary server](../goals/back-pressure/history/2026-12-20-step-3-measurement.md)
-is off. CI still checks the full project. The orchestrator's minute timer sends the failing lines
+The hook targets 5 seconds and 1 GiB at the 95th percentile per digest. Where a machine runs the
+[shared type server](agents.md#when-a-check-refuses), the hook also refuses TypeScript errors in the saved file. CI still
+checks the full project. The orchestrator's minute timer sends the failing lines
 to the [owning session](agents.md#when-a-check-refuses).
 
 The documentation check reads the root and workspace READMEs against the
