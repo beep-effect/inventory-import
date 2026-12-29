@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
@@ -334,7 +335,9 @@ describe("a confirm that came since", () => {
   // Breaks when a take-back stays owed because an earlier choice had told of the confirm already.
   it("drops a take-back that hears of it after the draft did", () => {
     const delivery = ChoiceDelivery.cases.TakeBackSent.make({ sent, change: 4, undo: sent })
-    const draft = SharedDraft.make({ ...shared, opening: 1, choices: [SharedChoice.make({ id, delivery })] })
+    const draft = SharedDraft.make(
+      Struct.assign(shared, { opening: 1, choices: [SharedChoice.make({ id, delivery })] })
+    )
     const answer = SendAnswer.cases.Refused.make({ reason: ConfirmedSince.make({}) })
     expect(deliveryIn(takeBackAnswered({ draft, id, undo: sent.id, answer }))).toEqual(
       ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change: 4 }) })
@@ -345,7 +348,9 @@ describe("a confirm that came since", () => {
   it("leaves the next choice to be made on a read that holds the recorded one", () => {
     const delivery = ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change: 4 }) })
     const next = Uuid.make("c4a86d13-2f7b-49e0-8c35-90d1b7e6a2f4")
-    const before = SharedDraft.make({ ...shared, opening: 1, choices: [SharedChoice.make({ id, delivery })] })
+    const before = SharedDraft.make(
+      Struct.assign(shared, { opening: 1, choices: [SharedChoice.make({ id, delivery })] })
+    )
     expect(nextDelivery(chosen({ draft: before, id: next }))).toEqual(
       NextDelivery.cases.Build.make({ choice: next, importId, after: O.some(sent) })
     )
