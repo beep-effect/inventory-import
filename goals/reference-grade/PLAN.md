@@ -462,14 +462,14 @@ active stays open with its owner named.
 | 3 | "Why flagged?" has no tick box for picking rows one at a time | True: it reads the rows the view narrows to | Accepted as is by Benjamin, no tick box | done [decision](decisions/2026-12-03-why-flagged-keeps-no-tick-box.md) |
 | 4 | On a phone the result's grey line is cut to one line | True: `PageHeaderLine` truncates | Fix: the line wraps on a narrow screen, looked at at 375 px | done [history](history/2026-12-03-step-9-line-4.md) |
 | 5 | A filter typed on Items, then a click to another page within ⅓ s, is written into that page's address | True by reading: the guard compares the filters, not the page | Fix: the guard compares the page too, with a test of leaving the page, looked at | done [history](history/2026-12-03-step-9-line-5.md) |
-| 6 | A take-back restores at most ten replaces of one item in turn; no test of two rows replacing one SKU | The cap of ten is in D1's take-back; the model's saga has none. Two rows of one SKU now both wait, so the second half no longer happens | Owned: [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) layer 5, the D1 path removed | done [restore test](history/2026-12-20-step-9-restore-depth.md) |
-| 7 | A waiting row is held as decided by someone else when nobody decided it | True by reading; two neighbouring causes fixed (`c0de1987`, `91aada7b`) | Owned: alchemy-domain-uptake move 3 (the per-tab queue), then the case run again | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
-| 8 | A left-out row whose answer was lost is sent again over a colleague's put-back | True by reading in D1; the model refuses a press decided since | Owned: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
-| 9 | An accept unticked and ticked again behind a colleague's rematch is dropped without a word | True by reading | Owned: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
-| 10 | "Keep this tab's" beside a closed tab's decision keeps nothing | True: still offered on a refused side | Owned: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
-| 11 | A save on its way at a reload lands over a newer decision | True by reading | Owned: alchemy-domain-uptake move 3, the commands' ids and ordered queue | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
+| 6 | A take-back restores at most ten replaces of one item in turn; no test of two rows replacing one SKU | The cap of ten is in D1's take-back; the model's saga has none. Two rows of one SKU now both wait, so the second half no longer happens. **On December 29:** Gone with D1's take-back. [The saga](../../packages/catalog/domain/src/Item/TakeBackItems.saga.ts) has no limit, by reading, and [a test](../../packages/catalog/domain/test/TakeBackItems.test.ts) takes back two replaces of one item. The test of twelve was removed on December 26 (`89c389c33e`). A test past ten is owed before the re-rating | Owned, and that goal is done: [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) layer 5, the D1 path removed | done [restore test](history/2026-12-20-step-9-restore-depth.md) |
+| 7 | A waiting row is held as decided by someone else when nobody decided it | True by reading; two neighbouring causes fixed (`c0de1987`, `91aada7b`). **On December 29:** Fixed. [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts): "settles a waiting row after a colleague's …" | Owned, and that goal is done: alchemy-domain-uptake move 3 (the per-tab queue), then the case run again | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
+| 8 | A left-out row whose answer was lost is sent again over a colleague's put-back | True by reading in D1; the model refuses a press decided since. **On December 29:** Fixed. [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts): "Save again keeps a row included …" | Owned, and that goal is done: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
+| 9 | An accept unticked and ticked again behind a colleague's rematch is dropped without a word | True by reading. **On December 29:** Fixed. [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts): "a fresh untick and retick survive …" | Owned, and that goal is done: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
+| 10 | "Keep this tab's" beside a closed tab's decision keeps nothing | True: still offered on a refused side. **On December 29:** Fixed. [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts): "a refused choice in this tab leaves …" | Owned, and that goal is done: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
+| 11 | A save on its way at a reload lands over a newer decision | True by reading. **On December 29:** Fixed. [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts): "a save first delivered after a reload is held …" | Owned, and that goal is done: alchemy-domain-uptake move 3, the commands' ids and ordered queue | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
 | 12 | With rows waiting, Import asks "Import 155 items?" and then says nothing was imported | True: the dialog opens before the waiting rows are known | Fix after ui-grammar step 12: with rows waiting, Import goes to them | done [browser proof](history/2026-12-15-waiting-row.md) |
-| 13 | A refusal that arrives before the reopened import is read is dropped without a word | True: still open in `881bd4e7` | Owned: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
+| 13 | A refusal that arrives before the reopened import is read is dropped without a word | True: still open in `881bd4e7`. **On December 29:** Fixed. [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts): "a save refused before the reopened read arrives …" | Owned, and that goal is done: alchemy-domain-uptake move 3 | done [two reviewers](history/2026-12-20-step-9-two-reviewers.md) |
 | 14 | A file built to kill the parser still kills `tags:check`, `refs:check` and `try:check` | True; the check fails, never passes | Accepted as written by Benjamin: it fails closed | done [decision](decisions/2026-12-03-the-scan-checks-stay-as-written.md) |
 | 15 | `try:check` misses a `try` in a few doc-comment examples | True; `no-try.md` names the shapes | Accepted as written by Benjamin: the code missed never runs | done [decision](decisions/2026-12-03-the-scan-checks-stay-as-written.md) |
 | 16 | No test fails without the browser-storage guard in the review's kept store and the sign-in writes | Partly fixed: one guarded module, `@beep/browser` Storage, with its tests; a refused read of the kept store is tested, a refused write is not | Fix: a kept-store test where the write is refused | done [history](history/2026-12-03-step-9-line-16.md) |
@@ -488,11 +488,26 @@ and their reader. All eight [stored waiting tests](../../packages/catalog/web/te
 passed on December 21. Given an older save with waiting row 9 and held row 7, the reader restored only
 row 9. This settles the finding independently of the remaining Alchemy work.
 
+### December 29 reconciliation with the Alchemy adoption
+
+alchemy-domain-uptake is done, so rows 6–11 and 13 were [read again at `681825b0c2`](history/2026-12-29-step-9-rows-on-main.md).
+Rows 7–11 and 13 are held by the tests they had on December 20. For row 6 the test of twelve replacements was removed
+with the D1 path. What is left tests two, so nothing on `main` tests past the ten the finding was about. That test is owed
+before the re-rating. The browser check with two reviewers was not repeated.
+
 ## What waits on other goals
+
+The re-rating waits for the first five. The commit under review should hold no half-moved goal. Where each stands was
+read at `6b557a82a2` on December 29.
 
 | Waits for | What it gives this goal | Where it stands |
 | --- | --- | --- |
-| [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) | The review's acts on the model, so the bridge "D1 wins and it is logged" is gone and nothing at the reference point is half moved | active |
+| [inventory-comparison-feed](../inventory-comparison-feed/PLAN.md) | The offline review's copy of the stored items, finished. Nothing half moved at the commit under review | active. Steps 5 and 8 are `todo` |
+| [offline-import-sharing](../offline-import-sharing/PLAN.md) | A draft made offline becomes one shared import. Nothing half moved at the commit under review | active. Step 1 is done, 2 to 8 are `todo` |
+| [offline-import-readiness](../offline-import-readiness/PLAN.md) | A real file opened offline, and the limits measured. Nothing half moved at the commit under review | active. Steps 1 and 2 are done, 3 to 9 are `todo` |
+| [check-relevance](../check-relevance/PLAN.md) | Settled rules for which checks a change starts, and the reading that judges them | active. Step 6, the reading after, is `todo` |
+| [five-minute-jobs](../five-minute-jobs/PLAN.md) | Settled CI jobs, each p95 at most 300 seconds, and the census that judges them | active. Steps 2 and 3 are `doing`, 4 is `todo` |
+| [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) | The review's acts on the model, so the bridge "D1 wins and it is logged" is gone and nothing at the reference point is half moved | done, 2026-12-29 |
 | [repository-acceptance](../repository-acceptance/PLAN.md#closing-review-december-15) | The two reviewers' journey and the staging import with its take-back | Completion gate passed on December 16 |
 | [package-quality-loop](../package-quality-loop/PLAN.md#the-end-acceptance-on-main) | The package reviews before the re-rating | Completion gate passed on December 16 |
 | [ci-speed](../ci-speed/PLAN.md#closing-note) | The median longest job fell to 380 seconds against a 420-second target | Closed with an exception. Three November 29 pushes failed the full check. |
@@ -504,7 +519,22 @@ on December 29 without a recorded session, so this goal no longer waits for it.
 
 ## Current blocker
 
-At `2743357d84` on December 16, the completion gates for ci-speed and ci-cache still report the
+The five active goals at the top of [What waits on other goals](#what-waits-on-other-goals): inventory-comparison-feed,
+offline-import-sharing, offline-import-readiness, check-relevance and five-minute-jobs. The re-rating starts when all
+five are done, whenever that is.
+
+One test is owed before it too: a take-back of one item replaced more than ten times. The test of twelve was removed on
+December 26 (`89c389c33e`), and Step 9 row 6 has [what is left](history/2026-12-29-step-9-rows-on-main.md#row-6-the-twelve-replacement-test-is-gone).
+
+Two earlier blockers ended on December 29.
+
+- **The proofs.** [Twenty full runs](history/2026-12-29-twenty-proof-runs.md), started back to back, all passed. No
+  [night is waited for](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md) any more.
+- **The Alchemy adoption.** The goal is done and [its Step 9 rows are reconciled](#december-29-reconciliation-with-the-alchemy-adoption).
+
+### The proofs before December 29
+
+At `2743357d84` on December 16, the completion gates for ci-speed and ci-cache still reported the
 unchecked criteria above. Their closing notes preserve the limits of the evidence.
 
 The [December 18 and 19 scheduled proofs](history/2026-12-19-nightly-proofs.md) passed.
@@ -512,9 +542,6 @@ All 11 jobs passed on the [December 20 scheduled run](https://github.com/beep-ef
 at `235680fd21`, followed by the [December 21 scheduled pass](https://github.com/beep-effect/inventory-import/actions/runs/50864085697) for four of seven.
 The December 22 and 23 nights failed in two Catalog mutant shards, which reset the count. The
 [December 24 night](https://github.com/beep-effect/inventory-import/actions/runs/51618101973) passed.
-
-Since December 29 [no night is waited for](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md).
-Seven full proof runs started back to back, all passing, meet the criterion.
 
 On December 17 Catalog exploration reported a fourth skipped
 policy, `TellTheChannel`. [#2135](https://github.com/beep-effect/inventory-import/pull/2135)
@@ -528,17 +555,25 @@ from the scheduled pass that followed it. These changes addressed that morning's
 - [#1987](https://github.com/beep-effect/inventory-import/pull/1987) aligned the Catalog search with Verify's list of unread policies. At that point the search skipped both suggestion policies and `WriteOnConfirm`.
 - [#1989](https://github.com/beep-effect/inventory-import/pull/1989) split Catalog mutations across four jobs and Access mutations across two, and limited the remaining story-only packages to one at a time.
 
-Once alchemy-domain-uptake is complete,
-reconcile Step 9 rows 6–11 and 13 against its evidence before starting the independent Step 15 review.
-
 ## Step 15 review inputs
 
 The [inputs gathered on December 24](history/2026-12-24-step-15-review-inputs.md) hold the evidence, the reviewer
-brief and a marked slot for each input still missing. Its rule for counting nights and its first slot
-[were replaced on December 29](history/2026-12-29-proof-runs-are-counted-not-nights.md).
+brief and a marked slot for each input still missing. That page stays as written. Its rule for counting nights
+[was replaced on December 29](history/2026-12-29-proof-runs-are-counted-not-nights.md).
 
-After seven full proof runs started back to back have passed and the Alchemy reconciliation above is done, pin the
-reference commit and its passing push. Give independent reviewers in separate sessions the
+| Slot | Where it stands |
+| --- | --- |
+| 1, the proofs | Filled by [the twenty runs](history/2026-12-29-twenty-proof-runs.md). That page lists the model and mutant changes that came after them, #2554 first |
+| 2, the Alchemy reconciliation | Filled by [the seven rows on `main`](history/2026-12-29-step-9-rows-on-main.md) |
+| 3 to 9 | Open. They need the pinned commit or the reviewers |
+
+Two things on that page need care. Its mutant counts are from December 24: on December 29 the access domain has 93, the
+catalog domain 351 and the catalog contract 38, and the other packages are unchanged. Its command to count them prints
+the number of the file's sections. Use `jq '.mutants | length' packages/catalog/domain/mutants/mutants.json`.
+
+When the five goals under [Current blocker](#current-blocker) are done and the test owed there is on `main`, pin the reference commit and its passing push.
+First judge whether the model and mutant changes since the twenty runs call for the proofs to run again.
+Give independent reviewers in separate sessions the
 [same ten measures](SPEC.md#objective), the baseline and this plan. Exclude authors of this goal.
 Have each reviewer cite evidence on that commit and identify anything they could not reproduce.
 Include the twenty main pushes, merge checks, nightly jobs, rule and mutant coverage, the map,
