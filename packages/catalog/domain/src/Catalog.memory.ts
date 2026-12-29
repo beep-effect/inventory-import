@@ -70,6 +70,7 @@ import {
   MemUpdate,
   MemUpload
 } from "./CatalogRows.memory.ts"
+import { UploadAttemptsMemory } from "./Delivery/UploadAttempts.memory.ts"
 import type { ImportStoreShape } from "./Import/ImportStore.port.ts"
 import { ImportStore } from "./Import/ImportStore.port.ts"
 import { Draft } from "./Import/values/Draft.value.ts"
@@ -287,7 +288,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const uploads = memoryUploads({ ref, random })
     const drafts = memoryDrafts({ ref })
     const confirms = memoryConfirms({ ref })
-    const startedUpload: ImportStoreShape["startedUpload"] = uploads.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = uploads.findUpload
     const putChunk: ImportStoreShape["putChunk"] = uploads.putChunk
@@ -350,7 +350,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     )
     return ImportStore.of({
       recordDownload,
-      startedUpload,
       beginUpload,
       findUpload,
       putChunk,
@@ -534,6 +533,7 @@ export const catalogMemoryWith = (
 ): Layer.Layer<CatalogPorts | CatalogMemoryRef | LegacyMemory> =>
   Layer.mergeAll(
     ImportStoreMemory,
+    UploadAttemptsMemory,
     legacyMemory,
     SuggestionStoreMemory,
     AssistantLogMemory,

@@ -77,6 +77,7 @@ import {
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
+import { UploadAttemptsMemory } from "@inventory/catalog-domain/Delivery/UploadAttempts.memory"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
@@ -322,7 +323,12 @@ const InMemoryModels = ModelAllowanceOverUsage.pipe(
 )
 
 /** The catalog's stores in memory, on one state of their own. */
-const InMemoryStores = Layer.mergeAll(ImportStoreMemory, SuggestionStoreMemory, AssistantLogMemory).pipe(
+const InMemoryStores = Layer.mergeAll(
+  ImportStoreMemory,
+  UploadAttemptsMemory,
+  SuggestionStoreMemory,
+  AssistantLogMemory
+).pipe(
   // Merged, so a test can land a write no handler makes (`decisionLanded`) in the twins the handlers read.
   Layer.provideMerge(CatalogMemoryRef.layer)
 )

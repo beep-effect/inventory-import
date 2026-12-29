@@ -28,7 +28,7 @@ import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageIm
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { abandonedAfter } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
-import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
+import { NotUploading, UploadEnded } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import * as UploadState from "@inventory/catalog-domain/Upload/Upload.state"
 import * as BeginUpload from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
 import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
@@ -171,9 +171,17 @@ it.effect(
       ),
       Story.when(discard),
       Story.rejected(NotUploading.make({})),
-      // A cancelled upload is not begun again, and is not staged.
+      // A cancelled upload is not begun again, and is not staged. Its starter is told how it ended, a colleague and
+      // another organization are not.
+      Story.when(begin),
+      Story.rejected(UploadEnded.make({ stands: "Discarded" })),
+      Story.provide(CurrentActor, dana),
       Story.when(begin),
       Story.rejected(AlreadyBegun.make({})),
+      Story.provide(CurrentActor, oli),
+      Story.when(begin),
+      Story.rejected(AlreadyBegun.make({})),
+      Story.provide(CurrentActor, ana),
       Story.when(stage),
       Story.rejected(NotUploading.make({})),
       Story.then(upload),
@@ -209,7 +217,7 @@ it.effect("an unfinished upload ends 60 minutes after it began, and not a millis
     Story.when(discard),
     Story.rejected(NotUploading.make({})),
     Story.when(begin),
-    Story.rejected(AlreadyBegun.make({})),
+    Story.rejected(UploadEnded.make({ stands: "Expired" })),
     Story.then(upload),
     Story.then(life)
   )
@@ -224,6 +232,9 @@ it.effect("an upload finished at minute 59 is left as it ended when its deadline
     Story.when(stage),
     Story.then(upload, finished),
     Story.then(life, staged),
+    Story.when(begin),
+    Story.rejected(UploadEnded.make({ stands: "Finished" })),
+    Story.then(upload),
     Story.advance(minute),
     Story.then(upload),
     Story.then(life),

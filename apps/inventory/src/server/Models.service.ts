@@ -25,6 +25,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
@@ -62,6 +63,7 @@ import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ViewReaderShape } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
@@ -126,7 +128,7 @@ import type { DeciderStatus } from "@inventory/catalog-domain/Suggestion/Decider
 import type { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
-import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
+import { NotUploading, UploadEnded } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { UploadCommands } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { AlreadyBegun } from "@inventory/catalog-domain/Upload/commands/BeginUpload.command"
@@ -1011,8 +1013,14 @@ export const StageUploadOverCatalog = Layer.effect(
   })
 )
 
-/** The refusals an upload's begin and cancel are answered with; anything else is a defect of the send. */
-const UploadRefused = S.Union([NotPermitted, AlreadyBegun, NotUploading]).pipe(
+/** The refusals an upload's begin is answered with; anything else is a defect of the send. */
+const BeginRefused = S.Union([NotPermitted, AlreadyBegun, UploadEnded]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+
+/** The refusals an upload's cancel is answered with; anything else is a defect of the send. */
+const DiscardRefused = S.Union([NotPermitted, NotUploading]).pipe(
   S.toTaggedUnion("_tag"),
   withStatics((schema) => ({ is: S.is(schema) }))
 )
@@ -1032,9 +1040,10 @@ const needsEditor = (actor: Member): Effect.Effect<never, Forbidden> =>
  *
  * **Details**
  *
- * A begin goes under the command id `upload:<key>` and a cancel under `discard:<id>`, so either sent again is answered
- * with the first receipt. `AlreadyBegun` is an upload the model already holds and `NotUploading` one it holds as not on
- * its way: neither is a failure of the request, and the endpoint goes on.
+ * A begin goes under a command id of its own each time, so the model answers how the upload stands now and not with the
+ * first receipt: `AlreadyBegun` is an upload on its way and `UploadEnded` says how one ended. A cancel goes under
+ * `discard:<id>`, and sent again is answered with the first receipt. `NotUploading` is an upload the model holds as not
+ * on its way, and the endpoint goes on to delete its pieces. None of the three is a failure of the request.
  *
  * @category layers
  */
@@ -1042,26 +1051,27 @@ export const UploadCommandsOverCatalog = Layer.effect(
   UploadCommands,
   Effect.gen(function* () {
     const models = yield* Models
+    const random = yield* SecureRandom.SecureRandom
     const begun: UploadCommandsShape["begun"] = Effect.fn("UploadCommands.begun")(function* ({
       uploadId,
-      key,
       rows,
       pieces,
       actor
-    }): Effect.fn.Return<void, Forbidden | StorageUnavailable> {
+    }): Effect.fn.Return<UploadStanding, Forbidden | StorageUnavailable> {
       const headers = yield* carriedNow
-      const commandId = `upload:${key}`
+      const sending = yield* random.uuidV4()
+      const commandId = `begin:${sending}`
       yield* namesFlow(commandId)
       const sent = Effect.flatMap(models.catalogServer, (server) =>
         server.BeginUpload({ uploadId, rows, pieces }, { commandId, headers })
       )
-      yield* sent.pipe(
-        Effect.asVoid,
+      return yield* sent.pipe(
+        Effect.as(UploadStanding.Enum.Uploading),
         Effect.scoped,
-        Effect.catchIf(UploadRefused.is, Effect.fail, workerFailed({ step: "UploadCommands.begun", during: "Write" })),
+        Effect.catchIf(BeginRefused.is, Effect.fail, workerFailed({ step: "UploadCommands.begun", during: "Write" })),
         Effect.catchTags({
-          AlreadyBegun: () => Effect.void,
-          NotUploading: () => Effect.void,
+          AlreadyBegun: () => Effect.succeed(UploadStanding.Enum.Uploading),
+          UploadEnded: ({ stands }) => Effect.succeed(stands),
           NotPermitted: () => needsEditor(actor)
         })
       )
@@ -1080,12 +1090,11 @@ export const UploadCommandsOverCatalog = Layer.effect(
         Effect.asVoid,
         Effect.scoped,
         Effect.catchIf(
-          UploadRefused.is,
+          DiscardRefused.is,
           Effect.fail,
           workerFailed({ step: "UploadCommands.discarded", during: "Write" })
         ),
         Effect.catchTags({
-          AlreadyBegun: () => Effect.void,
           NotUploading: () => Effect.void,
           NotPermitted: () => needsEditor(actor)
         })
@@ -1093,7 +1102,7 @@ export const UploadCommandsOverCatalog = Layer.effect(
     })
     return UploadCommands.of({ begun, discarded })
   })
-)
+).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
 /** The refusals a confirm's send is answered with, and the wait for `DraftRows` before it. */
 const ConfirmRefusal = S.Union([
