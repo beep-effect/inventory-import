@@ -6,7 +6,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { GridRow, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import {
   columnLetter,
@@ -16,7 +15,9 @@ import {
   numberText
 } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
+import type { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
 import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
+import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 
 const t = (text: string): Cell => (Str.isEmpty(text) ? Cell.empty : Cell.make({ type: "Text", text }))
 const n = (value: number): Cell => Cell.make({ type: "Number", text: numberText(value) })
@@ -85,7 +86,7 @@ describe("columnLetter and describeRows", () => {
 describe("describeWorkbook", () => {
   it.effect(
     "reads the first visible sheet on a tie and names the other sheet",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedFile> {
       const table = yield* describeWorkbook({
         fileName: "tie.xlsx",
         sheets: [sheet(items, "First"), sheet(items, "Second")],
@@ -102,7 +103,7 @@ describe("describeWorkbook", () => {
 
   it.effect(
     "skips an empty first sheet and says which sheet it read",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedFile> {
       const table = yield* describeWorkbook({
         fileName: "stock.xlsx",
         sheets: [sheet(grid([]), "Sheet1"), sheet(items, "Items")],
@@ -122,7 +123,7 @@ describe("describeWorkbook", () => {
 
   it.effect(
     "reads the largest hidden sheet when no visible sheet has data",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedFile> {
       const smaller = grid([
         [t("SKU"), t("Qty")],
         [t("SMALL"), n(1)]
@@ -172,7 +173,7 @@ describe("describeWorkbook", () => {
     }
   ])(
     "keeps the total rows and names them in one warning for $labels",
-    Effect.fnUntraced(function* ({ labels, rows, message }): Effect.fn.Return<void, FileProblem> {
+    Effect.fnUntraced(function* ({ labels, rows, message }): Effect.fn.Return<void, RefusedFile> {
       const totalRows = A.map(labels, (label) => [t(label), n(12)])
       const table = yield* describeWorkbook({
         fileName: "stock.xlsx",
@@ -189,7 +190,7 @@ describe("describeWorkbook", () => {
 
   it.effect(
     "prefers a wide table over a longer one-column notes sheet",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedFile> {
       const notes = grid(A.makeBy(5, (i) => [t(`Note ${i}`)]))
       const table = yield* describeWorkbook({
         fileName: "stock.xlsx",
@@ -208,7 +209,7 @@ describe("describeWorkbook", () => {
 
   it.effect(
     "flags a formula without a saved result, a hidden column and merged cells inside the data",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedFile> {
       const g = gridWith(
         [
           [t("Group"), t("SKU"), t("Qty")],
@@ -232,9 +233,37 @@ describe("describeWorkbook", () => {
     })
   )
 
+  it.effect.each([
+    {
+      name: "with no row of column names on the sheet it picked",
+      picked: grid([[n(1), n(2), n(3)]]),
+      kind: "NoHeaderRow",
+      rows: 1
+    },
+    { name: "with no value on any sheet", picked: grid([]), kind: "Empty", rows: 0 }
+  ])(
+    "refuses a workbook $name and lists every sheet, so another can be chosen",
+    Effect.fnUntraced(function* ({ picked, kind, rows }): Effect.fn.Return<void, SpreadsheetTable> {
+      const small = grid(rows === 0 ? [] : [[t("SKU")]])
+      const refused = yield* describeWorkbook({
+        fileName: "stock.xlsx",
+        sheets: [sheet(picked, "Numbers"), { name: "Items", visibility: "hidden", grid: small }],
+        sheet: O.none(),
+        notes: []
+      }).pipe(Effect.flip)
+      expect(refused.problem.kind).toBe(kind)
+      expect(refused.sheets).toEqual(
+        O.some([
+          { name: "Numbers", position: 1, visibility: "visible", rowCount: rows },
+          { name: "Items", position: 2, visibility: "hidden", rowCount: rows }
+        ])
+      )
+    })
+  )
+
   it.effect(
     "a one-column file still has a header",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedFile> {
       const table = yield* describeWorkbook({
         fileName: "skus.xlsx",
         sheets: [sheet(grid([[t("SKU")], [t("BRK-040")], [t("FW-M8")]]), "S")],

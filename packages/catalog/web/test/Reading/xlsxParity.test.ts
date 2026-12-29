@@ -15,6 +15,7 @@ import * as S from "effect/Schema"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
 import { readXlsx } from "@inventory/catalog-web/Reading/Xlsx.rules"
 
 import { asRecorded, readBytes, readText } from "../support/fixture.ts"
@@ -35,6 +36,7 @@ describe("@beep/xlsx reads every workbook as the SheetJS reader did", () => {
         const fileName = item.name
         const expected = yield* UnknownValue.FromJson.decodeEffect(readText(expectedUrl(item.name)))
         const next = yield* readXlsx({ onProgress: () => {}, fileName, bytes, sheet: item.sheet, notes: [] }).pipe(
+          Effect.catchTag("RefusedFile", ({ problem }) => Effect.fail(problem)),
           Effect.result
         )
         const nextJson = yield* asRecorded(next)
@@ -47,7 +49,7 @@ describe("@beep/xlsx reads every workbook as the SheetJS reader did", () => {
   // dropped the rows outside it without a word (rows 4 and 5 of this file). The new reader reads what the sheet holds.
   it.effect(
     "and reads the rows a sheet's declared extent leaves out",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | RefusedFile> {
       const bytes = yield* lyingExtent
       const table = yield* readXlsx({ onProgress: () => {}, fileName: "lying.xlsx", bytes, sheet: O.none(), notes: [] })
       expect(A.map(table.rows, (row) => row.rowNumber)).toEqual([2, 3, 4, 5])

@@ -35,6 +35,7 @@ import { Column } from "./values/Column.value.ts"
 import { CsvFormat } from "./values/CsvFormat.value.ts"
 import { ExtraCell } from "./values/ExtraCell.value.ts"
 import { Note } from "./values/Note.value.ts"
+import { RefusedFile } from "./values/RefusedFile.value.ts"
 import { Row } from "./values/Row.value.ts"
 import { SheetChoice } from "./values/SheetChoice.value.ts"
 import { SheetChoiceReason } from "./values/SheetChoiceReason.value.ts"
@@ -706,17 +707,20 @@ export interface SheetCount {
  * A workbook as the table of one of its sheets, from what is known of every sheet and the grid of the one that is
  * read. `sheet` is the person's choice; without it, or when it names no sheet, the sheet with the most data is read:
  * a visible one when any has data, otherwise a hidden one. Only the chosen
- * sheet's grid is asked for, so a reader need not hold the others.
+ * sheet's grid is asked for, so a reader need not hold the others. A refusal carries every sheet's summary, so another
+ * can be chosen.
  *
  * @category converting
  */
-export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* <E>(input: {
+export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* (input: {
   readonly fileName: string
   readonly sheets: ReadonlyArray<SheetCount>
   readonly sheet: O.Option<string>
   readonly notes: ReadonlyArray<Note>
-  readonly grid: (index: number) => Effect.Effect<{ readonly grid: SheetGrid; readonly notes: ReadonlyArray<Note> }, E>
-}): Effect.fn.Return<SpreadsheetTable, E | FileProblem> {
+  readonly grid: (
+    index: number
+  ) => Effect.Effect<{ readonly grid: SheetGrid; readonly notes: ReadonlyArray<Note> }, FileProblem>
+}): Effect.fn.Return<SpreadsheetTable, RefusedFile> {
   // Each sheet with its place and its summary, so a choice among them carries all three.
   const entries = A.map(input.sheets, (sheet, index) => ({
     index,
@@ -730,13 +734,14 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
   }))
   type Entry = (typeof entries)[number]
   const summaries: Array<SheetSummary> = A.map(entries, (entry) => entry.summary)
+  const refused = (problem: FileProblem) => RefusedFile.make({ problem, sheets: O.some(summaries) })
   const withData = A.filter(entries, (entry) => entry.sheet.filledCells > 0)
   const visibleWithData = A.filter(withData, (entry) => XlsxSheetState.is.visible(entry.sheet.visibility))
   // The first of the sheets holding the most cells.
   const largest = A.max(Order.mapInput(Order.Number, (entry: Entry) => entry.sheet.filledCells))
   const asked = O.flatMap(input.sheet, (name) => A.findFirst(entries, (entry) => entry.sheet.name === name))
   if (!A.isReadonlyArrayNonEmpty(withData)) {
-    return yield* Effect.fail(fileProblem.noValues({ fileName: input.fileName, where: "on any sheet" }))
+    return yield* Effect.fail(refused(fileProblem.noValues({ fileName: input.fileName, where: "on any sheet" })))
   }
   const chosen = O.getOrElse(asked, () =>
     largest(A.isReadonlyArrayNonEmpty(visibleWithData) ? visibleWithData : withData)
@@ -753,8 +758,11 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
       : visibleWithData.length === 1
         ? "OnlySheetWithData"
         : "MostData"
-  const read = yield* input.grid(index)
-  const layout = yield* layoutSheet({ fileName: input.fileName, sheetName: O.some(sheet.name), grid: read.grid })
+  const read = yield* Effect.mapError(input.grid(index), refused)
+  const layout = yield* Effect.mapError(
+    layoutSheet({ fileName: input.fileName, sheetName: O.some(sheet.name), grid: read.grid }),
+    refused
+  )
   const explanation = SheetChoiceReason.match(reason, {
     ChosenByPerson: () => "You chose this sheet.",
     OnlySheetWithData: () => "It is the only sheet with data.",
@@ -813,7 +821,7 @@ export const describeWorkbook = Effect.fn("SheetLayout.describeWorkbook")(functi
   readonly sheets: ReadonlyArray<WorkbookSheet>
   readonly sheet: O.Option<string>
   readonly notes: ReadonlyArray<Note>
-}): Effect.fn.Return<SpreadsheetTable, FileProblem> {
+}): Effect.fn.Return<SpreadsheetTable, RefusedFile> {
   return yield* describeSheets({
     fileName: input.fileName,
     sheets: A.map(input.sheets, (sheet) => ({

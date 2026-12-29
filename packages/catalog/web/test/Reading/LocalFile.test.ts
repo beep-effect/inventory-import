@@ -14,15 +14,14 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 
 import { afterEach, vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import type { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
 import { stageTable, stagingProblem, stagingTextProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { readLocalFile } from "@inventory/catalog-web/Reading/LocalFile.rules"
@@ -97,23 +96,25 @@ interface Chosen {
   readonly sheet: O.Option<string>
 }
 const local = ({ file, sheet }: Chosen) => readLocalFile({ file, sheet, key, onProgress: quiet })
-const refusal = (chosen: Chosen) => local(chosen).pipe(Effect.flip, Effect.orDie)
+const refused = (chosen: Chosen) => local(chosen).pipe(Effect.flip, Effect.orDie)
+const refusal = (chosen: Chosen) => Effect.map(refused(chosen), ({ problem }) => problem)
 
 /** What a read comes to, whichever way it was made: the head, the rows and the sheets, or the words of a refusal. */
 const readLocally = (chosen: Chosen) =>
   local(chosen).pipe(
-    Effect.map(({ start, chunks, workbook }) => ({
-      head: start.head,
-      rowCount: start.rowCount,
-      rows: A.flatMap(chunks, (chunk) => chunk.rows),
-      workbook
-    })),
+    Effect.mapBoth({
+      onFailure: ({ problem }) => problem,
+      onSuccess: ({ start, chunks, workbook }) => ({
+        head: start.head,
+        rowCount: start.rowCount,
+        rows: A.flatMap(chunks, (chunk) => chunk.rows),
+        workbook
+      })
+    }),
     Effect.result
   )
 const stagedOf = (table: SpreadsheetTable) => {
-  const { rows, ...staged } = stageTable({ table })
-  // An upload's notes name a row once. The reader names a row with two stray quotes twice.
-  const head = { ...staged, notes: A.map(staged.notes, (note) => Struct.assign(note, { rows: A.dedupe(note.rows) })) }
+  const { rows, ...head } = stageTable({ table })
   const workbook = SpreadsheetTable.Format.match({
     Csv: () => O.none<WorkbookDetails>(),
     Xlsx: ({ sheets, chosen }) => O.some(WorkbookDetails.make({ sheets, chosen }))
@@ -156,7 +157,7 @@ describe("a file read on the device is the file the online import reads", () => 
 
   it.effect(
     "a workbook called .csv is read as the workbook it is, with a note",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedFile> {
       useReader()
       const read = yield* local({ file: new File([bytesOf("sheets.xlsx")], "items.csv"), sheet: noSheet })
       expect(read.start.head.kind).toBe("Xlsx")
@@ -172,7 +173,7 @@ describe("the sheets of a workbook", () => {
 
   it.effect(
     "are listed with their rows and a suggestion, and the one asked for is read",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedFile> {
       useReader()
       const first = yield* local({ file: sheets(), sheet: noSheet })
       const listed = O.map(first.workbook, (book) => A.map(book.sheets, (sheet) => [sheet.name, sheet.rowCount]))
@@ -205,6 +206,40 @@ describe("the sheets of a workbook", () => {
       })
       const csv = yield* refusal({ file: textFile("SKU,Item\nA-1,Bolt\n"), sheet: O.some("Items") })
       expect(csv.problem).toBe('"items.csv" has no sheet named "Items".')
+    })
+  )
+})
+
+describe("a refused workbook lists its sheets, so another can be chosen", () => {
+  const sheetNames = (refusal: RefusedFile) =>
+    O.map(
+      refusal.sheets,
+      A.map(({ name }) => name)
+    )
+  const all = ["Read me", "Empty", "Items", "Lookup", "Old prices", "Bay 2"]
+
+  it.effect.each([
+    { refused: "the sheet read has no values", sheet: "Empty" },
+    { refused: "the sheet asked for is not there", sheet: "Bay 3" }
+  ])(
+    "when $refused",
+    Effect.fnUntraced(function* ({ sheet }): Effect.fn.Return<void> {
+      useReader()
+      const refusal = yield* refused({ file: sheets(), sheet: O.some(sheet) })
+      assertSome(sheetNames(refusal), all)
+    })
+  )
+
+  it.effect(
+    "and a CSV or a damaged workbook lists none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      useReader()
+      const csv = yield* refused({ file: textFile("SKU,Item\n"), sheet: noSheet })
+      const damaged = yield* refused({
+        file: new File([bytesOf("messy.xlsx").subarray(0, 3000)], "cut.xlsx"),
+        sheet: noSheet
+      })
+      expect([csv.sheets, damaged.sheets]).toEqual([O.none(), O.none()])
     })
   )
 })
@@ -309,7 +344,7 @@ describe("a read that did not finish", () => {
 
   it.effect(
     "gives the file only from every piece, in order and of the size announced",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | RefusedFile> {
       const { rows, begin, first, second, short, long, done } = yield* answers()
       const file = sample("items_clean.csv")
       const progress: Array<number> = []
@@ -341,7 +376,7 @@ describe("a read that did not finish", () => {
 
   it.effect(
     "refuses an answer whose rows came from another sheet than the one asked for or listed as read",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | RefusedFile> {
       const { begin, first, second, done } = yield* answers()
       const from = ({ sheet, chosen }: { readonly sheet: string; readonly chosen: string }) => [
         ReadMessage.Head({
@@ -387,7 +422,7 @@ describe("the words for a missing file of the app and for a damaged workbook", (
 
   it.effect(
     "a workbook reader that is not on the device asks to prepare again, and a CSV still opens",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded | FileProblem> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded | RefusedFile> {
       vi.resetModules()
       vi.doMock("../../src/Reading/Xlsx.rules.ts", () =>
         throwInTest(new DOMException("Failed to fetch dynamically imported module", "NetworkError"))
