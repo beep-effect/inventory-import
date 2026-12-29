@@ -8,7 +8,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { TagsFinding, tags } from "../src/commands/Laws/Tags.check.ts"
+import { TagsFinding, tags, tagsFile } from "../src/commands/Laws/Tags.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -18,6 +18,8 @@ const inRepository = Effect.gen(function* () {
   const found = yield* tags()
   return render(TagsFinding.tagsSentence)(found)
 })
+
+const isPlace = TagsFinding.isAnyOf(["At", "Unread"])
 
 const clean = "out: tags:check OK  no _tag is told apart or built by hand"
 
@@ -514,12 +516,65 @@ describe("laws tags", () => {
   )
 
   it.effect(
+    "says of one edited file what the run over the whole tree says of it, in every file either reads",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const read = [
+        "packages/catalog/domain/src/Rules.ts",
+        "packages/catalog/domain/src/deep/er/[id].ts",
+        "packages/client/Client.ts",
+        "packages/foundation/ui-system/ui/story.tsx",
+        "apps/inventory/src/App.tsx",
+        "apps/inventory/test/server/App.test.ts",
+        "scratchpad/idea.mts"
+      ]
+      const left = [
+        "packages/catalog/domain/Loose.ts",
+        "packages/catalog/domain/src/Rules.d.ts",
+        "packages/catalog/domain/src/ignored/Rules.ts",
+        "packages/foundation/ui-system/ui/src/components/table.tsx",
+        "packages/foundation/modeling/schema/test/Schema.test.ts",
+        "apps/inventory/cli/src/Run.ts",
+        "infra/src/Stack.ts",
+        "scratchpad/notes.js"
+      ]
+      const clean = "packages/catalog/domain/src/Clean.tsx"
+      const broken = "packages/catalog/domain/src/Broken.ts"
+      const files = [...read, ...left, clean, broken]
+      yield* inTree(
+        {
+          ...R.fromIterableWith([...read, ...left], (file) => [file, byHand]),
+          [clean]: given,
+          [broken]: "export const = 1\n",
+          "packages/foundation/modeling/schema/vendor.json": "{}",
+          ".gitignore": "ignored/\n"
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.run("git", ["init", "-q"])
+          const whole = yield* tags()
+          const places = A.filter(whole, isPlace)
+          const each = yield* Effect.forEach(files, (file) => tagsFile(repo.join(repo.root, file)), { concurrency: 1 })
+          for (const [file, found] of A.zip(files, each)) {
+            const held = A.filter(places, ({ place }) => Str.startsWith(`${file}:`)(place))
+            expect([file, A.filter(found, isPlace)]).toEqual([file, held])
+            expect([file, render(TagsFinding.tagsSentence)(found).failed]).toEqual([
+              file,
+              A.contains([...read, broken], file)
+            ])
+          }
+        })
+      )
+    })
+  )
+
+  it.effect(
     "fails when git cannot list the files: nothing checked is not nothing found",
     Effect.fnUntraced(
       function* (): Effect.fn.Return<Report, RepoError, Repo> {
         const repo = yield* Repo
         const found = yield* tags()
-        void repo
+        const one = yield* tagsFile(repo.join(repo.root, "packages/catalog/web/src/Step.tsx"))
+        expect(one).toEqual(found)
         return render(TagsFinding.tagsSentence)(found)
       },
       (rule) => inTree({ "packages/catalog/web/src/Step.tsx": byHand }, rule),

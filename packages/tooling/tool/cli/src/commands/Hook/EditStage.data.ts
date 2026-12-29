@@ -33,5 +33,6 @@ export const editStageLaws = [
   "readonly",
   "test-asserts",
   "test-bodies",
-  "unrun-examples"
+  "unrun-examples",
+  "tags"
 ] as const

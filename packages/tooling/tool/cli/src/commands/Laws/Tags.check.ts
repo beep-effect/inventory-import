@@ -41,52 +41,43 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
-import { readLines } from "../../Text.schema.ts"
+import { readLine, readLines } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Unread } from "./internal/budget.ts"
-import { listedWithVendor, ownListedFiles, unlistedCase } from "./internal/listed.ts"
+import { ownListedFiles, unlistedCase } from "./internal/listed.ts"
 import { HowKind, TagsRead, readTags } from "./internal/tagsCode.ts"
-import { vendoredPathspecs } from "./internal/uiPackages.ts"
+import { isVendoredUi } from "./internal/uiPackages.ts"
+
+/** The folders that hold our own code and every test, experiments included. */
+const ownFolders = A.make<[string, string, string]>("scratchpad", "apps", "packages")
+
+const ownFile =
+  /^(?:scratchpad\/(?:.*\/)?[^/]*\.(?:[cm]?ts|tsx)|(?:apps\/[^/]+|packages(?:\/.*)?)\/(?:src|test)\/(?:.*\/)?[^/]*\.tsx?|packages\/(?:client|review|foundation\/ui-system\/ui)\/(?:.*\/)?[^/]*\.tsx?)$/
 
 /**
- * Our own code and every test, including experiments. Each is a glob pathspec:
- * without the magic git reads `**` as `*`, so a pattern missed every file straight under its folder
- * (the app shell's `App.component.tsx`).
+ * Whether the law reads a file, from the root, before a `vendor.json` above it is asked for. The run over the whole
+ * tree and the run on one edited file share this answer, so neither reads a file the other leaves.
+ *
+ * **Example** (Reading a package's test and leaving the vendored kit)
+ *
+ * ```ts
+ * import { isTagsFile } from "./Tags.check.ts"
+ *
+ * isTagsFile("packages/tooling/tool/cli/test/Tags.test.ts") // => true
+ * isTagsFile("packages/foundation/ui-system/ui/src/components/button.tsx") // => false
+ * ```
+ *
+ * @category predicates
  */
-const ownCode = A.appendAll(
-  A.map(
-    [
-      "scratchpad/**/*.ts",
-      "scratchpad/**/*.tsx",
-      "scratchpad/**/*.mts",
-      "scratchpad/**/*.cts",
-      "apps/*/src/**/*.ts",
-      "apps/*/src/**/*.tsx",
-      "apps/*/test/**/*.ts",
-      "apps/*/test/**/*.tsx",
-      "packages/**/src/**/*.ts",
-      "packages/**/src/**/*.tsx",
-      "packages/**/test/**/*.ts",
-      "packages/**/test/**/*.tsx",
-      "packages/client/**/*.ts",
-      "packages/client/**/*.tsx",
-      "packages/review/**/*.ts",
-      "packages/review/**/*.tsx",
-      "packages/foundation/ui-system/ui/**/*.ts",
-      "packages/foundation/ui-system/ui/**/*.tsx"
-    ],
-    (pattern) => `:(glob)${pattern}`
-  ),
-  [...vendoredPathspecs, ":!.agents"]
-)
+export const isTagsFile = (file: string): boolean => ownFile.test(file) && !isVendoredUi(file)
 
 /**
  * No `_tag` is told apart or built by hand, or a refusal and each place one is
@@ -260,42 +251,77 @@ export declare namespace TagsFinding {
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
 }
 
+/** What the law finds in one listed file. A file it did not read is refused once, where it stopped. */
+const placesIn = Effect.fnUntraced(function* (
+  file: string
+): Effect.fn.Return<ReadonlyArray<TagsFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const source = yield* repo.text(repo.join(repo.root, file))
+  return TagsRead.match(readTags({ file, source }), {
+    Read: ({ found }) =>
+      A.map(found, (byHand) => TagsFinding.cases.At.make({ place: `${file}:${byHand.line}`, how: byHand.how })),
+    Stopped: ({ line, unread }) =>
+      A.of(TagsFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) }))
+  })
+})
+
+/** Judges the files git lists at `pathspecs`, leaving out what a listed `vendor.json` copies. */
+const tagsAt = Effect.fnUntraced(function* (
+  pathspecs: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<TagsFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const git = yield* repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", ...pathspecs], {
+    cwd: repo.root
+  })
+  if (git.code !== 0) {
+    const why = yield* readLine(git.stderr)
+    return A.make<[TagsFinding, TagsFinding]>(
+      TagsFinding.cases.Refused.make({}),
+      TagsFinding.cases.Unlisted.make({ why })
+    )
+  }
+  const listed = yield* readLines(git.stdout)
+  const manifests = A.filter(listed, (file) => Str.startsWith("packages/")(file) && Str.endsWith("/vendor.json")(file))
+  const files = yield* Effect.filter(
+    ownListedFiles(A.filter(listed, isTagsFile), manifests),
+    (file) => repo.exists(repo.join(repo.root, file)),
+    { concurrency: 1 }
+  )
+  const found = yield* Effect.forEach(files, placesIn, { concurrency: 1 })
+  const problems = A.flatten(found)
+  return A.isArrayNonEmpty(problems)
+    ? A.prepend<TagsFinding, TagsFinding>(problems, TagsFinding.cases.Refused.make({}))
+    : A.of<TagsFinding>(TagsFinding.cases.Clean.make({}))
+})
+
 /**
  * Reads every file of our own code and every test from the repository's root.
  *
  * @category programs
  */
-export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<ReadonlyArray<TagsFinding>, RepoError, Repo> {
-  const repo = yield* Repo
-  const listed = yield* listedWithVendor({ code: ownCode, zeroTerminated: false })
-  if (Result.isFailure(listed)) {
-    return A.make<[TagsFinding, TagsFinding]>(
-      TagsFinding.cases.Refused.make({}),
-      TagsFinding.cases.Unlisted.make({ why: listed.failure })
-    )
-  }
-  const code = yield* readLines(listed.success.code)
-  const vendor = yield* readLines(listed.success.vendor)
-  const files = yield* Effect.filter(ownListedFiles(code, vendor), (file) => repo.exists(repo.join(repo.root, file)), {
-    concurrency: 1
-  })
-  const found = yield* Effect.forEach(
-    files,
-    (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (source) => {
-        const read = readTags({ file, source })
-        // A file the law did not read is refused once, where it stopped, in words that say why.
-        return TagsRead.match(read, {
-          Read: ({ found }) =>
-            A.map(found, (byHand) => TagsFinding.cases.At.make({ place: `${file}:${byHand.line}`, how: byHand.how })),
-          Stopped: ({ line, unread }) =>
-            A.of(TagsFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) }))
-        })
-      }),
-    { concurrency: 1 }
+export const tags = Effect.fn("Tags.tags")((): Effect.Effect<ReadonlyArray<TagsFinding>, RepoError, Repo> =>
+  tagsAt(ownFolders)
+)
+
+/** The file itself and a `vendor.json` in each folder above it, as pathspecs that read brackets as letters. */
+const withManifestsAbove = (file: string): ReadonlyArray<string> => {
+  const folders = A.dropRight(Str.split("/")(file), 1)
+  return A.map(
+    [file, ...A.map(folders, (_, at) => `${A.join(A.take(folders, at + 1), "/")}/vendor.json`)],
+    (path) => `:(literal)${path}`
   )
-  const problems = A.flatten(found)
-  return A.isArrayNonEmpty(problems)
-    ? A.prepend<TagsFinding, TagsFinding>(problems, TagsFinding.cases.Refused.make({}))
-    : A.of<TagsFinding>(TagsFinding.cases.Clean.make({}))
+}
+
+/**
+ * Reads one file, as an edit is answered: what the run over the whole tree says of it, and clean for a file that run
+ * leaves out. The verdict on a file rests on its own text and the manifests above it, so no other file is read.
+ *
+ * @category programs
+ */
+export const tagsFile = Effect.fn("Tags.tagsFile")(function* (
+  path: string
+): Effect.fn.Return<ReadonlyArray<TagsFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const file = repo.relative(repo.resolve(repo.cwd, path), repo.root)
+  return isTagsFile(file) ? yield* tagsAt(withManifestsAbove(file)) : A.of(TagsFinding.cases.Clean.make({}))
 })
