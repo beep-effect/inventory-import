@@ -207,7 +207,6 @@ export const ruleFiles: ReadonlyArray<string> = A.map(
     "commands/Ci/CiPlan.command.ts",
     "commands/Ci/CiPlan.task.ts",
     "commands/Ci/WorkflowCoverage.rules.ts",
-    "commands/Ci/Census.schema.ts",
     "commands/Ci/Ci.schema.ts",
     "commands/Ci/Runner.service.ts",
     "commands/Laws/ModelInputs.check.ts",
