@@ -41,12 +41,9 @@ import { itemOf, northline, prairie, put } from "./support/comparisonBench.ts"
 import { comparisonCopyContract } from "./support/comparisonCopyContract.ts"
 import { comparisonFeedContract } from "./support/comparisonFeedContract.ts"
 import { editor } from "./support/database.ts"
-import { feedPostgres } from "./support/temporaryCopy.ts"
+import { clusterStopped, feedPostgres } from "./support/temporaryCopy.ts"
 
 const subject = { name: "in PostgreSQL", layer: feedPostgres }
-
-comparisonCopyContract(subject)
-comparisonFeedContract(subject)
 
 type Failure = S.SchemaError | StorageUnavailable | UnreadableItem | PostgresFailure
 
@@ -106,123 +103,128 @@ const heldOpen = Effect.fnUntraced(function* (
   }
 })
 
-layer(feedPostgres, { timeout: "60 seconds" })("the copy in PostgreSQL", (it) => {
-  it.effect(
-    "takes a change once when two relays make it at the same time",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
-      const copies = yield* ComparisonCopy
-      const change = yield* beforeChange
-      const other = yield* heldOpen((tx) =>
-        tx.update(comparisonBuild).set({ position: 5 }).where(eq(comparisonBuild.organizationId, prairie))
-      )
-      const late = yield* copies.apply({ generation, change }).pipe(Effect.forkChild)
-      yield* waiting
-      yield* other.commit
-      const outcome = yield* Fiber.join(late)
-      expect(outcome).toBe("AlreadyHeld")
-    })
-  )
+layer(clusterStopped, { timeout: "60 seconds" })("one PostgreSQL cluster", () => {
+  comparisonCopyContract(subject)
+  comparisonFeedContract(subject)
 
-  it.effect(
-    "takes no items for a build another relay replaced at the same time",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
-      const copies = yield* ComparisonCopy
-      const item = yield* itemOf({ sku: "AAA-0001", unitCost: "12.33" })
-      yield* copies.begin({ generation, head: start })
-      const other = yield* heldOpen((tx) =>
-        tx
-          .update(comparisonBuild)
-          .set({ generation: "20000000-0000-4000-8000-000000000002" })
-          .where(eq(comparisonBuild.organizationId, prairie))
-      )
-      const late = yield* copies
-        .fill({ organizationId: prairie, generation, items: [item], last: true })
-        .pipe(Effect.forkChild)
-      yield* waiting
-      yield* other.commit
-      const stored = yield* Fiber.join(late)
-      expect(stored).toBe(false)
-    })
-  )
-
-  it.effect(
-    "holds neither the change nor its position when the connection is lost between them",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
-      const copies = yield* ComparisonCopy
-      const { transaction } = yield* Postgres
-      const change = yield* beforeChange
-      const before = yield* copies.contents(prairie)
-      const other = yield* heldOpen((tx) =>
-        tx
-          .select()
-          .from(comparisonRow)
-          .where(and(eq(comparisonRow.organizationId, prairie), eq(comparisonRow.key, "AAA-0001")))
-          .for("update")
-      )
-      const cut = yield* copies.apply({ generation, change }).pipe(Effect.result, Effect.forkChild)
-      const blocked = yield* waiting
-      yield* transaction((tx) =>
-        tx
-          .select({ gone: sql`pg_terminate_backend(pid)` })
-          .from(sql`pg_stat_activity`)
-          .where(sql`pid = ${blocked[0]?.pid}`)
-      )
-      const failure = yield* Fiber.join(cut)
-      yield* other.commit
-      const after = yield* copies.contents(prairie)
-      const again = yield* copies.apply({ generation, change })
-      const position = yield* positionOf()
-      expect(failure).toEqual(Result.fail(StorageUnavailable.make({ during: "Write" })))
-      expect(after).toEqual(before)
-      expect([again, position]).toEqual(["Applied", O.some(5)])
-    })
-  )
-
-  it.effect(
-    "lets nobody read a first build that holds items and was not published",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
-      const scopes = yield* ShapeScope
-      yield* beforeChange
-      const { transaction } = yield* Postgres
-      const rows = yield* transaction((tx) => tx.select().from(comparisonRow))
-      const scope = yield* scopes.of(editor)
-      expect(A.length(rows)).toBe(1)
-      expect(scope).toEqual(O.none())
-    })
-  )
-
-  it.effect(
-    "is not called readable when a stored item is not an item, or another than its key names",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
-      const copies = yield* ComparisonCopy
-      const { transaction } = yield* Postgres
-      yield* beforeChange
-      const spoiled = (set: { readonly key?: string; readonly body?: string }) =>
-        transaction((tx) => tx.update(comparisonRow).set(set).where(eq(comparisonRow.organizationId, prairie))).pipe(
-          Effect.andThen(copies.contents(prairie)),
-          Effect.result
+  layer(feedPostgres, { timeout: "60 seconds" })("the copy in PostgreSQL", (it) => {
+    it.effect(
+      "takes a change once when two relays make it at the same time",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
+        const copies = yield* ComparisonCopy
+        const change = yield* beforeChange
+        const other = yield* heldOpen((tx) =>
+          tx.update(comparisonBuild).set({ position: 5 }).where(eq(comparisonBuild.organizationId, prairie))
         )
-      const renamed = yield* spoiled({ key: "AAA-0009" })
-      const broken = yield* spoiled({ key: "AAA-0001", body: "{" })
-      const unreadable = Result.fail(UnreadableItem.make({}))
-      expect([renamed, broken]).toEqual([unreadable, unreadable])
-    })
-  )
+        const late = yield* copies.apply({ generation, change }).pipe(Effect.forkChild)
+        yield* waiting
+        yield* other.commit
+        const outcome = yield* Fiber.join(late)
+        expect(outcome).toBe("AlreadyHeld")
+      })
+    )
 
-  it.effect(
-    "leaves no row of an organization it dropped, and every row of the other",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
-      const copies = yield* ComparisonCopy
-      const { transaction } = yield* Postgres
-      yield* put({ organizationId: prairie, sku: "AAA-0001", unitCost: "1" })
-      yield* put({ organizationId: northline, sku: "AAA-0001", unitCost: "1" })
-      yield* relayPass()
-      yield* copies.begin({ generation, head: start })
-      yield* copies.drop(prairie)
-      const rows = yield* transaction((tx) => tx.select().from(comparisonRow))
-      const builds = yield* transaction((tx) => tx.select().from(comparisonBuild))
-      expect(A.map(rows, Struct.get("organizationId"))).toEqual([northline, northline])
-      expect(A.map(builds, Struct.get("organizationId"))).toEqual([northline])
-    })
-  )
+    it.effect(
+      "takes no items for a build another relay replaced at the same time",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
+        const copies = yield* ComparisonCopy
+        const item = yield* itemOf({ sku: "AAA-0001", unitCost: "12.33" })
+        yield* copies.begin({ generation, head: start })
+        const other = yield* heldOpen((tx) =>
+          tx
+            .update(comparisonBuild)
+            .set({ generation: "20000000-0000-4000-8000-000000000002" })
+            .where(eq(comparisonBuild.organizationId, prairie))
+        )
+        const late = yield* copies
+          .fill({ organizationId: prairie, generation, items: [item], last: true })
+          .pipe(Effect.forkChild)
+        yield* waiting
+        yield* other.commit
+        const stored = yield* Fiber.join(late)
+        expect(stored).toBe(false)
+      })
+    )
+
+    it.effect(
+      "holds neither the change nor its position when the connection is lost between them",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
+        const copies = yield* ComparisonCopy
+        const { transaction } = yield* Postgres
+        const change = yield* beforeChange
+        const before = yield* copies.contents(prairie)
+        const other = yield* heldOpen((tx) =>
+          tx
+            .select()
+            .from(comparisonRow)
+            .where(and(eq(comparisonRow.organizationId, prairie), eq(comparisonRow.key, "AAA-0001")))
+            .for("update")
+        )
+        const cut = yield* copies.apply({ generation, change }).pipe(Effect.result, Effect.forkChild)
+        const blocked = yield* waiting
+        yield* transaction((tx) =>
+          tx
+            .select({ gone: sql`pg_terminate_backend(pid)` })
+            .from(sql`pg_stat_activity`)
+            .where(sql`pid = ${blocked[0]?.pid}`)
+        )
+        const failure = yield* Fiber.join(cut)
+        yield* other.commit
+        const after = yield* copies.contents(prairie)
+        const again = yield* copies.apply({ generation, change })
+        const position = yield* positionOf()
+        expect(failure).toEqual(Result.fail(StorageUnavailable.make({ during: "Write" })))
+        expect(after).toEqual(before)
+        expect([again, position]).toEqual(["Applied", O.some(5)])
+      })
+    )
+
+    it.effect(
+      "lets nobody read a first build that holds items and was not published",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
+        const scopes = yield* ShapeScope
+        yield* beforeChange
+        const { transaction } = yield* Postgres
+        const rows = yield* transaction((tx) => tx.select().from(comparisonRow))
+        const scope = yield* scopes.of(editor)
+        expect(A.length(rows)).toBe(1)
+        expect(scope).toEqual(O.none())
+      })
+    )
+
+    it.effect(
+      "is not called readable when a stored item is not an item, or another than its key names",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
+        const copies = yield* ComparisonCopy
+        const { transaction } = yield* Postgres
+        yield* beforeChange
+        const spoiled = (set: { readonly key?: string; readonly body?: string }) =>
+          transaction((tx) => tx.update(comparisonRow).set(set).where(eq(comparisonRow.organizationId, prairie))).pipe(
+            Effect.andThen(copies.contents(prairie)),
+            Effect.result
+          )
+        const renamed = yield* spoiled({ key: "AAA-0009" })
+        const broken = yield* spoiled({ key: "AAA-0001", body: "{" })
+        const unreadable = Result.fail(UnreadableItem.make({}))
+        expect([renamed, broken]).toEqual([unreadable, unreadable])
+      })
+    )
+
+    it.effect(
+      "leaves no row of an organization it dropped, and every row of the other",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
+        const copies = yield* ComparisonCopy
+        const { transaction } = yield* Postgres
+        yield* put({ organizationId: prairie, sku: "AAA-0001", unitCost: "1" })
+        yield* put({ organizationId: northline, sku: "AAA-0001", unitCost: "1" })
+        yield* relayPass()
+        yield* copies.begin({ generation, head: start })
+        yield* copies.drop(prairie)
+        const rows = yield* transaction((tx) => tx.select().from(comparisonRow))
+        const builds = yield* transaction((tx) => tx.select().from(comparisonBuild))
+        expect(A.map(rows, Struct.get("organizationId"))).toEqual([northline, northline])
+        expect(A.map(builds, Struct.get("organizationId"))).toEqual([northline])
+      })
+    )
+  })
 })

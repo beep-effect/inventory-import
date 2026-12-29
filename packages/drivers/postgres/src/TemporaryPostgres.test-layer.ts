@@ -93,9 +93,11 @@ export const temporaryCluster = Effect.gen(function* () {
       Effect.sync(() => new Client({ connectionString: Redacted.value(url("postgres")) })),
       (client) => Effect.promise(() => client.end())
     )
+    const failed = refused("Could not create a database in the temporary PostgreSQL cluster.")
+    yield* Effect.tryPromise({ try: () => admin.connect(), catch: failed })
     yield* Effect.tryPromise({
-      try: () => admin.connect().then(() => admin.query(`CREATE DATABASE ${escapeIdentifier(name)}`)),
-      catch: refused("Could not create a database in the temporary PostgreSQL cluster.")
+      try: () => admin.query(`CREATE DATABASE ${escapeIdentifier(name)}`),
+      catch: failed
     })
     return url(name)
   }).pipe(Effect.scoped)

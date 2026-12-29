@@ -161,6 +161,10 @@ export const LogKey = LiteralKit([
   "app.saga",
   "app.saga.run",
   "app.storage.during",
+  // A pass that brings the copy of the inventory up to date: how many organizations it went over, and how many of them
+  // it could not finish, never which.
+  "app.copy.organizations",
+  "app.copy.stopped",
   "app.not_signed_in.cause",
   "ai.detail",
   "http.origin",

@@ -67,7 +67,7 @@ export const relayPass = Effect.fn("Comparison.relayPass")(function* (): Effect.
   const outcomes = yield* relayAll(pages).pipe(Effect.retry(lostStorage))
   const stopped = A.countBy(outcomes, ({ kind }) => kind === "Stopped")
   yield* Effect.logInfo("The copy of the inventory was relayed").pipe(
-    Effect.annotateLogs({ organizations: outcomes.length, stopped })
+    Effect.annotateLogs({ "app.copy.organizations": outcomes.length, "app.copy.stopped": stopped })
   )
   return outcomes
 })

@@ -7,14 +7,12 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Scope from "effect/Scope"
 import * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { and, asc, eq, ne } from "drizzle-orm"
-import { afterAll } from "vitest"
 
 import { Postgres } from "@beep/postgres/Postgres"
 import { temporaryCluster } from "@beep/postgres/TemporaryPostgres"
@@ -35,7 +33,8 @@ const cluster = Layer.buildWithScope(NodeServices.layer, scope).pipe(
   Effect.cached,
   Effect.runSync
 )
-afterAll(() => Effect.runPromise(Scope.close(scope, Exit.void)))
+/** Stops the cluster when the tests inside it are done. A file that uses {@link feedPostgres} wraps all of them in it. */
+export const clusterStopped = Layer.effectDiscard(Effect.addFinalizer((exit) => Scope.close(scope, exit)))
 
 const CopyRowsPostgres = Layer.effect(
   CopyRows,
