@@ -569,6 +569,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
     id: "catalog-28",
     root: catalog,
     files: [
+      "src/Comparison/ApplyOutcome.rules.ts",
       "src/Comparison/ChangeLog.memory.ts",
       "src/Comparison/ChangeLog.port.ts",
       "src/Comparison/ComparisonCopy.memory.ts",
