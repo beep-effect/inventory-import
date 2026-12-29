@@ -1,5 +1,5 @@
 Package: @alchemy.run/symbolic
-Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-symbolic-9e728c6.tgz
 Upstream: not yet reported
 Why: The allowance uses UTC midnights and kernel IDs. Symbolic UTC day rounding uses floor division before
   and after the epoch. The prover reads the named UTC-midnight check with JavaScript Date's range, and the

@@ -1,5 +1,5 @@
 Package: @alchemy.run/symbolic
-Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-symbolic-9e728c6.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3862
 Why: The prover reads `X.make(...)` of an event or a rejection, `constTrue` and `constFalse`, and a tagged union's
   `guards`, `isAnyOf`, `match` and `matchOrElse` itself, but not `Schema.is`: a `decide` or an `evolve` that asks
@@ -792,7 +792,7 @@ index 3a4556e..db67f5d 100644
  export interface Unbuildable {
    readonly _tag: "Unbuildable";
 Package: @alchemy.run/symbolic
-Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-symbolic-9e728c6.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3861
 Why: The prover reads `State.make({...})` of a struct as the fields written and nothing more, where the library's
   `make` adds each field left out that has a constructor default (`Schema.withConstructorDefault`, and the tag of
@@ -926,7 +926,7 @@ index 608b634..7a2d3e9 100644
          }
          return (
 Package: @alchemy.run/symbolic
-Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-symbolic-9e728c6.tgz
 Upstream: not yet reported
 Why: The allowance uses UTC midnights and kernel IDs. Symbolic UTC day rounding uses floor division before
   and after the epoch. The prover reads the named UTC-midnight check with JavaScript Date's range, and the
@@ -1280,7 +1280,7 @@ index db67f5d..2150644 100644
        return undefined;
    }
 Package: @alchemy.run/symbolic
-Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-symbolic-9e728c6.tgz
 Upstream: not yet reported
 Why: The solver is meant to stop after a fixed amount of work, so that a question has one answer on every machine. Its
  60 second clock stopped heavy questions at about half of that work, so a busy or slow machine left undecided what
@@ -1317,7 +1317,7 @@ index 2ec29c3..2ed9e20 100644
          // Models print as `(define-fun name () Sort value)`, which `parse` reads.
          started.Z3.set_ast_print_mode(context, z3.Z3_ast_print_mode.Z3_PRINT_SMTLIB2_COMPLIANT);
 Package: @alchemy.run/symbolic
-Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-symbolic-9e728c6.tgz
 Upstream: not yet reported
 Why: The prover takes a date an input holds for any whole number of milliseconds. JavaScript holds none beyond a
  hundred million days from 1970, so the solver may answer with a moment no command can carry. The real code cannot
@@ -1378,7 +1378,7 @@ index 2150644..a0e1a8d 100644
          }
          // A duration of a whole number of milliseconds: the others are not read.
 Package: @alchemy.run/symbolic
-Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Applies-to: vendor/alchemy/alchemy.run-symbolic-9e728c6.tgz
 Upstream: not yet reported
 Why: After the solver began splitting questions and renaming inputs, the row-same trial lost both counterexamples.
  A search that checks a function against its real implementation can run out of answers on those parts. Only when

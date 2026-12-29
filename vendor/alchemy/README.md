@@ -20,7 +20,7 @@ The [scratchpad](../../scratchpad/README.md) keeps its own install outside the r
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `06c177d` of the library's `main`, pinned on 2026-12-24: 30 packages, 74.8 MB as files.
+The commit is `9e728c6` of the library's `main`, pinned on 2026-12-28: 30 packages, 76.4 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
@@ -33,14 +33,14 @@ The commit is `06c177d` of the library's `main`, pinned on 2026-12-24: 30 packag
 | `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 341.5 kB | 1 |
 | `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 1.8 MB | 9 |
 | `@alchemy.run/git` | 2.0.0-beta.88 | Apache-2.0 | 777.7 kB | 3 |
-| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 285.0 kB | 3 |
-| `@alchemy.run/kubernetes` | 2.0.0-beta.88 | Apache-2.0 | 172.3 kB | 2 |
+| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 285.1 kB | 3 |
+| `@alchemy.run/kubernetes` | 2.0.0-beta.88 | Apache-2.0 | 185.9 kB | 2 |
 | `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 345.9 kB | 6 |
 | `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 86.7 kB | 0 |
 | `@alchemy.run/ontology` | 2.0.0-beta.88 | Apache-2.0 | 242.5 kB | 5 |
 | `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 136.6 kB | 1 |
-| `@alchemy.run/stripe` | 2.0.0-beta.88 | Apache-2.0 | 524.8 kB | 4 |
-| `@alchemy.run/symbolic` | 2.0.0-beta.88 | Apache-2.0 | 14.5 MB | 5 |
+| `@alchemy.run/stripe` | 2.0.0-beta.88 | Apache-2.0 | 524.9 kB | 4 |
+| `@alchemy.run/symbolic` | 2.0.0-beta.88 | Apache-2.0 | 16.1 MB | 5 |
 | `@distilled.cloud/acme` | 1.0.0-rc.24 | Apache-2.0 | 56.5 kB | 1 |
 | `@distilled.cloud/anthropic` | 1.0.0-rc.24 | Apache-2.0 | 1.1 MB | 1 |
 | `@distilled.cloud/aws` | 1.0.0-rc.24 | Apache-2.0 | 21.0 MB | 2 |

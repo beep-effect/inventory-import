@@ -35,9 +35,9 @@
     "test:slow": "vitest run --project slow"
   },
   "dependencies": {
-    "@alchemy.run/better-auth": "2.0.0-beta.88-06c177d",
-    "@alchemy.run/cloudflare": "2.0.0-beta.88-06c177d",
-    "@alchemy.run/domain": "2.0.0-beta.88-06c177d",
+    "@alchemy.run/better-auth": "2.0.0-beta.88-9e728c6",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88-9e728c6",
+    "@alchemy.run/domain": "2.0.0-beta.88-9e728c6",
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/identity": "workspace:*",
@@ -58,7 +58,7 @@
     "@inventory/knowledge-domain": "workspace:*",
     "@inventory/knowledge-host": "workspace:*",
     "@inventory/usage-domain": "workspace:*",
-    "alchemy": "2.0.0-beta.88-06c177d",
+    "alchemy": "2.0.0-beta.88-9e728c6",
     "better-auth": "catalog:",
     "effect": "catalog:"
   },

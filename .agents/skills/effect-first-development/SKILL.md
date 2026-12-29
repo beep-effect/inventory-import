@@ -146,9 +146,9 @@ A tagged error owns its pure translation from a typed failure and explicit conte
 
 `.repos/effect` points to the Effect child at
 `$HOME/YeeBois/references/effect/effect` (Effect `main` is v4). The workspace also
-contains `effect-tsgo`; `bun run beep refs provision` provisions it from
-`packages/tooling/policy-pack/repo-configs/data/references.json`, with `BEEP_REFERENCES_ROOT` overriding the
-`$HOME/YeeBois/references/effect` root.
+contains `effect-tsgo`. From the checkout root, run `machine-tools refs provision --checkout .`
+to clone missing references and link them under `.repos`. The reference list ships with `machine-tools`.
+Set `BEEP_REFERENCES_ROOT` to override the default clone root of `$HOME/YeeBois/references/effect`.
 
 - [Effect LLMS guide](../../../.repos/effect/LLMS.md)
 - [Effect ai-docs index](../../../.repos/effect/ai-docs/src/index.md)
