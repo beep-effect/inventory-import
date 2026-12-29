@@ -262,10 +262,10 @@ describe("the census", () => {
     expect(O.flatMap(laws, (tally) => secondsOf(tally.work.p50))).toEqual(O.some(480))
     expect(O.flatMap(laws, (tally) => secondsOf(tally.work.p95))).toEqual(O.some(600))
     const skipped = A.findFirst(found.jobs, (tally) => tally.name === "Two reviewers on one draft")
-    expect(O.map(skipped, (tally) => [tally.runs, tally.leftOut, tally.skipped])).toEqual(O.some([1, 1, 1]))
+    expect(O.map(skipped, (tally) => [tally.runs, tally.leftOut, tally.noRunner])).toEqual(O.some([1, 1, 1]))
     expect(O.flatMap(skipped, (tally) => tally.work.p95)).toEqual(O.none())
     const cancelled = A.findFirst(found.jobs, (tally) => tally.event === "push" && tally.name === "The root laws")
-    expect(O.map(cancelled, (tally) => [tally.runs, tally.leftOut, tally.skipped])).toEqual(O.some([1, 1, 0]))
+    expect(O.map(cancelled, (tally) => [tally.runs, tally.leftOut, tally.noRunner])).toEqual(O.some([1, 1, 1]))
   })
 
   it("prints jobs by name within each event", () => {
@@ -481,7 +481,14 @@ describe("the ceiling on a job's work", () => {
     ])
     // Stopped sooner, it says nothing of its length; and one that never held a runner only waited.
     expect(problems(stoppedAt({ made: waited, completed: "2026-12-01T01:05:00Z" }))).toEqual([])
-    expect(problems(stoppedAt({ made: "2026-12-01T01:00:00Z", completed: "2026-12-01T01:15:00Z" }))).toEqual([])
+    const waitedOnly = stoppedAt({ made: "2026-12-01T01:00:00Z", completed: "2026-12-01T01:15:00Z" })
+    expect(problems(waitedOnly)).toEqual([])
+    expect(slowestOn(waitedOnly)).toEqual([
+      "merge_group: judged by the slowest run, with fewer than 20 measured (measured runs, slowest): The reasoner (1 of 1 started, 60 s)."
+    ])
+    const neverHeld = besideMerges(whole)(() => [jobOf({ name: reasoner, conclusion: "cancelled" })])
+    expect(problems(neverHeld)).toEqual([])
+    expect(notStartedOn(neverHeld)).toEqual(["merge_group: not started in this window, so not judged: The reasoner."])
   })
 
   it("names a job that ran every time and never gave its times", () => {

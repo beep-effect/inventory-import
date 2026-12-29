@@ -728,20 +728,27 @@ describe("ci similar-code", () => {
     })
   )
 
-  it.effect(
-    "says in the report that a scan never began",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const never = yield* afterScan({ files: {}, report: true })
+  it.effect.each([
+    { name: "no folder", files: {} },
+    { name: "a folder with no discovery", files: { "out/sources.txt": "a.ts\n" } },
+    {
+      name: "a record cut off as it was written",
+      files: { [`out/${scanRecordFile}`]: '{"slices":["sli', "out/slice-000.json": whole }
+    }
+  ])(
+    "says in the report that nothing was reviewed: $name",
+    Effect.fnUntraced(function* ({ files }): Effect.fn.Return<void, RepoError> {
+      const never = yield* afterScan({ files, report: true })
       expect(never).toEqual({
         passed: true,
         read: [],
         summaries: [
-          `### Similar functions\n\nNo slice was scanned: the scan never began. ${followed}\n\n`,
-          "```text\nsimilar-code FOUND  out holds no scan: it never began, so no pair of functions was compared\n```\n"
+          `### Similar functions\n\nHow much was scanned is unknown: the scan left no record that can be read. ${followed}\n\n`,
+          "```text\nsimilar-code FOUND  out holds no scan, or one that left no record that can be read: nothing in it was reviewed\n```\n"
         ]
       })
-      const checked = yield* afterScan({ files: {}, report: false })
-      expect(checked).toMatchObject({ passed: false, summaries: [] })
+      const checked = yield* afterScan({ files, report: false })
+      expect(checked).toEqual({ passed: false, read: [], summaries: [] })
     })
   )
 
@@ -879,14 +886,6 @@ describe("ci similar-code", () => {
   it("refuses a part no runner has", () => {
     expect(A.map([0, 1, scanParts, scanParts + 1], (part) => S.is(ScanPart)(part))).toEqual([false, true, true, false])
   })
-
-  it.effect(
-    "fails on a folder that holds no discovery",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<string>> {
-      const failed = yield* Effect.flip(reviewedFrom({ files: { "out/sources.txt": "a.ts" }, paths: ["out"] }))
-      expect(failed.message).toContain("the folder holds no discovery")
-    })
-  )
 
   it("asks fallow for every pair touching a slice's files, all its candidates, into the slice's file", () => {
     expect(sliceDiscovery({ files: ["a.ts", "b.tsx"], file: "out/slice-000.json" })).toEqual([

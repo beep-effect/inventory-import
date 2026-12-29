@@ -445,11 +445,22 @@ describe("what a task is to a change", () => {
       hasExplicitDeps: true,
       dependsOn: [TaskDep.cases.Dependencies.make({ task: "transit" })]
     })
-    const workspace = (name: string, dependencies: ReadonlyArray<string>) =>
-      ProfilePackage.make({ name: `@x/${name}`, dir: `packages/${name}`, dependencies, scripts: ["check"] })
-    const packages = [workspace("a", ["@x/b"]), workspace("b", [])]
+    const workspace = (at: { readonly name: string; readonly dependencies: ReadonlyArray<string> }) =>
+      ProfilePackage.make({
+        name: `@x/${at.name}`,
+        dir: `packages/${at.name}`,
+        dependencies: at.dependencies,
+        scripts: ["check"]
+      })
+    const packages = [workspace({ name: "a", dependencies: ["@x/b"] }), workspace({ name: "b", dependencies: [] })]
     const tasks = [taskOf({ id: "@x/a#check", dependencies: ["@x/a#transit"] }), taskOf({ id: "@x/c#check" })]
-    const verdicts = (changed: ReadonlyArray<string>, over: ReadonlyArray<TaskFacts> = tasks) =>
+    const verdictsOver = ({
+      changed,
+      over
+    }: {
+      readonly changed: ReadonlyArray<string>
+      readonly over: ReadonlyArray<TaskFacts>
+    }) =>
       A.map(
         taskVerdicts({
           tasks: over,
@@ -458,6 +469,7 @@ describe("what a task is to a change", () => {
         }),
         tagOf
       )
+    const verdicts = (changed: ReadonlyArray<string>) => verdictsOver({ changed, over: tasks })
     expect(verdicts(["packages/a/src/a.ts"])).toStrictEqual(["Reached", "Irrelevant:NoCacheResult"])
     expect(verdicts(["packages/b/src/b.ts"])).toStrictEqual(["Reached", "Irrelevant:NoCacheResult"])
     expect(verdicts(["packages/b/test/b.test.ts", "packages/a/README.md"])).toStrictEqual([
@@ -465,9 +477,8 @@ describe("what a task is to a change", () => {
       "Irrelevant:NoCacheResult"
     ])
     // A workspace this checkout does not hold cannot be ruled out.
-    expect(verdicts(["docs/a.md"], [taskOf({ id: "@x/gone#check", dependencies: ["@x/gone#transit"] })])).toStrictEqual(
-      ["Reached"]
-    )
+    const gone = [taskOf({ id: "@x/gone#check", dependencies: ["@x/gone#transit"] })]
+    expect(verdictsOver({ changed: ["docs/a.md"], over: gone })).toStrictEqual(["Reached"])
   })
 
   it("follows a reach through a chain of tasks waited for", () => {
@@ -547,18 +558,28 @@ describe("the sharing of a job's billed minutes", () => {
   })
 
   it("counts setup as waste, in the second reading, only when no task of the job was relevant", () => {
-    const setupApart = (tasks: ReadonlyArray<TaskFacts>, billed = 4) =>
+    const setupApart = ({
+      tasks,
+      billed = 4
+    }: {
+      readonly tasks: ReadonlyArray<TaskFacts>
+      readonly billed?: number
+    }) =>
       irrelevantSetupApart({
         billed,
         tasks,
         verdicts: taskVerdicts({ tasks, forced: false, unlisted: noneUnlisted })
       })
     const other = taskOf({ id: "b#check", span: [60_000, 120_000] })
-    expect(setupApart([taskOf({ id: "a#check", touched: ["packages/a/a.ts"], span: [0, 60_000] }), other])).toBe(1)
-    expect(setupApart([taskOf({ id: "a#check", span: [0, 60_000] }), other])).toBe(4)
-    expect(setupApart([taskOf({ id: "a#check", replayed: true, span: [0, 60_000] }), other])).toBe(3)
-    expect(setupApart([taskOf({ id: "a#check", touched: ["a.ts"], span: [0, 60_000] }), other], 1)).toBe(0.5)
-    expect(setupApart([])).toBe(0)
+    expect(
+      setupApart({ tasks: [taskOf({ id: "a#check", touched: ["packages/a/a.ts"], span: [0, 60_000] }), other] })
+    ).toBe(1)
+    expect(setupApart({ tasks: [taskOf({ id: "a#check", span: [0, 60_000] }), other] })).toBe(4)
+    expect(setupApart({ tasks: [taskOf({ id: "a#check", replayed: true, span: [0, 60_000] }), other] })).toBe(3)
+    expect(
+      setupApart({ tasks: [taskOf({ id: "a#check", touched: ["a.ts"], span: [0, 60_000] }), other], billed: 1 })
+    ).toBe(0.5)
+    expect(setupApart({ tasks: [] })).toBe(0)
   })
 
   it("judges no task of a change whose paths were not all read", () => {

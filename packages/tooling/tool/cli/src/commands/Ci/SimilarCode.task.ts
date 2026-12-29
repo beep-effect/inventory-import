@@ -511,7 +511,7 @@ export const similarCodeSentence: (finding: SimilarCodeFinding) => Line = Simila
   Unscanned: ({ folder, slices, missing }) =>
     err(
       slices === 0
-        ? `similar-code FAIL  ${folder} holds no scan: it never began, so no pair of functions was compared`
+        ? `similar-code FAIL  ${folder} holds no scan, or one that left no record that can be read: nothing in it was reviewed`
         : `similar-code FAIL  the scan did not finish ${missing.length} of the ${slices} slices of ${folder}, so pairs of functions in them went uncompared: ${A.join(missing, ", ")}`
     ),
   Unreviewed: ({ count, candidates }) =>
@@ -817,6 +817,13 @@ interface ScanFound {
 /** The slice a discovery belongs to: its halves and its second comparison with the last files bear its number. */
 const sliceOf = (name: string): string => Str.takeLeft(Str.replace(/^last/, "slice")(name), "slice-000".length)
 
+/** What the review has of a folder that holds no scan, or whose record was cut off as it was written. */
+const noScan = (folder: string): ScanFound => ({
+  files: [],
+  reached: O.some("How much was scanned is unknown: the scan left no record that can be read."),
+  missed: [SimilarCodeFinding.cases.Unscanned.make({ folder, slices: 0, missing: [] })]
+})
+
 /**
  * The discoveries a path stands for, a folder's in the order of their names or the file itself, with what the folder's
  * scan did not reach.
@@ -826,22 +833,14 @@ const sliceOf = (name: string): string => Str.takeLeft(Str.replace(/^last/, "sli
  * Where the scan kept a record, a discovery of a slice it did not finish is not read: it may be cut off in the middle,
  * and its slice is named as missing.
  */
-const scanAt = Effect.fn("Ci.similarCodeScanAt")(function* (input: {
-  readonly path: string
-  readonly report: boolean
-}): Effect.fn.Return<ScanFound, RepoError, Repo> {
-  const { path, report } = input
+const scanAt = Effect.fn("Ci.similarCodeScanAt")(function* (
+  path: string
+): Effect.fn.Return<ScanFound, RepoError, Repo> {
   const repo = yield* Repo
   const whole = repo.resolve(repo.root, path)
   const beside = yield* repo.entries(repo.join(whole, ".."))
   const found = A.findFirst(beside, (entry) => entry.path === whole)
-  if (report && O.isNone(found)) {
-    return {
-      files: [],
-      reached: O.some("No slice was scanned: the scan never began."),
-      missed: [SimilarCodeFinding.cases.Unscanned.make({ folder: path, slices: 0, missing: [] })]
-    }
-  }
+  if (O.isNone(found) && !Str.endsWith(".json")(path)) return noScan(path)
   if (!O.exists(found, (entry) => entry.directory)) return { files: [path], reached: O.none(), missed: [] }
   const held = yield* repo.entries(whole)
   const names = A.map(held, (entry) => entry.name)
@@ -853,7 +852,9 @@ const scanAt = Effect.fn("Ci.similarCodeScanAt")(function* (input: {
     Order.String
   )
   if (A.contains(names, scanRecordFile)) {
-    const { slices, done } = yield* repo.json(ScanRecord)(repo.join(whole, scanRecordFile))
+    const record = yield* Effect.option(repo.json(ScanRecord)(repo.join(whole, scanRecordFile)))
+    if (O.isNone(record)) return noScan(path)
+    const { slices, done } = record.value
     const missing = A.difference(slices, done)
     return {
       files: A.map(
@@ -866,9 +867,7 @@ const scanAt = Effect.fn("Ci.similarCodeScanAt")(function* (input: {
         : [SimilarCodeFinding.cases.Unscanned.make({ folder: path, slices: slices.length, missing })]
     }
   }
-  if (A.isReadonlyArrayEmpty(discoveries)) {
-    return yield* RepoError.make({ path, message: "the folder holds no discovery: the scan wrote none" })
-  }
+  if (A.isReadonlyArrayEmpty(discoveries)) return noScan(path)
   return { files: A.map(discoveries, (name) => repo.join(path, name)), reached: O.none(), missed: [] }
 })
 
@@ -932,7 +931,7 @@ export const similarCodeStep = Effect.fn("Ci.similarCode")(function* (input: {
 }): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner> {
   const { paths, report } = input
   const committed = yield* committedVerdicts()
-  const scans = yield* Effect.forEach(paths, (path) => scanAt({ path, report }), { concurrency: 1 })
+  const scans = yield* Effect.forEach(paths, scanAt, { concurrency: 1 })
   const runner = yield* Runner
   if (report) {
     const reached = A.getSomes(A.map(scans, (scan) => scan.reached))
@@ -1424,10 +1423,10 @@ export const similarCodeFullStep = Effect.fn("Ci.similarCodeFull")(function* (in
   })
   const repo = yield* Repo
   yield* clearSlices(dir)
-  yield* repo.write(repo.resolve(repo.root, repo.join(dir, "sources.txt")), `${A.join(files, "\n")}\n`)
-  yield* Console.log(`${scan}: ${slices.length} slices of the ${files.length} source files`)
   const names = A.map(slices, (slice) => slice.name)
   yield* keepRecord({ dir, record: ScanRecord.make({ slices: names, done: [] }) })
+  yield* repo.write(repo.resolve(repo.root, repo.join(dir, "sources.txt")), `${A.join(files, "\n")}\n`)
+  yield* Console.log(`${scan}: ${slices.length} slices of the ${files.length} source files`)
   const scanned = yield* Effect.forEach(
     slices,
     Effect.fnUntraced(function* (named, index): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {

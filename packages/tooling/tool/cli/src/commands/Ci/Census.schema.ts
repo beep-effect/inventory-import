@@ -491,8 +491,8 @@ export declare namespace EventTally {
  *
  * The wait is a job's `started_at` less its `created_at`, the time it waited for a runner; the work is its
  * `completed_at` less its `started_at`. Both are measured over the jobs that were neither cancelled nor skipped and
- * have both times; the others are counted in `leftOut`. A skipped job was asked nothing on that run, so `skipped` counts
- * those apart: a job skipped in every run of an event was never started by it. A cancelled job's time on its runner is
+ * have both times; the others are counted in `leftOut`. A job that held no runner did nothing on that run, so `noRunner`
+ * counts those apart: a job without one in every run of an event was never started by it. A cancelled job's time on its runner is
  * no measure of its work, only the least it takes, so the longest is kept apart in `stopped`.
  *
  * @see {@link JobTally.Encoded} for fields such as `event` and `name`
@@ -505,7 +505,7 @@ export class JobTally extends S.Opaque<JobTally, { readonly brand: unique symbol
     name: S.String.pipe(S.annotateKey({ description: "The job's name" })),
     runs: count("How many runs held the job"),
     leftOut: count("How many of those were cancelled, skipped or never ran, left out of the percentiles"),
-    skipped: count("How many of those left out were skipped, so the run never started the job"),
+    noRunner: count("How many of those left out held no runner: skipped, or cancelled while they waited for one"),
     stopped: percentileKey("The longest a cancelled one held its runner before it was stopped"),
     wait: Spread,
     work: Spread
@@ -524,7 +524,7 @@ export declare namespace JobTally {
     readonly name: string
     readonly runs: number
     readonly leftOut: number
-    readonly skipped: number
+    readonly noRunner: number
     readonly stopped: number | null
     readonly wait: Spread.Encoded
     readonly work: Spread.Encoded

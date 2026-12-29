@@ -428,7 +428,7 @@ describe("the paging of the GraphQL read", () => {
   it.effect(
     "joins the pages of a pull request's files, to the end when every file is wanted, else to the first code file",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const pageOf = (path: string, next: string | null) => ({
+      const pageOf = ({ path, next }: { readonly path: string; readonly next: string | null }) => ({
         totalCount: 3,
         pageInfo: { hasNextPage: P.isNotNull(next), endCursor: next },
         nodes: [{ path }]
@@ -443,11 +443,14 @@ describe("the paging of the GraphQL read", () => {
             updatedAt: "2026-12-02T00:00:00Z",
             closedAt: null,
             mergedAt: null,
-            files: pageOf("docs/a.md", "second")
+            files: pageOf({ path: "docs/a.md", next: "second" })
           }
         ]
       }
-      const further = { second: pageOf("src/b.ts", "third"), third: pageOf("src/c.ts", null) }
+      const further = {
+        second: pageOf({ path: "src/b.ts", next: "third" }),
+        third: pageOf({ path: "src/c.ts", next: null })
+      }
       const answer = (args: ReadonlyArray<string>) =>
         A.findFirst(R.toEntries(further), ([cursor]) => A.contains(args, `after=${cursor}`)).pipe(
           O.match({
@@ -470,7 +473,7 @@ describe("the paging of the GraphQL read", () => {
                   )
               )
             })
-            const built = yield* Layer.build(CensusPullsGitHubLive.pipe(Layer.provide(Layer.succeed(Repo, github))))
+            const built = yield* Layer.build(CensusPullsGitHubLive).pipe(Effect.provideService(Repo, github))
             const reader = Context.get(built, CensusPullsGitHub)
             const read = yield* reader.pullRequestsSince(
               PullsQuery.make({ repository: "owner/name", since: span.since, files })

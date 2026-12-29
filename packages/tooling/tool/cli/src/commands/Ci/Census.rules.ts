@@ -246,7 +246,7 @@ export const endedAs = (input: {
  *
  * **Details**
  *
- * Older caches lack runner ids. For cancellations only, a start at or before creation then stands in for no assignment.
+ * Older caches lack runner ids. For cancellations only, no start after creation then stands in for no assignment.
  *
  * @category predicates
  */
@@ -254,7 +254,7 @@ export const heldNoRunner = (job: WorkflowJob): boolean =>
   endedAs({ conclusion: job.conclusion, as: ["skipped"] }) ||
   (endedAs({ conclusion: job.conclusion, as: ["cancelled"] }) &&
     O.match(job.runner_id, {
-      onNone: () => O.exists(job.started_at, (started) => DateTime.isLessThanOrEqualTo(started, job.created_at)),
+      onNone: () => !O.exists(job.started_at, (started) => DateTime.isGreaterThan(started, job.created_at)),
       onSome: (runner) => !O.exists(runner, (id) => id > 0)
     }))
 
@@ -345,7 +345,7 @@ const jobTallies = (input: {
         name,
         runs: jobs.length,
         leftOut: jobs.length - times.length,
-        skipped: A.length(A.filter(jobs, (job) => endedAs({ conclusion: job.conclusion, as: ["skipped"] }))),
+        noRunner: A.length(A.filter(jobs, heldNoRunner)),
         stopped: longestOf(A.map(jobs, stoppedAfter)),
         wait: spreadOf(A.map(times, (time) => time.wait)),
         work: spreadOf(A.map(times, (time) => time.work))
@@ -428,7 +428,7 @@ const askedOf = (census: Census) => (event: CensusEvent) => {
   const held = A.flatMap(tallies, (tally) =>
     A.map(Str.split(" + ")(tally.name), (name) => ({
       name,
-      started: tally.runs - tally.skipped,
+      started: tally.runs - tally.noRunner,
       measured: tally.runs - tally.leftOut,
       p95: tally.work.p95
     }))
@@ -446,7 +446,7 @@ const askedOf = (census: Census) => (event: CensusEvent) => {
 }
 
 /**
- * The jobs each event skipped in every run of the window, one sentence for each event that has any.
+ * The jobs no run of an event gave a runner in the window, skipped or cancelled while they waited, one sentence for each event that has any.
  *
  * **Details**
  *
