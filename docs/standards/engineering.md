@@ -123,8 +123,9 @@ CI keeps its checks and the orchestrator sends red job lines to the
   and is named by `bun run beep ci relevance`. Weekly CI waste tracking (`bun run beep ci relevance-weekly`) reads its
   7-day window in short steps each `03:17 UTC` night and opens or comments on an advisory `ci-relevance` issue on Mondays
   UTC if irrelevant minutes exceed 10% or documents-only median exceeds 5 billed minutes. On
-  documents only no package task runs and no preview is deployed; the root laws run on every change, in the `laws`
-  job. A change to the install (`package.json`, `tsconfig.base.json`, `turbo.json`), any workspace's `turbo.json`, a
+  documents only no package task runs and no preview is deployed. The root laws run on every change: in the plan job
+  when documents alone changed, on a pull request, in the merge queue and on `main` alike, and in the `laws` job
+  otherwise. A change to the install (`package.json`, `tsconfig.base.json`, `turbo.json`), any workspace's `turbo.json`, a
   workflow or the rule files themselves (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their
   imports) runs everything, and so does every non-queue push to main. A workspace's `package.json` is a change to that workspace,
   read on the base's graph and the branch's together; the root's runs everything. `bun.lock` reaches the workspaces
@@ -132,9 +133,11 @@ CI keeps its checks and the orchestrator sends red job lines to the
   manifest writes changed (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in
   `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
   (`bun run beep check replay --last 100`, from the branch that holds it).
-  Saved callers run in Domain verification when the app is reached or the change is unreadable and for every merge group.
-  On a documents-only pull request the plan runs domain verification itself. The gate accepts a skipped job only after
-  that step succeeds. Matrix jobs check their selectors against HEAD on main and on a release branch, and origin/main on other refs.
+  Saved callers run in Domain verification when the app is reached or the change is unreadable, and for every merge
+  group that changed more than documents. On a documents-only pull request the plan runs domain verification itself, and
+  the gate accepts the skipped job only after that step succeeds. A merge group or a queue push of documents alone runs
+  no domain verification: a document cannot change its result, and the night checks every domain.
+  Matrix jobs check their selectors against HEAD on main and on a release branch, and origin/main on other refs.
   When workflow support lands after a run starts, push again or rerun all jobs. Rerunning only failed jobs keeps
   the earlier version of the called workflow.
 - **Package checks run three tasks at a time by default.** The CLI (`rest-longest`), the catalog's domain
@@ -214,7 +217,8 @@ CI keeps its checks and the orchestrator sends red job lines to the
   check's tasks again with `--force` and writes, through an environment only main and the merge queue's branches
   (`gh-readonly-queue/main/*`) may use, so a result a pull request replayed from a workstation is made again on CI
   before it reaches main. The queue then pushes the group's own commit to main, and that push selects the partitions
-  and tasks the landed diff reaches, replays them from the shared cache, and only reads; a push to main the queue did not make (its pusher is not `github-merge-queue[bot]`, or is missing)
+  and tasks the landed diff reaches, replays them from the shared cache, and only reads (a group of documents alone runs its laws in the plan job, which writes
+  nothing, so its push runs again the laws those documents changed); a push to main the queue did not make (its pusher is not `github-merge-queue[bot]`, or is missing)
   forces and writes as a group does; a release branch only reads. The proofs replay on every run, and the nightly forces
   them. Before the stack has written the settings, each run keeps turbo's local cache. A job given more
   than that is timed over several runs first. The runner has four cores; turbo's own ten tasks at once, each test run with a worker per core, made tests
@@ -228,17 +232,17 @@ CI keeps its checks and the orchestrator sends red job lines to the
   `CiPartition.schema.ts`): for each partition its name, the required name it answers to, what it runs and on which
   settings, the profile rule that says which change reaches it, its weight in seconds and, where it keeps a runner
   alone, the reason. The first job of `fleet-ci.yml`, "The plan of this run" (`timeout-minutes: 15`), runs
-  `bun run beep ci plan --github [--pr <n>] HEAD^1`: pull requests, merge groups (against `origin/main` / `GROUP_BASE`),
-  and merge-queue landing pushes onto `main` (`QUEUE_PUSH == 'true'`, against `PUSH_BASE` / `HEAD^1`) allocate each
+  `bun run beep ci plan --github [--pr <n>] HEAD^1`: pull requests, merge groups (against
+  `GROUP_BASE`: the group ahead, or `main`), and merge-queue landing pushes onto `main` (`QUEUE_PUSH == 'true'`, against `PUSH_BASE` / `HEAD^1`) allocate each
   partition and task their change reaches by profile rules and declared `turbo.json` task inputs/dependencies
   (`TaskSpec` in `TaskInputs.schema.ts`, with `!test/**` keeping unit tests off `transit`/`build` and `apps/docs`
   `test:reference` separated from `build`; passing via `PLAN` to `beep check packages --part`), with workspace
   manifests, workspace `turbo.json` exceptions, `bun.lock`, non-rule CLI files, root settings, and
   `decisions/`/`.agents/` markdown separated cleanly from run-everything; nights allocate every partition but the
-  pull request's own, and non-queue pushes the same but the night's scan for similar functions. On documents-only pull requests (`runsLawsInPlan`), `plan`
-  connects to the shared cache read-only and runs the selected root and documentation laws inline before any heavy job takes a runner, leaving the
-  `laws` matrix out of `jobs`; code pull requests, merge groups (which run forced `laws-root` in `laws`),
-  pushes (keeping `LEDGER_BASE` ledger comparisons in `laws`), and nights keep the `laws` matrix. `ci plan --github` writes the plan's computed marks
+  pull request's own, and non-queue pushes the same but the night's scan for similar functions. When documents alone
+  changed (`runsLawsInPlan`), `plan` connects to the shared cache read-only and runs the selected root laws itself, on a pull request, in a merge group
+  (forced there) and on a queue push (which also compares the ledgers with the last passing push), and no other job
+  starts. Every other run keeps the `laws` matrix. `ci plan --github` writes the plan's computed marks
   (`lane:documents`/`lane:selected`/`lane:full`, `skipped:*`) and partition tables to `GITHUB_STEP_SUMMARY` and mirrors
   the managed labels onto same-repo pull requests (advisory only; no gate reads labels). Each allocated second-stage
   runner derives the plan again (`bun run beep ci plan --verify <partition>`) and fails on any gap. "Check, test and

@@ -219,10 +219,16 @@ describe("domain verification", () => {
   const decide = ({ event, change }: { readonly event: PlanEvent; readonly change: ChangeRead }) =>
     verificationSelection({ plan: planFor({ event, change, table: partitions }), change })
 
-  it("keeps the caller suites on every group and uncertain or app-reaching pull request", () => {
+  const documentsAlone = changeOf(["docs/ci.md", "goals/x/PLAN.md"])
+  const unread = ChangeRead.cases.Unread.make({ why: "no base" })
+
+  it("keeps the caller suites on a group and on an uncertain or app-reaching pull request", () => {
     const full = { inline: false, savedCallers: true }
-    expect(decide({ event: "merge_group", change: changeOf(["docs/ci.md"]) })).toEqual(full)
-    expect(decide({ event: "pull_request", change: ChangeRead.cases.Unread.make({ why: "no base" }) })).toEqual(full)
+    for (const file of ["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts", ".oxlintrc.json", "turbo.json"]) {
+      expect(decide({ event: "merge_group", change: changeOf(["docs/ci.md", file]) }), file).toEqual(full)
+    }
+    expect(decide({ event: "merge_group", change: unread })).toEqual(full)
+    expect(decide({ event: "pull_request", change: unread })).toEqual(full)
     for (const file of ["apps/inventory/src/main.ts", "packages/review/src/x.ts", ".unknown", "turbo.json"]) {
       expect(decide({ event: "pull_request", change: changeOf([file]) }), file).toEqual(full)
     }
@@ -234,6 +240,23 @@ describe("domain verification", () => {
       inline: false,
       savedCallers: false
     })
+  })
+
+  it("starts neither the callers nor the verification job for a group or a queue push of documents alone", () => {
+    const settled = { inline: true, savedCallers: false }
+    expect(decide({ event: "merge_group", change: documentsAlone })).toEqual(settled)
+    const push = (input: { readonly change: ChangeRead; readonly selectPush: boolean }) =>
+      verificationSelection({
+        plan: planFor({ event: "push", change: input.change, table: partitions, selectPush: input.selectPush }),
+        change: input.change
+      })
+    expect(push({ change: documentsAlone, selectPush: true })).toEqual(settled)
+    const job = { inline: false, savedCallers: false }
+    expect(push({ change: documentsAlone, selectPush: false })).toEqual(job)
+    expect(push({ change: unread, selectPush: true })).toEqual(job)
+    const withCode = changeOf(["docs/ci.md", "packages/review/src/x.ts"])
+    expect(push({ change: withCode, selectPush: true })).toEqual(job)
+    for (const event of nights) expect(decide({ event, change: unread }), event).toEqual(job)
   })
 
   it("gives the CLI, catalog domain, the CLI's other two sets, app and catalog web three test workers, and mutants two", () => {
@@ -701,12 +724,12 @@ describe("the plan of a run", () => {
       }
   })
 
-  it("a queue-pushed main run (`selectPush: true`) selects by change and keeps `laws` matrix for `LEDGER_BASE` checks", () => {
+  it("a queue-pushed main run (`selectPush: true`) selects by change, and runs documents alone in the plan", () => {
     const docsChange = changeOf(["docs/ci.md", "goals/x/PLAN.md"])
     const docsQueue = planFor({ event: "push", change: docsChange, table: partitions, selectPush: true })
     expect(ids(docsQueue)).toEqual(["laws-root"])
-    expect(runsLawsInPlan({ plan: docsQueue, change: docsChange })).toBe(false)
-    expect(jobsFor({ plan: docsQueue, table: partitions, lawsInPlan: false })).toEqual(["laws"])
+    expect(runsLawsInPlan({ plan: docsQueue, change: docsChange })).toBe(true)
+    expect(jobsFor({ plan: docsQueue, table: partitions, lawsInPlan: true })).toEqual([])
     expect(startedFor({ plan: docsQueue, table: partitions })).toEqual([])
 
     const docsManual = planFor({ event: "push", change: docsChange, table: partitions, selectPush: false })
@@ -726,7 +749,7 @@ describe("the plan of a run", () => {
     expect(runsLawsInPlan({ plan: rootPkgQueue, change: rootPkgChange })).toBe(false)
   })
 
-  it("a documents-only merge group selects `laws-root` alone and runs it in `laws` with `--force` (`runsLawsInPlan: false`)", () => {
+  it("a documents-only merge group selects `laws-root` alone and runs it in the plan, with no other job", () => {
     const change = changeOf(["docs/ci.md", "goals/x/PLAN.md"])
     const plan = planFor({
       event: "merge_group",
@@ -742,15 +765,17 @@ describe("the plan of a run", () => {
     const preview = A.findFirst(plan.leftOut, (entry) => entry.partition === "preview").pipe(O.getOrThrow)
     expect(LeftOutReason.guards.PullRequestsOnly(preview.reason)).toBe(true)
     expect(startedFor({ plan, table: partitions })).toEqual([])
-    expect(runsLawsInPlan({ plan, change })).toBe(false)
+    expect(runsLawsInPlan({ plan, change })).toBe(true)
+    expect(jobsFor({ plan, table: partitions, lawsInPlan: true })).toEqual([])
+    const law = firstStage({ plan, table: partitions, shard: "Root" })
+    expect(lawPartFlags(law)).toBe("--part laws-root")
   })
 
   it("a merge group of one documents change and one code change allocates the partitions it reaches", () => {
-    const plan = planFor({
-      event: "merge_group",
-      change: changeOf(["docs/ci.md", "packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]),
-      table: partitions
-    })
+    const change = changeOf(["docs/ci.md", "packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"])
+    const plan = planFor({ event: "merge_group", change, table: partitions })
+    expect(runsLawsInPlan({ plan, change })).toBe(false)
+    expect(jobsFor({ plan, table: partitions, lawsInPlan: false })).toContain("laws")
     expect(startedFor({ plan, table: partitions })).toEqual([])
     expect(ids(plan)).toContain("rest-longest")
     expect(leftIds(plan)).toContain("web")
@@ -758,9 +783,7 @@ describe("the plan of a run", () => {
     expect(leftIds(plan)).toContain("fallow-audit")
   })
 
-  it("a merge group stacked on another plans against main, never against the group ahead of it", () => {
-    // The queue builds the second group as its pull request merged onto the first group's head: its `HEAD^1`, the base
-    // ci.yml gives, is that head.
+  it("a merge group that names no base plans against main, and an unread one runs everything", () => {
     expect(planBase({ event: "merge_group", given: "HEAD^1" })).toBe(MAIN_BASE)
     expect(MAIN_BASE).toBe("origin/main")
     expect(planBase({ event: "pull_request", given: "HEAD^1" })).toBe("HEAD^1")

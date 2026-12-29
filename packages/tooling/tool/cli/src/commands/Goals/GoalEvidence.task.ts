@@ -110,19 +110,20 @@ const attemptJobs = Effect.fn("GoalEvidence.attemptJobs")(function* (input: {
   return jobs
 })
 
-const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<Witness, RepoError, Repo> {
+type Run = Effect.Success<ReturnType<typeof evidenceSource.runs>>["workflow_runs"][number]
+
+const concluded = (result: string) => (item: Pick<Run | Job, "conclusion">) => O.contains(item.conclusion, result)
+
+/**
+ * What one push says of the domains: none when the run passed and left the job out, as it does for a push of documents
+ * alone. A job that failed, is missing, or was left out of a run that did not pass is an answer, never passed over.
+ */
+const witnessOf = Effect.fn("GoalEvidence.witnessOf")(function* (
+  run: Run
+): Effect.fn.Return<O.Option<Witness>, RepoError, Repo> {
   const repo = yield* Repo
   const gh = ghOf(repo)
-  const step = "Read completed CI pushes to main"
-  const page = yield* gh({
-    step,
-    args: ["api", `${api}/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=1`],
-    stdin: ""
-  })
-  const runs = yield* evidenceSource.runs(page).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
-  const first = A.head(runs.workflow_runs)
-  if (O.isNone(first)) return yield* invalid("missing completed CI push on main")
-  const { id, run_attempt, head_sha } = first.value
+  const { id, run_attempt, head_sha } = run
   const runner = `GitHub Actions CI run ${id} attempt ${run_attempt}`
   const raw = yield* gh({
     step: runner,
@@ -130,18 +131,19 @@ const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<W
     stdin: ""
   })
   const jobs = yield* attemptJobs({ runner, raw })
-  const sameAttempt = belongsTo(first.value)
+  const sameAttempt = belongsTo(run)
   const matches = A.filter(jobs, (job) => sameAttempt(job) && A.contains(["Domain verification", fleetJob], job.name))
   const found = A.head(matches)
   if (O.isNone(found) || matches.length !== 1)
     return yield* invalid(`${runner} has no unique Domain verification job for ${head_sha}`)
   const job = found.value
+  if (concluded("success")(run) && concluded("skipped")(job)) return O.none()
   const verifiedRunner = yield* fleetRunner({ runner, job })
   const steps = O.getOrElse(job.steps, () => [])
   const checks = A.filter(steps, (item) => item.name === "Check every domain")
   const full = checks.length === 1 && A.every(checks, (item) => O.contains(item.conclusion, "success"))
   const result = O.getOrElse(job.conclusion, () => "unknown")
-  return {
+  return O.some({
     runner: verifiedRunner,
     source: head_sha,
     reference: job.html_url,
@@ -150,7 +152,30 @@ const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<W
       full && result === "success"
         ? []
         : [`full domain verification did not pass (job ${result}, ${checks.length} matching steps)`]
-  }
+  })
+})
+
+/** The newest of the pushes, given newest first, that says anything of the domains. */
+const newestWitness = Effect.fn("GoalEvidence.newestWitness")(function* (
+  runs: ReadonlyArray<Run>
+): Effect.fn.Return<Witness, RepoError, Repo> {
+  if (!A.isReadonlyArrayNonEmpty(runs))
+    return yield* invalid("missing completed CI push on main that checked the domains")
+  const witness = yield* witnessOf(A.headNonEmpty(runs))
+  return O.isSome(witness) ? witness.value : yield* newestWitness(A.tailNonEmpty(runs))
+})
+
+const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<Witness, RepoError, Repo> {
+  const repo = yield* Repo
+  const gh = ghOf(repo)
+  const step = "Read completed CI pushes to main"
+  const page = yield* gh({
+    step,
+    args: ["api", `${api}/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=30`],
+    stdin: ""
+  })
+  const runs = yield* evidenceSource.runs(page).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
+  return yield* newestWitness(runs.workflow_runs)
 })
 
 // Include modes, object IDs and names. New root entries are dependencies by default. Explicit inputs
@@ -163,15 +188,15 @@ const closure = Effect.fn("GoalEvidence.closure")(function* (sha: string): Effec
   return yield* repo.sha256(new TextEncoder().encode(A.join(selected, "\0")))
 })
 
+// The pushes after the checked one may have left the domains out because documents alone changed: the documents table
+// answers for every folder, as it does for the plan that left them out.
 const matchingClosure = Effect.fn("GoalEvidence.matchingClosure")(function* (input: {
   readonly source: string
   readonly current: string
-  readonly checked: string
 }): Effect.fn.Return<boolean, RepoError, Repo> {
-  const { source, current, checked } = input
+  const { source, current } = input
   if (source === current) return true
-  if (checked !== (yield* closure(current))) return false
-  const delta = yield* git(["diff", "--no-renames", "--name-only", "-z", source, current, "--", "docs", "goals"])
+  const delta = yield* git(["diff", "--no-renames", "--name-only", "-z", source, current, "--"])
   return A.every(Str.split("\0")(delta), (path) => Str.isEmpty(path) || isDocument(path))
 })
 
@@ -226,7 +251,7 @@ export const goalEvidence = Effect.fn("Goals.evidence")(function* (input: {
   yield* git(["merge-base", "--is-ancestor", source, current])
   const tree = yield* revision(`${source}^{tree}`)
   const checked = yield* closure(source)
-  const matching = yield* matchingClosure({ source, current, checked })
+  const matching = yield* matchingClosure({ source, current })
   const original = yield* git(["show", `${source}:goals/${slug}/SPEC.md`])
   const before = missingItem(acceptanceItems(original))
   const after = missingItem(acceptanceItems(spec))

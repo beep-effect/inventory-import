@@ -2192,7 +2192,7 @@ const restProfileOfRead = (read: ChangeRead.Read): ProfileInput =>
 
 /**
  * Saved read callers exercise the app and its dependencies. A missing graph or an unclassified path keeps
- * both suites. The workflow always runs them in a merge group regardless of this pull-request decision.
+ * both suites. This decides for a pull request; a merge group runs them for any change but documents only.
  *
  * @category predicates
  */

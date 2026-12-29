@@ -261,5 +261,5 @@ case, update its declaration too.
 For a pull request, CI passes `--base HEAD^1` on the prospective merge. It inventories every
 package, rejects lost enrollment, and selects cases when their package, test workspace, dependency,
 declared input or checker changes. Unknown files outside a workspace trigger the full run unless
-the repository recognizes them as documents. Merge groups, pushes and nightly runs check every
-enrollment. The ordinary suites and proof jobs still run under their existing selection rules.
+the repository recognizes them as documents. Merge groups and pushes check every enrollment unless
+documents alone changed, and the nightly run always does. The ordinary suites and proof jobs still run under their existing selection rules.

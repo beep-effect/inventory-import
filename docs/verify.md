@@ -490,7 +490,9 @@ own declared task inputs.
 
 On a pull request, the CI plan skips the saved-caller tests only when it can rule out a change to the app or its
 dependencies. `beep check verification` skips root settings that reach no type check, test, build or proof unless a
-case lists the file as an input. The merge queue runs both caller suites and checks every enrolled domain.
+case lists the file as an input. The merge queue runs both caller suites and checks every enrolled domain, unless the
+group changed documents alone: then its plan job runs the laws a document can break and nothing else starts, and `main`
+does the same after the merge ([decision](../explorations/check-selection/decisions/2026-12-29-the-queue-and-main-do-the-short-check-for-documents.md)).
 
 `bun run beep ci relevance-weekly` makes the 7-day relevance report in steps during each `03:17 UTC` nightly run of
 `.github/workflows/ci.yml` (`relevance` job, one runner after another, `actions/cache` between them). The first step

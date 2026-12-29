@@ -27,14 +27,19 @@ on:
 permissions:
   contents: read
 
-# The main a merge group was built on, for every `ci plan` of the run (the plan and each job's derivation again): a
-# merge group's whole change is read from it for selection, so a documents change queued behind a code change is read
-# with it (goals/check-relevance, steps 3–4). On a merge-queue landing push onto main, QUEUE_PUSH is "true" and
-# PUSH_BASE is `github.event.before` so main re-selects the landed delta. Empty on any other event.
+# The commit a merge group was built on, for every `ci plan` of the run (the plan and each job's derivation again): the
+# head of the group ahead of it in the queue, or main when none is ahead. The group's whole change since then is read
+# for selection. What the group ahead brought is that group's to check: the queue lands a group only after the ones
+# ahead of it, and builds it again on a new base when one of them is dropped. On a merge-queue landing push onto main,
+# QUEUE_PUSH is "true" and PUSH_BASE is `github.event.before`, so main reads every commit of the push together. Empty
+# on any other event.
 env:
   GROUP_BASE: ${{ github.event.merge_group.base_sha }}
   QUEUE_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name == 'github-merge-queue[bot]' && 'true' || '' }}
   PUSH_BASE: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
+  # This file's plan job runs the laws of a merge group and a push of documents alone. `ci plan` comes from the commit
+  # under test and may be newer than this file, so it leaves the laws to the `laws` job unless this says so.
+  PLAN_RUNS_LAWS: "true"
   # git gives up on a connection slower than a million bytes a second for 15 seconds, and actions/checkout then fetches
   # again, twice at most. That covers the whole download only when there is one: `filter: blob:none` fetches the files in
   # a second one that is never tried again, so no job uses it. Most jobs that derive the plan again fetch 50 commits
@@ -67,13 +72,17 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      # On a push of documents alone, the ledgers' base is the last commit of main whose run passed.
+      actions: read
       issues: write
       pull-requests: write
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
       check: ${{ steps.plan.outputs.check }}
       saved_callers: ${{ steps.plan.outputs.saved_callers }}
-      verified_inline: ${{ steps.plan.outputs.verify_inline == 'true' && steps.domains.outcome == 'success' }}
+      # The verification job has nothing to do: on a pull request of documents alone the step below did its work, and a
+      # merge group or a push of documents alone leaves it to the pull request and the night.
+      verified_inline: ${{ steps.plan.outputs.verify_inline == 'true' && (github.event_name != 'pull_request' || steps.domains.outcome == 'success') }}
       started: ${{ steps.plan.outputs.started }}
       laws: ${{ steps.plan.outputs.laws }}
       parts: ${{ steps.plan.outputs.parts }}
@@ -87,7 +96,8 @@ jobs:
     steps:
       # Enough history to compare the change with the commit it started from: the whole of it for a pull request, whose
       # laws below find where the branch left main; the last 50 for a merge group and a push, whose base is that near. A
-      # base that lies further back leaves the change unread, and the plan then runs everything.
+      # base that lies further back leaves the change unread, and the plan then runs everything. When the plan of a merge
+      # group or a push runs the laws here, a step below fetches the rest.
       - uses: actions/checkout@v7
         with:
           fetch-depth: ${{ (github.event_name == 'merge_group' || github.event_name == 'push') && 50 || 0 }}
@@ -132,7 +142,8 @@ jobs:
       # The change is read against `HEAD^1`, in every job and workflow that asks: a pull request's run checks out
       # GitHub's merge of the branch into main, and that merge's first parent is the main it was made on. The event's
       # `base.sha` can be a main one or two merges older (#220: 263 of main's files counted as a documents-only pull
-      # request's own, so everything ran). A merge group and a push read no change. If the command fails, the run does.
+      # request's own, so everything ran). A merge group reads its change against GROUP_BASE and the queue's push against
+      # PUSH_BASE; any other push reads none. If the command fails, the run does.
       - name: The plan
         id: plan
         env:
@@ -153,33 +164,54 @@ jobs:
           mode=()
           if [[ "${OPENED:?}" < "2026-12-16T22:52:51Z" ]]; then mode=(--report); fi
           bun run beep commits check "${mode[@]}" HEAD^1..HEAD^2
-      # On a pull request, the first-stage laws run here before any heavy job takes a runner (goals/check-selection,
-      # step 2): a superseded push or a law failure costs one runner. Merge groups (forced), pushes (retaining
-      # `LEDGER_BASE` comparisons against the last passing push), and nights run laws in the `laws` matrix job below.
+      # When documents alone changed, the laws run here and no other job starts: on a pull request, in the merge queue
+      # and on main (explorations/check-selection/decisions/
+      # 2026-12-29-the-queue-and-main-do-the-short-check-for-documents.md). The plan names no law part for any other
+      # change, and the `laws` matrix job below runs them.
+      # The laws find where the commit left main, which can lie further back than the 50 commits fetched above.
+      - name: Fetch the rest of the history for the laws
+        if: ${{ github.event_name != 'pull_request' && steps.plan.outputs.root_law_parts != '' }}
+        run: for try in 1 2 3; do git fetch --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main && break; done
       - name: Install scratchpad dependencies
-        if: ${{ github.event_name == 'pull_request' && steps.plan.outputs.root_law_parts != '' && hashFiles('scratchpad/bun.lock') != '' }}
+        if: ${{ steps.plan.outputs.root_law_parts != '' && hashFiles('scratchpad/bun.lock') != '' }}
         working-directory: scratchpad
         run: bun install --frozen-lockfile
+      # On a push, the ledgers' base, as in `laws` below.
+      - name: Base of the bans' ledgers
+        id: base
+        if: ${{ github.event_name == 'push' && steps.plan.outputs.root_law_parts != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: bun run beep ci ledger-base
+      # Read only, in a merge group too: this job does not name the environment that holds the write token.
       - name: The shared cache
-        if: ${{ github.event_name == 'pull_request' && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
+        if: ${{ steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '' }}
         env:
           API: ${{ vars.TURBO_CACHE_API }}
           TEAM: ${{ vars.TURBO_CACHE_TEAM }}
           TOKEN: ${{ secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: local:rw,remote:r
         run: bun run beep ci shared-cache
+      # A merge group forces, as in `laws` below.
       - name: The root laws
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outputs.root_law_parts != '' }}
-        run: bun run beep check laws --shard root ${{ steps.plan.outputs.root_law_parts }} -- --concurrency=10
+        if: ${{ !cancelled() && steps.plan.outputs.root_law_parts != '' }}
+        run: bun run beep check laws --shard root ${{ steps.plan.outputs.root_law_parts }} -- --concurrency=10 ${{ github.event_name == 'merge_group' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
       - name: The documentation laws
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outputs.docs_law_parts != '' }}
-        run: bun run beep check laws --shard documentation -- --concurrency=2
+        if: ${{ !cancelled() && steps.plan.outputs.docs_law_parts != '' }}
+        run: bun run beep check laws --shard documentation -- --concurrency=2 ${{ github.event_name == 'merge_group' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
+      # The same laws and base as the step of this name in `laws` below.
+      - name: The bans' ledgers against the last passing push
+        if: ${{ !cancelled() && steps.base.outputs.ledger_base != '' }}
+        run: bunx turbo run @beep/repo-cli#promises:check @beep/repo-cli#diagnostics:check @beep/repo-cli#assertions:check @beep/repo-cli#atom-builds:check @beep/repo-cli#atom-names:check @beep/repo-cli#block-files:check @beep/repo-cli#component-names:check @beep/repo-cli#event-props:check @beep/repo-cli#readonly:check @beep/repo-cli#fast-refresh:check @beep/repo-cli#module-folders:check @beep/repo-cli#pattern-keys:check @beep/repo-cli#props-types:check @beep/repo-cli#defaults:check @beep/repo-cli#unchecked:check @beep/repo-cli#or-die:check @beep/repo-cli#silenced:check @beep/repo-cli#unions:check @beep/repo-cli#waits:check @beep/repo-cli#words:check @beep/repo-cli#provenance:check @beep/repo-cli#decision-pointers:check @beep/repo-cli#unrun-examples:check --continue --concurrency=4
+        env:
+          LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       - name: Keep turbo's times
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
+        if: ${{ !cancelled() && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
         uses: actions/upload-artifact@v7
         with:
           name: turbo-runs-plan-laws
@@ -187,7 +219,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
-  # Every root law of `bun run check` (`check laws`), on every change, documents included:
+  # Every root law of `bun run check` (`check laws`), on every change but documents alone, whose laws the plan job runs:
   # nothing a document can fail is left out (the format check, the documents' own check, the key scan, the private
   # paths and the rest read them). Most laws read every code file on one core (goals/ci-speed, step 12). The root laws
   # run by partition. The CLI applies each partition's concurrency limit. Documentation laws always run alone.
@@ -203,7 +235,7 @@ jobs:
     # work on the longest part of the root laws, which the room here has to cover or no group ever passes.
     timeout-minutes: ${{ matrix.timeoutMinutes }}
     # A job's permissions replace the workflow's: the bans' ledgers are compared, on a push, with the last commit of the
-    # branch whose run passed, so this job alone reads the runs.
+    # branch whose run passed, so this job reads the runs, as the plan job does when documents alone changed.
     permissions:
       contents: read
       actions: read
@@ -286,10 +318,11 @@ jobs:
           VITEST_MAX_WORKERS: 1
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
-      # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
+      # in an earlier push whose run did not pass. LEDGER_BASE is given to this step alone. Four at once, as the root
+      # laws run: with two the step took 65 to 94 seconds of a job that may take 300.
       - name: The bans' ledgers against the last passing push
         if: ${{ !cancelled() && contains(matrix.partitions, 'laws-root') && steps.base.outputs.ledger_base != '' }}
-        run: bunx turbo run @beep/repo-cli#promises:check @beep/repo-cli#diagnostics:check @beep/repo-cli#assertions:check @beep/repo-cli#atom-builds:check @beep/repo-cli#atom-names:check @beep/repo-cli#block-files:check @beep/repo-cli#component-names:check @beep/repo-cli#event-props:check @beep/repo-cli#readonly:check @beep/repo-cli#fast-refresh:check @beep/repo-cli#module-folders:check @beep/repo-cli#pattern-keys:check @beep/repo-cli#props-types:check @beep/repo-cli#defaults:check @beep/repo-cli#unchecked:check @beep/repo-cli#or-die:check @beep/repo-cli#silenced:check @beep/repo-cli#unions:check @beep/repo-cli#waits:check @beep/repo-cli#words:check @beep/repo-cli#provenance:check @beep/repo-cli#decision-pointers:check @beep/repo-cli#unrun-examples:check --continue --concurrency=2
+        run: bunx turbo run @beep/repo-cli#promises:check @beep/repo-cli#diagnostics:check @beep/repo-cli#assertions:check @beep/repo-cli#atom-builds:check @beep/repo-cli#atom-names:check @beep/repo-cli#block-files:check @beep/repo-cli#component-names:check @beep/repo-cli#event-props:check @beep/repo-cli#readonly:check @beep/repo-cli#fast-refresh:check @beep/repo-cli#module-folders:check @beep/repo-cli#pattern-keys:check @beep/repo-cli#props-types:check @beep/repo-cli#defaults:check @beep/repo-cli#unchecked:check @beep/repo-cli#or-die:check @beep/repo-cli#silenced:check @beep/repo-cli#unions:check @beep/repo-cli#waits:check @beep/repo-cli#words:check @beep/repo-cli#provenance:check @beep/repo-cli#decision-pointers:check @beep/repo-cli#unrun-examples:check --continue --concurrency=4
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # Turbo's own time for each law (the runner's `--summarize`), kept with the run (goals/ci-speed).
@@ -463,7 +496,8 @@ jobs:
           if-no-files-found: warn
 
   # Keep expensive checks out of the first stage. A PR inventories every contract and runs the
-  # cases of affected workspaces. The queue, pushes and nightly runs check every enrollment.
+  # cases of affected workspaces. The queue, pushes and nightly runs check every enrollment, except that a merge group
+  # or a queue push of documents alone starts none of this: a document changes no contract and no reply.
   verification:
     name: Domain verification
     needs: plan
