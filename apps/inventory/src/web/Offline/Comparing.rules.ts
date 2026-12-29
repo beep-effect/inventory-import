@@ -16,14 +16,8 @@ import { Coverage } from "@inventory/catalog-contract/Comparison/values/Coverage
 import { comparedAtOnce } from "@inventory/catalog-local/Draft"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 
+import { comparisonPace } from "./Comparing.data.ts"
 import type { Owner } from "./Owner.browser.ts"
-
-/**
- * How long a round may take, and how often the page asks again while a review is on screen, in milliseconds.
- *
- * @category constants
- */
-export const comparisonPace = 10_000
 
 // What two answers must share to come from one copy. The time of the check may move on between them.
 const copyOf = (coverage: Coverage) => ({

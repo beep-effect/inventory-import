@@ -28,7 +28,8 @@ import { comparedKeys } from "@inventory/catalog-web/Review/OfflineComparison.ru
 
 import { enrollmentRefusal, selected } from "./Access.rules.ts"
 import { disable, resumeCleanup } from "./Cleanup.browser.ts"
-import { compareRound, comparisonPace } from "./Comparing.rules.ts"
+import { comparisonPace } from "./Comparing.data.ts"
+import { compareRound } from "./Comparing.rules.ts"
 import { recheck } from "./Enrollment.browser.ts"
 import { record, restore } from "./Files.browser.ts"
 import { indexKey } from "./Index.data.ts"

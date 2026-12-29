@@ -20,7 +20,8 @@ import * as TestClock from "effect/testing/TestClock"
 import { Coverage, CoverageMarker } from "@inventory/catalog-contract/Comparison/values/Coverage.value"
 import { Enrollment, Reply, comparedAtOnce } from "@inventory/catalog-local/Draft"
 
-import { compareRound, comparisonPace } from "../../../src/web/Offline/Comparing.rules.ts"
+import { comparisonPace } from "../../../src/web/Offline/Comparing.data.ts"
+import { compareRound } from "../../../src/web/Offline/Comparing.rules.ts"
 import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 
 const uuid = SecureRandom.uuidV4Unsafe
