@@ -6,7 +6,8 @@
  *
  * The one thing not to break: a sign is never taken away by another. One line in a client's folder outweighs any number
  * of lines elsewhere, so a thread that showed a client or a doubt never becomes the person's own as it grows. It can
- * still move between the private store and a client's.
+ * still move between the private store and a client's. One line that ran in a folder listed private, or one file opened
+ * there, keeps a thread out of the person's store in the same way.
  *
  * @see {@link OwnerSigns} for what the files show
  * @see {@link Placement} for the decision
@@ -21,6 +22,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -34,9 +36,10 @@ import { $I } from "./internal/identity.ts"
  *
  * The thread was started by another one that was not found. It is a copy or the second half of one that was not found. A
  * shared server read mail or files whose owner no folder tells. A tool was given what may be a client's folder, written so
- * that it could not be resolved. A person typed a client's name or folder. A file or a line of it, another copy of
- * it, a place that may hold one, or the repository it ran in was not read, so what it showed is not known. It ran in or
- * opened a folder that is gone, that is on no list and that no earlier run looked at.
+ * that it could not be resolved. A person typed a client's name or folder. It opened a file in a place that is listed
+ * private and that shows a client by another sign, such as a remote. A file or a line of it, another copy of it, a place
+ * that may hold one, or the repository it ran in was not read, so what it showed is not known. It ran in or opened a
+ * folder that is gone, that is on no list and that no earlier run looked at.
  *
  * @see {@link Doubt.Encoded} for the accepted values
  * @category models
@@ -47,6 +50,7 @@ export const Doubt = LiteralKit([
   "SharedServer",
   "FolderUnclear",
   "ClientNamed",
+  "ClientHidden",
   "PartUnread",
   "FolderGone"
 ]).pipe($I.annotate("Doubt", { description: "Why a thread's owner is not certain when no client's file was opened" }))
@@ -89,7 +93,7 @@ class LinesRan extends S.Opaque<LinesRan, { readonly brand: unique symbol }>()(
 /**
  * What a thread's files show about its owner
  *
- * @see {@link OwnerSigns.Encoded} for the `clients`, `doubts` and `ran` fields
+ * @see {@link OwnerSigns.Encoded} for fields such as `clients` and `ran`
  * @see {@link Placement.decide} for the decision made from them
  * @category models
  */
@@ -103,6 +107,10 @@ export class OwnerSigns extends S.Opaque<OwnerSigns, { readonly brand: unique sy
       S.annotateKey({ description: "What makes its owner uncertain" }),
       S.withConstructorDefault(Effect.succeed([]))
     ),
+    hasOpenedPrivate: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether it opened a file in a place listed private" }),
+      S.withConstructorDefault(Effect.succeed(false))
+    ),
     ran: LinesRan.pipe(
       S.annotateKey({ description: "Where its lines ran" }),
       S.withConstructorDefault(Effect.sync(() => LinesRan.make({})))
@@ -114,6 +122,7 @@ export class OwnerSigns extends S.Opaque<OwnerSigns, { readonly brand: unique sy
     OwnerSigns.make({
       clients: A.sort(A.dedupe(A.flatMap(signs, ({ clients }) => clients)), Str.Order),
       doubts: A.dedupe(A.flatMap(signs, ({ doubts }) => doubts)),
+      hasOpenedPrivate: A.some(signs, (one) => one.hasOpenedPrivate),
       ran: LinesRan.make({
         mine: Num.sumAll(A.map(signs, ({ ran }) => ran.mine)),
         listedPrivate: Num.sumAll(A.map(signs, ({ ran }) => ran.listedPrivate)),
@@ -140,8 +149,7 @@ export class OwnerSigns extends S.Opaque<OwnerSigns, { readonly brand: unique sy
       A.map(sessions, (one) => one.ran),
       privateThenLongest
     )
-    const { clients, doubts } = OwnerSigns.sum(sessions)
-    return OwnerSigns.make({ clients, doubts, ran })
+    return Struct.assign(OwnerSigns.sum(sessions), { ran })
   }
 }
 
@@ -149,12 +157,13 @@ export declare namespace OwnerSigns {
   /**
    * `OwnerSigns` as plain data.
    *
-   * @see {@link OwnerSigns} for the schema that checks the `clients`, `doubts` and `ran` fields
+   * @see {@link OwnerSigns} for the schema that checks fields such as `clients` and `ran`
    * @category models
    */
   export interface Encoded {
     readonly clients: ReadonlyArray<ClientName.Encoded>
     readonly doubts: ReadonlyArray<Doubt.Encoded>
+    readonly hasOpenedPrivate: boolean
     readonly ran: { readonly mine: number; readonly listedPrivate: number; readonly elsewhere: number }
   }
 }
@@ -170,6 +179,7 @@ export const PlacementRule = LiteralKit([
   "ClientFiles",
   ...Doubt.literals,
   "ListedPrivate",
+  "OpenedPrivate",
   "OwnFolder",
   "NoOwner"
 ]).pipe($I.annotate("PlacementRule", { description: "The rule that placed a thread" }))
@@ -203,10 +213,11 @@ export class Placement extends S.Opaque<Placement, { readonly brand: unique symb
    *
    * A thread's client and its doubts come from the whole line, because a started thread carries its starter's words. Its
    * home is its own when it has one: the starter's counts only when nobody is listed for the folder it ran in, or when
-   * the starter's is listed private.
+   * the starter's is listed private. A thread that would be the person's own is private all the same where one of the
+   * line opened a file in a place listed private, and has a rule of its own for that.
    */
   static readonly decide = (line: A.NonEmptyReadonlyArray<OwnerSigns>): Placement => {
-    const { clients, doubts } = OwnerSigns.sum(line)
+    const { clients, doubts, hasOpenedPrivate } = OwnerSigns.sum(line)
     const homes = A.map(line, ({ ran }) => LinesRan.home(ran))
     const toPrivate = (rule: PlacementRule) => Placement.make({ owner: PrivateOwner.make({}), rule })
     const withoutClient = () =>
@@ -215,9 +226,10 @@ export class Placement extends S.Opaque<Placement, { readonly brand: unique symb
         O.match({
           onNone: () => {
             if (A.contains(homes, Home.Enum.ListedPrivate)) return toPrivate(PlacementRule.Enum.ListedPrivate)
-            return A.contains(homes, Home.Enum.Mine)
-              ? Placement.make({ owner: MineOwner.make({}), rule: PlacementRule.Enum.OwnFolder })
-              : toPrivate(PlacementRule.Enum.NoOwner)
+            if (!A.contains(homes, Home.Enum.Mine)) return toPrivate(PlacementRule.Enum.NoOwner)
+            return hasOpenedPrivate
+              ? toPrivate(PlacementRule.Enum.OpenedPrivate)
+              : Placement.make({ owner: MineOwner.make({}), rule: PlacementRule.Enum.OwnFolder })
           },
           onSome: toPrivate
         })

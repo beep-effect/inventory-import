@@ -26,7 +26,7 @@ import { Doubt } from "@beep/agent-record-model/Placement"
 import { localFolder } from "./FolderOwners.task.ts"
 import { LearntVerdict } from "./Learnt.schema.ts"
 import type { PathOwners, Shown } from "./ThreadSigns.rules.ts"
-import { isPlaceGone, placeDoubts, remoteName } from "./ThreadSigns.rules.ts"
+import { isPlaceGone, isTelling, placeDoubts, remoteName } from "./ThreadSigns.rules.ts"
 
 /** How far a folder is from the root. */
 const deep = (folder: string): number => Str.split("/")(folder).length
@@ -237,6 +237,7 @@ const together = ({
   return {
     ...today,
     owners: A.dedupe(A.filter(owners, (owner) => isMine || !Owner.guards.Mine(owner))),
+    behind: A.dedupe([...today.behind, ...A.flatMap(found, (one) => one.behind)]),
     unread: A.dedupe([...today.unread, ...A.flatMap(found, (one) => one.unread)]),
     // Another folder at the same place today does not tell what stood there then.
     gone: O.orElse(goneThen, () => today.gone)
@@ -245,14 +246,12 @@ const together = ({
 
 /** Whether a path says something of a thread that no later look may take back, as the thread used it. */
 const tellsOf = {
-  ran: ({ owners, unread, gone }: PathOwners): boolean =>
+  ran: ({ owners, behind, unread, gone }: PathOwners): boolean =>
     A.isReadonlyArrayEmpty(owners) ||
     !A.every(owners, Owner.guards.Mine) ||
-    A.isReadonlyArrayNonEmpty(unread) ||
+    A.isReadonlyArrayNonEmpty([...behind, ...unread]) ||
     O.isSome(gone),
-  // A file that was opened tells only of a client. That it is nobody's says nothing.
-  opened: (found: PathOwners): boolean =>
-    A.some(found.owners, Owner.guards.Client) || A.isReadonlyArrayNonEmpty(found.unread) || isPlaceGone(found),
+  opened: isTelling,
   named: ({ owners, unread }: PathOwners): boolean =>
     A.some(owners, Owner.guards.Client) || A.isReadonlyArrayNonEmpty(unread)
 }
@@ -387,7 +386,7 @@ export const makeHeldVerdicts = ({ list, resolved }: Lists): HeldVerdicts => {
     A.sort(A.dedupe(A.map(lines, ({ sign }) => sign)), Str.Order)
   const verdictOf = ({
     at,
-    found: { ends, remotes, within, nameless, owners, unread, gone }
+    found: { ends, remotes, within, nameless, owners, behind, unread, gone }
   }: Found): LearntVerdict => {
     const places = usedOf({ at: [at], ends })
     return LearntVerdict.make({
@@ -399,6 +398,7 @@ export const makeHeldVerdicts = ({ list, resolved }: Lists): HeldVerdicts => {
       mine: signsOfLines(A.filter(A.flatMap(places, linesOn), isMyLine)),
       others: signsOfLines(A.flatMap(places, othersOn)),
       owners,
+      behind,
       unread,
       gone: O.map(gone, ({ around }) => around)
     })

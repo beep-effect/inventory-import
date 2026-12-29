@@ -8,6 +8,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
 import { deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Clock from "effect/Clock"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
@@ -82,7 +83,7 @@ const notesIn = Effect.fnUntraced(function* (data: string): Effect.fn.Return<
   return {
     sessions: A.map(sessions, ({ session }) => session),
     heldBack: A.map(heldBack, ({ session }) => session),
-    size: Num.sumAll(A.map(sessions, ({ stamp }) => stamp.size))
+    size: Num.sumAll(A.map(sessions, ({ stamp }) => Number(ByteSize.toBigInt(stamp.size))))
   }
 })
 

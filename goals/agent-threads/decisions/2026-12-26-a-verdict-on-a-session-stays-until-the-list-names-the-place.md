@@ -33,7 +33,8 @@ of a private copy all use:
   it, with links resolved, and at least as deep as any line of another owner that spoke there.
 - The place was only gone and nothing is known of it: no other owner, nothing unread, and no repository that any run
   remembers there, unless every remote it had is his. A line around it is then enough. Nobody can name hundreds of
-  deleted worktrees one by one. A remembered repository without a remote counts as something known.
+  deleted worktrees one by one. A remembered repository without a remote counts as something known. So does each
+  repository further out, up to and including the first that still stands.
 
 A line that was taken out, moved or renamed, or that names another owner, lets nothing in.
 
@@ -101,6 +102,14 @@ Five more points came from the test on machines made by chance. The agent settle
 - A line of his that names a folder exactly at the first look counts as his word, also where the folder could not be
   read. No verdict is made then. If the line is taken out later, the session is judged by what stands there on that
   day: his own clone leaves it his, and anything else holds it back.
+
+The orchestrator decided one more point on 28 December, and Benjamin has not confirmed it either. A line that calls a
+place private can hide that a client's sign stands there: a remote of the clone, a remote of the folder it was cloned
+from, a remote that a run remembers, or a client's line around the private one. A session that only opened a file at such
+a place is in doubt, under a number of its own, and goes to no client. The private line does not end that doubt. Only
+the two ways above or a client's line do. So the session is private and to sort, and taking the private line out later
+does not make it Benjamin's. A session that ran there stays private, as before. One that ran in his own clone inside
+such a place is in doubt too, because no line calls that clone private.
 
 One case stays open, and the README names it. A private copy used a folder that no line spoke of then. A later list
 gives the folder or its remote to a client. By then the copy was deleted, another folder or another remote came to that

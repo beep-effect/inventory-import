@@ -100,19 +100,17 @@ export const readLines = Effect.fn("CaptureFile.readLines")(function* (at: {
 export const proofOf = Effect.fn("CaptureFile.proofOf")(function* (at: {
   readonly file: string
   /** How many of its first bytes count, and all that it holds now where nothing is given. */
-  readonly size?: number
+  readonly size?: ByteSize.ByteSize
 }): Effect.fn.Return<FileProof, SourceUnreadable, FileSystem.FileSystem | Digest.Digest> {
   const fs = yield* FileSystem.FileSystem
   const digest = yield* Digest.Digest
   const { file } = at
   const unreadable = SourceUnreadable.fromError(file)
-  const size = yield* O.match(O.fromUndefinedOr(at.size), {
-    onNone: () =>
-      fs
-        .stat(file)
-        .pipe(Effect.mapBoth({ onFailure: unreadable, onSuccess: (info) => Number(ByteSize.toBigInt(info.size)) })),
+  const held = yield* O.match(O.fromUndefinedOr(at.size), {
+    onNone: () => fs.stat(file).pipe(Effect.mapBoth({ onFailure: unreadable, onSuccess: (info) => info.size })),
     onSome: Effect.succeed
   })
+  const size = Number(ByteSize.toBigInt(held))
   const hashOf = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes).pipe(Effect.mapError(unreadable))
   const hashes = yield* Effect.forEach(
     A.makeBy(Math.max(1, Math.ceil(size / window)), (nth) => nth * window),
@@ -124,7 +122,7 @@ export const proofOf = Effect.fn("CaptureFile.proofOf")(function* (at: {
     { concurrency: 1 }
   )
   const hash = yield* hashOf(new TextEncoder().encode(A.join(hashes, "\n")))
-  return FileProof.make({ size, hash: Sha256.make(hash) })
+  return FileProof.make({ size: held, hash: Sha256.make(hash) })
 })
 
 /**

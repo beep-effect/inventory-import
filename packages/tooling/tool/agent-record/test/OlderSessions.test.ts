@@ -66,6 +66,23 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the sessions olde
   )
 
   it.effect(
+    "are not guessed of a repository that nobody can look into, and its folder is named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { code, clone } = yield* workshop()
+      const folder = yield* clone({ folder: "box/one", remote: "own" })
+      const box = `${code}/box`
+      yield* Effect.addFinalizer(() => Effect.ignore(fs.chmod(box, 0o700)))
+      yield* fs.chmod(box, 0o000)
+      const found = yield* olderSessions({
+        parts: [{ session: "old", changedAt: before }],
+        used: [{ session: "old", folders: [folder, `${code}/gone`] }]
+      })
+      deepStrictEqual(found, { sessions: [], untold: [folder] })
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "are counted in a run and stay the person's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
       const { where, clone } = yield* workshop()

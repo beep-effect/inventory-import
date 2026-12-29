@@ -71,12 +71,18 @@ and the same two end the doubt that a private copy of a session raised:
   of that clone.
 - **A remote lets nothing in that is held**, neither by its whole name nor as an account (`x/*`). It serves the sessions
   that come after it. For one that is held, name the folder: `agents owners` prints it. A repository that a run
-  remembers without a remote is something known too, so a line around it is not enough.
+  remembers without a remote is something known too, so a line around it is not enough. Neither is it where such a
+  repository lies further out, up to and including the first that still stands.
+- A plain folder where your own clone stood before belongs to the repository around it, as any plain folder does. If
+  that one is a client's or private, so is what ran in the folder.
 - A line that lists a place as private adds that sign and ends no doubt about whose files stood there. A client's line
   that names the place ends the doubt for that client.
+- A verdict that a place was private holds in the same way, for a file that was opened there as for a line that ran.
 - The place is where a link led when the session was judged, and not the link. A verdict covers the folders inside the
   place too, but not one that stands today in a repository of its own, or that a line of the list goes deeper for.
 - It holds for the lines of the thread, so a fork and a copy of the session have it too.
+- A verdict is about places only. A session that is a client's only because it asked a server listed for them is judged
+  by today's list, so it is yours once you take that server out.
 - The session is held again once your new line is taken out.
 - So put a remote of a new project in the list, or its folder, before its first session: one that ran there while it was
   nobody's stays held until a line names its folder.
@@ -97,10 +103,12 @@ How the file is kept, and what it says:
   --learn-anew` once. A `learnt.previous.json` that is left alone stops it as well. What it said of folders and sessions
   that are gone is then lost. A machine that captured before there was a `learnt.json` needs that flag for its first run
   after the update. The timer never gives it.
-- One run captures at a time on a machine. A second one says so, captures nothing and can be run again. A run holds
-  `learnt.running` in the capture folder and renews its time every minute. One that was killed leaves the file behind,
-  and it stops counting ten minutes after its time. A run that slept through those ten minutes, as when a laptop is
-  closed, can find that another one began. It then stops and keeps nothing, and leaves the other's mark alone.
+- One run captures at a time on a machine. A second one says so, captures nothing and can be run again. A run keeps a
+  numbered mark in `learnt.running/` in the capture folder and renews its time every minute. The next run makes the mark
+  with the next number, so two that begin at once never both go on. One that was killed leaves its mark behind, and it
+  stops counting ten minutes after its time. A run that slept through those ten minutes, as when a laptop is closed, can
+  find that another one began. It then stops and keeps nothing, and leaves the other's mark alone. One limit stays: a
+  machine that falls asleep for ten minutes in the instant between that check and the write it allows.
 - Where `git` cannot be started, or is stopped while it answers, the run stops and captures nothing. Otherwise each
   repository it asked about would stay in doubt. One that `git` itself cannot read is in doubt.
 - A session captured before stays under its repository. Where `learnt.json` does not say which one that was, the
@@ -119,12 +127,20 @@ How the file is kept, and what it says:
   seemed to name can lead anywhere on the machine. A disk that gives no answer raises it anywhere.
 - A transcript that begins in the middle of a thread, by a first line that follows on one the file does not hold, goes
   to sort. What came before can have used a client's folder.
-- Of a session that a private model ran in, three things are kept. One is which client or doubt it showed, and for which
-  of your other threads that counts. One is a hash of each place that raised a doubt, with how deep a line has to go to
-  end it, a hash of each line of yours that held the place then and one of each that has ended the doubt since. While
-  such a line stands, the doubt stays ended, also after the transcript is gone. The last is a hash of the words it gave
-  a tool to start a thread with, and when. A thread that opens with those words goes to sort, since that session may
-  have started it. The file holds neither its id nor a path or a word of it, and does not say whose model it was.
+- Every session that a private model ran in, or that was left out because of one, is kept as a hash of its id with the
+  hashes of its transcripts' names and their sizes. Four more things may stand beside that:
+  - Which client or doubt it showed, and for which of your other threads that counts.
+  - A hash of each place that raised a doubt, with how deep a line has to go to end it, a hash of each line of yours
+    that held the place then and one of each that has ended the doubt since. While such a line stands, the doubt stays
+    ended, also after the transcript is gone.
+  - A hash of the words it gave a tool to start a thread with, and when. A thread that opens with those words goes to
+    sort, since that session may have started it.
+  - The hashes of the sessions it goes on in. They hold what was said in it, so they stay left out after its transcript
+    is deleted. They are judged again only when each of its transcripts is back, no smaller, and shows no private model.
+    That holds too when you take a prefix out of `private-models.json`: a session whose private source is gone by then
+    stays out for good.
+- Such an entry holds no path and no word of the session, and does not say whose model it was. Its id can still stand in
+  the file in clear: an ordinary session that names it, as one that it started, is kept with the names it holds.
 - **Those hashes hide nothing from somebody who can guess.** They are SHA-256 without a salt, and the time beside the
   words is exact. Paths are short and regular, and so are many first messages, so whoever has `learnt.json` can try
   likely ones. The file is for your account alone (mode 600) and is never sent.
@@ -346,7 +362,8 @@ is an owner with their `folders`, `remotes`, `servers` and `names`:
   connector known by a number.
 
 One client's file, or one line that ran in their folder, makes the thread theirs. Files of two clients keep it private.
-With neither, one line that ran in a folder listed private keeps the whole thread private. Folders on no list count by
+With neither, one line that ran in a folder listed private keeps the whole thread private, and so does one file that a
+tool opened there. `agents owners` counts the sessions that are private by such a file alone. Folders on no list count by
 most: the thread is yours when more of its lines ran in your folders than in those, and a tie is not enough. A copy
 holds its source's lines again, so the longest session of a thread says where it ran. Of two that are as long, the one
 with fewer lines in your folders does. A tool's file is judged as a line's folder is: by the longest listed folder that
@@ -367,9 +384,23 @@ With no client's file, a thread is kept private until it is sorted for any of th
   beside some letters of its name, a bare name, or a name used after a change to a folder that is not known.
   A client's file named in a request to another agent counts here too, because nothing shows that it was opened.
 - A person typed a listed name or a path to a client's file, judged as a tool's file is.
+- It opened a file at a place that you listed private and where a client's sign stands behind your line: a remote of the
+  clone or of the folder it was cloned from, one that a run remembers, or a client's line further out. Your private line
+  does not end this doubt. A session that ran there is private and not to sort. Your own clone inside such a place is
+  not private itself, so a session that ran in it is in doubt like one that opened a file there.
 - A file, a line or a repository could not be read. The line below the table counts them.
 
 A folder of yours or a shared tool inside a client's folder is held back as well when a wildcard may lead to it.
+
+Private folders and private models have four limits of their own:
+
+- A wildcard, a variable or a bare name that may lead to a private folder does nothing. Only a file that was plainly
+  opened there counts.
+- A path that a person only typed raises no doubt about a client's sign behind a private line.
+- A copy that went on in a private model and used a private folder does not make its source private. The source holds
+  nothing of what the copy read there.
+- A copy that went on in a private model and names no session is not joined to the one it was made from, though both
+  begin with the same line. So a client's file that only the copy opened shows nothing about yours.
 
 What this misses: a file seen only in what a tool answered is no sign, because a search names many files that nobody
 opened. So a search through a folder around a client's shows nothing, nor does a part of a path with no letter in it:

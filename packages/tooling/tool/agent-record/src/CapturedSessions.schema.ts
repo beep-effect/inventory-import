@@ -24,28 +24,32 @@ import { $I } from "./internal/identity.ts"
 /**
  * The files of a session as they were at one time
  *
- * @see {@link SessionStamp.Encoded} for the `files`, `size` and `changedAt` fields
+ * @see {@link SessionStamp.Encoded} for the `files`, `size`, `changedAt` and `changes` fields
  * @category models
  */
 export class SessionStamp extends S.Opaque<SessionStamp, { readonly brand: unique symbol }>()(
   S.Struct({
     files: S.Natural.pipe(S.annotateKey({ description: "How many files it had, in every place" })),
-    size: S.Natural.pipe(S.annotateKey({ description: "How many bytes they held together" })),
-    changedAt: S.Finite.pipe(S.annotateKey({ description: "When the last of them changed, in milliseconds" }))
+    size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "How many bytes they held together" })),
+    changedAt: S.Finite.pipe(S.annotateKey({ description: "When the last of them changed, in milliseconds" })),
+    changes: S.Finite.pipe(
+      S.annotateKey({ description: "The times at which each of them last changed, in milliseconds, added up" })
+    )
   }).pipe($I.annotate("SessionStamp", { description: "The files of a session as they were at one time" }))
 ) {}
 
 export declare namespace SessionStamp {
   /**
-   * How many files a session had, how large they were and when the last changed.
+   * How many files a session had, how large they were and when they changed.
    *
-   * @see {@link SessionStamp} for the schema that checks the `files`, `size` and `changedAt` fields
+   * @see {@link SessionStamp} for the schema that checks the `files`, `size`, `changedAt` and `changes` fields
    * @category models
    */
   export interface Encoded {
     readonly files: number
     readonly size: number
     readonly changedAt: number
+    readonly changes: number
   }
 }
 

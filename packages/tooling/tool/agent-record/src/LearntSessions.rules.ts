@@ -15,7 +15,6 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
-import { Owner } from "@beep/agent-record-model/Owner"
 import type { OwnerSigns } from "@beep/agent-record-model/Placement"
 import { Doubt } from "@beep/agent-record-model/Placement"
 
@@ -24,7 +23,7 @@ import type { LearntVerdict } from "./Learnt.schema.ts"
 import { LearntSession, LearntStarter } from "./Learnt.schema.ts"
 import type { WordsMatch } from "./ThreadLinks.rules.ts"
 import type { PathOwners } from "./ThreadSigns.rules.ts"
-import { Shown, isPlaceGone, knownStanding } from "./ThreadSigns.rules.ts"
+import { Shown, isTelling, knownStanding } from "./ThreadSigns.rules.ts"
 import { distinct } from "./WrittenPaths.rules.ts"
 
 /**
@@ -39,6 +38,8 @@ export interface SessionNow {
   readonly isRead: boolean
   /** What all its files show together. */
   readonly shown: Shown
+  /** What its own lines tie it to others by: their sessions, the marks of compactions and its first lines. */
+  readonly ties: LearntSession["ties"]
 }
 
 /**
@@ -85,7 +86,7 @@ const isLasting = (doubt: Doubt): boolean => doubt === Doubt.Enum.HalfMissing ||
 const isJudgedAnew = (doubt: Doubt): boolean => isLasting(doubt) || doubt === Doubt.Enum.PartUnread
 
 /**
- * Whether the files of a session still show every place, server and doubt that they once did.
+ * Whether the files of a session still show every place, link, server and doubt that they once did.
  *
  * **Details**
  *
@@ -94,22 +95,25 @@ const isJudgedAnew = (doubt: Doubt): boolean => isLasting(doubt) || doubt === Do
  * are compared only while both are the same as then.
  */
 const stillShows =
-  ({ now, isSameJudge }: { readonly now: Shown; readonly isSameJudge: boolean }) =>
-  (before: Shown): boolean => {
+  ({ now, isSameJudge }: { readonly now: SessionNow; readonly isSameJudge: boolean }) =>
+  ({ shown: before, ties }: LearntSession): boolean => {
+    const { shown } = now
     const isAmong = (texts: ReadonlyArray<string>) => {
       const all = HashSet.fromIterable(texts)
       return (text: string): boolean => HashSet.has(all, text)
     }
     const foldersOf = ({ ran }: Shown) => A.map(ran, ({ folder }) => folder)
-    return (
-      A.every(foldersOf(before), isAmong(foldersOf(now))) &&
-      A.every(before.opened, isAmong(now.opened)) &&
-      A.every(before.named, isAmong(now.named)) &&
-      A.every(before.servers, isAmong(now.servers)) &&
-      (!isSameJudge ||
-        (before.unread <= now.unread &&
-          A.every(before.doubts, (doubt) => isJudgedAnew(doubt) || A.contains(now.doubts, doubt))))
-    )
+    const pairs: ReadonlyArray<readonly [then: ReadonlyArray<string>, today: ReadonlyArray<string>]> = [
+      [foldersOf(before), foldersOf(shown)],
+      [before.opened, shown.opened],
+      [before.named, shown.named],
+      [before.servers, shown.servers],
+      [ties, now.ties]
+    ]
+    const isSameText = (): boolean =>
+      before.unread <= shown.unread &&
+      A.every(before.doubts, (doubt) => isJudgedAnew(doubt) || A.contains(shown.doubts, doubt))
+    return A.every(pairs, ([then, today]) => A.every(then, isAmong(today))) && (!isSameJudge || isSameText())
   }
 
 /**
@@ -132,9 +136,9 @@ export const recallAmong = (input: {
   const learnt = HashMap.fromIterable(A.map(input.learnt, (one) => [one.session, one] as const))
   const isThere = (one: LearntSession): boolean =>
     HashMap.get(now, one.session).pipe(O.exists(({ files, isRead }) => isRead && LearntSession.isWhole(files)(one)))
-  const stillShowsAll = ({ session, shown }: LearntSession): boolean =>
-    HashMap.get(now, session).pipe(
-      O.exists((one) => stillShows({ now: one.shown, isSameJudge: input.isSameJudge })(shown))
+  const stillShowsAll = (one: LearntSession): boolean =>
+    HashMap.get(now, one.session).pipe(
+      O.exists((today) => stillShows({ now: today, isSameJudge: input.isSameJudge })(one))
     )
   const sessionsWhere = (isMeant: (one: LearntSession) => boolean) =>
     HashSet.fromIterable(A.map(A.filter(input.learnt, isMeant), ({ session }) => session))
@@ -256,10 +260,7 @@ export const learntNow = (input: {
     const { owners, unread, repositories } = look(at)
     return A.isReadonlyArrayEmpty([...owners, ...unread, ...repositories])
   }
-  const tells = (at: string): boolean => {
-    const found = look(at)
-    return A.some(found.owners, Owner.guards.Client) || A.isReadonlyArrayNonEmpty(found.unread) || isPlaceGone(found)
-  }
+  const tells = (at: string): boolean => isTelling(look(at))
   const ran = A.map(all.ran, ({ folder }) => folder)
   const opened = A.filter(all.opened, (at) => !A.contains(ran, at))
   // Where nothing stands now, something that nobody saw can have stood, although the folder around it stands.
@@ -292,6 +293,7 @@ export const learntNow = (input: {
       told: [],
       unread: all.unread
     }),
+    ties: now.ties,
     openedIn: A.dedupe(A.flatMap(all.opened, (at) => look(at).repositories)),
     plain: A.filter(A.dedupe([...wasPlain, ...A.filter([...ran, ...opened], isStanding)]), isNobodys),
     stood: distinct([

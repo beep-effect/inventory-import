@@ -22,6 +22,29 @@ import { Manifest } from "@beep/agent-record-model/Evidence"
 
 import { sessionOf } from "./SessionFile.rules.ts"
 
+/** Where the runs of this machine lie: those that wait to be sent, and those that were sent. */
+const places = ["outbox", "sent"] as const
+
+/** The folder of each run in one of the places. */
+const runsIn = Effect.fnUntraced(function* ({
+  data,
+  place
+}: {
+  readonly data: string
+  readonly place: string
+}): Effect.fn.Return<
+  ReadonlyArray<{ readonly run: string; readonly folder: string }>,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  return yield* fs.readDirectory(path.join(data, place)).pipe(
+    Effect.map(A.map((run) => ({ run, folder: path.join(data, place, run) }))),
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed([]))
+  )
+})
+
 /**
  * The folder of each run that is still on this machine, whether it waits to be sent or was sent
  *
@@ -34,17 +57,7 @@ export const runFolders = Effect.fn("agents.runFolders")(function* (
   PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path
 > {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const runs = yield* Effect.forEach(
-    ["outbox", "sent"],
-    (place) =>
-      fs.readDirectory(path.join(data, place)).pipe(
-        Effect.map(A.map((run) => ({ run, folder: path.join(data, place, run) }))),
-        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed([]))
-      ),
-    { concurrency: 1 }
-  )
+  const runs = yield* Effect.forEach(places, (place) => runsIn({ data, place }), { concurrency: 1 })
   return A.flatten(runs)
 })
 
@@ -53,8 +66,8 @@ export const runFolders = Effect.fn("agents.runFolders")(function* (
  *
  * **Gotchas**
  *
- * A manifest or a folder of runs that cannot be read is passed over, so a session that only it names is not in the
- * result.
+ * A manifest that cannot be read is passed over, and so is one of the two places. A session that only it names is not in
+ * the result, and what the rest say still is.
  *
  * @category programs
  */
@@ -63,10 +76,12 @@ export const repositoriesCaptured = Effect.fn("agents.repositoriesCaptured")(fun
 ): Effect.fn.Return<HashMap.HashMap<string, RepositoryName>, never, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const runs = yield* runFolders(data).pipe(Effect.orElseSucceed(() => []))
+  const runs = yield* Effect.forEach(places, (place) => runsIn({ data, place }).pipe(Effect.orElseSucceed(() => [])), {
+    concurrency: 1
+  })
   const manifests = yield* Effect.forEach(
     A.sort(
-      runs,
+      A.flatten(runs),
       Order.mapInput(Order.String, ({ run }: { readonly run: string }) => run)
     ),
     ({ folder }) =>

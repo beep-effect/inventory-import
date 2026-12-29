@@ -280,7 +280,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("a path that an ea
       const known = LearntFolder.make({
         folder: was,
         remotes: [],
-        keptBy: O.none(),
+        keptBy: [],
         isUnread: false,
         wasNameless: true
       })

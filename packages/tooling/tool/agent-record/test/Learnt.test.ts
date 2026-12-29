@@ -9,21 +9,24 @@ import { layer } from "@effect/vitest"
 import { assertNone, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { ViewStopped } from "@beep/agent-record/AgentRecordTool"
 
 import { Learnt, LearntFolder } from "../src/Learnt.schema.ts"
-import type { KeptLearnt } from "../src/Learnt.task.ts"
+import type { KeptLearnt, StillHeld } from "../src/Learnt.task.ts"
 import { holdRun, learntFiles, readLearnt, saveLearnt } from "../src/Learnt.task.ts"
 
 type Fails = PlatformError.PlatformError | S.SchemaError | ViewStopped
@@ -36,7 +39,7 @@ const saw = (folder: string): Learnt =>
       LearntFolder.make({
         folder,
         remotes: ["git.example/x/own"],
-        keptBy: O.none(),
+        keptBy: [],
         isUnread: false,
         wasNameless: false
       })
@@ -50,6 +53,78 @@ const foldersIn = (kept: O.Option<KeptLearnt>): ReadonlyArray<string> =>
 /** What one step of a run says: nothing, or why it stopped. */
 const said = <R>(doing: Effect.Effect<void, Fails, R>): Effect.Effect<string, never, R> =>
   Effect.match(doing, { onSuccess: () => "", onFailure: ({ message }) => message })
+
+const minute = 60_000
+
+/** Leave the mark of a run that showed its last sign at this time, in milliseconds. */
+const leaveMark = Effect.fnUntraced(function* ({
+  data,
+  number,
+  at
+}: {
+  readonly data: string
+  readonly number: number
+  readonly at: number
+}): Effect.fn.Return<void, Fails, Needs> {
+  const fs = yield* FileSystem.FileSystem
+  const { running } = yield* learntFiles(data)
+  yield* fs.makeDirectory(running, { recursive: true })
+  yield* fs.writeFileString(`${running}/${number}`, "")
+  yield* fs.utimes(`${running}/${number}`, at / 1000, at / 1000)
+})
+
+/** Let minutes pass one by one, with time for a run to renew its mark in each. */
+const minutesOn = Effect.fnUntraced(function* ({
+  running,
+  minutes
+}: {
+  readonly running: string
+  readonly minutes: number
+}): Effect.fn.Return<void, never, Needs> {
+  const fs = yield* FileSystem.FileSystem
+  yield* Effect.forEach(
+    A.range(1, minutes),
+    () => TestClock.adjust("1 minute").pipe(Effect.andThen(fs.stat(running)), Effect.orDie),
+    { discard: true, concurrency: 1 }
+  )
+})
+
+/**
+ * Begin a run that looks at an old mark, and let another one take over right after that look.
+ *
+ * It gives what the late run says, and a check that the other one still holds.
+ */
+const lateRun = Effect.fnUntraced(function* ({
+  data,
+  takes
+}: {
+  readonly data: string
+  readonly takes: Effect.Effect<{ readonly stillHeld: StillHeld }, ViewStopped, Needs>
+}): Effect.fn.Return<{ readonly late: string; readonly held: Effect.Effect<string> }, never, Needs> {
+  const fs = yield* FileSystem.FileSystem
+  const needs = yield* Effect.context<Needs>()
+  const other = yield* Ref.make<O.Option<StillHeld>>(O.none())
+  const isFirstLook = yield* Ref.make(true)
+  const taken = takes.pipe(
+    Effect.flatMap(({ stillHeld }) => Ref.set(other, O.some(stillHeld))),
+    Effect.when(Ref.getAndSet(isFirstLook, false)),
+    Effect.orDie,
+    Effect.provideContext(needs)
+  )
+  const meeting = FileSystem.FileSystem.of(
+    Struct.assign(fs, { readFileString: (path: string) => fs.readFileString(path).pipe(Effect.tap(() => taken)) })
+  )
+  const late = yield* holdRun(data).pipe(
+    Effect.asVoid,
+    Effect.scoped,
+    said,
+    Effect.provideService(FileSystem.FileSystem, meeting)
+  )
+  const held = Ref.get(other).pipe(
+    Effect.flatMap(O.match({ onNone: () => Effect.succeed("The other run did not begin."), onSome: said }))
+  )
+  return { late, held }
+})
 
 layer(NodeServices.layer)("what was learnt of owners", (it) => {
   it.effect(
@@ -85,30 +160,21 @@ layer(NodeServices.layer)("what was learnt of owners", (it) => {
       const beside = Effect.gen(function* (): Effect.fn.Return<string, ViewStopped, Needs> {
         yield* holdRun(data)
         // It goes on for longer than a silent mark counts.
-        yield* Effect.forEach(
-          A.range(1, 15),
-          () => TestClock.adjust("1 minute").pipe(Effect.andThen(fs.stat(running)), Effect.orDie),
-          { discard: true, concurrency: 1 }
-        )
+        yield* minutesOn({ running, minutes: 15 })
         return yield* holding
       })
       const during = yield* Effect.scoped(beside)
       const after = yield* holding
-      yield* fs.writeFileString(running, "")
       const now = yield* Clock.currentTimeMillis
-      yield* fs.utimes(
-        running,
-        DateTime.toDateUtc(DateTime.makeUnsafe(now)),
-        DateTime.toDateUtc(DateTime.makeUnsafe(now))
-      )
+      yield* leaveMark({ data, number: 3, at: now })
       yield* TestClock.adjust("9 minutes")
       const early = yield* holding
       yield* TestClock.adjust("2 minutes")
       const late = yield* holding
-      const left = yield* fs.exists(running)
+      const left = yield* fs.readDirectory(running)
       deepStrictEqual(
         [Str.includes("Another run captures")(during), after, Str.includes("Another run captures")(early), late, left],
-        [true, "", true, "", false]
+        [true, "", true, "", ["4"]]
       )
     })
   )
@@ -118,21 +184,103 @@ layer(NodeServices.layer)("what was learnt of owners", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
       const data = yield* fs.makeTempDirectoryScoped()
-      const { running } = yield* learntFiles(data)
       const holding = holdRun(data).pipe(Effect.asVoid, Effect.scoped, said)
       const now = yield* Clock.currentTimeMillis
-      const ahead = (minutes: number) => now / 1000 + minutes * 60
-      yield* fs.writeFileString(running, "")
-      yield* fs.utimes(running, ahead(9), ahead(9))
+      yield* leaveMark({ data, number: 1, at: now + 9 * minute })
       const near = yield* holding
-      yield* fs.utimes(running, ahead(11), ahead(11))
+      yield* leaveMark({ data, number: 1, at: now + 11 * minute })
       const far = yield* holding
       deepStrictEqual([Str.includes("Another run captures")(near), far], [true, ""])
     })
   )
 
   it.effect(
-    "stops a run whose mark another run took meanwhile, and leaves that mark as it is",
+    "lets one of two runs go on that both saw the same old mark, and the other one leaves its mark alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const { running } = yield* learntFiles(data)
+      const now = yield* Clock.currentTimeMillis
+      yield* leaveMark({ data, number: 9, at: now - 11 * minute })
+      const between = Effect.gen(function* (): Effect.fn.Return<ReadonlyArray<string>, Fails, Needs> {
+        const { late, held } = yield* lateRun({ data, takes: holdRun(data) })
+        yield* minutesOn({ running, minutes: 15 })
+        const third = yield* holdRun(data).pipe(Effect.asVoid, Effect.scoped, said)
+        return [yield* held, late, third]
+      })
+      const [held, second = "", third = ""] = yield* Effect.scoped(between)
+      const left = yield* fs.readDirectory(running)
+      deepStrictEqual(
+        [held, Str.includes("Another run captures")(second), Str.includes("Another run captures")(third), left],
+        ["", true, true, ["10"]]
+      )
+    })
+  )
+
+  it.effect(
+    "stops a run that saw an old mark, when a run after it is done and the one after that works",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const { running } = yield* learntFiles(data)
+      const now = yield* Clock.currentTimeMillis
+      yield* leaveMark({ data, number: 1, at: now - 11 * minute })
+      // Mark 2 is free again by the time the late run makes its own, since the third run removed it.
+      const between = Effect.gen(function* (): Effect.fn.Return<ReadonlyArray<string>, Fails, Needs> {
+        const { late, held } = yield* lateRun({
+          data,
+          takes: Effect.scoped(holdRun(data)).pipe(Effect.andThen(holdRun(data)))
+        })
+        return [yield* held, late]
+      })
+      const [held, late = ""] = yield* Effect.scoped(between)
+      const isLeft = yield* fs.exists(`${running}/3`)
+      deepStrictEqual([held, Str.includes("Another run captures")(late), isLeft], ["", true, true])
+    })
+  )
+
+  it.effect(
+    "leaves a mark that is made while it clears the old ones away",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const { running } = yield* learntFiles(data)
+      const now = yield* Clock.currentTimeMillis
+      yield* leaveMark({ data, number: 1, at: now - 11 * minute })
+      const needs = yield* Effect.context<Needs>()
+      const looks = yield* Ref.make(0)
+      // The run lists the marks to find the last one, to see that its own is the last, and to remove the others.
+      const later = leaveMark({ data, number: 3, at: now }).pipe(
+        Effect.when(Ref.updateAndGet(looks, Num.increment).pipe(Effect.map((look) => look === 3))),
+        Effect.orDie,
+        Effect.provideContext(needs)
+      )
+      const meeting = FileSystem.FileSystem.of(
+        Struct.assign(fs, { readDirectory: (path: string) => Effect.andThen(later, fs.readDirectory(path)) })
+      )
+      const { stillHeld } = yield* holdRun(data).pipe(Effect.provideService(FileSystem.FileSystem, meeting))
+      const after = yield* said(stillHeld)
+      const left = yield* fs.readDirectory(running)
+      deepStrictEqual([Str.includes("another one began")(after), A.sort(left, Order.String)], [true, ["2", "3"]])
+    })
+  )
+
+  it.effect(
+    "begins at once after a run that is done",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      // The disk gives a written file the time of day, so the run needs it too.
+      const now = yield* TestClock.withLive(Clock.currentTimeMillis)
+      yield* TestClock.setTime(now)
+      const holding = holdRun(data).pipe(Effect.asVoid, Effect.scoped, said)
+      const both = yield* Effect.all([holding, holding], { concurrency: 1 })
+      deepStrictEqual(both, ["", ""])
+    })
+  )
+
+  it.effect(
+    "stops a run once a later one began, and leaves the later one's mark as it is",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
       const data = yield* fs.makeTempDirectoryScoped()
@@ -140,23 +288,39 @@ layer(NodeServices.layer)("what was learnt of owners", (it) => {
       const slept = Effect.gen(function* (): Effect.fn.Return<ReadonlyArray<string>, Fails, Needs> {
         const { stillHeld } = yield* holdRun(data)
         const before = yield* said(stillHeld)
-        yield* fs.writeFileString(running, "another run")
-        yield* fs.utimes(running, 1000, 1000)
+        yield* leaveMark({ data, number: 2, at: 1_000_000 })
         // Time enough for the first run to renew its mark, if it took this one for its own.
-        yield* Effect.forEach(
-          A.range(1, 5),
-          () => TestClock.adjust("1 minute").pipe(Effect.andThen(fs.stat(running)), Effect.orDie),
-          { discard: true, concurrency: 1 }
-        )
+        yield* minutesOn({ running, minutes: 5 })
         return [before, yield* said(stillHeld)]
       })
       const [before, after = ""] = yield* Effect.scoped(slept)
-      const { mtime } = yield* fs.stat(running)
-      const left = yield* fs.readFileString(running)
+      const { mtime } = yield* fs.stat(`${running}/2`)
+      const left = yield* fs.readFileString(`${running}/2`)
       deepStrictEqual(
         [before, Str.includes("another one began")(after), left, O.map(mtime, (at) => at.getTime())],
-        ["", true, "another run", O.some(1_000_000)]
+        ["", true, "", O.some(1_000_000)]
       )
+    })
+  )
+
+  it.effect(
+    "counts only marks that a run can have made, whatever else lies beside them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const { running } = yield* learntFiles(data)
+      yield* fs.makeDirectory(running)
+      yield* Effect.forEach(
+        ["Infinity", "1e3", "007", "0", "-5", "2.5"],
+        (name) => fs.writeFileString(`${running}/${name}`, ""),
+        { discard: true, concurrency: 1 }
+      )
+      const holds = yield* holdRun(data).pipe(Effect.asVoid, said)
+      const isFirst = yield* fs.exists(`${running}/1`)
+      const beside = yield* Effect.map(fs.readDirectory(running), A.sort(Order.String))
+      const second = yield* holdRun(data).pipe(Effect.asVoid, Effect.scoped, said)
+      deepStrictEqual([holds, isFirst, Str.includes("Another run")(second)], ["", true, true])
+      deepStrictEqual(beside, ["-5", "0", "007", "1", "1e3", "2.5", "Infinity"])
     })
   )
 

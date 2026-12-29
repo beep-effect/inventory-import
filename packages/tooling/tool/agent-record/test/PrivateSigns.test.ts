@@ -7,13 +7,16 @@
 import { describe, it } from "@effect/vitest"
 import { deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { Sha256 } from "@beep/agent-record-model/Common"
 import { Doubt } from "@beep/agent-record-model/Placement"
 
-import { PrivatePlace } from "../src/Learnt.schema.ts"
-import { privateSignsOf } from "../src/PrivateSigns.rules.ts"
+import { LearntFile, PrivatePlace, PrivateSign } from "../src/Learnt.schema.ts"
+import type { PrivateNow } from "../src/PrivateSigns.rules.ts"
+import { leftOutStill, privateSignsOf } from "../src/PrivateSigns.rules.ts"
 
 const [session, place, line] = [
   Sha256.make(Str.repeat(64)("a")),
@@ -36,7 +39,11 @@ const settledBy = ({ isRead, depth }: { readonly isRead: boolean; readonly depth
         {
           session: "copy",
           mark: session,
-          size: 9,
+          isLeftOut: true,
+          hasRun: true,
+          leavesOut: [],
+          filesBefore: [],
+          files: [LearntFile.make({ name: Str.repeat(64)("d"), sizes: [ByteSize.bytes(9)] })],
           isRead,
           clients: [],
           doubts: [],
@@ -50,6 +57,89 @@ const settledBy = ({ isRead, depth }: { readonly isRead: boolean; readonly depth
     }),
     ({ places }) => A.map(places, ({ settled }) => settled)
   )
+
+const [source, laterSource, transcript, agentFile] = [
+  Sha256.make(Str.repeat(64)("e")),
+  Sha256.make(Str.repeat(64)("f")),
+  Sha256.make(Str.repeat(64)("1")),
+  Sha256.make(Str.repeat(64)("2"))
+]
+const [ofTranscript, ofAgent] = [
+  LearntFile.make({ name: transcript, sizes: [ByteSize.bytes(9)] }),
+  LearntFile.make({ name: agentFile, sizes: [ByteSize.bytes(9)] })
+]
+
+/** What an earlier run learnt of a session in which a private model ran, and which goes on from another one. */
+const learntOnce = PrivateSign.make({
+  mark: session,
+  files: [ofTranscript],
+  hasRun: true,
+  leavesOut: [source],
+  thread: [],
+  clients: [],
+  doubts: [],
+  places: []
+})
+
+/** The same session as a later run finds it, ordinary and read whole unless something else is said. */
+const later = (other: Partial<PrivateNow>): PrivateNow => ({
+  session: "p",
+  mark: session,
+  isLeftOut: false,
+  hasRun: false,
+  leavesOut: [],
+  files: [ofTranscript],
+  filesBefore: [],
+  isRead: true,
+  clients: [],
+  doubts: [],
+  places: [],
+  listed: [],
+  ...other
+})
+
+/** What is known after that later run. */
+const knownAfter = (other: Partial<PrivateNow>) =>
+  A.map(
+    privateSignsOf({ now: [later(other)], links: [], learnt: [learntOnce], isSameJudge: true }),
+    ({ hasRun, leavesOut, files }) => ({ hasRun, leavesOut, files: A.map(files, ({ name }) => name) })
+  )
+
+describe("a session that was left out once", () => {
+  it("leaves out the others it named until it is ordinary and read whole", () => {
+    deepStrictEqual(
+      A.map(
+        [
+          later({ isLeftOut: true, leavesOut: [laterSource] }),
+          later({ isRead: false }),
+          later({ files: [ofAgent] }),
+          later({})
+        ],
+        (one) => A.flatMap(knownAfter(one), ({ hasRun, leavesOut }) => [`${hasRun}`, ...leavesOut])
+      ),
+      [["true", laterSource, source], ["false", source], ["false", source], ["false"]]
+    )
+  })
+
+  it("keeps every transcript that a run read before it was left out", () => {
+    deepStrictEqual(
+      A.map(knownAfter({ isLeftOut: true, filesBefore: [ofAgent] }), ({ files }) =>
+        A.some(files, (name) => name === agentFile)
+      ),
+      [true]
+    )
+  })
+
+  it("leaves out the others it named once its transcript is gone, also where no private model ran in it", () => {
+    const now = [
+      { session: "p", mark: session, files: [], isRead: true },
+      { session: "s", mark: source, files: [ofAgent], isRead: true }
+    ]
+    const stillOut = (hasRun: boolean) =>
+      leftOutStill({ now, learnt: [PrivateSign.make(Struct.assign(learntOnce, { hasRun }))] })
+    deepStrictEqual([stillOut(true), stillOut(false)], [["p", "s"], ["s"]])
+  })
+})
 
 describe("a doubt that a private session left on a place", () => {
   it("is settled by a line that is deep enough, only while all of the session can be read", () => {

@@ -307,7 +307,7 @@ export const leftLines = ({
       ],
       [
         read.heldAsNobodys.length,
-        `Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: ${read.heldAsNobodys.length}, in ${nobodys} folders. "agents owners" names those folders, and a new line in the list of owners that names one settles it.`
+        `Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: ${read.heldAsNobodys.length}, in ${nobodys} folders. "agents owners" names those folders. A session goes once a new line in the list of owners names each of them it ran in.`
       ],
       [
         read.heldAsAnothers.length,

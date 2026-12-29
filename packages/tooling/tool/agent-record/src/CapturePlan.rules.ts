@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import { pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -164,12 +165,17 @@ export const oneCopyOfEach = (input: {
 }
 
 /**
- * How many files there are, how large they are together and when the last of them changed.
+ * How many files there are, how large they are together, when the last of them changed and all those times added up.
+ *
+ * **Details**
+ *
+ * The sum tells of a file that was written anew at the same size while another file of the session is newer.
  *
  * @category getters
  */
 export const stampOf = (files: ReadonlyArray<StandingFile>) => ({
   files: files.length,
-  size: Num.sumAll(A.map(files, ({ size }) => size)),
-  changedAt: A.reduce(files, 0, (latest, { changedAt }) => Num.max(latest, changedAt))
+  size: ByteSize.bytes(Num.sumAll(A.map(files, ({ size }) => size))),
+  changedAt: A.reduce(files, 0, (latest, { changedAt }) => Num.max(latest, changedAt)),
+  changes: Num.sumAll(A.map(files, ({ changedAt }) => changedAt))
 })

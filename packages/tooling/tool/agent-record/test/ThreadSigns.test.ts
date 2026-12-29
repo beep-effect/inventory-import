@@ -18,6 +18,7 @@ const goneNow: PathOwners = {
   owners: [],
   unread: [],
   once: [mine],
+  behind: [],
   gone: O.some({ around: "/w", isFolderGone: true }),
   repositories: [],
   ends: [],

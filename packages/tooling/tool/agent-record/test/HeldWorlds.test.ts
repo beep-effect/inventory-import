@@ -200,7 +200,12 @@ const wrongIn = Effect.fnUntraced(function* (
 /** The numbers of the machines that showed a mistake in the rules once, or show one of those the rules guard against. */
 const telling = [
   67, 69, 73, 85, 87, 90, 300, 305, 367, 419, 2268, 2520, 3188, 4157, 5675, 14959, 16184, 16188, 22656, 23349, 24020,
-  24664, 25732
+  24664, 25732, 41989, 62084
+]
+
+/** The same of the machines with more on them. */
+const tellingWide = [
+  40350, 40425, 40457, 40619, 40724, 40802, 40990, 41002, 41180, 41557, 41608, 41968, 51928, 51940, 63073
 ]
 
 /** The machine of a number, and the one with more on it. */
@@ -228,7 +233,7 @@ layer(services)("what earlier runs left, on machines made by chance", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
       const wrong = yield* wrongAmong([
         ...A.map([...A.range(0, 39), ...telling], narrow),
-        ...A.map(A.range(0, 39), wide)
+        ...A.map([...A.range(0, 39), ...tellingWide], wide)
       ]).pipe(Effect.provideServiceEffect(ChildProcessSpawner.ChildProcessSpawner, gitOncePerSettings))
       deepStrictEqual(wrong, [])
     }),

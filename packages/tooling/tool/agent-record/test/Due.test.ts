@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 
 import { OwnerSigns } from "@beep/agent-record-model/Placement"
 
+import { stampOf } from "../src/CapturePlan.rules.ts"
 import { CapturedSession, CapturedSessions, SessionStamp } from "../src/CapturedSessions.schema.ts"
 import { dueAmong } from "../src/Due.rules.ts"
 import { ThreadPart, placeThreads } from "../src/Threads.rules.ts"
@@ -29,10 +30,10 @@ interface Seen {
   readonly sameThreadAs?: ReadonlyArray<string>
 }
 
-const stampOf = ({ size, quiet }: Seen) =>
-  SessionStamp.make({ files: 1, size, changedAt: DateTime.toEpochMillis(hoursAgo(quiet)) })
+const seenAs = ({ size, quiet }: Seen): SessionStamp =>
+  SessionStamp.make(stampOf([{ size, changedAt: DateTime.toEpochMillis(hoursAgo(quiet)), root: "", file: "" }]))
 
-const notedOf = A.map((one: Seen) => CapturedSession.make({ session: one.session, stamp: stampOf(one) }))
+const notedOf = A.map((one: Seen) => CapturedSession.make({ session: one.session, stamp: seenAs(one) }))
 
 /** What a run takes of these sessions, after others captured some or held them back, the last daily run so long ago. */
 const due = ({
@@ -61,7 +62,7 @@ const due = ({
         })
       )
     ),
-    stamps: HashMap.fromIterable(A.map(seen, (one) => [one.session, stampOf(one)] as const)),
+    stamps: HashMap.fromIterable(A.map(seen, (one) => [one.session, seenAs(one)] as const)),
     captured: CapturedSessions.make({
       dailyAt: O.map(O.fromUndefinedOr(dailyHoursAgo), hoursAgo),
       sessions: notedOf(before),
@@ -152,7 +153,10 @@ describe("what one run captures", () => {
 describe("the note of what was captured", () => {
   it("replaces a session's own entry and keeps the others", () => {
     const entry = ({ session, size }: { readonly session: string; readonly size: number }) =>
-      CapturedSession.make({ session, stamp: SessionStamp.make({ files: 1, size, changedAt: 1 }) })
+      CapturedSession.make({
+        session,
+        stamp: SessionStamp.make({ files: 1, size: ByteSize.bytes(size), changedAt: 1, changes: 1 })
+      })
     const noted = pipe(
       CapturedSessions.make({
         dailyAt: O.none(),
@@ -168,9 +172,9 @@ describe("the note of what was captured", () => {
     deepStrictEqual(
       CapturedSessions.stamps(noted),
       HashMap.make(
-        ["a", SessionStamp.make({ files: 1, size: 2, changedAt: 1 })],
-        ["b", SessionStamp.make({ files: 1, size: 1, changedAt: 1 })],
-        ["c", SessionStamp.make({ files: 1, size: 3, changedAt: 1 })]
+        ["a", SessionStamp.make({ files: 1, size: ByteSize.bytes(2), changedAt: 1, changes: 1 })],
+        ["b", SessionStamp.make({ files: 1, size: ByteSize.bytes(1), changedAt: 1, changes: 1 })],
+        ["c", SessionStamp.make({ files: 1, size: ByteSize.bytes(3), changedAt: 1, changes: 1 })]
       )
     )
     // One that was tried again is held back as it is now, or not any more.

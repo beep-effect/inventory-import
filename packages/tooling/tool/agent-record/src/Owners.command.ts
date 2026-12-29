@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -52,9 +53,11 @@ const why = PlacementRule.match({
   SharedServer: () => "to sort: it read mail or files of an unknown owner",
   FolderUnclear: () => "to sort: a tool was given what may be a client's folder",
   ClientNamed: () => "to sort: a listed name or folder was typed in it",
+  ClientHidden: () => "to sort: it opened a file in a place listed private that shows a client",
   PartUnread: () => "to sort: a part of it, or a place that may hold one, was not read",
   FolderGone: () => "to sort: it used a folder that is gone and that nobody is listed for",
   ListedPrivate: () => "it ran in a folder listed private",
+  OpenedPrivate: () => "most of it ran in your folders, but it opened a file in a place listed private",
   OwnFolder: () => "most of it ran in your folders",
   NoOwner: () => "most of it did not run in your folders, and nobody is listed for the rest"
 })
@@ -161,6 +164,21 @@ export const goneLines = ({
   ]
 }
 
+/**
+ * How many sessions are private only because their thread opened a file in a place listed private.
+ *
+ * @category converting
+ */
+export const openedLines = (threads: MachineThreads["threads"]): ReadonlyArray<string> => {
+  const some = A.filter(threads, ({ placement: { rule } }) => rule === PlacementRule.Enum.OpenedPrivate)
+  const sessions = HashSet.fromIterable(A.flatMap(some, ({ parts }) => A.map(parts, ({ session }) => session)))
+  return A.isReadonlyArrayEmpty(some)
+    ? []
+    : [
+        `Sessions that are private only because one of their thread opened a file in a place listed private: ${HashSet.size(sessions)}. They would be yours otherwise.`
+      ]
+}
+
 /** The folders of some sessions with how many sessions each has, the most first. */
 const countedFolders = (some: ReadonlyArray<{ readonly folders: ReadonlyArray<string> }>) =>
   pipe(
@@ -177,14 +195,15 @@ const countedFolders = (some: ReadonlyArray<{ readonly folders: ReadonlyArray<st
  * **Details**
  *
  * What a run found stays, also where the folder is the person's own by now. A line in the list that names the folder
- * settles every session it holds. A session that ran in two such folders is counted under both.
+ * settles it for every session it holds. A session that ran in two such folders needs a line for each, and is counted
+ * under both.
  *
  * @category converting
  */
 export const nobodysLines = (held: MachineThreads["heldAsNobodys"]): ReadonlyArray<string> => {
   if (A.isReadonlyArrayEmpty(held)) return []
   return [
-    `Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: ${held.length}. To let them in, add a line to the list of owners that names the folder itself under its owner. A line for a folder around it is not enough.`,
+    `Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: ${held.length}. For each folder below, add a line to the list of owners that names the folder itself under its owner. A line for a folder around it is not enough, and a session that ran in several needs a line for each.`,
     ...A.map(countedFolders(held), ({ folder, count }) => `Held as nobody's: ${folder}: ${count} sessions`)
   ]
 }
@@ -202,7 +221,7 @@ export const nobodysLines = (held: MachineThreads["heldAsNobodys"]): ReadonlyArr
 export const anothersLines = (held: MachineThreads["heldAsAnothers"]): ReadonlyArray<string> => {
   if (A.isReadonlyArrayEmpty(held)) return []
   return [
-    `Sessions held because an earlier list gave a folder they used to another owner, though no line does today: ${held.length}. If that line was a mistake and the folder is yours, name the folder itself under yourself. If it was right, nothing is to do.`,
+    `Sessions held because an earlier list gave a folder they used to another owner, though no line does today: ${held.length}. If that line was a mistake and the folder is yours, name the folder itself under yourself, and where a session used several, each of them. If it was right, nothing is to do.`,
     ...A.map(countedFolders(held), ({ folder, count }) => `Given to another owner before: ${folder}: ${count} sessions`)
   ]
 }
@@ -296,6 +315,7 @@ export const ownersCommand = Command.make(
     yield* Console.log(`${parts.length} sessions are ${threads.length} threads. Nothing was written or sent.`)
     yield* sayAll(countLines(storeCounts({ threads, now })))
     yield* sayAll(goneLines({ threads, goneFolders }))
+    yield* sayAll(openedLines(threads))
     yield* sayAll(nobodysLines(heldAsNobodys))
     yield* sayAll(anothersLines(heldAsAnothers))
     yield* sayAll(olderLines(older))

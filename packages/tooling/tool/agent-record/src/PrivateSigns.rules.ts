@@ -24,7 +24,7 @@ import * as Struct from "effect/Struct"
 import type { Sha256 } from "@beep/agent-record-model/Common"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 
-import { PrivatePlace, PrivateSign } from "./Learnt.schema.ts"
+import { LearntFile, PrivatePlace, PrivateSign } from "./Learnt.schema.ts"
 
 /**
  * The person's lines of the list of owners on one place, by hashes alone
@@ -41,7 +41,7 @@ export interface ListedPlace {
 }
 
 /**
- * A session of a private model as it stands on this machine now
+ * A session of a private model as it stands on this machine now, or one that a run once took for such a session
  *
  * @category models
  */
@@ -49,8 +49,16 @@ export interface PrivateNow {
   readonly session: string
   /** The hash of its identifier. */
   readonly mark: Sha256
-  /** How many bytes its transcripts hold together. */
-  readonly size: number
+  /** Whether it is left out now. */
+  readonly isLeftOut: boolean
+  /** Whether a private model ran in it. */
+  readonly hasRun: boolean
+  /** The sessions that hold what was said in it, by the hashes of their identifiers. */
+  readonly leavesOut: PrivateSign["leavesOut"]
+  /** Its transcripts, each by the hash of its name. */
+  readonly files: PrivateSign["files"]
+  /** Those that a run read before it was left out. */
+  readonly filesBefore: PrivateSign["files"]
   /** Whether every file of it could be read. */
   readonly isRead: boolean
   readonly clients: OwnerSigns["clients"]
@@ -103,9 +111,13 @@ const reachedFrom = (input: {
  * **Details**
  *
  * A client that one of them ever showed stays its client. What its lines left uncertain is judged anew where all of it was
- * read, it is no smaller than before, and the list or the code is another. What a path left uncertain is always kept,
+ * read, every transcript known before is there and no smaller, and the list or the code is another. A transcript that is
+ * gone stays known, so another one that grows never takes its place. What a path left uncertain is always kept,
  * with each new line of the list that said since then that its place is the person's. Taking such a line out brings the
- * doubt back. One without any sign, or that is one thread with no ordinary session, says nothing, so it is left out.
+ * doubt back.
+ *
+ * Each is kept, also one without any sign, because a session that it says it goes on in stays left out once its own
+ * transcript is gone. One that is no longer left out is an ordinary session, and what is known of it counts for itself.
  *
  * @category converting
  */
@@ -118,7 +130,12 @@ export const privateSignsOf = (input: {
 }): ReadonlyArray<PrivateSign> => {
   const { now, links, learnt, isSameJudge } = input
   const known = HashMap.fromIterable(A.map(learnt, (one) => [one.mark, one] as const))
-  const here = HashSet.fromIterable(A.map(now, ({ session }) => session))
+  const here = HashSet.fromIterable(
+    A.map(
+      A.filter(now, ({ isLeftOut }) => isLeftOut),
+      ({ session }) => session
+    )
+  )
   const isPrivate = (session: string): boolean => HashSet.has(here, session)
   const next = HashMap.fromIterable(
     R.toEntries(
@@ -134,11 +151,12 @@ export const privateSignsOf = (input: {
       )
     )
   )
-  const today = A.map(now, ({ session, mark, size, isRead, listed, ...signs }) => {
+  const today = A.map(now, ({ session, mark, files, isRead, listed, ...signs }) => {
     const before = HashMap.get(known, mark)
-    const isJudgedAnew = isRead && !isSameJudge && !O.exists(before, (one) => size < one.size)
-    // A line that was only half written then is whole once the session has grown, and was read again now.
-    const isReadSince = isRead && O.exists(before, (one) => size > one.size)
+    const filesBefore = [...A.flatMap(O.toArray(before), (one) => one.files), ...signs.filesBefore]
+    // A line half written then, or a file shut then, is read once every file that was known before is read whole.
+    const isAllRead = isRead && LearntFile.areHeld(files)(filesBefore)
+    const isJudgedAnew = isAllRead && !isSameJudge
     const placesBefore = A.flatMap(O.toArray(before), ({ places }) => places)
     // It names no path, so only one that its lines still hold can be found again in the list.
     const withSettled = (place: PrivatePlace): PrivatePlace => {
@@ -164,7 +182,13 @@ export const privateSignsOf = (input: {
     const reached = reachedFrom({ next, isPrivate, met: HashSet.make(session) })
     return PrivateSign.make({
       mark,
-      size: O.match(before, { onNone: () => size, onSome: (one) => Num.max(one.size, size) }),
+      files: LearntFile.known([...filesBefore, ...files]),
+      hasRun: signs.isLeftOut && (signs.hasRun || O.exists(before, ({ hasRun }) => hasRun)),
+      // An ordinary session that can still be read whole says by itself where it goes on.
+      leavesOut:
+        signs.isLeftOut || !isAllRead
+          ? A.dedupe([...signs.leavesOut, ...A.flatMap(O.toArray(before), ({ leavesOut }) => leavesOut)])
+          : [],
       thread: A.dedupe([
         ...HashSet.filter(reached, (one) => !isPrivate(one)),
         ...O.match(before, { onNone: () => [], onSome: ({ thread }) => A.filter(thread, (one) => !isPrivate(one)) })
@@ -175,7 +199,7 @@ export const privateSignsOf = (input: {
         ...O.match(before, {
           onNone: () => [],
           onSome: ({ doubts }) =>
-            isJudgedAnew ? [] : A.filter(doubts, (doubt) => !isReadSince || doubt !== Doubt.Enum.PartUnread)
+            isJudgedAnew ? [] : A.filter(doubts, (doubt) => !isAllRead || doubt !== Doubt.Enum.PartUnread)
         })
       ]),
       places: A.map(
@@ -185,10 +209,39 @@ export const privateSignsOf = (input: {
     })
   })
   const marks = HashSet.fromIterable(A.map(today, ({ mark }) => mark))
-  return A.filter(
-    [...today, ...A.filter(learnt, ({ mark }) => !HashSet.has(marks, mark))],
-    ({ thread, clients, doubts, places }) =>
-      A.isReadonlyArrayNonEmpty(thread) && A.isReadonlyArrayNonEmpty([...clients, ...doubts, ...places])
+  return [...today, ...A.filter(learnt, ({ mark }) => !HashSet.has(marks, mark))]
+}
+
+/**
+ * The sessions that an earlier run left out and that are left out still, whatever their files show now.
+ *
+ * **Details**
+ *
+ * A private model's answer can go with one transcript while another of the same session stays. So can the line that says
+ * where the session goes on. Only where every transcript that was known is there, no smaller, and could be read, do the
+ * files alone say what is private.
+ *
+ * @category getters
+ */
+export const leftOutStill = (input: {
+  readonly now: ReadonlyArray<Pick<PrivateNow, "session" | "mark" | "files" | "isRead">>
+  readonly learnt: ReadonlyArray<PrivateSign>
+}): ReadonlyArray<string> => {
+  const here = HashMap.fromIterable(A.map(input.now, (one) => [one.mark, one] as const))
+  const cut = A.filter(
+    input.learnt,
+    ({ mark, files }) =>
+      !here.pipe(
+        HashMap.get(mark),
+        O.exists((one) => one.isRead && LearntFile.areHeld(one.files)(files))
+      )
+  )
+  const marks = HashSet.fromIterable(
+    A.flatMap(cut, ({ mark, hasRun, leavesOut }) => (hasRun ? [mark, ...leavesOut] : leavesOut))
+  )
+  return A.map(
+    A.filter(input.now, ({ mark }) => HashSet.has(marks, mark)),
+    ({ session }) => session
   )
 }
 

@@ -69,9 +69,12 @@ export class Chunk extends S.Opaque<Chunk, { readonly brand: unique symbol }>()(
     isLast: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the file held nothing more to capture when it was looked at" })
     ),
-    changedAt: S.OptionFromOptionalKey(S.Finite).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "When a file that is written whole had last changed, in milliseconds, where known" })
+    changedAt: S.Finite.pipe(
+      S.annotateKey({
+        description: "When a file that is written whole had last changed, in milliseconds, where known"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("Chunk", { description: "New bytes of a file" }))
 ) {}

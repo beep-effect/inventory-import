@@ -12,12 +12,12 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -44,8 +44,11 @@ export class LearntFolder extends S.Opaque<LearntFolder, { readonly brand: uniqu
     remotes: S.Array(S.String).pipe(
       S.annotateKey({ description: "Every address its remotes ever had, the latest first" })
     ),
-    keptBy: S.OptionFromNullOr(S.NonEmptyString).pipe(
-      S.annotateKey({ description: "The repository that kept its settings, for a linked worktree or a submodule" })
+    keptBy: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({
+        description:
+          "Every repository that ever kept its settings, the latest first, for a linked worktree or a submodule"
+      })
     ),
     isUnread: S.Boolean.pipe(
       S.annotateKey({ description: "Whether its remotes could not be read when it was last looked at" })
@@ -56,7 +59,7 @@ export class LearntFolder extends S.Opaque<LearntFolder, { readonly brand: uniqu
   )
 ) {
   /**
-   * What is known of one folder after it was looked at again. No address is forgotten, nor that it had none.
+   * What is known of one folder after it was looked at again. No address and no keeper is forgotten, nor that it had none.
    * Whether it could be read is as it was the last time, so that a damaged one that is deleted stays in doubt.
    */
   static readonly after =
@@ -70,7 +73,7 @@ export class LearntFolder extends S.Opaque<LearntFolder, { readonly brand: uniqu
             isUnread: now.isUnread,
             wasNameless: now.wasNameless || wasNameless,
             remotes: A.dedupe(A.appendAll(now.remotes, remotes)),
-            keptBy: O.firstSomeOf([now.keptBy, keptBy])
+            keptBy: A.dedupe(A.appendAll(now.keptBy, keptBy))
           })
       })
 }
@@ -85,7 +88,7 @@ export declare namespace LearntFolder {
   export interface Encoded {
     readonly folder: string
     readonly remotes: ReadonlyArray<string>
-    readonly keptBy: string | null
+    readonly keptBy: ReadonlyArray<string>
     readonly isUnread: boolean
     readonly wasNameless: boolean
   }
@@ -163,51 +166,6 @@ export declare namespace PrivatePlace {
 }
 
 /**
- * All that is kept of a session that a private model ran in: what it says about the thread it belongs to
- *
- * **Details**
- *
- * It holds no path, no word and no name of the session. Its mark and those of its places are hashes of them.
- *
- * @see {@link PrivateSign.Encoded} for fields such as `thread` and `clients`
- * @category models
- */
-export class PrivateSign extends S.Opaque<PrivateSign, { readonly brand: unique symbol }>()(
-  S.Struct({
-    mark: Sha256.pipe(S.annotateKey({ description: "The hash of the session's identifier" })),
-    size: S.Natural.pipe(S.annotateKey({ description: "How many bytes its transcripts held together" })),
-    thread: S.Array(S.NonEmptyString).pipe(
-      S.annotateKey({ description: "The ordinary sessions that it is one thread with" })
-    ),
-    clients: S.Array(ClientName).pipe(S.annotateKey({ description: "The clients that it showed" })),
-    doubts: S.Array(Doubt).pipe(S.annotateKey({ description: "What its lines alone left uncertain" })),
-    places: S.Array(PrivatePlace).pipe(S.annotateKey({ description: "What its paths left uncertain" }))
-  }).pipe(
-    $I.annotate("PrivateSign", {
-      description:
-        "All that is kept of a session that a private model ran in: what it says about the thread it belongs to"
-    })
-  )
-) {}
-
-export declare namespace PrivateSign {
-  /**
-   * The sign as plain data.
-   *
-   * @see {@link PrivateSign} for the schema that checks fields such as `thread` and `clients`
-   * @category models
-   */
-  export interface Encoded {
-    readonly mark: string
-    readonly size: number
-    readonly thread: ReadonlyArray<string>
-    readonly clients: ReadonlyArray<ClientName.Encoded>
-    readonly doubts: ReadonlyArray<Doubt.Encoded>
-    readonly places: ReadonlyArray<PrivatePlace.Encoded>
-  }
-}
-
-/**
  * The starter that a session's first message led to, and the other threads that gave the same message before it
  *
  * @see {@link LearntStarter.Encoded} for the `starter` and `others` fields
@@ -249,7 +207,9 @@ export declare namespace LearntStarter {
 export class LearntFile extends S.Opaque<LearntFile, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "What every copy of it is called" })),
-    sizes: S.Array(S.Natural).pipe(S.annotateKey({ description: "How many bytes each copy held, the largest first" }))
+    sizes: S.Array(S.ByteSizeFromNumber).pipe(
+      S.annotateKey({ description: "How many bytes each copy held, the largest first" })
+    )
   }).pipe(
     $I.annotate("LearntFile", {
       description: "One transcript of a session by the name that its copies share, and how large each copy was"
@@ -258,7 +218,7 @@ export class LearntFile extends S.Opaque<LearntFile, { readonly brand: unique sy
 ) {
   /** The copies of one transcript, by their sizes in any order. */
   static readonly ofSizes = ({ name, sizes }: Pick<LearntFile, "name" | "sizes">): LearntFile =>
-    LearntFile.make({ name, sizes: A.sort(sizes, Order.flip(Num.Order)) })
+    LearntFile.make({ name, sizes: A.sort(sizes, Order.flip(ByteSize.Order)) })
 
   /** Whether there are as many copies as before and each is no smaller, so that none is missing. */
   static readonly holds =
@@ -266,16 +226,28 @@ export class LearntFile extends S.Opaque<LearntFile, { readonly brand: unique sy
     ({ name, sizes }: LearntFile): boolean =>
       name === before.name &&
       sizes.length >= before.sizes.length &&
-      A.every(A.zip(before.sizes, sizes), ([was, is]) => is >= was)
+      A.every(A.zip(before.sizes, sizes), ([was, is]) => ByteSize.isGreaterThanOrEqualTo(is, was))
 
   /** The copies known by either, where the largest of the one is taken for the largest of the other, and so on. */
   static readonly most =
     (one: LearntFile) =>
     (other: LearntFile): LearntFile => {
-      const shared = A.zipWith(one.sizes, other.sizes, Num.max)
+      const shared = A.zipWith(one.sizes, other.sizes, ByteSize.max)
       const rest = A.map([one, other], ({ sizes }) => A.drop(sizes, shared.length))
       return LearntFile.make({ name: one.name, sizes: [...shared, ...A.flatten(rest)] })
     }
+
+  /** Whether each copy of each transcript that was read before is still there and no smaller. */
+  static readonly areHeld =
+    (now: ReadonlyArray<LearntFile>) =>
+    (before: ReadonlyArray<LearntFile>): boolean =>
+      A.every(before, (one) => A.some(now, LearntFile.holds(one)))
+
+  /** Every transcript that some name, each once with all its known copies. */
+  static readonly known = (some: ReadonlyArray<LearntFile>): ReadonlyArray<LearntFile> =>
+    A.map(R.values(A.groupBy(some, ({ name }) => name)), (same) =>
+      A.reduce(A.tailNonEmpty(same), same[0], (known, one) => LearntFile.most(known)(one))
+    )
 }
 
 export declare namespace LearntFile {
@@ -288,6 +260,65 @@ export declare namespace LearntFile {
   export interface Encoded {
     readonly name: string
     readonly sizes: ReadonlyArray<number>
+  }
+}
+
+/**
+ * All that is kept of a session that a private model ran in: what it says about the thread it belongs to
+ *
+ * **Details**
+ *
+ * It holds no path, no word and no name of the session. Its mark and those of its places are hashes of them. Where an
+ * ordinary session names it as its source or as what it goes on in, that session's own entry holds the name, as its
+ * transcript does.
+ *
+ * @see {@link PrivateSign.Encoded} for fields such as `thread` and `clients`
+ * @category models
+ */
+export class PrivateSign extends S.Opaque<PrivateSign, { readonly brand: unique symbol }>()(
+  S.Struct({
+    mark: Sha256.pipe(S.annotateKey({ description: "The hash of the session's identifier" })),
+    files: S.Array(LearntFile).pipe(
+      S.annotateKey({ description: "Its transcripts, each once and by the hash of its name" })
+    ),
+    hasRun: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether a private model ran in it, and not only in a session that it goes on from"
+      })
+    ),
+    leavesOut: S.Array(Sha256).pipe(
+      S.annotateKey({ description: "The sessions that hold what was said in it, by the hashes of their identifiers" })
+    ),
+    thread: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The ordinary sessions that it is one thread with" })
+    ),
+    clients: S.Array(ClientName).pipe(S.annotateKey({ description: "The clients that it showed" })),
+    doubts: S.Array(Doubt).pipe(S.annotateKey({ description: "What its lines alone left uncertain" })),
+    places: S.Array(PrivatePlace).pipe(S.annotateKey({ description: "What its paths left uncertain" }))
+  }).pipe(
+    $I.annotate("PrivateSign", {
+      description:
+        "All that is kept of a session that a private model ran in: what it says about the thread it belongs to"
+    })
+  )
+) {}
+
+export declare namespace PrivateSign {
+  /**
+   * The sign as plain data.
+   *
+   * @see {@link PrivateSign} for the schema that checks fields such as `thread` and `clients`
+   * @category models
+   */
+  export interface Encoded {
+    readonly mark: string
+    readonly files: ReadonlyArray<LearntFile.Encoded>
+    readonly hasRun: boolean
+    readonly leavesOut: ReadonlyArray<string>
+    readonly thread: ReadonlyArray<string>
+    readonly clients: ReadonlyArray<ClientName.Encoded>
+    readonly doubts: ReadonlyArray<Doubt.Encoded>
+    readonly places: ReadonlyArray<PrivatePlace.Encoded>
   }
 }
 
@@ -321,6 +352,9 @@ export class LearntVerdict extends S.Opaque<LearntVerdict, { readonly brand: uni
       S.annotateKey({ description: "The folders listed for another owner then that held one of the places" })
     ),
     owners: S.Array(Owner).pipe(S.annotateKey({ description: "Whose they were, or nothing for nobody's" })),
+    behind: S.Array(Owner).pipe(
+      S.annotateKey({ description: "The clients whose signs there a line hid that called one of the places private" })
+    ),
     unread: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "The places that could not be read, so that an owner can be missing" })
     ),
@@ -375,6 +409,7 @@ export declare namespace LearntVerdict {
     readonly mine: ReadonlyArray<string>
     readonly others: ReadonlyArray<string>
     readonly owners: ReadonlyArray<Owner.Encoded>
+    readonly behind: ReadonlyArray<Owner.Encoded>
     readonly unread: ReadonlyArray<string>
     readonly gone: string | null
   }
@@ -394,6 +429,9 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
     ),
     files: S.Array(LearntFile).pipe(S.annotateKey({ description: "Its transcripts, each once" })),
     shown: Shown,
+    ties: S.Array(S.String).pipe(
+      S.annotateKey({ description: "What its own lines tie it to others by: their sessions, marks and first lines" })
+    ),
     openedIn: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "The repositories with a remote that it opened a file of" })
     ),
@@ -418,7 +456,7 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
   static readonly isWhole =
     (now: LearntSession["files"]) =>
     (self: LearntSession): boolean =>
-      A.every(self.files, (before) => A.some(now, LearntFile.holds(before)))
+      LearntFile.areHeld(now)(self.files)
 
   /**
    * What is known of a session that lost a transcript or a sign, by what is left of it.
@@ -435,16 +473,13 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
       LearntSession.make({
         session: now.session,
         repository: O.firstSomeOf([before.repository, now.repository]),
-        files: pipe(
-          A.groupBy(A.appendAll(before.files, now.files), ({ name }) => name),
-          R.toEntries,
-          A.map(([name, same]) =>
-            isReplaced
-              ? LearntFile.ofSizes({ name, sizes: A.flatMap(same, ({ sizes }) => sizes) })
-              : A.reduce(A.tailNonEmpty(same), same[0], (known, one) => LearntFile.most(known)(one))
-          )
-        ),
+        files: isReplaced
+          ? A.map(R.toEntries(A.groupBy(A.appendAll(before.files, now.files), ({ name }) => name)), ([name, same]) =>
+              LearntFile.ofSizes({ name, sizes: A.flatMap(same, ({ sizes }) => sizes) })
+            )
+          : LearntFile.known(A.appendAll(before.files, now.files)),
         shown: Shown.ofCopies([before.shown, now.shown]),
+        ties: A.dedupe(A.appendAll(before.ties, now.ties)),
         openedIn: A.dedupe(A.appendAll(before.openedIn, now.openedIn)),
         // Those of before that still count are among them.
         plain: now.plain,
@@ -467,6 +502,7 @@ export declare namespace LearntSession {
     readonly repository: RepositoryName.Encoded | null
     readonly files: ReadonlyArray<LearntFile.Encoded>
     readonly shown: Shown.Encoded
+    readonly ties: ReadonlyArray<string>
     readonly openedIn: ReadonlyArray<string>
     readonly plain: ReadonlyArray<string>
     readonly stood: ReadonlyArray<string>

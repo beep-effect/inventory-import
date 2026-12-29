@@ -65,7 +65,10 @@ const lastChange = ({ thread }: Changed): number =>
 const sizeIn =
   (stamps: HashMap.HashMap<string, SessionStamp>) =>
   (session: string): number =>
-    stamps.pipe(HashMap.get(session), O.match({ onNone: () => 0, onSome: ({ size }) => size }))
+    stamps.pipe(
+      HashMap.get(session),
+      O.match({ onNone: () => 0, onSome: ({ size }) => Number(ByteSize.toBigInt(size)) })
+    )
 
 /** The threads that this run has room for: each one until what was taken before it fills the run. */
 const within = (room: number) => (threads: ReadonlyArray<Changed>) => {

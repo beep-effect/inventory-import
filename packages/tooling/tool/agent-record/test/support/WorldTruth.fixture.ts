@@ -107,8 +107,9 @@ const usesOf =
 /**
  * The sessions that belong together: a session, its private copies, and those that begin with its lines.
  *
- * Nothing joins a private copy that names no source to one whose file was gone before a run read it. That is a known
- * limit of the capture, so such a copy counts for nothing here.
+ * Where the source's file was gone before a run read it, a private copy belongs only to a session that names that source
+ * as the copy does. The first line that both hold does not join them. That is a known limit of the capture, so such a
+ * copy counts for nothing here.
  */
 const together =
   ({ threads: all, times }: SmallWorld) =>
@@ -119,7 +120,7 @@ const together =
         A.filter(all, (other) => other.session === session),
         ({ from }) => O.exists(A.get(times, from), ({ deleted }) => A.contains(deleted, session))
       )
-    const threads = A.filter(all, ({ copyOf, isNaming }) => isNaming || !A.some(copyOf, isNeverRead))
+    const threads = A.filter(all, ({ copyOf, isNaming }) => (isNaming && one.isNaming) || !A.some(copyOf, isNeverRead))
     return A.filter(threads, (other) => sourceOf(other) === sourceOf(one))
   }
 
@@ -154,6 +155,8 @@ const linesAt = ({ names, path }: { readonly names: Names; readonly path: string
     mine,
     isAcme: ofAcme > Math.max(ofMine, ofHidden),
     isHidden: ofHidden > Math.max(ofMine, ofAcme),
+    /** Whether a client's line holds it too, behind the private one. */
+    isAcmeBehind: ofHidden > Math.max(ofMine, ofAcme) && ofAcme >= 0,
     /** How deep the line of another owner's is that holds it. */
     others: Math.max(ofAcme, ofHidden)
   }
@@ -284,17 +287,30 @@ const isSourceNamed =
   (names: Names): boolean =>
     A.some(sources, (source) => A.every([names, ...A.take(known, 1)], isNamedAt(source)))
 
-/** Whether a line that calls the place private names its folder or goes into it. */
+/** Whether a line that calls the place private names its folder or goes into it, or names the one it was cloned from. */
 const isNamedPrivate =
-  ({ use, slot }: Seen) =>
+  ({ use, slot, sources, names: known }: Seen) =>
   (names: Names): boolean =>
-    linesAt({ names, path: use.place }).isHidden && A.some(names.hiddenFolders, (path) => isIn({ path, folder: slot }))
+    A.some(sources, (source) =>
+      A.every([names, ...A.take(known, 1)], ({ hiddenFolders }) => A.contains(hiddenFolders, source))
+    ) ||
+    (linesAt({ names, path: use.place }).isHidden &&
+      A.some(names.hiddenFolders, (path) => isIn({ path, folder: slot })))
 
-/** Whether the person's line says more than the remote does: it names the folder, or the one it was cloned from. */
+/**
+ * Whether a line says more than the remote does: one of the person's names the folder, or the one it was cloned from. A
+ * private line does so for a session that ran there. It does not say that no client owns a file that was only opened.
+ */
 const isNamedOver =
   (seen: Seen) =>
   (names: Names): boolean =>
-    isNamedAt(seen.slot)(names) || isNamedPrivate(seen)(names) || isSourceNamed(seen)(names)
+    isNamedAt(seen.slot)(names) || isSourceNamed(seen)(names) || (seen.use.isRan && isNamedPrivate(seen)(names))
+
+/** Whether a list calls the folder private that it was cloned from, and does not give the clone to the person. */
+const isSourceHidden =
+  ({ slot, sources }: Seen) =>
+  (names: Names): boolean =>
+    !isNamedAt(slot)(names) && A.some(sources, (source) => A.contains(names.hiddenFolders, source))
 
 /** Whether a list gives the place to the client, and whether it calls it private. */
 const saidIn =
@@ -303,23 +319,26 @@ const saidIn =
     const { use, remotes } = seen
     const isByRemote = (listed: ReadonlyArray<string>): boolean =>
       !isNamedOver(seen)(names) && A.some(remotes, (one) => A.contains(listed, one))
-    const isAcmeAt = (path: string): boolean => linesAt({ names, path }).isAcme
+    const isAcmeAt = (path: string): boolean => {
+      const { isAcme, isAcmeBehind } = linesAt({ names, path })
+      return isAcme || (isAcmeBehind && !use.isRan)
+    }
     return {
       isAcmes: A.some([use.place, use.typed], isAcmeAt) || isByRemote(names.acmeRemotes),
-      isHidden: linesAt({ names, path: use.place }).isHidden || isByRemote(names.hiddenRemotes)
+      isHidden:
+        linesAt({ names, path: use.place }).isHidden || isSourceHidden(seen)(names) || isByRemote(names.hiddenRemotes)
     }
   }
 
 /** Each list that gave the place to a client or called it private, and that no new line of the person's answers. */
 const othersOf = (seen: Seen): ReadonlyArray<string> => {
   const { use } = seen
-  const isOwnLine = use.isRan && !use.isPrivate
   return A.flatMap(seen.names, (names, later) => {
     if (isFreedSince(seen)(names)) return []
     const { isAcmes, isHidden } = saidIn(seen)(names)
     return [
       ...(isAcmes ? [`the client's at ${use.time + later}`] : []),
-      ...(isOwnLine && isHidden ? [`private at ${use.time + later}`] : [])
+      ...(isHidden && !use.isPrivate ? [`private at ${use.time + later}`] : [])
     ]
   })
 }
@@ -342,7 +361,6 @@ const isNobodys = (seen: Seen): boolean => {
 /** Whether a line of the person's named the folder at the first look, which counts as their word for what stood there.
  */
 const isNamedThen = ({ use, slot, names }: Seen): boolean =>
-  !use.isPrivate &&
   A.some(A.take(names, 1), (one) =>
     A.some(linesAt({ names: one, path: use.place }).mine, (path) => isIn({ path, folder: slot }))
   )
@@ -386,19 +404,24 @@ const isReadBefore =
         )
     )
 
-/** Whether a run read of a repository in a folder that is gone now, unless all it knows there are remotes of the person's. */
-const isKnownBefore =
+/**
+ * The folders around a place that is gone where a run read of a repository, unless all it knows there are remotes of
+ * the person's. A run that read any place in that folder counts, whatever session showed it.
+ */
+const knownBefore =
   (world: SmallWorld) =>
-  ({ seen, time }: { readonly seen: Seen; readonly time: number }): boolean => {
+  ({ seen, time }: { readonly seen: Seen; readonly time: number }): ReadonlyArray<string> => {
     const known = A.getSomes(
       A.map(
-        A.filter(A.flatMap(world.threads, usesOf(world)), (use) => use.time <= time && use.place === seen.use.place),
+        A.filter(A.flatMap(world.threads, usesOf(world)), (use) => use.time <= time),
         (use) => seenAt(world)({ use, time })
       )
     )
     const isOwn = ({ remotes }: Seen): boolean =>
       A.isReadonlyArrayNonEmpty(remotes) && A.every(remotes, (one) => A.contains(seen.today.mineRemotes, one))
-    return A.some(known, (one) => isRepository(one.stood) && !one.isShut && !isOwn(one))
+    const isTold = (one: Seen): boolean =>
+      isIn({ path: seen.use.place, folder: one.slot }) && isRepository(one.stood) && !one.isShut && !isOwn(one)
+    return A.map(A.filter(known, isTold), ({ slot }) => slot)
   }
 
 /**
@@ -422,9 +445,11 @@ export const reasonsAgainst =
     /** Whether the place is gone, no line of today answers that, and no run read it while it stood. */
     const isLost = (seen: Seen): boolean => {
       const { use, today } = seen
-      const answers = isKnownBefore(world)({ seen, time })
-        ? namedToday(seen)
-        : linesAt({ names: today, path: use.place }).mine
+      // A line goes at least as deep as each repository that a run knows of there.
+      const known = knownBefore(world)({ seen, time })
+      const answers = A.filter(linesAt({ names: today, path: use.place }).mine, (path) =>
+        A.every(known, (folder) => isIn({ path, folder }))
+      )
       return isGone(seen) && A.isReadonlyArrayEmpty(answers) && !isReadBefore(world)({ use, uses })
     }
     const reasonsOf = (seen: Seen): ReadonlyArray<string> => {

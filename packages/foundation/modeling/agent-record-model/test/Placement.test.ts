@@ -1,5 +1,5 @@
 /**
- * Whose a thread is by where its lines ran. Every client here is invented.
+ * Whose a thread is by where its lines ran and what it opened. Every client here is invented.
  *
  * @packageDocumentation
  */
@@ -8,6 +8,7 @@ import { describe, it } from "@effect/vitest"
 import { deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 
+import { ClientName } from "@beep/agent-record-model/Owner"
 import { OwnerSigns, Placement } from "@beep/agent-record-model/Placement"
 
 type Ran = Partial<Omit<OwnerSigns["ran"], "brand">>
@@ -52,6 +53,46 @@ describe("a thread that ran in several folders", () => {
     deepStrictEqual(
       [ruleOf([{ mine: 2 }, { elsewhere: 2 }]), ruleOf([{ elsewhere: 2 }, { mine: 2 }])],
       ["NoOwner", "NoOwner"]
+    )
+  })
+})
+
+describe("a thread that opened a file in a place listed private", () => {
+  const reader = (signs: Parameters<typeof OwnerSigns.make>[0]): OwnerSigns =>
+    OwnerSigns.make({ hasOpenedPrivate: true, ...signs })
+  const home = OwnerSigns.make({ ran: { mine: 9 } })
+  const placed = (sessions: A.NonEmptyReadonlyArray<OwnerSigns>) => {
+    const { owner, rule } = Placement.decide([OwnerSigns.ofThread(sessions)])
+    return [owner.kind, rule]
+  }
+
+  it("is private by one such file of any of its sessions, however many lines ran at home", () => {
+    const opener = reader({ ran: { mine: 9 } })
+    deepStrictEqual(
+      [placed([home]), placed([opener]), placed([home, opener]), placed([opener, home])],
+      [["Mine", "OwnFolder"], ...A.replicate(["Private", "OpenedPrivate"], 3)]
+    )
+  })
+
+  it("is private by one such file of a thread further up its line", () => {
+    deepStrictEqual(Placement.decide([home, reader({ ran: { mine: 1 } })]).rule, "OpenedPrivate")
+  })
+
+  it("keeps the rule that places it where it would not be the person's own", () => {
+    const acme = ClientName.make("acme")
+    deepStrictEqual(
+      [
+        placed([reader({ ran: { mine: 9 }, clients: [acme] })]),
+        placed([reader({ ran: { mine: 9 }, doubts: ["ClientHidden"] })]),
+        placed([reader({ ran: { mine: 9, listedPrivate: 1 } })]),
+        placed([reader({ ran: { elsewhere: 1 } })])
+      ],
+      [
+        ["Client", "ClientFiles"],
+        ["Private", "ClientHidden"],
+        ["Private", "ListedPrivate"],
+        ["Private", "NoOwner"]
+      ]
     )
   })
 })

@@ -27,6 +27,5 @@ my own store, which is readable and which the corrections pass reads.
 held back can be let in later, and one that was let in cannot be taken back.
 
 **What follows.** One line that ran in a folder listed private keeps the whole session private. Folders that are on no
-list keep the rule of the majority: the session is mine when more of its lines ran in my folders than in those. A file
-that was only opened in a private folder does not make the session private. The rule stands in one place,
-`LinesRan.home` in the model of the agent record.
+list keep the rule of the majority: the session is mine when more of its lines ran in my folders than in those. The rule
+stands in one place, `LinesRan.home` in the model of the agent record.

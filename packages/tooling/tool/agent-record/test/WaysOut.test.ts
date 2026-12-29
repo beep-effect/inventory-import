@@ -589,3 +589,137 @@ layer(services)("a place that was gone, with a new line around it", (it) => {
         }, Effect.scoped)
       )
 })
+
+layer(services)("a folder inside a repository, where the person's own clone stood before", (it) => {
+  for (const { says, remote, rule, first } of [
+    {
+      says: "belongs to the private repository around it",
+      remote: "hidden",
+      rule: "ListedPrivate",
+      first: "OwnFolder captured"
+    },
+    {
+      says: "belongs to the client's repository around it",
+      remote: "acme-site",
+      rule: "ClientFiles",
+      first: "ClientFiles"
+    },
+    {
+      says: "is nobody's in a repository that nobody listed",
+      remote: "not-listed",
+      rule: "NoOwner",
+      first: "OwnFolder captured"
+    }
+  ])
+    it.effect(
+      says,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+        const fs = yield* FileSystem.FileSystem
+        const { where, clone, remove } = yield* stage()
+        yield* clone({ folder: "a", remote })
+        const folder = yield* clone({ folder: "a/in", remote: "own" })
+        yield* plant({ ...where, session: "s1", folder })
+        const goes = Effect.gen(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+          yield* remove(folder)
+          yield* fs.makeDirectory(folder)
+          yield* plant({ ...where, session: "s2", folder, hour: 30 })
+        })
+        const list = listing({ mine: { remotes }, acme, hidden: { remotes: ["git.example/x/hidden"] } })
+        const found = yield* told({ where, runs: [{ list }, { goes }] })
+        deepStrictEqual(
+          [A.head(found), O.flatMap(A.last(found), A.last)],
+          [O.some([`s1 ${first}`]), O.some(`s2 ${rule}`)]
+        )
+      }, Effect.scoped)
+    )
+
+  for (const { says, isAround, isHis } of [
+    { says: "stays in doubt under a line around both, if the outer one has no remote", isAround: true, isHis: false },
+    { says: "is settled by a line around it, if there is no outer repository", isAround: false, isHis: true }
+  ])
+    it.effect(
+      `is gone and ${says}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+        const { where, code, clone, git, remove } = yield* stage()
+        const folder = yield* clone({ folder: "a/in", remote: "own" })
+        yield* isAround ? git("init", `${code}/a`) : Effect.void
+        yield* plant({ ...where, session: "s1", folder })
+        const goes = Effect.andThen(remove(folder), plant({ ...where, session: "s2", folder, hour: 30 }))
+        const found = yield* told({
+          where,
+          runs: [
+            { list: listing({ mine: { remotes } }) },
+            { goes },
+            { list: listing({ mine: { remotes, folders: [code] } }) }
+          ]
+        })
+        deepStrictEqual(A.map(A.drop(found, 1), A.last), [
+          O.some("s2 FolderGone"),
+          O.some(isHis ? "s2 OwnFolder captured" : "s2 FolderGone")
+        ])
+      }, Effect.scoped)
+    )
+})
+
+layer(services)("a linked worktree of a client's repository that was removed", (it) => {
+  for (const { says, theirs, end } of [
+    {
+      says: "holds a session that ran there, though the person's own clone stands there now",
+      theirs: "K",
+      end: ["s0 ClientFiles", "s1 ClientFiles"]
+    },
+    {
+      says: "leaves such a session to that clone where the repository was nobody's",
+      theirs: "other",
+      end: ["s0 NoOwner", "s1 OwnFolder captured"]
+    }
+  ])
+    it.effect(
+      says,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+        const { where, code, clone, git, remove } = yield* stage()
+        const [kept, folder] = [`${code}/K`, `${code}/t1`]
+        yield* git("init", kept)
+        const person = ["-c", "user.name=I", "-c", "user.email=i@git.example"]
+        yield* git("-C", kept, ...person, "commit", "--allow-empty", "-m", "b")
+        yield* git("-C", kept, "worktree", "add", folder)
+        yield* plant({ ...where, session: "s0", folder })
+        const goes = plant({ ...where, session: "s1", folder, hour: 30 }).pipe(
+          Effect.andThen(remove(folder)),
+          Effect.andThen(clone({ folder: "t1", remote: "own" }))
+        )
+        const list = listing({ mine: { remotes }, acme: { folders: [`${code}/${theirs}`] } })
+        const found = yield* told({ where, runs: [{ list }, { goes }] })
+        deepStrictEqual(A.last(found), O.some(end))
+      }, Effect.scoped)
+    )
+})
+
+layer(services)("clones made from a client's clone, by its own path and by a link in the person's folder", (it) => {
+  for (const { says, remote, isGone, end } of [
+    { says: "are both in doubt once it is gone", remote: "acme-site", isGone: true, end: "PartUnread" },
+    { says: "are both the client's while it stands", remote: "acme-site", isGone: false, end: "ClientFiles" },
+    { says: "are both the person's where it is theirs", remote: "own", isGone: false, end: "OwnFolder" }
+  ])
+    it.effect(
+      says,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+        const fs = yield* FileSystem.FileSystem
+        const { where, code, clone, git, remove } = yield* stage()
+        const source = yield* clone({ folder: "source", remote })
+        const link = `${code}/me/lnk`
+        yield* fs.makeDirectory(`${code}/me`)
+        yield* fs.symlink(source, link)
+        yield* git("clone", "-q", link, `${code}/one`)
+        // Git writes the place itself down, where a person can have written the link.
+        yield* git("-C", `${code}/one`, "remote", "set-url", "origin", link)
+        yield* git("clone", "-q", source, `${code}/two`)
+        yield* plant({ ...where, session: "one", folder: `${code}/one` })
+        yield* plant({ ...where, session: "two", folder: `${code}/two` })
+        yield* isGone ? remove(source) : Effect.void
+        const list = listing({ mine: { remotes, folders: [`${code}/me`] }, acme })
+        const found = yield* told({ where, runs: [{ list }] })
+        deepStrictEqual(found, [[`one ${end}`, `two ${end}`]])
+      }, Effect.scoped)
+    )
+})

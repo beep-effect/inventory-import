@@ -731,7 +731,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the sessions of a
         ["in-site", "client-acme", "ClientFiles"],
         ["opened", "client-acme", "ClientFiles"],
         ["opened-gone", "client-acme", "ClientFiles"],
-        ["opened-own", "mine", "OwnFolder"]
+        ["opened-own", "private", "OpenedPrivate"]
       ])
     })
   )

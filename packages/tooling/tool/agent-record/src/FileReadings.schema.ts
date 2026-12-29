@@ -82,7 +82,7 @@ export declare namespace Looked {
  */
 export class FileProof extends S.Opaque<FileProof, { readonly brand: unique symbol }>()(
   S.Struct({
-    size: S.Natural.pipe(S.annotateKey({ description: "How many of its first bytes count" })),
+    size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "How many of its first bytes count" })),
     hash: Sha256.pipe(S.annotateKey({ description: "The hash of the hashes of its windows" }))
   }).pipe($I.annotate("FileProof", { description: "How much of a file was read, and the hash of that" }))
 ) {}
@@ -157,14 +157,14 @@ export declare namespace FileRead {
 export class FileReading extends S.Opaque<FileReading, { readonly brand: unique symbol }>()(
   S.Struct({
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file's whole path" })),
-    size: S.Natural.pipe(S.annotateKey({ description: "Its size in bytes before it was read" })),
+    size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "Its size in bytes before it was read" })),
     changedAt: S.Finite.pipe(
       S.annotateKey({ description: "When it had last changed then, in milliseconds since 1970" })
     ),
     model: S.Boolean.pipe(
       S.OptionFromNullOr,
-      S.OptionFromOptionalKey,
-      S.annotateKey({ description: "Whether the first model it names is private, or null where it names none" })
+      S.annotateKey({ description: "Whether the first model it names is private, or null where it names none" }),
+      S.OptionFromOptionalKey
     ),
     looked: S.OptionFromOptionalKey(Looked).pipe(
       S.annotateKey({ description: "What it shows of whether its session may be kept" })

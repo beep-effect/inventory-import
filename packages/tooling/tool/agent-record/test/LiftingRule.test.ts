@@ -50,6 +50,7 @@ const gone = LearntVerdict.make({
   mine: [],
   others: [],
   owners: [],
+  behind: [],
   unread: [],
   gone: O.some("/w")
 })
@@ -62,6 +63,7 @@ const today: PathOwners = {
   owners: [mine],
   unread: [],
   once: [],
+  behind: [],
   gone: O.none(),
   repositories: [],
   ends: [],

@@ -18,19 +18,24 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
-import { MineOwner, OwnerList } from "@beep/agent-record-model/Owner"
+import { ClientName, ClientOwner, MineOwner, OwnerList } from "@beep/agent-record-model/Owner"
+import { Placement } from "@beep/agent-record-model/Placement"
 
 import type { ReadParts } from "../src/ClaudeThreads.task.ts"
 import { readClaudeParts } from "../src/ClaudeThreads.task.ts"
+import { FileRead } from "../src/FileReadings.schema.ts"
 import type { FileReadings } from "../src/FileReadings.task.ts"
 import { keepReadings, readAnew, readBy } from "../src/FileReadings.task.ts"
 import { runOutcomeReader } from "../src/Outcomes.task.ts"
+import { Shown } from "../src/ThreadSigns.rules.ts"
 import { modelLine, privateModels } from "./support/ModelLines.fixture.ts"
+import { opened } from "./support/Workshop.fixture.ts"
 
 type Fails = PlatformError.PlatformError | S.SchemaError | SourceUnreadable
 type Needs = FileSystem.FileSystem | Path.Path | Scope.Scope
@@ -206,6 +211,64 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was read of 
       yield* fs.writeFileString(plain, said("And the footer"), { flag: "a" })
       const third = yield* run()
       deepStrictEqual(third.opened, [`model ${plain}`, `read ${plain}`])
+    })
+  )
+
+  it.effect(
+    "holds nothing of a session whose private model comes long after its first lines, and what it opened still counts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<typeof readClaudeParts>> | Fails,
+      Effect.Services<ReturnType<typeof readClaudeParts>> | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* fs.makeTempDirectoryScoped()
+      const projects = path.join(root, "projects")
+      const [own, theirs] = [path.join(root, "own"), path.join(root, "theirs")]
+      yield* Effect.forEach(
+        [path.join(projects, "-work"), own, theirs],
+        (at) => fs.makeDirectory(at, { recursive: true }),
+        { concurrency: 1 }
+      )
+      const said = (words: string) => `{"type":"user","cwd":"${own}","message":{"content":"${words}"}}\n`
+      // Longer than what is read of a file at once, so the private model stands in a later piece than all before it.
+      const long = `{"type":"progress","text":"${Str.repeat(17 * 1024 * 1024)("x")}"}\n`
+      const copy = [
+        '{"type":"derived-from","sessions":[{"id":"source","via":"fork"}]}\n',
+        said("Not to be kept"),
+        modelLine(),
+        opened({ file: path.join(theirs, "a.md"), session: "copy" }),
+        long,
+        modelLine("private/one")
+      ]
+      yield* fs.writeFileString(path.join(projects, "-work/source.jsonl"), said("Fix the menu") + modelLine())
+      yield* fs.writeFileString(path.join(projects, "-work/copy.jsonl"), A.join(copy, ""))
+      const kept = yield* Ref.make<ReadonlyArray<readonly [string, FileRead]>>([])
+      const readings: FileReadings = Struct.assign(readAnew, {
+        read: (at: Parameters<FileReadings["read"]>[0]) =>
+          Effect.tap(at.read, (got) => Ref.update(kept, A.append([path.basename(at.file), got] as const)))
+      })
+      const acme = ClientOwner.make({ name: ClientName.make("acme") })
+      const list = OwnerList.make({
+        listed: [
+          { owner: MineOwner.make({}), folders: [own] },
+          { owner: acme, folders: [theirs] }
+        ]
+      })
+      const { parts, withheld } = yield* readClaudeParts({
+        projects: [projects],
+        list,
+        models: privateModels,
+        home: root,
+        readings
+      })
+      const all = yield* Ref.get(kept)
+      const ofCopy = A.filter(all, ([name]) => name === "copy.jsonl")
+      const nothing = FileRead.make({ shown: Shown.sum([]), beginning: O.none(), isPrivate: true })
+      deepStrictEqual(ofCopy, [["copy.jsonl", nothing]])
+      const placed = A.map(parts, ({ session, signs }) => [session, Placement.decide([signs]).rule])
+      deepStrictEqual([withheld, placed], [1, [["source", "ClientFiles"]]])
     })
   )
 })

@@ -187,7 +187,7 @@ export const keepReadings = Effect.fn("agents.keepReadings")(function* (kept: {
       O.map(mtime, (changedAt) =>
         FileReading.make({
           file,
-          size: Number(size),
+          size,
           changedAt: changedAt.getTime(),
           model: O.none(),
           looked: O.none(),

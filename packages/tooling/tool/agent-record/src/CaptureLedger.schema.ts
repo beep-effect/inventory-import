@@ -30,11 +30,12 @@ export class LedgerEntry extends S.Opaque<LedgerEntry, { readonly brand: unique 
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file, relative to the root" })),
     cursor: Cursor.pipe(S.annotateKey({ description: "The part of the file captured last" })),
     read: Sha256.pipe(S.annotateKey({ description: "The hash of the bytes as read, before redaction" })),
-    changedAt: S.OptionFromOptionalKey(S.Finite).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
+    changedAt: S.Finite.pipe(
       S.annotateKey({
         description: "When a file that is written whole had last changed as it was read, in milliseconds"
-      })
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("LedgerEntry", { description: "Where one file's last capture ended" }))
 ) {}

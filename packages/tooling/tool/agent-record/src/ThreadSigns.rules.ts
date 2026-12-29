@@ -365,6 +365,8 @@ export interface FolderOwners {
    * have stood there since, so it counts only for a session that a run judged while it stood.
    */
   readonly once: ReadonlyArray<Owner>
+  /** The clients that another sign shows, such as a remote, where a line hides it because it calls the place private. */
+  readonly behind: ReadonlyArray<Owner>
 }
 
 /**
@@ -472,6 +474,23 @@ const ranIn = ({ owners, lines }: { readonly owners: ReadonlyArray<Owner>; reado
   return A.isReadonlyArrayEmpty(owners) ? { ...none, elsewhere: lines } : none
 }
 
+/** Whether a line that calls a place private hides a client's sign there, or around it. */
+const isClientHidden = ({ behind }: Pick<PathOwners, "behind">): boolean => A.isReadonlyArrayNonEmpty(behind)
+
+const isPrivatePlace = ({ owners }: Pick<PathOwners, "owners">): boolean => A.some(owners, Owner.guards.Private)
+
+/**
+ * Whether a file that was opened says anything of whose a session is: that it is a client's or private, or a doubt. That
+ * it is the person's or nobody's says nothing.
+ *
+ * @category predicates
+ */
+export const isTelling = (found: PathOwners): boolean =>
+  A.some(found.owners, (owner) => !Owner.guards.Mine(owner)) ||
+  A.isReadonlyArrayNonEmpty(found.unread) ||
+  isClientHidden(found) ||
+  isPlaceGone(found)
+
 /** The clients among the owners of some paths. */
 const clientsAmong = (found: ReadonlyArray<FolderOwners>): ReadonlyArray<ClientName> =>
   A.filterMap(
@@ -485,7 +504,9 @@ const clientsAmong = (found: ReadonlyArray<FolderOwners>): ReadonlyArray<ClientN
  * **Details**
  *
  * A place that could not be read can hide an owner. One that is gone and that nothing is known of can have had one,
- * unless a person only typed it. A client's path that a person typed was opened by nobody.
+ * unless a person only typed it. A client's path that a person typed was opened by nobody. A line that calls a place
+ * private does not say that it is no client's, so a file opened there leaves that open where another sign shows a client.
+ * So does a folder that a session ran in and that is not private itself, such as the person's own clone inside it.
  *
  * @category getters
  */
@@ -504,11 +525,15 @@ export const placeDoubts =
       (paths: ReadonlyArray<string>) =>
         A.flatMap(paths, (at) => (isDoubted(look(at)) ? [{ at, doubt }] : []))
     const folders = A.map(ran, ({ folder }) => folder)
-    const { ClientNamed, PartUnread, FolderGone } = Doubt.Enum
+    const { ClientNamed, ClientHidden, PartUnread, FolderGone } = Doubt.Enum
     const isNamedClients = (found: PathOwners) => A.isReadonlyArrayNonEmpty(clientsAmong([found]))
     const isUnread = ({ unread }: PathOwners) => A.isReadonlyArrayNonEmpty(unread)
     return [
       ...doubted({ doubt: ClientNamed, isDoubted: isNamedClients })(named),
+      ...doubted({ doubt: ClientHidden, isDoubted: isClientHidden })(opened),
+      ...doubted({ doubt: ClientHidden, isDoubted: (found) => isClientHidden(found) && !isPrivatePlace(found) })(
+        folders
+      ),
       ...doubted({ doubt: PartUnread, isDoubted: isUnread })([...folders, ...opened, ...named]),
       ...doubted({ doubt: FolderGone, isDoubted: ({ gone }) => O.isSome(gone) })(folders),
       ...doubted({ doubt: FolderGone, isDoubted: isPlaceGone })(opened)
@@ -529,9 +554,10 @@ export const textDoubts = ({ doubts, unread }: Pick<Shown, "doubts" | "unread">)
  * **Details**
  *
  * A folder can have several owners: the one it is listed for, and those of its repository's remotes. A client among them
- * is a sign of that client. A file it was given is a sign of a client only, never of the person or of what is private. A
- * path that a person typed only makes the owner uncertain, because nobody opened it. A place that is gone and that
- * nothing is known of makes it uncertain too, unless a person only typed it.
+ * is a sign of that client. A file it was given is a sign of a client or of what is private, never of the person. A path
+ * that a person typed only makes the owner uncertain, because nobody opened it. A place that is gone and that nothing is
+ * known of makes it uncertain too, unless a person only typed it. So does a client's sign that a private line hides,
+ * unless the session ran in a private place that hides the same one: then it stays private.
  *
  * @see {@link OwnerSigns} for what a thread is placed by
  * @category converting
@@ -540,10 +566,16 @@ export const signsOf =
   (look: (at: string) => PathOwners) =>
   (shown: Shown): OwnerSigns => {
     const ran = A.map(shown.ran, ({ folder, lines }) => ({ ...look(folder), lines }))
+    const opened = A.map(shown.opened, look)
+    const ranBehind = A.flatMap(ran, (one) => (isPrivatePlace(one) ? one.behind : []))
+    const isSettled = ({ at, doubt }: { readonly at: string; readonly doubt: Doubt }): boolean =>
+      doubt === Doubt.Enum.ClientHidden && A.every(look(at).behind, (client) => A.contains(ranBehind, client))
+    const doubts = A.filter(placeDoubts(look)(shown), (one) => !isSettled(one))
     return OwnerSigns.sum([
       OwnerSigns.make({
-        clients: A.dedupe([...shown.clients, ...clientsAmong([...ran, ...A.map(shown.opened, look)])]),
-        doubts: A.dedupe([...textDoubts(shown), ...A.map(placeDoubts(look)(shown), ({ doubt }) => doubt)])
+        clients: A.dedupe([...shown.clients, ...clientsAmong([...ran, ...opened])]),
+        doubts: A.dedupe([...textDoubts(shown), ...A.map(doubts, ({ doubt }) => doubt)]),
+        hasOpenedPrivate: A.some(opened, isPrivatePlace)
       }),
       ...A.map(ran, (one) => OwnerSigns.make({ ran: ranIn(one) }))
     ])

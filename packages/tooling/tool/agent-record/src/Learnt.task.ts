@@ -10,14 +10,16 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as Random from "effect/Random"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
@@ -49,7 +51,7 @@ export const learntFiles = Effect.fnUntraced(function* (
     file: path.join(data, "learnt.json"),
     /** The version before the last one that changed something. */
     previous: path.join(data, "learnt.previous.json"),
-    /** It stands there while a run works. */
+    /** The folder of the marks that runs leave while they work, each named by its number. */
     running: path.join(data, "learnt.running")
   }
 })
@@ -126,6 +128,8 @@ export type StillHeld = Effect.Effect<void, ViewStopped>
 /** How often a run shows that it still works, and how long its mark counts after it last did. */
 const beat = Duration.minutes(1)
 const longestSilence = Duration.minutes(10)
+/** What a run writes in its mark once it is done. */
+const ended = "ended"
 
 /**
  * Let only one run go on, for as long as the scope is open, or stop where another one works.
@@ -134,7 +138,11 @@ const longestSilence = Duration.minutes(10)
  *
  * The run leaves a mark in the capture folder and renews it every minute. One that was not renewed for ten minutes was left
  * behind by a run that was cut short, and so was one whose time is more than ten minutes ahead. A machine that slept
- * leaves such a mark too, and its run wakes up beside another. So it gives back a check that the mark is still its own.
+ * leaves such a mark too, and its run wakes up beside another. So it gives back a check that the mark is still the last.
+ *
+ * The marks are numbered, and the last one holds. A run takes over by making the next one, which only one can make, and
+ * goes on only where no later one stands there then. It never removes the last mark, not even its own: it writes that it
+ * ended. So no number comes back once a later run holds, and two that saw the same old mark never both go on.
  *
  * **Gotchas**
  *
@@ -147,46 +155,81 @@ export const holdRun = Effect.fn("agents.holdRun")(function* (
   data: string
 ): Effect.fn.Return<{ readonly stillHeld: StillHeld }, ViewStopped, FileSystem.FileSystem | Path.Path | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const { running } = yield* learntFiles(data)
   const failed = ({ message }: PlatformError.PlatformError) =>
     ViewStopped.make({ reason: `The mark of a run could not be written in the capture folder: ${message}` })
-  const [one, other] = [yield* Random.nextInt, yield* Random.nextInt]
-  const own = `${one} ${other}`
-  const isOwn = textOf(running).pipe(Effect.map(O.contains(own)), Effect.provideService(FileSystem.FileSystem, fs))
-  const renew = Effect.flatMap(DateTime.now, (now) =>
-    fs.utimes(running, DateTime.toDateUtc(now), DateTime.toDateUtc(now))
+  const markOf = (number: number): string => path.join(running, `${number}`)
+  // Any other file in the folder is no mark, also one whose name can be read as a number.
+  const isMark = (number: number): boolean => Number.isSafeInteger(number) && number > 0
+  const numbers = Effect.map(
+    fs.readDirectory(running),
+    A.filterMap(
+      Filter.fromPredicateOption((name: string) =>
+        O.filter(Num.parse(name), (number) => isMark(number) && `${number}` === name)
+      )
+    )
   )
+  const last = Effect.map(numbers, A.reduce(0, Num.max))
+  const another = ViewStopped.make({
+    reason: `Another run captures threads on this machine, so this one stops. Run it again once that one is done. If none is running, the last mark in ${running} was left behind, and it stops counting ten minutes after its time.`
+  })
   const now = yield* DateTime.now
-  const left = yield* fs.stat(running).pipe(Effect.option)
-  const isLeftBehind = left.pipe(
-    O.flatMap(({ mtime }) => mtime),
-    O.exists((at) => Math.abs(DateTime.toEpochMillis(now) - at.getTime()) > Duration.toMillis(longestSilence))
-  )
-  yield* fs.makeDirectory(data, { recursive: true, mode: 0o700 }).pipe(Effect.mapError(failed))
-  if (isLeftBehind) yield* fs.remove(running, { force: true }).pipe(Effect.mapError(failed))
+  const isSilent = Effect.fnUntraced(function* (mark: string): Effect.fn.Return<boolean, PlatformError.PlatformError> {
+    const { mtime } = yield* fs.stat(mark)
+    if ((yield* fs.readFileString(mark)) === ended) return true
+    return mtime.pipe(
+      O.flatMap(DateTime.make),
+      O.map(DateTime.distance(now)),
+      O.map(Duration.abs),
+      O.exists(Duration.isGreaterThan(longestSilence))
+    )
+  })
+  yield* fs.makeDirectory(running, { recursive: true, mode: 0o700 }).pipe(Effect.mapError(failed))
+  const before = yield* Effect.mapError(last, failed)
+  const isFree =
+    before === 0 ||
+    (yield* isSilent(markOf(before)).pipe(
+      // Only a run with a later mark removes it.
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false)),
+      Effect.mapError(failed)
+    ))
+  if (!isFree) return yield* another
+  const turn = before + 1
+  const own = markOf(turn)
+  const isLast = Effect.map(last, (number) => number === turn)
+  const renew = Effect.flatMap(DateTime.now, (at) => fs.utimes(own, DateTime.toDateUtc(at), DateTime.toDateUtc(at)))
   yield* Effect.acquireRelease(
-    fs.writeFileString(running, own, { flag: "wx", mode: 0o600 }).pipe(
-      Effect.andThen(renew),
-      Effect.catchReason("PlatformError", "AlreadyExists", () =>
-        Effect.fail(
-          ViewStopped.make({
-            reason: `Another run captures threads on this machine, so this one stops. Run it again once that one is done. If none is running, ${running} was left behind, and it stops counting ten minutes after its time.`
-          })
-        )
-      ),
+    fs.writeFileString(own, "", { flag: "wx", mode: 0o600 }).pipe(
+      Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.fail(another)),
       Effect.catchTag("PlatformError", (error) => failed(error).pipe(Effect.fail))
     ),
     () =>
-      fs.remove(running, { force: true }).pipe(
-        Effect.when(isOwn),
+      // It is not made anew where a later run removed it.
+      fs.writeFileString(own, ended, { flag: "r+" }).pipe(
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.void),
         Effect.ignore({
           log: "Warn",
-          message: "The mark of this run could not be removed. It stops counting in ten minutes."
+          message: "This run could not write in its mark that it ended. The mark stops counting in ten minutes."
         })
       )
   )
+  // A run that was slow to make its mark can have made one that others are long done with.
+  const isMine = yield* renew.pipe(
+    Effect.andThen(isLast),
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false)),
+    Effect.mapError(failed)
+  )
+  if (!isMine) return yield* another
+  yield* Effect.flatMap(
+    numbers,
+    Effect.forEach((number) => (number < turn ? fs.remove(markOf(number), { force: true }) : Effect.void), {
+      concurrency: 1,
+      discard: true
+    })
+  ).pipe(Effect.mapError(failed))
   yield* renew.pipe(
-    Effect.when(isOwn),
+    Effect.when(isLast),
     Effect.ignore({
       log: "Warn",
       message: "The mark of this run could not be renewed. Another run may start beside it."
@@ -195,7 +238,7 @@ export const holdRun = Effect.fn("agents.holdRun")(function* (
     Effect.forever,
     Effect.forkScoped
   )
-  const stillHeld: StillHeld = isOwn.pipe(
+  const stillHeld: StillHeld = isLast.pipe(
     Effect.mapError(failed),
     Effect.filterOrFail(
       (is) => is,

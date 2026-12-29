@@ -247,7 +247,7 @@ layer(services)("a session that ran in nobody's folder", (it) => {
       const about = Str.includes("found nobody's folder")
       deepStrictEqual([nobodysLines(first.own.read.heldAsNobodys), nobodysLines(free.read.heldAsNobodys)], [[], []])
       deepStrictEqual(nobodysLines(held.read.heldAsNobodys), [
-        "Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: 2. To let them in, add a line to the list of owners that names the folder itself under its owner. A line for a folder around it is not enough.",
+        "Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: 2. For each folder below, add a line to the list of owners that names the folder itself under its owner. A line for a folder around it is not enough, and a session that ran in several needs a line for each.",
         `Held as nobody's: ${code}/begun: 2 sessions`
       ])
       deepStrictEqual(

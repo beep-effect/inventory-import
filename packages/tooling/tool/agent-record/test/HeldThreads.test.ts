@@ -8,6 +8,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
 import { deepStrictEqual } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -24,6 +25,7 @@ import { opened } from "./support/Workshop.fixture.ts"
 
 const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
 const remotes = ["git.example/x/own"]
+const compacted = '{"type":"system","subtype":"compact_boundary","uuid":"mark"}\n'
 
 layer(services)("a session that ran in nobody's clone", (it) => {
   it.effect(
@@ -160,6 +162,41 @@ layer(services)("a session that ran in nobody's clone", (it) => {
         deepStrictEqual(found, [["p NoOwner"], ["c+p NoOwner"], ["c+p OwnFolder captured"]])
       }, Effect.scoped)
     )
+
+  it.effect(
+    "is held with a copy of its copy, though the copy between them was gone before a run read the session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { where, clone, address } = yield* stage()
+      const own = yield* clone({ folder: "own", remote: "own" })
+      const folder = yield* clone({ folder: "x", remote: "not-listed" })
+      const ends = `{"type":"derived-from","sessions":[{"id":"p","via":"fork"}]}\n`
+      const inNobodys = plant({ ...where, session: "p", folder })
+      const middle = yield* plant({ ...where, session: "c", folder: own, ends })
+      const last = Effect.gen(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+        const file = yield* plant({ ...where, session: "d", folder: own, hour: 30 })
+        yield* fs.writeFileString(
+          file,
+          transcriptOf({ session: "c", folder: own }) + transcriptOf({ session: "d", folder })
+        )
+        yield* fs.utimes(file, 30 * 3600, 30 * 3600)
+      })
+      const found = yield* told({
+        where,
+        runs: [
+          { list: listing({ mine: { remotes } }) },
+          { goes: Effect.andThen(fs.remove(middle), inNobodys) },
+          {
+            goes: Effect.all(
+              [Effect.flatMap(inNobodys, (file) => fs.remove(file)), address({ folder, remote: "own" }), last],
+              { concurrency: 1 }
+            )
+          }
+        ]
+      })
+      deepStrictEqual(found, [["c HalfMissing"], ["p NoOwner"], ["d NoOwner"]])
+    }, Effect.scoped)
+  )
 })
 
 layer(services)("a session whose folder is gone", (it) => {
@@ -475,4 +512,55 @@ layer(services)("a session that opened a file on a disk that gives no answer", (
       deepStrictEqual([first, second], [[["s1 PartUnread"]], [["s1 PartUnread"]]])
     }, Effect.scoped)
   )
+})
+
+layer(services)("a session whose transcript was replaced by one without its link to a client's session", (it) => {
+  it.effect.each([
+    { says: "a copy", link: '{"type":"derived-from","sessions":[{"id":"p","via":"fork"}]}\n' },
+    { says: "what goes on in it", link: '{"type":"continued-in","continuedInSessionId":"p"}\n' },
+    { says: "what it started", link: '{"type":"derived-from","sessions":[{"id":"p","via":"subprocess"}]}\n' },
+    { says: "one with the same compaction", link: compacted, inBoth: compacted },
+    { says: "one with the same first line", link: "", first: "p-0" }
+  ])(
+    "stays the client's as $says",
+    Effect.fnUntraced(function* ({ link, inBoth = "", first = "s1-0" }): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const { where, clone } = yield* stage()
+      const folder = yield* clone({ folder: "own", remote: "own" })
+      const theirs = yield* clone({ folder: "theirs", remote: "acme" })
+      yield* plant({ ...where, session: "p", folder: theirs, ends: inBoth })
+      const file = yield* plant({ ...where, session: "s1", folder })
+      const linked = Str.replace("s1-0", first)(transcriptOf({ session: "s1", folder, ends: link }))
+      yield* Effect.flatMap(FileSystem.FileSystem, (fs) => fs.writeFileString(file, linked))
+      const list = listing({ mine: { remotes }, acme: { remotes: ["git.example/x/acme"] } })
+      const replaced = plant({ ...where, session: "s1", folder, turns: 4 })
+      const found = yield* told({ where, runs: [{ list }, { goes: replaced }, {}] })
+      const held = A.map(A.flatten(found), Str.includes("OwnFolder"))
+      deepStrictEqual([A.length(found), A.contains(held, true)], [3, false])
+    }, Effect.scoped)
+  )
+})
+
+layer(services)("a session whose transcript is gone, while a later half of it is left elsewhere", (it) => {
+  for (const { says, ends, end } of [
+    { says: "is in doubt where no run saw the compaction it begins at", ends: "", end: "s1 HalfMissing" },
+    { says: "is the person's where a run read what came before", ends: compacted, end: "s1 OwnFolder captured" }
+  ])
+    it.effect(
+      says,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+        const fs = yield* FileSystem.FileSystem
+        const { where, clone } = yield* stage()
+        const folder = yield* clone({ folder: "own", remote: "own" })
+        const whole = yield* plant({ ...where, session: "s1", folder, ends })
+        const [projects] = where.copies
+        const goes = Effect.gen(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+          yield* fs.remove(whole)
+          const half = yield* plant({ ...where, projects, session: "s1", folder, hour: 30 })
+          yield* fs.writeFileString(half, compacted + transcriptOf({ session: "s1", folder }))
+        })
+        const list = listing({ mine: { remotes } })
+        const found = yield* told({ where, runs: [{ list }, { goes }] })
+        deepStrictEqual(found, [["s1 OwnFolder captured"], [end]])
+      }, Effect.scoped)
+    )
 })

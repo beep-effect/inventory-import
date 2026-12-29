@@ -188,6 +188,24 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the files that on
   )
 
   it.effect(
+    "hold a whole file that was written anew at the same size, though another file of its session is newer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
+      const where = yield* machine()
+      const transcript = yield* plant({ ...where, session: "s1", hour: 5 })
+      const state = { transcript, name: "workflows/wf.json" }
+      yield* plantBeside({ ...state, text: '{"done":1}', hour: 1 })
+      const first = yield* runAt(where)
+      const same = yield* runAt({ ...where, wait: "1 hour" })
+      yield* plantBeside({ ...state, text: '{"done":2}', hour: 3 })
+      const next = yield* runAt({ ...where, wait: "2 hours" })
+      deepStrictEqual(
+        A.map([first, same, next], ({ files }) => A.map(files, ([file]) => file)),
+        [["s1.jsonl", "s1/workflows/wf.json"], [], ["s1/workflows/wf.json"]]
+      )
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "hold nothing twice when a transcript that went on after its last answer is cleared away and its copy stays",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
       const fs = yield* FileSystem.FileSystem

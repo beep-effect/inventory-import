@@ -12,13 +12,14 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import type { OwnerList } from "@beep/agent-record-model/Owner"
 
 import { modelLine } from "./support/ModelLines.fixture.ts"
 import type { PlannedNeeds } from "./support/PlannedRun.fixture.ts"
-import { plant } from "./support/PlannedRun.fixture.ts"
+import { plant, plantBeside, transcriptOf } from "./support/PlannedRun.fixture.ts"
 import type { Chapter } from "./support/Stories.fixture.ts"
 import { listing, stage, told } from "./support/Stories.fixture.ts"
 import type { WorkshopFails as Fails } from "./support/Workshop.fixture.ts"
@@ -99,6 +100,150 @@ layer(services)("a session whose private copy used a folder that could not be re
       const { runs, opens, shortens, around, exact } = yield* copied()
       const found = yield* runs([{ list: around }, { goes: opens, list: exact }, { goes: shortens }, { list: around }])
       deepStrictEqual(found, [held, free, stays, held])
+    }, Effect.scoped)
+  )
+})
+
+/** What stands of the transcript of the copy's helper: a last line that was half written, all of it, or nothing. */
+type Beside = "Half" | "Whole" | "Nothing"
+
+layer(services)("a session whose private copy had a line that was only half written", (it) => {
+  const cases: ReadonlyArray<{
+    readonly says: string
+    readonly later: Beside
+    readonly isOtherList: boolean
+    readonly found: ReadonlyArray<string>
+  }> = [
+    { says: "is free once that line is whole", later: "Whole", isOtherList: false, found: free },
+    { says: "is free once that line is whole and the list is another", later: "Whole", isOtherList: true, found: free },
+    { says: "is held while that line stays as it was", later: "Half", isOtherList: true, found: held },
+    { says: "is held after its transcript is deleted", later: "Nothing", isOtherList: false, found: held },
+    { says: "is held after that and with another list", later: "Nothing", isOtherList: true, found: held }
+  ]
+  it.effect.each(cases)(
+    "$says, however large another transcript of the copy grew",
+    Effect.fnUntraced(function* ({ later, isOtherList, found: wanted }): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { where, clone } = yield* stage()
+      const folder = yield* clone({ folder: "own", remote: "own" })
+      const copy = `{"type":"derived-from","sessions":[{"id":"s1","via":"fork"}]}\n${modelLine("private/one")}`
+      yield* plant({ ...where, session: "s1", folder })
+      const transcript = yield* plant({ ...where, session: "x", folder, ends: copy })
+      const line = opened({ file: `${folder}/a.md`, session: "x" })
+      const writes = (text: string) => plantBeside({ transcript, name: "subagents/agent-h.jsonl", text })
+      const helper = yield* writes(Str.slice(0, 40)(line))
+      const goes = Effect.gen(function* (): Effect.fn.Return<void, Fails, PlannedNeeds | Scope.Scope> {
+        if (later === "Whole") yield* writes(line)
+        if (later === "Nothing") yield* fs.remove(helper)
+        yield* plant({ ...where, session: "x", folder, ends: copy + line + line })
+      })
+      const mine = { remotes: ["git.example/x/own"] }
+      const list = listing({ mine })
+      const other = isOtherList ? listing({ mine: { ...mine, folders: ["/w/elsewhere"] } }) : list
+      const grows = plant({ ...where, session: "x", folder, ends: copy + line + line + line })
+      const found = yield* told({ where, runs: [{ list }, { goes, list: other }, { goes: grows }] })
+      deepStrictEqual(found, [held, wanted, wanted === free ? stays : wanted])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "is free once a transcript of the copy that was shut is read, though it did not grow",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { where, clone } = yield* stage()
+      const folder = yield* clone({ folder: "own", remote: "own" })
+      yield* plant({ ...where, session: "s1", folder })
+      const ends = `{"type":"derived-from","sessions":[{"id":"s1","via":"fork"}]}\n${modelLine("private/one")}`
+      const transcript = yield* plant({ ...where, session: "x", folder, ends })
+      const text = opened({ file: `${folder}/a.md`, session: "x" })
+      const helper = yield* plantBeside({ transcript, name: "subagents/agent-h.jsonl", text })
+      yield* fs.chmod(helper, 0o000)
+      const list = listing({ mine: { remotes: ["git.example/x/own"] } })
+      const found = yield* told({ where, runs: [{ list }, { goes: fs.chmod(helper, 0o600) }] })
+      deepStrictEqual(found, [held, free])
+    }, Effect.scoped)
+  )
+})
+
+const mine = { remotes: ["git.example/x/own"] }
+const acme = { remotes: ["git.example/x/acme-site"] }
+const goesOnInD = '{"type":"continued-in","continuedInSessionId":"d"}\n'
+
+layer(services)("a session that a private one says it goes on in", (it) => {
+  it.effect(
+    "stays left out after the private one's transcript is deleted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { where, clone } = yield* stage()
+      const folder = yield* clone({ folder: "own", remote: "own" })
+      yield* plant({ ...where, session: "d", folder })
+      const ends = modelLine("private/one") + goesOnInD
+      const file = yield* plant({ ...where, session: "p", folder, ends })
+      const list = listing({ mine })
+      const found = yield* told({ where, runs: [{ list }, { goes: fs.remove(file) }, {}] })
+      deepStrictEqual(found, [[], [], []])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "is judged again once that transcript is read whole and shows an ordinary session, with a client's sign from before",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { where, clone } = yield* stage()
+      const folder = yield* clone({ folder: "own", remote: "own" })
+      const theirs = yield* clone({ folder: "job", remote: "acme-site" })
+      yield* plant({ ...where, session: "e", folder })
+      const transcript = yield* plant({ ...where, session: "d", folder })
+      const text = transcriptOf({ session: "d", folder, ends: opened({ file: `${theirs}/a.md`, session: "d" }) })
+      const child = yield* plantBeside({ transcript, name: "subagents/agent-x.jsonl", text })
+      const p = { ...where, session: "p", folder }
+      const goesOnInE = '{"type":"continued-in","continuedInSessionId":"e"}\n'
+      const ends = modelLine("private/one") + goesOnInD + goesOnInE
+      const found = yield* told({
+        where,
+        runs: [
+          { list: listing({ mine, acme }) },
+          { goes: Effect.andThen(fs.remove(child), plant({ ...p, hour: 30, ends })) },
+          { goes: plant({ ...p, hour: 60, turns: 9 }) }
+        ]
+      })
+      deepStrictEqual(found, [
+        ["d ClientFiles", "e OwnFolder captured"],
+        [],
+        ["d ClientFiles", "e OwnFolder", "p OwnFolder captured"]
+      ])
+    }, Effect.scoped)
+  )
+})
+
+layer(services)("a session of which only a sub-agent ran in a private model", (it) => {
+  it.effect(
+    "stays left out once that sub-agent's transcript is gone, and is judged again when it is back and ordinary",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { where, clone } = yield* stage()
+      const folder = yield* clone({ folder: "own", remote: "own" })
+      const transcript = yield* plant({ ...where, session: "s1", folder })
+      const beside = (text: string) => plantBeside({ transcript, name: "subagents/agent-x.jsonl", text })
+      const child = yield* beside(transcriptOf({ session: "s1", folder, ends: modelLine("private/one") }))
+      const back = beside(transcriptOf({ session: "s1", folder, turns: 9 }))
+      const list = listing({ mine })
+      const found = yield* told({ where, runs: [{ list }, { goes: fs.remove(child) }, { goes: back }] })
+      deepStrictEqual(found, [[], [], ["s1 OwnFolder captured"]])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "stays left out once the file of that sub-agent, which lay beside its own transcript, is gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { where, clone } = yield* stage()
+      const folder = yield* clone({ folder: "own", remote: "own" })
+      yield* plant({ ...where, session: "s1", folder })
+      const asked = `{"type":"user","isSidechain":true,"sessionId":"s1","cwd":"${folder}"}\n`
+      const child = yield* plant({ ...where, session: "agent-x", folder, ends: asked + modelLine("private/one") })
+      const found = yield* told({ where, runs: [{ list: listing({ mine }) }, { goes: fs.remove(child) }] })
+      deepStrictEqual(found, [[], []])
     }, Effect.scoped)
   )
 })

@@ -57,7 +57,7 @@ import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { namesPrivateModel } from "./PrivateModels.rules.ts"
 import { lookAt, nextModelIsPrivate } from "./PrivateModels.task.ts"
 import type { ListedPlace, PrivateNow, SameThread } from "./PrivateSigns.rules.ts"
-import { privateSignsOf, signsFromPrivate } from "./PrivateSigns.rules.ts"
+import { leftOutStill, privateSignsOf, signsFromPrivate } from "./PrivateSigns.rules.ts"
 import type { StarterCounts, WordsMatch } from "./ThreadLinks.rules.ts"
 import type { SessionStart } from "./ThreadLinks.rules.ts"
 import { asCompared, linkThreads, mayOpenWith } from "./ThreadLinks.rules.ts"
@@ -181,23 +181,29 @@ const isApart = (at: {
 const byCopy = <File extends SessionFile>(files: ReadonlyArray<File>): ReadonlyArray<A.NonEmptyReadonlyArray<File>> =>
   R.values(A.groupBy(files, ({ copyOf }) => copyOf))
 
-const bytesOf = (size: ByteSize.ByteSize): number => Number(ByteSize.toBigInt(size))
+/** The transcripts of a session, each once, with the sizes of its copies. */
+const filesOf = (own: ReadonlyArray<SessionFile & Parameters<typeof sizeOf>[0]>): ReadonlyArray<LearntFile> =>
+  A.map(byCopy(own), (copies) => LearntFile.ofSizes({ name: copies[0].copyOf, sizes: A.map(copies, sizeOf) }))
 
-/** A session by its transcripts, each once, with the sizes of its copies. */
+/** What stands of a session on this machine now. */
 const sessionNow = ({
   session,
   own
 }: {
   readonly session: string
   readonly own: ReadonlyArray<SessionFile & Parameters<typeof sizeOf>[0] & { readonly got: O.Option<FileRead> }>
-}): SessionNow => ({
-  session,
-  files: A.map(byCopy(own), (copies) =>
-    LearntFile.ofSizes({ name: copies[0].copyOf, sizes: A.map(copies, (one) => bytesOf(sizeOf(one))) })
-  ),
-  isRead: A.every(own, ({ got }) => O.isSome(got)),
-  shown: Shown.sum(A.map(own, shownOf))
-})
+}): SessionNow => {
+  const shown = Shown.sum(A.map(own, shownOf))
+  const firstLine = O.flatMap(({ beginning }: FileRead) => O.flatMap(beginning, ({ line }) => line))
+  const firstLines = A.getSomes(A.map(own, ({ got }) => firstLine(got)))
+  return {
+    session,
+    files: filesOf(own),
+    isRead: A.every(own, ({ got }) => O.isSome(got)),
+    shown,
+    ties: A.dedupe([...shown.sameThreadAs, ...shown.goesOnIn, ...shown.startedBy, ...shown.compactions, ...firstLines])
+  }
+}
 
 /** What is said of a path that nobody asked about. */
 const unasked: PathOwners = {
@@ -208,6 +214,7 @@ const unasked: PathOwners = {
   isPlain: false,
   isInStanding: false,
   once: [],
+  behind: [],
   ends: [],
   within: [],
   nameless: [],
@@ -244,6 +251,10 @@ const isLaterHalf = ({ got }: { readonly got: O.Option<FileRead> }): boolean =>
     O.flatMap(({ beginning }) => beginning),
     O.exists((beginning) => beginning.isLaterHalf)
   )
+
+/** Whether a private model ran in a transcript. */
+const isPrivateRun = ({ got }: { readonly got: O.Option<FileRead> }): boolean =>
+  O.exists(got, ({ isPrivate }) => isPrivate)
 
 /** Whether a transcript can hold how its session began. One that was read and has no first message does not. */
 const canBegin = ({ got }: { readonly got: O.Option<FileRead> }): boolean =>
@@ -361,20 +372,21 @@ const withoutSource = (input: {
  *
  * One file is enough: a session goes with its sub-agents, and with its copies in the other places. A session that began
  * at a compaction holds a summary of what came before, whoever holds the mark of it. So does one that another transcript
- * says it goes on in.
+ * says it goes on in. Those that an earlier run left out because of a transcript that is gone now are left out still.
  */
 const leftOutAmong = Effect.fn("ClaudeThreads.leftOutAmong")(function* (input: {
   readonly files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
   readonly models: PrivateModelList
   readonly readings: FileReadings
+  /** The sessions that an earlier run left out. */
+  readonly leftOutBefore: ReadonlyArray<string>
 }): Effect.fn.Return<
   { readonly withheld: HashSet.HashSet<string>; readonly sourceGone: HashSet.HashSet<string> },
   never,
   FileSystem.FileSystem
 > {
-  const { files, models, readings } = input
-  const isPrivate = ({ got }: { readonly got: O.Option<FileRead> }) => O.exists(got, (read) => read.isPrivate)
-  const [open, own] = A.partition(files, (one) => (isPrivate(one) ? Result.fail(one) : Result.succeed(one)))
+  const { files, models, readings, leftOutBefore } = input
+  const [open, own] = A.partition(files, (one) => (isPrivateRun(one) ? Result.fail(one) : Result.succeed(one)))
   const begun = A.filterMap(
     A.filter(open, ({ isMain }) => isMain),
     Filter.fromPredicateOption((one) => O.map(compactionOf(one), (mark) => ({ mark, session: one.session })))
@@ -406,6 +418,7 @@ const leftOutAmong = Effect.fn("ClaudeThreads.leftOutAmong")(function* (input: {
   const withheld = withThoseAfter({
     copies,
     known: HashSet.fromIterable([
+      ...leftOutBefore,
       ...A.map(own, ({ session }) => session),
       ...A.flatMap(own, (one) => shownOf(one).sameThreadAs),
       ...A.filter(
@@ -498,9 +511,23 @@ const isSourceKnown = (input: {
   input.hasFirstHalf ||
   ((input.isHalf || !input.recalled.isWhole) && A.isReadonlyArrayNonEmpty(input.recalled.sameThreadAs))
 
-/** Whether nothing was missing before a session when it was learnt. A half missing now means a file went since. */
-const wasWhole = ({ learnt }: Recalled): boolean =>
-  O.exists(learnt, ({ shown }) => !A.contains(shown.doubts, Doubt.Enum.HalfMissing))
+/**
+ * Whether nothing was missing before a session when it was learnt. A half missing now means a file went since. That says
+ * nothing of a transcript that begins at a compaction which no run has seen in the session.
+ */
+const wasWhole = ({
+  recalled,
+  halves
+}: {
+  readonly recalled: Recalled
+  readonly halves: ReadonlyArray<{ readonly got: O.Option<FileRead> }>
+}): boolean =>
+  O.exists(
+    recalled.learnt,
+    ({ shown, ties }) =>
+      !A.contains(shown.doubts, Doubt.Enum.HalfMissing) &&
+      A.every(halves, (one) => O.exists(compactionOf(one), (mark) => A.contains(ties, mark)))
+  )
 
 /** A session's name as Claude Code gives it. */
 const sessionName = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jsonl$/
@@ -747,6 +774,12 @@ const hashOf = Effect.fnUntraced(function* (words: string): Effect.fn.Return<Sha
   return Sha256.make(hash)
 })
 
+/** The transcripts of a session, each by the hash of its name. */
+const hashedFiles = Effect.forEach(
+  ({ name, sizes }: LearntFile) => Effect.map(hashOf(name), (hash) => LearntFile.make({ name: hash, sizes })),
+  { concurrency: 16 }
+)
+
 /** A doubt on a place of a private session, by hashes alone. */
 const placeInHashes = Effect.fnUntraced(function* ({
   place,
@@ -831,9 +864,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
           lines
         ): readonly [{ readonly isSettled: boolean; readonly hasBegun: boolean }, ReadonlyArray<FileRead>] => {
           if (namesPrivateModel({ lines, models })) {
-            // Only its lines say whose a sub-agent's file beside its parent is.
-            const { sameThreadAs } = isLoneChild ? shownIn({ lines, isMain }) : unseen.shown
-            const shown = Struct.assign(unseen.shown, { sameThreadAs })
+            const shown = shownIn({ lines, isMain })
             return [{ isSettled: true, hasBegun: true }, [Struct.assign(unseen, { shown, isPrivate: true })]]
           }
           const beginning = isSettled ? O.none<Beginning>() : beginningOf(lines)
@@ -854,12 +885,17 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       Stream.takeUntil(({ isPrivate }) => isPrivate)
     )
     const read = yield* Stream.runCollect(pieces)
-    const isPrivate = A.some(read, (one) => one.isPrivate)
+    const shown = Shown.sum(A.map(read, (one) => one.shown))
+    if (A.some(read, ({ isPrivate }) => isPrivate)) {
+      // What its earlier pieces showed goes too. Only the lines say whose a sub-agent's file beside its parent is.
+      const sameThreadAs = isLoneChild ? shown.sameThreadAs : []
+      return Struct.assign(unseen, { shown: Struct.assign(unseen.shown, { sameThreadAs }), isPrivate: true })
+    }
     return FileRead.make({
-      shown: Shown.sum(A.map(read, ({ shown }) => shown)),
+      shown,
       beginning: A.findFirst(read, ({ beginning }) => beginning),
-      isPrivate,
-      proof: isPrivate ? O.none() : O.some(proof)
+      isPrivate: false,
+      proof: O.some(proof)
     })
   })
 
@@ -901,7 +937,28 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       ).pipe(Effect.map((found) => ({ ...one, ...found }))),
     { concurrency: 1 }
   )
-  const { withheld, sourceGone } = yield* leftOutAmong({ files: looked, models, readings })
+  const standing = yield* Effect.forEach(
+    R.toEntries(A.groupBy(looked, ({ session }) => session)),
+    Effect.fnUntraced(function* ([session, own]): Effect.fn.Return<
+      Pick<PrivateNow, "session" | "mark" | "files" | "isRead">,
+      ViewStopped,
+      Digest.Digest
+    > {
+      return {
+        session,
+        mark: yield* hashOf(session),
+        files: yield* hashedFiles(filesOf(own)),
+        isRead: A.every(own, ({ got }) => O.isSome(got))
+      }
+    }),
+    { concurrency: 16 }
+  )
+  const { withheld, sourceGone } = yield* leftOutAmong({
+    files: looked,
+    models,
+    readings,
+    leftOutBefore: leftOutStill({ now: standing, learnt: learnt.privates })
+  })
   // A private session is read whole for its sign alone. Nothing else that it shows is kept, in the readings neither.
   const showWhole = ({ file, isMain }: SessionFile) =>
     readPieces(file).pipe(
@@ -913,7 +970,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   const aside = yield* Effect.forEach(
     A.filter(looked, ({ session }) => HashSet.has(withheld, session)),
     (one) =>
-      HashSet.has(waiting, one.session) || O.exists(one.got, ({ isPrivate }) => isPrivate)
+      HashSet.has(waiting, one.session) || isPrivateRun(one)
         ? Effect.map(showWhole(one), (shown) => ({ ...one, shown }))
         : Effect.succeed({ ...one, shown: O.map(one.got, ({ shown }) => shown) }),
     { concurrency: 1 }
@@ -957,11 +1014,9 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     // Another later half of the same thread holds the mark too, and says as little about what came before. Two of its own
     // transcripts can begin at two marks, and then each of them needs its first half, which none of its own holds.
     const isFirstHalf = (holder: Holder) => holder.isOriginal && holder.session !== session
+    const halves = A.filter(starts, isLaterHalf)
     const hasFirstHalf =
-      isHalf &&
-      A.every(A.filter(starts, isLaterHalf), (one) =>
-        O.exists(compactionOf(one), (mark) => A.some(holding(mark), isFirstHalf))
-      )
+      isHalf && A.every(halves, (one) => O.exists(compactionOf(one), (mark) => A.some(holding(mark), isFirstHalf)))
     const recalled = recall.of(session)
     const others = O.getOrElse(R.get(beside, session), () => A.empty<BesideFile>())
     return {
@@ -984,7 +1039,10 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       }),
       // Where the thread went on says nothing about what came before, and neither does a source that holds nothing.
       isSourceMissing:
-        needsSource && !hasFirstHalf && !wasWhole(recalled) && A.every(sources, (source) => HashSet.has(silent, source))
+        needsSource &&
+        !hasFirstHalf &&
+        !wasWhole({ recalled, halves }) &&
+        A.every(sources, (source) => HashSet.has(silent, source))
     }
   })
 
@@ -1115,7 +1173,19 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       return {
         session,
         mark: yield* hashOf(session),
-        size: Num.sumAll(A.map(own, (one) => bytesOf(sizeOf(one)))),
+        isLeftOut: true,
+        hasRun: A.some(own, isPrivateRun),
+        leavesOut: yield* Effect.forEach(
+          distinct([
+            ...A.flatMap([...shown, ...wasShown], ({ goesOnIn }) => goesOnIn),
+            // What it is a copy of is ordinary, unless only its sub-agents' files are left.
+            ...A.flatMap(own, (one) => (isPrivateRun(one) ? shownOf(one).sameThreadAs : []))
+          ]),
+          hashOf,
+          { concurrency: 16 }
+        ),
+        files: yield* hashedFiles(filesOf(own)),
+        filesBefore: yield* hashedFiles(A.flatMap(before, ({ files }) => files)),
         isRead,
         clients,
         doubts: A.dedupe([
@@ -1131,10 +1201,32 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     }),
     { concurrency: 1 }
   )
+  // One that is ordinary now shows its signs itself. What it showed before stays, and a line can still settle a place.
+  const marksLearnt = HashSet.fromIterable(A.map(learnt.privates, ({ mark }) => mark))
+  const isBack = ({ session, mark }: Pick<PrivateNow, "session" | "mark">) =>
+    HashSet.has(marksLearnt, mark) && !HashSet.has(withheld, session) && !HashSet.has(waiting, session)
+  const backNow = yield* Effect.forEach(
+    A.filter(standing, isBack),
+    Effect.fnUntraced(function* (one): Effect.fn.Return<PrivateNow, ViewStopped, Digest.Digest> {
+      const shown = Shown.sum(A.flatMap(read, (file) => (file.session === one.session ? [shownOf(file)] : [])))
+      return {
+        ...one,
+        isLeftOut: false,
+        hasRun: false,
+        leavesOut: [],
+        filesBefore: [],
+        clients: [],
+        doubts: [],
+        places: [],
+        listed: yield* Effect.forEach(places.listed({ shown, look }), listedInHashes, { concurrency: 16 })
+      }
+    }),
+    { concurrency: 1 }
+  )
   const privates = privateSignsOf({
     isSameJudge,
     learnt: learnt.privates,
-    now: asideNow,
+    now: [...asideNow, ...backNow],
     links: [
       ...A.flatMap(aside, ({ session, shown }) =>
         A.flatMap(O.toArray(shown), (one) => linksOf({ session, shown: one }))

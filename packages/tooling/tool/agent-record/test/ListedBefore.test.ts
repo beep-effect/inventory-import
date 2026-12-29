@@ -92,7 +92,7 @@ layer(services)("a session that an earlier list gave to a client", (it) => {
       const exact = yield* saidOf({ where, list: listing({ mine: { remotes, folders: [around, gone] } }) })
       deepStrictEqual([wide.captured, wide.counted], [[], 1])
       deepStrictEqual(wide.lines, [
-        "Sessions held because an earlier list gave a folder they used to another owner, though no line does today: 1. If that line was a mistake and the folder is yours, name the folder itself under yourself. If it was right, nothing is to do.",
+        "Sessions held because an earlier list gave a folder they used to another owner, though no line does today: 1. If that line was a mistake and the folder is yours, name the folder itself under yourself, and where a session used several, each of them. If it was right, nothing is to do.",
         `Given to another owner before: ${gone}: 1 sessions`
       ])
       deepStrictEqual(exact, { captured: ["s1"], counted: 0, lines: [] })
