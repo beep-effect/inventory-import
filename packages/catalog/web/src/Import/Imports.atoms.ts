@@ -96,8 +96,8 @@ const leaveIfNamed = (id: ImportId): void => {
 }
 
 /**
- * Removes an import nobody has confirmed: its staged rows and the decisions made on it. The server refuses one that
- * has created records. Optimistic: the card goes the moment the person confirms, and comes back in its place, with
+ * Removes an open import with nothing it wrote in force: its staged rows and the decisions made on it. The server
+ * refuses one that is closed, has items in force or whose last import may not be finished. Optimistic: the card goes the moment the person confirms, and comes back in its place, with
  * the reason, if the server refuses. Either way the list is asked for again, which also brings in an older file, and
  * takes away one somebody else removed meanwhile. One write per import, so removing one file leaves the others'
  * Remove buttons alone. An import that is already gone (someone else removed it, or the first answer was lost and the

@@ -69,8 +69,9 @@ export const reviewFailures = {
     KeptDuringTakeBack: "This import is still being taken back. Remove it once that finishes.",
     KeptOpen: "{$fileName} has items in the system, so it stays with them. Nothing was removed.",
     KeptUnfinished:
-      "The last import of {$fileName} is not recorded as finished, so {$fileName} stays. Nothing was removed.",
-    KeptConfirmed: "{$fileName} was confirmed, so it stays with the items and results it wrote. Nothing was removed.",
+      "The last import of {$fileName} may not be finished yet, so {$fileName} stays. Nothing was removed.",
+    KeptConfirmed:
+      "{$fileName} was confirmed, so it stays with its result and any items it wrote. Nothing was removed.",
     ChangedItem:
       "{$sku} ({$name}) changed since this review, so nothing was changed. Look at it again before you confirm.",
     ChangedCompared:
@@ -186,17 +187,17 @@ export const reviewFailures = {
       reviewed: false
     }),
     KeptUnfinished: modelEntry({
-      text: "La última importación de {$fileName} no consta como terminada, así que {$fileName} se queda. No se eliminó nada.",
-      sourceHash: "6d7a509059eecc5be19bc091902635137b45d64f601e92f9e099b36ac61785d7",
+      text: "Es posible que la última importación de {$fileName} aún no haya terminado, así que {$fileName} se queda. No se eliminó nada.",
+      sourceHash: "09acfed47c25a4bda8cbe356bb6ec6392626a44c333110e444cc73d98f910228",
       model: "anthropic/claude-opus-5.6",
-      on: "2026-12-28",
+      on: "2026-12-29",
       reviewed: false
     }),
     KeptConfirmed: modelEntry({
-      text: "{$fileName} fue confirmado, así que se queda con los artículos y resultados que escribió. No se eliminó nada.",
-      sourceHash: "c6cea2f4a80e439d2cb1b6269356258f655d1f42e1ef47ca7cee0831ab488c60",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-03",
+      text: "{$fileName} fue confirmado, así que se queda con su resultado y los artículos que haya escrito. No se eliminó nada.",
+      sourceHash: "004f6324c2d9add8e78703f2438c1b8ac0cbe25e4309b01957506c293f6f8bd9",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-29",
       reviewed: false
     }),
     ChangedItem: modelEntry({

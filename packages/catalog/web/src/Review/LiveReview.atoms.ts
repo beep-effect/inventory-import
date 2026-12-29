@@ -366,7 +366,15 @@ const groupsToSaveOf = perKey((id: ImportId) =>
           : O.none()
       })
     )
-  })
+  }).pipe(Atom.withEquality(Eq.equals))
+)
+
+/** The review the check below compares with, or why there is none. Asking for it again changes neither. */
+const reviewComparedOf = perKey((id: ImportId) =>
+  Atom.map(importReviewOf(id), (review) => ({
+    read: AsyncResult.value(review),
+    failed: AsyncResult.cause(review)
+  })).pipe(Atom.withEquality(Eq.equals))
 )
 
 /**
@@ -379,10 +387,10 @@ const groupsMoved = perKey((id: ImportId) =>
       HashMap.HashMap<RequestId, O.Option<ReadonlyArray<string>>>,
       Effect.Error<ReturnType<typeof groupMovedSince>> | Atom.Failure<ReturnType<typeof importReviewOf>>
     > {
-      const review = get(importReviewOf(id))
-      const known = O.all({ me: get(member), read: AsyncResult.value(review) })
+      const { read: compared, failed } = get(reviewComparedOf(id))
+      const known = O.all({ me: get(member), read: compared })
       const groups = get(groupsToSaveOf(id))
-      if (O.isNone(known) && AsyncResult.isFailure(review)) return yield* Effect.failCause(review.cause)
+      if (O.isNone(known) && O.isSome(failed)) return yield* Effect.failCause(failed.value)
       if (O.isNone(known)) return HashMap.empty()
       const { me, read } = known.value
       const checked = yield* Effect.forEach(
@@ -426,7 +434,7 @@ export const liveReviewRefusalsOf = perKey((id: ImportId) =>
         return O.map(entry.refusal, ({ rejection }) => ({
           commandId,
           sentence: held
-            ? readerActHeldNow(reader)({ command, since })
+            ? readerActHeldNow(reader)({ command, since, sending })
             : readerActFailure({ reader, member: get(member) })({ command, rejection }).sentence,
           canSave: held && SinceDecided.guards.Unmoved(since) && !sending
         }))
@@ -1158,6 +1166,7 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
       })
       get.mount(importReviewOf(id).back)
       get.mount(history(id).back)
+      get.mount(groupsMoved(id).back)
     }),
     0
   )

@@ -1260,8 +1260,7 @@ describe("a press the model refuses as behind the import, while the stored rows 
 // The screen offers Remove for what it read. The model can know more, and the person reads why the import stays.
 describe("an open import the model keeps", () => {
   layer(App, { buildPerTest: true })("asked to be removed", (it) => {
-    const unfinished =
-      "The last import of kept.csv is not recorded as finished, so kept.csv stays. Nothing was removed."
+    const unfinished = "The last import of kept.csv may not be finished yet, so kept.csv stays. Nothing was removed."
     it.effect.each<{
       readonly why: string
       readonly answers: Partial<ImportCommandsShape>
