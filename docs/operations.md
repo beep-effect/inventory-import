@@ -463,8 +463,10 @@ checkpoint during cutover. Keep staging exports through verification of transfer
 the search index (`itemRowSearch` and the tables SQLite keeps for it), the change log (`changeLogEntry` and
 `changeLogHead`), SQLite's own tables and the migrations' ledger. D1 refuses to export a database that has a
 full-text index unless the tables are named. A new database has all of these tables from its own migrations, and
-loading the items fills the index and the change log. The new log has new sources, so every comparison copy fed from
-it is built again.
+loading the items fills the index and the change log. The new log has a new source for each organization that has an
+item, so the comparison copy of each of these is built again. An organization with no items has no place in the new
+log. The next pass of the relay (`relayAll`) drops the copy it had, and it has none until an item is stored or
+`backfill` is called for it.
 
 ### Loading a dump into a new stage
 

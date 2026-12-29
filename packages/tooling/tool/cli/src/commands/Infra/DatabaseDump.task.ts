@@ -23,6 +23,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
@@ -244,7 +245,9 @@ const ledgers: ReadonlyArray<string> = ["d1_migrations", "__alchemy_migrations"]
 
 /**
  * The outbox of the comparison feed. Loading the items writes it again, so rows of the source's would collide with those
- * at the same positions, and a restored database is a new log, which each copy is built from anew.
+ * at the same positions. A restored database is a new log, from which the copy of each organization that has an item is
+ * built anew. An organization with no items gets no head from the load: `relayAll` drops the copy it had, and it has
+ * none until an item is stored or `backfill` is called for it.
  */
 const changeLog: ReadonlyArray<string> = ["changeLogEntry", "changeLogHead"]
 
@@ -277,16 +280,23 @@ const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.sta
  */
 export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<string> => {
   const virtual = A.map(A.filter(listed, madeVirtual), (table) => table.name)
-  const kindOf = (name: string): TableKind =>
+  const keptForIndex = (name: string) =>
     A.contains(virtual, name) || A.some(virtual, (index) => Str.startsWith(`${index}_`)(name))
-      ? "SearchIndex"
-      : Str.startsWith("sqlite_")(name) || Str.startsWith("_cf_")(name)
-        ? "System"
-        : A.contains(ledgers, name)
-          ? "Ledger"
-          : A.contains(changeLog, name)
-            ? "ChangeLog"
-            : "App"
+  const systemOwned = (name: string) => Str.startsWith("sqlite_")(name) || Str.startsWith("_cf_")(name)
+  const kindOf = (name: string): TableKind =>
+    Match.value(name).pipe(
+      Match.when(keptForIndex, () => TableKind.Enum.SearchIndex),
+      Match.when(systemOwned, () => TableKind.Enum.System),
+      Match.when(
+        (listedName) => A.contains(ledgers, listedName),
+        () => TableKind.Enum.Ledger
+      ),
+      Match.when(
+        (listedName) => A.contains(changeLog, listedName),
+        () => TableKind.Enum.ChangeLog
+      ),
+      Match.orElse(() => TableKind.Enum.App)
+    )
   return A.filter(
     A.map(listed, (table) => table.name),
     (name) => TableKind.is.App(kindOf(name))
