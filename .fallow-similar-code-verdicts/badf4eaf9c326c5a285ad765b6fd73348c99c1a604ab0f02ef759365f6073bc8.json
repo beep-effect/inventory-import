@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:badf4eaf9c326c5a285ad765b6fd73348c99c1a604ab0f02ef759365f6073bc8",
+  "review_key": "similar-code:review:v1:974c689dc9244aa6c6517d17a5958120387e28263682110f71d380e595baac74",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both build on the shared removalWorld fixture, which holds the page, the open list and the press. RemoveImport.test adds a server that counts list, past and table reads, drops an import once it is removed or found gone, and lets each test say how remove answers. RemoveImportAddress.test keeps the list fixed and always accepts, because it only watches the address. What is left in each is its own server."
+}

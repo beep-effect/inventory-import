@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a0be201ee368f2343ff62a67d6d89b7162e647c90bc436c35e00c9495e768b4",
+  "review_key": "similar-code:review:v1:35ed0ea25800fb54ebddb318ea1d44b780be7ddcd948e5085e4b40cc1e59dd6c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rowsListed writes row numbers as part of a sentence: the first ten, then how many more. takenPartsSentence says what a match took back and calls rowsListed for its rows. A caller and the helper it already uses."
+}

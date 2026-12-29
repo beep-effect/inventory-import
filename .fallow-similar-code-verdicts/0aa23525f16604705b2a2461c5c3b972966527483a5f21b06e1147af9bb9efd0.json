@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0aa23525f16604705b2a2461c5c3b972966527483a5f21b06e1147af9bb9efd0",
+  "review_key": "similar-code:review:v1:3f85b55dbb16b3037df7dfcd1ced3a46c447d3d6c4d7eba04fde39b604e7a4e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "itemsChangedFailure names the first stored item a confirm would replace, as a ChangedItem, ChangedCompared or ChangedReplacement refusal, or none. confirmPicture builds the picture of every row that the press digest covers, with item revisions and English reasons. Both index the stored items by SKU key, in one line; their outputs and callers differ."
+}
