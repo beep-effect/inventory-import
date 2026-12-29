@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c55b6c046bbac65ed988cc800bdd26d19f6c450b99790b31ef09894e71ed5d3",
+  "review_key": "similar-code:review:v1:c354c19039557543a42158faa191c79022d5f00c43afb611cd6586147e3c53d1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm; Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and replaced at 0, its last confirm recorded as written and no unfinished take-back. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8bb8c7e8a4d6d5be53dc18c451c66c49edbbe16d74cf1341fade3647c0d01f68",
+  "review_key": "similar-code:review:v1:b16ce685eb0cd1722ae6986b2826eb6fcee09a2b738adc23820ea79934cd137f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ReviewActFailure namedFor puts a given sentence under the name of the refused act, by the kind of command; readerActHeldNow picks the sentence from what became of the review since the decision and calls namedFor to name it. One uses the other; neither repeats it."
+}

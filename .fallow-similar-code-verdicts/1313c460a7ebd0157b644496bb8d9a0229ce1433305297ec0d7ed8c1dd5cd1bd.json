@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1313c460a7ebd0157b644496bb8d9a0229ce1433305297ec0d7ed8c1dd5cd1bd",
+  "review_key": "similar-code:review:v1:54d35de107db02c98c1a7d0d4f5a0ff22603b5f8bdeeec05f6cc3aea8194bbb6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and replaced at 0, its last confirm recorded as written and no unfinished take-back. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1390280c36fc30ae385bd6b29b563cd0746cd126fc9d3ff29f6425dd474563bb",
+  "review_key": "similar-code:review:v1:aa83d308cf097efd5007195527062d965c457389f947fe092936754e845ade9a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt; Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and replaced at 0, its last confirm recorded as written and no unfinished take-back. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

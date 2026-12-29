@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5aa316949f912beccf9409560e37d34778f72bb40fbdc8d0731032c011d25761",
+  "review_key": "similar-code:review:v1:c87ac6cc1294bce65c4f8cb3166d8d7125456b328a29f595d1330d7c49d41134",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Staging.TheImportIsStagedInItsUploadsOrganization requires the staged import's organization to be its upload's; Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and replaced at 0, its last confirm recorded as written and no unfinished take-back. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

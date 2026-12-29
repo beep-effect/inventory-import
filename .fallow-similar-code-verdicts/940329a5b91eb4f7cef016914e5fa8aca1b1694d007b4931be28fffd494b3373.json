@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:940329a5b91eb4f7cef016914e5fa8aca1b1694d007b4931be28fffd494b3373",
+  "review_key": "similar-code:review:v1:a3810fe7a4141eef512fb3d84ea9613ddcaeafd43b1a86d96b0fce62e0ee90d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an imported import; Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and replaced at 0, its last confirm recorded as written and no unfinished take-back. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

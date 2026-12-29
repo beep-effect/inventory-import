@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4ab53fb98ba296d6305e726a165b9177633205828228e42f9cfd4bb87ec636c8",
+  "review_key": "similar-code:review:v1:897e9c03ac374b804a9d4a96e4ae00eaa5d31e0890015220a9848c913691dc37",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheMatchingMovesOnlyOnAnOpenImport requires matching to stay as it was on an import that is not open; Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and replaced at 0, its last confirm recorded as written and no unfinished take-back. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

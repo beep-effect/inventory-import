@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:85491940d0a2fec97a958b26d2439896fa3d338891e99f92bf06726dd1189894",
+  "review_key": "similar-code:review:v1:a0188e58d9928d02afb722340f10ca020ce1187594fc9f916590f15ca58cf234",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportActivity reopenedLine words the reopening of a closed import (ReopenedAnImport: to review again, or to fix the rows not imported); removedLine words the removal of an open one (RemovedAnImport) with its count of rows. Their facts, actions and sentences all differ; only the choice on takenBack is alike."
+}
