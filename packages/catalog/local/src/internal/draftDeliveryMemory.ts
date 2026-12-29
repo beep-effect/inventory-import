@@ -56,9 +56,11 @@ import {
   NoImportThere,
   NotOpen
 } from "@inventory/catalog-domain/Import/Import.rejection"
+import { outOfForce } from "@inventory/catalog-domain/Import/Rematch.rules"
 import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+import { DecisionsMade } from "@inventory/catalog-domain/Import/values/DecisionsMade.value"
 import { ColumnsText, FieldColumns, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import {
@@ -68,7 +70,7 @@ import {
   NotYourStep,
   UndoneSince
 } from "@inventory/catalog-domain/Review/Review.rejection"
-import * as ReviewFold from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
@@ -655,15 +657,24 @@ const reviewOf = (held: ServerImport): ImportReviewRead => {
         : O.none()
     )
   )
-  const instances = ReviewFold.Instances.make({
-    own: R.map(own, ({ change, decision }) => ReviewFold.Own.make({ change, decision })),
-    groups: A.map(groups, ({ change, parts }) => ReviewFold.GroupUnit.make({ change, parts, undoneAt: 0 }))
+  // A match puts parts of a decision out of force, and a row then reads as less than was decided for it.
+  const { reads } = outOfForce({
+    table: headTable(start),
+    storedItems: [],
+    createdIds: [],
+    suggestions: [],
+    itemsOf: itemsOfRow,
+    columnsAt,
+    made: DecisionsMade.make({
+      own: R.map(own, ({ change, madeOn, decision }) => ({ change, madeOn, decision })),
+      groups: A.map(groups, ({ change, madeOn, parts }) => ({ change, undoneAt: 0, madeOn, parts }))
+    })
   })
   const reached = A.dedupe([...R.keys(own), ...A.flatMap(groups, ({ parts }) => A.flatMap(parts, (part) => part.rows))])
   const decisions = A.filterMap(
     reached,
     Filter.fromPredicateOption((row) =>
-      O.map(ReviewFold.foldRow(instances, row), (decision) => {
+      O.map(R.get(reads, row), (decision) => {
         const acts = [
           ...A.map(R.get(own, row).pipe(O.toArray), (one) => ({ change: one.change, by: one.by })),
           ...A.map(

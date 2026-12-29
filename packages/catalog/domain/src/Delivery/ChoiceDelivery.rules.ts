@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
@@ -76,8 +77,9 @@ const deliveryOf = ({ draft, id }: { readonly draft: SharedDraft; readonly id: U
     ({ delivery }) => delivery
   )
 
-/** True while a command is out whose outcome is unknown, or was refused and may still be withdrawn. */
-const isOut = (choice: SharedChoice): boolean => !isSettled(choice) && !isUnmade(choice.delivery)
+/** The choice as it was made, with another delivery. */
+const withDelivery = (input: { readonly choice: SharedChoice; readonly delivery: ChoiceDelivery }): SharedChoice =>
+  SharedChoice.make(Struct.assign(input.choice, { delivery: input.delivery }))
 
 /** The draft with one choice's delivery worked out from the one it has. An id it does not hold changes nothing. */
 const moved = (input: {
@@ -88,7 +90,7 @@ const moved = (input: {
   SharedDraft.make(
     Struct.assign(input.draft, {
       choices: A.map(input.draft.choices, (choice) =>
-        choice.id === input.id ? SharedChoice.make({ id: choice.id, delivery: input.to(choice.delivery) }) : choice
+        choice.id === input.id ? withDelivery({ choice, delivery: input.to(choice.delivery) }) : choice
       )
     })
   )
@@ -223,24 +225,22 @@ const droppedDelivery = (delivery: ChoiceDelivery): ChoiceDelivery => {
  *
  * **Details**
  *
- * `opening` is how often the import has been confirmed. Every choice and take-back that still waits is dropped and
- * stays in the record to be named. A choice made afterwards counts from the new opening. An opening the draft knows
- * already changes nothing. While a sent command has no settled outcome nothing changes either: were it recorded after
- * all, its Undo from before the confirm would go out under the new opening.
+ * `opening` is how often the import has been confirmed. A choice or take-back that still waits is dropped if the
+ * choice was made under an older opening, and stays in the record to be named. A choice made afterwards counts from
+ * the new opening, also while an older one is still refused or uncertain. That one is settled by its own answer. If a
+ * take-back is owed for it then, the choice's opening is what keeps the take-back from going out under the new one.
  *
  * @category converting
  */
 export const dropped = ({ draft, opening }: { readonly draft: SharedDraft; readonly opening: number }): SharedDraft =>
-  opening <= draft.opening || A.some(draft.choices, isOut)
-    ? draft
-    : SharedDraft.make(
-        Struct.assign(draft, {
-          opening,
-          choices: A.map(draft.choices, ({ id, delivery }) =>
-            SharedChoice.make({ id, delivery: droppedDelivery(delivery) })
-          )
-        })
+  SharedDraft.make(
+    Struct.assign(draft, {
+      opening: Num.max(opening, draft.opening),
+      choices: A.map(draft.choices, (choice) =>
+        choice.opening < opening ? withDelivery({ choice, delivery: droppedDelivery(choice.delivery) }) : choice
       )
+    })
+  )
 
 /** The draft once a refusal says that the import was confirmed after the refused command was made. */
 const droppedSince = (input: {
@@ -270,6 +270,17 @@ export const held = (input: {
           isUnmade(delivery) ? unmadeWith({ delivery, held: O.some(input.hold), allowed: delivery.allowed }) : delivery
       })
     : input.draft
+
+/**
+ * How often the import had been confirmed when a choice was made, or none for a choice the draft does not hold.
+ *
+ * @category getters
+ */
+export const openingOf = ({ draft, id }: { readonly draft: SharedDraft; readonly id: string }): O.Option<number> =>
+  O.map(
+    A.findFirst(draft.choices, (choice) => choice.id === id),
+    ({ opening }) => opening
+  )
 
 /**
  * What a choice waits for the person with, or none.
@@ -566,7 +577,7 @@ export const chosen = ({ draft, id }: { readonly draft: SharedDraft; readonly id
     ? draft
     : SharedDraft.make(
         Struct.assign(draft, {
-          choices: A.append(draft.choices, SharedChoice.make({ id, delivery: Unsent.make({}) }))
+          choices: A.append(draft.choices, SharedChoice.make({ id, opening: draft.opening, delivery: Unsent.make({}) }))
         })
       )
 

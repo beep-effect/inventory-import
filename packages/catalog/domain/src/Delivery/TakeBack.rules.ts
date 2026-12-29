@@ -31,14 +31,7 @@ import * as MatchColumn from "../Import/commands/MatchColumn.command.ts"
 import { ColumnsText, FieldColumns, columnRead } from "../Import/values/FieldColumns.value.ts"
 import * as UndoRowStep from "../Review/commands/UndoRowStep.command.ts"
 import type { Patch } from "../Review/values/Patch.value.ts"
-import {
-  closedHold,
-  decideCommand,
-  editCommand,
-  notTakenBuild,
-  recordsNothing,
-  rowHold
-} from "./ChoiceCommand.rules.ts"
+import { decideCommand, editCommand, notTakenBuild, recordsNothing, rowHold } from "./ChoiceCommand.rules.ts"
 import { allowedOf, refusalOf } from "./ChoiceDelivery.rules.ts"
 import { columnsPicked } from "./ColumnPick.rules.ts"
 import { coveredAfter, matchingOf, undoneAt } from "./ReviewBasis.rules.ts"
@@ -184,12 +177,12 @@ const unchangedBuild = Effect.fnUntraced(function* (
   input: ValueTakeBack & { readonly reads: O.Option<string> }
 ): Effect.fn.Return<ChoiceBuild, S.SchemaError> {
   const { patch, observed } = input
-  const hold = recordsNothing(input)
+  const decisions = R.fromIterableWith(input.read.decisions, (of) => [of.row, of.decision])
+  const decision = decisionOfRow(decisions, input.row)
+  const hold = recordsNothing({ ...input, decision })
     ? O.none()
     : rowHold({ ...input, column: patch.column, mine: observed, isMoved: false })
   if (O.isSome(hold)) return held(hold.value)
-  const decisions = R.fromIterableWith(input.read.decisions, (of) => [of.row, of.decision])
-  const decision = decisionOfRow(decisions, input.row)
   return ChoiceBuild.cases.Ready.make({ command: yield* decideCommand({ ...input, decision }) })
 })
 
@@ -201,7 +194,7 @@ const isRowsOwn = ({ read, row, change }: ValueTakeBack): boolean =>
 const endedBuild = (input: ValueTakeBack): O.Option<ChoiceBuild> => {
   const { read, row, change } = input
   const isUndone = !isRowsOwn(input) && undoneAt(read, row) === change
-  return isUndone && O.isNone(closedHold(read)) ? O.some(ChoiceBuild.cases.AlreadySo.make({})) : notTakenBuild(input)
+  return isUndone ? O.some(ChoiceBuild.cases.AlreadySo.make({})) : notTakenBuild(input)
 }
 
 /**
@@ -213,7 +206,8 @@ const endedBuild = (input: ValueTakeBack): O.Option<ChoiceBuild> => {
  * While the choice is the row's decision, the import puts back what was under it, which `under` brings. Where it
  * cannot, or a colleague changed the row, the person is shown the cell's earlier value first, and that value is laid
  * over what the row holds once they chose it. `step` names the take-back in the import's history. A choice the import
- * took back before a confirm is settled as taken back, and not dropped as one that is still there.
+ * took back before a confirm is settled as taken back, also while the import is closed. Held or dropped, it would read
+ * as one that is still there.
  *
  * @category constructors
  */

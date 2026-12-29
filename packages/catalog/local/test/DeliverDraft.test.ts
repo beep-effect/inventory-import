@@ -663,6 +663,27 @@ describe("undoing a choice that was sent", () => {
     )
   )
 
+  // Breaks when a row without a decision of its own counts as unchanged although the import would record what its
+  // groups still say: a colleague's group then becomes this draft's own decision, and nobody was shown it.
+  it.effect("shows the group over the row when a match took a part of it out of force", () =>
+    alone(
+      Effect.gen(function* () {
+        yield* undoneAfterRecorded(typesWalnut)
+        yield* colleagueUndoes
+        yield* colleagueTypes({ field: "description", value: "Solid" })
+        yield* colleagueUndoes
+        yield* colleagueGroups(Patch.cases.Accept.make({ column: "unitCost", lift: false }))
+        yield* colleagueGroups(Patch.cases.LeaveOut.make({}))
+        yield* colleaguePicks({ field: "unitCost", column: O.none() })
+        yield* heldFor().pipe(
+          Effect.map((why) =>
+            expect(why).toMatchObject({ kind: "RowDecided", mine: "Oak", reads: O.some("Oak"), by: theirs })
+          )
+        )
+      })
+    )
+  )
+
   // Breaks when an Undo the confirmed import can no longer take reads as done.
   it.effect("keeps the take-back owed and shown when a colleague confirmed the import", () =>
     alone(
@@ -677,17 +698,16 @@ describe("undoing a choice that was sent", () => {
     )
   )
 
-  // Breaks when a choice the import took back already is settled while the import is confirmed.
-  it.effect("says the import is closed also when the choice was taken back before", () =>
+  // Breaks when the closed import is told of first, for "Use theirs" then says that it has a value it took back.
+  it.effect("is settled when the import took the choice back before a colleague confirmed", () =>
     alone(
       Effect.gen(function* () {
         yield* undoneAfterRecorded(typesWalnut)
         yield* colleagueUndoes
         yield* colleague((held) => ({ ...held, standing: "Imported", opening: 1 }))
-        yield* heldFor().pipe(Effect.map(reads({ kind: "ImportClosed", standing: "Imported" })))
-        yield* kinds().pipe(Effect.map(reads(["TakeBackOwed"])))
-        yield* usesMine
-        yield* blocked().pipe(Effect.map(reads(O.some({ waiting: 0, held: 1, uncertain: 0, refused: 0 }))))
+        yield* delivered([]).pipe(Effect.map(reads(settled)))
+        yield* kinds().pipe(Effect.map(reads(["TakenBack"])))
+        yield* blocked().pipe(Effect.map(reads(O.none())))
       })
     )
   )
@@ -955,7 +975,7 @@ describe("what a hold says", () => {
           ),
           ({ sent, change }) => ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change }) })
         )
-        const choices = A.map(recorded, (one) => SharedChoice.make({ id, delivery: one }))
+        const choices = A.map(recorded, (one) => SharedChoice.make({ id, opening: 0, delivery: one }))
         const lateUndo = SharedDraft.make(Struct.assign(draft, { choices }))
         const stranger = SharedDraft.make(Struct.assign(draft, { choices: [] }))
         yield* Effect.forEach(

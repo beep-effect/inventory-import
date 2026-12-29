@@ -332,26 +332,54 @@ describe("a confirm that came since", () => {
     expect(dropped({ draft: after, opening: 1 })).toEqual(after)
   })
 
-  // Breaks when the new opening is taken while an answer is missing, for the old Undo then goes out under it.
-  it("changes nothing while the outcome of a sent command is unknown", () => {
+  // Breaks when a confirm settles a choice whose command may still be answered or withdrawn.
+  it("leaves a choice whose command is out to its own answer", () => {
     const asked = { id: withdrawalId, answer: "NotYetKnown" } as const
-    const { Cancelling, Sent, TakeBackSent } = ChoiceDelivery.cases
+    const { Cancelling, Refused, Sent, TakeBackSent } = ChoiceDelivery.cases
     const unknown = [
       Sent.make({ sent }),
       Cancelling.make({ sent, withdrawal: asked }),
-      TakeBackSent.make({ sent, change: 4, undo: sent })
+      TakeBackSent.make({ sent, change: 4, undo: sent }),
+      Refused.make({ sent, reason: MatchedSince.make({ matching: 2 }) })
     ]
     const drafts = A.map(unknown, (delivery) =>
-      SharedDraft.make(Struct.assign(shared, { choices: [SharedChoice.make({ id, delivery })] }))
+      SharedDraft.make(Struct.assign(shared, { choices: [SharedChoice.make({ id, opening: 0, delivery })] }))
     )
-    expect(A.map(drafts, (draft) => dropped({ draft, opening: 1 }))).toEqual(drafts)
+    expect(A.map(drafts, (draft) => deliveryIn(dropped({ draft, opening: 1 })))).toEqual(unknown)
+  })
+
+  // Breaks when a choice made after the reopening is dropped with the refused one it waited behind, or when a choice
+  // made before it is not.
+  it("drops only what was chosen before it, also behind a refused choice", () => {
+    const early = Uuid.make("c4a86d13-2f7b-49e0-8c35-90d1b7e6a2f4")
+    const late = Uuid.make("e27f9b40-6c15-4d8a-b3f2-08a5d1c96e73")
+    const reason = MatchedSince.make({ matching: 2 })
+    const asked = ChoiceDelivery.cases.Sent.make({ sent })
+    const refused = answered({ draft: start, id, asked, answer: SendAnswer.cases.Refused.make({ reason }) })
+    const reopened = dropped({ draft: chosen({ draft: refused, id: early }), opening: 1 })
+    const draft = undone({ draft: chosen({ draft: reopened, id: late }), id, withdrawalId })
+    const answer = SendAnswer.cases.Refused.make({ reason: ConfirmedSince.make({}) })
+    const ended = answered({ draft, id, asked: deliveryIn(draft), answer })
+    expect(A.map(ended.choices, ({ delivery }) => delivery.kind)).toEqual(["Cancelled", "Dropped", "Unsent"])
+  })
+
+  // Breaks when the opening a choice was made under is lost on the way, so that its late take-back goes out as new.
+  it("drops a take-back that is owed only after the draft knew of it", () => {
+    const uncertain = undone({ draft: start, id, withdrawalId })
+    const known = dropped({ draft: uncertain, opening: 1 })
+    const answer = SendAnswer.cases.Recorded.make({ change: 4 })
+    const owed = answered({ draft: known, id, asked: deliveryIn(known), answer })
+    expect(deliveryIn(owed).kind).toBe("TakeBackOwed")
+    expect(deliveryIn(dropped({ draft: owed, opening: 1 }))).toEqual(
+      ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change: 4 }) })
+    )
   })
 
   // Breaks when a take-back stays owed because an earlier choice had told of the confirm already.
   it("drops a take-back that hears of it after the draft did", () => {
     const delivery = ChoiceDelivery.cases.TakeBackSent.make({ sent, change: 4, undo: sent })
     const draft = SharedDraft.make(
-      Struct.assign(shared, { opening: 1, choices: [SharedChoice.make({ id, delivery })] })
+      Struct.assign(shared, { opening: 1, choices: [SharedChoice.make({ id, opening: 0, delivery })] })
     )
     const answer = SendAnswer.cases.Refused.make({ reason: ConfirmedSince.make({}) })
     expect(deliveryIn(takeBackAnswered({ draft, id, undo: sent.id, answer }))).toEqual(
@@ -364,7 +392,7 @@ describe("a confirm that came since", () => {
     const delivery = ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change: 4 }) })
     const next = Uuid.make("c4a86d13-2f7b-49e0-8c35-90d1b7e6a2f4")
     const before = SharedDraft.make(
-      Struct.assign(shared, { opening: 1, choices: [SharedChoice.make({ id, delivery })] })
+      Struct.assign(shared, { opening: 1, choices: [SharedChoice.make({ id, opening: 0, delivery })] })
     )
     expect(nextDelivery(chosen({ draft: before, id: next }))).toEqual(
       NextDelivery.cases.Build.make({ choice: next, importId, after: O.some(sent) })

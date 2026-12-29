@@ -34,7 +34,7 @@ import * as DecideRow from "../Review/commands/DecideRow.command.ts"
 import { ActionNotice, ActionNoticeText } from "../Review/values/ActionNotice.value.ts"
 import type { Patch } from "../Review/values/Patch.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
-import { allowedOf } from "./ChoiceDelivery.rules.ts"
+import { allowedOf, openingOf } from "./ChoiceDelivery.rules.ts"
 import { columnPick, columnsPicked } from "./ColumnPick.rules.ts"
 import { matchingOf, rowBasis } from "./ReviewBasis.rules.ts"
 import {
@@ -60,7 +60,7 @@ const held = (hold: ChoiceHold): ChoiceBuild => ChoiceBuild.cases.Held.make({ ho
  *
  * @category getters
  */
-export const closedHold = ({ place: { standing } }: ImportReviewRead): O.Option<ChoiceHold> =>
+const closedHold = ({ place: { standing } }: ImportReviewRead): O.Option<ChoiceHold> =>
   DraftStanding.is.Open(standing)
     ? O.none()
     : O.some(ChoiceHold.make({ shown: O.none(), why: HoldReason.cases.ImportClosed.make({ standing }) }))
@@ -70,19 +70,18 @@ export const closedHold = ({ place: { standing } }: ImportReviewRead): O.Option<
  *
  * **Details**
  *
- * An import that is confirmed holds the choice. One that was opened again since drops it.
+ * An import that is confirmed holds the choice. One that was opened again since the choice was made drops it.
  *
  * @category getters
  */
-export const notTakenBuild = ({
-  draft,
-  read
-}: {
+export const notTakenBuild = (input: {
   readonly draft: SharedDraft
+  readonly id: string
   readonly read: ImportReviewRead
 }): O.Option<ChoiceBuild> => {
+  const { read } = input
   const { opening } = read
-  const isPast = opening > draft.opening
+  const isPast = O.exists(openingOf(input), (made) => opening > made)
   return closedHold(read).pipe(
     O.map(held),
     O.orElse(() => (isPast ? O.some(ChoiceBuild.cases.Dropped.make({ opening })) : O.none()))
@@ -185,15 +184,21 @@ export const editCommand = (input: OnRow & { readonly patch: Edit }): Effect.Eff
  * **Details**
  *
  * The same decision made again after a new match is a change of its own, recorded by whoever sent it. A colleague's
- * decision would then read as this draft's, and the next choice on the row would pass over it without a word.
+ * decision would then read as this draft's, and the next choice on the row would pass over it without a word. For a
+ * row in a group the import compares with what the groups decided, also where a later match took a part of that out of
+ * force. The decision the row reads then differs from the groups' and is recorded.
  *
  * @category predicates
  */
-export const recordsNothing = ({ read, row }: Pick<OnRow, "read" | "row">): boolean =>
-  O.match(R.get(read.own, row), {
+export const recordsNothing = (input: Pick<OnRow, "read" | "row"> & { readonly decision: RowDecision }): boolean => {
+  const { read, row } = input
+  const { covered, asItReads } = rowBasis(input)
+  if (covered) return asItReads
+  return O.match(R.get(read.own, row), {
     onNone: () => true,
     onSome: ({ madeOn }) => madeOn === matchingOf(read)
   })
+}
 
 /** Whether the row's decision holds a value typed in the column. Whose it is, the review does not say. */
 const isTyped = ({ read, row, column }: Pick<OnRow, "read" | "row"> & { readonly column: string }): boolean =>
@@ -272,11 +277,12 @@ export const editBuild = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<ChoiceBuild, S.SchemaError> {
   const { step, read, row, patch, observed } = input
   const { column, value: mine } = patch
-  const notTaken = notTakenBuild(input)
+  const notTaken = notTakenBuild({ ...input, id: step })
   if (O.isSome(notTaken)) return notTaken.value
   const reads = cellReads({ ...input, column })
   const { decidedAt, groupedAt } = rowShown({ read, row, reads })
-  const isAsDecided = laidOver(input).isSame && groupedAt < decidedAt && recordsNothing(input)
+  const { decision, isSame } = laidOver(input)
+  const isAsDecided = isSame && groupedAt < decidedAt && recordsNothing({ read, row, decision })
   const hold = isAsDecided
     ? O.none()
     : rowHold({ ...input, id: step, column, mine, reads, isMoved: !O.contains(reads, observed) })
