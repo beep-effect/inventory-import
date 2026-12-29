@@ -1,17 +1,19 @@
 /**
- * Review a private draft against its file alone. The shared Review actions need inventory and never mount here.
+ * Review a private draft against its file and, where the server offers one, this browser's copy of the inventory. The
+ * shared Review actions need the inventory itself and never mount here.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { createColumnHelper } from "@tanstack/react-table"
 import type * as React from "react"
 
-import { englishReason, englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -35,10 +37,16 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import { Input } from "@inventory/ui/components/input"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
+import type { Comparison } from "./OfflineComparison.rules.ts"
+import { checkPending, lastVerified, provisionalReasons } from "./OfflineComparison.rules.ts"
 import { moneyText } from "./ReviewBody.rules.ts"
 
 /**
  * Saved values and local actions. The shell retains a failed action for Retry.
+ *
+ * **Details**
+ *
+ * `comparison` is the last answer of this browser's copy of the inventory. None means that there is no copy to ask.
  *
  * @category models
  */
@@ -46,6 +54,7 @@ export interface OfflineReviewProps {
   readonly table: StagedTable
   readonly choices: ReadonlyArray<MappingChoice>
   readonly decisions: SavedDecisions
+  readonly comparison: O.Option<Comparison>
   readonly unsaved: O.Option<{ readonly row: RowId; readonly value: string }>
   readonly busy: boolean
   readonly editable: boolean
@@ -70,6 +79,7 @@ const col = createColumnHelper<
   DataTableFeatures,
   {
     readonly item: ReviewedRow
+    readonly pending: boolean
     readonly disabled: boolean
     readonly edit: OfflineReviewProps["edit"]
     readonly unsaved: OfflineReviewProps["unsaved"]
@@ -133,7 +143,7 @@ const columns = col.columns([
         <div className="flex flex-col items-start">
           <StatusPill tone={outcome.tone}>{outcome.label}</StatusPill>
           {A.isReadonlyArrayNonEmpty(item.reasons) ? (
-            <span className="whitespace-normal">{A.join(A.map(item.reasons, englishReason), " ")}</span>
+            <span className="whitespace-normal">{provisionalReasons(item)}</span>
           ) : null}
         </div>
       )
@@ -143,24 +153,32 @@ const columns = col.columns([
     id: "inventory",
     header: "Inventory",
     size: 200,
-    cell: () => <StatusPill tone="Outline">Inventory check pending</StatusPill>
+    cell: ({ row }) => (row.original.pending ? <StatusPill tone="Outline">Inventory check pending</StatusPill> : null)
   })
 ])
 
 /**
- * Count each file row once and mark every comparison pending until inventory is available.
+ * Count each file row once and mark a comparison pending until the copy of the inventory can settle it.
  *
  * @category constructors
  */
 export function OfflineReview(props: OfflineReviewProps) {
-  const { table, choices, decisions, edit } = props
+  const { table, choices, comparison, decisions, edit } = props
   const disabled = props.busy || !props.editable
   const formatters = englishReviewFormatters
-  const { counts, rows, sums } = review({ table, choices, decisions, formatters, storedItems: [], ...noHistory })
+  const storedItems = O.match(comparison, { onNone: () => [], onSome: ({ items }) => items })
+  const { counts, rows, sums } = review({ table, choices, decisions, formatters, storedItems, ...noHistory })
+  const verifiedAt = lastVerified(comparison)
   const grid = useDataTable({
     mode: "client",
     columns,
-    data: A.map(rows, (item) => ({ item, disabled, edit, unsaved: props.unsaved })),
+    data: A.map(rows, (item) => ({
+      item,
+      pending: checkPending({ comparison, row: item }),
+      disabled,
+      edit,
+      unsaved: props.unsaved
+    })),
     getRowId: (entry) => entry.item.id,
     enableRowSelection: false,
     config: { defaultPageSize: 25, pageSizeOptions: [25, 50, 100] }
@@ -171,8 +189,25 @@ export function OfflineReview(props: OfflineReviewProps) {
         <PageHeaderContent>
           <PageHeaderTitle>Review {table.fileName}</PageHeaderTitle>
           <PageHeaderLine>
-            Inventory has never synced. Provisional totals · {counts.rows} rows ·{" "}
-            {moneyText({ formatters, text: sums.readyStockValue })} ready stock
+            {O.isNone(verifiedAt) ? (
+              "Inventory has never synced."
+            ) : (
+              <>
+                Inventory last verified{" "}
+                <time dateTime={DateTime.formatIso(verifiedAt.value)}>
+                  {DateTime.formatUtc(verifiedAt.value, {
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                    timeZoneName: "short"
+                  })}
+                </time>
+                .
+              </>
+            )}{" "}
+            Provisional totals · {counts.rows} rows · {moneyText({ formatters, text: sums.readyStockValue })} ready
+            stock
           </PageHeaderLine>
         </PageHeaderContent>
         <PageHeaderActions>{props.history}</PageHeaderActions>

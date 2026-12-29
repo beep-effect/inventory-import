@@ -19,7 +19,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 4 | [PostgreSQL driver, copy and relay](#step-4-postgresql-and-the-relay) | Slow tests with a real PostgreSQL and a real D1 test database | todo |
 | 5 | [Local services and the Shape proxy](#step-5-local-services-and-the-proxy) | Route tests through the whole app, then one edit seen in the right Shape | todo |
 | 6 | [The copy in the browser](#step-6-the-copy-in-the-browser) | Browser tests against a fake Shape server | done |
-| 7 | [Review reads the copy](#step-7-the-review-screen) | Component tests, then the counts of acceptance 8 on screen | todo |
+| 7 | [Review reads the copy](#step-7-the-review-screen) | Component tests, then the counts of acceptance 8 on screen | done |
 | 8 | [The journey and the close](#step-8-the-journey-and-the-close) | 20 runs back to back and `bun run beep goals done inventory-comparison-feed` | todo |
 
 ## Order
