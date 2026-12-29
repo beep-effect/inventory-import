@@ -41,6 +41,7 @@ import { ChangeLogD1 } from "./ChangeLog.adapter.ts"
 import { relayPass } from "./ComparisonCopy.host.ts"
 import { UnloggedOrganizations, UnloggedOrganizationsD1 } from "./UnloggedOrganizations.adapter.ts"
 import { ChangeLogRpc } from "./internal/changeLogRpc.ts"
+import { lostStorage } from "./internal/lostStorage.ts"
 
 /**
  * Each call's answer, from the change log and the organizations it is given.
@@ -164,7 +165,7 @@ const copyUnlogged = Effect.fnUntraced(function* (
 
 /**
  * Copies every organization of the inventory: first those without a log, which `relayPass` does not find, then one
- * pass over them all.
+ * pass over them all. Each half is tried again when either database cannot be reached.
  *
  * @category programs
  */
@@ -173,6 +174,6 @@ export const relayInventory = Effect.fn("Comparison.relayInventory")(function* (
   StorageUnavailable,
   UnloggedOrganizations | ChangeLog | ComparisonCopy | Reconciliation | SecureRandom.SecureRandom
 > {
-  yield* copyUnlogged(O.none())
+  yield* copyUnlogged(O.none()).pipe(Effect.retry(lostStorage))
   return yield* relayPass()
 })
