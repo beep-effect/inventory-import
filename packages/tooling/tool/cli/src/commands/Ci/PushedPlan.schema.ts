@@ -10,6 +10,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { Allocation, CiPlan, LeftOut, PartitionId, PlanEvent } from "../Check/CiPartition.schema.ts"
 
@@ -23,7 +25,7 @@ const AnyNames = S.fromJsonString(
     allocated: S.Array(S.Struct({ ...Allocation.fields, partition })),
     leftOut: S.Array(S.Struct({ ...LeftOut.fields, partition }))
   })
-)
+).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
 
 const isPartition = S.is(PartitionId)
 
@@ -56,7 +58,7 @@ export class PushedPlan extends S.Opaque<PushedPlan, { readonly brand: unique sy
 ) {
   /** The plan a pushed branch printed as JSON. */
   static readonly fromJson = (json: string): Effect.Effect<PushedPlan, S.SchemaError> =>
-    Effect.map(S.decodeEffect(AnyNames)(json), ({ event, allocated, leftOut }) =>
+    Effect.map(AnyNames.decodeEffect(json), ({ event, allocated, leftOut }) =>
       PushedPlan.make({
         plan: CiPlan.make({
           event,

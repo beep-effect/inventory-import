@@ -19,6 +19,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import type { PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -776,13 +777,20 @@ describe("a plan of another version of the CLI", () => {
   /** Why the hook refused a plan; a plan it takes fails the test. */
   const refusal = (edit: (plan: CiPlan.Encoded) => unknown) => pushing(edit).pipe(Effect.flip, Effect.orDie)
 
+  /** The law partitions the steps name, by name. */
   const lawParts = (steps: ReadonlyArray<PrePushStep>) =>
-    A.flatMap(steps, ({ args }) =>
-      A.flatMap(args, (arg, index) => (arg === "--part" ? O.toArray(A.get(args, index + 1)) : []))
+    A.sort(
+      A.flatMap(steps, ({ args }) =>
+        A.flatMap(args, (arg, index) => (arg === "--part" ? O.toArray(A.get(args, index + 1)) : []))
+      ),
+      Order.String
     )
-  const everyLaw = A.map(
-    A.filter(partitions, ({ work }) => PartitionWork.guards.Laws(work)),
-    ({ id }) => id
+  const everyLaw = A.sort(
+    A.map(
+      A.filter(partitions, ({ work }) => PartitionWork.guards.Laws(work)),
+      ({ id }) => id
+    ),
+    Order.String
   )
   const sentence =
     "CI ONLY: the partition rest-added, which this copy of the hook does not know: CI runs it, and every law this copy knows runs here"
@@ -793,13 +801,16 @@ describe("a plan of another version of the CLI", () => {
       const plain = yield* pushing((plan) => plan)
       expect(lawParts(plain.steps)).toEqual(["laws-root"])
       const allocated = yield* pushing((plan) => ({ ...plan, allocated: [...plan.allocated, added] }))
-      expect(new Set(lawParts(allocated.steps))).toEqual(new Set(everyLaw))
+      expect(lawParts(allocated.steps)).toEqual(everyLaw)
       expect(allocated.printed).toContain(sentence)
       const leftOut = yield* pushing((plan) => ({
         ...plan,
-        leftOut: [...plan.leftOut, { partition: "rest-added", reason: { _tag: "DocumentsOnly", files: 1 } }]
+        leftOut: [
+          ...plan.leftOut,
+          ...A.map(A.take(plan.leftOut, 1), (entry) => ({ ...entry, partition: "rest-added" }))
+        ]
       }))
-      expect(new Set(lawParts(leftOut.steps))).toEqual(new Set(everyLaw))
+      expect(lawParts(leftOut.steps)).toEqual(everyLaw)
       expect(leftOut.printed).toContain(sentence)
     })
   )
@@ -814,7 +825,7 @@ describe("a plan of another version of the CLI", () => {
       const removed = yield* pushing(without)
       expect(lawParts(removed.steps)).toEqual(["laws-root"])
       const replaced = yield* pushing((plan) => ({ ...without(plan), allocated: [...plan.allocated, added] }))
-      expect(new Set(lawParts(replaced.steps))).toEqual(new Set(A.filter(everyLaw, (id) => id !== "laws-scratch")))
+      expect(lawParts(replaced.steps)).toEqual(A.filter(everyLaw, (id) => id !== "laws-scratch"))
     })
   )
 
@@ -828,7 +839,7 @@ describe("a plan of another version of the CLI", () => {
           "a reason it does not know",
           (plan) => ({
             ...plan,
-            leftOut: [{ partition: "rest-short", reason: { _tag: "Elsewhere" } }]
+            leftOut: [{ partition: "rest-short", reason: R.singleton("_tag", "Elsewhere") }]
           })
         ],
         ["an entry with no reason why", (plan) => ({ ...plan, allocated: [{ partition: "rest-short", tasks: null }] })],
