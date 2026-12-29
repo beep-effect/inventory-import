@@ -37,11 +37,13 @@ import { ToldOutcome } from "../Orchestrator/Tell.schema.ts"
 import type { Partition } from "./CiPartition.schema.ts"
 import { PartitionWork, bareJobName, checksInJob } from "./CiPartition.schema.ts"
 import { previousPartitionNames } from "./CiPartitions.data.ts"
+import { answersBeforePush, reasonWords } from "./JobReasons.rules.ts"
 import { ByFileLaw } from "./LawsByFile.schema.ts"
 import {
   DiagnosticTiming,
   EditStage,
   FirstDiagnostic,
+  JobReason,
   LateReading,
   LateTime,
   PressureReport,
@@ -88,9 +90,9 @@ export const lateNamesOf = (input: {
  *
  * **Details**
  *
- * Every other partition answers only in CI: the package checks with their tests and builds, the slow tests, the
- * journeys, the proofs and Fallow. A former partition name counts when any partition that took over its work is a law
- * partition.
+ * No other name settles it. The slow tests, the journeys, the proofs and Fallow answer only in CI. A package check may
+ * have failed on a type error or on a test, so its job's reason decides. A former partition name counts when any
+ * partition that took over its work is a law partition.
  *
  * @category converting
  */
@@ -127,9 +129,12 @@ export const nearestRank = <Value>(input: {
   readonly percentile: number
 }): O.Option<Value> => {
   if (A.isReadonlyArrayEmpty(input.sorted)) return O.none()
-  const index = Math.ceil((input.percentile / 100) * input.sorted.length) - 1
-  return A.get(input.sorted, index)
+  return A.get(input.sorted, rankOf({ count: input.sorted.length, percentile: input.percentile }) - 1)
 }
+
+/** The one-based nearest rank of a percentile among `count` values; zero when there are none. */
+const rankOf = (input: { readonly count: number; readonly percentile: number }): number =>
+  Math.ceil((input.percentile / 100) * input.count)
 
 const ranked = (input: {
   readonly durations: ReadonlyArray<Duration.Duration>
@@ -170,6 +175,8 @@ const lateReadingOf = (refusals: ReadonlyArray<Refusal>): LateReading => {
   return LateReading.make({
     beforePush: refusals.length - onlyCi,
     onlyCi,
+    timed: A.length(A.getSomes(A.map(refusals, spanOf))),
+    p90Rank: rankOf({ count: refusals.length, percentile: 90 }),
     median: lateTimeOf({ refusals, percentile: 50, limit: lateLimits.median }),
     p90: lateTimeOf({ refusals, percentile: 90, limit: lateLimits.p90 })
   })
@@ -234,11 +241,36 @@ export const toldReads = (told: ReadonlyArray<ToldEntry>): HashMap.HashMap<strin
     }
   )
 
+/**
+ * Whether a job has failed or run out of time.
+ *
+ * @category predicates
+ */
+export const hasFailed = (job: Pick<WorkflowJob, "conclusion">): boolean =>
+  O.exists(job.conclusion, Conclusion.anyOf(["failure", "timed_out"]))
+
+/** The reason read for a job whose name does not settle it: unknown when none was read, none when the name says enough. */
+const reasonOfJob = (input: {
+  readonly job: WorkflowJob
+  readonly reasons: HashMap.HashMap<number, JobReason>
+  readonly unsettled: (check: string) => boolean
+}): O.Option<JobReason> =>
+  input.unsettled(input.job.name)
+    ? input.job.id.pipe(
+        O.flatMap((id) => HashMap.get(input.reasons, id)),
+        O.getOrElse(() => JobReason.cases.Unknown.make({})),
+        O.some
+      )
+    : O.none()
+
 /** A failed or timed-out job that has ended. The write is unknown; the read is the tell's send, when there was one. */
 const refusalOfJob =
-  (reads: HashMap.HashMap<string, DateTime.Utc>) =>
+  (input: {
+    readonly reads: HashMap.HashMap<string, DateTime.Utc>
+    readonly reasonOf: (job: WorkflowJob) => O.Option<JobReason>
+  }) =>
   (job: WorkflowJob): O.Option<Refusal> => {
-    const ended = O.exists(job.conclusion, Conclusion.anyOf(["failure", "timed_out"]))
+    const ended = hasFailed(job)
     // Group both workflow generations together. The tell still identifies the exact job GitHub named.
     const check = bareJobName(job.name)
     if (!ended || O.isNone(job.completed_at) || Str.isEmpty(check)) return O.none()
@@ -250,7 +282,9 @@ const refusalOfJob =
         harness: O.none(),
         written: O.none(),
         refused: completed,
-        read: HashMap.get(reads, jobKey({ name: job.name, ended: completed }))
+        read: HashMap.get(input.reads, jobKey({ name: job.name, ended: completed })),
+        jobId: job.id,
+        reason: input.reasonOf(job)
       })
     )
   }
@@ -388,6 +422,11 @@ const costsByHook = (records: ReadonlyArray<EditRecord>) => {
 /**
  * The report of edit lines and CI jobs already chosen for the window.
  *
+ * **Details**
+ *
+ * `unsettled` picks the jobs whose name does not say whether a type check failed. Each is judged by its reason in
+ * `reasons`, by job id, and counts as answerable before a push when none is there.
+ *
  * @category converting
  */
 export const reportOf = (input: {
@@ -396,8 +435,15 @@ export const reportOf = (input: {
   readonly told: ReadonlyArray<ToldEntry>
   readonly late: (check: string) => boolean
   readonly answerable: (check: string) => boolean
+  readonly unsettled: (check: string) => boolean
+  readonly reasons: HashMap.HashMap<number, JobReason>
 }): PressureReport => {
-  const ofJob = refusalOfJob(toldReads(input.told))
+  const { reasons, unsettled } = input
+  const ofJob = refusalOfJob({
+    reads: toldReads(input.told),
+    reasonOf: (job) => reasonOfJob({ job, reasons, unsettled })
+  })
+  const answers = (one: Refusal) => input.answerable(one.check) || O.exists(one.reason, answersBeforePush)
   const edits = A.map(input.records, (record) => ({ record, refusals: refusalsOfRecord(record) }))
   const jobs = A.getSomes(A.map(input.jobs, ofJob))
   const refusals = A.sort(
@@ -419,7 +465,7 @@ export const reportOf = (input: {
     lateComplete: complete.length,
     lateIncomplete: late.length - complete.length,
     every: lateReadingOf(late),
-    answerable: lateReadingOf(A.filter(late, (one) => input.answerable(one.check))),
+    answerable: lateReadingOf(A.filter(late, answers)),
     shares: sharesOf(late),
     byDigest: costsByDigest(input.records),
     byHook: costsByHook(input.records),
@@ -491,12 +537,30 @@ const readingLines = (at: {
   readonly name: string
   readonly reading: PressureReport["every"]
 }): ReadonlyArray<string> => {
-  const { beforePush, onlyCi, median, p90 } = at.reading
+  const { beforePush, onlyCi, timed, p90Rank, median, p90 } = at.reading
   const of = beforePush + onlyCi
   return [
     `${at.name}: caught before a push ${shareWord({ count: beforePush, of })}  seen only in CI ${shareWord({ count: onlyCi, of })}`,
-    `${at.name}: median ${lateTimeWord(median)}  p90 ${lateTimeWord(p90)}, an unknown write counted as over the limit`
+    `${at.name}: median ${lateTimeWord(median)}  p90 ${lateTimeWord(p90)}, an unknown write counted as over the limit`,
+    `${at.name}: the 90th percentile falls on rank ${p90Rank} of ${of}, with ${timed} known times`
   ]
+}
+
+/** The late CI jobs whose name does not say what failed: one line a reason with its count, then one line a job. */
+const reasonLines = (late: ReadonlyArray<Refusal>): ReadonlyArray<string> => {
+  const read = A.getSomes(
+    A.map(late, (one) => O.map(one.reason, (reason) => ({ one, words: reasonWords(reason), reason })))
+  )
+  const groups = R.toEntries(A.groupBy(read, (row) => row.words))
+  const counted = A.map(groups, ([words, rows]) => {
+    const place = answersBeforePush(A.headNonEmpty(rows).reason) ? "could answer before a push" : "only CI answers"
+    return `${words}: ${rows.length} (${place})`
+  })
+  const idWord = (one: Refusal) => O.match(one.jobId, { onNone: () => "without an id", onSome: String })
+  const jobs = A.flatMap(groups, ([words, rows]) =>
+    A.map(rows, ({ one }) => `job ${idWord(one)}  ${one.check}  ${words}`)
+  )
+  return A.appendAll(counted, jobs)
 }
 
 /** An aggregate that leaves refusals out says so in place of a percentile, which would read as the whole window's. */
@@ -529,6 +593,7 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
         `late with both ends: ${report.lateComplete}`,
         ...readingLines({ name: "every late check", reading: report.every }),
         ...readingLines({ name: "late checks that can answer before a push", reading: report.answerable }),
+        ...reasonLines(late),
         ...R.collect(reasons, (why, ones) => `late with an unknown end: ${ones.length} (${why})`)
       ]
     : ["The median is withheld until every run of the window is read."]

@@ -12,6 +12,7 @@
  */
 
 import * as ByteSize from "effect/ByteSize"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -103,6 +104,40 @@ const instant = (description: string) =>
   S.DateTimeUtcFromString.pipe(S.annotateKey({ description }), S.OptionFromOptionalKey)
 
 /**
+ * Why a failed CI job failed, where its name does not say
+ *
+ * **Details**
+ *
+ * `Named` holds the package tasks that exited, such as `check` for the type check, `lint` or `test`. `Unknown` is a job
+ * whose annotations could not be read, name no task, or may have lost one.
+ *
+ * @see {@link JobReason.Encoded} for the input alternatives tagged `Named` and `Unknown`
+ * @category models
+ */
+export const JobReason = S.TaggedUnion({
+  Named: {
+    tasks: S.NonEmptyArray(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The package tasks that failed in the job, each once" })
+    )
+  },
+  Unknown: {}
+}).pipe($I.annotate("JobReason", { description: "Why a failed CI job failed, where its name does not say" }))
+
+export type JobReason = typeof JobReason.Type
+
+export declare namespace JobReason {
+  /**
+   * `JobReason` as it is written.
+   *
+   * @see {@link JobReason} for the schema that checks the cases tagged `Named` and `Unknown`
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Named"; readonly tasks: readonly [string, ...ReadonlyArray<string>] }
+    | { readonly _tag: "Unknown" }
+}
+
+/**
  * One refusal
  *
  * **Details**
@@ -124,7 +159,17 @@ export class Refusal extends S.Opaque<Refusal, { readonly brand: unique symbol }
     ),
     written: instant("When the mistake was written; none when that instant is not known"),
     refused: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the check refused" })),
-    read: instant("When the agent read the refusal; none when that instant is not known")
+    read: instant("When the agent read the refusal; none when that instant is not known"),
+    jobId: S.Int.pipe(
+      S.annotateKey({ description: "The failed job's id, when GitHub gave one; none for a refusal at the edit" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    reason: JobReason.pipe(
+      S.annotateKey({ description: "Why the job failed; none when the check's name says enough" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annotate("Refusal", { description: "One refusal" }))
 ) {}
 
@@ -142,6 +187,8 @@ export declare namespace Refusal {
     readonly written?: string
     readonly refused: string
     readonly read?: string
+    readonly jobId?: number
+    readonly reason?: JobReason.Encoded
   }
 }
 
@@ -323,6 +370,10 @@ export class LateReading extends S.Opaque<LateReading, { readonly brand: unique 
   S.Struct({
     beforePush: Count0.pipe(S.annotateKey({ description: "Refusals at the edit, the commit or the push" })),
     onlyCi: Count0.pipe(S.annotateKey({ description: "Refusals read from a CI job" })),
+    timed: Count0.pipe(S.annotateKey({ description: "Refusals with both a write and a read" })),
+    p90Rank: Count0.pipe(
+      S.annotateKey({ description: "The nearest rank the 90th percentile falls on; zero for an empty group" })
+    ),
     median: LateTime.pipe(S.annotateKey({ description: "The nearest-rank median over the whole group" })),
     p90: LateTime.pipe(S.annotateKey({ description: "The nearest-rank 90th percentile over the whole group" }))
   }).pipe(
@@ -342,6 +393,8 @@ export declare namespace LateReading {
   export interface Encoded {
     readonly beforePush: number
     readonly onlyCi: number
+    readonly timed: number
+    readonly p90Rank: number
     readonly median: LateTime.Encoded
     readonly p90: LateTime.Encoded
   }
@@ -352,7 +405,8 @@ export declare namespace LateReading {
  *
  * **Details**
  *
- * `every` reads all late refusals. `answerable` reads only those of checks that can answer before a push. In both, a
+ * `every` reads all late refusals. `answerable` reads only those that could have been refused before a push: by the
+ * check's name, or by the reason of a job whose name does not say, with an unknown reason counted in. In both, a
  * refusal missing its write or its read counts as over the limit. `lateComplete` and `lateIncomplete` count the late
  * refusals with both ends and without. `editP95` and
  * `editPeak` are every edit call in the window, refused or not: the 95th percentile of the call's time, and the
@@ -382,7 +436,7 @@ export class PressureReport extends S.Opaque<PressureReport, { readonly brand: u
     ),
     every: LateReading.pipe(S.annotateKey({ description: "All late refusals" })),
     answerable: LateReading.pipe(
-      S.annotateKey({ description: "The late refusals of checks that can answer before a push" })
+      S.annotateKey({ description: "The late refusals that could have been refused before a push" })
     ),
     shares: S.Array(PressureShare).pipe(
       S.annotateKey({ description: "Each late check's count of the window's late refusals, the largest first" })

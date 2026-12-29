@@ -4,8 +4,9 @@
  * **Details**
  *
  * The edit lines are the ones whose call began inside the window. The runs are every completed run of `ci.yml` in
- * that window, through the census's own GitHub client. The tell's record gives a told job its read. A budget that leaves runs unread marks the take incomplete,
- * and the text withholds the median.
+ * that window, through the census's own GitHub client. The tell's record gives a told job its read. The annotations of
+ * a failed job whose name does not say what failed give its reason, inside the calls the census has left. A budget that
+ * leaves runs unread marks the take incomplete, and the text withholds the median.
  *
  * @packageDocumentation
  */
@@ -21,16 +22,18 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import type { CensusOptions } from "../Ci/Census.task.ts"
-import { censusWindow, runsWithJobs } from "../Ci/Census.task.ts"
+import { censusWindow, ghAgain, runsWithJobs } from "../Ci/Census.task.ts"
 import type { CensusCache } from "../Ci/CensusCache.service.ts"
 import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
 import { CiGitHub } from "../Ci/CiGitHub.service.ts"
 import { EditRecords } from "../Hook/EditRecords.service.ts"
 import { ToldRecord } from "../Orchestrator/ToldRecord.service.ts"
 import { partitions } from "./CiPartitions.data.ts"
+import { unsettledNamesOf } from "./JobReasons.rules.ts"
+import { jobReasonsIn } from "./JobReasons.task.ts"
 import { lateCheckNames, lateChecks } from "./LateChecks.data.ts"
 import type { PressureTake } from "./Pressure.schema.ts"
-import { answerableNamesOf, holdsAnyOf, lateNamesOf, pressureTakeOf, reportOf } from "./Pressure.task.ts"
+import { answerableNamesOf, hasFailed, holdsAnyOf, lateNamesOf, pressureTakeOf, reportOf } from "./Pressure.task.ts"
 
 /**
  * One window as `check pressure` reads it: the take, and the calls the census made.
@@ -97,13 +100,18 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
       ),
       partitions: A.map(partitions, (partition) => partition.name)
     })
-    const report = reportOf({
-      records: kept,
-      jobs: A.flatMap(read.reads, (one) => one.jobs),
-      told,
-      late: holdsAnyOf(late),
-      answerable: holdsAnyOf(answerableNamesOf(partitions))
+    const answerable = holdsAnyOf(answerableNamesOf(partitions))
+    const mayHoldTypes = holdsAnyOf(unsettledNamesOf(partitions))
+    const unsettled = (check: string) => mayHoldTypes(check) && !answerable(check)
+    const { jobs, reasons, made } = yield* jobReasonsIn({
+      repository: query.repository,
+      reads: read.reads,
+      asked: (job) => hasFailed(job) && holdsAnyOf(late)(job.name) && unsettled(job.name),
+      allowed: Math.max(0, read.plan.allowed - read.made)
     })
+    const github = yield* CiGitHub
+    const quota = made === 0 ? read.quota : yield* github.coreQuota.pipe(ghAgain)
+    const report = reportOf({ records: kept, jobs, told, late: holdsAnyOf(late), answerable, unsettled, reasons })
     const complete = read.plan.left === 0
     return {
       take: pressureTakeOf({
@@ -113,9 +121,9 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
         report,
         note: complete ? O.none() : O.some(withheld({ reads: read.plan.reads, left: read.plan.left }))
       }),
-      made: read.made,
+      made: read.made + made,
       fromCache: read.fromCache,
-      quota: read.quota
+      quota
     }
   })
   return { ofWindow }
