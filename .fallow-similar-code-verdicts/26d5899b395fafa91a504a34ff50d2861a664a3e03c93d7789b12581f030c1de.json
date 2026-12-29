@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26d5899b395fafa91a504a34ff50d2861a664a3e03c93d7789b12581f030c1de",
+  "review_key": "similar-code:review:v1:42a1d49b4f028f5ec8e0e55e360f3e853e7f0d306a459c014f31eb7e0ec041da",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isSourceHidden asks of one list whether it calls the source of a clone private and does not give the clone to the person. isNamedPrivate asks whether that list and the first one both name the source, or whether a line goes into the folder itself. The one says the place is private, the other that a line says more than its remote."
+}

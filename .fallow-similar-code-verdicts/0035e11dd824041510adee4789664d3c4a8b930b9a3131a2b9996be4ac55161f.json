@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0035e11dd824041510adee4789664d3c4a8b930b9a3131a2b9996be4ac55161f",
+  "review_key": "similar-code:review:v1:7f8eebbe861222acdcfdabe55b8354fd440c061011df5730d5b5574dd1753848",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inOneFile gives one number per folder for the lines of a single file. readingsOf decides, over several files, which session each shared line belongs to and splits the rest into readings of their own. The step they share, finding the line a copy was first made from, is already one helper, byFirst."
+}

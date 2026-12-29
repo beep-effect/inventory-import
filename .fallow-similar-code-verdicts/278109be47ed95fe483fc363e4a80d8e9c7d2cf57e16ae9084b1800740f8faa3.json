@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:278109be47ed95fe483fc363e4a80d8e9c7d2cf57e16ae9084b1800740f8faa3",
+  "review_key": "similar-code:review:v1:53f60bb5e00175dfe3afd4a57a2a6768b38daf3611afe2161240119f02f500c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "together finds the sessions that belong to one thread and returns sessions. linesRan takes such sessions and returns the folders their different lines ran in. They answer two questions, one after the other."
+}

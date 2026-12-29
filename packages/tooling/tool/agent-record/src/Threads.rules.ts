@@ -183,7 +183,7 @@ export const placeThreads = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<Pl
     return {
       thread,
       signs: OwnerSigns.sum([
-        OwnerSigns.ofThread(A.map(thread, (part) => part.signs)),
+        ...A.map(thread, (part) => part.signs),
         ...(A.some(starters, O.isNone) ? [doubted(Doubt.Enum.StarterUnknown)] : []),
         ...(A.every(halves, (half) => HashMap.has(threadOf, half)) ? [] : [doubted(Doubt.Enum.HalfMissing)])
       ]),

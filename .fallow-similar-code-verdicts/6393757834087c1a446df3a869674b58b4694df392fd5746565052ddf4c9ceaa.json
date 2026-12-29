@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6393757834087c1a446df3a869674b58b4694df392fd5746565052ddf4c9ceaa",
+  "review_key": "similar-code:review:v1:7a4e34c3f403a2f66572ae9d608f4624f37d56d7b39a8a1879be3d3c041b16b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The first calls the second. othersOnly takes the person's own owner out of an earlier answer and sets a private one apart. byMemory does that and also sets the person's own apart, for a repository that is gone."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a99045460380723254d2d7d05358edac7c781123fd0421e569a0c9e15646803",
+  "review_key": "similar-code:review:v1:d81dbc5fe7b0903ee7a8dcf16fa07323d42081cead5340d8c8877b83140a6901",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both change what is told of a path only where an earlier run read it. knownPlain takes the doubt of a gone place away and leaves the owners. knownInStanding also needs a repository that is known around the path, and adds the owners that were learnt of it. Joined, a plain folder would be given owners it never had."
+}

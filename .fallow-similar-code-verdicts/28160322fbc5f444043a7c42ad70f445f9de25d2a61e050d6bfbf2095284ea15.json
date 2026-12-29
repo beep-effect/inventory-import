@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28160322fbc5f444043a7c42ad70f445f9de25d2a61e050d6bfbf2095284ea15",
+  "review_key": "similar-code:review:v1:d72f837fcbb451ac0283f3cea374f4b85b9463cf4930887ac4c1628e1a848dce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "onlyOwners makes a filter from any condition on an owner and forgets what was once there. onTheWay has one fixed condition and applies it to what was once there as well, which has to stay. Using the first for the second would lose what an earlier run knew of the place."
+}

@@ -41,10 +41,10 @@ const systemctl = Effect.fnUntraced(function* (
     })
 })
 const timer = `[Unit]
-Description=Capture and send the agent record daily
+Description=Capture and send the agent record every hour
 
 [Timer]
-OnCalendar=daily
+OnCalendar=hourly
 Persistent=true
 
 [Install]
@@ -145,17 +145,17 @@ ExecStart=${invoke} send
     if (apply) {
       yield* systemctl(["daemon-reload"])
       yield* systemctl(["enable", "--now", unit + ".timer"])
-      return yield* Console.log("Enabled the daily user timer.")
+      return yield* Console.log("Enabled the hourly user timer.")
     }
     yield* Console.log("Run systemctl --user daemon-reload && systemctl --user enable --now agent-record.timer")
   })
 ).pipe(
   Command.withDescription(
-    "Install the daily Linux systemd user timer for capture and send, and print its activation command"
+    "Install the hourly Linux systemd user timer for capture and send, and print its activation command"
   ),
   examples([
     { words: "", does: "Writes the service and timer for your user" },
-    { words: "--apply", does: "Writes and enables the daily timer in the user manager" },
+    { words: "--apply", does: "Writes and enables the hourly timer in the user manager" },
     { words: "--unit-dir /tmp/agent-units", does: "Writes the two unit files into the specified directory" },
     {
       words: "--remove",

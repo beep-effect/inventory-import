@@ -24,11 +24,11 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { KnownText, RepositoryName } from "@beep/agent-record-model/Common"
 import { CommitId, Merge } from "@beep/agent-record-model/Outcome"
 import { SessionKey } from "@beep/agent-record-model/Witness"
-import { projectFolder } from "@beep/agent-record/ClaudeCodeReader"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { sessionMergeLinks } from "../src/MergeLinks.rules.ts"
 import { listPrivateModels, modelLine } from "./support/ModelLines.fixture.ts"
+import { listOwners, projectFolder } from "./support/OwnRun.fixture.ts"
 
 layer(NodeServices.layer)("session merge links", (it) => {
   it.effect(
@@ -130,7 +130,8 @@ exec "${gitExecutable}" "$@"
         })
         yield* fs.writeFileString(path.join(folder, id + ".jsonl"), record + "\n" + modelLine())
       }
-      yield* cli("capture", "--data", data, "--projects", projects, "--enrollment", enrollment)
+      const owners = yield* listOwners({ folder: root, mine: [clone] })
+      yield* cli("capture", "--data", data, "--owners", owners, "--projects", projects, "--enrollment", enrollment)
       yield* cli("rebuild", "--data", data)
       const twin = yield* UnknownValue.FromJson.encodeUnknownEffect({
         schemaVersion: 1,

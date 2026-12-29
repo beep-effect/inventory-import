@@ -6,8 +6,10 @@
 
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import type * as R from "effect/Record"
@@ -204,15 +206,13 @@ const storeAt = (input: {
   }
 }
 
-/** A store on a local Worker, and a machine whose 1Password field holds an empty list that is not set up yet. */
-export const eraseStore = Effect.fnUntraced(function* (): Effect.fn.Return<
-  ReturnType<typeof storeAt>,
-  PlatformError.PlatformError,
-  FileSystem.FileSystem | Digest.Digest | Scope.Scope
-> {
-  const fs = yield* FileSystem.FileSystem
-  const digest = yield* Digest.Digest
-  const home = yield* fs.makeTempDirectoryScoped()
+/** A running Worker's address and the bucket behind it. */
+export interface LocalWorkerShape {
+  readonly origin: string
+  readonly bucket: Bucket
+}
+
+const startWorker = Effect.fnUntraced(function* (): Effect.fn.Return<LocalWorkerShape, never, Scope.Scope> {
   const script = yield* workerScript
   const worker = yield* Effect.acquireRelease(
     Effect.sync(
@@ -236,7 +236,37 @@ export const eraseStore = Effect.fnUntraced(function* (): Effect.fn.Return<
     (mf) => Effect.promise(() => mf.dispose())
   )
   const { origin } = yield* Effect.promise(() => worker.ready)
-  const bucket = yield* Effect.promise(() => worker.getR2Bucket("EVIDENCE"))
+  return { origin, bucket: yield* Effect.promise(() => worker.getR2Bucket("EVIDENCE")) }
+})
+
+/**
+ * The local Worker of a test file. Starting one takes longer than most tests, so the file's tests share it, one after
+ * the other, and `eraseStore` empties its bucket for each. The Worker keeps nothing outside the bucket.
+ */
+export class LocalWorker extends Context.Service<LocalWorker, LocalWorkerShape>()(
+  "@beep/agent-record/test/support/EraseStore.fixture/LocalWorker"
+) {
+  static readonly layer = Layer.effect(LocalWorker, startWorker())
+}
+
+const emptied = Effect.fnUntraced(function* (bucket: Bucket): Effect.fn.Return<void> {
+  const { objects, truncated } = yield* Effect.promise(() => bucket.list())
+  if (A.isArrayEmpty(objects)) return
+  yield* Effect.promise(() => bucket.delete(A.map(objects, ({ key }) => key)))
+  if (truncated) yield* emptied(bucket)
+})
+
+/** An empty store on the local Worker, and a machine whose 1Password field holds an empty list that is not set up yet. */
+export const eraseStore = Effect.fnUntraced(function* (): Effect.fn.Return<
+  ReturnType<typeof storeAt>,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Digest.Digest | LocalWorker | Scope.Scope
+> {
+  const fs = yield* FileSystem.FileSystem
+  const digest = yield* Digest.Digest
+  const home = yield* fs.makeTempDirectoryScoped()
+  const { origin, bucket } = yield* LocalWorker
+  yield* emptied(bucket)
   const empty = yield* refusedText({ entries: [] })
   const field = yield* Ref.make(O.some(empty))
   return storeAt({ url: origin, home, bucket, field, digest })

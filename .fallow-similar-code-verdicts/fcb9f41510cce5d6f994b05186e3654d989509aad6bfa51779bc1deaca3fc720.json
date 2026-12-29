@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fcb9f41510cce5d6f994b05186e3654d989509aad6bfa51779bc1deaca3fc720",
+  "review_key": "similar-code:review:v1:deba7fd665881763859b7185ed40af49c34d66941962e8e02384a962bacf67b8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both make a list of owners for a test. The one in the rule's test gives the person one fixed remote and takes ready entries of others. The one of the stories takes folders and remotes for three named owners. A story has no fixed remote, and the rule's cases need entries of any owner."
+}

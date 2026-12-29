@@ -31,12 +31,13 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { forgetMessages, stageMessages, whyUnwritten } from "../src/Messages.task.ts"
 import { rebuild } from "../src/Rebuild.task.ts"
-import { eraseStore, onRoute, unavailable } from "./support/EraseStore.fixture.ts"
+import { LocalWorker, eraseStore, onRoute, unavailable } from "./support/EraseStore.fixture.ts"
 import { withLines } from "./support/Lines.fixture.ts"
 import { coverageKept, groupsKept, keep, messagesKept, typed } from "./support/Messages.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 
 type Needs =
+  | LocalWorker
   | Command.Environment
   | Digest.Digest
   | SecureRandom.SecureRandom
@@ -50,7 +51,8 @@ const services = Layer.mergeAll(
   NodeServices.layer,
   FetchHttpClient.layer,
   Digest.layerWebCrypto,
-  SecureRandom.layerWebCrypto
+  SecureRandom.layerWebCrypto,
+  LocalWorker.layer
 )
 
 const builds = (folder: string) =>

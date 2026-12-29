@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f3fc2ea25de8f7997ed8a0394845813af0445ae936366ad7e5fa9a5f250afc9",
+  "review_key": "similar-code:review:v1:ba74c4ed6d6c5ce669b1138a1cc19a4f3f11e4b509108ac88b7de1b5f05269f8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "saidIn tells what one list says of a place: that it is the client's, or private. isNobodys tells that a stranger's repository or a plain folder stood there and that no line of the person's names it. One reads what is said, the other finds that nothing is."
+}

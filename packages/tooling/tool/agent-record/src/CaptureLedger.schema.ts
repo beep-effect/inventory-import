@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -28,7 +29,14 @@ export class LedgerEntry extends S.Opaque<LedgerEntry, { readonly brand: unique 
     root: S.NonEmptyString.pipe(S.annotateKey({ description: "The source's root" })),
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file, relative to the root" })),
     cursor: Cursor.pipe(S.annotateKey({ description: "The part of the file captured last" })),
-    read: Sha256.pipe(S.annotateKey({ description: "The hash of the bytes as read, before redaction" }))
+    read: Sha256.pipe(S.annotateKey({ description: "The hash of the bytes as read, before redaction" })),
+    changedAt: S.Finite.pipe(
+      S.annotateKey({
+        description: "When a file that is written whole had last changed as it was read, in milliseconds"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annotate("LedgerEntry", { description: "Where one file's last capture ended" }))
 ) {}
 
@@ -44,6 +52,7 @@ export declare namespace LedgerEntry {
     readonly file: string
     readonly cursor: Cursor.Encoded
     readonly read: string
+    readonly changedAt?: number
   }
 }
 

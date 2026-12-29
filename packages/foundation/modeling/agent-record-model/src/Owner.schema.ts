@@ -24,6 +24,7 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { EnrolledRepository } from "./LocalEnrollment.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -243,21 +244,26 @@ const names =
   (listed: string): boolean =>
     Str.endsWith("/*")(listed) ? Str.startsWith(Str.slice(0, -1)(listed))(remote) : remote === listed
 
-/** One sign and whose it is. */
-interface Sign {
+/**
+ * One folder, remote or server as the list writes it, and whose it is
+ *
+ * @see {@link OwnerList.foldersOf} for the lines that hold a path
+ * @category models
+ */
+export interface OwnerLine {
   readonly sign: string
   readonly owner: Owner
 }
 /** By what a sign spells out. Its star spells out nothing, so a folder itself comes before a star at its end. */
 const longestFirst = Order.flip(
   Order.combine(
-    Order.mapInput(Num.Order, ({ sign }: Sign) => Str.length(Str.replace(/\*$/, "")(sign))),
-    Order.mapInput(Order.Boolean, ({ sign }: Sign) => !Str.endsWith("*")(sign))
+    Order.mapInput(Num.Order, ({ sign }: OwnerLine) => Str.length(Str.replace(/\*$/, "")(sign))),
+    Order.mapInput(Order.Boolean, ({ sign }: OwnerLine) => !Str.endsWith("*")(sign))
   )
 )
 const signsBy = (of: (entry: ListedOwner) => ReadonlyArray<string>) => (listed: ReadonlyArray<ListedOwner>) =>
   A.sort(
-    A.flatMap(listed, (entry) => A.map(of(entry), (sign): Sign => ({ sign, owner: entry.owner }))),
+    A.flatMap(listed, (entry) => A.map(of(entry), (sign): OwnerLine => ({ sign, owner: entry.owner }))),
     longestFirst
   )
 /** A server's name as its tools hold it, whichever way it is written: `claude.ai Mail` is `claude_ai_Mail` there. */
@@ -272,7 +278,7 @@ const eachOnce = (signs: ReadonlyArray<string>): boolean => A.dedupe(signs).leng
  * The longest folder that holds a path decides, so a folder inside a client's can be listed for another owner. A shared
  * tool that happens to sit in an owner's folder shows nothing about who a thread belongs to.
  *
- * @see {@link OwnerList.Encoded} for the `listed`, `sharedTools`, `sharedServers` and `otherProjects` fields
+ * @see {@link OwnerList.Encoded} for fields such as `listed` and `sharedTools`
  * @category models
  */
 export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symbol }>()(
@@ -294,15 +300,25 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
       }),
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    ),
+    repositories: S.Array(EnrolledRepository).pipe(
+      S.annotateKey({ description: "The names of repositories here whose remotes do not say them" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
   })
     .check(
       S.makeFilter(
-        (list: { readonly listed: ReadonlyArray<ListedOwner>; readonly sharedServers: ReadonlyArray<string> }) =>
+        (list: {
+          readonly listed: ReadonlyArray<ListedOwner>
+          readonly sharedServers: ReadonlyArray<string>
+          readonly repositories: ReadonlyArray<EnrolledRepository>
+        }) =>
+          eachOnce(A.flatMap(list.repositories, ({ clones }) => clones)) &&
           eachOnce(A.flatMap(list.listed, (entry) => entry.folders)) &&
           eachOnce(A.flatMap(list.listed, (entry) => entry.remotes)) &&
           eachOnce(A.map(A.appendAll(list.sharedServers)(A.flatMap(list.listed, (entry) => entry.servers)), asInTools)),
-        { expected: "each folder, remote and server listed once" }
+        { expected: "each folder, remote, server and clone listed once" }
       )
     )
     .pipe(
@@ -314,7 +330,7 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
   /** The list file's text. */
   static readonly FromJson = S.fromJsonString(OwnerList).pipe(
     $I.annotate("OwnerListFromJson", { description: "The list file's text" }),
-    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
   )
 
   /** Whether a path is in a tool that any thread may run. */
@@ -323,13 +339,17 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
     (path: string): boolean =>
       A.some(self.sharedTools, holds(path))
 
-  /** The longest listed folder that holds a path, as the list writes it, and whose it is. */
-  static readonly folderOf = (
-    self: OwnerList
-  ): ((path: string) => O.Option<{ readonly sign: string; readonly owner: Owner }>) => {
+  /** Every listed folder that holds a path, as the list writes it, and whose it is, the longest first. */
+  static readonly foldersOf = (self: OwnerList): ((path: string) => ReadonlyArray<OwnerLine>) => {
     const signs = signsBy((entry) => entry.folders)(self.listed)
     const isShared = OwnerList.isSharedTool(self)
-    return (path) => (isShared(path) ? O.none() : A.findFirst(signs, ({ sign }) => holds(path)(sign)))
+    return (path) => (isShared(path) ? [] : A.filter(signs, ({ sign }) => holds(path)(sign)))
+  }
+
+  /** The longest listed folder that holds a path, as the list writes it, and whose it is. */
+  static readonly folderOf = (self: OwnerList): ((path: string) => O.Option<OwnerLine>) => {
+    const foldersOf = OwnerList.foldersOf(self)
+    return (path) => A.head(foldersOf(path))
   }
 
   /** Whose a folder or a file is, by the longest listed folder that holds it. */
@@ -338,14 +358,16 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
     return (path) => O.map(folderOf(path), ({ owner }) => owner)
   }
 
+  /** Every listed remote that names a repository or its account, as the list writes it, and whose it is, the longest first. */
+  static readonly remotesOf = (self: OwnerList): ((remote: string) => ReadonlyArray<OwnerLine>) => {
+    const signs = signsBy((entry) => entry.remotes)(self.listed)
+    return (remote) => A.filter(signs, ({ sign }) => names(remote)(sign))
+  }
+
   /** Whose a repository is, by the longest listed remote that names it. */
   static readonly ofRemote = (self: OwnerList): ((remote: string) => O.Option<Owner>) => {
-    const signs = signsBy((entry) => entry.remotes)(self.listed)
-    return (remote) =>
-      pipe(
-        A.findFirst(signs, ({ sign }) => names(remote)(sign)),
-        O.map(({ owner }) => owner)
-      )
+    const remotesOf = OwnerList.remotesOf(self)
+    return (remote) => O.map(A.head(remotesOf(remote)), ({ owner }) => owner)
   }
 
   /** Whether a remote has the account and name of a client's at any host, as one written with an SSH alias has. */
@@ -376,7 +398,7 @@ export declare namespace OwnerList {
   /**
    * The list on the machine as its file holds it.
    *
-   * @see {@link OwnerList} for the schema that checks the `listed`, `sharedTools`, `sharedServers` and `otherProjects` fields
+   * @see {@link OwnerList} for the schema that checks fields such as `listed` and `sharedTools`
    * @category models
    */
   export interface Encoded {
@@ -384,5 +406,6 @@ export declare namespace OwnerList {
     readonly sharedTools?: ReadonlyArray<string>
     readonly sharedServers?: ReadonlyArray<string>
     readonly otherProjects?: ReadonlyArray<string>
+    readonly repositories?: ReadonlyArray<EnrolledRepository.Encoded>
   }
 }

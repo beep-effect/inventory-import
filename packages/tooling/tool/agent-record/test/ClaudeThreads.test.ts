@@ -13,6 +13,8 @@ import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -21,6 +23,7 @@ import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
@@ -36,7 +39,7 @@ import {
 import type { TransferStopped, ViewStopped } from "@beep/agent-record/AgentRecordTool"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type { Beginning } from "../src/ClaudeLine.schema.ts"
+import { Beginning, Opening } from "../src/ClaudeLine.schema.ts"
 import { readClaudeParts } from "../src/ClaudeThreads.task.ts"
 import { runOutcomeReader } from "../src/Outcomes.task.ts"
 import type { Shown } from "../src/ThreadSigns.rules.ts"
@@ -86,13 +89,13 @@ const shownBy = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Shown, S.SchemaError, Path.Path> {
   const shownIn = yield* makeShownIn({ list, home })
   const lines = yield* linesOf(records)
-  return shownIn({ lines, isMain: true })
+  return shownIn({ lines, isMain: true }).shown
 })
 const clientsBy = (...records: ReadonlyArray<unknown>) => Effect.map(shownBy(...records), ({ clients }) => clients)
 const doubtsBy = (...records: ReadonlyArray<unknown>) => Effect.map(shownBy(...records), ({ doubts }) => doubts)
 
 type Fails = PlatformError.PlatformError | S.SchemaError | SourceUnreadable | TransferStopped | ViewStopped
-type Needs = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+type Needs = FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 
 layer(NodeServices.layer)("what a session shows about its owner", (it) => {
   it.effect(
@@ -148,7 +151,7 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
         home
       })
       const lines = yield* linesOf([used({ name: `mcp__${connector}__search` })])
-      const listed = shownIn({ lines, isMain: true })
+      const listed = shownIn({ lines, isMain: true }).shown
       deepStrictEqual([listed.clients, listed.doubts], [[acme], []])
       const named = yield* Effect.forEach(
         [typed({ says: "What did ACME Corp want?" }), { type: "attachment", cwd: work, attachment: queued }],
@@ -214,7 +217,7 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
         { type: "file-history-snapshot", cwd: 3 },
         { type: "user", cwd: 3 }
       ])
-      const shown = shownIn({ lines: `${lines}{"type":"user","cwd":\n`, isMain: false })
+      const { shown } = shownIn({ lines: `${lines}{"type":"user","cwd":\n`, isMain: false })
       deepStrictEqual(shown.sameThreadAs, ["compacted", "resumed", "copied", "branched", "forked"])
       deepStrictEqual(shown.goesOnIn, ["went on in"])
       deepStrictEqual(shown.startedBy, ["starter", "some later way"])
@@ -320,8 +323,8 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Path.Path> {
       const shownIn = yield* makeShownIn({ list, home })
       const lines = yield* linesOf([typed({ says: "What did Acme Corp want?" })])
-      deepStrictEqual(shownIn({ lines, isMain: true }).doubts, ["ClientNamed"])
-      deepStrictEqual(shownIn({ lines, isMain: false }).doubts, [])
+      deepStrictEqual(shownIn({ lines, isMain: true }).shown.doubts, ["ClientNamed"])
+      deepStrictEqual(shownIn({ lines, isMain: false }).shown.doubts, [])
       const asked = yield* doubtsBy(typed({ says: "Acme Corp", isSidechain: true }))
       deepStrictEqual(asked, [])
     })
@@ -373,10 +376,10 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
       })
       const read = (server: string) => used({ name: "ReadMcpResourceTool", input: { server, uri: "a:b" } })
       const client = yield* linesOf([read("plugin:acme:files")])
-      deepStrictEqual(shownIn({ lines: client, isMain: true }).clients, [acme])
+      deepStrictEqual(shownIn({ lines: client, isMain: true }).shown.clients, [acme])
       const shared = yield* Effect.forEach(
         [read("claude.ai Mail"), used({ name: "mcp__claude_ai_Mail__search" })],
-        (record) => Effect.map(linesOf([record]), (lines) => shownIn({ lines, isMain: true }).doubts),
+        (record) => Effect.map(linesOf([record]), (lines) => shownIn({ lines, isMain: true }).shown.doubts),
         { concurrency: 1 }
       )
       deepStrictEqual(shared, [["SharedServer"], ["SharedServer"]])
@@ -411,20 +414,28 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
       const boundary = { type: "system", subtype: "compact_boundary", uuid: "mark-1", timestamp: written }
       const words = typed({ says: "go", timestamp: written })
       const later = yield* linesOf([boundary, words])
-      assertSome(beginningOf(later), {
-        at: O.some(DateTime.makeUnsafe(written)),
-        isLaterHalf: true,
-        compaction: O.some("mark-1"),
-        opening: O.none()
-      })
+      assertSome(
+        beginningOf(later),
+        Beginning.make({
+          at: O.some(DateTime.makeUnsafe(written)),
+          isLaterHalf: true,
+          compaction: O.some("mark-1"),
+          line: O.none(),
+          opening: O.none()
+        })
+      )
       const notice = { type: "system", subtype: "informational", timestamp: "2030-01-01T00:00:00.000Z" }
       const first = yield* linesOf([notice, words, boundary])
-      assertSome(beginningOf(first), {
-        at: O.some(DateTime.makeUnsafe(written)),
-        isLaterHalf: false,
-        compaction: O.none(),
-        opening: O.some({ words: "go", at: O.some(DateTime.makeUnsafe(written)), isInT3: false })
-      })
+      assertSome(
+        beginningOf(first),
+        Beginning.make({
+          at: O.some(DateTime.makeUnsafe(written)),
+          isLaterHalf: false,
+          compaction: O.none(),
+          line: O.none(),
+          opening: O.some(Opening.make({ words: "go", at: O.some(DateTime.makeUnsafe(written)), isInT3: false }))
+        })
+      )
     })
   )
 
@@ -477,11 +488,11 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
       ])
       assertSome(
         O.flatMap(beginningOf(lines), ({ opening }) => opening),
-        {
+        Opening.make({
           words: "Read the handbook and its index",
           at: O.some(DateTime.makeUnsafe(written)),
           isInT3: true
-        }
+        })
       )
     })
   )
@@ -624,7 +635,7 @@ const makePlaces = Effect.fnUntraced(function* (): Effect.fn.Return<Places, Fail
   }
 })
 
-layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
+layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the sessions of a projects folder", (it) => {
   it.effect(
     "places a thread by its children, by its repository's remote, and to sort when a file of it cannot be read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
@@ -680,7 +691,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       ])
       deepStrictEqual(A.sort(placed, A.makeOrder(Str.Order)), [
         ["copy+parent", "client-acme", "ClientFiles"],
-        ["gone", "private", "NoOwner"],
+        ["gone", "private", "FolderGone"],
         ["in-site", "client-acme", "ClientFiles"],
         ["plain", "mine", "OwnFolder"],
         ["shut", "private", "PartUnread"]
@@ -720,7 +731,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         ["in-site", "client-acme", "ClientFiles"],
         ["opened", "client-acme", "ClientFiles"],
         ["opened-gone", "client-acme", "ClientFiles"],
-        ["opened-own", "mine", "OwnFolder"]
+        ["opened-own", "private", "OpenedPrivate"]
       ])
     })
   )
@@ -1220,6 +1231,48 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
   )
 
   it.effect(
+    "says where a session's transcripts stand and which repositories it ran in, its first folder first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const path = yield* Path.Path
+      const { root, projects, plant, clone, git } = yield* makePlaces()
+      const at = (folder: string) => path.join(root, folder)
+      yield* clone({ folder: "app", remote: "git@git.example:fork/app.git" })
+      yield* git("-C", "app", "remote", "add", "a-second", "git@git.example:x/second.git")
+      yield* clone({ folder: "lib", remote: "git@git.example:x/lib.git" })
+      yield* plant({
+        file: "-a/one.jsonl",
+        records: [
+          { type: "user", cwd: at("app") },
+          { type: "user", cwd: at("lib") },
+          { type: "user", cwd: at("lib") }
+        ]
+      })
+      yield* plant({ file: "-a/one/subagents/agent-1.jsonl", records: [{ type: "user", cwd: at("lib") }] })
+      const { sessions } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
+      deepStrictEqual(
+        A.map(sessions, ({ session, files, ran }) => ({
+          session,
+          files: A.sort(
+            A.map(files, ({ projects: place, file }) => path.relative(place, file)),
+            Str.Order
+          ),
+          ran
+        })),
+        [
+          {
+            session: "one",
+            files: ["-a/one.jsonl", "-a/one/subagents/agent-1.jsonl"],
+            ran: [
+              { folder: at("app"), remotes: ["git@git.example:fork/app.git", "git@git.example:x/second.git"] },
+              { folder: at("lib"), remotes: ["git@git.example:x/lib.git"] }
+            ]
+          }
+        ]
+      )
+    })
+  )
+
+  it.effect(
     "reads the remotes of a worktree whose entry is gone from the repository that keeps it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
@@ -1281,11 +1334,18 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
     "takes no typed name from a sub-agent's file, and counts the lines of two copies once",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { projects, plant, placed } = yield* makePlaces()
-      const own = typed({ says: "go" })
-      const elsewhere = { type: "user", cwd: "/srv/elsewhere" }
-      yield* plant({ file: "-a/twice.jsonl", records: [own, own, elsewhere] })
-      yield* plant({ file: "-b/twice.jsonl", records: [own, own, elsewhere] })
-      yield* plant({ file: "-a/twice/subagents/agent-1.jsonl", records: [typed({ says: "Ask Acme Corp" })] })
+      const records = [
+        { ...typed({ says: "go" }), uuid: "1" },
+        { ...typed({ says: "go" }), uuid: "2" },
+        // A folder of nobody that is there.
+        { type: "user", cwd: projects, uuid: "3" }
+      ]
+      yield* plant({ file: "-a/twice.jsonl", records })
+      yield* plant({ file: "-b/twice.jsonl", records })
+      yield* plant({
+        file: "-a/twice/subagents/agent-1.jsonl",
+        records: [{ ...typed({ says: "Ask Acme Corp" }), uuid: "4" }]
+      })
       const found = yield* placed(list)
       deepStrictEqual(found, [["twice", "mine", "OwnFolder"]])
       const { parts } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
@@ -1299,7 +1359,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
   it.effect(
     "judges a last line that has no newline, and doubts one that was cut off",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
-      const { write, placed } = yield* makePlaces()
+      const { write, placed, projects } = yield* makePlaces()
       const own = yield* linesOf([typed({ says: "go" })])
       const opened = yield* linesOf([used({ name: "Read", input: { file_path: `${home}/clients/acme/a.md` } })])
       yield* write({ file: "-a/whole.jsonl", lines: `${own}${Str.trimEnd(opened)}` })
@@ -1311,6 +1371,9 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         ["cut", "private", "PartUnread"],
         ["whole", "client-acme", "ClientFiles"]
       ])
+      // The half line can still be written to its end, so it is no line that stays unread.
+      const { unreadLines } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
+      deepStrictEqual(unreadLines, 0)
     })
   )
 
@@ -1604,7 +1667,8 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* write({ file: "-a/both.jsonl", lines: main })
       yield* write({ file: "-a/both/subagents/agent-1.jsonl", lines: child })
       yield* place({ file: "-a/both.jsonl", records: [typed({ says: "go" })] })
-      // The older copy of the child stands in another project's folder, and is shorter.
+      // The older copy of the child stands beside the session's transcript in another project's folder, and is shorter.
+      yield* place({ file: "-b/both.jsonl", records: [typed({ says: "go" })] })
       yield* place({ file: "-b/both/subagents/agent-1.jsonl", records: [typed({ says: "go" })] })
       // Only the older place still holds the child that opened a client's file, and one whole session.
       yield* write({ file: "-a/cleaned.jsonl", lines: main })
@@ -1620,7 +1684,8 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const both = A.filter(parts, ({ session }) => session === "both")
       deepStrictEqual(
         A.map(both, ({ signs, size }) => [signs.ran.mine, size]),
-        [[3, ByteSize.bytes(Str.length(main) + Str.length(child))]]
+        // The child's two lines count. The one of the transcript may be among them, and no other owner makes that matter.
+        [[2, ByteSize.bytes(2 * Str.length(main) + Str.length(child))]]
       )
       const placed = A.map(placeThreads(parts), (thread) => [
         A.join(
@@ -1720,7 +1785,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* plant({ file: "-d/both.jsonl", records: [copied("gone"), copied("hidden")] })
       yield* plant({ file: "-e/cleared.jsonl", records: [from({ id: "gone", via: "clear" }), said] })
       yield* plant({ file: "-e/started.jsonl", records: [from({ id: null, via: "launch" }), said] })
-      const { parts, withheld, sourceGone, waiting } = yield* readClaudeParts({
+      const { parts, withheld, sourceGone, waiting, heldBack } = yield* readClaudeParts({
         models: privateModels,
         projects: [projects],
         list,
@@ -1730,7 +1795,9 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         A.map(parts, ({ session }) => session),
         Str.Order
       )
-      deepStrictEqual(kept, ["cleared", "started"])
+      // One whose source is gone still counts for its thread, and only what was private counts for nothing.
+      deepStrictEqual(kept, ["cleared", "further", "named", "started", "unnamed"])
+      deepStrictEqual(heldBack, HashSet.make("between", "both", "further", "hidden", "named", "unnamed"))
       deepStrictEqual([withheld, sourceGone, waiting], [2, 4, 0])
     })
   )

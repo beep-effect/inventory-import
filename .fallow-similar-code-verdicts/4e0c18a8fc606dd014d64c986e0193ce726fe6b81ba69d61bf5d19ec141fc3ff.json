@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e0c18a8fc606dd014d64c986e0193ce726fe6b81ba69d61bf5d19ec141fc3ff",
+  "review_key": "similar-code:review:v1:c61d69372a23a2dc35892644e68836ff68240df006a9e56e6e4f98dd25969606",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The test's function is the test's own way to call the rule: it turns sessions with a size and quiet hours into the threads, stamps and earlier captures the rule takes, then calls it. The rule itself is written once, in the source."
+}

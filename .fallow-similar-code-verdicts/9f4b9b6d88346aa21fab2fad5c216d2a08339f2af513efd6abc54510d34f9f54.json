@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f4b9b6d88346aa21fab2fad5c216d2a08339f2af513efd6abc54510d34f9f54",
+  "review_key": "similar-code:review:v1:cb73ae05a22ebf4b8ef258dafa52b7ee30116bfe3e0cf5f507618012f47c859c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The rule counts the folder itself as in it. The other, internal to the in-memory file system for tests, leaves the folder out and knows the root. One is about paths written in a session, the other about nodes of a pretended disk, and the packages do not depend on one another."
+}

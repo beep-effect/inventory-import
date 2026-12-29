@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8336b151a6d061b7d1802c46dd39761dc85ee20184a03a8f74d5a99fd67a3618",
+  "review_key": "similar-code:review:v1:81e37e487c536f3f16bf6661a506030fd929bb4cf0b6d45a4181e024c19cc2aa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "knownBefore answers which folders around one gone place an earlier run knew as repositories. reasonsAgainst asks it for each place and joins that with every other reason a session cannot be the person's. One is a step of the other."
+}

@@ -28,6 +28,7 @@ import { PrivateModelsUnreadable } from "./AgentRecordTool.errors.ts"
 import { readPiecesFrom } from "./CaptureFile.task.ts"
 import type { Beginning } from "./ClaudeLine.schema.ts"
 import { SignLine } from "./ClaudeLine.schema.ts"
+import { Looked } from "./FileReadings.schema.ts"
 import { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { isAnswered, runsPrivately } from "./PrivateModels.rules.ts"
 import { beginningOf } from "./ThreadSigns.rules.ts"
@@ -62,32 +63,6 @@ export const sayPrivateModelsMissing = (
     Effect.catchTag("PrivateModelsUnreadable", ({ message }) => Console.log(message)),
     Effect.asVoid
   )
-
-/**
- * What one transcript shows of whether its session may be kept
- *
- * @category models
- */
-export interface Looked {
-  /** Whether a private model ran in it, or nothing where it names no model. */
-  readonly isPrivate: O.Option<boolean>
-  /** Whether a model answered the last message in it, or nothing where it holds neither. */
-  readonly isAnswered: O.Option<boolean>
-  /** Whether it begins with a summary of what came before it. */
-  readonly isLaterHalf: boolean
-  /** The other sessions whose words it holds, by what its own lines say. */
-  readonly holds: ReadonlyArray<string>
-  /** Whether a line says that it holds the words of another session, and not which. */
-  readonly hidesSource: boolean
-  /** The other sessions that it says it goes on in. */
-  readonly goesOnIn: ReadonlyArray<string>
-  /** The marks of the compactions made in it. */
-  readonly marks: ReadonlyArray<string>
-  /** The mark of the compaction that it begins at. */
-  readonly beginsAt: O.Option<string>
-  /** The offset right after the last whole line that was looked at. */
-  readonly end: number
-}
 
 /** The ids of sessions as the harness writes them in a line. Inside a text the quotes are escaped. */
 const named = /"(?:sessionId|requestSessionId)":"([^"]+)"/g
@@ -186,11 +161,13 @@ export const lookAt = ({
         }
       }
     ),
-    Effect.map(({ beginning, ...shown }) => ({
-      ...shown,
-      isLaterHalf: O.exists(beginning, (one) => one.isLaterHalf),
-      beginsAt: O.flatMap(beginning, ({ compaction }) => compaction)
-    }))
+    Effect.map(({ beginning, ...shown }) =>
+      Looked.make({
+        ...shown,
+        isLaterHalf: O.exists(beginning, (one) => one.isLaterHalf),
+        beginsAt: O.flatMap(beginning, ({ compaction }) => compaction)
+      })
+    )
   )
 
 /**

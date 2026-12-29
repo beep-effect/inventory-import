@@ -37,13 +37,12 @@ import type {
   LedgerUnreadable,
   OutboxUnwritable,
   PrivateModelsUnreadable,
-  TransferStopped
+  TransferStopped,
+  ViewStopped
 } from "@beep/agent-record/AgentRecordTool"
 import { RebuildStopped, RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
-import { projectFolder } from "@beep/agent-record/ClaudeCodeReader"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { agentsCaptureCommand } from "../src/Agents.command.ts"
 import { readReference } from "../src/OnePassword.task.ts"
 import { refusedCommand } from "../src/Refused.command.ts"
 import type { RefusalChange } from "../src/RefusedSessions.rules.ts"
@@ -53,6 +52,7 @@ import { heldRefusals, pullRefusals, writeRefusals } from "../src/RefusedSession
 import { unheldStore } from "../src/SharedRebuild.task.ts"
 import { withLines } from "./support/Lines.fixture.ts"
 import { listPrivateModels, modelLine } from "./support/ModelLines.fixture.ts"
+import { captureAt, projectFolder } from "./support/OwnRun.fixture.ts"
 import { printed as answered, effectfulSpawner, saidFailure } from "./support/Processes.fixture.ts"
 import type { OpCommand } from "./support/Refused.fixture.ts"
 import {
@@ -89,7 +89,7 @@ const machineAt = ({ home, field }: { readonly home: string; readonly field: Ref
     copy: `${home}/.config/agent-record/refused/record.example.test.json`,
     refused: (args: ReadonlyArray<string>) =>
       Command.runWith(refusedCommand, { version: "0.0.0" })(args).pipe(listOn(field), atHome),
-    captured: Command.runWith(agentsCaptureCommand, { version: "0.0.0" })([]).pipe(atHome),
+    captured: captureAt({ home, mine: ["/invented/widgets"] }).pipe(atHome),
     pulled: pullRefusals(url).pipe(Effect.map(O.map(idsOf)), listOn(field), atHome),
     /** Write a change through the stand-in for `op`, or through the one a test gives. */
     written: ({ change, op = opOver(field) }: { readonly change: RefusalChange; readonly op?: Op }) =>
@@ -155,6 +155,7 @@ type Stops =
   | RebuildStopped
   | RefusalsStopped
   | S.SchemaError
+  | ViewStopped
   | TransferStopped
 type Services = Command.Environment | Digest.Digest | FileSystem.FileSystem | Path.Path | Scope.Scope
 
@@ -539,7 +540,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
         ({ file }) => file
       )
       deepStrictEqual(files, ["stays.jsonl"])
-      assertTrue(A.some(lines, Str.includes("Files of erased sessions left out: 1.")))
+      assertTrue(A.some(lines, Str.includes("Sessions of yours that were erased from the store, so left out: 1.")))
     })
   )
 })

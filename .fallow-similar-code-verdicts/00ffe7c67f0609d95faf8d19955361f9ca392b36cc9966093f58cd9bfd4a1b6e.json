@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:00ffe7c67f0609d95faf8d19955361f9ca392b36cc9966093f58cd9bfd4a1b6e",
+  "review_key": "similar-code:review:v1:2a40699ada02679d3bbb64f64bba4732da8e15ae6a8fe11558a0ee12600af466",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One is the rule that asks whether a path is a folder or in it. The other is a test's own reading of a list of folders, which also takes an entry that ends in a star as the start of a name. The test works its answer out apart from the source on purpose, so that a fault in the source does not hide in both."
+}

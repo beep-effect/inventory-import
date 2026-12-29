@@ -5,7 +5,7 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { assertNone, assertSome, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
+import { assertFalse, assertNone, assertSome, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
@@ -14,6 +14,8 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 
+import { RepositoryName } from "@beep/agent-record-model/Common"
+import { EnrolledRepository } from "@beep/agent-record-model/LocalEnrollment"
 import { ClientName, ClientOwner, MineOwner, Owner, OwnerList, PrivateOwner } from "@beep/agent-record-model/Owner"
 import { OwnerSigns, Placement } from "@beep/agent-record-model/Placement"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -90,12 +92,14 @@ describe("where a thread is kept", () => {
       placed([
         session({ session: "mostly", signs: { ran: { mine: 6, listedPrivate: 0, elsewhere: 5 } } }),
         session({ session: "tied", signs: { ran: { mine: 5, listedPrivate: 0, elsewhere: 5 } } }),
+        session({ session: "split", signs: { ran: { mine: 5, listedPrivate: 3, elsewhere: 3 } } }),
         session({ session: "personal", signs: { ran: { mine: 1, listedPrivate: 6, elsewhere: 0 } } }),
         session({ session: "nowhere", signs: { ran: { mine: 0, listedPrivate: 0, elsewhere: 0 } } })
       ]),
       [
         [["mostly"], "mine", "OwnFolder", false],
         [["tied"], "private", "NoOwner", false],
+        [["split"], "private", "ListedPrivate", false],
         [["personal"], "private", "ListedPrivate", false],
         [["nowhere"], "private", "NoOwner", false]
       ]
@@ -192,7 +196,7 @@ describe("where a thread is kept", () => {
     )
   })
 
-  it("asks the longest session where a thread ran, and a listed private folder before that", () => {
+  it("adds up where the sessions of a thread ran, and a listed private folder before that", () => {
     const copies = (signs: ReadonlyArray<typeof mine>) =>
       placed(
         A.map(signs, (ran, at) => session({ session: `${at}`, sameThreadAs: at === 0 ? [] : ["0"], signs: { ran } }))
@@ -200,8 +204,8 @@ describe("where a thread is kept", () => {
     deepStrictEqual(
       copies([
         { ...mine, elsewhere: 60 },
-        { ...mine, mine: 40 },
-        { ...mine, mine: 41 }
+        { ...mine, mine: 20 },
+        { ...mine, mine: 30 }
       ]),
       [[["0", "2", "1"], "private", "NoOwner", false]]
     )
@@ -349,6 +353,38 @@ describe("the list of owners", () => {
       })
       assertSome(folderOf("/home/x/work/other"), { sign: "/home/x/work", owner: MineOwner.make({}) })
       assertNone(folderOf("/home/x/clients/acme/bin/search/index.ts"))
+    })
+  )
+
+  it.effect(
+    "names the repository of the innermost clone that holds a path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const { repositories } = yield* read({
+        ...listed,
+        repositories: [
+          { repository: "someone/outer", clones: ["/home/x/work/outer"] },
+          { repository: "someone/inner", clones: ["/home/x/work/outer/inner"] }
+        ]
+      })
+      const named = EnrolledRepository.holding(repositories)
+      assertSome(named("/home/x/work/outer"), RepositoryName.make("someone/outer"))
+      assertSome(named("/home/x/work/outer/inner/src"), RepositoryName.make("someone/inner"))
+      assertNone(named("/home/x/work/outer-two"))
+    })
+  )
+
+  it.effect(
+    "is refused when two repositories claim one clone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const clones = ["/home/x/work/site"]
+      const isRead = yield* read({
+        ...listed,
+        repositories: [
+          { repository: "someone/site", clones },
+          { repository: "someone/other", clones }
+        ]
+      }).pipe(Effect.isSuccess)
+      assertFalse(isRead)
     })
   )
 

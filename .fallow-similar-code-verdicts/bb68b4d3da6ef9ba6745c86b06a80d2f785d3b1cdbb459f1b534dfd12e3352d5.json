@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bb68b4d3da6ef9ba6745c86b06a80d2f785d3b1cdbb459f1b534dfd12e3352d5",
+  "review_key": "similar-code:review:v1:69f84b3b6e8b7658ef49139351e8b89052493fd28fc43ade08be61a3ba9b06b8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "othersOnly keeps every other owner as an owner and only takes the person's out. clientsBehind names no owner at all: it moves the clients to those that a private line hides. One can place a thread in a client's store, the other can only raise a doubt."
+}

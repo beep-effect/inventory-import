@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bf8dad02b868c49d65dcba75c1a55500462a1ff091c46d78b596c5d846ed3751",
+  "review_key": "similar-code:review:v1:0bd34d268d8992b4ea08062db408d25751422cb8d397b47a98b21b84234e21c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "listing makes a list from folders and entries that a case writes out. listOf turns the names of a drawn world into folders and remotes under one folder and hands them to the list maker of the stories, which it already shares."
+}

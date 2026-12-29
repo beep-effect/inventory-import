@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3a6c11219c7663324679dd382e1ae7cc2f6b6622260b6ab8f5cf76c27eeef52a",
+  "review_key": "similar-code:review:v1:ad0ec9a6c88cc17adcac7da0d51538e9830e49918f780fa5dc064762c15b5104",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "They treat the person's owner in opposite ways. byMemory keeps it among what was once there, so that a repository that is gone is still told as theirs then. onTheWay takes it out of that list too, because a link standing in the person's folder does not make its end theirs."
+}

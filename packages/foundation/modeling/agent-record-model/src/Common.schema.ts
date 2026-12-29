@@ -153,7 +153,8 @@ export const RepositoryName = S.String.check(
   S.brand("RepositoryName"),
   $I.annotate("RepositoryName", { description: "A repository as owner/name" }),
   withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema)
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema)
   }))
 )
 export type RepositoryName = typeof RepositoryName.Type

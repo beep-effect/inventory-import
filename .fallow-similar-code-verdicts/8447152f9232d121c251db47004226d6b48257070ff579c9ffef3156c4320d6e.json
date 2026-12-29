@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8447152f9232d121c251db47004226d6b48257070ff579c9ffef3156c4320d6e",
+  "review_key": "similar-code:review:v1:9914efe0023f8a375326a746e0dfadfd90427b7badddbd7072822ea404058990",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The second calls the first. placeDoubts gives each path that leaves the owner uncertain, with its doubt. signsOf adds up all that a session shows: the clients, those doubts, the doubts of the text, whose folders it ran in and whether it opened a private file."
+}

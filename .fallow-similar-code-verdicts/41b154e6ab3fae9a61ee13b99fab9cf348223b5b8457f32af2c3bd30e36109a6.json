@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:41b154e6ab3fae9a61ee13b99fab9cf348223b5b8457f32af2c3bd30e36109a6",
+  "review_key": "similar-code:review:v1:a721da7beb54640dd0725fa2080fdabb52b5efbce569857e6365ca19f3c87bdc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The second calls the first. isSourceNamed asks whether the person's lines name the folder that a clone was made from. isNamedOver asks whether a line names the place itself or that folder, and takes a private line too for a session that ran there."
+}

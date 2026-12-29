@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:560d7dd0a271692cffe780901c0885f1b76a89b7c4eaaebccfaed29bb4c319b6",
+  "review_key": "similar-code:review:v1:abb92e89fd680c95554f6dd564f39c08c0bcdf64616febee5a3ac64f0e5185dc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "learntNow makes the entry that is kept of one session. makeHeldVerdicts makes the rules on verdicts for a list of owners, and learntNow is given those rules and calls them."
+}

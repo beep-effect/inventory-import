@@ -1,12 +1,13 @@
 /**
- * Which sessions under Claude Code's projects folder are kept out because a private model ran in them, or because they
+ * Which sessions under the folders of Claude Code's projects are kept out because a private model ran in them, or because they
  * hold what was said in one where it did.
  *
  * **Details**
  *
  * A session can go on under a new id with an ordinary model, and then it begins with the words of the one before, or with
  * a summary of them. Its lines name that one, the other transcript says that it goes on in it, or it begins at a
- * compaction whose mark the other transcript holds. The last two are looked for in the same project folder alone.
+ * compaction whose mark the other transcript holds. The last two are looked for in the same project folder alone. The
+ * others are found wherever they stand, a copy kept in another place among them.
  *
  * A transcript is cleared away after some weeks. Where a session says that it holds the words of one whose transcript is
  * not here, nobody can tell whether a private model ran in that one, so the session is held back. Each run looks again.
@@ -34,8 +35,10 @@ import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { FileType } from "@beep/schema/FileType"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import type { Looked } from "./FileReadings.schema.ts"
+import type { FileReadings } from "./FileReadings.task.ts"
+import { readAnew } from "./FileReadings.task.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
-import type { Looked } from "./PrivateModels.task.ts"
 import { lookAt } from "./PrivateModels.task.ts"
 import { isBesideParent } from "./SessionFile.rules.ts"
 import { $I } from "./internal/identity.ts"
@@ -72,8 +75,8 @@ export declare namespace Standing {
 }
 
 /**
- * A session's transcript and the files in its folder, relative to the root, and whether the session may be kept. Only an
- * ordinary one has files.
+ * What a project folder has of a session, its transcript and the files in its folder, relative to that project folder, and
+ * whether the session may be kept. Only an ordinary one has files.
  *
  * @category models
  */
@@ -83,12 +86,12 @@ export interface JudgedSession {
 }
 
 /**
- * The judge of the sessions under one projects folder, for one run
+ * The judge of the sessions under some folders of projects, for one run
  *
  * @category models
  */
 export interface PrivateSessions {
-  /** Whether a session may be kept, and what it holds. */
+  /** Whether a session may be kept, and what the project folder has of it. */
   readonly judge: (at: {
     readonly root: string
     readonly transcript: string
@@ -105,7 +108,7 @@ export interface PrivateSessions {
 }
 
 /**
- * Make the judge of the sessions under one projects folder.
+ * Make the judge of the sessions under some folders of projects.
  *
  * **Gotchas**
  *
@@ -114,20 +117,30 @@ export interface PrivateSessions {
  * @category constructors
  */
 export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (where: {
-  readonly projects: string
+  /** The folders of projects: Claude Code's own, and those that hold copies of others. */
+  readonly projects: ReadonlyArray<string>
   readonly models: PrivateModelList
+  /** What earlier runs read. Without it every transcript asked for is read. */
+  readonly readings?: FileReadings
 }): Effect.fn.Return<PrivateSessions, never, FileSystem.FileSystem | Path.Path> {
-  const { projects, models } = where
+  const { projects, models, readings = readAnew } = where
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
 
   const seenFiles = yield* Cache.make({
     capacity: Number.POSITIVE_INFINITY,
     lookup: (file: string) => {
-      const [, name = ""] = Str.split(path.relative(projects, file), path.sep)
-      return lookAt({ file, from: 0, session: sessionNamed(name), models }).pipe(
-        Effect.provideService(FileSystem.FileSystem, fs)
+      const place = A.findFirst(projects, (projects) => Str.startsWith(path.join(projects, path.sep))(file))
+      const [, name = ""] = Str.split(
+        path.relative(
+          O.getOrElse(place, () => ""),
+          file
+        ),
+        path.sep
       )
+      return readings
+        .looked({ file, read: lookAt({ file, from: 0, session: sessionNamed(name), models }) })
+        .pipe(Effect.provideService(FileSystem.FileSystem, fs))
     }
   })
 
@@ -150,15 +163,18 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
     )
 
   /** Every project folder with what is right in it, and the project folders that hold something of each session. */
-  const everywhere = yield* entriesOf(projects).pipe(
+  const everywhere = yield* Effect.forEach(
+    projects,
+    (place) =>
+      Effect.map(
+        entriesOf(place),
+        A.map((folder) => path.join(place, folder))
+      ),
+    { concurrency: 1 }
+  ).pipe(
+    Effect.map(A.flatten),
     Effect.flatMap(
-      Effect.forEach(
-        (folder) => {
-          const root = path.join(projects, folder)
-          return Effect.map(entriesOf(root), (entries) => ({ root, entries }))
-        },
-        { concurrency: 16 }
-      )
+      Effect.forEach((root) => Effect.map(entriesOf(root), (entries) => ({ root, entries })), { concurrency: 16 })
     ),
     Effect.map((folders) => ({
       folders,
@@ -231,6 +247,19 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
     return A.dedupe([...(isThere ? [own] : []), ...A.map(inner, (file) => path.join(root, file)), ...beside])
   })
 
+  /** The session's own transcripts among some: one, or the copies of it where the folder asked about has none. */
+  const ownAmong = (of: {
+    readonly root: string
+    readonly session: string
+    readonly transcripts: ReadonlyArray<string>
+  }): ReadonlyArray<string> => {
+    const name = `${of.session}.jsonl`
+    const here = path.join(of.root, name)
+    return A.contains(of.transcripts, here)
+      ? [here]
+      : A.filter(of.transcripts, (transcript) => path.basename(transcript) === name)
+  }
+
   /** Every transcript of a session, in the project folder asked about and in all the others. */
   const transcriptsOf = Effect.fn("PrivateSessions.transcriptsOf")(function* (of: {
     readonly roots: ReadonlyArray<string>
@@ -247,10 +276,13 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
   })
 
   /** The other sessions of a project folder that a transcript goes on from: one says so, or holds the mark it begins at. */
-  const cameBefore = Effect.fn("PrivateSessions.cameBefore")(function* (
-    begun: Pick<Looked, "beginsAt" | "isLaterHalf"> & { readonly file: string; readonly session: string }
-  ): Effect.fn.Return<ReadonlyArray<string>, SourceUnreadable> {
-    const { file, session, beginsAt, isLaterHalf } = begun
+  const cameBefore = Effect.fn("PrivateSessions.cameBefore")(function* (begun: {
+    readonly shown: Pick<Looked, "beginsAt" | "isLaterHalf">
+    readonly file: string
+    readonly session: string
+  }): Effect.fn.Return<ReadonlyArray<string>, SourceUnreadable> {
+    const { file, session } = begun
+    const { beginsAt, isLaterHalf } = begun.shown
     const root = path.dirname(file)
     const around = yield* transcriptsIn(root)
     const before = yield* Effect.filter(
@@ -278,22 +310,20 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
     readonly session: string
   }): Effect.fn.Return<{ readonly standing: Standing; readonly sources: ReadonlyArray<string> }, SourceUnreadable> {
     const files = yield* transcriptsOf(of)
-    const seen = yield* Effect.forEach(
-      files,
-      (file) => lookedAt(file).pipe(Effect.map((shown) => ({ file, ...shown }))),
-      { concurrency: 1 }
-    )
-    if (A.some(seen, ({ isPrivate }) => O.contains(isPrivate, true)))
+    const seen = yield* Effect.forEach(files, (file) => lookedAt(file).pipe(Effect.map((shown) => ({ file, shown }))), {
+      concurrency: 1
+    })
+    if (A.some(seen, ({ shown }) => O.contains(shown.isPrivate, true)))
       return { standing: Standing.Enum.Private, sources: [] }
     const own = A.filter(seen, ({ file }) => path.basename(file) === `${of.session}.jsonl`)
-    const before = yield* Effect.forEach(own, (shown) => cameBefore({ ...shown, session: of.session }), {
+    const before = yield* Effect.forEach(own, ({ file, shown }) => cameBefore({ file, shown, session: of.session }), {
       concurrency: 1
     })
     // The files of its sub-agents alone do not show which model ran in it.
-    const isGone = A.isReadonlyArrayEmpty(own) || A.some(seen, ({ hidesSource }) => hidesSource)
+    const isGone = A.isReadonlyArrayEmpty(own) || A.some(seen, ({ shown }) => shown.hidesSource)
     return {
       standing: isGone ? Standing.Enum.SourceGone : Standing.Enum.Ordinary,
-      sources: [...A.flatMap(seen, ({ holds }) => holds), ...A.flatten(before)]
+      sources: [...A.flatMap(seen, ({ shown }) => shown.holds), ...A.flatten(before)]
     }
   })
 
@@ -350,10 +380,12 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
         found: Standing.Enum.Ordinary
       })
       if (standing !== Standing.Enum.Ordinary) return { held: [], standing }
-      const { isPrivate } = yield* lookedAt(path.join(root, transcript))
-      if (O.isNone(isPrivate)) return { held: [], standing: Standing.Enum.ModelUnknown }
+      const own = ownAmong({ root, session, transcripts: yield* transcriptsOf({ roots: [root], session }) })
+      const shown = yield* Effect.forEach(own, lookedAt, { concurrency: 1 })
+      if (A.every(shown, ({ isPrivate }) => O.isNone(isPrivate)))
+        return { held: [], standing: Standing.Enum.ModelUnknown }
       const inner = yield* filesUnder({ root, session, isMeant: () => true })
-      return { held: A.prepend(inner, transcript), standing }
+      return { held: A.contains(own, path.join(root, transcript)) ? A.prepend(inner, transcript) : inner, standing }
     })
     return yield* judged.pipe(Effect.mapError(toldOf({ root, session })))
   })
@@ -365,17 +397,24 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
   }): Effect.fn.Return<boolean, SourceUnreadable> {
     const { root, file, isConversation } = at
     const session = sessionNamed(A.headNonEmpty(Str.split(file, path.sep)))
-    const own = path.join(root, `${session}.jsonl`)
-    const holdsBack = Effect.fnUntraced(function* (transcript: string): Effect.fn.Return<boolean, SourceUnreadable> {
+    const holdsBack = Effect.fnUntraced(function* (of: {
+      readonly transcript: string
+      readonly isOwn: boolean
+    }): Effect.fn.Return<boolean, SourceUnreadable> {
+      const { transcript, isOwn } = of
       const before = yield* lookedAt(transcript)
       const later = yield* lookAt({ file: transcript, from: before.end, session, models }).pipe(
         Effect.provideService(FileSystem.FileSystem, fs)
       )
       if (A.some([before, later], ({ isPrivate }) => O.contains(isPrivate, true))) return true
       const isAnswered = O.orElse(later.isAnswered, () => before.isAnswered)
-      return !isConversation && transcript === own && O.contains(isAnswered, false)
+      return !isConversation && isOwn && O.contains(isAnswered, false)
     })
     return yield* transcriptsOf({ roots: [root], session }).pipe(
+      Effect.map((transcripts) => {
+        const own = ownAmong({ root, session, transcripts })
+        return A.map(transcripts, (transcript) => ({ transcript, isOwn: A.contains(own, transcript) }))
+      }),
       Effect.flatMap(Effect.findFirst(holdsBack)),
       Effect.mapBoth({ onFailure: toldOf({ root, session }), onSuccess: O.isNone })
     )

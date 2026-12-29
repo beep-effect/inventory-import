@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:463874457e25748ed34251c1b8862a396e9398e6d34389dff2d297951759ab79",
+  "review_key": "similar-code:review:v1:936f46a417f44e59d09499ab821957cd2506bc051c16a77cdfaf3f2824d0756e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "othersOnly is for what an earlier run remembers: it takes the person's owner out and starts the list of what was once there anew, with the private owners in it. onTheWay is for a place that a link passes through: it takes the person out of both lists and sets nothing apart. Joined, a private place on the way of a link would count as only remembered."
+}

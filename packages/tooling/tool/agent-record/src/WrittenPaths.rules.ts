@@ -140,8 +140,18 @@ const eachOf =
       : [word]
   }
 
-/** Each text once. A command can hold thousands of words. */
-const distinct = (texts: ReadonlyArray<string>): ReadonlyArray<string> => A.fromIterable(HashSet.fromIterable(texts))
+/**
+ * Each text once.
+ *
+ * **Details**
+ *
+ * A command can hold thousands of words and a session can open thousands of files, too many to compare each with every
+ * other.
+ *
+ * @category combinators
+ */
+export const distinct = (texts: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.fromIterable(HashSet.fromIterable(texts))
 
 /** A text as its names alone, one space around each, so a folder's name is found whole. */
 const inNames = (text: string): string =>

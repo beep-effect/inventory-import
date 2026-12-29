@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c71d09eacf170ae350b11d243341135e7d4d190165d8b73793ba2560766bbb72",
+  "review_key": "similar-code:review:v1:ae733c70904bf824bc1c54929832528e6990a1bfb496ad11d604f1f4f4ff1393",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isNamedThen asks whether a line of the person's named the folder itself at the first look. isGone asks whether nothing stood there then and no line around it said whose it was. One needs a line at the folder, the other the absence of any, and only the second looks at what stood there."
+}

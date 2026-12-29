@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:998dd5116b3359d1fbd52a33bdc6ca796dea1abb2f1ed305afd251f3fb4777ab",
+  "review_key": "similar-code:review:v1:d90d0de6b4f83f7fc000c05c68b5d0d38356265a7e6d0ef6a6e02148009e90d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openedLines gives one sentence with one number, the sessions that are private only by an opened file, and names no folder. nobodysLines lists the folders where an earlier run found nobody's and asks for a line for each. They count different things and ask different things of the person."
+}

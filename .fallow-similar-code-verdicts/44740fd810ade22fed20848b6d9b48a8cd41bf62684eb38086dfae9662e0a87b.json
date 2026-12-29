@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:44740fd810ade22fed20848b6d9b48a8cd41bf62684eb38086dfae9662e0a87b",
+  "review_key": "similar-code:review:v1:5b4aa192ab929ff1e58c805106dc79d4f98e1fd6f04988c9fba15b22753777c2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isNamedThen asks of the first list alone whether a line of the person's names the folder. isNamedPrivate asks of a given list whether a private line goes into the folder, or names the one it was cloned from. They read lines of different owners."
+}

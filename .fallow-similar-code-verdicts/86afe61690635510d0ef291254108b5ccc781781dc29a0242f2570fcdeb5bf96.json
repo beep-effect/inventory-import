@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:86afe61690635510d0ef291254108b5ccc781781dc29a0242f2570fcdeb5bf96",
+  "review_key": "similar-code:review:v1:d5d10d85db6b0905c2248ddf6c1a6aef3d1d4929631558b67ccf21d384e2cfbb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "They describe different states of an invented place. isNobodys asks whether a stranger's repository or a plain folder stood there that no line names. isGone asks whether nothing stood there at all."
+}

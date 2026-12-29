@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6c902ec98855872c60aa6717592f4febfa8be30c5c3276e35baaf57bca13fdea",
+  "review_key": "similar-code:review:v1:5301bc2dd1ed739161e9f92d3a6ad4ca0fa9186187d1e8dbca2c09e172b2c2c1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The first calls the second. knownBefore lists the repositories that runs learnt of around one place that is gone. reasonsAgainst says in words why a session cannot be the person's, and uses that list for one of its reasons."
+}

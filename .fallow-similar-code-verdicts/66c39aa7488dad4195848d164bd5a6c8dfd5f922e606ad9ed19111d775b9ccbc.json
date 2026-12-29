@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:66c39aa7488dad4195848d164bd5a6c8dfd5f922e606ad9ed19111d775b9ccbc",
+  "review_key": "similar-code:review:v1:6ca8e11a85bcacec6386b2677a70c56c4a8a1edd0534287a526b8cd4abeabb03",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The two answer opposite questions. hidesPlace is true for an error that leaves open what is there, so false for not found, a bad argument, a path through a file and a name too long. isNotFound is true for not found alone."
+}

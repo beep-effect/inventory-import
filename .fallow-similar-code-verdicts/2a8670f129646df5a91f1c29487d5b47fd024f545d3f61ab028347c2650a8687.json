@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a8670f129646df5a91f1c29487d5b47fd024f545d3f61ab028347c2650a8687",
+  "review_key": "similar-code:review:v1:7b9c9632d529ea428913c1cb2a8675b489ec0eafb21ad0b3ffa0e349e13506d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The counting and sorting they share is already one function, countedFolders, that both call. What is left in each is its own text: one asks for a line because an earlier run found nobody's folder, the other says that an earlier list gave the folder to another owner. They tell the person to do different things."
+}
