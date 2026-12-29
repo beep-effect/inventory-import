@@ -59,7 +59,8 @@ delegation, each as recommended and since confirmed by him.
 - [The promises law asks tsrs](decisions/2026-12-24-the-promises-law-asks-tsrs.md) (2026-12-24)
 - [Main is checked once a night](decisions/2026-12-24-main-is-checked-once-a-night.md) (2026-12-24)
 - [A merge group that runs every check may start 41 jobs](decisions/2026-12-25-a-merge-group-may-start-forty-one-jobs.md) (2026-12-25)
-- [Whether three short packages leave the companions' job](decisions/2026-12-27-three-short-packages-leave-the-companions-job.md) (2026-12-27, open)
+- [Whether three short packages leave the companions' job](decisions/2026-12-27-three-short-packages-leave-the-companions-job.md) (2026-12-27)
+- [The three packages moved with pull request 2480](decisions/2026-12-29-the-three-packages-moved-with-pull-request-2480.md) (2026-12-29)
 - [A release branch runs its own CI steps](decisions/2026-12-24-a-release-branch-runs-its-own-ci-steps.md) (2026-12-24)
 
 ## Goal
