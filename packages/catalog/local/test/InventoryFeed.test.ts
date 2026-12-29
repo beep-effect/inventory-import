@@ -7,6 +7,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
@@ -204,6 +205,98 @@ it.layer(open())("Reading from the start again", (it) => {
       expect(afterWrong).toEqual(held)
       wrong.answer({ messages, offset: "5_0", handle: "second" })
       yield* shows(["Verified", "13.5"])
+    })
+  )
+})
+
+const goesOn = { offset: "1_0", handle: "first", live: null }
+
+it.layer(open())("A refusal", (it) => {
+  it.effect(
+    "keeps the stored place, unless the server does not know that place",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
+      const { server, waiting } = yield* reading(Effect.void)
+      // This reading began at the start, so the refusal says nothing about a stored place.
+      waiting.refuse(400)
+      for (const status of [401, 403, 404, 400]) {
+        const again = yield* server.reopened
+        expect(asks(again)).toEqual(goesOn)
+        again.refuse(status)
+      }
+      const afresh = yield* server.reopened
+      expect(asks(afresh)).toEqual(fromStart)
+      const held = yield* shown()
+      expect(held).toEqual(["Behind", "12.5"])
+    })
+  )
+})
+
+it.layer(open())("The pause", (it) => {
+  it.effect(
+    "grows while every request that waits is refused, and is short again once one was answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
+      const { server, waiting } = yield* reading(Effect.void)
+      /** Refuses this request, and says how many seconds passed before the next reading. */
+      const refused = Effect.fnUntraced(function* (open: Asked): Effect.fn.Return<readonly [Asked, number]> {
+        const before = yield* Clock.currentTimeMillis
+        open.refuse(403)
+        const again = yield* server.reopened
+        const after = yield* Clock.currentTimeMillis
+        return [again, (after - before) / 1000]
+      })
+      const caughtUp = Effect.fnUntraced(function* (again: Asked): Effect.fn.Return<Asked> {
+        again.answer({ messages: [upToDate], offset: "1_0" })
+        return yield* server.next
+      })
+      let [again] = yield* refused(waiting)
+      let seconds = 0
+      for (const _ of A.range(1, 5)) {
+        const live = yield* caughtUp(again)
+        ;[again, seconds] = yield* refused(live)
+      }
+      expect(seconds).toBeGreaterThanOrEqual(32)
+      const live = yield* caughtUp(again)
+      live.answer({ messages: [upToDate], offset: "1_0", cursor: "2" })
+      const lasting = yield* server.next
+      const [, short] = yield* refused(lasting)
+      expect(short).toBeLessThan(32)
+    })
+  )
+})
+
+it.layer(open())("A request that is never answered", (it) => {
+  it.effect(
+    "is given up after five minutes and asked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
+      const server = yield* feedServer(2)
+      yield* keepCurrent({ origin: "https://inventory.test", scope, guard: Effect.void }).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, server.fetch),
+        Effect.forkScoped
+      )
+      const hanging = yield* server.next
+      // Longer than any request that waits for a change is held open.
+      yield* TestClock.adjust("2 minutes")
+      expect(hanging.request.signal.aborted).toBe(false)
+      yield* TestClock.adjust("3 minutes")
+      const again = yield* server.next
+      expect(hanging.request.signal.aborted).toBe(true)
+      expect(asks(again)).toEqual(fromStart)
+    })
+  )
+})
+
+it.layer(open())("A defect while the copy is dropped", (it) => {
+  it.effect(
+    "does not end the feed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
+      const plan = yield* Ref.make<Guard>(Effect.void)
+      const guard = Ref.getAndSet(plan, Effect.void).pipe(Effect.flatten)
+      const { server, waiting } = yield* reading(guard)
+      // Nothing asks for permission between an answer nobody can read and the drop.
+      yield* Ref.set(plan, Effect.die(Broke.make({})))
+      waiting.answer({ messages: [{ headers: { control: "other" } }, upToDate], offset: "2_0", cursor: "2" })
+      const again = yield* server.reopened
+      expect(asks(again)).toEqual(goesOn)
     })
   )
 })

@@ -172,7 +172,9 @@ class Control extends S.Opaque<Control, { readonly brand: unique symbol }>()(
  */
 export const ShapeMessage = S.Union([Written, Removed, Control]).pipe(
   S.toTaggedUnion("kind"),
-  $I.annotate("ShapeMessage", { description: "One message of the feed" })
+  $I.annotate("ShapeMessage", { description: "One message of the feed" }),
+  // A whole answer, in order, or none of it.
+  withStatics((schema) => ({ decodeAnswer: S.decodeUnknownEffect(S.Array(schema)) }))
 )
 export type ShapeMessage = typeof ShapeMessage.Type
 export declare namespace ShapeMessage {
@@ -197,25 +199,4 @@ export declare namespace ShapeMessage {
         readonly kind?: "Control"
         readonly headers: { readonly control: "up-to-date" | "must-refetch" | "snapshot-end" }
       }
-}
-
-/**
- * The messages of one answer, in order
- *
- * @see {@link ShapeMessages.Encoded} for what one answer holds before it is read
- * @category models
- */
-export const ShapeMessages = S.Array(ShapeMessage).pipe(
-  $I.annotate("ShapeMessages", { description: "The messages of one answer, in order" }),
-  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
-)
-export type ShapeMessages = typeof ShapeMessages.Type
-export declare namespace ShapeMessages {
-  /**
-   * One answer of the feed, not yet read.
-   *
-   * @see {@link ShapeMessages} for reading a whole answer or none of it
-   * @category models
-   */
-  export type Encoded = ReadonlyArray<ShapeMessage.Encoded>
 }

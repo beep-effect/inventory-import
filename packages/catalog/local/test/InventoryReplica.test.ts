@@ -25,9 +25,12 @@ import { ScopeHead } from "@inventory/catalog-contract/Comparison/values/SourceC
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Command } from "@inventory/catalog-local/Draft"
 
+import { comparisonCheckpoint } from "../src/internal/comparisonCheckpoint.ts"
+import { comparisonCoverage } from "../src/internal/comparisonCoverage.ts"
+import { comparisonReplica } from "../src/internal/comparisonReplica.ts"
 import { InventoryReplica } from "../src/internal/inventoryReplica.ts"
 import { migrations } from "../src/internal/migrations.ts"
-import { ShapeMessages } from "../src/internal/shapeMessage.ts"
+import { ShapeMessage } from "../src/internal/shapeMessage.ts"
 import {
   headAt,
   itemMessage,
@@ -59,7 +62,7 @@ const apply = Effect.fnUntraced(function* (input: {
   readonly guard?: Effect.Effect<void, DatabaseFailure>
 }): Effect.fn.Return<boolean, Failure, InventoryReplica | Digest.Digest> {
   const replica = yield* InventoryReplica
-  const messages = yield* ShapeMessages.decodeUnknownEffect(input.messages)
+  const messages = yield* ShapeMessage.decodeAnswer(input.messages)
   const given = { offset: "1_0", handle: "first", guard, ...input }
   const { handle, offset } = given
   return yield* replica.apply({ batch: { messages, offset, handle }, guard: given.guard })
@@ -232,6 +235,71 @@ it.layer(open)("One answer", (it) => {
       expect(foreign).toBe(false)
       const settled = yield* settle({ position: 1 })
       expect(settled).toBe("Verified")
+    })
+  )
+})
+
+/** Stores two items and their marker at position 2, and verifies them. */
+const verifiedTwo = Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, InventoryReplica | Digest.Digest> {
+  const marker = yield* markerMessage({ items: two, position: 2 })
+  yield* apply({ messages: [...A.map(two, (fields) => itemMessage({ fields })), marker, upToDate] })
+  const settled = yield* settle({ position: 2 })
+  expect(settled).toBe("Verified")
+})
+// What a release with another format would have left.
+const unreadable = "{}"
+const bothCosts = [`${oak} 12.33`, `${pine} 8.5`]
+
+it.layer(open)("A stored place nobody can read", (it) => {
+  it.effect(
+    "is no place, and the rows it covered are not mixed with the new reading",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, InventoryReplica | Database | Digest.Digest> {
+      yield* verifiedTwo()
+      const db = yield* Database
+      yield* db.transaction((tx) => tx.update(comparisonCheckpoint).set({ marker: unreadable }))
+      const replica = yield* InventoryReplica
+      const place = yield* replica.resume(guard)
+      assertNone(place)
+      const marker = yield* markerMessage({ items: [stored([oak, "12.33"])], position: 3 })
+      yield* apply({ messages: [itemMessage({ fields: stored([oak, "12.33"]) }), marker, upToDate] })
+      const settled = yield* settle({ position: 3 })
+      expect(settled).toBe("Verified")
+      const shown = yield* read()
+      expect(shown.costs).toEqual([`${oak} 12.33`])
+    })
+  )
+})
+
+it.layer(open)("A stored coverage nobody can read", (it) => {
+  it.effect(
+    "reads as never verified until the copy is checked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, InventoryReplica | Database | Digest.Digest> {
+      yield* verifiedTwo()
+      const db = yield* Database
+      yield* db.transaction((tx) => tx.update(comparisonCoverage).set({ marker: unreadable }))
+      const unread = yield* read()
+      expect(unread).toEqual({ kind: "Never", at: O.none(), costs: [] })
+      const settled = yield* settle({ position: 2, at: later })
+      expect(settled).toBe("Verified")
+      const shown = yield* read()
+      expect(shown).toEqual({ kind: "Verified", at: O.some(later), costs: bothCosts })
+    })
+  )
+})
+
+it.layer(open)("A stored item nobody can read", (it) => {
+  it.effect(
+    "makes the copy broken, so it is filled again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, InventoryReplica | Database | Digest.Digest> {
+      yield* verifiedTwo()
+      const behind = yield* settle({ position: 3 })
+      expect(behind).toBe("Behind")
+      const db = yield* Database
+      yield* db.transaction((tx) => tx.update(comparisonReplica).set({ body: unreadable }))
+      const settled = yield* settle({ position: 2 })
+      expect(settled).toBe("Broken")
+      const shown = yield* read()
+      expect(shown).toEqual({ kind: "Behind", at: O.some(first), costs: bothCosts })
     })
   )
 })

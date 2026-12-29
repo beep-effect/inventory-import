@@ -34,7 +34,7 @@ import { comparisonCoverage } from "./comparisonCoverage.ts"
 import { comparisonReplica } from "./comparisonReplica.ts"
 import { comparisonRow } from "./comparisonRow.ts"
 import { $I } from "./identity.ts"
-import type { ItemRow, MarkerRow, ShapeMessages } from "./shapeMessage.ts"
+import type { ItemRow, MarkerRow } from "./shapeMessage.ts"
 import { FeedKind, FeedRow, ShapeMessage } from "./shapeMessage.ts"
 
 /** Whether this browser may still read the organization. Asked again inside every transaction. */
@@ -53,7 +53,7 @@ class Checkpoint extends S.Opaque<Checkpoint, { readonly brand: unique symbol }>
   }).pipe($I.annotate("Checkpoint", { description: "The place in the feed that the stored items cover" }))
 ) {
   static readonly encodeEffect = S.encodeEffect(this)
-  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeOption = S.decodeOption(this)
 }
 declare namespace Checkpoint {
   interface Encoded {
@@ -86,7 +86,7 @@ export interface Place {
  * @category models
  */
 export interface Batch extends Place {
-  readonly messages: ShapeMessages
+  readonly messages: ReadonlyArray<ShapeMessage>
 }
 
 /**
@@ -125,7 +125,8 @@ export interface Compared {
 }
 
 /**
- * What the copy does. Each operation is one or two transactions with the guard asked before, during and after.
+ * What the copy does. Each operation is one or two transactions. The guard is asked at the start and the end of each,
+ * and `apply` asks it once more between the items and their place.
  *
  * @category services
  */
@@ -155,11 +156,12 @@ export interface InventoryReplicaShape {
   }) => Effect.Effect<Compared, DatabaseFailure>
 }
 
+// A place an older release wrote and this one cannot read is no place: the copy is read again from its start.
 const checkpointOf = Effect.fnUntraced(function* (
   tx: Builders
-): Effect.fn.Return<O.Option<Checkpoint>, DatabaseFailure | S.SchemaError> {
+): Effect.fn.Return<O.Option<Checkpoint>, DatabaseFailure> {
   const rows = yield* tx.select().from(comparisonCheckpoint).pipe(query)
-  return yield* A.head(rows).pipe(O.map(Checkpoint.decodeEffect), Effect.transposeOption)
+  return A.head(rows).pipe(O.flatMap(Checkpoint.decodeOption))
 })
 
 const outdate = (tx: Builders) => tx.update(comparisonCoverage).set({ current: false }).pipe(query, Effect.asVoid)
@@ -268,13 +270,32 @@ const applyBatch = Effect.fnUntraced(function* (input: {
   const held = changes.refetch ? O.none<Checkpoint>() : stored
   const organizations = organizationsOf({ changes, held })
   if (O.exists(held, (row) => row.handle !== batch.handle) || organizations.length > 1) return false
-  if (changes.refetch) yield* forget(tx)
+  // Rows without a place belong to a reading that is over.
+  if (O.isNone(held)) yield* forget(tx)
   yield* store({ tx, items: changes.items })
   yield* guard
   // The stream has already gone back to its start here, so there is no place to keep.
   if (batch.offset === "-1") return true
   yield* keep({ tx, batch, held, organizationId: A.head(organizations), changes })
   return true
+})
+
+const verifiedOf = Effect.fnUntraced(function* (
+  row: typeof comparisonCoverage.$inferSelect
+): Effect.fn.Return<Coverage, S.SchemaError> {
+  const marker = yield* MarkerText.decodeEffect(row.marker)
+  const verifiedAt = yield* VerifiedAt.decodeEffect(row.verifiedAt)
+  return row.current
+    ? Coverage.cases.Verified.make({ marker, verifiedAt })
+    : Coverage.cases.Behind.make({ marker, verifiedAt })
+})
+
+// What an older release verified and this one cannot read counts as never verified.
+const coverageOf = Effect.fnUntraced(function* (tx: Builders): Effect.fn.Return<Coverage, DatabaseFailure> {
+  const rows = yield* tx.select().from(comparisonCoverage).pipe(query)
+  const found = yield* A.head(rows).pipe(O.map(verifiedOf), Effect.transposeOption, Effect.option)
+  const readable = O.flatten(found)
+  return O.isSome(readable) ? readable.value : Coverage.cases.Never.make({})
 })
 
 interface Look {
@@ -286,7 +307,7 @@ interface Look {
 const look = Effect.fnUntraced(function* (input: {
   readonly tx: Builders
   readonly head: ScopeHead
-}): Effect.fn.Return<Look | Settled, DatabaseFailure | S.SchemaError> {
+}): Effect.fn.Return<Look | Settled, DatabaseFailure> {
   const { tx, head } = input
   const checkpoint = yield* checkpointOf(tx)
   const organization = O.flatMap(checkpoint, (row) => row.organizationId)
@@ -297,8 +318,8 @@ const look = Effect.fnUntraced(function* (input: {
     yield* outdate(tx)
     return "Behind"
   }
-  const coverage = yield* tx.select({ current: comparisonCoverage.current }).from(comparisonCoverage).pipe(query)
-  if (O.exists(A.head(coverage), (row) => row.current)) return { marker: marker.value, rows: O.none() }
+  const coverage = yield* coverageOf(tx)
+  if (Coverage.guards.Verified(coverage)) return { marker: marker.value, rows: O.none() }
   const rows = yield* tx.select().from(comparisonReplica).pipe(query)
   return { marker: marker.value, rows: O.some(rows) }
 })
@@ -310,10 +331,9 @@ const complete = Effect.fnUntraced(function* ({
   if (O.isNone(rows)) return true
   const { generation, cut } = marker
   if (rows.value.length !== cut.count || !A.every(rows.value, (row) => row.generation === generation)) return false
-  const items = yield* Effect.forEach(rows.value, (row) => ItemFields.FromJson.decodeEffect(row.body), {
-    concurrency: 1
-  })
-  const digest = yield* comparisonDigest({ organizationId: cut.organizationId, items })
+  const items = O.all(A.map(rows.value, (row) => ItemFields.FromJson.decodeOption(row.body)))
+  if (O.isNone(items)) return false
+  const digest = yield* comparisonDigest({ organizationId: cut.organizationId, items: items.value })
   return digest === cut.digest
 })
 
@@ -346,32 +366,20 @@ const publish = Effect.fnUntraced(function* (input: {
     .pipe(query)
 })
 
-const coverageOf = Effect.fnUntraced(function* (
-  tx: Builders
-): Effect.fn.Return<Coverage, DatabaseFailure | S.SchemaError> {
-  const rows = yield* tx.select().from(comparisonCoverage).pipe(query)
-  const row = A.head(rows)
-  if (O.isNone(row)) return Coverage.cases.Never.make({})
-  const marker = yield* MarkerText.decodeEffect(row.value.marker)
-  const verifiedAt = yield* VerifiedAt.decodeEffect(row.value.verifiedAt)
-  return row.value.current
-    ? Coverage.cases.Verified.make({ marker, verifiedAt })
-    : Coverage.cases.Behind.make({ marker, verifiedAt })
-})
-
 const lookUp = Effect.fnUntraced(function* (input: {
   readonly tx: Builders
   readonly skus: ReadonlyArray<string>
 }): Effect.fn.Return<Compared, DatabaseFailure | S.SchemaError> {
   const { tx, skus } = input
   const coverage = yield* coverageOf(tx)
-  const rows = A.isReadonlyArrayEmpty(skus)
-    ? []
-    : yield* tx
-        .select()
-        .from(comparisonRow)
-        .where(inArray(comparisonRow.sku, [...skus]))
-        .pipe(query)
+  const rows =
+    A.isReadonlyArrayEmpty(skus) || Coverage.guards.Never(coverage)
+      ? []
+      : yield* tx
+          .select()
+          .from(comparisonRow)
+          .where(inArray(comparisonRow.sku, [...skus]))
+          .pipe(query)
   const items = yield* Effect.forEach(rows, (row) => ItemFields.FromJson.decodeEffect(row.body), { concurrency: 1 })
   return { coverage, items }
 })

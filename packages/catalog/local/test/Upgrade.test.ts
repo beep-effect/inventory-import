@@ -31,7 +31,7 @@ import { migrations } from "../src/internal/migrations.ts"
 import { privateDraft } from "../src/internal/privateDraft.ts"
 import { privatePiece } from "../src/internal/privatePiece.ts"
 import { privatePress } from "../src/internal/privatePress.ts"
-import { ShapeMessages } from "../src/internal/shapeMessage.ts"
+import { ShapeMessage } from "../src/internal/shapeMessage.ts"
 import { headAt, itemMessage, markerMessage, stored, upToDate } from "./feedServer.ts"
 import { runDraft, stageDraft } from "./savedDraft.ts"
 
@@ -75,7 +75,7 @@ const verifies = Effect.fnUntraced(function* (): Effect.fn.Return<string, Failur
   const replica = yield* InventoryReplica
   const fields = stored(["SHH-9574", "12.5"])
   const marker = yield* markerMessage({ items: [fields], position: 1 })
-  const messages = yield* ShapeMessages.decodeUnknownEffect([itemMessage({ fields }), marker, upToDate])
+  const messages = yield* ShapeMessage.decodeAnswer([itemMessage({ fields }), marker, upToDate])
   yield* replica.apply({ batch: { messages, handle: "first", offset: "1_0" }, guard: Effect.void })
   const head = yield* S.decodeEffect(ScopeHead)(headAt(1))
   const at = yield* DateTime.now

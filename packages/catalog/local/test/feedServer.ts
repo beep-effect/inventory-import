@@ -26,6 +26,7 @@ import { ScopeHead } from "@inventory/catalog-contract/Comparison/values/SourceC
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 
 import { headPath } from "../src/internal/inventoryFeed.ts"
+import type { ShapeMessage } from "../src/internal/shapeMessage.ts"
 
 export const generation = "0199f0a0-0000-4000-8000-000000000001"
 export const nextGeneration = "0199f0a0-0000-4000-8000-000000000002"
@@ -61,7 +62,7 @@ export const itemMessage = (input: {
   readonly fields: ItemFields.Encoded
   readonly build?: string
   readonly owner?: string
-}) => {
+}): ShapeMessage.Encoded => {
   const { build, fields, owner } = { build: generation, owner: organizationId, ...input }
   return {
     headers: { operation: "insert" },
@@ -74,7 +75,7 @@ export const itemMessage = (input: {
   }
 }
 
-export const removal = (sku: string) => ({
+export const removal = (sku: string): ShapeMessage.Encoded => ({
   headers: { operation: "delete" },
   value: { kind: "Item", item: `${organizationId}/${sku}` }
 })
@@ -83,7 +84,7 @@ export const removal = (sku: string) => ({
 export const markerMessage = Effect.fnUntraced(function* (input: {
   readonly items: ReadonlyArray<ItemFields.Encoded>
   readonly position: number
-}): Effect.fn.Return<unknown, S.SchemaError, Digest.Digest> {
+}): Effect.fn.Return<ShapeMessage.Encoded, S.SchemaError, Digest.Digest> {
   const items = yield* Effect.forEach(input.items, (item) => ItemFields.decodeEffect(item), { concurrency: 1 })
   const head = yield* S.decodeEffect(ScopeHead)(headAt(input.position))
   const digest = yield* comparisonDigest({ organizationId: head.organizationId, items })
@@ -94,8 +95,8 @@ export const markerMessage = Effect.fnUntraced(function* (input: {
   }
 })
 
-export const upToDate = { headers: { control: "up-to-date" } }
-export const mustRefetch = { headers: { control: "must-refetch" } }
+export const upToDate: ShapeMessage.Encoded = { headers: { control: "up-to-date" } }
+export const mustRefetch: ShapeMessage.Encoded = { headers: { control: "must-refetch" } }
 
 /** Looks again until it finds what is wanted, and lets everything else run in between. */
 export const until = <A, E, R>(input: {
@@ -181,7 +182,9 @@ export const feedServer = Effect.fnUntraced(function* (position: number): Effect
   }).pipe(Effect.interruptible)
   const handler = HttpEffect.toWebHandler(answer)
   const fetch: typeof globalThis.fetch = (input, init) => handler(new Request(input, init))
-  const wait = TestClock.adjust("1 second").pipe(Effect.andThen(Effect.yieldNow), Effect.forever)
+  // Many turns to a second, so the clock hardly moves while the reader is at work.
+  const turns = Effect.yieldNow.pipe(Effect.repeat({ times: 50 }))
+  const wait = TestClock.adjust("1 second").pipe(Effect.andThen(turns), Effect.forever)
   const next = Effect.raceFirst(Queue.take(asked), wait)
   const reopened = next.pipe(Effect.repeat({ until: ({ url }) => !url.searchParams.has("live") }))
   return { fetch, asked, head, heads, next, reopened }

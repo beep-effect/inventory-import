@@ -24,7 +24,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import type { Offset } from "@electric-sql/client"
-import { ShapeStream } from "@electric-sql/client"
+import { FetchError, ShapeStream } from "@electric-sql/client"
 
 import type { DatabaseFailure } from "@beep/pglite/Database"
 
@@ -32,7 +32,7 @@ import { ScopeHead } from "@inventory/catalog-contract/Comparison/values/SourceC
 
 import { $I } from "./identity.ts"
 import { InventoryReplica } from "./inventoryReplica.ts"
-import { ShapeMessage, ShapeMessages } from "./shapeMessage.ts"
+import { ShapeMessage } from "./shapeMessage.ts"
 
 /**
  * Where the feed is read, on the page's own origin.
@@ -86,6 +86,15 @@ const isOffset = (text: string): text is Offset => /^\d+_(\d+|inf)$/.test(text)
 const stopped = () => FeedStopped.make({ rebuild: false })
 const unusable = () => FeedStopped.make({ rebuild: true })
 
+// The client gives up at once on any refusal but 429 and 5xx. A 400 to a reading that went on from a stored place says
+// that the server does not know the place, and asking for it again would get the same answer. Every other refusal is
+// about access or the route, so the copy is kept.
+const refusal = (input: { readonly error: Error; readonly wentOn: boolean }): FeedStopped =>
+  input.wentOn && input.error instanceof FetchError && input.error.status === 400 ? unusable() : stopped()
+
+// The client limits only the requests that wait for a change, to 45 seconds. An answer may be large and the line slow.
+const longestSilence = Duration.minutes(5)
+
 interface Delivery {
   readonly handle: O.Option<string>
   readonly offset: string
@@ -133,24 +142,23 @@ const deliveries = Effect.fnUntraced(function* (
   )
   // Without a place that can be read the feed is read from its start.
   const from = place.pipe(
-    O.filterMap(({ handle, offset }) => (isOffset(offset) ? Result.succeed({ handle, offset }) : Result.failVoid)),
-    O.match({
-      onNone: () => ({ offset: "-1" as const }),
-      onSome: ({ handle, offset }) => ({ handle, offset })
-    })
+    O.filterMap(({ handle, offset }) => (isOffset(offset) ? Result.succeed({ handle, offset }) : Result.failVoid))
   )
   // The client remembers by address where the last reading ended, and for a minute holds back the word that a new one
   // is up to date. A name of its own gives each reading a fresh start. `onlySent` drops it from the request.
   const url = new URL(shapePath, input.origin)
   url.searchParams.set("reading", SecureRandom.uuidV4Unsafe())
   const stream = new ShapeStream({
-    ...from,
+    ...O.match(from, {
+      onNone: () => ({ offset: "-1" as const }),
+      onSome: ({ handle, offset }) => ({ handle, offset })
+    }),
     url: url.href,
     headers: { [scopeHeader]: input.scope },
     signal: stop.signal,
     fetchClient: (address, init) => request(onlySent(address), { ...init, ...sameOrigin }),
-    onError: () => {
-      Queue.failCauseUnsafe(inbox, Cause.fail(stopped()))
+    onError: (error) => {
+      Queue.failCauseUnsafe(inbox, Cause.fail(refusal({ error, wentOn: O.isSome(from) })))
     }
   })
   stream.subscribe((messages) => {
@@ -161,7 +169,7 @@ const deliveries = Effect.fnUntraced(function* (
   return inbox
 })
 
-const isUpToDate: (messages: ShapeMessages) => boolean = A.some(
+const isUpToDate: (messages: ReadonlyArray<ShapeMessage>) => boolean = A.some(
   (message) => ShapeMessage.guards.Control(message) && message.headers.control === "up-to-date"
 )
 
@@ -172,7 +180,7 @@ const receive = Effect.fnUntraced(function* (input: {
   const { feed, delivery } = input
   const { guard } = feed
   const replica = yield* InventoryReplica
-  const messages = yield* ShapeMessages.decodeUnknownEffect(delivery.messages).pipe(Effect.mapError(unusable))
+  const messages = yield* ShapeMessage.decodeAnswer(delivery.messages).pipe(Effect.mapError(unusable))
   const handle = yield* delivery.handle.pipe(Effect.fromOption, Effect.mapError(unusable))
   const stored = yield* replica.apply({ batch: { messages, handle, offset: delivery.offset }, guard })
   if (!stored) return yield* unusable()
@@ -190,10 +198,15 @@ const read = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<never, FeedStopped | DatabaseFailure, InventoryReplica | HttpClient.HttpClient | Scope.Scope> {
   const { feed, failures } = input
   const inbox = yield* deliveries(feed)
+  let caughtUp = false
   for (;;) {
-    const delivery = yield* Queue.take(inbox)
+    const delivery = yield* Queue.take(inbox).pipe(
+      Effect.timeoutOrElse({ duration: longestSilence, orElse: () => Effect.fail(stopped()) })
+    )
     const upToDate = yield* receive({ feed, delivery })
-    if (upToDate) yield* Ref.set(failures, 0)
+    // Catching up proves little: the request that waits for a change may still be refused each time.
+    if (upToDate && caughtUp) yield* Ref.set(failures, 0)
+    caughtUp = caughtUp || upToDate
   }
 })
 
@@ -210,8 +223,9 @@ const pause = (failures: number) => Duration.seconds(Num.min(60, 2 ** Num.min(fa
  *
  * **Details**
  *
- * An answer nobody can read, one that continues another feed, and a copy that claims to be complete and is not are
- * different: going on from there would keep the fault, so the copy is read again from the start.
+ * An answer nobody can read, one that continues another feed, a stored place the server refuses, and a copy that claims
+ * to be complete and is not are different: going on from there would keep the fault, so the copy is read again from
+ * the start.
  *
  * @category programs
  */
@@ -228,7 +242,9 @@ export const keepCurrent = Effect.fn("InventoryFeed.keepCurrent")(function* (
     if (rebuild)
       yield* replica
         .discard(feed.guard)
-        .pipe(Effect.ignore({ log: "Debug", message: "The copy could not be dropped and is read on from its place" }))
+        .pipe(
+          Effect.ignoreCause({ log: "Debug", message: "The copy could not be dropped and is read on from its place" })
+        )
     yield* Effect.sleep(pause(before))
   }
 })

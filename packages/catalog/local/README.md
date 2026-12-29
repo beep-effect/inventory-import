@@ -21,7 +21,8 @@ Each change carries the revision on screen. Undo and Redo move the boundary betw
 Start the worker with `Start.cases.Serve.make({ enrollment, feed: true })` when the server offers the feed. Without
 `feed` the worker makes no request. `Compare.make({ skus })` is answered with a `Compared` reply: the
 items found under those SKU keys and the `Coverage` they belong to, with the time of the last check. A key without an
-item is absent only when the coverage is `Verified`. The worker does not announce a change of coverage, so ask again.
+item is absent only when the coverage is `Verified`. An owner from an older release drops the question without a
+reply, so a page must take no answer in time for no copy. The worker does not announce a change of coverage, so ask again.
 
 The reader stores each answer's items and its place in one transaction. The items are shown only after generation,
 count, digest and the head of the inventory's own log all match the marker. A refetch, a lost change or an answer
@@ -34,13 +35,16 @@ Both requests are `GET` on the page's own origin, with the session's cookie, `ca
 Both carry `x-offline-scope`, the scope of the prepared membership. It grants nothing: the server decides from the
 session which organization is read and refuses a scope that is not its own. A 429 or a 5xx on the
 Shape is tried again by the client itself. Any other refusal keeps the copy, ends that reading and starts another after
-a pause that doubles from one second to a minute.
+a pause that doubles from one second to a minute. A 400 to a stored `offset` means that the server does not know the
+place, and the copy is read again from its start: never answer 400 for a question of access. Five minutes without an
+answer also end a reading.
 
 `GET /api/inventory-comparison/shape` goes to the Shape of the organization.
 
 | Part | Contract |
 | --- | --- |
-| Query | Only `offset`, `handle`, `live`, `cursor`, `expired_handle` and `cache-buster`. The first request is `offset=-1`. The server adds the table, the organization's filter, the columns, `replica=full` and the log mode |
+| Query | Only `offset`, `handle`, `live`, `cursor`, `expired_handle` and `cache-buster`. The first request is `offset=-1`. The server adds the table, the filter, the columns, `replica=full` and the log mode |
+| Filter | The organization **and** its published generation, as `ShapeScope` answers. The feed's key has no generation, so with the organization alone two builds of one item collide here. A newly published generation is a new Shape |
 | Columns | `kind`, `item`, `generation` and `body`, each `text` in `electric-schema`, or a type the client leaves as text |
 | Item row | `kind` is `Item`, `item` is `<organization>/<sku>`, `body` is a `ComparisonRecord` as JSON text |
 | Marker row | `kind` is `Coverage`, `item` is the organization, `body` is a `CoverageMarker` as JSON text and `generation` is the marker's own |

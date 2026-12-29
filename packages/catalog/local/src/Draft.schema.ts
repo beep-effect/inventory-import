@@ -365,7 +365,7 @@ const envelope = {
  * @category models
  */
 export class Request extends S.Opaque<Request, { readonly brand: unique symbol }>()(
-  S.Struct({ ...envelope, command: S.Union([Command, Compare]) }).pipe(
+  S.Struct({ ...envelope, command: S.Union([...Command.members, Compare]).pipe(S.toTaggedUnion("_tag")) }).pipe(
     $I.annotate("Request", { description: "One scoped private command" })
   )
 ) {
