@@ -7,6 +7,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -128,14 +129,44 @@ const scene = Effect.gen(function* () {
     yield* watched({ registry, atom: followLiveReviewOf(importId) })
     return registry
   })
-  /** A page that makes these presses while the server refuses its decisions for the role. */
+  /** Makes each press on the review as the one before left it, still unsaved. */
+  const pressEach = Effect.fnUntraced(function* ({
+    registry,
+    presses
+  }: Page & { readonly presses: ReadonlyArray<Act> }): Effect.fn.Return<void> {
+    const before = registry.get(liveReviewWaitingOf(importId))
+    yield* Effect.forEach(
+      presses,
+      (press, index) => {
+        registry.set(liveReviewPressOf(importId), press)
+        return waits({ registry, count: before + index + 1 })
+      },
+      { concurrency: 1, discard: true }
+    )
+  })
+  /** A page that makes these presses before the server answers, which then refuses each for the role. */
   const refused = Effect.fnUntraced(function* (
     presses: ReadonlyArray<Act>
   ): Effect.fn.Return<AtomRegistry.AtomRegistry, never, Scope.Scope> {
-    const registry = yield* opened({ who: ana, client: { ...sender, DecideRow: denied, DecideGroup: denied } })
-    A.forEach(presses, (press) => registry.set(liveReviewPressOf(importId), press))
-    yield* waits({ registry, count: presses.length })
+    const answers = yield* Deferred.make<void>()
+    const deniedThen = () => Effect.andThen(Deferred.await(answers), denied())
+    const registry = yield* opened({ who: ana, client: { ...sender, DecideRow: deniedThen, DecideGroup: deniedThen } })
+    yield* pressEach({ registry, presses })
+    yield* Deferred.succeed(answers, undefined)
     yield* onceActsAnswered({ registry, id: importId })
+    return registry
+  })
+  /** A page that makes each press only after the server refused the one before it for the role. */
+  const refusedInTurn = Effect.fnUntraced(function* (
+    presses: ReadonlyArray<Act>
+  ): Effect.fn.Return<AtomRegistry.AtomRegistry, never, Scope.Scope> {
+    const registry = yield* opened({ who: ana, client: { ...sender, DecideRow: denied, DecideGroup: denied } })
+    yield* Effect.forEach(
+      presses,
+      (press) =>
+        Effect.andThen(pressEach({ registry, presses: [press] }), onceActsAnswered({ registry, id: importId })),
+      { concurrency: 1, discard: true }
+    )
     return registry
   })
   /** A page of this member, each decision delivered to every page as it is saved. */
@@ -154,6 +185,35 @@ const scene = Effect.gen(function* () {
       }
     })
   })
+  /** A colleague's decision of row 2 that no page has received yet: the change it was recorded as. */
+  const colleagueDecides = Effect.fnUntraced(function* ({
+    saw,
+    flags
+  }: {
+    readonly saw: number
+    readonly flags: string
+  }): Effect.fn.Return<number, never, Scope.Scope> {
+    const colleague = yield* world.memberAs(ben)
+    const { reply } = yield* colleague
+      .DecideRow({
+        importId,
+        row: RowId.make("row-2"),
+        step: `colleague-after-${saw}`,
+        opening: 0,
+        sawGroup: 0,
+        covered: false,
+        asItReads: false,
+        saw,
+        sawUndone: 0,
+        flags,
+        madeOn: 0,
+        label: "Decide row 2",
+        redoes: O.none(),
+        notice: ""
+      })
+      .pipe(Effect.orDie)
+    return reply.change
+  })
   /** Her page opened again as an editor. */
   const editorAgain = delivered(ana)
   const saved = sender.ImportReview({ importId }).pipe(
@@ -162,7 +222,20 @@ const scene = Effect.gen(function* () {
   )
   const expectSaved = (rows: ReadonlyArray<string>) =>
     Effect.map(saved, (decisions) => expect(A.map(decisions, (row) => row.row)).toEqual(rows))
-  return { world, sender, waits, opened, refused, delivered, editorAgain, saved, expectSaved }
+  return {
+    world,
+    sender,
+    waits,
+    opened,
+    pressEach,
+    refused,
+    refusedInTurn,
+    delivered,
+    colleagueDecides,
+    editorAgain,
+    saved,
+    expectSaved
+  }
 })
 
 /** Waits for the notices above the review to read as asked. */
@@ -362,29 +435,22 @@ it.effect(
   "two decisions of one row held for a colleague's are one line, and Use mine saves the newest",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const page = yield* scene
-    const editor = yield* page.editorAgain
+    const answers = yield* Deferred.make<void>()
+    const editor = yield* page.opened({
+      who: ana,
+      client: {
+        ...page.sender,
+        DecideRow: (...args: Parameters<typeof page.sender.DecideRow>) =>
+          Deferred.await(answers).pipe(
+            Effect.andThen(page.sender.DecideRow(...args)),
+            Effect.tap(() => page.world.drain)
+          )
+      }
+    })
     // A colleague's decision that her page has not received yet.
-    const colleague = yield* page.world.memberAs(ben)
-    yield* colleague
-      .DecideRow({
-        importId,
-        row: RowId.make("row-2"),
-        step: "leave-out-2",
-        opening: 0,
-        sawGroup: 0,
-        covered: false,
-        asItReads: false,
-        saw: 0,
-        sawUndone: 0,
-        flags: '{"out":true}',
-        madeOn: 0,
-        label: "Leave out row 2",
-        redoes: O.none(),
-        notice: ""
-      })
-      .pipe(Effect.orDie)
-    editor.set(liveReviewPressOf(importId), acceptSku)
-    editor.set(liveReviewPressOf(importId), nameToo)
+    yield* page.colleagueDecides({ saw: 0, flags: '{"out":true}' })
+    yield* page.pressEach({ registry: editor, presses: [acceptSku, nameToo] })
+    yield* Deferred.succeed(answers, undefined)
     yield* AtomRegistry.toStream(editor, liveReviewLinesOf(importId)).pipe(
       Stream.filter((lines) => R.has(lines, "row-2")),
       Stream.take(1),
@@ -403,6 +469,194 @@ it.effect(
     yield* page.waits({ registry: editor, count: 0 })
     const saved = yield* page.saved
     expect(saved[0]?.decision).toMatchObject({ accepted: ["sku"], edits: { name: "Oak Foam Insert" } })
+  })
+)
+
+const nameOnly = Act.cases.Row.make({
+  type: "Row",
+  step: "type-name-only",
+  row: "row-2",
+  label: "Type a name",
+  decision: ReviewDecision.make({ edits: { name: "Oak Foam Insert" } })
+})
+const nameLast = Act.cases.Row.make(Struct.assign(nameOnly, { step: "type-name-last" }))
+
+/** Each line's words above the review. */
+const linesSaid = (registry: AtomRegistry.AtomRegistry) =>
+  A.flatMap(offered(registry), (group) => A.map(group.lines, (line) => line.text))
+
+/** What is left once the person pressed this button on the lines and every act was answered. */
+const afterPress = Effect.fnUntraced(function* ({
+  registry,
+  label
+}: Page & { readonly label: string }): Effect.fn.Return<{
+  readonly unsaved: number
+  readonly lines: ReadonlyArray<string>
+}> {
+  const before = registry.get(liveReviewWaitingOf(importId))
+  pressOnLines({ registry, label })
+  yield* AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
+    Stream.filter((waiting) => waiting < before),
+    Stream.take(1),
+    Stream.runDrain
+  )
+  yield* onceActsAnswered({ registry, id: importId })
+  return { unsaved: registry.get(liveReviewWaitingOf(importId)), lines: linesSaid(registry) }
+})
+
+const typedName = "typed Name: Oak Foam Insert."
+
+it.effect.each([
+  { first: acceptSku, was: "accepted the proposal for SKU.", label: "Use mine", now: typedName },
+  { first: acceptSku, was: "accepted the proposal for SKU.", label: "Keep what is saved", now: "no decision." },
+  { first: leaveOutRow, was: "left out.", label: "Use mine", now: typedName },
+  { first: leaveOutRow, was: "left out.", label: "Keep what is saved", now: "no decision." }
+])(
+  "a decision made after its row's older one was refused does not hide it: $label leaves the older with its own line ($was)",
+  Effect.fnUntraced(function* ({ first, was, label, now }): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    yield* page.refusedInTurn([first, nameOnly])
+    const editor = yield* page.editorAgain
+    yield* page.waits({ registry: editor, count: 2 })
+    expect(linesSaid(editor)).toEqual([`Row 2: saved now: no decision. Yours: ${typedName}`])
+
+    // The older one was not shown, so it is still unsaved, holds Import and now has the line.
+    const newerGone = yield* afterPress({ registry: editor, label })
+    expect(newerGone).toEqual({
+      unsaved: 1,
+      lines: [`Row 2: saved now: ${now} Yours: ${was}`]
+    })
+    const bothGone = yield* afterPress({ registry: editor, label: "Use mine" })
+    expect(bothGone).toEqual({ unsaved: 0, lines: [] })
+    const saved = yield* page.saved
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.decision).toMatchObject({
+      place: first.decision.place,
+      accepted: first.decision.accepted,
+      edits: {}
+    })
+  })
+)
+
+it.effect(
+  "a decision made over one still on its way holds that one only, not the one refused before them",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    const answers = yield* Deferred.make<void>()
+    const lowered = yield* page.opened({
+      who: ana,
+      client: {
+        ...page.sender,
+        DecideRow: (...[command]: Parameters<typeof page.sender.DecideRow>) =>
+          command.step === leaveOutRow.step ? denied() : Effect.andThen(Deferred.await(answers), denied())
+      }
+    })
+    yield* page.pressEach({ registry: lowered, presses: [leaveOutRow] })
+    yield* onceActsAnswered({ registry: lowered, id: importId })
+    yield* page.pressEach({ registry: lowered, presses: [acceptSku, nameToo] })
+    yield* Deferred.succeed(answers, undefined)
+    yield* onceActsAnswered({ registry: lowered, id: importId })
+
+    const editor = yield* page.editorAgain
+    yield* page.waits({ registry: editor, count: 3 })
+    const left = yield* afterPress({ registry: editor, label: "Keep what is saved" })
+    expect(left).toEqual({
+      unsaved: 1,
+      lines: ["Row 2: saved now: no decision. Yours: left out."]
+    })
+  })
+)
+
+it.effect.each([{ label: "Use mine" }, { label: "Keep theirs" }])(
+  "two decisions held for a colleague's in turn are each shown: $label settles the newer alone",
+  Effect.fnUntraced(function* ({ label }): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    // Her page receives a colleague's decision only when it reads again.
+    const editor = yield* page.opened({
+      who: ana,
+      client: {
+        ...page.sender,
+        DecideRow: (...args: Parameters<typeof page.sender.DecideRow>) =>
+          Effect.tap(page.sender.DecideRow(...args), () => page.world.drain)
+      }
+    })
+    const readAgain = Effect.gen(function* () {
+      yield* page.world.drain
+      editor.refresh(importReviewOf(importId))
+      yield* AtomRegistry.getResult(editor, importReviewOf(importId), { suspendOnWaiting: true }).pipe(Effect.orDie)
+      yield* onceActsAnswered({ registry: editor, id: importId })
+    })
+    const change = yield* page.colleagueDecides({ saw: 0, flags: '{"accepted":["sku"]}' })
+    yield* page.pressEach({ registry: editor, presses: [leaveOutRow] })
+    yield* readAgain
+    yield* page.colleagueDecides({ saw: change, flags: "{}" })
+    yield* page.pressEach({ registry: editor, presses: [nameLast] })
+    yield* readAgain
+    expect(editor.get(liveReviewWaitingOf(importId))).toBe(2)
+    const shown = linesSaid(editor)
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toContain(`Yours: ${typedName}`)
+
+    const left = yield* afterPress({ registry: editor, label })
+    expect(left.unsaved).toBe(1)
+    expect(left.lines).toHaveLength(1)
+    expect(left.lines[0]).toContain("Yours: left out.")
+  })
+)
+
+it.effect(
+  "a group decision the server refuses a second time stays unsaved, can be saved again and holds Import",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    yield* page.refused([leaveOutTwo])
+    const asked = yield* Deferred.make<void>()
+    const editor = yield* page.opened({
+      who: ana,
+      client: { ...page.sender, DecideGroup: () => Effect.andThen(Deferred.succeed(asked, undefined), denied()) }
+    })
+    yield* page.waits({ registry: editor, count: 1 })
+    yield* notices({ registry: editor, until: A.some(({ canSave }) => canSave) })
+    saveAgain({ registry: editor, label: "Leave out 2" })
+    yield* Deferred.await(asked)
+    yield* onceActsAnswered({ registry: editor, id: importId })
+    expect(editor.get(liveReviewWaitingOf(importId))).toBe(1)
+
+    const again = yield* page.editorAgain
+    yield* page.waits({ registry: again, count: 1 })
+    yield* notices({ registry: again, until: A.some(({ canSave }) => canSave) })
+    expect(saidBy(again)).toMatchObject([
+      { sentence: "Not saved: Leave out 2. Your role allows this now. Save it again, or dismiss it.", canSave: true }
+    ])
+    saveAgain({ registry: again, label: "Leave out 2" })
+    yield* page.waits({ registry: again, count: 0 })
+    yield* page.expectSaved(["row-3", "row-4"])
+  })
+)
+
+it.effect(
+  "a group decision is not sent once a colleague decided a row outside it, and says the review changed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    yield* page.refused([leaveOutTwo])
+    const colleague = yield* page.delivered(ben)
+    colleague.set(liveReviewPressOf(importId), leaveOutRow)
+    yield* page.waits({ registry: colleague, count: 0 })
+    yield* onceActsAnswered({ registry: colleague, id: importId })
+
+    const editor = yield* page.editorAgain
+    yield* page.waits({ registry: editor, count: 1 })
+    saveAgain({ registry: editor, label: "Leave out 2" })
+    yield* notices({ registry: editor, until: A.every(({ sentence }) => !Str.includes("Your role allows")(sentence)) })
+    yield* onceActsAnswered({ registry: editor, id: importId })
+    expect(saidBy(editor)).toMatchObject([
+      {
+        sentence:
+          "Not saved: Leave out 2. The review changed since you decided. Look at its rows, decide again if you still want to, then dismiss this.",
+        canSave: false
+      }
+    ])
+    expect(editor.get(liveReviewWaitingOf(importId))).toBe(1)
+    yield* page.expectSaved(["row-2"])
   })
 )
 

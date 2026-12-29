@@ -10,7 +10,6 @@ import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as Filter from "effect/Filter"
-import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -67,6 +66,15 @@ import { tabQueueOf } from "../Draft/Draft.atoms.ts"
 import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
 import { groupMovedSince } from "../Draft/GroupResend.rules.ts"
+import {
+  isRow,
+  madeOver,
+  refusedRowsShown,
+  refusedWithin,
+  sentAgainAs,
+  settlingIds,
+  stepsHeldBy
+} from "../Draft/RefusedRows.rules.ts"
 import { retryAfterRematch, retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
 import { readerActFailure, readerActHeldNow } from "../Draft/ReviewActFailure.rules.ts"
 import { acknowledgeAct, applyReviewReceipt, resumeActs, waitingReviewPress } from "../Draft/ReviewActQueue.rules.ts"
@@ -252,21 +260,11 @@ export const liveReviewDecisionsOf = perKey((id: ImportId) =>
   )
 )
 
-const isRow = QueuedCommand.guards.DecideRow
 const isGroupDecision = QueuedCommand.guards.DecideGroup
 
-/** A settlement keeps its alternatives on disk until the receipt releases those exact command ids. */
-const settlingIds = (queue: Queue) =>
-  pipe(
-    queue,
-    A.map(({ act }) => act.settles),
-    A.getSomes,
-    A.flatten,
-    HashSet.fromIterable
-  )
-
 /**
- * A refused row stays visible with the saved decision and the tab's own side.
+ * A refused row stays visible with the saved decision and the tab's own side. A tab's older decision that its newest one
+ * does not hold waits behind it, and has the line once that one is settled.
  *
  * @category constructors
  */
@@ -275,15 +273,13 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
     const read = AsyncResult.value(get(importReviewOf(id)))
     if (O.isNone(read)) return R.empty<string, LineShown>()
     const queue = get(keptQueue(id))
-    const settling = settlingIds(queue)
     const tab = get(thisTab)
     const lifted = get(roleHeldNow)
-    const refusedRows = A.filterMap(
-      queue,
+    const shown = A.filterMap(
+      refusedRowsShown({ queue, tab }),
       Filter.fromPredicateOption((entry) => {
         const { command } = entry.act
-        if (!ReviewActEntry.isRefused(entry) || !isRow(command) || HashSet.has(settling, entry.act.commandId))
-          return O.none()
+        if (!isRow(command)) return O.none()
         const decision = FlagsText.decodeOption(command.flags)
         const saved = O.map(
           A.findFirst(read.value.decisions, (row) => row.row === command.row),
@@ -307,15 +303,8 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
           overtaken,
           refused
         })
-        return O.some({ row: command.row, side, saved, overtaken, origin: O.orElse(entry.act.originTab, () => tab) })
+        return O.some({ row: command.row, side, saved, overtaken })
       })
-    )
-    // A tab's newest decision of a row was made over its older ones and holds the row's whole decision.
-    const shown = pipe(
-      refusedRows,
-      A.reverse,
-      A.dedupeWith((newer, older) => newer.row === older.row && Eq.equals(newer.origin, older.origin)),
-      A.reverse
     )
     return R.map(
       A.groupBy(shown, ({ row }) => row),
@@ -546,6 +535,8 @@ type Input = {
   readonly key: string
   readonly tab: string
   readonly read: O.Option<ReviewRead>
+  /** The queue the review was drawn from when the request was made: what the person saw as they pressed. */
+  readonly drawn: Queue
 }
 
 const remember = ({
@@ -618,7 +609,11 @@ const queueAfter = ({
     sent.failure.outcome,
     {
       SentAgainWithout: () =>
-        Retry.match(rematch, { Hold: held, Drop: dropped, Send: ({ act }) => set(ActWaiting.make({ act })) }),
+        Retry.match(rematch, {
+          Hold: held,
+          Drop: dropped,
+          Send: ({ act: again }) => set(ActWaiting.make({ act: sentAgainAs({ act, again }) }))
+        }),
       NamedAndDropped: dropped,
       PressAgain: dropped,
       NotSaved: () => set(ActNotSaved.make({ act, refusal }))
@@ -756,7 +751,10 @@ const runQueue = apiRuntime.fn<Input>()(
     > {
       const commandId = RequestId.make(SecureRandom.uuidV4Unsafe())
       const act = yield* RunRequest.match(request, {
-        Press: ({ press }) => queuePressOnReview({ importId: id, read, commandId, press }).pipe(Effect.asSome),
+        Press: ({ press }) =>
+          queuePressOnReview({ importId: id, read, commandId, press }).pipe(
+            Effect.map((act) => O.some(madeOver({ act, queue: input.drawn })))
+          ),
         History: ({ step: selected, direction }) =>
           queueHistoryPress({ client, importId: id, read, commandId, selected, direction }),
         Open: () => Effect.succeedNone,
@@ -841,7 +839,10 @@ const runQueue = apiRuntime.fn<Input>()(
       )
     })
 
-    /** Settle each picked row: drop ours for theirs, or send ours again with the decision kept. */
+    /**
+     * Settle each picked row: drop ours for theirs, or send ours again with the decision kept. Only the decisions the
+     * row's line showed at the press go with it, and those they hold.
+     */
     const settle = Effect.fnUntraced(function* ({
       picks,
       read
@@ -849,15 +850,12 @@ const runQueue = apiRuntime.fn<Input>()(
       readonly picks: RunSettle["picks"]
       readonly read: ReviewRead
     }): Effect.fn.Return<void, ReviewQueueNotKept | S.SchemaError, never> {
+      const shownThen = refusedRowsShown({ queue: input.drawn, tab: O.some(input.tab) })
       for (const pick of picks) {
         yield* lock.withPermit(
           Effect.gen(function* () {
             const queue = queueIn({ registry, key })
-            const picked = A.filter(
-              queue,
-              (entry) =>
-                ReviewActEntry.isRefused(entry) && isRow(entry.act.command) && entry.act.command.row === pick.rowId
-            )
+            const picked = refusedWithin({ queue, row: pick.rowId, steps: stepsHeldBy(shownThen) })
             const settling = settlingIds(queue)
             if (A.some(picked, ({ act }) => HashSet.has(settling, act.commandId))) return
             if (Keep.guards.Theirs(pick.keep)) {
@@ -894,7 +892,10 @@ const runQueue = apiRuntime.fn<Input>()(
                 queue,
                 ActWaiting.make({
                   act: QueuedReviewAct.make(
-                    Struct.assign(resent, { settles: O.some(A.map(picked, ({ act }) => act.commandId)) })
+                    Struct.assign(resent, {
+                      settles: O.some(A.map(picked, ({ act }) => act.commandId)),
+                      over: O.some(stepsHeldBy(picked))
+                    })
                   )
                 })
               )
@@ -931,7 +932,7 @@ const runQueue = apiRuntime.fn<Input>()(
                   : Retry.match(retried, {
                       Hold: () => [current],
                       Drop: () => [],
-                      Send: ({ act }) => [ActWaiting.make({ act: QueuedReviewAct.make(Struct.assign(entry.act, act)) })]
+                      Send: ({ act }) => [ActWaiting.make({ act: sentAgainAs({ act: entry.act, again: act }) })]
                     })
               )
             })
@@ -1077,7 +1078,8 @@ const dispatch = ({
         id,
         key,
         tab,
-        read: AsyncResult.value(registry.get(importReviewOf(id)))
+        read: AsyncResult.value(registry.get(importReviewOf(id))),
+        drawn: registry.get(keptQueue(id))
       },
       ended: () => undefined
     })
