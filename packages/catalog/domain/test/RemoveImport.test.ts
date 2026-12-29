@@ -10,7 +10,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -39,7 +38,7 @@ const saved = {
   suggestions: 0
 }
 const answered = (state: unknown) =>
-  S.decodeUnknownEffect(ImportState.State)(state).pipe(
+  ImportState.State.decodeUnknownEffect(state).pipe(
     Effect.flatMap(RemoveImport.decide(remove)),
     Effect.map(A.map((event) => event.change)),
     Effect.provideService(CurrentActor, ana),

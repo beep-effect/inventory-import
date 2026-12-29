@@ -9,7 +9,9 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * What became of the review since an unsaved decision was made.
+ * What became of the review since an unsaved decision was made
+ *
+ * **Details**
  *
  * The decision can be saved as it was only where nothing moved, which a check that is still running or could not be read
  * does not say.

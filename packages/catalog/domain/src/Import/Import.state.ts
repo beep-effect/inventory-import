@@ -405,6 +405,7 @@ export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed]).pip
   }),
   S.toTaggedUnion("status"),
   withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
     is: S.is(schema)
   }))
 )
