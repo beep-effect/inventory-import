@@ -19,6 +19,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -35,7 +36,7 @@ import { FileType } from "@beep/schema/FileType"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { HookRefused, RepoError } from "../../Cli.errors.ts"
-import type { ToolAnswer } from "../../Repo.service.ts"
+import type { RepoShape, ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line, Report } from "../../Report.schema.ts"
 import { render } from "../../Report.schema.ts"
@@ -279,6 +280,7 @@ interface LawSaid {
 /** Each law and its words on the file, run in the file's checkout; a law that does not refuse, or fails, says none. */
 const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
   readonly main: EditLedger
+  readonly repo: O.Option<RepoShape>
   readonly spec: LawHookSpec
   readonly edited: Edited
 }): Effect.fn.Return<ReadonlyArray<LawSaid>, RepoError | PlatformError.BadArgument, Platform> {
@@ -303,7 +305,12 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
         { concurrency: 1 }
       )
     ),
-    within(Repo.layer({ cwd: input.edited.root }))
+    within(
+      O.match(input.repo, {
+        onNone: () => Repo.layer({ cwd: input.edited.root }),
+        onSome: (repo) => Layer.succeed(Repo, repo)
+      })
+    )
   )
 })
 
@@ -368,6 +375,7 @@ interface Refusal {
 /** A law hook's refusal on a file, from the file's own checkout: this process, or that checkout's program. */
 const refusalOn = Effect.fn("EditHook.refusalOn")(function* (input: {
   readonly main?: EditLedger
+  readonly repo?: RepoShape
   readonly hook: LawHook
   readonly edited: Edited
   readonly payload: string
@@ -375,7 +383,12 @@ const refusalOn = Effect.fn("EditHook.refusalOn")(function* (input: {
 }): Effect.fn.Return<Refusal, RepoError | PlatformError.BadArgument, Repo | Platform> {
   if (input.edited.root === input.here) {
     const main = O.getOrElse(O.fromUndefinedOr(input.main), editLedger)
-    const said = yield* lawWords({ spec: lawHooks[input.hook], edited: input.edited, main })
+    const said = yield* lawWords({
+      spec: lawHooks[input.hook],
+      edited: input.edited,
+      main,
+      repo: O.fromUndefinedOr(input.repo)
+    })
     const lines = A.flatMap(said, ({ lines }) => lines)
     return {
       refusal: A.match(lines, { onEmpty: O.none, onNonEmpty: (words) => O.some(A.join(words, "\n")) }),
@@ -397,6 +410,7 @@ const refusalOn = Effect.fn("EditHook.refusalOn")(function* (input: {
 const lawHookAnswerOn = Effect.fn("EditHook.lawHookAnswerOn")(
   function* (input: {
     readonly main?: EditLedger
+    readonly repo?: RepoShape
     readonly hook: LawHook
     readonly deferHints: boolean
     readonly edited: Edited
@@ -440,11 +454,13 @@ export const saidAsOne = (answers: ReadonlyArray<LawHookAnswer>): O.Option<LawHo
  * The three law hooks' answers on one file, said as one: every refusal, in the order defaults, shapes, idioms, each
  * as `refuse` would print it alone, so standard error holds what the three hooks wrote one after another, and the
  * idioms hint, when `hook idioms` gave one. Each hook is asked as it would be alone, and one that fails says nothing.
+ * A caller that has already read the edited checkout gives it as `repo`, and the laws read through it.
  *
  * @category programs
  */
 export const lawHooksAnswerOn = Effect.fn("EditHook.lawHooksAnswerOn")(function* (input: {
   readonly main?: EditLedger
+  readonly repo?: RepoShape
   readonly edited: Edited
   readonly payload: string
   readonly here: string
