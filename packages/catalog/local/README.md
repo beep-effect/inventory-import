@@ -19,7 +19,7 @@ Each change carries the revision on screen. Undo and Redo move the boundary betw
 ## The copy of the inventory
 
 Start the worker with `Start.cases.Serve.make({ enrollment, feed: true })` when the server offers the feed. Without
-`feed` the worker makes no request. `Command.cases.Compare.make({ skus })` is answered with a `Compared` reply: the
+`feed` the worker makes no request. `Compare.make({ skus })` is answered with a `Compared` reply: the
 items found under those SKU keys and the `Coverage` they belong to, with the time of the last check. A key without an
 item is absent only when the coverage is `Verified`. The worker does not announce a change of coverage, so ask again.
 

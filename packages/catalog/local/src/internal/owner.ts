@@ -16,7 +16,7 @@ import type * as HttpClient from "effect/http/HttpClient"
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
 
 import type { Start } from "../Draft.schema.ts"
-import { Command, Enrollment, Reply, Request } from "../Draft.schema.ts"
+import { Command, Compare, Enrollment, Reply, Request } from "../Draft.schema.ts"
 import { execute } from "./draftStore.ts"
 import { keepCurrent } from "./inventoryFeed.ts"
 import { InventoryReplica } from "./inventoryReplica.ts"
@@ -32,7 +32,7 @@ const answer = Effect.fnUntraced(function* (input: {
   const { request, guard } = input
   const { enrollment, owner, tab, id, command } = request
   const route = { enrollment, owner, tab, id }
-  if (Command.guards.Compare(command)) {
+  if (Compare.is(command)) {
     const replica = yield* InventoryReplica
     const found = yield* replica.compare({ skus: command.skus, guard })
     return Reply.cases.Compared.make({ ...route, ...found })
@@ -90,7 +90,7 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
     const { command, id, tab } = request
     const guard = Effect.suspend(() =>
       request.owner === owner && request.enrollment.grant === enrollment.grant
-        ? check(!Command.guards.Read(command) && !Command.guards.Compare(command))
+        ? check(!Command.guards.Read(command) && !Compare.is(command))
         : Effect.fail(denied())
     )
     const result = yield* answer({ request, guard }).pipe(

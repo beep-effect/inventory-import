@@ -13,11 +13,11 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { Command, Enrollment, Reply, Start, comparedAtOnce } from "@inventory/catalog-local/Draft"
+import { Compare, Enrollment, Reply, Start, comparedAtOnce } from "@inventory/catalog-local/Draft"
 
 const { Serve } = Start.cases
 const schemas: R.ReadonlyRecord<string, S.Codec<unknown, unknown>> = {
-  Compare: Command.cases.Compare,
+  Compare,
   Compared: Reply.cases.Compared,
   Start
 }
@@ -45,7 +45,7 @@ describe("what a tab and the worker say to each other", () => {
     "refuses more keys than one question may hold",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const reads = (count: number) =>
-        Effect.isSuccess(S.decodeEffect(Command.cases.Compare.fields.skus)(A.makeBy(count, (n) => `S-${n}`)))
+        Effect.isSuccess(S.decodeEffect(Compare.fields.skus)(A.makeBy(count, (n) => `S-${n}`)))
       const most = yield* reads(comparedAtOnce)
       const over = yield* reads(comparedAtOnce + 1)
       expect([most, over]).toEqual([true, false])

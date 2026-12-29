@@ -26,7 +26,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
 
 import { Coverage } from "@inventory/catalog-contract/Comparison/values/Coverage.value"
-import { Command, Enrollment, Reply, Request, Start } from "@inventory/catalog-local/Draft"
+import { Command, Compare, Enrollment, Reply, Request, Start } from "@inventory/catalog-local/Draft"
 
 import { InventoryReplica } from "../src/internal/inventoryReplica.ts"
 import { migrations } from "../src/internal/migrations.ts"
@@ -45,14 +45,14 @@ type Services = Database | InventoryReplica | Digest.Digest | HttpClient.HttpCli
 type Failure = DatabaseFailure | S.SchemaError
 
 const oak = "SHH-9574"
-const compare = Command.cases.Compare.make({ skus: [oak, "SHH-0001"] })
+const compare = Compare.make({ skus: [oak, "SHH-0001"] })
 const denied = DatabaseFailure.make({ during: "Transaction" })
 
 const isVerified = (reply: Reply): boolean => Reply.guards.Compared(reply) && Coverage.guards.Verified(reply.coverage)
 
 interface Tab {
   /** Sends one command and waits for the reply that names this tab and this request. */
-  readonly ask: (command: Command) => Effect.Effect<Reply, S.SchemaError>
+  readonly ask: (command: Request["command"]) => Effect.Effect<Reply, S.SchemaError>
 }
 
 const openTab = Effect.fnUntraced(function* (input: {

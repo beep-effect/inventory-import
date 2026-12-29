@@ -239,19 +239,50 @@ const edit = {
 }
 
 /**
- * How many SKU keys one `Compare` command may name. A longer file is asked for in parts.
+ * How many SKU keys one `Compare` question may name. A longer file is asked for in parts.
  *
  * @category constants
  */
 export const comparedAtOnce = 5000
 
 /**
+ * A question to the verified copy of the inventory
+ *
+ * **Details**
+ *
+ * It reads the copy this browser already holds and touches no draft, so it carries no revision and is no `Command`.
+ *
+ * @see {@link Compare.Encoded} for the shape copied between runtimes.
+ * @category models
+ */
+export class Compare extends S.Opaque<Compare, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Compare", {
+    skus: S.Array(S.String.check(S.isMinLength(1), S.isMaxLength(64)))
+      .check(S.isMaxLength(comparedAtOnce))
+      .annotateKey({ description: "The SKU keys to look up in the verified copy" })
+  }).pipe($I.annotate("Compare", { description: "A question to the verified copy of the inventory" }))
+) {
+  static readonly is = S.is(this)
+}
+export declare namespace Compare {
+  /**
+   * The question copied to the worker.
+   *
+   * @see {@link Compare} for validation when reading this representation.
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "Compare"
+    readonly skus: ReadonlyArray<string>
+  }
+}
+
+/**
  * A local request with no network destination
  *
  * **Details**
  *
- * The complete private command set. No operation uploads a file or changes inventory. `Compare` reads the verified
- * copy of the inventory that this browser already holds.
+ * The complete private command set. No operation uploads a file or changes inventory.
  *
  * @see {@link Command.Encoded} for the shape copied between runtimes.
  * @category models
@@ -262,12 +293,7 @@ export const Command = S.Union([
   S.TaggedStruct("Apply", { ...edit, change: Change }),
   S.TaggedStruct("Continue", edit),
   S.TaggedStruct("Undo", edit),
-  S.TaggedStruct("Redo", edit),
-  S.TaggedStruct("Compare", {
-    skus: S.Array(S.String.check(S.isMinLength(1), S.isMaxLength(64)))
-      .check(S.isMaxLength(comparedAtOnce))
-      .annotateKey({ description: "The SKU keys to look up in the verified copy" })
-  })
+  S.TaggedStruct("Redo", edit)
 ]).pipe(S.toTaggedUnion("_tag"), $I.annotate("Command", { description: "A local request with no network destination" }))
 export type Command = typeof Command.Type
 export declare namespace Command {
@@ -284,7 +310,6 @@ export declare namespace Command {
     | { readonly _tag: "Continue"; readonly id: string; readonly revision: number }
     | { readonly _tag: "Undo"; readonly id: string; readonly revision: number }
     | { readonly _tag: "Redo"; readonly id: string; readonly revision: number }
-    | { readonly _tag: "Compare"; readonly skus: ReadonlyArray<string> }
 }
 
 /**
@@ -340,7 +365,7 @@ const envelope = {
  * @category models
  */
 export class Request extends S.Opaque<Request, { readonly brand: unique symbol }>()(
-  S.Struct({ ...envelope, command: Command }).pipe(
+  S.Struct({ ...envelope, command: S.Union([Command, Compare]) }).pipe(
     $I.annotate("Request", { description: "One scoped private command" })
   )
 ) {
@@ -360,7 +385,7 @@ export declare namespace Request {
     readonly owner: string
     readonly tab: string
     readonly id: string
-    readonly command: Command.Encoded
+    readonly command: Command.Encoded | Compare.Encoded
   }
 }
 

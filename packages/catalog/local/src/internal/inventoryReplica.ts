@@ -234,6 +234,29 @@ const store = Effect.fnUntraced(function* (input: {
   for (const part of A.chunksOf(rows, rowsAtOnce)) yield* tx.insert(comparisonReplica).values(part).pipe(query)
 })
 
+const keep = Effect.fnUntraced(function* (input: {
+  readonly tx: Builders
+  readonly batch: Batch
+  readonly held: O.Option<Checkpoint>
+  readonly organizationId: Checkpoint["organizationId"]
+  readonly changes: Changes
+}): Effect.fn.Return<void, DatabaseFailure | S.SchemaError> {
+  const { tx, batch, held, organizationId, changes } = input
+  const marker = O.match(changes.marker, {
+    onNone: () => O.flatMap(held, (row) => row.marker),
+    onSome: O.map((row) => row.body)
+  })
+  const place = yield* Checkpoint.encodeEffect(
+    Checkpoint.make({ handle: batch.handle, reached: batch.offset, organizationId, marker })
+  )
+  yield* tx
+    .insert(comparisonCheckpoint)
+    .values(place)
+    .onConflictDoUpdate({ target: comparisonCheckpoint.single, set: place })
+    .pipe(query)
+  if (O.isSome(changes.marker) || !HashMap.isEmpty(changes.items)) yield* outdate(tx)
+})
+
 const applyBatch = Effect.fnUntraced(function* (input: {
   readonly tx: Builders
   readonly batch: Batch
@@ -250,19 +273,7 @@ const applyBatch = Effect.fnUntraced(function* (input: {
   yield* guard
   // The stream has already gone back to its start here, so there is no place to keep.
   if (batch.offset === "-1") return true
-  const marker = O.match(changes.marker, {
-    onNone: () => O.flatMap(held, (row) => row.marker),
-    onSome: O.map((row) => row.body)
-  })
-  const place = yield* Checkpoint.encodeEffect(
-    Checkpoint.make({ handle: batch.handle, reached: batch.offset, organizationId: A.head(organizations), marker })
-  )
-  yield* tx
-    .insert(comparisonCheckpoint)
-    .values(place)
-    .onConflictDoUpdate({ target: comparisonCheckpoint.single, set: place })
-    .pipe(query)
-  if (O.isSome(changes.marker) || !HashMap.isEmpty(changes.items)) yield* outdate(tx)
+  yield* keep({ tx, batch, held, organizationId: A.head(organizations), changes })
   return true
 })
 
