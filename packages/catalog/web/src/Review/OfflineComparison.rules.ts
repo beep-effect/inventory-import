@@ -34,21 +34,16 @@ export interface Comparison {
   readonly asked: HashSet.HashSet<string>
 }
 
-/**
- * What the review knows of this browser's copy of the inventory: there is none to ask, it has not answered yet, or it
- * answered. Only an answer can say that the copy never synced.
- *
- * @category models
- */
 export type InventoryCopy = Data.TaggedEnum<{
   readonly NotOffered: {}
   readonly Unanswered: {}
   readonly Answered: { readonly answer: Comparison }
 }>
 /**
- * Constructors and guards for what the review knows of the copy.
+ * What the review knows of this browser's copy of the inventory: there is none to ask, it has not answered yet, or it
+ * answered. Only an answer can say that the copy never synced.
  *
- * @category constructors
+ * @category models
  */
 export const InventoryCopy = Data.taggedEnum<InventoryCopy>()
 
