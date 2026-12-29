@@ -171,22 +171,24 @@ const groupAudit = ({
 layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
   it.effect(
     "refuses a removed active organization and falls back to Prairie only without a selection",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | MemberDirectory> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      PeopleStore | MemberDirectory | MemberRowStore
+    > {
       const people = yield* PeopleStore
       const directory = yield* MemberDirectory
-      const removed = yield* people.remove(
-        RemovePersonWrite.make({
-          member: MemberId.make("mem_dana_northline"),
-          audit: Activity.make(
-            Struct.assign(audit(firstId), {
-              organizationId: northline,
-              actorId: MemberId.make("mem_elena"),
-              actorName: "Elena Sokolova"
-            })
-          )
+      const rows = yield* MemberRowStore
+      yield* rows.write(
+        MemberRowWrite.cases.Removed.make({
+          place: WritePlace.make({ stream: "Organization/org_northline", seq: 1 }),
+          at: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z"),
+          organizationId: northline,
+          memberId: MemberId.make("mem_dana_northline"),
+          role: "viewer",
+          by: MemberId.make("mem_elena")
         })
       )
-      expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
 
       const selected = SignedInUser.make({
         userId: danaUser,
@@ -1068,14 +1070,22 @@ layer(adapters, { buildPerTest: true })("reader preferences through Better Auth"
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       StorageUnavailable | void,
-      BetterAuth | PeopleStore | ReaderPreferences
+      BetterAuth | MemberRowStore | ReaderPreferences
     > {
-      const people = yield* PeopleStore
+      const rows = yield* MemberRowStore
       const preferences = yield* ReaderPreferences
       const marcusHeaders = yield* signInAs("marcus@example-works.test")
 
-      const removed = yield* people.remove(RemovePersonWrite.make({ member: marcus, audit: audit(firstId) }))
-      expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
+      yield* rows.write(
+        MemberRowWrite.cases.Removed.make({
+          place: WritePlace.make({ stream: "Organization/org_prairie", seq: 1 }),
+          at: DateTime.makeUnsafe("2026-11-14T00:00:00.000Z"),
+          organizationId: prairie,
+          memberId: marcus,
+          role: "editor",
+          by: dana
+        })
+      )
 
       const refused = yield* preferences
         .save({ member: prairieMarcus, language: readerTags.spanish })
