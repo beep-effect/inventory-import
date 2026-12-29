@@ -106,7 +106,13 @@ export function WorkspacePage({ state }: WorkspacePageProps) {
         {O.isNone(draft) ? (
           <OfflineUpload choose={chooseFile} busy={busy} editable={access.editable} onProblem={say} />
         ) : (
-          <LocalDraft draft={draft.value} retry={retry} busy={busy || O.isSome(retry)} editable={access.editable} />
+          <LocalDraft
+            draft={draft.value}
+            retry={retry}
+            busy={busy || O.isSome(retry)}
+            editable={access.editable}
+            feed={access.feed}
+          />
         )}
       </div>
     </main>
