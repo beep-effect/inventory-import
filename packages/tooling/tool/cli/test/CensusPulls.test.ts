@@ -407,6 +407,7 @@ describe("the paging of the GraphQL read", () => {
       updatedAt: at(updated),
       closedAt: O.none(),
       mergedAt: O.none(),
+      mergeCommit: O.none(),
       files: O.some(filesOf({ paths: ["docs/a.md"], more: true }))
     })
 
@@ -443,6 +444,7 @@ describe("the paging of the GraphQL read", () => {
             updatedAt: "2026-12-02T00:00:00Z",
             closedAt: null,
             mergedAt: null,
+            mergeCommit: null,
             files: pageOf({ path: "docs/a.md", next: "second" })
           }
         ]

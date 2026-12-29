@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -31,6 +32,35 @@ export interface Comparison {
   readonly coverage: Coverage
   readonly items: ReadonlyArray<ItemFields>
   readonly asked: HashSet.HashSet<string>
+}
+
+export type InventoryCopy = Data.TaggedEnum<{
+  readonly NotOffered: {}
+  readonly Unanswered: {}
+  readonly Answered: { readonly answer: Comparison }
+}>
+/**
+ * What the review knows of this browser's copy of the inventory: there is none to ask, it has not answered yet, or it
+ * answered. Only an answer can say that the copy never synced.
+ *
+ * @category models
+ */
+export const InventoryCopy = Data.taggedEnum<InventoryCopy>()
+
+/**
+ * Tell a copy that has not answered from one that is not offered. A first question that failed counts as no answer.
+ *
+ * @category constructors
+ */
+export const inventoryCopy = (input: {
+  readonly offered: boolean
+  readonly last: O.Option<Comparison>
+}): InventoryCopy => {
+  if (!input.offered) return InventoryCopy.NotOffered()
+  return O.match(input.last, {
+    onNone: () => InventoryCopy.Unanswered(),
+    onSome: (answer) => InventoryCopy.Answered({ answer })
+  })
 }
 
 /** The longest SKU key an item can have. A longer one is no item's, so there is nothing to ask. */
@@ -63,17 +93,13 @@ export const comparedKeys = (draft: {
  *
  * @category predicates
  */
-export const checkPending = (input: {
-  readonly comparison: O.Option<Comparison>
-  readonly row: ReviewedRow
-}): boolean => {
-  const { comparison, row } = input
+export const checkPending = (input: { readonly copy: InventoryCopy; readonly row: ReviewedRow }): boolean => {
+  const { copy, row } = input
   if (O.isSome(row.comparedSku)) return false
+  if (!InventoryCopy.$is("Answered")(copy)) return true
+  const { asked, coverage } = copy.answer
   const key = skuKey({ sku: row.values.sku })
-  return !O.exists(
-    comparison,
-    ({ asked, coverage }) => Coverage.guards.Verified(coverage) && (!askable(key) || HashSet.has(asked, key))
-  )
+  return !Coverage.guards.Verified(coverage) || (askable(key) && !HashSet.has(asked, key))
 }
 
 /**
@@ -91,11 +117,3 @@ export const provisionalReasons = (row: ReviewedRow): string =>
     ),
     " "
   )
-
-/**
- * When the copy was last found complete, or none when it never was.
- *
- * @category getters
- */
-export const lastVerified = (comparison: O.Option<Comparison>) =>
-  O.flatMap(comparison, ({ coverage }) => (Coverage.guards.Never(coverage) ? O.none() : O.some(coverage.verifiedAt)))

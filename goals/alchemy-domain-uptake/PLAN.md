@@ -18,7 +18,7 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 | 3 | 3: the import's write side: stage, acts, confirm, take-back, `DraftRows`, `Item` and its saga | 72: access-05, catalog-02, catalog-03, catalog-04, catalog-05, catalog-06, catalog-07, catalog-08, catalog-09, catalog-10, catalog-11, catalog-12, catalog-13, catalog-14, catalog-15, catalog-16, catalog-17, catalog-18, catalog-19, catalog-20, catalog-21, catalog-22, catalog-23, catalog-24, catalog-25, catalog-26, catalog-27, catalog-28, catalog-29, catalog-30, host-14, host-15, host-16, host-17, host-18, host-19, host-20, host-21, host-22, host-23, tests-15, tests-16, tests-17, tests-18, tests-19, tests-20, tests-21, tests-22, tests-23, tests-24, tests-25, tests-26, web-09, web-10, web-11, web-12, web-13, web-14, web-15, web-16, web-17, web-18, web-19, web-20, web-21, web-22, web-23, web-24, web-25, web-26, web-27, web-28 | 11 S, 32 M, 23 L, 6 XL | move 2; the move's open decisions | done [proof](history/2026-12-29-the-finished-moves-proved.md) |
 | 4 | 4: the Items page as queries, `EditItem` as a command | 12: catalog-31, catalog-32, catalog-33, catalog-34, host-24, tests-27, tests-28, tests-29, web-29, web-30, web-31, web-32 | 2 S, 7 M, 3 L | move 3 | done [proof](history/2026-12-29-the-finished-moves-proved.md) |
 | 5 | 5: the rest of the import: `Upload`, suggestions as a saga, the lists, `ImportHistory` | 20: catalog-35, catalog-36, catalog-37, catalog-38, catalog-39, catalog-40, catalog-41, catalog-42, catalog-43, catalog-44, host-25, host-26, tests-30, tests-31, tests-32, usage-06, usage-07, web-33, web-34, web-35 | 6 S, 11 M, 2 L, 1 XL | move 3 | done [proof](history/2026-12-29-the-finished-moves-proved.md) |
-| 6 | 6: people: `Organization`, `Member`, `MemberEmail`, `AdminApi` | 34: access-06, access-07, access-08, access-09, access-10, access-11, access-12, access-13, access-14, access-15, access-16, access-17, access-18, access-19, access-20, access-21, access-22, access-23, access-24, host-27, host-28, host-29, host-30, ops-01, ops-02, tests-33, tests-34, tests-35, tests-36, web-36, web-37, web-38, web-39, web-40 | 7 S, 19 M, 6 L, 2 XL | move 3 (D21a answered: [decision](../../explorations/alchemy-domain/decisions/2026-12-14-moves-5-and-6-decisions-d43-d44-d21a.md)) | doing [notes](history/2026-12-16-move-6-held-directory.md) |
+| 6 | 6: people: `Organization`, `Member`, `MemberEmail`, `AdminApi` | 34: access-06, access-07, access-08, access-09, access-10, access-11, access-12, access-13, access-14, access-15, access-16, access-17, access-18, access-19, access-20, access-21, access-22, access-23, access-24, host-27, host-28, host-29, host-30, ops-01, ops-02, tests-33, tests-34, tests-35, tests-36, web-36, web-37, web-38, web-39, web-40 | 7 S, 19 M, 6 L, 2 XL | move 3 (D21a answered: [decision](../../explorations/alchemy-domain/decisions/2026-12-14-moves-5-and-6-decisions-d43-d44-d21a.md)) | done [proof](history/2026-12-29-move-6-proved.md) |
 | 7 | 7: `Usage` on Durable Objects (no cluster), legacy `modelCall` dropped, admin live allowance page | 5: host-31, ops-03, tests-37, usage-08, usage-09 | 2 S, 1 M, 1 L, 1 XL | move 2 ([decision](../../explorations/alchemy-domain/decisions/2026-12-14-usage-stays-on-durable-objects-no-cluster-in-move-7.md)) | done [notes](history/2026-12-15-move-7-usage-on-durable-objects.md) |
 | 8 | 8: mail, the channel, Discord sign-in, scores, the suggestions' object | 9: access-25, access-26, access-27, catalog-45, catalog-46, catalog-47, host-32, usage-10, web-41 | 2 S, 5 M, 2 L | move 6 (D45–49, D52–53, D60–62 answered: [decision](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md); stops only for missing vendor account/domain) | done [proof](history/2026-12-29-the-finished-moves-proved.md) |
 | 9 | 9: the operator's surface: CLI, HTTP document, tools, MCP, analytics | 10: host-33, ops-04, ops-05, ops-06, ops-07, ops-08, ops-09, tests-38, usage-11, web-42 | 5 S, 4 M, 1 L | moves 3 and 6 (D50–51, D54 answered: [decision](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md)) | done [proof](history/2026-12-29-the-finished-moves-proved.md) |
@@ -36,8 +36,9 @@ December 29. The same day catalog-18, catalog-40, catalog-43, host-20, host-25 a
 need no deployment, after the [December 29 decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md)
 took away every requirement for something deployed. Then web-14 was [timed](history/2026-12-29-the-early-view-request-timed.md)
 and web-35 [seen on screen](history/2026-12-29-the-history-lines-seen-on-screen.md), both on the local app. Last came
-access-08, with [#2530](https://github.com/beep-effect/inventory-import/pull/2530). That makes
-it **193 done, 27 closed, 1 open**.
+access-08, with [#2530](https://github.com/beep-effect/inventory-import/pull/2530), and access-22, with
+[#2554](https://github.com/beep-effect/inventory-import/pull/2554). That makes it **194 done, 27 closed, 0 open**,
+counted again over the lists below: 221 different ids, the same 221 the inventory has.
 The earlier audit of the same day, read at [718aa281cf](https://github.com/beep-effect/inventory-import/commit/718aa281cf39af8340e910634f9940c45ffd683e),
 counted 157 done, 27 closed and 37 open. The pull requests merged since finished 24 of those 37, and none of the 157
 was reopened. The last four are ops-01, ops-02 and web-26, with [#2421](https://github.com/beep-effect/inventory-import/pull/2421),
@@ -59,19 +60,14 @@ web-26. host-23 was read again after #2419 and #2424. The other `done` and `clos
 audit as they were.
 The [acceptance list](SPEC.md#acceptance) also needs the paired check results for each move. A merge alone supplies neither.
 Moves 3, 4, 5, 8, 9 and 10 have them in [one full run on December 29](history/2026-12-29-the-finished-moves-proved.md), made after all six.
-Move 6 needs its own.
+A second full run, [made after move 6's last code change](history/2026-12-29-move-6-proved.md), passed with all ten moves in it.
 
 ### Open inventory items
 
-- **Move 6** (1) access-22.
-
-By what each one waits for:
-
-- **Code or a test that can be built now** (0): none. All ten
-  [settled steps](history/2026-12-25-how-the-old-import-tables-leave.md) that end the second write to D1 and drop the
-  old import tables are merged.
-- **The end of the site's own writer of people** (1): access-22. Every organization on every stage has to be founded
-  first, and then that writer is removed. Nobody starts on it before.
+None. All ten [settled steps](history/2026-12-25-how-the-old-import-tables-leave.md) that end the second write to D1
+and drop the old import tables are merged, and the site's own writer of people is gone (access-22). No organization had
+to be founded for that: one that no operator has set up shows its people and refuses every change to them
+([decision](../../decisions/2026-12-29-people-are-changed-only-after-an-organization-is-set-up.md)).
 
 ### Limits of what is done
 
@@ -417,7 +413,7 @@ See the [staging and reaction controls](history/2026-12-22-reaction-controls.md)
 
 ### Move 6: Membership and departure
 
-22 done, 10 closed, 2 open.
+24 done, 10 closed, 0 open.
 
 See the [People previews](history/2026-12-16-move-6-held-directory.md), [membership controls](history/2026-12-22-membership-and-notices.md) and [lasting list decision](../../explorations/alchemy-domain/decisions/2026-12-23-keep-a-list-per-organization.md). The [decisions below](#closed-by-decision) give the scope of the People query and readable rows.
 
@@ -441,7 +437,7 @@ See the [People previews](history/2026-12-16-move-6-held-directory.md), [members
   [AccessQueries.story.test.ts](../../packages/access/domain/test/AccessQueries.story.test.ts), [AccessD1.slow.test.ts](../../packages/access/host/test/AccessD1.slow.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
 - **access-15** `done` Validation stops subsequent delivery and expiry closes a quiet watch after removal. The December 15 decision excludes a separate policy.
   [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts), [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts), [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
-- **access-16** `done` Membership refusals and replay use account claims. The December 16 founding decision retains the earlier path for unfounded organizations.
+- **access-16** `done` Membership refusals and replay use account claims. The earlier path for organizations without a founding ended with access-22.
   [Members.story.test.ts](../../packages/access/domain/test/Members.story.test.ts), [Adding.story.test.ts](../../packages/access/domain/test/Adding.story.test.ts), [MemberRows.slow.test.ts](../../packages/access/host/test/MemberRows.slow.test.ts)
 - **access-17** `done` The stack test runs the seed a second time, which records no event and leaves the same people and activity. The in-process test compares two runs as well.
   [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts), [SeedPeople.slow.test.ts](../../apps/inventory/test/server/SeedPeople.slow.test.ts)
@@ -450,9 +446,9 @@ See the [People previews](history/2026-12-16-move-6-held-directory.md), [members
 - **access-19** `closed` December 15 People decision. Names and email come from account data and membership events hold IDs.
 - **access-20** `closed` December 15 scope decision. The signed brief excludes ERP vocabulary links.
 - **access-21** `closed` Decision 21a assigns founding to an operator and retains the account on refusal. No signup saga.
-- **access-22** `open` Do not start on this yet. The registry, the port list and `Access.memory.ts` are gone, and a test builds the whole `Access` layer in memory. The site's people, groups and activity tests still run on `PeopleStore.memory`, `GroupStore.memory` and `AuditTrailStore.memory` over one hand-kept state. These twins cover the site's own writer of people, which still serves every organization without a founding ([December 16 decision](../../explorations/alchemy-domain/decisions/2026-12-16-an-organizations-people-writes-move-to-the-model-at-its-founding.md)). First every organization on every stage, [production's included](../../explorations/alchemy-domain/decisions/2026-12-16-productions-people-become-facts-by-the-earliest-admin-founding.md), has to be founded. Then that writer is removed, and the twins and their tests go with it.
-  [AccessApis.api.test.ts](../../packages/access/domain/test/AccessApis.api.test.ts), [ScimLifecycle.slow.test.ts](../../apps/inventory/test/server/ScimLifecycle.slow.test.ts), [ModelWorker.test.ts](../../apps/model/test/ModelWorker.test.ts), [People.test.ts](../../packages/access/domain/test/People.test.ts), [Groups.test.ts](../../packages/access/domain/test/Groups.test.ts), [Activity.test.ts](../../packages/access/domain/test/Activity.test.ts)
-- **access-23** `done` The last-admin and missing-member stories and both sentences are covered. Add and pre-founding writes still need their HTTP inputs by decision.
+- **access-22** `done` The site's own writer of people is deleted, with the switch that chose it, its half of the memory twin and its tests. An add, a role change and a removal go to the access model alone, and an organization that no operator has set up refuses each and stores nothing ([decision](../../decisions/2026-12-29-people-are-changed-only-after-an-organization-is-set-up.md)). A law refuses a write to Better Auth's member tables outside the files it names. The registry, the port list and `Access.memory.ts` went earlier, and a test builds the whole `Access` layer in memory. The memory twins of the reads stay, over one shared state: `PeopleStore`, `GroupStore`, `AuditTrailStore` and `MemberDirectory`.
+  [People.test.ts](../../packages/access/domain/test/People.test.ts), [PeopleOnModel.test.ts](../../packages/access/domain/test/PeopleOnModel.test.ts), [People.slow.test.ts](../../apps/inventory/test/server/People.slow.test.ts), [AuthTableWrites.test.ts](../../packages/tooling/tool/cli/test/AuthTableWrites.test.ts), [AccessApis.api.test.ts](../../packages/access/domain/test/AccessApis.api.test.ts), [ModelWorker.test.ts](../../apps/model/test/ModelWorker.test.ts)
+- **access-23** `done` The last-admin and missing-member stories and both sentences are covered. The site's add still takes its HTTP input by decision. Writes before a founding ended with access-22.
   [Members.story.test.ts](../../packages/access/domain/test/Members.story.test.ts), [People.test.ts](../../packages/access/web/test/People/People.test.ts)
 - **access-24** `done` "resumes after founding and a partial roster, then preserves all links and activity on replay" runs the seed twice, and the ledger test holds that the accounts file writes no member row. A local Alchemy stack still links members in SQL and founds its stored organizations when it starts; plain Vite founds nothing. No preview or staging run was made.
   [SeedPeople.slow.test.ts](../../apps/inventory/test/server/SeedPeople.slow.test.ts), [MigrateLedger.slow.test.ts](../../apps/inventory/cli/test/MigrateLedger.slow.test.ts), [StagePlan.test.ts](../../packages/infra/test/StagePlan.test.ts)
@@ -678,7 +674,9 @@ That closes the following five items.
 
 ## Current blocker
 
-None for move 1. He signed the brief on 2026-11-26 ("I've approved", the exploration's DECISIONS). Moves 1 to 5 and 7 to 10 are done. Move 6 is open for access-22. The pin holds `@alchemy.run/better-auth` since his re-pin of 2026-11-26 (`@alchemy.run/test` is npm's build, which the registry never makes). The move's decisions so far are answered (the exploration's DECISIONS, "Move 2 opens" to "after the second round"); what a later slice raises is put to him in rounds.
+None. Every move is done. The rest of this section, and the sections on moves 2 to 4 after it, record how each stood on the day it names.
+
+He signed the brief on 2026-11-26 ("I've approved", the exploration's DECISIONS). The pin holds `@alchemy.run/better-auth` since his re-pin of 2026-11-26 (`@alchemy.run/test` is npm's build, which the registry never makes). The move's decisions so far are answered (the exploration's DECISIONS, "Move 2 opens" to "after the second round"); what a later slice raises is put to him in rounds.
 
 Move 2's state on 2026-11-27. Built, with no host calling it yet: the `Usage` model and its contract (`packages/usage`: usage-01, usage-04, usage-05), the session middleware and the role refusals in both models (access-03), the catalog's refusals over its Api (the catalog halves of tests-09 and tests-14), the client's model atoms and held live reads (web-01, web-04's watched read, web-05a), the allowance's mutants and the runner in the CLI (tests-12), and library patch 04.
 
@@ -909,11 +907,15 @@ Next: catalog-19 and catalog-23 (the Result step), then catalog-17 (Activity), t
 - Signed the brief on 2026-11-26.
 - Answers each move's open decisions when it opens. (Moves 5–10 open decisions `D21a`, `D43`–`D55`, `D60`–`D62` and keeping `Usage` on Durable Objects in Move 7 were settled upfront on 2026-12-14: [Moves 5 and 6](../../explorations/alchemy-domain/decisions/2026-12-14-moves-5-and-6-decisions-d43-d44-d21a.md), [Move 7 Durable Objects](../../explorations/alchemy-domain/decisions/2026-12-14-usage-stays-on-durable-objects-no-cluster-in-move-7.md), [Moves 8–10](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md).)
 - Dropped on 2026-12-14 ([decision](../../explorations/alchemy-domain/decisions/2026-12-14-drop-row-11-items-from-alchemy-domain-uptake.md)): the nine non-move Row 11 items (`catalog-48`, `host-35`, `ops-11`, `ops-12`, `ops-13`, `tests-39`, `usage-12`, `usage-13`, `web-43`) are dropped while earlier answered decisions (`25`, `26`, `38`, `39`) stay in force (`tests-40`, `tests-41`, and `tests-42` are `done`).
-- Says when module-kinds-everywhere's steps 13, 14 and 16 are in main, which catalog-02, catalog-14 and the `reply` on the four act commands wait for (his answer of 2026-11-29), and which goal goes first for each later item that edits a file steps 13 to 19 move.
-- Read the table of the refusals' words (research 11) on 2026-12-03: [fifteen drafts as drafted](../../decisions/2026-12-03-fifteen-refusals-are-said-in-research-11-s-drafted-words.md), [a second Open again or Take back says nothing](../../decisions/2026-12-03-a-second-open-again-or-take-back-says-nothing.md), ["decided since" keeps today's words](../../decisions/2026-12-03-decided-since-keeps-someone-else-or-another-tab.md). Still his: the three new sentences of web-18, whether a held take-back is sent by itself once the items are written, and whether a row left out by a keep has no "Put back".
-- Reads "You left this row out.".
-- Words the refusal of an agent held below the act (access-05): today `requireRole` says "Suggestions acts for you with at most the editor role. This needs the admin role.", and `NotPermitted { required }` cannot carry the agent's cap. Nothing on screen changes until an agent capped at viewer sends a command.
-- Decides whether "Put back" on a rival of a kept row puts it back, and whether such a rival offers "Leave out" (found on screen at a2885948).
+- Nothing is left to say about module-kinds-everywhere. [That goal](../module-kinds-everywhere/PLAN.md) is done, its steps 13, 14 and 16 included, and so are catalog-02, catalog-14 and the `reply` on the act commands, which waited for them. He chose which goal went first on [2026-11-29](../../explorations/alchemy-domain/DECISIONS.md).
+- Read the table of the refusals' words (research 11) on 2026-12-03: [fifteen drafts as drafted](../../decisions/2026-12-03-fifteen-refusals-are-said-in-research-11-s-drafted-words.md), [a second Open again or Take back says nothing](../../decisions/2026-12-03-a-second-open-again-or-take-back-says-nothing.md), ["decided since" keeps today's words](../../decisions/2026-12-03-decided-since-keeps-someone-else-or-another-tab.md).
+- Answered what the dated notes above still call his. Each was looked up in the decisions and in the code on December 29:
+  - **What a rival of a kept row says** (web-18): its reason names the kept row, and the toast counts the rivals left out ([2026-11-29](../../DECISIONS.md), "What a kept row's rivals say"). The app says "SKU … is also on row 4 with different values. Row 4 was kept, so this row is left out.", "This row is a copy of row 4, which was kept. It is left out." or, in the kit, "Row 4 was kept, so this row is left out." He was asked what they say, not for each exact wording.
+  - **What such a rival offers**: "see row N" and "Type another SKU", with no "Put back" ([2026-11-29](../../DECISIONS.md), "What a row left out by a keep of its rival offers"). It offers no "Leave out" either, because the rule has already left it out.
+  - **A take-back pressed while the items are still being written**: it is never sent by itself. The person presses again ([2026-11-29](../../DECISIONS.md), "A take-back pressed while"). The app answers "The items of … are still being written, so nothing was taken back. Take it back again in a moment."
+  - **"You left this row out."**: the Left out view shows each row's reason ([2026-11-29](../../DECISIONS.md), "Whether the Review step's Left out view shows each row's reason"). This is the reason on a row the person left out. He was not asked for the exact wording.
+  - **An agent held below the act** (access-05): no agent sends a command above its cap today, so no screen can show this refusal. If one did, `requireRole` would say "… acts for you with at most the viewer role. This needs the editor role. Do this yourself to continue." No other sentence is needed.
+- Has one question open, about "Put back". The [closing note](#closing-note) states it.
 - Enabled Access on the Cloudflare account on 2026-11-29 ([infra](../infra/PLAN.md)); previews have deployed behind it since ([where the stages stand](history/2026-12-03-access-and-deploys.md)).
 - Nothing here needs a deployment ([December 29 decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md)). tests-21 runs on the local stack ([decision](../../explorations/alchemy-domain/decisions/2026-12-03-the-whole-flow-test-runs-on-the-local-stack-only.md)).
 
@@ -923,3 +925,24 @@ The original review left 40 items to verify. The list below preserves that start
 The December 21 entries under [Done](#done) identify the checks that have since passed.
 
 tests-05, tests-06, tests-07, host-09, host-10, host-11, host-12, host-13, tests-14, usage-05, web-08, catalog-29, catalog-30, host-21, host-22, host-23, tests-20, tests-21, tests-22, tests-23, tests-24, tests-25, tests-26, host-26, tests-31, tests-32, access-22, access-23, access-24, tests-35, tests-36, access-27, catalog-47, host-32, web-41, host-33, ops-08, ops-09, tests-38, host-34. Each is read against the code before its brief is written.
+
+All 40 have been read since, and each has its status in the [audit list](#inventory-audit-on-december-25).
+
+## Closing note
+
+- **What changed.** The import, the items, the people, the notices and the day's model calls are models of
+  `@alchemy.run/domain`, hosted on one Worker. The site's own second writers of imports, items and people are gone.
+  Of the 221 places the sweep found, 194 were built and 27 closed, each with its reason in the
+  [audit list](#inventory-audit-on-december-25).
+- **What was learned.** A move's pull requests landed long before its last items did, so the move table alone read as
+  further along than the work was. The audit by item is what showed the gap. Items that waited for a deployment, or for
+  every organization to be founded, were freed by a decision and not by code.
+- **What is not proved.** Nothing was tried on a deployed stage, by
+  [decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md). The proof
+  pages list what was never tried: [moves 3, 4, 5, 8, 9 and 10](history/2026-12-29-the-finished-moves-proved.md) and
+  [move 6](history/2026-12-29-move-6-proved.md).
+- **What is still Benjamin's.** One question, on which no acceptance item rests. Two rows share a SKU and the person has
+  left one of them out. The other is then kept. "Put back" on the row left out says "Row put back", but the row stays
+  left out, now because the other was kept. It was seen on screen at a2885948
+  ([QA](../../docs/qa/QA.md), 2026-11-29) and the review kit still did it on December 29. The counts and the stored
+  decisions are right. The message is not. No decision covers it.

@@ -20,6 +20,8 @@ options:
   - "Wait for the People-screen slice"
 recommended: "Per organization, at founding"
 answer: "Per organization, at founding"
+superseded_by:
+  - "decisions/2026-12-29-people-are-changed-only-after-an-organization-is-set-up#an organization not founded in the record is written as before"
 ---
 
 Asked as move 6's founding slice (founding, and `POST /people` on the model) was designed.

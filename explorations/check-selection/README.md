@@ -4,7 +4,7 @@ title: Check selection
 description: How a change comes to run only the checks it can fail, locally and in CI, so certainty arrives sooner and no runner works on something the change cannot affect.
 status: graduated
 stage: graduated
-next: check-selection, check-relevance and back-pressure each end with a reading over counted runs; none waits for a week.
+next: check-selection is complete; check-relevance and back-pressure each end with a reading over counted runs.
 ---
 
 # Check selection
@@ -86,3 +86,6 @@ Selection of tasks inside a job by the diff, and the change classes as a closed 
   written to its refusal being read.
 - 2026-12-29: [runs are counted, not days](../ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md). The
   measured weeks and the freeze on the edit checks' files end; the targets stay.
+- 2026-12-29: [check-selection](../../goals/check-selection/PLAN.md) closed on 27 code runs and 24 documents runs. The speed targets are
+  met; the cost, 178.8 billed minutes per merge against 89.6, is
+  [reported with its reasons](../../goals/check-selection/history/2026-12-29-the-verdict.md).

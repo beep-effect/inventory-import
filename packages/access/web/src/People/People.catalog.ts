@@ -90,6 +90,7 @@ const PeopleLabel = LiteralKit([
   "Confirm",
   "DirectoryFailed",
   "PeopleFailed",
+  "ReadOnly",
   "PeopleCaption",
   "TableFailed",
   "ShowFailed"
@@ -183,6 +184,8 @@ export const peopleBook = {
     Confirm: "Confirm",
     DirectoryFailed: "Directory changes could not be loaded.",
     PeopleFailed: "The people could not be loaded",
+    ReadOnly:
+      "You can read this list but not change it. People can be changed once an operator has set up this organization.",
     PeopleCaption: "People in the organization",
     TableFailed: "The people table could not be drawn. Reload the page.",
     ShowFailed: "The people could not be shown. Reload the page."
@@ -606,6 +609,13 @@ export const peopleBook = {
       sourceHash: "4a11ae94f36679be1aef8f7c69b1887ff205bb1f7d6835a4786cbbe3dba4ebc5",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
+      reviewed: false
+    }),
+    ReadOnly: modelEntry({
+      text: "Puede leer esta lista, pero no cambiarla. Las personas se podrán cambiar cuando un operador haya configurado esta organización.",
+      sourceHash: "3ac39130d9f6191e488593d9d3b2936a99789cb4aba50a6a8ed23a58769e1ebc",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-29",
       reviewed: false
     }),
     PeopleCaption: modelEntry({

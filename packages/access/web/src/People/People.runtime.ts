@@ -26,7 +26,8 @@ import { readAsPageMember } from "@inventory/client/Member.runtime"
 import { accessKeys } from "../Access.data.ts"
 import { accessModel } from "../Access/AccessModel.runtime.ts"
 
-/** The roster read through {@link AccessMemberApi} for a founded organization.
+/** The organization's people, read through {@link AccessMemberApi}. It answers whether or not the organization is
+ * set up.
  *
  * @category constants
  */

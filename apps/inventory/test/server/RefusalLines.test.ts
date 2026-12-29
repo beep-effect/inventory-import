@@ -96,22 +96,35 @@ layer(appAs(priya))("a viewer's write", (it) => {
   )
 })
 
-layer(appAs(dana))("the last admin made a viewer", (it) => {
+layer(appAs(dana))("a defined role made twice", (it) => {
   it.effect(
     "is a 409 that writes one Warn line naming who was refused what, with no stack",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
-      const refused = yield* send({
+      const define = send({
         method: "POST",
         actingAs: O.none(),
-        path: "/api/v1/people/mem_dana/role",
-        body: O.some({ role: "viewer" }),
+        path: "/api/v1/people/roles",
+        body: O.some({
+          name: "floor-lead",
+          base: "admin",
+          permissions: {
+            organization: ["update"],
+            member: ["create"],
+            invitation: ["create"],
+            team: ["create"],
+            ac: ["read"]
+          }
+        }),
         headers: {}
       })
+      const defined = yield* define
+      expect(defined.status).toBe(200)
+      const refused = yield* define
       expect(refused.status).toBe(409)
       const lines = yield* refusals
       expect(lines.length).toBe(1)
       expect(lines[0]).toContain('"level":"WARN"')
-      expect(lines[0]).toContain("Refused POST /api/v1/people/mem_dana/role: LastAdmin")
+      expect(lines[0]).toContain("Refused POST /api/v1/people/roles: DefinedRoleRefused")
       expect(lines[0]).toContain('"actor.id":"mem_dana"')
       expect(lines[0]).not.toContain("    at ")
     })

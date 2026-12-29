@@ -12,7 +12,6 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
-import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import { memberKey } from "@inventory/client/Member.atoms"
 import type { Member } from "@inventory/kernel/Member"
@@ -22,7 +21,7 @@ import { hasRole } from "@inventory/kernel/Role"
 
 import { actor as signedIn } from "../Session/Session.atoms.ts"
 import { peopleDetails, peopleLabels } from "./Groups.atoms.ts"
-import { changeRole, peopleRows, peopleWritePath, remove } from "./People.atoms.ts"
+import { changeRole, peopleRows, peopleWritable, remove } from "./People.atoms.ts"
 import { isOnlyAdmin } from "./People.rules.ts"
 import type { PersonRow } from "./values/PersonRow.value.ts"
 
@@ -48,8 +47,8 @@ export const youOf = perKey((memberId: string) =>
 )
 
 /**
- * What a member's role cell takes: the person, whether their role is being saved, whether an admin can edit with
- * the current {@link peopleWritePath}, and how to apply the chosen role with {@link changeRole}.
+ * What a member's role cell takes: the person, whether their role is being saved, whether the reader can edit
+ * it (an admin, where {@link peopleWritable}), and how to apply the chosen role with {@link changeRole}.
  *
  * @category getters
  */
@@ -65,7 +64,7 @@ export const roleCellOf = perKey((memberId: string) =>
       readonly admin: boolean
       readonly onRole: (role: Role) => void
     }> => {
-      const admin = O.isSome(get(peopleWritePath)) && O.exists(get(signedIn), (member) => hasRole(member.role, "admin"))
+      const admin = get(peopleWritable) && O.exists(get(signedIn), (member) => hasRole(member.role, "admin"))
       const registry = get.registry
       const pressedAs = get(memberKey)
       return O.map(get(personRowOf(memberId)), ({ person, saving }) => ({
@@ -85,8 +84,8 @@ export const roleCellOf = perKey((memberId: string) =>
 /**
  * What a member's Remove cell takes: the person, the member signed in, whether they are the only admin of the list
  * as shown ({@link isOnlyAdmin}, which holds their Remove button), and how to call {@link remove} after
- * confirmation. There is no cell until {@link peopleWritePath} is known. The Model case of
- * {@link PeopleWritePath} also requires a linked account.
+ * confirmation. There is no cell unless {@link peopleWritable} and the person has a linked account:
+ * the access model removes a member with the account they sign in with.
  *
  * @category getters
  */
@@ -106,11 +105,9 @@ export const removeCellOf = perKey((memberId: string) =>
       const shown = A.map(get(peopleRows), ({ person }) => person)
       const registry = get.registry
       const pressedAs = get(memberKey)
-      const path = get(peopleWritePath)
+      const writable = get(peopleWritable)
       return get(personRowOf(memberId)).pipe(
-        O.filter(({ person }) =>
-          O.exists(path, (path) => PeopleWritePath.guards.Stored(path) || O.isSome(person.userId))
-        ),
+        O.filter(({ person }) => writable && O.isSome(person.userId)),
         O.map(({ person }) => ({
           say: get(peopleLabels),
           detail: get(peopleDetails),

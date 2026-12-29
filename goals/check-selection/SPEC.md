@@ -2,7 +2,7 @@
 type: Goal
 title: "check-selection"
 description: On top of ci-plan's plan, a nightly full run backs every skip, the laws a change touches run before the heavy jobs start, a law runs only when the change touches what it reads, and the local commands run that first stage; a code change is certain in a median of 10 minutes and a documents change in 3.
-status: active
+status: done
 from: explorations/check-selection
 ---
 
@@ -87,8 +87,10 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
       a documents run. Each read from a run, after `check replay` printed 0 for the rule.
 - [x] `bun run check:changed` and the pre-push hook run what the first stage runs: a documents push and a code push
       each timed on a host, written in PLAN.
-- [ ] The "after" reading, at least 20 answered runs of each class, meets the speed targets in objective 7. Record the
+- [x] The "after" reading, at least 20 answered runs of each class, meets the speed targets in objective 7. Record the
       times in PLAN beside the "before" week and report billed job-minutes per merge against 89.6 with the reason for the miss.
+      Met: 27 code runs at a median of 401 s and a p90 of 702 s, 24 documents runs at a median of 146 s, and 178.8 billed
+      minutes per merge with its reasons ([verdict](history/2026-12-29-the-verdict.md)).
 - [x] `docs/commands.md`, `docs/publication.md`, `docs/verify.md` and `docs/standards/engineering.md` say what a
       change now runs.
 

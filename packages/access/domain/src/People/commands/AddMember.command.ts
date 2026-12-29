@@ -28,7 +28,13 @@ import * as AccountClaimed from "../../MemberAccount/events/AccountClaimed.event
 import * as JoinCounted from "../../Organization/events/JoinCounted.event.ts"
 import { $I } from "../../internal/identity.ts"
 import type { ClaimReads, MembershipRefusal } from "../Membership.rejection.ts"
-import { NotPermitted, OperatorNotPermitted, PersonNotFound, openAdding } from "../Membership.rejection.ts"
+import {
+  NotPermitted,
+  OperatorNotPermitted,
+  OrganizationNotFounded,
+  PersonNotFound,
+  openAdding
+} from "../Membership.rejection.ts"
 
 /**
  * The account is a member under this id already, with another role
@@ -131,7 +137,15 @@ export class Command extends Domain.Command(
     middleware: [Session],
     input: { organizationId: OrganizationId, memberId: MemberId, by: MemberId, userId: UserId, role: Role },
     events: [MemberJoined.Event, JoinCounted.Event, AccountClaimed.Event],
-    rejects: [NotPermitted, OperatorNotPermitted, PersonNotFound, AlreadyMember, AddedUnderAnotherId, MemberIdTaken]
+    rejects: [
+      NotPermitted,
+      OperatorNotPermitted,
+      OrganizationNotFounded,
+      PersonNotFound,
+      AlreadyMember,
+      AddedUnderAnotherId,
+      MemberIdTaken
+    ]
   },
   $I.named("AddMember", { description: "Add an account to an organization with a role, as an admin of it" })
 ) {}

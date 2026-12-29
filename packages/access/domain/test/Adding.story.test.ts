@@ -6,7 +6,7 @@
  * {@link AlreadyMember} names the member and their current role when the same id is used with another role.
  * {@link AddedUnderAnotherId} names the member who holds the account when the add uses a new id.
  * {@link MemberIdTaken} covers an id used by another account or by a removed member.
- * {@link PersonNotFound} covers an organization no one founded.
+ * {@link OrganizationNotFounded} covers an organization no one founded.
  * Two admins adding one account at once: the second is told who holds it, and sent
  * again under that id is answered as the member stands, or told the role they hold; when the holder is removed
  * before that, the add sent again is refused the id, and the add under a fresh id joins. The refusals the add
@@ -31,7 +31,7 @@ import { Organization } from "@inventory/access-domain/Organization/Organization
 import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
 import * as JoinCounted from "@inventory/access-domain/Organization/events/JoinCounted.event"
 import * as LeaveCounted from "@inventory/access-domain/Organization/events/LeaveCounted.event"
-import { PersonNotFound } from "@inventory/access-domain/People/Membership.rejection"
+import { OrganizationNotFounded } from "@inventory/access-domain/People/Membership.rejection"
 import {
   AddedUnderAnotherId,
   AlreadyMember,
@@ -282,11 +282,11 @@ it.effect("an add under the id of another account, or of a member removed, is re
   )
 )
 
-it.effect("an add to an organization no one founded is not found, and nothing is recorded", () =>
+it.effect("an add to an organization no one founded is refused as not set up, and nothing is recorded", () =>
   story(
     Story.provide(CurrentActor, sessionOf({ who: una, role: "admin" })),
     Story.when(addOf({ who: { ...eve, organizationId: unfounded }, role: "editor", by: una })),
-    Story.rejected(PersonNotFound.make({})),
+    Story.rejected(OrganizationNotFounded.make({})),
     Story.then(memberRef({ ...eve, organizationId: unfounded })),
     Story.then(Organization.ref(unfounded))
   )

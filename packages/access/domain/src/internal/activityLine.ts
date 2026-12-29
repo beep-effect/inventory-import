@@ -1,5 +1,5 @@
 /**
- * One audit line for something a member did: the same stamp People and teams write.
+ * One audit line for something a member did to a team or a defined role.
  *
  * @packageDocumentation
  */

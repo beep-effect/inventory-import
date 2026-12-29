@@ -29,7 +29,6 @@ import type { D1 } from "@beep/d1/D1"
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
-import { PeopleFoundingLive } from "@inventory/access-domain/People/PeopleFounding.rules"
 import { AgentConfigurationRoute } from "@inventory/access-host/AgentConfiguration"
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import { testAccountReservations } from "@inventory/access-host/Config"
@@ -296,7 +295,6 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const memberCommands = MemberCommandsOverAccess.pipe(Layer.provide(reach))
   // The knowledge routes: who calls, from the request's own credential, and the knowledge model reached as that caller.
   const knowledge = KnowledgeOverModel.pipe(Layer.provide(Layer.merge(base, reach)))
-  const peopleFounding = PeopleFoundingLive.pipe(Layer.provide(Layer.merge(base, memberCommands)))
   return Layer.mergeAll(
     base,
     reach,
@@ -304,9 +302,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     HostedViewReader.pipe(Layer.provide(Layer.merge(reach, base))),
     StageUploadOverCatalog.pipe(Layer.provide(reach)),
     UploadCommandsOverCatalog.pipe(Layer.provide(reach)),
-    // An organization the access model holds as founded has its people acts sent to the model.
+    // The people acts, sent to the access model.
     memberCommands,
-    peopleFounding,
     catalog,
     mcpItems,
     knowledge,

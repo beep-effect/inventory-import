@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 import { createColumnHelper } from "@tanstack/react-table"
 import type * as React from "react"
 
+import { Coverage } from "@inventory/catalog-contract/Comparison/values/Coverage.value"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -37,8 +38,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import { Input } from "@inventory/ui/components/input"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
-import type { Comparison } from "./OfflineComparison.rules.ts"
-import { checkPending, lastVerified, provisionalReasons } from "./OfflineComparison.rules.ts"
+import { InventoryCopy, checkPending, provisionalReasons } from "./OfflineComparison.rules.ts"
 import { moneyText } from "./ReviewBody.rules.ts"
 
 /**
@@ -46,7 +46,8 @@ import { moneyText } from "./ReviewBody.rules.ts"
  *
  * **Details**
  *
- * `comparison` is the last answer of this browser's copy of the inventory. None means that there is no copy to ask.
+ * `copy` is what is known of this browser's copy of the inventory. Until it answers, the header says no more than that
+ * the check is pending.
  *
  * @category models
  */
@@ -54,7 +55,7 @@ export interface OfflineReviewProps {
   readonly table: StagedTable
   readonly choices: ReadonlyArray<MappingChoice>
   readonly decisions: SavedDecisions
-  readonly comparison: O.Option<Comparison>
+  readonly copy: InventoryCopy
   readonly unsaved: O.Option<{ readonly row: RowId; readonly value: string }>
   readonly busy: boolean
   readonly editable: boolean
@@ -157,24 +158,48 @@ const columns = col.columns([
   })
 ])
 
+const neverSynced = "Inventory has never synced."
+const syncLine = InventoryCopy.$match({
+  NotOffered: () => neverSynced,
+  Unanswered: () => "Inventory check pending.",
+  Answered: ({ answer: { coverage } }) => {
+    if (Coverage.guards.Never(coverage)) return neverSynced
+    const { verifiedAt } = coverage
+    return (
+      <>
+        Inventory last verified{" "}
+        <time dateTime={DateTime.formatIso(verifiedAt)}>
+          {DateTime.formatUtc(verifiedAt, {
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            timeZoneName: "short"
+          })}
+        </time>
+        .
+      </>
+    )
+  }
+})
+
 /**
  * Count each file row once and mark a comparison pending until the copy of the inventory can settle it.
  *
  * @category constructors
  */
 export function OfflineReview(props: OfflineReviewProps) {
-  const { table, choices, comparison, decisions, edit } = props
+  const { table, choices, copy, decisions, edit } = props
   const disabled = props.busy || !props.editable
   const formatters = englishReviewFormatters
-  const storedItems = O.match(comparison, { onNone: () => [], onSome: ({ items }) => items })
+  const storedItems = InventoryCopy.$is("Answered")(copy) ? copy.answer.items : []
   const { counts, rows, sums } = review({ table, choices, decisions, formatters, storedItems, ...noHistory })
-  const verifiedAt = lastVerified(comparison)
   const grid = useDataTable({
     mode: "client",
     columns,
     data: A.map(rows, (item) => ({
       item,
-      pending: checkPending({ comparison, row: item }),
+      pending: checkPending({ copy, row: item }),
       disabled,
       edit,
       unsaved: props.unsaved
@@ -189,25 +214,8 @@ export function OfflineReview(props: OfflineReviewProps) {
         <PageHeaderContent>
           <PageHeaderTitle>Review {table.fileName}</PageHeaderTitle>
           <PageHeaderLine>
-            {O.isNone(verifiedAt) ? (
-              "Inventory has never synced."
-            ) : (
-              <>
-                Inventory last verified{" "}
-                <time dateTime={DateTime.formatIso(verifiedAt.value)}>
-                  {DateTime.formatUtc(verifiedAt.value, {
-                    month: "short",
-                    day: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                    timeZoneName: "short"
-                  })}
-                </time>
-                .
-              </>
-            )}{" "}
-            Provisional totals · {counts.rows} rows · {moneyText({ formatters, text: sums.readyStockValue })} ready
-            stock
+            {syncLine(copy)} Provisional totals · {counts.rows} rows ·{" "}
+            {moneyText({ formatters, text: sums.readyStockValue })} ready stock
           </PageHeaderLine>
         </PageHeaderContent>
         <PageHeaderActions>{props.history}</PageHeaderActions>

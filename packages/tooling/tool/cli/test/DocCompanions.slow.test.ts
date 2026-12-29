@@ -33,17 +33,17 @@ it("finds both account companions without importing the domain module", () => {
   }
 }, 60_000)
 
-it("links both internal Said hovers to the opposite declaration", () => {
+it("links both internal GroupRecord hovers to the opposite declaration", () => {
   const project = new Project({ compilerOptions: { noResolve: true, noLib: true, types: [] } })
   const tree = project.addSourceFileAtPath(
-    new URL("../../../../access/domain/src/internal/peopleAudit.ts", import.meta.url).pathname
+    new URL("../../../../access/domain/src/internal/groupsAudit.ts", import.meta.url).pathname
   )
-  const schema = tree.getClassOrThrow("Said")
-  const encoded = tree.getModuleOrThrow("Said").getInterfaceOrThrow("Encoded")
+  const schema = tree.getClassOrThrow("GroupRecord")
+  const encoded = tree.getModuleOrThrow("GroupRecord").getInterfaceOrThrow("Encoded")
   const service = project.getLanguageService().compilerObject
   for (const { from, to, name } of [
-    { from: schema.getNameNodeOrThrow(), to: encoded, name: "Said.Encoded" },
-    { from: encoded.getNameNode(), to: schema, name: "Said" }
+    { from: schema.getNameNodeOrThrow(), to: encoded, name: "GroupRecord.Encoded" },
+    { from: encoded.getNameNode(), to: schema, name: "GroupRecord" }
   ]) {
     const hover = service.getQuickInfoAtPosition(tree.getFilePath(), from.getStart())
     const parts = A.flatMap(hover?.tags ?? [], (tag) => (tag.name === "see" ? (tag.text ?? []) : []))

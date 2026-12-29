@@ -26,8 +26,6 @@ import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
-import * as HttpClientRequest from "effect/http/HttpClientRequest"
-import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -73,7 +71,7 @@ import {
   StageUploadOverCatalog,
   workerFailed
 } from "../../src/server/Models.service.ts"
-import { CatalogTwins, TestFetch, testOrigin } from "./support/app.ts"
+import { CatalogTwins, TestFetch, siteClient, testOrigin } from "./support/app.ts"
 import { answeredBy } from "./support/binding.ts"
 import { recordingTracer } from "./support/spans.ts"
 
@@ -206,15 +204,6 @@ const accessHeaders = Headers.fromInput({
   cookie: anasCookie,
   [pageMemberHeader]: `${ana.id}/${ana.organizationId}`
 })
-
-const siteClient = (site: TestFetch["Service"]) =>
-  HttpClient.make((request) =>
-    HttpClientRequest.toWeb(request).pipe(
-      Effect.orDie,
-      Effect.flatMap(site.handle),
-      Effect.map((response) => HttpClientResponse.fromWeb(request, response))
-    )
-  )
 
 it.effect(
   "the history address carries the session and hash to the private model route and refuses a cross-site read",

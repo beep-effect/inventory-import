@@ -16,6 +16,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { ColumnPin } from "@beep/table-schema/TableView"
 
+import { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
 import type { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
 import { sayError } from "@inventory/client/SayError.rules"
 import { HeldTable } from "@inventory/data-table/HeldTable.component"
@@ -25,7 +26,7 @@ import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 
 import { peopleLabels } from "./Groups.atoms.ts"
 import { HeldDirectoryChangesPanel } from "./HeldDirectoryChanges.component.tsx"
-import { askPeopleAgain, people } from "./People.atoms.ts"
+import { askPeopleAgain, organizationSetUp, people, setUpFailed } from "./People.atoms.ts"
 import { readFailure } from "./People.rules.ts"
 import { adminPeopleBinding, peopleBinding } from "./PeopleTable.atoms.ts"
 import { peopleTable } from "./PeopleTable.data.ts"
@@ -69,16 +70,37 @@ interface PeopleListProps {
   readonly admin: boolean
 }
 
+/** Why an admin sees no controls: no operator has set up the organization. A development build also names the
+ * command that sets one up; a production bundle does not hold that sentence. */
+function ReadOnlyLine() {
+  const say = useAtomValue(peopleLabels)
+  return (
+    <p className="px-4 pb-3 text-sm text-muted-foreground sm:px-9">
+      {say("ReadOnly")}
+      {import.meta.env.DEV ? (
+        <>
+          {" "}
+          To change people on your own machine, start the app with <code className="font-mono">bun run dev</code>.
+        </>
+      ) : null}
+    </p>
+  )
+}
+
 /** The people of the organization, drawn for an admin with Remove ({@link adminPeopleBinding}) and for anyone else
- * without it ({@link peopleBinding}). Admins also see {@link HeldDirectoryChangesPanel} above the list.
+ * without it ({@link peopleBinding}). Admins also see {@link HeldDirectoryChangesPanel} above the list. Where no
+ * operator has set up the organization ({@link OrganizationSetUp}), an admin reads the same list as anyone else under
+ * a line that says why.
  *
  * @category constructors
  */
 export function PeopleList({ admin }: PeopleListProps) {
+  const readOnly = O.exists(useAtomValue(organizationSetUp), OrganizationSetUp.guards.NotSetUp)
   return (
     <>
+      {admin && readOnly ? <ReadOnlyLine /> : null}
       {admin ? <HeldDirectoryChangesPanel /> : null}
-      <Directory admin={admin} />
+      <Directory admin={admin && !readOnly} />
     </>
   )
 }
@@ -86,6 +108,7 @@ export function PeopleList({ admin }: PeopleListProps) {
 function Directory({ admin }: PeopleListProps) {
   const say = useAtomValue(peopleLabels)
   const list = useAtomValue(people)
+  const unknownSetUp = useAtomValue(setUpFailed)
   const askAgain = useAtomSet(askPeopleAgain)
   const columnLabel = (property: string) => {
     if (property === "name") return say("Name")
@@ -115,6 +138,8 @@ function Directory({ admin }: PeopleListProps) {
   }))
   return list.pipe(
     readFailure,
+    // Only an admin is offered changes, so only an admin is told that the page cannot say whether they can be made.
+    O.orElse(() => (admin ? unknownSetUp : O.none())),
     O.match({
       onSome: (error) => (
         <ReadFailed
