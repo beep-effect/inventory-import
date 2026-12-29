@@ -3,11 +3,16 @@
  * every checkout, so it can never make the shared checkout look changed and stop its refresh. The one thing not to
  * break: the file is written under another name and renamed into place, so a hook never starts half of one.
  *
+ * **Details**
+ *
+ * The timed refresh also restarts the shared type server here when a source or package it loads has changed.
+ *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -30,6 +35,8 @@ import { QuickStamp } from "./Quick.schema.ts"
 import { digestOf, isCurrent, stamped } from "./Quick.task.ts"
 
 const entry = "commands/Hook/Quick.main.ts"
+const typeEntry = "commands/Check/TypeServer.command.ts"
+const typeUnit = "inventory-type-check.service"
 
 /** The size past which the record is moved aside, looked at when the file is built. */
 const recordLimit = ByteSize.mebibytes(2)
@@ -71,6 +78,22 @@ declare namespace BuildReport {
  */
 const witness = Str.replace(/^(.*\/node_modules\/(?:@[^/]+\/)?[^/]+)\/.*$/, "$1/package.json")
 
+/**
+ * The packages that hold the native compiler, when the files given load the one that starts it. An install can replace
+ * them after it, and no source imports them.
+ */
+const compilers = Effect.fnUntraced(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, Repo | FileSystem.FileSystem> {
+  const starter = A.findFirst(files, Str.endsWith("/node_modules/tsrs/package.json"))
+  if (O.isNone(starter)) return []
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const folder = repo.join(repo.dirname(repo.dirname(starter.value)), "@tsrs")
+  const names = yield* fs.readDirectory(folder)
+  return A.map(names, (name) => repo.join(folder, name, "package.json"))
+})
+
 type BuildFailure = RepoError | PlatformError.PlatformError | S.SchemaError
 type BuildServices = Repo | FileSystem.FileSystem | Digest.Digest
 
@@ -89,11 +112,16 @@ const tool = Effect.fn("BuildQuick.tool")(function* (input: {
   return Str.trim(answer.stdout)
 })
 
-/** Bundles the entry into `folder` and answers the bundle with the files that tell whether it is still current. */
-const bundled = Effect.fn("BuildQuick.bundled")(function* (input: {
+interface Bundling {
   readonly dir: string
+  readonly entry: string
   readonly folder: string
-}): Effect.fn.Return<
+}
+
+/** Bundles the entry into `folder` and answers the bundle with the files that tell whether it is still current. */
+const bundled = Effect.fn("BuildQuick.bundled")(function* (
+  input: Bundling
+): Effect.fn.Return<
   { readonly bundle: string; readonly inputs: A.NonEmptyReadonlyArray<string> },
   BuildFailure,
   BuildServices
@@ -101,14 +129,31 @@ const bundled = Effect.fn("BuildQuick.bundled")(function* (input: {
   const repo = yield* Repo
   const out = repo.join(input.folder, "bundle.js")
   const report = repo.join(input.folder, "report.json")
-  const args = ["build", entry, "--target=bun", "--minify", `--outfile=${out}`, `--metafile=${report}`]
+  const args = ["build", input.entry, "--target=bun", "--minify", `--outfile=${out}`, `--metafile=${report}`]
   yield* tool({ name: "bun", args, cwd: input.dir })
   const text = yield* repo.text(report)
   const { inputs } = yield* BuildReport.FromJson.decodeEffect(text)
   const files = A.map(R.keys(inputs), (file) => witness(repo.join(input.dir, file)))
+  const native = yield* compilers(files)
   const bundle = yield* repo.text(out)
   // Bun lists the files in another order each time, and the digest follows the order.
-  return { bundle, inputs: A.sort(A.dedupe(A.prepend(files, repo.join(input.dir, entry))), Str.Order) }
+  return {
+    bundle,
+    inputs: A.sort(A.dedupe(A.prepend([...files, ...native], repo.join(input.dir, input.entry))), Str.Order)
+  }
+})
+
+/** The bundle with its stamp. A refresh that lands while it is made is an error, never an old bundle under a new stamp. */
+const settled = Effect.fn("BuildQuick.settled")(function* (
+  input: Bundling
+): Effect.fn.Return<{ readonly bundle: string; readonly stamp: QuickStamp }, BuildFailure, BuildServices> {
+  const first = yield* bundled(input)
+  const before = yield* digestOf(first.inputs)
+  const { bundle, inputs } = yield* bundled(input)
+  const digest = yield* digestOf(inputs)
+  if (digest !== before)
+    return yield* RepoError.make({ path: input.dir, message: "The hook sources changed while they were bundled." })
+  return { bundle, stamp: QuickStamp.make({ digest, inputs }) }
 })
 
 /** Moves a record past the limit aside, replacing the one moved before. */
@@ -154,13 +199,7 @@ export const buildQuick = Effect.fn("BuildQuick.buildQuick")(function* (
   const home = repo.dirname(file)
   yield* fs.makeDirectory(home, { recursive: true })
   const folder = yield* fs.makeTempDirectoryScoped({ directory: home, prefix: "hook-quick-" })
-  const first = yield* bundled({ dir, folder })
-  const before = yield* digestOf(first.inputs)
-  const { bundle, inputs } = yield* bundled({ dir, folder })
-  const digest = yield* digestOf(inputs)
-  if (digest !== before)
-    return yield* RepoError.make({ path: dir, message: "The hook sources changed while they were bundled." })
-  const stamp = QuickStamp.make({ digest, inputs })
+  const { bundle, stamp } = yield* settled({ dir, entry, folder })
   const bun = yield* tool({ name: "bun", args: ["-p", "process.execPath"], cwd: dir })
   const text = yield* stamped({ bundle: `#!${bun}\n${bundle}`, stamp })
   const ready = repo.join(folder, "hook-quick.js")
@@ -181,9 +220,52 @@ const lastMergeMoved = Effect.fn("BuildQuick.lastMergeMoved")(function* (
   return head !== Str.trim(answer.stdout)
 })
 
+/** Whether the type server runs, and runs from this checkout. Another clone's refresh leaves it alone. */
+const servesTypes = Effect.fn("BuildQuick.servesTypes")(function* (
+  dir: string
+): Effect.fn.Return<boolean, RepoError, Repo> {
+  const repo = yield* Repo
+  const said = yield* tool({
+    name: "systemctl",
+    args: ["--user", "show", "--property=ActiveState,WorkingDirectory", typeUnit],
+    cwd: dir
+  })
+  const lines = Str.split("\n")(said)
+  const root = repo.resolve(dir, "../../../../..")
+  return A.contains(lines, "ActiveState=active") && A.contains(lines, `WorkingDirectory=${root}`)
+})
+
+/**
+ * Restarts the shared type server when a file it loads differs from the last restart made here. The comparison is by
+ * content because an install also moves the checkout, and because its packages come from the primary clone. A failure
+ * is logged and tried again at the next refresh.
+ */
+const refreshTypes = Effect.fn("BuildQuick.refreshTypes")(
+  function* (dir: string): Effect.fn.Return<void, BuildFailure, BuildServices | Scope.Scope> {
+    if (!(yield* servesTypes(dir))) return
+    const repo = yield* Repo
+    const fs = yield* FileSystem.FileSystem
+    const quick = yield* builtFile(dir)
+    const home = repo.dirname(quick)
+    const file = repo.join(home, "type-server.stamp")
+    if (yield* isCurrent(file)) return
+    yield* fs.makeDirectory(home, { recursive: true })
+    const folder = yield* fs.makeTempDirectoryScoped({ directory: home, prefix: "type-server-" })
+    const { stamp } = yield* settled({ dir, entry: typeEntry, folder })
+    const text = yield* stamped({ bundle: "", stamp })
+    yield* tool({ name: "systemctl", args: ["--user", "try-restart", typeUnit], cwd: dir })
+    // After the restart: a server that starts later loads these files or newer ones, which the next refresh sees.
+    yield* fs.writeFileString(file, text)
+    yield* Console.log("Restarted the type server, because what it loads changed.")
+  },
+  Effect.scoped,
+  Effect.catch((error) => Console.warn(`Did not restart the type server. ${error.message}`))
+)
+
 /**
  * `hook build`'s program: builds the file from the checkout this clone shares its hooks from. With `moved` it is the
- * last step of the timed refresh, and builds only when that refresh moved the checkout and the file no longer matches.
+ * last step of the timed refresh. It then restarts the type server when what that loads has changed, and builds only
+ * when that refresh moved the checkout and the file no longer matches.
  *
  * @category programs
  */
@@ -192,6 +274,7 @@ export const buildSharedQuick = Effect.fn("BuildQuick.buildSharedQuick")(functio
 }): Effect.fn.Return<string, BuildFailure | PlatformError.BadArgument, BuildServices | Path.Path> {
   const shared = yield* nominatedSources()
   if (input.moved && O.isSome(shared)) {
+    yield* refreshTypes(shared.value)
     if (!(yield* lastMergeMoved(shared.value))) return "The last refresh moved nothing, so nothing was built."
     const file = yield* builtFile(shared.value)
     if (yield* isCurrent(file)) return `${file} matches its sources, so nothing was built.`

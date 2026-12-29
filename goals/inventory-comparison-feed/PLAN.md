@@ -96,8 +96,8 @@ One function turns an organization's items into a versioned digest, `v1:` and 64
 
 **Change.** Four `Context.Service` contracts, each with an in-memory twin:
 
-- **Change log:** read after a position, acknowledge, prune, read the scope head and take a source cut.
-- **Comparison copy:** apply a change given its expected predecessor, begin and publish a generation, drop an organization.
+- **Change log:** open an organization's log, read after a position, acknowledge, prune, scan the stored items, read the scope head and take a source cut.
+- **Comparison copy:** begin, fill and publish a generation, apply a change given its expected predecessor, drop an organization.
 - **Reconciliation:** compare the copy with D1 at one cut.
 - **Shape scope:** which organization and generation this member may read.
 
@@ -105,13 +105,13 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 
 **Files.** `packages/catalog/domain/src/Comparison/` (*new*), its rule test in the package's `test/`, and the shared tests in `packages/catalog/host/test/support/`. They are in the host because no package can import a domain package's test files, and the adapters are built in the host.
 
-**Proof.** On the twins: a duplicate changes nothing. A wrong predecessor stops only its own organization. Changes made during a backfill end equal to the source. A changed source id starts a new generation.
+**Proof.** On the twins: a duplicate changes nothing. A change that a published copy misses stops only its own organization. A build that was never published and misses one is started once more. Changes made during a backfill end equal to the source. A changed source id starts a new generation.
 
 **Traps.**
 
 - The backfill starts capture first, records its start position, scans in organization and item order, then replays everything after the start. A change to a page already scanned must arrive through the replay.
 - The rehearsal's D1 is replaced on every start, so positions begin at 1 again. Without the source id, a PostgreSQL copy that survived would drop the new changes as duplicates.
-- An organization with no items is a valid verified copy with count 0. It has no log until `open` or `backfill` makes one, so `relayAll` does not find it before that. Call either only for an organization that exists.
+- An organization with no items is a valid verified copy with count 0. It has no log until `open` or `backfill` makes one, so `relayAll` does not find it before that. For an organization that does not exist `open` answers None and makes no log, and `backfill` answers `Dropped`.
 
 ## Step 3: Capture in D1
 
@@ -125,7 +125,8 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 
 **Traps.**
 
-- The shared tests write through `InventoryMemory`. Give them a bench of the same service that writes to the migrated database, including the entry that cannot be decoded and the lost one.
+- The shared tests write through `InventoryMemory`. Give them a bench of the same service that writes to the migrated database, including the entry that cannot be decoded and the lost one. Its `depart` must remove the organization's own row too.
+- `open` makes a scope head only where the organization's row exists, in one statement. A check before the insert would let an organization that leaves in between come back.
 - The update trigger needs `WHEN old.fields IS NOT new.fields`. An edit always sets `fields`, so the search trigger's `AFTER UPDATE OF fields` alone would send a change for every aisle-only edit.
 - A create is `INSERT … ON CONFLICT DO UPDATE`, so a create over an existing row fires the update trigger.
 - Rebuilding the item projection writes every row again. Rows whose text is unchanged must send nothing.
@@ -141,7 +142,7 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 
 **Waits on:** step 2. The test against a real D1 database needs step 3.
 
-**Change.** A PostgreSQL driver package, made with `bun run beep create-package postgres --family drivers --description "<when to use it>"`. Tables for rows, progress and generations, with their own migration folder and ledger. An adapter that applies a change and advances progress in one PostgreSQL transaction. Backfill, bounded retry, reconciliation, a rebuild into a new generation and the removal of organizations D1 no longer holds.
+**Change.** A PostgreSQL driver package, made with `bun run beep create-package postgres --family drivers --description "<when to use it>"`. Tables for rows, progress and generations, with their own migration folder and ledger. An adapter that applies a change and advances progress in one PostgreSQL transaction. Bounded retry around the relay. The backfill, the rebuild into a new generation and the removal of organizations D1 no longer holds are already in `Relay.rules.ts`, and `Reconciliation.rules.ts` compares the two sides.
 
 **Files.** `packages/drivers/postgres/` (*new*), new adapter files in `packages/catalog/host/src/`, a PostgreSQL migration folder, [TemporaryPostgres.resource.ts](../../apps/inventory/cli/src/commands/Auth/TemporaryPostgres.resource.ts), `Boundaries.check.ts` and its test, the root `package.json`, `bun.lock` and `tables.md`.
 
@@ -153,10 +154,11 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 - `drizzleDrivers` in `Boundaries.check.ts` names the drivers that may import Drizzle, today `@beep/d1` and `@beep/better-auth`. The new driver is refused until the law and TB-4 name it.
 - The temporary cluster lives in the app's CLI, which a package's tests cannot import, and the app cannot import the shared tests in the host's `test/support/`. Move the cluster to a shared place. Eleven files import it today: nine slow tests (`TrialOrganization`, `TrialMcp`, `TrialGroups`, `TrialDeparture`, `ScimUpgrade`, `ScimPostgres`, `ScimLifecycle`, `OperatorRecovery` and `AuthStoreCopy`), the tests' `trialApp.ts` and the CLI's `PostgresSchema.task.ts`.
 - That cluster listens on a socket only and has no logical replication. It serves the relay's tests. Electric needs the server of step 5.
-- A missing or unreadable change stops an organization until `backfill` is called for it. Storage that cannot be reached ends the whole pass. Bounded retry around the pass is this step's work.
+- The shared tests read the items of each build through `CopyRows`. Supply it over the PostgreSQL tables. A published build keeps its items beside a new one, so the generation is part of a row's key.
+- An unreadable change, or one that a published copy misses, stops an organization until `backfill` is called for it. Storage that cannot be reached ends the whole pass. Bounded retry around the pass is this step's work.
 - `@effect/sql-pg` is not installed. Prove one transaction with the repository's `pg` 8.23.1 before building on it.
-- Keep the cost as text. A `numeric(12,2)` column loses the third and fourth decimal. `jsonb` rewrites its text, so compare decoded values and never stored bytes.
-- PostgreSQL text cannot hold a NUL character. Such an entry is undecodable and stops its organization.
+- Keep the cost as text. A `numeric(12,2)` column loses the third and fourth decimal. Compare decoded values and never stored bytes.
+- An item's text may hold a NUL or an unpaired surrogate. Such an entry is valid, and the copy gives it back unchanged. Keep the JSON of `ItemFields.FromJson` in a `text` column, where both are escapes. `jsonb` refuses both, and a `text` column cannot hold either unescaped. A SKU can hold neither.
 - Never touch the authentication database or its migrations.
 
 ## Step 5: Local services and the proxy
@@ -166,7 +168,7 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 **Change.**
 
 1. An app command that starts PostgreSQL 18 with `wal_level=logical` and Electric, on allocated loopback ports, one Compose project per checkout. Use a role with the least rights, a publication made by hand, `REPLICA IDENTITY FULL`, a secret held by the server and a bounded slot size.
-2. A relay command that reads and acknowledges D1 through a Worker route. It never opens the live SQLite file.
+2. A relay command that uses the D1 change log through a Worker route. It never opens the live SQLite file. It lists D1's organizations and calls `backfill` for each one without a scope head, because `relayAll` finds only those that have one. An organization whose items are older than the triggers, or that has no items, gets its verified copy this way.
 3. A same-origin Shape proxy and an authorized read of the D1 scope head.
 4. A setting that says whether the feed is offered.
 

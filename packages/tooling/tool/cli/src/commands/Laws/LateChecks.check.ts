@@ -31,7 +31,7 @@ import { Repo as RepoService } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
-import { lateCheckNames, lateChecks } from "../Check/LateChecks.data.ts"
+import { lateChecks, lateSteps } from "../Check/LateChecks.data.ts"
 import { ByFileLaw } from "../Check/LawsByFile.schema.ts"
 import { editStageLaws } from "../Hook/EditStage.data.ts"
 
@@ -498,5 +498,11 @@ export const judgeLateChecks = Effect.fn("LateChecks.judgeLateChecks")(function*
     )
   )
   const hookSource = yield* repo.text(repo.join(repo.root, hookFile))
-  return lateCheckFindings({ workflow, jobs, listed: lateCheckNames, editStage: editStageLaws, hookSource })
+  return lateCheckFindings({
+    workflow,
+    jobs,
+    listed: A.map(lateSteps, (step) => step.check),
+    editStage: editStageLaws,
+    hookSource
+  })
 })
