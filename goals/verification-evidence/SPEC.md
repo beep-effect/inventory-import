@@ -2,7 +2,7 @@
 type: Goal
 title: Evidence for agent-written changes
 description: Reuse domain checks, compare service implementations, bind acceptance claims to tested commits and shorten the wait for a useful diagnostic.
-status: active
+status: done
 from: explorations/verification-ladder
 ---
 
@@ -78,12 +78,12 @@ package tests. The [workflow goal](../workflow-table/SPEC.md) had met its stated
       failed, unrelated or stale evidence even with every box checked. A relevant code or test edit
       invalidates a prior pass. An unrelated edit retains it only with proven unchanged inputs. Rerunning
       repairs the claim. Test an unenrolled historical goal and an unavailable evidence source too.
-- [ ] **Useful diagnostics.** Compare two readings, each of at least 20 eligible refusals, with
+- [x] **Useful diagnostics.** Compare two readings, each of at least 20 eligible refusals, with
       `bun run beep check pressure --since <start> --until <end> --json` extended to identify the first
       useful refusal per edit. Report sample sizes, unknowns, median and p90 by check and harness. Show
       an earlier actionable result on a matched replay, meet [the existing time targets](../back-pressure/SPEC.md)
       on eligible observations and show no lost failures against full checks. A reading with fewer cannot pass.
-- [ ] **Closeout.** Record the two pilots, negative controls, operational observations, limitations and
+- [x] **Closeout.** Record the two pilots, negative controls, operational observations, limitations and
       merged revisions in [the plan](PLAN.md) or linked history. `bun run beep docs check` passes and
       `bun run beep goals done verification-evidence` prints `goals/verification-evidence: complete`
       against main after the closing pull request merges.
