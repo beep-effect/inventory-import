@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e1bbd47315f72c27a429d8fcc66ad353b974fba67208944c779f0ef3a9eb921e",
+  "review_key": "similar-code:review:v1:a08e8c37a76147fe10d7de5e1e1498cd73ef5cdcb880afe2b99c3517d8d4d3cd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "usePrimaryAnswer chooses the control that answers a grid row's open problem: a pick, a guess, a choice, an accept or a value to type. useProposalExplanation draws the hover card that says why a fix is proposed, with accept, accept all and reject. Different parts of the row that share only the row's actions and its words."
+}

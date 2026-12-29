@@ -64,6 +64,9 @@ copied tests included, with no override.
 
 **What fails the check.** Write to these from the start (in name order, which `docs:check` holds):
 
+- **A comment is never drawn as text.** `react/jsx-no-comment-textnodes` is an error in `.oxlintrc.web.jsonc` and,
+  for the vendored kit, in `.oxlintrc.shadcn.jsonc`. A `/* ... */` between two tags without braces is words on the
+  screen. Write `{/* ... */}`.
 - **A confirmation is a decision** (`docs:check`, `explorations/knowledge-format/decisions/2026-12-03-a-confirmation-is-a-decision-with-confirms.md`):
   Benjamin records his confirmation in a new answered decision. Its `confirms:` lists distinct whole delegated
   decisions by quoted path without `.md`. Older decisions without choice fields can be confirmed. The earlier files

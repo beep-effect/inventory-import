@@ -3,6 +3,9 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
+    // A comment between two tags without its braces is drawn as text: "Keep or replace" showed one in front of each
+    // answer. Written {/* so */}. The vendored kit, which this file does not read, has it in `.oxlintrc.shadcn.jsonc`.
+    "react/jsx-no-comment-textnodes": "error",
     // Off in every config, as the root .oxlintrc.json says why.
     "typescript/unbound-method": "off",
     "typescript/restrict-template-expressions": "off",
