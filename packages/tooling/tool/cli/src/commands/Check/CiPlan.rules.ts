@@ -408,17 +408,12 @@ const settingsPartition = (input: {
   })(partition.work)
 }
 
+/** Why a partition of the night's is left out on any other event: no change reaches it. */
+const atNightAlone = LeftOutReason.cases.NotReached.make({ sentence: "skips: it starts at night alone." })
+
 /** A partition of the night's, left out on any other event. */
-const nightOnly = (input: {
-  readonly event: PlanEvent
-  readonly partition: Partition
-}): Result.Result<never, LeftOut> =>
-  Result.fail(
-    LeftOut.make({
-      partition: input.partition.id,
-      reason: LeftOutReason.cases.NightOnly.make({ event: input.event })
-    })
-  )
+const nightOnly = (partition: Partition): Result.Result<never, LeftOut> =>
+  Result.fail(LeftOut.make({ partition: partition.id, reason: atNightAlone }))
 
 /** The allocation of one partition on a selected event (`pull_request`, `merge_group`, or queue `push`). */
 const onSelectedEvent =
@@ -430,7 +425,7 @@ const onSelectedEvent =
   }) =>
   (partition: Partition): Result.Result<Allocation, LeftOut> => {
     const { event } = input
-    if (PartitionReach.guards.Night(partition.reach)) return nightOnly({ event, partition })
+    if (PartitionReach.guards.Night(partition.reach)) return nightOnly(partition)
     if (PartitionReach.guards.PullRequests(partition.reach) && event !== "pull_request") {
       return Result.fail(
         LeftOut.make({
@@ -448,7 +443,7 @@ const onSelectedEvent =
         Result.succeed(Allocation.make({ partition: partition.id, why: "every change runs it, documents included" })),
       Profiled: ({ job }) => reached(job),
       PullRequests: ({ job }) => reached(job),
-      Night: () => nightOnly({ event, partition })
+      Night: () => nightOnly(partition)
     })(partition.reach)
   }
 
@@ -464,7 +459,7 @@ const onOtherEvent =
       return Result.fail(
         LeftOut.make({ partition: partition.id, reason: LeftOutReason.cases.PullRequestsOnly.make({ event }) })
       )
-    if (PartitionReach.guards.Night(partition.reach) && event === "push") return nightOnly({ event, partition })
+    if (PartitionReach.guards.Night(partition.reach) && event === "push") return nightOnly(partition)
     return Result.succeed(Allocation.make({ partition: partition.id, why: `a ${event} event runs every partition` }))
   }
 
@@ -790,7 +785,10 @@ export const matrixFor = (input: {
 
 /** The partitions a run could have started and did not. The night's own say nothing of what another event left out. */
 const leftOutOf = (plan: CiPlan): ReadonlyArray<LeftOut> =>
-  A.filter(plan.leftOut, (entry) => !LeftOutReason.guards.NightOnly(entry.reason))
+  A.filter(
+    plan.leftOut,
+    ({ reason }) => !(LeftOutReason.guards.NotReached(reason) && reason.sentence === atNightAlone.sentence)
+  )
 
 /** Whether the change was documents only, by why the plan left out what it did. */
 const leftOutForDocuments = (plan: CiPlan): boolean => {

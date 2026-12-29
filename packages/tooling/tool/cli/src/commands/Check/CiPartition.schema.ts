@@ -1033,9 +1033,8 @@ export declare namespace PlanEvent {
  * **Details**
  *
  * `DocumentsOnly`: the change is documents only, which reaches no package task; `NotReached`: the partition's profile
- * rule says no changed file reaches it, in the profile's own sentence; `PullRequestsOnly`: the event is not a pull
- * request, and the partition starts on a pull request alone; `NightOnly`: the event is not the nightly run, and the
- * partition starts at night alone.
+ * rule says no changed file reaches it, in the profile's own sentence, or no change does, as the partition starts at
+ * night alone; `PullRequestsOnly`: the event is not a pull request, and the partition starts on a pull request alone.
  *
  * @see {@link LeftOutReason.Encoded} for the input alternatives including `DocumentsOnly.Encoded` and `NotReached.Encoded`
  * @category models
@@ -1047,8 +1046,7 @@ export const LeftOutReason = S.TaggedUnion({
   NotReached: {
     sentence: S.NonEmptyString.pipe(S.annotateKey({ description: "The profile's sentence for the partition" }))
   },
-  PullRequestsOnly: { event: PlanEvent },
-  NightOnly: { event: PlanEvent }
+  PullRequestsOnly: { event: PlanEvent }
 }).pipe(
   $I.annotate("LeftOutReason", { description: "Why a run's plan leaves a partition out" }),
   withStatics((schema) => ({
@@ -1061,8 +1059,7 @@ export const LeftOutReason = S.TaggedUnion({
       DocumentsOnly: ({ files }) =>
         `documents only (${files} changed file${files === 1 ? "" : "s"}), which reach no package task`,
       NotReached: ({ sentence }) => sentence,
-      PullRequestsOnly: ({ event }) => `a ${event} event does not start it: it starts on a pull request alone`,
-      NightOnly: ({ event }) => `a ${event} event does not start it: it starts at night alone`
+      PullRequestsOnly: ({ event }) => `a ${event} event does not start it: it starts on a pull request alone`
     })
   }))
 )
@@ -1137,34 +1134,12 @@ export declare namespace LeftOutReason {
     }
   }
   /**
-   * Narrows `LeftOutReason` to records whose `_tag` is `"NightOnly"`. Read the decoded payload from `event`.
-   *
-   * @category models
-   */
-  export type NightOnly = Extract<LeftOutReason, { readonly _tag: "NightOnly" }>
-  /**
-   * The wire representation of the `NightOnly` case of `LeftOutReason` is available as `Encoded`.
-   *
-   * @category models
-   */
-  export namespace NightOnly {
-    /**
-     * The `NightOnly` case of `LeftOutReason` in its serialized form, with `event`.
-     *
-     * @category models
-     */
-    export interface Encoded {
-      readonly _tag: "NightOnly"
-      readonly event: PlanEvent.Encoded
-    }
-  }
-  /**
    * The encoded form accepted by the `LeftOutReason` schema.
    *
    * @see {@link LeftOutReason} for the schema that distinguishes the cases including `DocumentsOnly.Encoded` and `NotReached.Encoded`
    * @category models
    */
-  export type Encoded = DocumentsOnly.Encoded | NotReached.Encoded | PullRequestsOnly.Encoded | NightOnly.Encoded
+  export type Encoded = DocumentsOnly.Encoded | NotReached.Encoded | PullRequestsOnly.Encoded
 }
 
 /**

@@ -697,7 +697,7 @@ describe("the plan of a run", () => {
         expect(
           O.map(scan, ({ reason }) => LeftOutReason.leftOutSentence(reason)),
           event
-        ).toEqual(O.some(`a ${event} event does not start it: it starts at night alone`))
+        ).toEqual(O.some("skips: it starts at night alone."))
       }
   })
 
