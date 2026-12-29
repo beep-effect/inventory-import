@@ -14,6 +14,8 @@ options:
   - "Hold everything Alchemy"
 recommended: "Hold #1623, resume uptake on pin"
 answer: "Hold #1623, resume uptake on pin"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-alchemy-off-the-pin-is-removed#the off-pin lane lands on a later release"
 ---
 
 # The off-pin move waits for a release that reads the v11 state store

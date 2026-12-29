@@ -24,8 +24,8 @@ could not fail. This goal owns the time before a push and the telling of a refus
 
 ## Objective
 
-1. **The number.** Over a week of real work, the time from a mistake being written to the agent reading its
-   refusal has a median of at most 40 seconds and a 90th percentile of at most 3 minutes. It is taken over the late
+1. **The number.** Over the recorded late refusals, at least 20 of them with a known write time, the time from a
+   mistake being written to the agent reading its refusal has a median of at most 40 seconds and a 90th percentile of at most 3 minutes. It is taken over the late
    checks: the checks of `ci.yml` that did not run at the edit on 2026-12-10. A late check's refusal counts
    wherever it is now read, at the edit, the commit, the push or in CI.
 2. **A report says it.** One command prints each refusal of a window with its check, its stage and its time, from
@@ -91,9 +91,10 @@ cannot be met under the ceilings, the line is put to Benjamin with the numbers b
       say at the edit or the commit under the ceiling, or with the reason it stays in CI.
 - [x] On one pull request, the session that owns it reads the failed step's refusal within a minute of the job
       ending, and the run of that session shows no call to GitHub in that minute.
-- [ ] Over the "after" week the record shows the edit stage's calls of one hook version under 5 seconds and under
-      1 GiB at the peak, both at the 95th percentile, and the type-check server under its ceiling.
-- [ ] The "after" week meets the number of the objective, written in PLAN beside the "before" week.
+- [ ] Over at least 20 recorded calls of one hook version, the edit stage's calls stay under 5 seconds and under
+      1 GiB at the peak, both at the 95th percentile, and the type-check server stays under its ceiling.
+- [ ] The "after" reading, at least 20 late refusals with a known write time, meets the number of the objective. It
+      is written in PLAN beside the "before" week.
 - [x] All jobs and tasks from the before week still run on a change that reaches everything,
       except [Preview while local-only](../../explorations/check-selection/decisions/2026-12-21-count-preview-separately-while-local-only.md).
       The [full plan and workflow comparison](history/2026-12-21-refusal-steps.md#the-plan-after-the-relevance-timeout-change)
@@ -113,3 +114,4 @@ Answered by Benjamin by dialog on 2026-12-10, in
 3. [The goal logs its decisions in check-selection](../../explorations/check-selection/decisions/2026-12-10-back-pressure-logs-its-decisions-in-check-selection.md).
 4. [Split tracks: back-pressure steps 0–2 proceed on 2026-12-17](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (2026-12-15).
 5. [Count Preview separately while the app is local-only](../../explorations/check-selection/decisions/2026-12-21-count-preview-separately-while-local-only.md) (2026-12-21).
+6. [Runs are counted, not days](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md) (2026-12-29): no measured week and no freeze. The targets stay.

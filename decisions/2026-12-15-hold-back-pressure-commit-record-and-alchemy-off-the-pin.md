@@ -11,6 +11,8 @@ options:
   - "Start back-pressure Step 2 and waive the hold on alchemy-off-the-pin -- Migrate Alchemy off vendor/alchemy in parallel now despite bun.lock overlap with alchemy-domain-uptake and Wave D."
 recommended: "Keep all three held until their gates clear (back-pressure on 2026-12-17, commit-record after a post-fix week, alchemy-off-the-pin after reference-grade) -- Avoids packages/tooling/tool/cli merge conflicts right now, keeps back-pressure's before-week clean, and avoids bun.lock churn."
 answer: "Keep all three held until their gates clear (back-pressure on 2026-12-17, commit-record after a post-fix week, alchemy-off-the-pin after reference-grade) -- Avoids packages/tooling/tool/cli merge conflicts right now, keeps back-pressure's before-week clean, and avoids bun.lock churn."
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-alchemy-off-the-pin-is-removed#alchemy-off-the-pin runs after reference-grade"
 ---
 
 # Keep `back-pressure`, `commit-record`, and `alchemy-off-the-pin` held until their gates clear

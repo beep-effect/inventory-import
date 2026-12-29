@@ -2,7 +2,7 @@
 type: Decision
 title: Hosted import checks wait for deployments to resume
 date: 2026-12-22
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake
@@ -12,6 +12,8 @@ options:
   - "Local proof for history only"
 recommended: "Keep them open until hosting resumes"
 answer: "Keep them open until hosting resumes"
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed"
 ---
 
 # Hosted import checks wait for deployments to resume

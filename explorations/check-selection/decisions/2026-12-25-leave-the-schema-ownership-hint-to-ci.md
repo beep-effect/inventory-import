@@ -12,6 +12,8 @@ options:
 recommended: "Leave it to CI"
 answer: "Leave it to CI"
 decides: goals/back-pressure#2
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date#the hint can come back only after January 8"
 ---
 
 # Leave the schema ownership hint to CI

@@ -15,6 +15,8 @@ options:
   - "Hold all four goals (including back-pressure Steps 2–4) until ~2026-12-22 — closes the three CI-selection goals cleanly first, delaying edit-stage law backpressure by ~5 days."
 recommended: "Split tracks: start back-pressure Steps 0–2 on 2026-12-17, and align ci-plan Step 5 with check-selection & check-relevance Step 6 on ~2026-12-22 — captures edit-stage backpressure immediately after Step 0 closes while judging all three hosted CI goals once on a clean post-Dec-15 week (saving ~3,300 census API calls and reflecting Step 3/4/5 runner savings before any EC2 overflow choice)."
 answer: "Split tracks: start back-pressure Steps 0–2 on 2026-12-17, and align ci-plan Step 5 with check-selection & check-relevance Step 6 on ~2026-12-22 — captures edit-stage backpressure immediately after Step 0 closes while judging all three hosted CI goals once on a clean post-Dec-15 week (saving ~3,300 census API calls and reflecting Step 3/4/5 runner savings before any EC2 overflow choice)."
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date#the three CI goals are judged on one clean seven-day week"
 ---
 
 # Split tracks: back-pressure steps 0–2 start 2026-12-17, ci-plan step 5 aligns with check-selection and check-relevance step 6 on ~2026-12-22

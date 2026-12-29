@@ -40,6 +40,9 @@ decisions the goal logs. A goal that continues another names it in `carriedFrom:
 `carriedFrom: goals/quality`). Plans, histories, research reports and captures omit `from:`. References and notes may name the goal or exploration they describe in `about:`. A goal links to the exploration's research and decisions and never copies them. `rg '^status:' goals` lists where every goal stands;
 git history is the archive.
 
+No goal waits for a date: what a goal measures is counted in runs, not days
+([decision](../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md)).
+
 ## Running a goal with `/goal`
 
 A goal packet is done when all of its success criteria are met and its pull requests are all merged into `main`.

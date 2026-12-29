@@ -2,7 +2,7 @@
 type: Decision
 title: "Person session stays parked behind the Sutton walk"
 date: 2026-12-14
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
   - "Park person-session indefinitely without tying it to Sutton"
 recommended: "Keep person-session parked behind the Sutton walk"
 answer: "Keep person-session parked behind the Sutton walk"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped"
 ---
 
 # Person session stays parked behind the Sutton walk

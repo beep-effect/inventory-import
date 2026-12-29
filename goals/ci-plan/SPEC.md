@@ -15,15 +15,14 @@ of the organization's 60 hosted runners.
 
 ## Objective
 
-Measured over a week of `ci.yml` runs in which `main` was green, from a run being made to its required names'
+Measured over recorded `ci.yml` runs in which `main` was green, at least 20 answered runs of each event, from a run being made to its required names'
 answers ("Check, test and build" and "Proofs and search of the model"), the p95 is at most 15 minutes on a pull
 request, a merge group and a push, with the wait for a runner counted.
 
 ## Non-goals
 
 - No check, law, test or proof removed, loosened or moved to a later tier.
-- No self-hosted runner and no paid plan. Whether beep-effect's overflow pool is joined is asked of Benjamin only
-  after the census of the week that follows step 3, and is his to start.
+- No self-hosted runner and no paid plan. Whether beep-effect's overflow pool is joined is asked of Benjamin only after the census of the runs that follow step 3, and is his to start.
 - No change to the merge queue's width: it is [check-footprint](../check-footprint/SPEC.md)'s step 11.
 - No change to what the pre-push hook covers, and none to the two required names.
 
@@ -78,8 +77,8 @@ request, a merge group and a push, with the wait for a runner counted.
 - Moved to [five-minute-jobs](../five-minute-jobs/SPEC.md) on 2026-12-24, with a lower ceiling: no job's work is over
   8 minutes at p95. Every job now answers to 300 seconds, the search of the catalog's model and the Fallow similar code
   review too.
-- [ ] The census of a week after step 3 in which `main` was green shows the required names answered within 15
-      minutes at p95 on each event. If it does not, the overflow question is put to Benjamin with the census.
+- [ ] A census after step 3 in which `main` was green, over at least 20 answered runs of each event, shows the required
+      names answered within 15 minutes at p95 on each event. If it does not, the overflow question is put to Benjamin with the census.
 - [x] `docs/standards/engineering.md`, "The check on CI", says what the plan is and where the table lives.
       Met: its paragraph "The plan".
 
@@ -112,3 +111,4 @@ In the exploration's `decisions/`, answered on 2026-12-05 unless dated otherwise
 - [Split tracks: Dec 17 local back-pressure and ~Dec 22 CI verdict](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md) (2026-12-15)
 - [Post-step-4 cuts on ubuntu-latest wait until the December 24 census](../../explorations/ci-sharding/decisions/2026-12-18-hold-post-step-4-cuts-until-the-december-24-census.md) (2026-12-18)
 - [The five-minute work goes before the measured week](../../explorations/ci-sharding/decisions/2026-12-24-the-five-minute-work-goes-before-the-measured-week.md) (2026-12-24)
+- [Runs are counted, not days](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md) (2026-12-29), in place of the seven-day window

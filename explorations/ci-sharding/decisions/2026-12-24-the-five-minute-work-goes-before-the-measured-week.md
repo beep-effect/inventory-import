@@ -12,6 +12,8 @@ options:
 recommended: "This first, the week after it"
 answer: "This first, the week after it"
 decides: goals/ci-plan#5
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date#the seven-day week that follows the first stage"
 ---
 
 # The five-minute work goes before the measured week

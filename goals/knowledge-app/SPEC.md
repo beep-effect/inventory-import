@@ -2,11 +2,14 @@
 type: Goal
 title: See and rule on knowledge in its own app after a month of real use
 description: After a month of the knowledge CLI on real goal steps, run locally, build apps/knowledge (queue, versions, pulse, opening evidence, private measures, the signing page) and a paired run against memory-off.
-status: active
+status: dropped
 from: explorations/federated-knowledge
 ---
 
 # See and rule on knowledge in its own app after a month of real use
+
+**Dropped on 2026-12-29** by [Benjamin's decision](../../explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped.md). The
+[closing note](PLAN.md#closing-note) says what stays and how to take it up again. The text below is as it was.
 
 ## Objective
 

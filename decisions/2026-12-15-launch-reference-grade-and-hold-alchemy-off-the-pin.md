@@ -11,6 +11,8 @@ options:
   - "Hold both until alchemy-domain-uptake finishes — Avoid running reference-grade Steps 13–14 twice (Step 15 final re-rating still waits on alchemy-domain-uptake) and keep alchemy-off-the-pin queued behind it."
 recommended: "Launch goals/reference-grade (Steps 4/5/13/14) and keep alchemy-off-the-pin held — Reconcile reference-grade Step 4/5 acceptance, run Step 13 headless browser walk and Step 14's four fresh-agent trials now, while holding alchemy-off-the-pin (npm release migration) to avoid bun.lock and vendor churn against alchemy-domain-uptake and Wave C."
 answer: "Launch goals/reference-grade (Steps 4/5/13/14) and keep alchemy-off-the-pin held — Reconcile reference-grade Step 4/5 acceptance, run Step 13 headless browser walk and Step 14's four fresh-agent trials now, while holding alchemy-off-the-pin (npm release migration) to avoid bun.lock and vendor churn against alchemy-domain-uptake and Wave C."
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-29-alchemy-off-the-pin-is-removed#alchemy-off-the-pin is held until reference-grade is done"
 ---
 
 # Launch `reference-grade` Steps 4, 5, 13, and 14 while holding `alchemy-off-the-pin`
