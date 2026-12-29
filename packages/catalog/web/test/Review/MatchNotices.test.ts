@@ -46,7 +46,7 @@ it.effect(
         ...fieldColumnsOf([]),
         sku: ColumnAt.make({ index: match.index })
       })
-      yield* client.MatchColumn({ importId, columns, saw: match.saw, opening: 0 }).pipe(Effect.orDie)
+      yield* client.MatchColumn({ importId, columns, saw: match.saw, opening: 0, step: O.none() }).pipe(Effect.orDie)
       yield* world.drain
     })
 

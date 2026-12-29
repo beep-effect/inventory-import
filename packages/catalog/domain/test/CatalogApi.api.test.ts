@@ -127,14 +127,16 @@ const decided = {
 /**
  * One call of each command the Api serves, on the import `ana` staged, sent in this order. They are not all valid as
  * written: from an editor of Prairie most are refused by the import's state (staged already, moved on, not closed),
- * and only the first match and the suggestion are taken. So a test of who sends them compares each refusal exactly,
+ * and only the first match, the withdrawal and the suggestion are taken. So a test of who sends them compares each refusal exactly,
  * by its tag and its fields, never "refused or not"; the editor's own answers are held below, so a case that starts
  * being refused for who sends it fails by name.
  */
 const cases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unknown>> = {
   StageImport: (client) =>
     answer(client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })),
-  MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })),
+  MatchColumn: (client) =>
+    answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0, step: O.none() })),
+  WithdrawAct: (client) => answer(client.WithdrawAct({ importId, step: "5b2f8a40-6c1d-4e7a-8f33-1a9c0d2e4b61" })),
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId })),
   EndSuggestionPass: (client) => answer(client.EndSuggestionPass({ importId, pass: 1, opening: 0, outcome: "" })),
   ConfirmImport: (client) =>
@@ -588,6 +590,7 @@ describe("CatalogApi, served in process through Session", () => {
       expect(R.map(answers, named)).toEqual({
         StageImport: "AlreadyStaged",
         MatchColumn: "accepted",
+        WithdrawAct: "accepted",
         RecordSuggestion: "accepted",
         EndSuggestionPass: "accepted",
         ConfirmImport: "ReviewMovedOn",

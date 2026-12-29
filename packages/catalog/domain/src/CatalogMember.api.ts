@@ -25,11 +25,11 @@ import { Catalog } from "./Catalog.model.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * What a member may send to the catalog's model, and read of it: a column's match, a decision on a row or a group of rows, its undo, the reopening of a closed import, a request for suggestions, an item edit and one import's status
+ * What a member may send to the catalog's model, and read of it: a column's match, the withdrawal of a choice, a decision on a row or a group of rows, its undo, the reopening of a closed import, a request for suggestions, an item edit and one import's status
  *
  * **Details**
  *
- * A member's Api over the catalog's model: the review's acts, a column's match, a reopening, an item edit and an import's status.
+ * A member's Api over the catalog's model: the review's acts, a column's match, the withdrawal of a choice, a reopening, an item edit and an import's status.
  *
  * @category models
  */
@@ -39,6 +39,7 @@ export class CatalogMemberApi extends Domain.Api(
     model: Catalog,
     commands: [
       "MatchColumn",
+      "WithdrawAct",
       "ReopenImport",
       "DecideRow",
       "UndoRowStep",
@@ -65,6 +66,6 @@ export class CatalogMemberApi extends Domain.Api(
   },
   $I.named("CatalogMemberApi", {
     description:
-      "What a member may send to the catalog's model, and read of it: a column's match, a decision on a row or a group of rows, its undo, the reopening of a closed import, a request for suggestions, an item edit and one import's status"
+      "What a member may send to the catalog's model, and read of it: a column's match, the withdrawal of a choice, a decision on a row or a group of rows, its undo, the reopening of a closed import, a request for suggestions, an item edit and one import's status"
   })
 ) {}

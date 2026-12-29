@@ -37,6 +37,7 @@ import {
   GroupedSince,
   NotYourStep,
   UndoneSince,
+  openReview,
   openRowReview
 } from "../Review.rejection.ts"
 import { replyToRow } from "../ReviewReply.rules.ts"
@@ -348,7 +349,8 @@ export const decide: {
     // `decide` for the prover (814 paths then, where this form had 362; 364 now). The row keeps its last undo only: a
     // copy that arrives after another undo on the same row is not known, and is refused as not its sender's step.
     const sentAgain = (by: string) => RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by })
-    const opened = yield* openRowReview({ read, row, cmd }, sentAgain)
+    const review = yield* openReview(read)
+    const opened = yield* openRowReview({ opened: review, row, cmd }, sentAgain)
     if (O.isNone(opened)) return []
     const { actor, life } = opened.value
     const holdsStep = RowState.guards.Decided(row.state) && row.state.change === cmd.undo

@@ -72,7 +72,8 @@ import {
   NotOpen,
   NotPermitted,
   ReviewMovedOn,
-  StillBeingTakenBack
+  StillBeingTakenBack,
+  WithdrawnSince
 } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ItemsSettled } from "@inventory/catalog-domain/Import/ItemsSettled.view"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
@@ -100,7 +101,9 @@ import {
   MoreKeptThanInForce,
   NotImported
 } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import * as WithdrawAct from "@inventory/catalog-domain/Import/commands/WithdrawAct.command"
 import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as ActWithdrawn from "@inventory/catalog-domain/Import/events/ActWithdrawn.event"
 import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
@@ -399,6 +402,11 @@ const markWritten = (input: { readonly change: number; readonly created: number;
     updated: input.updated,
     skipped: []
   })
+// Two choices a screen sent and got no answer to: a step is a UUID there, and a withdrawal takes no other.
+const lost = "5b2f8a40-6c1d-4e7a-8f33-1a9c0d2e4b61"
+const other = "5b2f8a40-6c1d-4e7a-8f33-1a9c0d2e4b62"
+const withdraw = (step: string) => WithdrawAct.Command.make({ importId: id, step })
+const withdrawn = (input: { readonly step: string; readonly by: string }) => ActWithdrawn.Event.make(input)
 const level = (input: {
   readonly change: number
   readonly by: string
@@ -620,7 +628,7 @@ it.effect("an editor's agent held at viewer decides no row and matches no column
   )
 )
 it.effect(
-  "a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
+  "a removed import takes nothing more: no suggestion, no match, no withdrawal, no take-back, no reopen, no second staging",
   () =>
     story(
       Story.given(life, staged),
@@ -631,6 +639,8 @@ it.effect(
       Story.rejected(NotOpen.make({})),
       Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
       Story.rejected(NotOpen.make({})),
+      Story.when(withdraw(lost)),
+      Story.rejected(NotOpen.make({})),
       Story.when(TakeBackImport.Command.make({ importId: id, seen: 1, kept: 0, keptReplaced: 0 })),
       Story.rejected(NotImported.make({})),
       Story.when(ReopenImport.Command.make({ importId: id, seen: 1 })),
@@ -639,6 +649,117 @@ it.effect(
         StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })
       ),
       Story.rejected(AlreadyStaged.make({}))
+    )
+)
+
+// ---- a choice whose sender withdrew it
+it.effect("a choice withdrawn before it arrives is never recorded: the late copy is refused, and the undo stands", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(withdraw(lost)),
+    Story.then(life, withdrawn({ step: lost, by: "ana" })),
+    Story.when(act({ row: "row-12", step: lost, saw: 0, flags: leftOut })),
+    Story.rejected(WithdrawnSince.make({})),
+    // Sent again and again, it is refused each time.
+    Story.when(act({ row: "row-12", step: lost, saw: 0, flags: leftOut })),
+    Story.rejected(WithdrawnSince.make({})),
+    // What Ana decides next is a choice of its own, and takes change 1: the withdrawal took no number.
+    Story.when(act({ row: "row-12", step: other, saw: 0, flags: kept })),
+    ...recorded({ change: 1, by: "ana", step: other, flags: kept }, row12, "row-12")
+  )
+)
+it.effect(
+  "a choice withdrawn after it was recorded stays until its undo, and its copy is refused, not 'no change'",
+  () =>
+    story(
+      Story.given(life, staged),
+      Story.provide(CurrentActor, ana),
+      Story.when(act({ row: "row-12", step: lost, saw: 0, flags: leftOut })),
+      ...recorded({ change: 1, by: "ana", step: lost, flags: leftOut }, row12, "row-12"),
+      Story.when(withdraw(lost)),
+      Story.then(life, withdrawn({ step: lost, by: "ana" })),
+      Story.when(act({ row: "row-12", step: lost, saw: 0, flags: leftOut })),
+      Story.rejected(WithdrawnSince.make({})),
+      // The undo is a command of its own, and the copy that comes after it is refused too.
+      Story.when(undo({ row: "row-12", undo: 1, step: other })),
+      Story.then(row12, StepUndone.Event.make({ undo: 1, by: "ana", step: other, next: noLevel, below: "" })),
+      Story.then(life, undone({ change: 2, row: "row-12", step: other, holds: 0, by: "", flags: "", madeOn: -1 })),
+      Story.when(act({ row: "row-12", step: lost, saw: 0, flags: leftOut })),
+      Story.rejected(WithdrawnSince.make({}))
+    )
+)
+it.effect("a match withdrawn before it arrives is never recorded, and one sent without a step is taken as before", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(withdraw(lost)),
+    Story.then(life, withdrawn({ step: lost, by: "ana" })),
+    Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0, step: O.some(lost) })),
+    Story.rejected(WithdrawnSince.make({})),
+    Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
+    Story.then(
+      life,
+      ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana", byName: O.some("Ana") })
+    ),
+    // The columns read so already: the withdrawn copy is still refused, not answered "no change".
+    Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 1, opening: 0, step: O.some(lost) })),
+    Story.rejected(WithdrawnSince.make({}))
+  )
+)
+it.effect(
+  "a withdrawal is of one member's one step: a colleague's same step and the member's other steps are taken",
+  () =>
+    story(
+      Story.given(life, staged),
+      Story.provide(CurrentActor, ana),
+      Story.when(withdraw(lost)),
+      Story.then(life, withdrawn({ step: lost, by: "ana" })),
+      Story.when(act({ row: "row-3", step: other, saw: 0, flags: kept })),
+      ...recorded({ change: 1, by: "ana", step: other, flags: kept }, row3, "row-3"),
+      Story.provide(CurrentActor, dana),
+      Story.when(act({ row: "row-12", step: lost, saw: 0, flags: kept })),
+      ...recorded({ change: 2, by: "dana", step: lost, flags: kept }, row12, "row-12"),
+      // Dana's withdrawal is her own: it adds to Ana's, and both hold.
+      Story.when(withdraw(other)),
+      Story.then(life, withdrawn({ step: other, by: "dana" })),
+      Story.when(act({ row: "row-7", step: other, saw: 0, flags: kept })),
+      Story.rejected(WithdrawnSince.make({})),
+      Story.provide(CurrentActor, ana),
+      Story.when(act({ row: "row-7", step: lost, saw: 0, flags: kept })),
+      Story.rejected(WithdrawnSince.make({}))
+    )
+)
+it.effect("a choice withdrawn twice is recorded once, and nobody's open review is stale after it", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(withdraw(lost)),
+    Story.then(life, withdrawn({ step: lost, by: "ana" })),
+    Story.when(withdraw(lost)),
+    Story.then(life),
+    // Dana's screen has seen nothing of it, and her confirm at the change she saw is taken.
+    Story.provide(CurrentActor, dana),
+    Story.when(confirm({ seen: 0, planAt: 0 })),
+    Story.then(life, confirmedAs(1, { by: "dana" }))
+  )
+)
+it.effect(
+  "after a confirm nothing is withdrawn, and after a reopening the withdrawn choice is of an earlier opening",
+  () =>
+    story(
+      Story.given(life, staged, withdrawn({ step: lost, by: "ana" }), confirmed(1)),
+      Story.provide(CurrentActor, ana),
+      Story.when(withdraw(other)),
+      Story.rejected(NotOpen.make({})),
+      Story.given(life, written({ change: 1, created: 155, updated: 0 })),
+      Story.when(ReopenImport.Command.make({ importId: id, seen: 1 })),
+      Story.then(life, ImportReopened.Event.make({ change: 2, by: "ana" })),
+      // The reopened import holds no withdrawal, and needs none: neither copy names the opening it is in.
+      Story.when(act({ row: "row-12", step: lost, saw: 0, flags: leftOut, opening: 0 })),
+      Story.rejected(ConfirmedSince.make({})),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0, step: O.some(lost) })),
+      Story.rejected(ConfirmedSince.make({}))
     )
 )
 
@@ -655,6 +776,8 @@ it.effect("an admin of another organization changes nothing in this one's import
     Story.given(g1, groupDecided(2)),
     Story.provide(CurrentActor, oli),
     Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
+    Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
+    Story.when(withdraw(lost)),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
@@ -689,6 +812,8 @@ it.effect("an id no import has, and another organization's import in any state, 
     Story.provide(CurrentActor, ana),
     Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
+    Story.when(withdraw(lost)),
+    Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 0, kept: 0, keptReplaced: 0 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(ReopenImport.Command.make({ importId: id, seen: 0 })),
@@ -706,6 +831,8 @@ it.effect("an id no import has, and another organization's import in any state, 
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(RemoveImport.Command.make({ importId: id, seen: 1 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
+    Story.when(withdraw(lost)),
+    Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(confirm({ seen: 1, planAt: 1 })),
@@ -720,34 +847,38 @@ it.effect("an id no import has, and another organization's import in any state, 
     Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
   )
 )
-it.effect("a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo", () =>
-  story(
-    Story.given(
-      life,
-      staged,
-      counted({ change: 1, step: "a1", row: "row-12", by: "ana", flags: leftOut }),
-      groupCounted(2)
-    ),
-    Story.given(row12, decided({ change: 1, by: "ana", step: "a1", flags: leftOut })),
-    Story.given(g1, groupDecided(2)),
-    Story.provide(CurrentActor, anaViewer),
-    Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
-    Story.rejected(NotPermitted.make({ required: "editor" })),
-    Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.rejected(NotPermitted.make({ required: "editor" })),
-    Story.when(confirm({ seen: 2, planAt: 2 })),
-    Story.rejected(NotPermitted.make({ required: "editor" })),
-    Story.when(RemoveImport.Command.make({ importId: id, seen: 2 })),
-    Story.rejected(NotPermitted.make({ required: "editor" })),
-    Story.when(act({ row: "row-12", step: "v1", saw: 1, sawGroup: 2, covered: true, flags: kept })),
-    Story.rejected(NotPermitted.make({ required: "editor" })),
-    Story.when(undo({ row: "row-12", undo: 1, step: "v2", sawGroup: 2 })),
-    Story.rejected(NotPermitted.make({ required: "editor" })),
-    Story.when(group({ step: "g2", seen: 2 })),
-    Story.rejected(NotPermitted.make({ required: "editor" })),
-    Story.when(UndoGroup.Command.make({ importId: id, step: "g1", undo: 2, opening: 0, seen: 2 })),
-    Story.rejected(NotPermitted.make({ required: "editor" }))
-  )
+it.effect(
+  "a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
+  () =>
+    story(
+      Story.given(
+        life,
+        staged,
+        counted({ change: 1, step: "a1", row: "row-12", by: "ana", flags: leftOut }),
+        groupCounted(2)
+      ),
+      Story.given(row12, decided({ change: 1, by: "ana", step: "a1", flags: leftOut })),
+      Story.given(g1, groupDecided(2)),
+      Story.provide(CurrentActor, anaViewer),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
+      Story.rejected(NotPermitted.make({ required: "editor" })),
+      Story.when(withdraw(lost)),
+      Story.rejected(NotPermitted.make({ required: "editor" })),
+      Story.when(RecordSuggestion.Command.make({ importId: id })),
+      Story.rejected(NotPermitted.make({ required: "editor" })),
+      Story.when(confirm({ seen: 2, planAt: 2 })),
+      Story.rejected(NotPermitted.make({ required: "editor" })),
+      Story.when(RemoveImport.Command.make({ importId: id, seen: 2 })),
+      Story.rejected(NotPermitted.make({ required: "editor" })),
+      Story.when(act({ row: "row-12", step: "v1", saw: 1, sawGroup: 2, covered: true, flags: kept })),
+      Story.rejected(NotPermitted.make({ required: "editor" })),
+      Story.when(undo({ row: "row-12", undo: 1, step: "v2", sawGroup: 2 })),
+      Story.rejected(NotPermitted.make({ required: "editor" })),
+      Story.when(group({ step: "g2", seen: 2 })),
+      Story.rejected(NotPermitted.make({ required: "editor" })),
+      Story.when(UndoGroup.Command.make({ importId: id, step: "g1", undo: 2, opening: 0, seen: 2 })),
+      Story.rejected(NotPermitted.make({ required: "editor" }))
+    )
 )
 it.effect("a viewer neither takes back nor reopens a confirmed import", () =>
   story(

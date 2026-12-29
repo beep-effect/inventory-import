@@ -1,5 +1,5 @@
 /**
- * Proves the import's 33 rules for each of its nine commands, for every state and every input. The import also folds
+ * Proves the import's 35 rules for each of its twelve commands, for every state and every input. The import also folds
  * `ImportStaged`, which only the staging records, and `ActCounted` and `GroupCounted`, which only the four decisions of
  * the review record: what they do to these rules is proved in their own tests (`Staging.prove.test.ts` for the first),
  * and this test says that those three are the only events left to them. It also says that some state
@@ -33,21 +33,23 @@ layer(NodeServices.layer)("Import", (it) => {
       // The report always ends on the event the import leaves to the decisions: that is said below, not a failure.
       const said = whatBroke(Str.replace(/✗ Import folds [^\n]*\n[^\n]*\n/, "")(Prove.render(report)))
       expect(aggregateFailures(report), said).toEqual([])
-      // The 32 rules of a step, and past 4,096 paths the prover proves nothing: a check that adds paths shows here
+      // The 35 rules of a step, and past 4,096 paths the prover proves nothing: a check that adds paths shows here
       // first. The item-writing check doubles TakeBackImport from 39 paths to 78; recording a take-back's walk
       // (`MarkItemsTakenBack`, catalog-22) is 78 of its own, and waiting for that walk takes ReopenImport from 50 to 58.
       // RemoveImport also waits for a walk and for the last confirm to be recorded as written: 58 paths.
       // ConfirmImport was 94 with both its later checks: the walk's wait and the fenced plan (`ConfirmPlanExpired`).
       // It is 110 since a confirm tells whether one stands already, to count what earlier take-backs kept.
-      // MatchColumn has 50 paths: every press carries the actor's name, so none branches on a name or none.
+      // MatchColumn has 70 paths, 50 before a match could be withdrawn: every press carries the actor's name, so none
+      // branches on a name or none.
       // RecordSuggestion has 142: 16 are for the role the person holds beside their agent (`personRole`), one of three
       // words, so each of the eight paths that record for an agent is three.
-      expect(report.transitions.length, said).toBe(32)
+      expect(report.transitions.length, said).toBe(35)
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
       ).toEqual([
-        "MatchColumn 50",
+        "MatchColumn 70",
+        "WithdrawAct 42",
         "RecordSuggestion 142",
         "EndSuggestionPass 50",
         "ExpireSuggestionPass 22",

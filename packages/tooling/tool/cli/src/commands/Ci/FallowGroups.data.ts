@@ -423,6 +423,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Import/values/ImportNotice.value.ts",
       "src/Import/values/MovesJson.value.ts",
       "src/Import/values/PastImportListQuery.value.ts",
+      "src/Import/values/WithdrawnActs.value.ts",
       "src/Suggestion/Suggestions.handler.ts"
     ]
   }),
@@ -438,6 +439,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Draft/ImportBatchStore.memory.ts",
       "src/Draft/ImportReview.query.ts",
       "src/Import/TakeBackHistory.rules.ts",
+      "src/Import/events/ActWithdrawn.event.ts",
       "src/Import/events/ColumnMatched.event.ts",
       "src/Import/events/ImportTakenBack.event.ts",
       "src/Import/events/SuggestionPassEnded.event.ts",
@@ -464,6 +466,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Import/commands/ImportCommand.union.ts",
       "src/Import/commands/MarkItemsTakenBack.command.ts",
       "src/Import/commands/RemoveImport.command.ts",
+      "src/Import/commands/WithdrawAct.command.ts",
       "src/Item/ItemSearch.rules.ts",
       "src/Item/commands/CreateItem.command.ts",
       "src/Item/commands/EditItem.command.ts",

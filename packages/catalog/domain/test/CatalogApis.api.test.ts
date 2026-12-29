@@ -88,7 +88,9 @@ const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
 /** One call of each command a member's browser may send, on the import `ana` staged. */
 const memberCases: R.ReadonlyRecord<string, (client: Member) => Effect.Effect<unknown>> = {
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId })),
-  MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })),
+  MatchColumn: (client) =>
+    answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0, step: O.none() })),
+  WithdrawAct: (client) => answer(client.WithdrawAct({ importId, step: "5b2f8a40-6c1d-4e7a-8f33-1a9c0d2e4b61" })),
   ReopenImport: (client) => answer(client.ReopenImport({ importId, seen: 0 })),
   DecideRow: (client) =>
     answer(
@@ -446,7 +448,9 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       // The upload's beginning, then its finish and the import's staging, recorded together.
       expect(control.commits.length).toBe(3)
       // And a member's own call reaches the same import: the match is taken.
-      const matched = yield* answer(member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }))
+      const matched = yield* answer(
+        member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0, step: O.none() })
+      )
       expect(matched).toBe("accepted")
       expect(control.commits.length).toBe(4)
     }, Effect.scoped)
