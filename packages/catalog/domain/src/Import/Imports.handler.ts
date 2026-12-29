@@ -835,9 +835,9 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly draft: Draft
     readonly commandId: string
   }): Effect.fn.Return<never, ImportNotFound> {
-    yield* Effect.logWarning("The catalog's model has no record of the import, so its press was refused").pipe(
-      Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": commandId })
-    )
+    yield* Effect.logWarning(
+      "The catalog's model has no record of the import, or it was removed, so its press was refused"
+    ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": commandId }))
     return yield* missing(actor)
   })
 
@@ -1539,7 +1539,7 @@ export const importsEndpoints = Effect.gen(function* () {
         NotPermitted: () => Effect.fail(notPermitted(actor)),
         ImportNotFound: () => unrecorded({ actor, draft, commandId: payload.commandId }),
         StillBeingTakenBack: () => Effect.fail(keptDuringTakeBack),
-        // Closed by a confirm since it was read.
+        // Closed by a confirm since it was read, taken back since or not.
         NotOpen: () => Effect.fail(kept(Struct.assign(draft, { status: DraftStatus.Enum.Imported }))),
         // Its last confirm is not recorded as written: it may still write, or may have failed.
         ItemsStillBeingWritten: () => Effect.fail(keptUnfinished(draft)),

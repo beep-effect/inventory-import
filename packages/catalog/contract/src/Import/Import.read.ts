@@ -194,7 +194,7 @@ export declare namespace ImportView {
 export const openImportsShown = 5
 
 /**
- * The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each
+ * The organization's imports open for review, so the first screen can offer to continue or remove each
  *
  * @see {@link OpenImports.Encoded} for the `views` and `older` fields
  * @category models
@@ -212,7 +212,7 @@ export class OpenImports extends S.Opaque<OpenImports, { readonly brand: unique 
   }).pipe(
     $I.annotate("OpenImports", {
       description:
-        "The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each"
+        "The organization's imports open for review, so the first screen can offer to continue or remove each"
     })
   )
 ) {

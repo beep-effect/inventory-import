@@ -14,7 +14,7 @@
  * @category constants
  */
 export const catalogKeys = {
-  /** The imports nobody has confirmed yet. Staging, confirming, taking back or removing a file makes it stale. */
+  /** The imports open for review. Staging, confirming, taking back, reopening or removing a file makes it stale. */
   openImports: ["imports-open"],
   /** The imports confirmed at least once. Confirming, reopening or taking back an import makes it stale. */
   pastImports: ["imports-past"],

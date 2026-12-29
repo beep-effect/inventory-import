@@ -9,6 +9,7 @@ import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Equivalence from "effect/Equivalence"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -369,12 +370,21 @@ const groupsToSaveOf = perKey((id: ImportId) =>
   }).pipe(Atom.withEquality(Eq.equals))
 )
 
-/** The review the check below compares with, or why there is none. Asking for it again changes neither. */
+/** Whether two answers of the review are the one object. Reading a large one through costs too much for every act. */
+const sameRead = O.makeEquivalence(Equivalence.strictEqual())
+
+/**
+ * The review the check below compares with, or why there is none. Asking for it again changes neither: an answer that
+ * says the same is kept as the object it was, so the review is compared by reference and never read through.
+ */
 const reviewComparedOf = perKey((id: ImportId) =>
-  Atom.map(importReviewOf(id), (review) => ({
-    read: AsyncResult.value(review),
-    failed: AsyncResult.cause(review)
-  })).pipe(Atom.withEquality(Eq.equals))
+  Atom.withEquality(
+    Atom.map(importReviewOf(id), (review) => ({
+      read: AsyncResult.value(review),
+      failed: AsyncResult.cause(review)
+    })),
+    (held, next) => sameRead(held.read, next.read) && Eq.equals(held.failed, next.failed)
+  )
 )
 
 /**

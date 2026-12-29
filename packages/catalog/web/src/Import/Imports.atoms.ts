@@ -69,7 +69,7 @@ type ImportEndpointError<K extends keyof Client["imports"]> =
   | NotSentElsewhere
 
 /**
- * The imports nobody has confirmed yet, newest first, each a file of its own: the first screen offers to continue or
+ * The imports open for review, newest first, each a file of its own: the first screen offers to continue or
  * remove each. The server sends the newest few in full and counts the rest (`older`). Shown through removals.
  *
  * @category constants
@@ -97,8 +97,9 @@ const leaveIfNamed = (id: ImportId): void => {
 
 /**
  * Removes an open import with nothing it wrote in force: its staged rows and the decisions made on it. The server
- * refuses one that is closed, has items in force or whose last import may not be finished. Optimistic: the card goes the moment the person confirms, and comes back in its place, with
- * the reason, if the server refuses. Either way the list is asked for again, which also brings in an older file, and
+ * refuses one that is closed, has items in force, is still being taken back or whose last import may not be finished.
+ * Optimistic: the card goes the moment the person confirms, and comes back in its place, with the reason, if the server
+ * refuses. Either way the list is asked for again, which also brings in an older file, and
  * takes away one somebody else removed meanwhile. One write per import, so removing one file leaves the others'
  * Remove buttons alone. An import that is already gone (someone else removed it, or the first answer was lost and the
  * request went again) is what the person asked for: it counts as removed. Afterwards the tab keeps nothing of it: its

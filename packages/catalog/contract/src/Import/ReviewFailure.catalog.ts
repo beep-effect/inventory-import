@@ -70,8 +70,7 @@ export const reviewFailures = {
     KeptOpen: "{$fileName} has items in the system, so it stays with them. Nothing was removed.",
     KeptUnfinished:
       "The last import of {$fileName} may not be finished yet, so {$fileName} stays. Nothing was removed.",
-    KeptConfirmed:
-      "{$fileName} was confirmed, so it stays with its result and any items it wrote. Nothing was removed.",
+    KeptConfirmed: "{$fileName} was confirmed, so it stays in the list with its result. Nothing was removed.",
     ChangedItem:
       "{$sku} ({$name}) changed since this review, so nothing was changed. Look at it again before you confirm.",
     ChangedCompared:
@@ -194,8 +193,8 @@ export const reviewFailures = {
       reviewed: false
     }),
     KeptConfirmed: modelEntry({
-      text: "{$fileName} fue confirmado, así que se queda con su resultado y los artículos que haya escrito. No se eliminó nada.",
-      sourceHash: "004f6324c2d9add8e78703f2438c1b8ac0cbe25e4309b01957506c293f6f8bd9",
+      text: "{$fileName} fue confirmado, así que se queda en la lista con su resultado. No se eliminó nada.",
+      sourceHash: "dbfd93a3c2061160fcbe37fd6a390858c243bf6fcd6474623745c43cefa2c874",
       model: "anthropic/claude-opus-5.6",
       on: "2026-12-29",
       reviewed: false

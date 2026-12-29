@@ -33,11 +33,12 @@ import { matchedLineId } from "@inventory/catalog-domain/Draft/ImportActivity.ru
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/DraftMatchActivity.value"
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
-import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
-import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
+import { NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { ConfirmPlanExpired } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
@@ -492,7 +493,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       const retried = yield* server.RemoveImport(removing, { commandId: "remove-1" })
       expect(retried).toEqual(first)
       const repeated = yield* server.RemoveImport(removing, { commandId: "remove-2" }).pipe(Effect.result)
-      expect(repeated).toEqual(Result.fail(NotOpen.make({})))
+      expect(repeated).toEqual(Result.fail(ImportNotFound.make({ reason: NoImportThere })))
       expect(commitCount()).toBe(after)
       const removedDraft = yield* draftStore.read(importId)
       const removedFacts = yield* draftStore.facts(importId)

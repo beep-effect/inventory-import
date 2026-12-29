@@ -783,7 +783,7 @@ it.effect(
     expect(saidBy(editor)).toMatchObject([
       {
         sentence:
-          "Not saved: Leave out 2. Your role allows this now. You can save it again once your other decision is sent, or dismiss it.",
+          "Not saved: Leave out 2. Your role allows this now. Your other decision is still being sent. Wait for it, or dismiss this one.",
         canSave: false
       }
     ])

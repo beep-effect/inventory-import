@@ -1299,6 +1299,32 @@ describe("an open import the model keeps", () => {
         expect(refused.reason).toBe(says)
       })
     )
+
+    // A first screen opened before the take-back still offers Remove.
+    it.effect(
+      "names no items of one that was confirmed and taken back since",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | void
+        | ImportView
+        | Effect.Error<ReturnType<typeof stage>>
+        | Effect.Error<ReturnType<Endpoints["commit"] | Endpoints["takeBack"]>>,
+        Needs
+      > {
+        const imports = yield* importsEndpoints
+        const view = yield* stage(tableOf({ fileName: "kept.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        yield* imports.commit({ params, payload: ConfirmRequest.make(confirmPress()) }).pipe(as(marcus))
+        const back = yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus))
+        expect(back.status).toBe("TakenBack")
+        const payload = RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: view.change })
+        const refused = yield* imports.remove({ params, payload }).pipe(as(marcus), Effect.flip)
+        assertTrue(ImportKept.is(refused), "the import is kept")
+        expect(refused.reason).toBe(
+          "kept.csv was confirmed, so it stays in the list with its result. Nothing was removed."
+        )
+      })
+    )
   })
 })
 

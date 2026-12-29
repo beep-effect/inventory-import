@@ -89,7 +89,7 @@ export const actFailureText = {
     NotPermitted: "Ask an admin in your organization for the {$role} role.",
     RoleHeldNow: "Your role allows this now. Save it again, or dismiss it.",
     HeldWhileSending:
-      "Your role allows this now. You can save it again once your other decision is sent, or dismiss it.",
+      "Your role allows this now. Your other decision is still being sent. Wait for it, or dismiss this one.",
     CheckingSince: "Your role allows this now. Checking whether the review changed since you decided.",
     SinceUnread:
       "Your role allows this now, but we could not check whether the review changed since you decided. Reload the page to check again, or dismiss this.",
@@ -144,8 +144,8 @@ export const actFailureText = {
       reviewed: false
     }),
     HeldWhileSending: modelEntry({
-      text: "Su rol ya lo permite. Podrá guardarlo de nuevo cuando se envíe su otra decisión, o puede descartarlo.",
-      sourceHash: "3c6b8654ae3a90f8adde682d952bbe34e961e22832f88762c3c40dfa0beb4247",
+      text: "Su rol ya lo permite. Su otra decisión todavía se está enviando. Espere a que termine o descarte esta.",
+      sourceHash: "cf4de356281e8bdbb39ee5d4d017ee5a1d1cc308052e133cf93e22d871717aa8",
       model: "anthropic/claude-opus-5.6",
       on: "2026-12-29",
       reviewed: false
@@ -463,7 +463,8 @@ const movedSentence =
  * **Details**
  *
  * `since` is what became of the review under a group decision (`groupMovedSince`). Any other act can be saved as it is.
- * While another decision is on its way (`sending`) nothing can be saved again, so the sentence says when it can.
+ * While another decision is on its way (`sending`) nothing can be saved again. The sentence asks to wait and does not
+ * promise a save after it: that decision can move the same group.
  *
  * @category formatting
  */
