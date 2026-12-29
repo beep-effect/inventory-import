@@ -736,6 +736,138 @@ describe("the push's plan", () => {
   )
 })
 
+describe("a plan of another version of the CLI", () => {
+  const added = { partition: "rest-added", why: "reached", tasks: null }
+
+  /** What the hook makes of a plan whose JSON `edit` changed, and what it printed. */
+  const pushing = Effect.fn("pushing")(function* (
+    edit: (plan: CiPlan.Encoded) => unknown
+  ): Effect.fn.Return<
+    { readonly steps: ReadonlyArray<PrePushStep>; readonly printed: ReadonlyArray<string> },
+    RepoError | Config.ConfigError | PlatformError
+  > {
+    // A change that reaches no law but the root's: what the plan itself would run is less than what is asked for.
+    const line = yield* planLine({
+      allocated: ["laws-root"],
+      reason: LeftOutReason.cases.NotReached.make({ sentence: "skips: nothing here reads the change" })
+    })
+    const plan = yield* CiPlan.FromJson.decodeEffect(Str.slice("plan=".length)(line)).pipe(Effect.orDie)
+    const encoded = yield* S.encodeEffect(CiPlan)(plan).pipe(Effect.orDie)
+    const edited = json(edit(encoded))
+    const mark = yield* consoleMark
+    const steps = yield* inTree(
+      {
+        "bin/bun": '#!/bin/sh\n[ "$4" = "ci" ] && [ "$5" = "plan" ] || exit 1\ncat profile.txt\n',
+        "profile.txt": `plan=${edited}\n`
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
+        return yield* prePushPlan({ cwd: repo.root, base: "0123abc", stage: "first" }).pipe(
+          withEnv({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
+        )
+      })
+    )
+    const [logs] = yield* linesSince(mark)
+    return { steps, printed: A.flatMap(logs, (each) => Str.split("\n")(String(each))) }
+  })
+
+  /** Why the hook refused a plan; a plan it takes fails the test. */
+  const refusal = (edit: (plan: CiPlan.Encoded) => unknown) => pushing(edit).pipe(Effect.flip, Effect.orDie)
+
+  const lawParts = (steps: ReadonlyArray<PrePushStep>) =>
+    A.flatMap(steps, ({ args }) =>
+      A.flatMap(args, (arg, index) => (arg === "--part" ? O.toArray(A.get(args, index + 1)) : []))
+    )
+  const everyLaw = A.map(
+    A.filter(partitions, ({ work }) => PartitionWork.guards.Laws(work)),
+    ({ id }) => id
+  )
+  const sentence =
+    "CI ONLY: the partition rest-added, which this copy of the hook does not know: CI runs it, and every law this copy knows runs here"
+
+  it.effect(
+    "runs every law it knows and names a partition it does not, allocated or left out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const plain = yield* pushing((plan) => plan)
+      expect(lawParts(plain.steps)).toEqual(["laws-root"])
+      const allocated = yield* pushing((plan) => ({ ...plan, allocated: [...plan.allocated, added] }))
+      expect(new Set(lawParts(allocated.steps))).toEqual(new Set(everyLaw))
+      expect(allocated.printed).toContain(sentence)
+      const leftOut = yield* pushing((plan) => ({
+        ...plan,
+        leftOut: [...plan.leftOut, { partition: "rest-added", reason: { _tag: "DocumentsOnly", files: 1 } }]
+      }))
+      expect(new Set(lawParts(leftOut.steps))).toEqual(new Set(everyLaw))
+      expect(leftOut.printed).toContain(sentence)
+    })
+  )
+
+  it.effect(
+    "takes a plan without a partition the branch removed, and asks the branch for no law it no longer has",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const without = (plan: CiPlan.Encoded) => ({
+        ...plan,
+        leftOut: A.filter(plan.leftOut, ({ partition }) => !A.contains(["laws-scratch", "rest-short"], partition))
+      })
+      const removed = yield* pushing(without)
+      expect(lawParts(removed.steps)).toEqual(["laws-root"])
+      const replaced = yield* pushing((plan) => ({ ...without(plan), allocated: [...plan.allocated, added] }))
+      expect(new Set(lawParts(replaced.steps))).toEqual(new Set(A.filter(everyLaw, (id) => id !== "laws-scratch")))
+    })
+  )
+
+  it.effect(
+    "refuses a plan with any other fault, beside a new name too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const faults: ReadonlyArray<
+        readonly [string, (plan: CiPlan.Encoded) => { readonly allocated: ReadonlyArray<object> }]
+      > = [
+        [
+          "a reason it does not know",
+          (plan) => ({
+            ...plan,
+            leftOut: [{ partition: "rest-short", reason: { _tag: "Elsewhere" } }]
+          })
+        ],
+        ["an entry with no reason why", (plan) => ({ ...plan, allocated: [{ partition: "rest-short", tasks: null }] })],
+        [
+          "a new partition with no reason why",
+          (plan) => ({
+            ...plan,
+            allocated: [{ partition: "rest-added", tasks: null }]
+          })
+        ],
+        ["an empty name", (plan) => ({ ...plan, allocated: [{ ...added, partition: "" }] })],
+        ["an event it does not know", (plan) => ({ ...plan, event: "release" })],
+        ["no list of what is left out", ({ event, allocated }) => ({ event, allocated })]
+      ]
+      for (const [fault, edit] of faults) {
+        const alone = yield* refusal(edit)
+        expect(alone.message, fault).toContain("The CI plan could not be read")
+        const beside = yield* refusal((plan) => {
+          const faulty = edit(plan)
+          return { ...faulty, allocated: [...faulty.allocated, added] }
+        })
+        expect(beside.message, fault).toContain("The CI plan could not be read")
+      }
+    })
+  )
+
+  it.effect(
+    "leaves a misspelt partition to the plan's own reader, which every job of CI reads the plan with",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const misspelt = json({ event: "pull_request", allocated: [added], leftOut: [] })
+      const read = yield* CiPlan.FromJson.decodeEffect(misspelt).pipe(
+        Effect.as("read"),
+        Effect.catchTag("SchemaError", ({ message }) => Effect.succeed(message))
+      )
+      expect(read).toContain("PartitionId")
+    })
+  )
+})
+
 describe("a step's environment", () => {
   it("keeps the clone home, short lease TMPDIR and read-only shared cache when a step requests overrides", () => {
     const step: PrePushStep = {

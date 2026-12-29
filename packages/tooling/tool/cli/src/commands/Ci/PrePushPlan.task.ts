@@ -26,8 +26,8 @@ import type { LocalStage } from "../Check/CheckChanged.schema.ts"
 import { RunSubject, recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.ts"
 import { CurrentRecording, expectingPeakOf } from "../Check/CheckRecorder.service.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
-import type { PartitionId } from "../Check/CiPartition.schema.ts"
-import { CiPlan, PartitionWork, SlowSetName } from "../Check/CiPartition.schema.ts"
+import type { LeftOut, PartitionId } from "../Check/CiPartition.schema.ts"
+import { Allocation, CiPlan, PartitionWork, SlowSetName } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import {
   allocates,
@@ -44,6 +44,7 @@ import { PushCache, pushCacheOf } from "./PrePushCache.schema.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
 import { WorkflowDrift, WorkflowFingerprint } from "./PrePushWorkflows.schema.ts"
+import { PushedPlan } from "./PushedPlan.schema.ts"
 
 /** The table of fingerprints, from the root of a checkout. */
 const fingerprintTable = "packages/tooling/tool/cli/src/commands/Ci/PrePushWorkflows.data.ts"
@@ -148,6 +149,31 @@ export const firstStageSteps = (plan: CiPlan): ReadonlyArray<PrePushStep> => {
         ]
       : [])
   ]
+}
+
+/** The partitions that run laws: the plan's first stage. */
+const lawPartitions: ReadonlyArray<PartitionId> = A.map(
+  A.filter(partitions, ({ work }) => PartitionWork.guards.Laws(work)),
+  ({ id }) => id
+)
+
+/**
+ * A plan with every law partition it leaves out allocated whole, for a plan this copy reads in part: what a partition
+ * it does not know took from the others cannot be told, so no law is left out. A law partition the plan does not name
+ * is not in the pushed branch's table, which could not run it.
+ */
+const withEveryLaw = (plan: CiPlan): CiPlan => {
+  const isLaw = (entry: LeftOut) => A.contains(lawPartitions, entry.partition)
+  return CiPlan.make({
+    event: plan.event,
+    allocated: [
+      ...plan.allocated,
+      ...A.map(A.filter(plan.leftOut, isLaw), ({ partition }) =>
+        Allocation.make({ partition, why: "the plan names a partition this copy does not know" })
+      )
+    ],
+    leftOut: A.filter(plan.leftOut, (entry) => !isLaw(entry))
+  })
 }
 
 /**
@@ -481,11 +507,21 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     yield* Console.log(result)
     const line = A.findFirst(Str.split("\n")(result), Str.startsWith(planOutput))
     if (O.isNone(line)) return yield* RepoError.make({ path: "ci plan", message: "The CI plan did not print the plan" })
-    return yield* CiPlan.FromJson.decodeEffect(Str.slice(planOutput.length)(line.value)).pipe(
+    const { plan, unnamed } = yield* PushedPlan.fromJson(Str.slice(planOutput.length)(line.value)).pipe(
       Effect.mapError((cause) =>
         RepoError.make({ path: "ci plan", message: `The CI plan could not be read: ${cause.message}` })
       )
     )
+    if (!A.isReadonlyArrayNonEmpty(unnamed)) return plan
+    yield* Effect.forEach(
+      unnamed,
+      (name) =>
+        Console.log(
+          `CI ONLY: the partition ${name}, which this copy of the hook does not know: CI runs it, and every law this copy knows runs here`
+        ),
+      { concurrency: 1, discard: true }
+    )
+    return withEveryLaw(plan)
   })
   const plan = yield* planned()
   const first = firstStageSteps(plan)
