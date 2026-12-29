@@ -30,6 +30,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
 import { makeApp, toTracedServe } from "./App.layer.ts"
+import { ComparisonFeedSettings } from "./ComparisonFeed.config.ts"
 import { demoMailbox } from "./DemoMail.layer.ts"
 import { liveReadsOn } from "./MemberSocket.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
@@ -151,6 +152,11 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
       )
   })
 
+  const offlineSite = {
+    origin: O.fromUndefinedOr(env.OFFLINE_IMPORT_PREVIEW),
+    feed: ComparisonFeedSettings.decodeJsonOption(env.INVENTORY_FEED)
+  }
+
   const app = makeApp({
     access: (build) =>
       O.match(trial, {
@@ -178,7 +184,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     docs: import.meta.env.DEV,
     offlinePreview:
       import.meta.env.PROD && import.meta.env.MODE === "offline-rehearsal" && O.isNone(trial) && !demoEnabled
-        ? env.OFFLINE_IMPORT_PREVIEW
+        ? offlineSite
         : undefined,
     // The coarse limit in front of sign-in and the model, on the rate-limit binding (30 a minute for each address).
     // The binding answers with the platform's promise: taken in here, and a failure of it lets the request on.

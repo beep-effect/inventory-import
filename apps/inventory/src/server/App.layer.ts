@@ -29,7 +29,6 @@ import type { D1 } from "@beep/d1/D1"
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
-import { PeopleFoundingLive } from "@inventory/access-domain/People/PeopleFounding.rules"
 import { AgentConfigurationRoute } from "@inventory/access-host/AgentConfiguration"
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import { testAccountReservations } from "@inventory/access-host/Config"
@@ -59,6 +58,7 @@ import type { AddressLimit } from "./AddressLimit.service.ts"
 import { LimitedByAddress } from "./AddressLimit.service.ts"
 import { unanswered, unsecuredAnswer } from "./ApiResponse.rules.ts"
 import { Handlers } from "./App.handlers.ts"
+import type { ComparisonFeedSettings } from "./ComparisonFeed.config.ts"
 import { FoundingAccounts } from "./FoundingAccounts.service.ts"
 import { KnowledgeOverModel } from "./Knowledge.layer.ts"
 import { ModelLive } from "./Model.layer.ts"
@@ -147,6 +147,42 @@ export const DocsRoute = import.meta.env.DEV
   : Layer.empty
 
 /**
+ * The offline rehearsal's site: its loopback origin, where the build was given one, and the feed's settings, where the
+ * inventory feed is offered.
+ *
+ * @category models
+ */
+export interface OfflineSite {
+  readonly origin: O.Option<string>
+  readonly feed: O.Option<ComparisonFeedSettings>
+}
+
+const offlineOrigin = (site: OfflineSite | undefined) => O.flatMap(O.fromUndefinedOr(site), ({ origin }) => origin)
+const offeredFeed = (site: OfflineSite | undefined) => O.flatMap(O.fromUndefinedOr(site), ({ feed }) => feed)
+
+/**
+ * The inventory feed's routes, where the offline rehearsal offers it. No other build carries their code.
+ *
+ * @category layers
+ */
+export const feedRoutes = (options: {
+  readonly production: boolean
+  readonly offlinePreview?: OfflineSite | undefined
+}) =>
+  import.meta.env.MODE !== "offline-rehearsal" || !options.production
+    ? Layer.empty
+    : O.all({ origin: offlineOrigin(options.offlinePreview), settings: offeredFeed(options.offlinePreview) }).pipe(
+        O.match({
+          onNone: () => Layer.empty,
+          onSome: (site) =>
+            Effect.promise(() => import("./ComparisonFeed.layer.ts")).pipe(
+              Effect.map(({ comparisonFeed }) => comparisonFeed(site)),
+              Layer.unwrap
+            )
+        })
+      )
+
+/**
  * The HttpApi with its OpenAPI document, Better Auth's routes at /api/auth/* beside it (@inventory/access-host/SignIn),
  * the route a page reaches the models by (/api/model/*, Model.route.ts), the knowledge routes beside the MCP route
  * (/knowledge/*, `KnowledgeRoutes`), the knowledge MCP route with its read tools only (/knowledge/mcp, `KnowledgeMcp`),
@@ -160,7 +196,7 @@ export const DocsRoute = import.meta.env.DEV
 export const makeRoutes = <E, R>(options: {
   readonly development: boolean
   readonly docs: boolean
-  readonly offlinePreview?: string | undefined
+  readonly offlinePreview?: OfflineSite | undefined
   readonly identity: Layer.Layer<Identity, E, R>
   /** The coarse limit's counter (AddressLimit.service.ts): the Worker's binding, or none in a test that is not about it. */
   readonly limit: Layer.Layer<AddressLimit>
@@ -173,9 +209,12 @@ export const makeRoutes = <E, R>(options: {
       Effect.sync(() => operatorDocument(OperatorApi))
     ),
     SignInRoute,
-    options.development || import.meta.env.MODE !== "offline-rehearsal"
+    import.meta.env.MODE !== "offline-rehearsal" || options.development
       ? Layer.empty
-      : O.match(O.fromUndefinedOr(options.offlinePreview), { onNone: () => Layer.empty, onSome: offlineAccessRoute }),
+      : O.match(offlineOrigin(options.offlinePreview), {
+          onNone: () => Layer.empty,
+          onSome: (origin) => offlineAccessRoute({ origin, feed: O.isSome(offeredFeed(options.offlinePreview)) })
+        }),
     Models.pipe(
       Effect.map((models) => mcpRouteWith(O.some(models.catalogMcp))),
       Layer.unwrap
@@ -256,7 +295,6 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const memberCommands = MemberCommandsOverAccess.pipe(Layer.provide(reach))
   // The knowledge routes: who calls, from the request's own credential, and the knowledge model reached as that caller.
   const knowledge = KnowledgeOverModel.pipe(Layer.provide(Layer.merge(base, reach)))
-  const peopleFounding = PeopleFoundingLive.pipe(Layer.provide(Layer.merge(base, memberCommands)))
   return Layer.mergeAll(
     base,
     reach,
@@ -264,9 +302,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     HostedViewReader.pipe(Layer.provide(Layer.merge(reach, base))),
     StageUploadOverCatalog.pipe(Layer.provide(reach)),
     UploadCommandsOverCatalog.pipe(Layer.provide(reach)),
-    // An organization the access model holds as founded has its people acts sent to the model.
+    // The people acts, sent to the access model.
     memberCommands,
-    peopleFounding,
     catalog,
     mcpItems,
     knowledge,
@@ -292,7 +329,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   readonly auth: Layer.Layer<BetterAuth, AE, AR>
   readonly production: boolean
   readonly docs: boolean
-  readonly offlinePreview?: string | undefined
+  readonly offlinePreview?: OfflineSite | undefined
   /** How the app reaches other services (the collector): fetch in the Worker. */
   readonly http: Layer.Layer<HttpClient.HttpClient>
   /** The coarse limit in front of sign-in and the model: the Worker's rate-limit binding (AddressLimit.service.ts). */
@@ -312,6 +349,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
     limit: options.limit
   }).pipe(
     Layer.merge(purchasingRoutes(options.purchasing)),
+    Layer.merge(feedRoutes(options)),
     Layer.provide(options.http),
     Layer.provide(FoundingAccounts.layer),
     Layer.provide(

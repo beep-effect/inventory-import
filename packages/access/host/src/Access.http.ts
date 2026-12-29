@@ -11,7 +11,6 @@
 
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -32,9 +31,13 @@ import type {
   GroupNotFound,
   TeamMemberRefused
 } from "@inventory/access-contract/People/Groups.rejection"
+import type { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
-import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
+import type {
+  LastAdmin,
+  OrganizationNotSetUp,
+  PersonNotFound
+} from "@inventory/access-contract/People/People.rejection"
 import type { DefinedRole, DefinedRoleGrant } from "@inventory/access-contract/People/values/DefinedRole.value"
 import type { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import type { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
@@ -48,7 +51,6 @@ import * as GroupsHandlers from "@inventory/access-domain/People/Groups.handler"
 import { HeldDirectoryChanges } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
 import * as PeopleHandlers from "@inventory/access-domain/People/People.handler"
-import { PeopleFounding } from "@inventory/access-domain/People/PeopleFounding.port"
 import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import * as SessionHandlers from "@inventory/access-domain/Session/Session.handler"
@@ -57,7 +59,7 @@ import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import type { MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
-import { StorageUnavailable } from "@inventory/kernel/Storage"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ReaderPreferences } from "./ReaderPreferences.adapter.ts"
 import { Sessions } from "./SessionIdentity.adapter.ts"
@@ -104,26 +106,19 @@ export const identityEndpoints = Effect.gen(function* () {
 
 /**
  * The people endpoints use the membership handlers. Writes require the admin role via {@link requireRole}.
- * When the app supplies {@link MemberCommands}, founded organizations send their people commands to the model.
+ * Adding a person, changing a role and removing a person go to the access model through {@link MemberCommands}.
  *
  * **Details**
  *
- * `writePath` consults {@link PeopleFounding} and returns the `Model` or `Stored` case of {@link PeopleWritePath}.
+ * `setUp` answers whether an operator has set up the caller's organization, as {@link OrganizationSetUp}.
  * When available, {@link HeldDirectoryChanges} handles listing, confirming and dismissing pending directory changes.
  *
  * @category programs
  */
 export const peopleEndpoints = Effect.gen(function* () {
-  const founding = yield* PeopleFounding
-  const ports = yield* Effect.context<PeopleStore | GroupStore | SecureRandom.SecureRandom>().pipe(
-    Effect.map(Context.pick(PeopleStore, GroupStore, SecureRandom.SecureRandom))
+  const ports = yield* Effect.context<PeopleStore | GroupStore | MemberCommands | SecureRandom.SecureRandom>().pipe(
+    Effect.map(Context.pick(PeopleStore, GroupStore, MemberCommands, SecureRandom.SecureRandom))
   )
-  // Read as optional, as the handlers read it: absent, an act takes today's path.
-  const commands = yield* Effect.serviceOption(MemberCommands)
-  const withCommands: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R> = O.match(commands, {
-    onNone: () => identity,
-    onSome: (given) => Effect.provideService(MemberCommands, given)
-  })
   const list = Effect.fn("people.list")(function* (): Effect.fn.Return<
     ReadonlyArray<Person>,
     StorageUnavailable,
@@ -131,46 +126,49 @@ export const peopleEndpoints = Effect.gen(function* () {
   > {
     return yield* PeopleHandlers.listPeople().pipe(Effect.provideContext(ports))
   })
-  const writePath = Effect.fn("people.writePath")(function* (): Effect.fn.Return<
-    PeopleWritePath,
+  const setUp = Effect.fn("people.setUp")(function* (): Effect.fn.Return<
+    OrganizationSetUp,
     StorageUnavailable,
     CurrentActor
   > {
-    const actor = yield* CurrentActor
-    const founded = yield* founding.founded(actor.organizationId)
-    return founded ? PeopleWritePath.cases.Model.make({}) : PeopleWritePath.cases.Stored.make({})
+    return yield* PeopleHandlers.organizationSetUp().pipe(Effect.provideContext(ports))
   })
   const add = Effect.fn("people.add")(function* (request: {
     readonly payload: AddPerson
-  }): Effect.fn.Return<AddPersonOutcome | ListBehind, Forbidden | StorageUnavailable, CurrentActor> {
-    return yield* PeopleHandlers.addPerson(request.payload).pipe(Effect.provideContext(ports), withCommands)
+  }): Effect.fn.Return<
+    AddPersonOutcome | ListBehind,
+    Forbidden | OrganizationNotSetUp | StorageUnavailable,
+    CurrentActor
+  > {
+    return yield* PeopleHandlers.addPerson(request.payload).pipe(Effect.provideContext(ports))
   })
   const setRole = Effect.fn("people.setRole")(function* (request: {
     readonly params: { readonly memberId: MemberId }
     readonly payload: ChangeRole
-  }): Effect.fn.Return<Person | ListBehind, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable, CurrentActor> {
+  }): Effect.fn.Return<
+    Person | ListBehind,
+    Forbidden | PersonNotFound | LastAdmin | OrganizationNotSetUp | StorageUnavailable,
+    CurrentActor
+  > {
     return yield* PeopleHandlers.changeRole({ member: request.params.memberId, command: request.payload }).pipe(
-      Effect.provideContext(ports),
-      withCommands
+      Effect.provideContext(ports)
     )
   })
   const remove = Effect.fn("people.remove")(function* (request: {
     readonly params: { readonly memberId: MemberId }
-  }): Effect.fn.Return<void | ListBehind, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable, CurrentActor> {
-    return yield* PeopleHandlers.removePerson(request.params.memberId).pipe(Effect.provideContext(ports), withCommands)
+  }): Effect.fn.Return<
+    void | ListBehind,
+    Forbidden | PersonNotFound | LastAdmin | OrganizationNotSetUp | StorageUnavailable,
+    CurrentActor
+  > {
+    return yield* PeopleHandlers.removePerson(request.params.memberId).pipe(Effect.provideContext(ports))
   })
   const held = yield* Effect.serviceOption(HeldDirectoryChanges)
   const directoryChanges = () => O.match(held, { onNone: () => Effect.succeed([]), onSome: (service) => service.list })
   const confirmDirectoryChange = ({ payload }: { readonly payload: HeldDirectoryKey }) =>
     O.match(held, {
       onNone: () => requireRole("admin").pipe(Effect.asVoid),
-      onSome: (service) =>
-        O.match(commands, {
-          onNone: () =>
-            requireRole("admin").pipe(Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Write" })))),
-          onSome: (model) =>
-            service.confirm(payload).pipe(Effect.provideContext(ports), Effect.provideService(MemberCommands, model))
-        })
+      onSome: (service) => service.confirm(payload).pipe(Effect.provideContext(ports))
     })
   const dismissDirectoryChange = ({ payload }: { readonly payload: HeldDirectoryKey }) =>
     O.match(held, {
@@ -252,7 +250,7 @@ export const peopleEndpoints = Effect.gen(function* () {
   })
   return {
     list,
-    writePath,
+    setUp,
     add,
     setRole,
     remove,

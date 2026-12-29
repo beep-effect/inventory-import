@@ -7,9 +7,10 @@ on:
     branches: [main, "release/**"]
   pull_request:
   # The merge queue's own event: a group is the queue's merge of a pull request with the ones ahead of it, and the
-  # queue merges it only if this run passes. No step asks what a group changes, so every job runs in full, forced, and
-  # writes the shared cache; the queue then pushes the group's own commit to main, whose run replays it. GitHub sends
-  # no such event while the repository has no queue.
+  # queue merges it only if this run passes. The plan selects what the group's change reaches; the laws and package tasks
+  # it selects run forced and write the shared cache, and the queue then pushes the group's own commit to main, whose run
+  # replays them. A group of documents alone runs its laws in the plan job, which only reads the cache. GitHub sends no
+  # such event while the repository has no queue.
   merge_group:
   # The nightly run of everything on main, every task forced and nothing replayed: the backstop for every partition a
   # pull request's plan leaves out (goals/check-selection, step 1). Asked for again with

@@ -677,6 +677,21 @@ describe("undoing a choice that was sent", () => {
     )
   )
 
+  // Breaks when a choice the import took back already is settled while the import is confirmed.
+  it.effect("says the import is closed also when the choice was taken back before", () =>
+    alone(
+      Effect.gen(function* () {
+        yield* undoneAfterRecorded(typesWalnut)
+        yield* colleagueUndoes
+        yield* colleague((held) => ({ ...held, standing: "Imported", opening: 1 }))
+        yield* heldFor().pipe(Effect.map(reads({ kind: "ImportClosed", standing: "Imported" })))
+        yield* kinds().pipe(Effect.map(reads(["TakeBackOwed"])))
+        yield* usesMine
+        yield* blocked().pipe(Effect.map(reads(O.some({ waiting: 0, held: 1, uncertain: 0, refused: 0 }))))
+      })
+    )
+  )
+
   // Breaks when the withdrawal does not stop a copy of the choice that is still on its way.
   it.effect("keeps a late copy of it out of the import", () =>
     alone(
@@ -893,7 +908,7 @@ describe("what a hold says", () => {
         yield* undoneAfterRecorded(typesWalnut)
         yield* colleaguePicks({ field: "name", column: O.none() })
         yield* heldFor().pipe(
-          Effect.map(reads({ kind: "CellChanged", mine: "Oak", reads: O.some("Walnut"), by: theirs }))
+          Effect.map(reads({ kind: "CellChanged", mine: "Oak", reads: O.some("Walnut"), by: O.none() }))
         )
         yield* usesMine
         yield* delivered([]).pipe(Effect.map(reads(settled)))
@@ -969,6 +984,24 @@ describe("what a hold says", () => {
         yield* colleaguePicks({ field: "name", column: O.none() })
         yield* danaPicks({ field: "unitCost", column: O.none() })
         yield* heldFor().pipe(Effect.map(reads({ kind: "CellChanged", mine: "Walnut", reads: O.some(""), by: theirs })))
+      })
+    )
+  )
+
+  // Breaks when whoever moved the column is named for a value that somebody typed in the cell.
+  it.effect("names nobody for a typed value whose author the review does not say", () =>
+    alone(
+      Effect.gen(function* () {
+        yield* delivered([])
+        yield* types({ field: "quantityOnHand", value: "8" })
+        yield* typesWalnut
+        yield* danaPicks({ field: "name", column: O.none() })
+        yield* colleagueTypes({ field: "name", value: "Birch" })
+        yield* heldFor()
+        yield* usesMine
+        yield* heldFor().pipe(
+          Effect.map(reads({ kind: "CellChanged", mine: "Walnut", reads: O.some("Birch"), by: O.none() }))
+        )
       })
     )
   )
@@ -1052,6 +1085,20 @@ describe("an import confirmed and opened again in between", () => {
     )
   )
 
+  // Breaks when a choice the import took back before the confirm is named as one that is still in it.
+  it.effect("settles a take-back that was done before the confirm", () =>
+    alone(
+      Effect.gen(function* () {
+        yield* undoneAfterRecorded(typesWalnut)
+        yield* colleagueUndoes
+        yield* confirmedAndReopened
+        yield* delivered([]).pipe(Effect.map(reads(settled)))
+        yield* kinds().pipe(Effect.map(reads(["TakenBack"])))
+        yield* edited().pipe(Effect.map(reads([{}])))
+      })
+    )
+  )
+
   // Breaks when an Undo made before the confirm takes back what the confirm wrote, or asks for it for ever.
   it.effect("drops an owed take-back and keeps the choice in the import", () =>
     alone(
@@ -1079,10 +1126,11 @@ describe("a choice the import seems to have already", () => {
     alone(
       Effect.gen(function* () {
         yield* delivered([])
-        yield* colleagueTypes({ field: "name", value: "Walnut" })
         yield* picks({ field: "description", column: O.some(2) })
+        yield* delivered([])
+        yield* colleagueTypes({ field: "name", value: "Walnut" })
         yield* typesWalnut
-        yield* delivered(["Answered", "Answered", "LostRequest"])
+        yield* delivered(["Answered", "LostRequest"])
         yield* colleagueTypes({ field: "name", value: "Birch" })
         yield* settledThenRefused()
       })
@@ -1152,6 +1200,64 @@ describe("a choice the import seems to have already", () => {
         yield* heldFor().pipe(
           Effect.map(reads({ kind: "RowDecided", mine: "packaging", reads: O.some("packaging"), by: theirs, decision }))
         )
+      })
+    )
+  )
+
+  // Breaks when an equal value records a colleague's unseen decision as this draft's own, which hides it from the next.
+  it.effect("shows a colleague's decision that a later match would have the import record again", () =>
+    alone(
+      Effect.gen(function* () {
+        yield* delivered([])
+        yield* types({ field: "quantityOnHand", value: "8" })
+        yield* typesWalnut
+        yield* colleagueTypes({ field: "name", value: "Oak" })
+        yield* colleagueTypes({ field: "quantityOnHand", value: "8" })
+        yield* colleaguePicks({ field: "description", column: O.some(2) })
+        const decision = typed({ name: "Oak", quantityOnHand: "8" })
+        yield* heldFor().pipe(
+          Effect.map(reads({ kind: "RowDecided", mine: "8", reads: O.some("8"), by: theirs, decision }))
+        )
+        yield* edited().pipe(Effect.map(reads([{ [row]: { name: "Oak", quantityOnHand: "8" } }])))
+        yield* usesMine
+        yield* delivered([]).pipe(Effect.map(reads(settled)))
+        yield* edited().pipe(Effect.map(reads([{ [row]: { name: "Walnut", quantityOnHand: "8" } }])))
+      })
+    )
+  )
+
+  // Breaks when an equal value that records nothing makes the colleague's decision count as seen.
+  it.effect("still shows that decision to the next choice when the equal value records nothing", () =>
+    alone(
+      Effect.gen(function* () {
+        yield* delivered([])
+        yield* types({ field: "quantityOnHand", value: "8" })
+        yield* typesWalnut
+        yield* colleagueTypes({ field: "name", value: "Oak" })
+        yield* colleagueTypes({ field: "quantityOnHand", value: "8" })
+        const decision = typed({ name: "Oak", quantityOnHand: "8" })
+        yield* heldFor().pipe(
+          Effect.map(reads({ kind: "RowDecided", mine: "Walnut", reads: O.some("Oak"), by: theirs, decision }))
+        )
+        yield* recorded().pipe(Effect.map(reads([0])))
+      })
+    )
+  )
+
+  // Breaks when a take-back that seems done records a colleague's unseen decision as this draft's own.
+  it.effect("shows a colleague's decision before a take-back would record it again", () =>
+    alone(
+      Effect.gen(function* () {
+        yield* undoneAfterRecorded(typesWalnut)
+        yield* colleagueTypes({ field: "name", value: "Oak" })
+        yield* colleaguePicks({ field: "description", column: O.some(2) })
+        const decision = typed({ name: "Oak" })
+        yield* heldFor().pipe(
+          Effect.map(reads({ kind: "RowDecided", mine: "Oak", reads: O.some("Oak"), by: theirs, decision }))
+        )
+        yield* usesMine
+        yield* delivered([]).pipe(Effect.map(reads(settled)))
+        yield* kinds().pipe(Effect.map(reads(["TakenBack"])))
       })
     )
   )

@@ -459,7 +459,10 @@ it.live(
     )
     expect(signal.aborted).toBe(true)
     expect(A.filter(spans, endedInterrupted)).toEqual([])
-    expect(answer.status).toBe(200)
+    // Nobody has set up this organization, and the write went on to ask the model for that after the client had left.
+    expect(answer.status).toBe(409)
+    const refusal: unknown = yield* Effect.promise(() => answer.json())
+    expect(refusal).toMatchObject({ reason: "People can be changed once an operator has set up this organization." })
     yield* settled(served.pending)
     expect(MutableRef.get(closed)).toBe(true)
   }, Effect.scoped)

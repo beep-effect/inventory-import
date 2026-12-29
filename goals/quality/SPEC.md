@@ -2,7 +2,7 @@
 type: Goal
 title: "Quality"
 description: Seven things a review of the repository's architecture, organization and documentation found on 2026-11-25, from a check that fails in a JetBrains terminal to the review a person uses running on the model Verify proves, each with the command or screen that shows it done.
-status: active
+status: done
 from: explorations/alchemy-domain
 ---
 
@@ -73,15 +73,26 @@ which is why `from` names it; the other four rest on no exploration, and each sa
   [focus-and-friction](../focus-and-friction/SPEC.md) on 2026-11-26, at 200 lines.
 - [x] `bun run beep docs check` prints no warning; `.claude/settings.json` on `main` asks before a push; the explorations'
   README says where each one stands.
-- [ ] The alchemy-domain exploration has graduated into a goal of its own, that goal is `done`, and
+- [x] The alchemy-domain exploration has graduated into a goal of its own, that goal is `done`, and
   `docs/verify.md` no longer says "Nothing a person sees uses the model yet".
-- [ ] After each step: `bun run check:full`. After a step that touches a screen or what the server stores: on a fresh
+  [Read on 2026-12-29](history/2026-12-29-the-last-two-boxes.md#the-exploration-and-its-goal).
+- [x] After each step: `bun run check:full`. After a step that touches a screen or what the server stores: on a fresh
   database, `items_messy.csv` through Confirm with the three numbers read (200 rows, 155 imported, 155 stored).
+  Met by one full CI run on `main` and one fresh import after the last step, both on 2026-12-29. Not every earlier
+  step has a run of its own: [which have one and which do not](history/2026-12-29-the-last-two-boxes.md#after-each-step).
 
 ## Decisions
 
-The questions of steps 2, 5 and 6 were answered on 2026-11-29; the answers are in PLAN.md beside them. The open ones are in [PLAN.md](PLAN.md), "His to decide", and each is put to
-Benjamin when its step opens. Step 7's are in the exploration's
-[DECISIONS.md](../../explorations/alchemy-domain/DECISIONS.md): of decisions 1 to 40 only 21a is open, and 42 to 55
-and 60 to 62 are asked each when its move opens (56 was answered when move 3 opened). The one answer this session gave is there too: "a change number's 0
-for none stays in the model's state" (2026-11-25).
+The questions of steps 2, 5 and 6 were answered on 2026-11-29. The answers are in [PLAN.md](PLAN.md), "His to decide",
+and none is open.
+
+Step 7's are the exploration's, and none of those is open either. Its frozen
+[DECISIONS.md](../../explorations/alchemy-domain/DECISIONS.md) still lists 21a, 42 to 55 and 60 to 62 as open. They were
+answered later, in files of their own:
+
+- 42: [the Items page is one query](../../explorations/alchemy-domain/decisions/2026-12-04-the-items-page-is-one-query-for-today-s-page.md).
+- 21a, 43 and 44: [moves 5 and 6](../../explorations/alchemy-domain/decisions/2026-12-14-moves-5-and-6-decisions-d43-d44-d21a.md).
+- 45 to 55 and 60 to 62: [moves 8 to 10](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md).
+
+The one answer the session that wrote this goal gave is in the frozen log: "a change number's 0 for none stays in the
+model's state" (2026-11-25).

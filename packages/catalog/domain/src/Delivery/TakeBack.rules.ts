@@ -31,7 +31,14 @@ import * as MatchColumn from "../Import/commands/MatchColumn.command.ts"
 import { ColumnsText, FieldColumns, columnRead } from "../Import/values/FieldColumns.value.ts"
 import * as UndoRowStep from "../Review/commands/UndoRowStep.command.ts"
 import type { Patch } from "../Review/values/Patch.value.ts"
-import { decideCommand, editCommand, notTakenBuild, rowHold } from "./ChoiceCommand.rules.ts"
+import {
+  closedHold,
+  decideCommand,
+  editCommand,
+  notTakenBuild,
+  recordsNothing,
+  rowHold
+} from "./ChoiceCommand.rules.ts"
 import { allowedOf, refusalOf } from "./ChoiceDelivery.rules.ts"
 import { columnsPicked } from "./ColumnPick.rules.ts"
 import { coveredAfter, matchingOf, undoneAt } from "./ReviewBasis.rules.ts"
@@ -169,14 +176,33 @@ const restoreBuild = Effect.fnUntraced(function* (
   return held(ChoiceHold.make({ shown: O.some(shown), why }))
 })
 
-/** The command that leaves a row as it is, by which the import checks that nothing of the choice is left there. */
+/**
+ * The command that leaves a row as it is, by which the import checks that nothing of the choice is left there. Where
+ * the import would record the row's decision anew, a colleague's has to be shown first.
+ */
 const unchangedBuild = Effect.fnUntraced(function* (
-  input: ValueTakeBack
+  input: ValueTakeBack & { readonly reads: O.Option<string> }
 ): Effect.fn.Return<ChoiceBuild, S.SchemaError> {
+  const { patch, observed } = input
+  const hold = recordsNothing(input)
+    ? O.none()
+    : rowHold({ ...input, column: patch.column, mine: observed, isMoved: false })
+  if (O.isSome(hold)) return held(hold.value)
   const decisions = R.fromIterableWith(input.read.decisions, (of) => [of.row, of.decision])
   const decision = decisionOfRow(decisions, input.row)
   return ChoiceBuild.cases.Ready.make({ command: yield* decideCommand({ ...input, decision }) })
 })
+
+/** Whether the choice is still the row's own decision in the import. */
+const isRowsOwn = ({ read, row, change }: ValueTakeBack): boolean =>
+  O.exists(R.get(read.own, row), (own) => own.change === change)
+
+/** How the take-back ends without a command: the import took the choice back, is closed, or was confirmed since. */
+const endedBuild = (input: ValueTakeBack): O.Option<ChoiceBuild> => {
+  const { read, row, change } = input
+  const isUndone = !isRowsOwn(input) && undoneAt(read, row) === change
+  return isUndone && O.isNone(closedHold(read)) ? O.some(ChoiceBuild.cases.AlreadySo.make({})) : notTakenBuild(input)
+}
 
 /**
  * The command that takes a recorded value back, that the import took it back already, why it waits, or that a confirm
@@ -186,21 +212,21 @@ const unchangedBuild = Effect.fnUntraced(function* (
  *
  * While the choice is the row's decision, the import puts back what was under it, which `under` brings. Where it
  * cannot, or a colleague changed the row, the person is shown the cell's earlier value first, and that value is laid
- * over what the row holds once they chose it. `step` names the take-back in the import's history.
+ * over what the row holds once they chose it. `step` names the take-back in the import's history. A choice the import
+ * took back before a confirm is settled as taken back, and not dropped as one that is still there.
  *
  * @category constructors
  */
 export const editTakeBack = Effect.fnUntraced(function* (
   input: ValueTakeBack
 ): Effect.fn.Return<ChoiceBuild, S.SchemaError> {
-  const { read, row, patch, observed, change } = input
+  const { patch, observed } = input
   const { column } = patch
-  const notTaken = notTakenBuild(input)
-  if (O.isSome(notTaken)) return notTaken.value
-  const isCurrent = O.exists(R.get(read.own, row), (own) => own.change === change)
-  if (!isCurrent && undoneAt(read, row) === change) return ChoiceBuild.cases.AlreadySo.make({})
+  const ended = endedBuild(input)
+  if (O.isSome(ended)) return ended.value
+  const isCurrent = isRowsOwn(input)
   const reads = cellReads({ ...input, column })
-  if (!isCurrent && O.contains(reads, observed)) return yield* unchangedBuild(input)
+  if (!isCurrent && O.contains(reads, observed)) return yield* unchangedBuild({ ...input, reads })
   const isMoved = !isCurrent || isRematched({ ...input, column })
   return yield* restoreBuild({ ...input, reads, isMoved })
 })

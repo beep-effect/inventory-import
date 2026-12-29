@@ -1,13 +1,10 @@
 /**
- * The People page's acts for an organization the access model holds as founded use the in-memory twins
- * ({@link siteStores}) and a stub of the model's commands ({@link MemberCommands}). An add ({@link addPerson}),
- * a role change ({@link changeRoleOf}) and a removal ({@link removePerson}) go to the model and are
- * answered from its list. An organization the model does not hold
- * is written as today. Two admins adding one account settle on the first; a
- * member removed between those two sends is held and shown; an admin the record has since demoted reads the role the
- * record holds; a list that has not caught up answers the person as recorded and says the list follows
- * ({@link ListBehind}). Once the model writes an organization's people rows, the organization belongs to the
- * model even before its founding view catches up.
+ * The People page's acts use the in-memory twins ({@link siteStores}) and a stub of the model's commands
+ * ({@link MemberCommands}). An add ({@link addPerson}), a role change ({@link changeRoleOf}) and a removal
+ * ({@link removePerson}) go to the model and are answered from its list. Two admins adding one account settle on the
+ * first; a member removed between those two sends is held and shown; an admin the record has since demoted reads the
+ * role the record holds; a list that has not caught up answers the person as recorded and says the list follows
+ * ({@link ListBehind}).
  * The one thing not to break: an act the model recorded is never reported as refused, only as not yet shown.
  *
  * @packageDocumentation
@@ -30,6 +27,7 @@ import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccessMemoryRef, MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
@@ -43,16 +41,27 @@ import {
 import type { MemberCommandsShape } from "@inventory/access-domain/People/MemberCommands.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
 import { NotPermitted } from "@inventory/access-domain/People/Membership.rejection"
-import { addPerson, changeRole as changeRoleOf, removePerson } from "@inventory/access-domain/People/People.handler"
+import {
+  addPerson,
+  changeRole as changeRoleOf,
+  organizationSetUp,
+  removePerson
+} from "@inventory/access-domain/People/People.handler"
 import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
 import { AccountMembership, PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import type * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
-import { AddedUnderAnotherId, MemberIdTaken } from "@inventory/access-domain/People/commands/AddMember.command"
+import {
+  AddedUnderAnotherId,
+  AlreadyMember,
+  MemberIdTaken
+} from "@inventory/access-domain/People/commands/AddMember.command"
 import type * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { Forbidden, sayAccessReason } from "@inventory/kernel/AccessError"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { as, dana, marcus, seed, siteStores } from "./support.ts"
@@ -123,31 +132,25 @@ const WithStoredSam = Layer.mergeAll(
   SecureRandom.layerWebCrypto
 )
 
-/**
- * A marker stands for the rows the model's `MemberRows` wrote for the organization in the twins.
- * {@link PeopleStoreShape.rowsWritten} reads that marker.
- */
-const RowsWritten = Layer.mergeAll(
-  siteStores.pipe(
-    Layer.provideMerge(AccessMemoryRef.seeded({ ...seed, memberRowsWritten: [dana.member.organizationId] }))
-  ),
-  SecureRandom.layerWebCrypto
-)
-
 describe("people on the access model", () => {
-  layer(App)("an organization the model does not hold", (it) => {
-    it.effect("is written as today, and nothing is sent to the model", () =>
-      addSam.pipe(
-        as(dana),
-        Effect.provideService(MemberCommands, model({ founded: () => Effect.succeed(false) })),
-        Effect.map((added) => {
-          assertTrue(Result.isResult(added))
-          assertSuccess(
-            Result.map(added, (person) => person.name),
-            sam
-          )
+  layer(App)("whether the organization is set up", (it) => {
+    it.effect(
+      "is asked of the caller's own organization, and a read that fails is a storage failure, never not set up",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
+        const asked = yield* Ref.make<ReadonlyArray<OrganizationId>>([])
+        const unread = StorageUnavailable.make({ during: "Read" })
+        const commands = model({
+          founded: (organization) => Ref.update(asked, A.append(organization)).pipe(Effect.andThen(Effect.fail(unread)))
         })
-      )
+        const failure = yield* organizationSetUp().pipe(
+          as(dana),
+          Effect.provideService(MemberCommands, commands),
+          Effect.flip
+        )
+        expect(failure).toEqual(unread)
+        const organizations = yield* Ref.get(asked)
+        expect(organizations).toEqual([dana.member.organizationId])
+      })
     )
   })
 
@@ -266,6 +269,29 @@ describe("people on the access model", () => {
     )
   })
 
+  layer(App)("an add of an account the model holds under another role", (it) => {
+    it.effect("is a conflict that names no role when the list no longer shows the member", () =>
+      addSam.pipe(
+        as(dana),
+        Effect.provideService(
+          MemberCommands,
+          model({ add: () => Effect.fail(AlreadyMember.make({ memberId: samRow.member.id, role: "editor" })) })
+        ),
+        Effect.map((answer) => {
+          assertTrue(Result.isResult(answer))
+          assertFailure(
+            answer,
+            AddPersonProblem.make({
+              kind: "AlreadyMember",
+              problem: Redacted.make(`Sam Okafor is already in ${dana.member.organizationName}.`),
+              todo: "Change their role in the list instead."
+            })
+          )
+        })
+      )
+    )
+  })
+
   layer(WithStoredSam)("an add for a stored account", (it) => {
     it.effect(
       "sends the add under the active membership's stored id when the role matches",
@@ -320,28 +346,6 @@ describe("people on the access model", () => {
         assertTrue(Result.isResult(answer))
         assertSuccess(
           Result.map(answer, (person) => person.memberId),
-          command.memberId
-        )
-      })
-    )
-  })
-
-  layer(RowsWritten)("an organization whose rows the model has written", (it) => {
-    it.effect(
-      "is the model's before its view of the founding caught up: the add is sent to the model",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
-        const sent = yield* Ref.make<ReadonlyArray<AddMember.Command>>([])
-        const commands = model({
-          founded: () => Effect.succeed(false),
-          add: ({ command }) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
-          people: () => Ref.get(sent).pipe(Effect.map(A.map(listed)))
-        })
-        const added = yield* addSam.pipe(as(dana), Effect.provideService(MemberCommands, commands))
-        const [command] = yield* Ref.get(sent)
-        assertDefined(command)
-        assertTrue(Result.isResult(added))
-        assertSuccess(
-          Result.map(added, (person) => person.memberId),
           command.memberId
         )
       })

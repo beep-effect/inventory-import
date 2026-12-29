@@ -718,136 +718,6 @@ const withdrawalsRaced = Effect.fnUntraced(function* ({
 })
 
 test(
-  "items_messy.csv confirms the reviewed rows and the event, Result and stored items agree",
-  Effect.gen(function* () {
-    // The clean sample belongs to the first organization. Review this file in the second.
-    const { url, elena: cookie } = yield* stack
-    const headers = { origin: url, cookie }
-    const client = yield* HttpApiClient.make(Api, {
-      baseUrl: url,
-      transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders(headers))
-    })
-    const table = yield* stage(new File([messy], "items_messy.csv"))
-    const staged = yield* upload({ client, table })
-    deepStrictEqual(staged.progress.rows, 200)
-    const params = { id: staged.id }
-    // The decisions go as the Review step sends them, through the model's acts: the old save writes the site's
-    // store alone, and the model would then confirm a different set of rows.
-    const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
-    const decided = yield* Effect.forEach(
-      [
-        { row: "row-55", step: "accept-55", decision: RowDecision.fromFlags({ accepted: ["unitCost"] }) },
-        { row: "row-18", step: "revert-18", decision: RowDecision.fromFlags({ reverted: ["uom"] }) }
-      ],
-      (act) =>
-        Effect.flatMap(FlagsText.encodeEffect(act.decision), (flags) =>
-          member.DecideRow(
-            {
-              importId: staged.id,
-              row: RowId.make(act.row),
-              step: act.step,
-              sawGroup: 0,
-              covered: false,
-              asItReads: false,
-              opening: 0,
-              saw: 0,
-              sawUndone: 0,
-              flags,
-              madeOn: 0,
-              label: act.step,
-              redoes: O.none(),
-              notice: ""
-            },
-            { headers }
-          )
-        ),
-      { concurrency: 1 }
-    )
-    const last = yield* Effect.fromOption(A.last(decided))
-    const row = Aggregate.streamOf(Row.ref(`${staged.id}/row-18`))
-    assertTrue(
-      A.some(last.commits, (commit) => commit.stream === row && commit.version > 0),
-      "missing the row change"
-    )
-    // A site running in memory can answer its own reads. Check the model Worker saw the same act.
-    const onWorker = yield* CatalogMemberApi.clientHttp(`${yield* modelWorkerUrl}${HostedModel.memberPath("catalog")}`)
-    const recorded = yield* onWorker.ImportStatus.list(staged.id, { headers, atLeast: last.commits })
-    const acts = A.filter(
-      A.map(recorded.entries, (entry) => entry.event),
-      ActCounted.Event.is
-    )
-    deepStrictEqual(
-      A.map(acts, (act) => act.step),
-      ["accept-55", "revert-18"]
-    )
-    deepStrictEqual(
-      O.map(A.last(acts), (act) => act.change),
-      O.some(last.reply.change)
-    )
-    const raced = yield* withdrawalsRaced({ member, headers, importId: staged.id })
-    yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: raced })
-    const reviewed = yield* client.imports.get({ params, query: { row: [] } })
-    const press = pressed(reviewed)
-    yield* client.imports.commit({
-      params,
-      payload: ConfirmRequest.make(press)
-    })
-
-    const completion = yield* member.ImportStatus.events(staged.id, { headers }).pipe(
-      Stream.filter((entry) => P.hasProperty(entry, "event") && ItemsWritten.Event.is(entry.event)),
-      Stream.runHead,
-      Effect.timeout("30 seconds")
-    )
-    const written = yield* Effect.fromOption(completion)
-    assertTrue(P.hasProperty(written, "event"), "expected ItemsWritten")
-    deepStrictEqual(
-      written.event,
-      ItemsWritten.Event.make({ plan: press.commandId, created: 155, updated: 0, skipped: [] })
-    )
-    const history = yield* member.ImportStatus.list(staged.id, { headers })
-    const event = yield* Effect.fromOption(
-      A.findFirst(
-        A.map(history.entries, (entry) => entry.event),
-        ImportConfirmed.Event.is
-      )
-    )
-    deepStrictEqual(event.plan, press.commandId)
-
-    const atLeast = { stream: Aggregate.streamOf(Import.ref(staged.id)), version: written.envelope.seq }
-    const counts = yield* member.ImportResultCounts({ importId: staged.id }, { headers, atLeast })
-    assertTrue(ResultCounts.guards.Written(counts), `expected written counts, read ${counts.kind}`)
-    deepStrictEqual(
-      [counts.created, counts.updated, counts.already, counts.notImported],
-      [event.created, event.updated, event.already, event.notImported]
-    )
-    deepStrictEqual(
-      [counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack, counts.rows],
-      [155, 0, 0, 45, 0, 200]
-    )
-
-    // The Items page's table, the model's `ItemsPage`, asked once its item rows have caught up with the write.
-    const pageOf = (page: number) =>
-      member.ItemsPage(
-        ItemQuery.make({ page, perPage: 50, sorting: [], filters: [], joinOperator: "and", search: "" }),
-        { headers, atLeast: [] }
-      )
-    const first = yield* pageOf(1).pipe(
-      Effect.repeat({ until: (read) => read.total === counts.created, schedule: Schedule.spaced("500 millis") }),
-      Effect.timeout("30 seconds")
-    )
-    deepStrictEqual(first.pageCount, 4)
-    const rest = yield* Effect.forEach(A.range(2, first.pageCount), pageOf, { concurrency: 1 })
-    const skus = A.flatMap([first, ...rest], (page) => A.map(page.data, (item) => item.sku))
-    deepStrictEqual([skus.length, A.dedupe(skus).length], [counts.created, counts.created])
-    deepStrictEqual(
-      [A.some(skus, (sku) => sku === "CWB-5404"), A.some(skus, (sku) => sku === "LLA-3824")],
-      [true, false]
-    )
-  }),
-  { timeout: 180_000 }
-)
-
-test(
   "Usage answers one list of calls the same in memory and on Durable Objects, and the site forwards a page's reads to it",
   Effect.gen(function* () {
     // The second organization's admin uses up its day. Each run has its own Worker and usage records.
@@ -1201,109 +1071,244 @@ test(
   { timeout: 120_000 }
 )
 
-// Each test waits over a minute for a session verdict to run out, so the three wait side by side. Each watches a key of
-// its own, and none ends a session another uses: a sign-out ends only the session it is sent with, and only the last
-// of the three signs its reader in as the member the admin removes.
-describe.concurrent("a live read whose session verdict runs out", () => {
+// Three tests wait over a minute for a session verdict to run out, so they wait side by side, and the longest test of
+// the rest does its work meanwhile. That one has the second organization to itself: the three act in the first alone.
+describe.concurrent("beside each other", () => {
   test(
-    "a Catalog watch through the site rechecks its session at expiry and stops after sign-out",
+    "items_messy.csv confirms the reviewed rows and the event, Result and stored items agree",
     Effect.gen(function* () {
-      const { url } = yield* stack
-      const http = yield* HttpClient.HttpClient
-      const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
-      const { watching, delivered } = yield* quietCatalogWatch({
-        url,
-        cookie,
-        importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
+      // The clean sample belongs to the first organization. Review this file in the second.
+      const { url, elena: cookie } = yield* stack
+      const headers = { origin: url, cookie }
+      const client = yield* HttpApiClient.make(Api, {
+        baseUrl: url,
+        transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders(headers))
       })
-      const signedOut = yield* http.execute(
-        HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
-          HttpClientRequest.setHeaders({ origin: url, cookie }),
-          HttpClientRequest.bodyJsonUnsafe({})
-        )
+      const table = yield* stage(new File([messy], "items_messy.csv"))
+      const staged = yield* upload({ client, table })
+      deepStrictEqual(staged.progress.rows, 200)
+      const params = { id: staged.id }
+      // The decisions go as the Review step sends them, through the model's acts: the old save writes the site's
+      // store alone, and the model would then confirm a different set of rows.
+      const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
+      const decided = yield* Effect.forEach(
+        [
+          { row: "row-55", step: "accept-55", decision: RowDecision.fromFlags({ accepted: ["unitCost"] }) },
+          { row: "row-18", step: "revert-18", decision: RowDecision.fromFlags({ reverted: ["uom"] }) }
+        ],
+        (act) =>
+          Effect.flatMap(FlagsText.encodeEffect(act.decision), (flags) =>
+            member.DecideRow(
+              {
+                importId: staged.id,
+                row: RowId.make(act.row),
+                step: act.step,
+                sawGroup: 0,
+                covered: false,
+                asItReads: false,
+                opening: 0,
+                saw: 0,
+                sawUndone: 0,
+                flags,
+                madeOn: 0,
+                label: act.step,
+                redoes: O.none(),
+                notice: ""
+              },
+              { headers }
+            )
+          ),
+        { concurrency: 1 }
       )
-      deepStrictEqual(signedOut.status, 200)
-      const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
-      const further = yield* Queue.size(delivered)
-      deepStrictEqual(further, 0)
-      deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
-    }).pipe(Effect.scoped),
-    { timeout: 120_000 }
-  )
-
-  test(
-    "a watch opened with the cookie is closed after a sign-out with no change to its key, and its reconnect is refused NotSignedIn",
-    Effect.gen(function* () {
-      const { url } = yield* stack
-      const model = yield* modelWorkerUrl
-      const http = yield* HttpClient.HttpClient
-      const cookie = yield* signIn(url)
-      const member = yield* memberOf(url, cookie)
-      const server = yield* UsageServerApi.clientHttp(`${model}${HostedModel.serverPath("usage")}`)
-      yield* server.TakeCall(
-        { organizationId: member.organizationId, purpose: "View" },
-        { headers: R.singleton("cookie", cookie) }
+      const last = yield* Effect.fromOption(A.last(decided))
+      const row = Aggregate.streamOf(Row.ref(`${staged.id}/row-18`))
+      assertTrue(
+        A.some(last.commits, (commit) => commit.stream === row && commit.version > 0),
+        "missing the row change"
       )
-      const sockets = yield* socketsWithCookie(cookie)
-      const reader = yield* UsageMemberApi.clientWebSocket(
-        `${model}${HostedModel.memberPath("usage")}/${member.id}`
-      ).pipe(Effect.provideService(Socket.WebSocketConstructor, sockets))
-      const delivered = yield* Queue.unbounded<unknown>()
-      const watching = yield* reader.AllowanceToday.watch(member.organizationId).pipe(
-        Stream.runForEach((snapshot) => Queue.offer(delivered, snapshot)),
-        answerOf,
-        Effect.forkScoped
+      // A site running in memory can answer its own reads. Check the model Worker saw the same act.
+      const onWorker = yield* CatalogMemberApi.clientHttp(
+        `${yield* modelWorkerUrl}${HostedModel.memberPath("catalog")}`
       )
-      // Open and delivering: the count as it is now.
-      yield* Queue.take(delivered)
-
-      const signOut = yield* http.execute(
-        HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
-          HttpClientRequest.setHeaders({ origin: url, cookie }),
-          HttpClientRequest.bodyJsonUnsafe({})
-        )
+      const recorded = yield* onWorker.ImportStatus.list(staged.id, { headers, atLeast: last.commits })
+      const acts = A.filter(
+        A.map(recorded.entries, (entry) => entry.event),
+        ActCounted.Event.is
       )
-      deepStrictEqual(signOut.status, 200)
-
-      // Nothing changes the key: the read ends because its verdict ran out, and the read it reconnects is refused.
-      const [waited, ended] = yield* Fiber.join(watching).pipe(Effect.timeout(Duration.seconds(90)), Effect.timed)
-      deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
-      // The verdict runs out a minute after the read opened. Under `alchemy dev` the object closed it about 70 s after
-      // it opened in two local runs. Allow for that observed alarm delay when checking the elapsed time.
-      deepStrictEqual(Duration.isLessThanOrEqualTo(waited, Duration.seconds(75)), true)
-    }).pipe(saidPerCall, Effect.scoped),
-    { timeout: 120_000 }
-  )
-
-  test(
-    "a quiet Catalog watch ends at expiry when the admin removes its reader",
-    Effect.gen(function* () {
-      const { url, dana: cookie, marcus: readerCookie } = yield* stack
-      const admin = yield* memberOf(url, cookie)
-      const headers = { cookie, origin: url, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
-      const throughSite = yield* AccessMemberApi.clientHttp(`${url}/api/model/access/member`)
-      const { watching, delivered, member } = yield* quietCatalogWatch({
-        url,
-        cookie: readerCookie,
-        importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c65")
-      })
-      const command = RemoveMember.Command.make({
-        organizationId: admin.organizationId,
-        memberId: member.id,
-        by: admin.id,
-        userId: UserId.make("usr_marcus")
-      })
-      const receipt = yield* throughSite.RemoveMember(command, { headers })
-      const remaining = yield* throughSite.People({}, { headers, atLeast: receipt.commits })
       deepStrictEqual(
-        A.some(remaining, (person) => person.memberId === member.id),
-        false
+        A.map(acts, (act) => act.step),
+        ["accept-55", "revert-18"]
       )
-      const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
-      assertTrue(NotSignedIn.is(ended), "expected the removed reader's session to be refused")
-      const further = yield* Queue.size(delivered)
-      deepStrictEqual(further, 0)
-    }).pipe(Effect.scoped),
-    { timeout: 150_000 }
+      deepStrictEqual(
+        O.map(A.last(acts), (act) => act.change),
+        O.some(last.reply.change)
+      )
+      const raced = yield* withdrawalsRaced({ member, headers, importId: staged.id })
+      yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: raced })
+      const reviewed = yield* client.imports.get({ params, query: { row: [] } })
+      const press = pressed(reviewed)
+      yield* client.imports.commit({
+        params,
+        payload: ConfirmRequest.make(press)
+      })
+
+      const completion = yield* member.ImportStatus.events(staged.id, { headers }).pipe(
+        Stream.filter((entry) => P.hasProperty(entry, "event") && ItemsWritten.Event.is(entry.event)),
+        Stream.runHead,
+        Effect.timeout("30 seconds")
+      )
+      const written = yield* Effect.fromOption(completion)
+      assertTrue(P.hasProperty(written, "event"), "expected ItemsWritten")
+      deepStrictEqual(
+        written.event,
+        ItemsWritten.Event.make({ plan: press.commandId, created: 155, updated: 0, skipped: [] })
+      )
+      const history = yield* member.ImportStatus.list(staged.id, { headers })
+      const event = yield* Effect.fromOption(
+        A.findFirst(
+          A.map(history.entries, (entry) => entry.event),
+          ImportConfirmed.Event.is
+        )
+      )
+      deepStrictEqual(event.plan, press.commandId)
+
+      const atLeast = { stream: Aggregate.streamOf(Import.ref(staged.id)), version: written.envelope.seq }
+      const counts = yield* member.ImportResultCounts({ importId: staged.id }, { headers, atLeast })
+      assertTrue(ResultCounts.guards.Written(counts), `expected written counts, read ${counts.kind}`)
+      deepStrictEqual(
+        [counts.created, counts.updated, counts.already, counts.notImported],
+        [event.created, event.updated, event.already, event.notImported]
+      )
+      deepStrictEqual(
+        [counts.created, counts.updated, counts.already, counts.notImported, counts.takenBack, counts.rows],
+        [155, 0, 0, 45, 0, 200]
+      )
+
+      // The Items page's table, the model's `ItemsPage`, asked once its item rows have caught up with the write.
+      const pageOf = (page: number) =>
+        member.ItemsPage(
+          ItemQuery.make({ page, perPage: 50, sorting: [], filters: [], joinOperator: "and", search: "" }),
+          { headers, atLeast: [] }
+        )
+      const first = yield* pageOf(1).pipe(
+        Effect.repeat({ until: (read) => read.total === counts.created, schedule: Schedule.spaced("500 millis") }),
+        Effect.timeout("30 seconds")
+      )
+      deepStrictEqual(first.pageCount, 4)
+      const rest = yield* Effect.forEach(A.range(2, first.pageCount), pageOf, { concurrency: 1 })
+      const skus = A.flatMap([first, ...rest], (page) => A.map(page.data, (item) => item.sku))
+      deepStrictEqual([skus.length, A.dedupe(skus).length], [counts.created, counts.created])
+      deepStrictEqual(
+        [A.some(skus, (sku) => sku === "CWB-5404"), A.some(skus, (sku) => sku === "LLA-3824")],
+        [true, false]
+      )
+    }),
+    { timeout: 180_000 }
   )
+
+  // Each of the three watches a key of its own, and none ends a session another uses: a sign-out ends only the session
+  // it is sent with, and only the last of the three signs its reader in as the member the admin removes.
+  describe.concurrent("a live read whose session verdict runs out", () => {
+    test(
+      "a Catalog watch through the site rechecks its session at expiry and stops after sign-out",
+      Effect.gen(function* () {
+        const { url } = yield* stack
+        const http = yield* HttpClient.HttpClient
+        const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
+        const { watching, delivered } = yield* quietCatalogWatch({
+          url,
+          cookie,
+          importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
+        })
+        const signedOut = yield* http.execute(
+          HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
+            HttpClientRequest.setHeaders({ origin: url, cookie }),
+            HttpClientRequest.bodyJsonUnsafe({})
+          )
+        )
+        deepStrictEqual(signedOut.status, 200)
+        const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
+        const further = yield* Queue.size(delivered)
+        deepStrictEqual(further, 0)
+        deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
+      }).pipe(Effect.scoped),
+      { timeout: 120_000 }
+    )
+
+    test(
+      "a watch opened with the cookie is closed after a sign-out with no change to its key, and its reconnect is refused NotSignedIn",
+      Effect.gen(function* () {
+        const { url } = yield* stack
+        const model = yield* modelWorkerUrl
+        const http = yield* HttpClient.HttpClient
+        const cookie = yield* signIn(url)
+        const member = yield* memberOf(url, cookie)
+        const server = yield* UsageServerApi.clientHttp(`${model}${HostedModel.serverPath("usage")}`)
+        yield* server.TakeCall(
+          { organizationId: member.organizationId, purpose: "View" },
+          { headers: R.singleton("cookie", cookie) }
+        )
+        const sockets = yield* socketsWithCookie(cookie)
+        const reader = yield* UsageMemberApi.clientWebSocket(
+          `${model}${HostedModel.memberPath("usage")}/${member.id}`
+        ).pipe(Effect.provideService(Socket.WebSocketConstructor, sockets))
+        const delivered = yield* Queue.unbounded<unknown>()
+        const watching = yield* reader.AllowanceToday.watch(member.organizationId).pipe(
+          Stream.runForEach((snapshot) => Queue.offer(delivered, snapshot)),
+          answerOf,
+          Effect.forkScoped
+        )
+        // Open and delivering: the count as it is now.
+        yield* Queue.take(delivered)
+
+        const signOut = yield* http.execute(
+          HttpClientRequest.post(`${url}/api/auth/sign-out`).pipe(
+            HttpClientRequest.setHeaders({ origin: url, cookie }),
+            HttpClientRequest.bodyJsonUnsafe({})
+          )
+        )
+        deepStrictEqual(signOut.status, 200)
+
+        // Nothing changes the key: the read ends because its verdict ran out, and the read it reconnects is refused.
+        const [waited, ended] = yield* Fiber.join(watching).pipe(Effect.timeout(Duration.seconds(90)), Effect.timed)
+        deepStrictEqual(ended, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
+        // The verdict runs out a minute after the read opened. Under `alchemy dev` the object closed it about 70 s after
+        // it opened in two local runs. Allow for that observed alarm delay when checking the elapsed time.
+        deepStrictEqual(Duration.isLessThanOrEqualTo(waited, Duration.seconds(75)), true)
+      }).pipe(saidPerCall, Effect.scoped),
+      { timeout: 120_000 }
+    )
+
+    test(
+      "a quiet Catalog watch ends at expiry when the admin removes its reader",
+      Effect.gen(function* () {
+        const { url, dana: cookie, marcus: readerCookie } = yield* stack
+        const admin = yield* memberOf(url, cookie)
+        const headers = { cookie, origin: url, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
+        const throughSite = yield* AccessMemberApi.clientHttp(`${url}/api/model/access/member`)
+        const { watching, delivered, member } = yield* quietCatalogWatch({
+          url,
+          cookie: readerCookie,
+          importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c65")
+        })
+        const command = RemoveMember.Command.make({
+          organizationId: admin.organizationId,
+          memberId: member.id,
+          by: admin.id,
+          userId: UserId.make("usr_marcus")
+        })
+        const receipt = yield* throughSite.RemoveMember(command, { headers })
+        const remaining = yield* throughSite.People({}, { headers, atLeast: receipt.commits })
+        deepStrictEqual(
+          A.some(remaining, (person) => person.memberId === member.id),
+          false
+        )
+        const ended = yield* Fiber.join(watching).pipe(Effect.timeout("90 seconds"))
+        assertTrue(NotSignedIn.is(ended), "expected the removed reader's session to be refused")
+        const further = yield* Queue.size(delivered)
+        deepStrictEqual(further, 0)
+      }).pipe(Effect.scoped),
+      { timeout: 150_000 }
+    )
+  })
 })

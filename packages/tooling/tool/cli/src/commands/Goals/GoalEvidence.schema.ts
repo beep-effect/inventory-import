@@ -84,6 +84,7 @@ export declare namespace GoalCriteria {
   export type Encoded = A.NonEmptyReadonlyArray<WrittenCriterion>
 }
 
+const conclusion = S.OptionFromNullOr(S.String)
 class GoalRun extends S.Opaque<GoalRun, { readonly brand: unique symbol }>()(
   S.Struct({
     id: number.annotateKey({ description: "GitHub workflow run" }),
@@ -94,11 +95,11 @@ class GoalRun extends S.Opaque<GoalRun, { readonly brand: unique symbol }>()(
     // literal-case: GitHub Actions spells its push event in lowercase.
     event: S.Literal("push").annotateKey({ description: "Full verification on landing" }),
     // literal-case: GitHub Actions reports the exact workflow file path.
-    path: S.Literal(".github/workflows/ci.yml").annotateKey({ description: "Repository CI workflow" })
+    path: S.Literal(".github/workflows/ci.yml").annotateKey({ description: "Repository CI workflow" }),
+    conclusion: conclusion.annotateKey({ description: "Result of the whole run" })
   }).pipe($I.annotate("GoalRun", { description: "One main push to the repository CI workflow" }))
 ) {}
 
-const conclusion = S.OptionFromNullOr(S.String)
 class GoalJob extends S.Opaque<GoalJob, { readonly brand: unique symbol }>()(
   S.Struct({
     id: number.annotateKey({ description: "Individual job ID across pages" }),
@@ -140,7 +141,9 @@ export const evidenceSource = {
   ),
   runs: S.decodeEffect(
     S.fromJsonString(
-      S.Struct({ workflow_runs: S.Array(GoalRun).annotateKey({ description: "Latest completed CI push" }) })
+      S.Struct({
+        workflow_runs: S.Array(GoalRun).annotateKey({ description: "Latest completed CI pushes, newest first" })
+      })
     )
   ),
   jobs: S.decodeEffect(

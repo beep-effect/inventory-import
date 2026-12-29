@@ -24,6 +24,7 @@ import * as Str from "effect/String"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { bareJobName } from "../Check/CiPartition.schema.ts"
+import { requiredNames } from "../Ci/Census.rules.ts"
 import type { WorkflowJob } from "../Ci/Census.schema.ts"
 import { Conclusion } from "../Ci/Census.schema.ts"
 import { isCompleted } from "../Pr/PrMerge.rules.ts"
@@ -140,9 +141,15 @@ export const jobReadsOf = (ask: {
       )
     : A.empty()
 
-/** The names of the red jobs of a run read. */
-const redNames = (jobs: ReadonlyArray<WorkflowJob>): ReadonlyArray<string> =>
-  A.map(A.filter(jobs, jobIsRed), (job) => job.name)
+/**
+ * The names of the red jobs of a run read. A required name only adds up the results of the others, and a push to `main`
+ * has no such job, so it is named only when no other job of the run is red.
+ */
+const redNames = (jobs: ReadonlyArray<WorkflowJob>): ReadonlyArray<string> => {
+  const red = A.map(A.filter(jobs, jobIsRed), (job) => job.name)
+  const causes = A.filter(red, (name) => !A.contains(requiredNames, bareJobName(name)))
+  return A.isReadonlyArrayNonEmpty(causes) ? causes : red
+}
 
 /** The workflow names of some runs, each once. */
 const workflowNames = (runs: ReadonlyArray<SweepRun>): ReadonlyArray<string> => A.dedupe(A.map(runs, (run) => run.name))

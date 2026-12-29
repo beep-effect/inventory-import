@@ -12,6 +12,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -68,6 +69,7 @@ export const offlineApp = Effect.gen(function* () {
   const cli = yield* app.installed("alchemy/bin/cli.js").pipe(StepThrew.mapError())
   const entry = app.file("../../packages/infra/src/internal/inventoryOffline.ts")
   const path = yield* Config.String("PATH").pipe(StepThrew.mapError())
+  const feed = yield* Config.option(Config.String("INVENTORY_FEED")).pipe(StepThrew.mapError())
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner
     .spawn(
@@ -87,17 +89,20 @@ export const offlineApp = Effect.gen(function* () {
             ALCHEMY_TELEMETRY_DISABLED: "1",
             INVENTORY_OFFLINE_ROOT: app.dir,
             INVENTORY_OFFLINE_PORT: `${port}`,
-            NO_COLOR: "1"
+            NO_COLOR: "1",
+            // Absent, the preview offers no inventory feed.
+            ...R.getSomes({ INVENTORY_FEED: feed })
           }
         }
       )
     )
     .pipe(StepThrew.mapError())
+  const exited = handle.exitCode.pipe(Effect.orElseSucceed(() => -1))
   // Alchemy announces localhost even when the socket binds only IPv4. The trusted origin uses the explicit IP.
   const origin = yield* waitForServer({
     server: {
       said: handle.all.pipe(Stream.decodeText, Stream.ignore({ log: "Warn" })),
-      exited: handle.exitCode.pipe(Effect.orElseSucceed(() => -1))
+      exited
     },
     port,
     originFrom: (said) =>
@@ -125,5 +130,5 @@ export const offlineApp = Effect.gen(function* () {
     if (databases.length !== 1) return yield* StepThrew.make({ thrown: "Expected one isolated local D1 database" })
     return yield* countsIn(`${directory}/${databases[0]}`)
   })
-  return { origin, counts }
+  return { origin, counts, exited }
 }).pipe(Effect.withSpan("Journey.offlineApp"))

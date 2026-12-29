@@ -113,9 +113,9 @@ const lineOf = (write: MemberRowWrite): Effect.Effect<ActivityId> =>
  * fails. Either way the event is handed again, and the organization's rows stop there until the cause is repaired:
  * nothing is skipped.
  *
- * {@link adoptable} selects the row on the read, not in the batch. A row another writer links to an account, or
- * restores, between that read and the batch is adopted all the same, and its account overwritten: Better Auth's member
- * routes and the directory's handoff (`relinkRemoved`) still write member rows until the hosted slices close them.
+ * {@link adoptable} selects the row on the read, not in the batch. No other code of the
+ * app links or restores a member row. One changed by hand between that read and the batch is adopted all the same, and
+ * its account overwritten.
  *
  * @category layers
  */

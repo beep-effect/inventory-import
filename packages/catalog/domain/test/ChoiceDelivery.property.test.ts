@@ -332,6 +332,21 @@ describe("a confirm that came since", () => {
     expect(dropped({ draft: after, opening: 1 })).toEqual(after)
   })
 
+  // Breaks when the new opening is taken while an answer is missing, for the old Undo then goes out under it.
+  it("changes nothing while the outcome of a sent command is unknown", () => {
+    const asked = { id: withdrawalId, answer: "NotYetKnown" } as const
+    const { Cancelling, Sent, TakeBackSent } = ChoiceDelivery.cases
+    const unknown = [
+      Sent.make({ sent }),
+      Cancelling.make({ sent, withdrawal: asked }),
+      TakeBackSent.make({ sent, change: 4, undo: sent })
+    ]
+    const drafts = A.map(unknown, (delivery) =>
+      SharedDraft.make(Struct.assign(shared, { choices: [SharedChoice.make({ id, delivery })] }))
+    )
+    expect(A.map(drafts, (draft) => dropped({ draft, opening: 1 }))).toEqual(drafts)
+  })
+
   // Breaks when a take-back stays owed because an earlier choice had told of the confirm already.
   it("drops a take-back that hears of it after the draft did", () => {
     const delivery = ChoiceDelivery.cases.TakeBackSent.make({ sent, change: 4, undo: sent })

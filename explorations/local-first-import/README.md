@@ -4,7 +4,7 @@ title: Local-first inventory import
 description: How an operator can work on a file without a connection and reconcile it with the organization’s inventory when back online.
 status: graduated
 stage: graduated
-next: The local CSV rehearsal passed. Three goals follow in order, all local; goals/inventory-comparison-feed is open and first. goals/offline-import-sharing is planned and its first five steps can start beside it. offline-import-readiness comes last.
+next: The local CSV rehearsal passed. Three goals follow in order, all local. goals/inventory-comparison-feed is open and first. goals/offline-import-sharing is open beside it. goals/offline-import-readiness is planned, and its first three steps can start now.
 ---
 
 # Local-first inventory import
@@ -91,3 +91,5 @@ List linked goals with `bun run beep docs links explorations/local-first-import`
 - 2026-12-29 — Benjamin chose to build [all three remaining goals, in order](decisions/2026-12-29-all-three-local-first-goals-are-built-in-order.md). They run locally, with nothing deployed.
 - 2026-12-29 — Opened [`inventory-comparison-feed`](../../goals/inventory-comparison-feed/SPEC.md) after checking its plan against the code. The feed’s source is now `itemRow`, and hosted resources are out of scope.
 - 2026-12-29 — Opened [`offline-import-sharing`](../../goals/offline-import-sharing/SPEC.md) after checking its plan against the code. One question on when the device lets go of a shared draft is open for Benjamin.
+- 2026-12-29 — Opened [`offline-import-readiness`](../../goals/offline-import-readiness/SPEC.md) after checking its plan against the code. The offline page still accepts only the sample, so a real CSV is as new as a workbook. Three questions are open for Benjamin: where the offer appears, in which browsers, and when a workbook asks for its sheet.
+- 2026-12-29 — Benjamin answered the three. Offline import is offered [in the normal app, off by default](../../decisions/2026-12-29-offline-import-is-offered-in-the-normal-app-off-by-default.md) and [in Chromium browsers only](../../decisions/2026-12-29-offline-import-is-offered-in-chromium-browsers-only.md). A workbook with several sheets [asks which one to read first](../../decisions/2026-12-29-an-offline-workbook-asks-which-sheet-to-read-first.md).

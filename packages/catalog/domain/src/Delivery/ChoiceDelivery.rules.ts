@@ -76,6 +76,9 @@ const deliveryOf = ({ draft, id }: { readonly draft: SharedDraft; readonly id: U
     ({ delivery }) => delivery
   )
 
+/** True while a command is out whose outcome is unknown, or was refused and may still be withdrawn. */
+const isOut = (choice: SharedChoice): boolean => !isSettled(choice) && !isUnmade(choice.delivery)
+
 /** The draft with one choice's delivery worked out from the one it has. An id it does not hold changes nothing. */
 const moved = (input: {
   readonly draft: SharedDraft
@@ -222,12 +225,13 @@ const droppedDelivery = (delivery: ChoiceDelivery): ChoiceDelivery => {
  *
  * `opening` is how often the import has been confirmed. Every choice and take-back that still waits is dropped and
  * stays in the record to be named. A choice made afterwards counts from the new opening. An opening the draft knows
- * already changes nothing.
+ * already changes nothing. While a sent command has no settled outcome nothing changes either: were it recorded after
+ * all, its Undo from before the confirm would go out under the new opening.
  *
  * @category converting
  */
 export const dropped = ({ draft, opening }: { readonly draft: SharedDraft; readonly opening: number }): SharedDraft =>
-  opening <= draft.opening
+  opening <= draft.opening || A.some(draft.choices, isOut)
     ? draft
     : SharedDraft.make(
         Struct.assign(draft, {

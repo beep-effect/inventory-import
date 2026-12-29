@@ -1,6 +1,6 @@
 /**
  * One round of questions to this browser's copy of the inventory. A round that is not answered in time counts as no
- * answer: what was known stays on screen, no longer as verified. Nothing else on the page waits for a round.
+ * answer: what was last verified stays on screen, no longer as verified. Nothing else on the page waits for a round.
  *
  * @packageDocumentation
  */
@@ -29,11 +29,12 @@ const copyOf = (coverage: Coverage) => ({
 const sameCopy = (coverages: ReadonlyArray<Coverage>): boolean =>
   A.dedupeWith(A.map(coverages, copyOf), Eq.equals).length === 1
 
-const outdated = (last: Comparison): Comparison => {
+// A copy that never synced may have done so since. Without an answer nobody can say.
+const outdated = (last: Comparison): O.Option<Comparison> => {
   const { coverage } = last
-  if (!Coverage.guards.Verified(coverage)) return last
+  if (Coverage.guards.Never(coverage)) return O.none()
   const { marker, verifiedAt } = coverage
-  return Struct.assign(last, { coverage: Coverage.cases.Behind.make({ marker, verifiedAt }) })
+  return O.some(Struct.assign(last, { coverage: Coverage.cases.Behind.make({ marker, verifiedAt }) }))
 }
 
 /**
@@ -60,5 +61,5 @@ export const compareRound = Effect.fn("Offline.compareRound")(function* (input: 
     Effect.timeout(comparisonPace),
     Effect.orElseSucceed(() => O.none<Comparison>())
   )
-  return O.orElse(answer, () => O.map(last, outdated))
+  return O.orElse(answer, () => O.flatMap(last, outdated))
 })

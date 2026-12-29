@@ -11,6 +11,8 @@ options:
 recommended: "Keep the rule"
 answer: "Keep the rule"
 decides: goals/ci-plan#4
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-29-the-two-summary-jobs-are-left-out-on-main#the summaries' runners on a push to main"
 ---
 
 # Required summaries keep their runners

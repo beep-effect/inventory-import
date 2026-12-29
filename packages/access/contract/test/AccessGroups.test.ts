@@ -1,6 +1,7 @@
 /**
  * Check which requests in {@link IdentityApi}, {@link PeopleApi} and {@link ActivityApi} require {@link Identity}.
- * The People page distinguishes a missing person (404) from a last-admin refusal (409). A recorded change
+ * The People page distinguishes a missing person (404) from a refusal for the last admin or for an
+ * organization that is not set up (both 409). A recorded change
  * whose list is still behind returns 202.
  *
  * @packageDocumentation
@@ -43,7 +44,7 @@ describe("the access groups", () => {
       identity: { session: false, members: true, me: true, setLanguage: true },
       people: {
         list: true,
-        writePath: true,
+        setUp: true,
         add: true,
         setRole: true,
         remove: true,
@@ -69,10 +70,10 @@ describe("the access groups", () => {
   it("keep the statuses their refusals answer with", () => {
     expect(R.map(PeopleApi.endpoints, statuses)).toEqual({
       list: [503],
-      writePath: [503],
-      add: [403, 503],
-      setRole: [403, 404, 409, 503],
-      remove: [403, 404, 409, 503],
+      setUp: [503],
+      add: [403, 409, 503],
+      setRole: [403, 404, 409, 409, 503],
+      remove: [403, 404, 409, 409, 503],
       directoryChanges: [503],
       confirmDirectoryChange: [409, 403, 503],
       dismissDirectoryChange: [409, 403, 503],

@@ -34,7 +34,7 @@ import base from "./vitest.config.ts"
  */
 const slowFirst = [
   "cli/test/MigrateLedger.slow.test.ts", // 155 s
-  "test/stack/Stack.slow.test.ts", // 155 s, its three expiry tests one after another
+  "test/stack/Stack.slow.test.ts", // 155 s, before its messy file ran beside its expiry waits
   "test/server/MigrationCommands.slow.test.ts", // 90 s
   "test/server/MemberSocket.slow.test.ts", // 80 s
   "test/server/WriteLimits.slow.test.ts", // 69 s

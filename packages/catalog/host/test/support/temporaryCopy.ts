@@ -6,17 +6,20 @@
  */
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { and, asc, eq, ne } from "drizzle-orm"
+import { and, asc, eq } from "drizzle-orm"
 
 import { Postgres } from "@beep/postgres/Postgres"
 import { temporaryCluster } from "@beep/postgres/TemporaryPostgres"
 
+import { ComparisonRecord } from "@inventory/catalog-contract/Comparison/values/ComparisonRecord.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { changeLogMemory } from "@inventory/catalog-domain/Comparison/ChangeLog.memory"
 import type { CopyRowsShape } from "@inventory/catalog-domain/Comparison/ComparisonCopy.memory"
@@ -24,7 +27,7 @@ import { CopyRows } from "@inventory/catalog-domain/Comparison/ComparisonCopy.me
 import { ComparisonCopyLive } from "@inventory/catalog-host/ComparisonCopy"
 
 import { comparisonLedger, comparisonMigrations } from "../../src/internal/comparisonMigrations.ts"
-import { comparisonRow, markerKey } from "../../src/internal/comparisonRow.ts"
+import { comparisonRow } from "../../src/internal/comparisonRow.ts"
 import type { Feed } from "./comparisonBench.ts"
 import { changeLogOnD1 } from "./inventoryD1.ts"
 
@@ -36,6 +39,8 @@ const cluster = Layer.buildWithScope(NodeServices.layer, scope).pipe(
 )
 /** Stops the cluster when the tests inside it are done. A file that uses {@link feedPostgres} wraps all of them in it. */
 export const clusterStopped = Layer.effectDiscard(Effect.addFinalizer((exit) => Scope.close(scope, exit)))
+
+const decodeBody = S.decodeEffect(S.fromJsonString(ComparisonRecord))
 
 const CopyRowsPostgres = Layer.effect(
   CopyRows,
@@ -50,12 +55,13 @@ const CopyRowsPostgres = Layer.effect(
             and(
               eq(comparisonRow.organizationId, organizationId),
               eq(comparisonRow.generation, generation),
-              ne(comparisonRow.key, markerKey)
+              eq(comparisonRow.kind, "Item")
             )
           )
-          .orderBy(asc(comparisonRow.key))
+          .orderBy(asc(comparisonRow.item))
       ).pipe(
-        Effect.flatMap(Effect.forEach(({ body }) => ItemFields.FromJson.decodeEffect(body), { concurrency: 1 })),
+        Effect.flatMap(Effect.forEach(({ body }) => decodeBody(body), { concurrency: 1 })),
+        Effect.map(A.map(({ fields }) => ItemFields.make(fields))),
         Effect.orDie
       )
     return CopyRows.of({ of })

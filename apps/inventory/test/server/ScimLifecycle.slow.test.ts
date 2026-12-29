@@ -28,7 +28,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
-import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
+import { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
 import {
   HeldDirectoryChange,
   HeldDirectoryKey
@@ -62,11 +62,11 @@ import { HostedModel } from "@inventory/model-app/HostedModel"
 import { StoredFoundingAsked, adminRoute } from "../../src/api/Founding.contract.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { makeApp, toServe } from "../../src/server/App.layer.ts"
+import { modelsOnD1 } from "../../src/server/Models.service.ts"
 import {
   ModelsInMemory,
   SeededAccounts,
   TestDatabase,
-  modelsWithMemberRows,
   noNetwork,
   settingsLayer,
   testOrigin,
@@ -179,7 +179,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
                 database: D1.layer({ db: source }),
                 identity: SessionIdentityLive,
                 sessions: SessionLookupLive,
-                models: modelsWithMemberRows(memory.layer),
+                models: modelsOnD1({ platform: memory.layer }),
                 production: false,
                 docs: false,
                 http: noNetwork,
@@ -423,7 +423,15 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           "A confirmation of this change began and may have changed access. Confirm it again to finish."
         )
         yield* markBegun(null)
-        // Marcus is an admin of Prairie here too, so confirming would remove Dana: the admin dismisses it instead.
+        // Nobody has set up Prairie yet: the confirmation says so, changes nothing and leaves the change held.
+        const early = yield* decide({ action: "confirm", cookie: prairieCookie, key: removalFound.key })
+        expect(early.status).toBe(409)
+        const earlyReason = yield* Effect.promise(() => early.json()).pipe(
+          Effect.flatMap(DirectoryChangeRefused.decodeUnknownEffect)
+        )
+        expect(earlyReason.reason).toBe("People can be changed once an operator has set up this organization.")
+        const stillHeld = yield* listHeld(prairieCookie).pipe(Effect.flatMap(readHeld))
+        expect(A.map(stillHeld, (change) => change.key)).toEqual([removalFound.key])
         expect((yield* decide({ action: "dismiss", cookie: prairieCookie, key: removalFound.key })).status).toBe(204)
         const afterDismiss = yield* listHeld(prairieCookie)
         expect(afterDismiss.status).toBe(200)
@@ -637,14 +645,14 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         expect(joined).toMatchObject({ success: { memberId: "mem_marcus", role: "admin" } })
         yield* settled
         const writePath = yield* authed({
-          path: "/api/v1/people/write-path",
+          path: "/api/v1/people/set-up",
           cookie: prairieCookie,
           method: "GET",
           body: O.none()
         })
         expect(writePath.status).toBe(200)
         const path = yield* Effect.promise(() => writePath.json())
-        expect(path).toEqual(PeopleWritePath.cases.Model.make({}))
+        expect(path).toEqual(OrganizationSetUp.cases.SetUp.make({}))
         const confirmMarcus = Effect.fnUntraced(function* (
           kind: HeldDirectoryChange["kind"]
         ): Effect.fn.Return<void, S.SchemaError> {

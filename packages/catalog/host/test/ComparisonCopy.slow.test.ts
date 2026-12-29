@@ -35,7 +35,7 @@ import { relayPass } from "@inventory/catalog-host/ComparisonCopy"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { comparisonBuild } from "../src/internal/comparisonBuild.ts"
-import { comparisonRow } from "../src/internal/comparisonRow.ts"
+import { comparisonRow, itemName } from "../src/internal/comparisonRow.ts"
 import type { Feed } from "./support/comparisonBench.ts"
 import { itemOf, northline, prairie, put } from "./support/comparisonBench.ts"
 import { comparisonCopyContract } from "./support/comparisonCopyContract.ts"
@@ -158,7 +158,12 @@ layer(clusterStopped, { timeout: "60 seconds" })("one PostgreSQL cluster", () =>
           tx
             .select()
             .from(comparisonRow)
-            .where(and(eq(comparisonRow.organizationId, prairie), eq(comparisonRow.key, "AAA-0001")))
+            .where(
+              and(
+                eq(comparisonRow.organizationId, prairie),
+                eq(comparisonRow.item, itemName({ organizationId: prairie, sku: "AAA-0001" }))
+              )
+            )
             .for("update")
         )
         const cut = yield* copies.apply({ generation, change }).pipe(Effect.result, Effect.forkChild)
@@ -194,18 +199,18 @@ layer(clusterStopped, { timeout: "60 seconds" })("one PostgreSQL cluster", () =>
     )
 
     it.effect(
-      "is not called readable when a stored item is not an item, or another than its key names",
+      "is not called readable when a stored item is not an item, or another than its name says",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed | Postgres> {
         const copies = yield* ComparisonCopy
         const { transaction } = yield* Postgres
         yield* beforeChange
-        const spoiled = (set: { readonly key?: string; readonly body?: string }) =>
+        const spoiled = (set: { readonly item?: string; readonly body?: string }) =>
           transaction((tx) => tx.update(comparisonRow).set(set).where(eq(comparisonRow.organizationId, prairie))).pipe(
             Effect.andThen(copies.contents(prairie)),
             Effect.result
           )
-        const renamed = yield* spoiled({ key: "AAA-0009" })
-        const broken = yield* spoiled({ key: "AAA-0001", body: "{" })
+        const renamed = yield* spoiled({ item: itemName({ organizationId: prairie, sku: "AAA-0009" }) })
+        const broken = yield* spoiled({ item: itemName({ organizationId: prairie, sku: "AAA-0001" }), body: "{" })
         const unreadable = Result.fail(UnreadableItem.make({}))
         expect([renamed, broken]).toEqual([unreadable, unreadable])
       })
