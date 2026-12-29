@@ -18,8 +18,19 @@ Benjamin asked for CI to be sharded as beep-effect's is, because runs take long 
 
 ## Decisions
 
-Listed here from the packet's `decisions/`, all answered: all but two by Benjamin, each as recommended, and two by the orchestrating session on his
-delegation, each as recommended and since confirmed by him.
+Listed here from the packet's `decisions/`, all answered. Benjamin chose all but four, each as recommended. The
+orchestrating session chose the four on his delegation:
+
+- The two of 9 December,
+  [a task over the ceiling](decisions/2026-12-09-a-task-over-the-ceiling-is-split-by-sets-of-files.md) and
+  [the full search of the model](decisions/2026-12-09-a-pull-request-runs-the-full-search-of-the-model.md), as
+  recommended. He has confirmed both.
+- [The three short packages](decisions/2026-12-27-three-short-packages-leave-the-companions-job.md) of 27 December, as
+  recommended. He has not confirmed it yet.
+- [The correction of 29 December](decisions/2026-12-29-the-three-packages-moved-with-pull-request-2480.md), against the
+  recommendation. He has not confirmed it yet.
+
+The whole list:
 
 - [Both waits, queue time counted](decisions/2026-12-05-the-wait-is-both-work-and-queue.md)
 - [15 minutes at p95](decisions/2026-12-05-fifteen-minutes-at-p95.md)
@@ -58,6 +69,11 @@ delegation, each as recommended and since confirmed by him.
 - [The documentation site reads only what it publishes](decisions/2026-12-24-the-documentation-site-reads-only-what-it-publishes.md) (2026-12-24)
 - [The promises law asks tsrs](decisions/2026-12-24-the-promises-law-asks-tsrs.md) (2026-12-24)
 - [Main is checked once a night](decisions/2026-12-24-main-is-checked-once-a-night.md) (2026-12-24)
+- [The companion comparison runs alone](decisions/2026-12-24-companion-runner.md) (2026-12-24)
+- [Heavy jobs start alongside Fallow](decisions/2026-12-24-heavy-jobs.md) (2026-12-24)
+- [Required summaries keep their runners](decisions/2026-12-24-required-summaries.md) (2026-12-24)
+- [Laws with identical inputs share one parse](decisions/2026-12-24-shared-law-parse.md) (2026-12-24)
+- [The identity law's time test compares two sizes, not seconds](decisions/2026-12-24-the-identity-laws-time-is-a-ratio.md) (2026-12-24)
 - [A merge group that runs every check may start 41 jobs](decisions/2026-12-25-a-merge-group-may-start-forty-one-jobs.md) (2026-12-25)
 - [Whether three short packages leave the companions' job](decisions/2026-12-27-three-short-packages-leave-the-companions-job.md) (2026-12-27)
 - [The three packages moved with pull request 2480](decisions/2026-12-29-the-three-packages-moved-with-pull-request-2480.md) (2026-12-29)
