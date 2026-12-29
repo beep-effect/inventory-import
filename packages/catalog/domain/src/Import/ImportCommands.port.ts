@@ -83,6 +83,7 @@ export type ReopenRefused =
 export type RemoveRefused =
   | HasItemsInForce
   | ImportNotFound
+  | ItemsStillBeingWritten
   | NotOpen
   | NotPermitted
   | ReviewMovedOn

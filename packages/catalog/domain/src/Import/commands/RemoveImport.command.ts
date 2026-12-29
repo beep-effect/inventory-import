@@ -17,13 +17,14 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import * as Rejection from "../Import.rejection.ts"
 import type * as ImportState from "../Import.state.ts"
 import * as ImportRemoved from "../events/ImportRemoved.event.ts"
+import { ItemsStillBeingWritten } from "./TakeBackImport.command.ts"
 
 /**
  * The import has items in force, so it is not removed
  *
  * **Details**
  *
- * Items it created are in force, or a confirm of it was not taken back: it stays with them.
+ * Items it created are in force, or items it replaced were not put back: it stays with them.
  *
  * @category errors
  */
@@ -42,8 +43,9 @@ export class HasItemsInForce extends Domain.Rejection(
  *
  * **Gotchas**
  *
- * A confirmed import is removed only after a take-back that kept nothing, and only while it is open: a take-back of
- * a confirmed import closes it, so it is opened again first.
+ * An import is removed only while it is open, so a confirmed or taken-back one is opened again first. One whose confirm
+ * wrote an item is taken back before that, with nothing kept. One whose confirms wrote nothing needs no take-back, once
+ * the last of them is recorded as written.
  *
  * @category models
  */
@@ -59,6 +61,7 @@ export class Command extends Domain.Command(
       Rejection.NotOpen,
       Rejection.ReviewMovedOn,
       Rejection.StillBeingTakenBack,
+      ItemsStillBeingWritten,
       HasItemsInForce
     ]
   },
@@ -80,6 +83,7 @@ export type Decided = ReadonlyArray<ImportRemoved.Event>
 export type Refusal =
   | Rejection.OpenImportRefusal
   | HasItemsInForce
+  | ItemsStillBeingWritten
   | Rejection.ReviewMovedOn
   | Rejection.StillBeingTakenBack
 
@@ -92,7 +96,8 @@ export type Refusal =
  * for an import never staged or another organization's; `NotOpen` for an import that is not open;
  * `ReviewMovedOn` when `seen` is not the last change;
  * `StillBeingTakenBack` until the last take-back has recorded its walk;
- * `HasItemsInForce` when an item it created is in force or a confirm of it stands.
+ * `ItemsStillBeingWritten` until its last confirm is recorded as written;
+ * `HasItemsInForce` when an item it created is in force or one it replaced was not put back.
  *
  * @category combinators
  */
@@ -150,7 +155,9 @@ export const decide: {
     // The press clears standing before the walk removes and restores items. HasItemsInForce can let D1 remove
     // the draft on its own, so the unfinished walk must take precedence.
     const { actor, state: s } = yield* Rejection.openSeenAfterTakeBack({ before, cmd })
-    if (s.inForce !== 0 || s.standing !== 0) return yield* HasItemsInForce.make({})
+    // What a confirm planned is counted until its writing is recorded, and only then is it known that it wrote nothing.
+    if (s.writtenAt !== s.confirmedAt) return yield* ItemsStillBeingWritten.make({})
+    if (s.inForce !== 0 || s.replaced !== 0) return yield* HasItemsInForce.make({})
     return [ImportRemoved.Event.make({ change: s.changes + 1, by: actor.memberId, operator: actor.operator })]
   })
 )

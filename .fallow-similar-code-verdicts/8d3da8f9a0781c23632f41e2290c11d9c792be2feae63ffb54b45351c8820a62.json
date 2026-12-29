@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d3da8f9a0781c23632f41e2290c11d9c792be2feae63ffb54b45351c8820a62",
+  "review_key": "similar-code:review:v1:274d46d71116ee0db657b30fcaac1918174d1fe18f0cdccd84a710c89defb995",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored and keptReplaced to add up to replaced; Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and replaced at 0, its last confirm recorded as written and no unfinished take-back. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

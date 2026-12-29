@@ -68,8 +68,8 @@ export const reviewFailures = {
       "{$fileName} changed since your screen read it, so nothing was removed. Look at it again, then remove it.",
     KeptDuringTakeBack: "This import is still being taken back. Remove it once that finishes.",
     KeptOpen: "{$fileName} has items in the system, so it stays with them. Nothing was removed.",
-    KeptNothingImported:
-      "{$fileName} was confirmed, so it stays with its result, even though its last confirm imported nothing. Nothing was removed.",
+    KeptUnfinished:
+      "The last import of {$fileName} is not recorded as finished, so {$fileName} stays. Nothing was removed.",
     KeptConfirmed: "{$fileName} was confirmed, so it stays with the items and results it wrote. Nothing was removed.",
     ChangedItem:
       "{$sku} ({$name}) changed since this review, so nothing was changed. Look at it again before you confirm.",
@@ -185,9 +185,9 @@ export const reviewFailures = {
       on: "2026-12-03",
       reviewed: false
     }),
-    KeptNothingImported: modelEntry({
-      text: "{$fileName} fue confirmado, así que se queda con su resultado, aunque su última confirmación no importó nada. No se eliminó nada.",
-      sourceHash: "53cd3bb99fc2c6b8add792853d6c383e794a39a55006f8323245bab55d30cc4b",
+    KeptUnfinished: modelEntry({
+      text: "La última importación de {$fileName} no consta como terminada, así que {$fileName} se queda. No se eliminó nada.",
+      sourceHash: "6d7a509059eecc5be19bc091902635137b45d64f601e92f9e099b36ac61785d7",
       model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false

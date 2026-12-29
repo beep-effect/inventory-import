@@ -9,19 +9,23 @@ import * as A from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
 import type * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import type { RequestId } from "@inventory/kernel/Ids"
 
 import { decodeGroupRows, importActs } from "./ReviewHistoryAct.rules.ts"
 import type { ReviewRead } from "./ReviewPressAct.rules.ts"
 import { matchingOf } from "./ReviewPressAct.rules.ts"
+import { SinceDecided } from "./values/SinceDecided.value.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 
@@ -96,3 +100,25 @@ export const groupMovedSince = Effect.fnUntraced(function* ({
   const onlyMine = told === last - seen && A.every(actors, (actor) => actor === me)
   return onlyMine && A.isReadonlyArrayEmpty(changed) ? O.none() : O.some(changed)
 })
+
+/**
+ * What a check of refused group decisions says of one of them. Nothing moved only where the check finished and says so:
+ * a check that runs again, failed, or has not reached the decision yet says that instead. Rows it once found changed
+ * stay changed.
+ *
+ * @category getters
+ */
+export const sinceDecidedOf = ({
+  check,
+  commandId
+}: {
+  readonly check: AsyncResult.AsyncResult<HashMap.HashMap<RequestId, O.Option<ReadonlyArray<string>>>, unknown>
+  readonly commandId: RequestId
+}): SinceDecided => {
+  const found = O.flatMap(AsyncResult.value(check), HashMap.get(commandId))
+  const moved = O.flatten(found)
+  if (O.isSome(moved)) return SinceDecided.cases.Moved.make({ rows: moved.value })
+  if (check.waiting) return SinceDecided.cases.Checking.make({})
+  if (AsyncResult.isFailure(check)) return SinceDecided.cases.Unread.make({})
+  return O.isSome(found) ? SinceDecided.cases.Unmoved.make({}) : SinceDecided.cases.Checking.make({})
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aca8a8c3c01ddc502da3160a958dc0186d2fde9c334ab8d2da90372b11cf908d",
+  "review_key": "similar-code:review:v1:c2ed90291bae15f043fd7fb2a8cd0b33cba8f765c1e704a69dd9cf2b19af16e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AndKeepsWhichOneWasBeforeIt requires the decided group's under to be the import's earlier topGroup; Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and replaced at 0, its last confirm recorded as written and no unfinished take-back. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

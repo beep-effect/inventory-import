@@ -845,13 +845,52 @@ it.effect("an import never confirmed is not taken back, and an open one is not o
     Story.rejected(NotClosed.make({}))
   )
 )
-it.effect("an import whose confirm stands is not removed, even when it created nothing, until it is taken back", () =>
+const wroteNothing = { created: 0, already: 155 }
+const removedAt = (change: number) => ImportRemoved.Event.make({ change, by: "ana" })
+it.effect("a reopened import whose confirms are all written and wrote nothing is removed", () =>
   story(
     Story.given(
       life,
       staged,
-      confirmedAs(1, { created: 0, already: 155 }),
+      confirmedAs(1, wroteNothing),
       written({ change: 1, created: 0, updated: 0 }),
+      ImportReopened.Event.make({ change: 2, by: "ana" }),
+      confirmedAs(3, wroteNothing),
+      written({ change: 3, created: 0, updated: 0 }),
+      ImportReopened.Event.make({ change: 4, by: "ana" })
+    ),
+    Story.provide(CurrentActor, ana),
+    Story.when(RemoveImport.Command.make({ importId: id, seen: 4 })),
+    Story.then(life, removedAt(5))
+  )
+)
+it.effect("an import that planned items and found them all already there is removed once that is recorded", () =>
+  story(
+    Story.given(life, staged, confirmed(1), ImportReopened.Event.make({ change: 2, by: "ana" })),
+    Story.provide(CurrentActor, ana),
+    Story.when(RemoveImport.Command.make({ importId: id, seen: 2 })),
+    Story.rejected(ItemsStillBeingWritten.make({})),
+    Story.when(markWritten({ change: 1, created: 0, updated: 0 })),
+    Story.then(life, written({ change: 1, created: 0, updated: 0 })),
+    Story.when(RemoveImport.Command.make({ importId: id, seen: 2 })),
+    Story.then(life, removedAt(3))
+  )
+)
+it.effect("an import whose confirm wrote nothing stays until that confirm is recorded as written", () =>
+  story(
+    Story.given(life, staged, confirmedAs(1, wroteNothing), ImportReopened.Event.make({ change: 2, by: "ana" })),
+    Story.provide(CurrentActor, ana),
+    Story.when(RemoveImport.Command.make({ importId: id, seen: 2 })),
+    Story.rejected(ItemsStillBeingWritten.make({}))
+  )
+)
+it.effect("an import whose confirm only updated items is not removed until it is taken back", () =>
+  story(
+    Story.given(
+      life,
+      staged,
+      confirmedAs(1, { created: 0, updated: 2, already: 153 }),
+      written({ change: 1, created: 0, updated: 2 }),
       ImportReopened.Event.make({ change: 2, by: "ana" })
     ),
     Story.provide(CurrentActor, ana),
@@ -860,11 +899,51 @@ it.effect("an import whose confirm stands is not removed, even when it created n
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 2, kept: 0, keptReplaced: 0 })),
     Story.then(
       life,
-      ImportTakenBack.Event.make({ change: 3, removed: 0, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
+      ImportTakenBack.Event.make({ change: 3, removed: 0, kept: 0, restored: 2, keptReplaced: 0, by: "ana" }),
       walkedNothing(3)
     ),
     Story.when(RemoveImport.Command.make({ importId: id, seen: 3 })),
-    Story.then(life, ImportRemoved.Event.make({ change: 4, by: "ana" }))
+    Story.then(life, removedAt(4))
+  )
+)
+it.effect.each([
+  { first: { created: 0, updated: 1 }, second: { created: 0, updated: 0 } },
+  { first: { created: 0, updated: 0 }, second: { created: 0, updated: 1 } },
+  { first: { created: 1, updated: 0 }, second: { created: 0, updated: 0 } }
+])("one confirm that wrote keeps the import beside one that wrote nothing: $first, then $second", ({ first, second }) =>
+  story(
+    Story.given(
+      life,
+      staged,
+      confirmedAs(1, { ...first, already: 155 - first.created - first.updated }),
+      written({ change: 1, ...first }),
+      ImportReopened.Event.make({ change: 2, by: "ana" }),
+      confirmedAs(3, { ...second, already: 155 - second.created - second.updated }),
+      written({ change: 3, ...second }),
+      ImportReopened.Event.make({ change: 4, by: "ana" })
+    ),
+    Story.provide(CurrentActor, ana),
+    Story.when(RemoveImport.Command.make({ importId: id, seen: 4 })),
+    Story.rejected(HasItemsInForce.make({}))
+  )
+)
+it.effect("a confirm that wrote nothing after a finished take-back does not keep the import", () =>
+  story(
+    Story.given(
+      life,
+      staged,
+      confirmed(1),
+      written({ change: 1, created: 155, updated: 0 }),
+      ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
+      walked({ takeBack: 2, removed: 155 }),
+      ImportReopened.Event.make({ change: 3, by: "ana" }),
+      confirmedAs(4, wroteNothing),
+      written({ change: 4, created: 0, updated: 0 }),
+      ImportReopened.Event.make({ change: 5, by: "ana" })
+    ),
+    Story.provide(CurrentActor, ana),
+    Story.when(RemoveImport.Command.make({ importId: id, seen: 5 })),
+    Story.then(life, removedAt(6))
   )
 )
 it.effect("removing a reopened import waits for its take-back to be recorded", () =>

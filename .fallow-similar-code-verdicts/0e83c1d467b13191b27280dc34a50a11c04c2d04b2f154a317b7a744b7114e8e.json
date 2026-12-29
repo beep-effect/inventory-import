@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e83c1d467b13191b27280dc34a50a11c04c2d04b2f154a317b7a744b7114e8e",
+  "review_key": "similar-code:review:v1:ebf8abfea4d69a0fa01beb4c337bcc25b6a08c7486c179d4eec3536c932957e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingIsWrittenBeforeConfirm requires an import to become Imported only by ConfirmImport; Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and replaced at 0, its last confirm recorded as written and no unfinished take-back. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

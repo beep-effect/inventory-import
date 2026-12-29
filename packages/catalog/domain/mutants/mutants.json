@@ -224,7 +224,7 @@
         "Review: a take-back of two confirms is one line of the import's history, after the two confirms' lines",
         "Review: a take-back takes back everything in force: the second round's items and the first's",
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
-        "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
+        "Review: an import whose confirm only updated items is not removed until it is taken back",
         "Review: counts that do not add up to the file's rows are refused, and so is more in force than the file has rows",
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened",
         "Group: a group's undo does not reach past a confirm that stands, and a group made before it is not taken after a reopen",
@@ -1098,7 +1098,7 @@
         "Review: a take-back takes back everything in force: the second round's items and the first's",
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
         "Review: an import opened again is taken back without confirming it again",
-        "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
+        "Review: an import whose confirm only updated items is not removed until it is taken back",
         "CatalogApis.api: resending a take-back under the same command id returns the first receipt and records one event",
         "CatalogApis.api: take-back records nothing before items are written and accepts the same seen after",
         "CatalogApis.api: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
@@ -1392,18 +1392,35 @@
       "seconds": 12.8
     },
     {
-      "key": "remove-inforce",
+      "key": "remove-items-written",
       "target": "import",
       "kind": "Check",
       "file": "src/Import/commands/RemoveImport.command.ts",
       "anchors": ["Effect.fn(\"Import.RemoveImport\")"],
-      "old": "    if (s.inForce !== 0 || s.standing !== 0) return yield* HasItemsInForce.make({})\n",
+      "old": "    if (s.writtenAt !== s.confirmedAt) return yield* ItemsStillBeingWritten.make({})\n",
       "new": "",
       "proof": "test/Import.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["OnlyAnImportWithNothingInForceIsRemoved"],
       "trialStories": [
-        "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
+        "Review: an import that planned items and found them all already there is removed once that is recorded",
+        "Review: an import whose confirm wrote nothing stays until that confirm is recorded as written"
+      ],
+      "seconds": 8.8
+    },
+    {
+      "key": "remove-inforce",
+      "target": "import",
+      "kind": "Check",
+      "file": "src/Import/commands/RemoveImport.command.ts",
+      "anchors": ["Effect.fn(\"Import.RemoveImport\")"],
+      "old": "    if (s.inForce !== 0 || s.replaced !== 0) return yield* HasItemsInForce.make({})\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["OnlyAnImportWithNothingInForceIsRemoved"],
+      "trialStories": [
+        "Review: an import whose confirm only updated items is not removed until it is taken back",
         "Review: an import with items in force is not removed: a take-back that keeps some leaves them in force"
       ],
       "seconds": 13.4
@@ -1423,7 +1440,7 @@
         "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
         "Review: a take-back takes back everything in force: the second round's items and the first's",
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
-        "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
+        "Review: an import whose confirm only updated items is not removed until it is taken back",
         "Review: removing a reopened import waits for its take-back to be recorded"
       ],
       "seconds": 8.5
@@ -1826,7 +1843,7 @@
         "Review: a take-back takes back everything in force: the second round's items and the first's",
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
         "Review: an import opened again is taken back without confirming it again",
-        "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
+        "Review: an import whose confirm only updated items is not removed until it is taken back",
         "Review: an import with items in force is not removed: a take-back that keeps some leaves them in force"
       ],
       "seconds": 18.4
@@ -1920,7 +1937,7 @@
         "Review: a take-back takes back everything in force: the second round's items and the first's",
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
         "Review: an import opened again is taken back without confirming it again",
-        "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
+        "Review: an import whose confirm only updated items is not removed until it is taken back",
         "Review: an import with items in force is not removed: a take-back that keeps some leaves them in force"
       ],
       "seconds": 17.3
@@ -1983,7 +2000,7 @@
         "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
         "Review: a take-back takes back everything in force: the second round's items and the first's",
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
-        "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
+        "Review: an import whose confirm only updated items is not removed until it is taken back",
         "Review: removing a reopened import waits for its take-back to be recorded"
       ],
       "seconds": 8.4
@@ -2004,7 +2021,7 @@
         "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
         "Review: a take-back takes back everything in force: the second round's items and the first's",
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
-        "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back"
+        "Review: an import whose confirm only updated items is not removed until it is taken back"
       ],
       "seconds": 14.1
     },
@@ -6287,7 +6304,7 @@
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
         "Review: a walk that reports more items kept than the file has rows is not recorded; one that keeps every row is",
         "Review: an import opened again is taken back without confirming it again",
-        "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
+        "Review: an import whose confirm only updated items is not removed until it is taken back",
         "Review: an import whose take-back is still putting its items back is neither opened again nor confirmed",
         "Review: removing a reopened import waits for its take-back to be recorded",
         "Review: the walk of the last take-back is recorded once with what it did; a repeat and an unknown take-back record nothing",

@@ -40,7 +40,7 @@ export const ReviewFailure = S.TaggedUnion({
   MovedRemove: { fileName: FileName },
   KeptDuringTakeBack: {},
   KeptOpen: { fileName: FileName },
-  KeptNothingImported: { fileName: FileName },
+  KeptUnfinished: { fileName: FileName },
   KeptConfirmed: { fileName: FileName },
   ChangedItem: { sku: Sku, name: Name },
   ChangedCompared: { sku: Sku, name: Name, others: Others },
@@ -321,23 +321,23 @@ export declare namespace ReviewFailure {
     export type Encoded = { readonly _tag: "KeptOpen"; readonly fileName: string }
   }
   /**
-   * Narrows `ReviewFailure` to records whose `_tag` is `"KeptNothingImported"`. Read the decoded payload from `fileName`.
+   * Narrows `ReviewFailure` to records whose `_tag` is `"KeptUnfinished"`. Read the decoded payload from `fileName`.
    *
    * @category models
    */
-  export type KeptNothingImported = Extract<ReviewFailure, { readonly _tag: "KeptNothingImported" }>
+  export type KeptUnfinished = Extract<ReviewFailure, { readonly _tag: "KeptUnfinished" }>
   /**
-   * The wire representation of the `KeptNothingImported` case of `ReviewFailure` is available as `Encoded`.
+   * The wire representation of the `KeptUnfinished` case of `ReviewFailure` is available as `Encoded`.
    *
    * @category models
    */
-  export namespace KeptNothingImported {
+  export namespace KeptUnfinished {
     /**
-     * The `KeptNothingImported` case of `ReviewFailure` in its serialized form, with `fileName`.
+     * The `KeptUnfinished` case of `ReviewFailure` in its serialized form, with `fileName`.
      *
      * @category models
      */
-    export type Encoded = { readonly _tag: "KeptNothingImported"; readonly fileName: string }
+    export type Encoded = { readonly _tag: "KeptUnfinished"; readonly fileName: string }
   }
   /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"KeptConfirmed"`. Read the decoded payload from `fileName`.
@@ -567,7 +567,7 @@ export declare namespace ReviewFailure {
     | MovedRemove.Encoded
     | KeptDuringTakeBack.Encoded
     | KeptOpen.Encoded
-    | KeptNothingImported.Encoded
+    | KeptUnfinished.Encoded
     | KeptConfirmed.Encoded
     | ChangedItem.Encoded
     | ChangedCompared.Encoded

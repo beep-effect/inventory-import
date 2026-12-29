@@ -94,6 +94,10 @@ describe("the first screen's offers", () => {
     expect(removalSentence([confirmed({ created: 0, updated: 2 }), takenBack(1)])).toBe(
       "What it imported was taken back, except what had changed since: removing the file leaves that as it is. The file itself is untouched."
     )
+    // A confirm that wrote nothing changes nothing of what became of the rest.
+    expect(
+      removalSentence([confirmed({ created: 2, updated: 0 }), takenBack(0), confirmed({ created: 0, updated: 0 })])
+    ).toBe("What it imported was taken back, and the file itself is untouched.")
     // Confirmed again after the take-back: nothing is claimed that the server would contradict.
     expect(
       removalSentence([confirmed({ created: 2, updated: 0 }), takenBack(0), confirmed({ created: 0, updated: 1 })])

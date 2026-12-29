@@ -24,13 +24,13 @@ describe("Import Activity wording", () => {
     })
   })
 
-  it("counts the rows and says whether the removed import ever imported", () => {
-    expect(removedLine({ fileName: "single.csv", rowCount: 1, imported: false })).toEqual({
+  it("counts the rows and says whether what the removed import imported was taken back", () => {
+    expect(removedLine({ fileName: "single.csv", rowCount: 1, takenBack: false })).toEqual({
       action: "RemovedAnImport",
       fact: O.some(ActivityFact.cases.RemovedOpen.make({ fileName: "single.csv", rows: 1 })),
       detail: "single.csv: 1 row, nothing had been imported"
     })
-    expect(removedLine({ fileName: "items.csv", rowCount: 2, imported: true })).toEqual({
+    expect(removedLine({ fileName: "items.csv", rowCount: 2, takenBack: true })).toEqual({
       action: "RemovedAnImport",
       fact: O.some(ActivityFact.cases.RemovedAfterTakeBack.make({ fileName: "items.csv", rows: 2 })),
       detail: "items.csv: 2 rows, every item it created had been taken back"

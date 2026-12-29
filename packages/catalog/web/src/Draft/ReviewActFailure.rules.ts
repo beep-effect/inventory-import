@@ -37,6 +37,7 @@ import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 import { rowsListed } from "../Review/TakeBack.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { QueuedCommand } from "./values/QueuedCommand.value.ts"
+import { SinceDecided } from "./values/SinceDecided.value.ts"
 
 const Sentence = S.String.annotateKey({ description: "The refusal's explanation" })
 const Row = RowId.annotateKey({ description: "The file row affected by the command" })
@@ -44,6 +45,8 @@ const ActFailureText = S.TaggedUnion({
   Title: {},
   NotPermitted: { role: Role.annotateKey({ description: "The role required for this decision" }) },
   RoleHeldNow: {},
+  CheckingSince: {},
+  SinceUnread: {},
   RowsChangedSince: {
     count: S.Natural.annotateKey({ description: "How many rows of the group changed" }),
     rows: S.String.annotateKey({ description: "The rows by number, as a list" })
@@ -84,6 +87,9 @@ export const actFailureText = {
     Title: "The review decision was not saved",
     NotPermitted: "Ask an admin in your organization for the {$role} role.",
     RoleHeldNow: "Your role allows this now. Save it again, or dismiss it.",
+    CheckingSince: "Your role allows this now. Checking whether the review changed since you decided.",
+    SinceUnread:
+      "Your role allows this now, but we could not check whether the review changed since you decided. Reload the page to check again, or dismiss this.",
     RowsChangedSince:
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{Row {$rows} changed since you decided. Look at it, decide again if you still want to, then dismiss this.}}\n* {{Rows {$rows} changed since you decided. Look at them, decide again if you still want to, then dismiss this.}}",
     ReviewChangedSince:
@@ -130,6 +136,20 @@ export const actFailureText = {
     RoleHeldNow: modelEntry({
       text: "Su rol ya lo permite. Guárdelo de nuevo o descártelo.",
       sourceHash: "be5f71552ac75daf7ec9624dfdbe7ac757b0be807f08ac8758c2432c7a591323",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    CheckingSince: modelEntry({
+      text: "Su rol ya lo permite. Comprobando si la revisión cambió desde que usted decidió.",
+      sourceHash: "f6559b1b90b4fc43eba44fb63a60f4dc8d6e6575d38459848d6ca698f6c99045",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    SinceUnread: modelEntry({
+      text: "Su rol ya lo permite, pero no pudimos comprobar si la revisión cambió desde que usted decidió. Vuelva a cargar la página para comprobarlo de nuevo o descarte este aviso.",
+      sourceHash: "36e037a6c08429270cbe9c182bcb74598adf60081d290d9eed5acc0a4431c6f3",
       model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
       reviewed: false
@@ -414,35 +434,41 @@ export const readerActFailure =
     }
   }
 
+/** What to look at before a group decision is made again: the rows that changed, or the review where none is known. */
+const movedSentence =
+  (reader: WordsShape) =>
+  ({ rows }: { readonly rows: ReadonlyArray<string> }): string => {
+    const count = rows.length
+    return reader.say(actFailureText)(
+      count === 0
+        ? text.ReviewChangedSince.make({})
+        : text.RowsChangedSince.make({ count, rows: rowsListed({ rows, count, words: reader }) })
+    )
+  }
+
 /**
  * What is said of an act that was refused for the role once the reader holds that role: it is still not saved, and can
  * be saved now, or what has to be looked at first.
  *
  * **Details**
  *
- * `changed` holds the rows of a group decision that changed since it was made (`groupMovedSince`), or none when the
- * act can be saved as it is.
+ * `since` is what became of the review under a group decision (`groupMovedSince`). Any other act can be saved as it is.
  *
  * @category formatting
  */
 export const readerActHeldNow =
   (reader: WordsShape) =>
-  ({
-    changed,
-    command
-  }: {
-    readonly command: QueuedCommand
-    readonly changed: O.Option<ReadonlyArray<string>>
-  }): string => {
-    const sentence = O.match(changed, {
-      onNone: () => text.RoleHeldNow.make({}),
-      onSome: (rows) => {
-        const count = rows.length
-        if (count === 0) return text.ReviewChangedSince.make({})
-        return text.RowsChangedSince.make({ count, rows: rowsListed({ rows, count, words: reader }) })
-      }
+  ({ since, command }: { readonly command: QueuedCommand; readonly since: SinceDecided }): string => {
+    const say = reader.say(actFailureText)
+    return namedFor(reader)({
+      command,
+      sentence: SinceDecided.match(since, {
+        Unmoved: () => say(text.RoleHeldNow.make({})),
+        Checking: () => say(text.CheckingSince.make({})),
+        Unread: () => say(text.SinceUnread.make({})),
+        Moved: movedSentence(reader)
+      })
     })
-    return namedFor(reader)({ command, sentence: reader.say(actFailureText)(sentence) })
   }
 
 /**

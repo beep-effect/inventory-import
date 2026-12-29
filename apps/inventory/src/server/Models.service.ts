@@ -1142,6 +1142,7 @@ const ReopenRefusal = S.Union([
 const RemoveRefusal = S.Union([
   HasItemsInForce,
   ImportNotFound,
+  ItemsStillBeingWritten,
   NotOpen,
   NotPermitted,
   ReviewMovedOn,

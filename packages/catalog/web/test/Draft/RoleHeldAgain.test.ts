@@ -17,6 +17,8 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as RpcClientError from "effect/rpc/RpcClientError"
+import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
@@ -654,6 +656,54 @@ it.effect(
     saveAgain({ registry: again, label: "Leave out 2" })
     yield* page.waits({ registry: again, count: 0 })
     yield* page.expectSaved(["row-3", "row-4"])
+  })
+)
+
+const lostConnection = RpcClientError.RpcClientError.make({
+  reason: RpcClientError.RpcClientDefect.make({ message: "the socket closed", cause: "the socket closed" })
+})
+const checks: ReadonlyArray<{
+  readonly check: string
+  readonly answer: Effect.Effect<never, RpcClientError.RpcClientError>
+  readonly sentence: string
+}> = [
+  {
+    check: "is still running",
+    answer: Effect.never,
+    sentence:
+      "Not saved: Leave out 2. Your role allows this now. Checking whether the review changed since you decided."
+  },
+  {
+    check: "could not be read",
+    answer: Effect.fail(lostConnection),
+    sentence:
+      "Not saved: Leave out 2. Your role allows this now, but we could not check whether the review changed since you decided. Reload the page to check again, or dismiss this."
+  }
+]
+
+it.effect.each(checks)(
+  "a group decision offers no Save again while the check for what moved $check",
+  Effect.fnUntraced(function* ({ answer, sentence }): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    yield* page.refused([leaveOutRow, leaveOutTwo])
+    // Her own save on another row, so what the import recorded since has to be read.
+    const other = yield* page.editorAgain
+    yield* page.waits({ registry: other, count: 2 })
+    pressOnLines({ registry: other, label: "Use mine" })
+    yield* page.waits({ registry: other, count: 1 })
+    yield* onceActsAnswered({ registry: other, id: importId })
+
+    const editor = yield* page.opened({
+      who: ana,
+      client: { ...page.sender, ImportActs: { ...page.sender.ImportActs, list: () => answer } }
+    })
+    yield* page.waits({ registry: editor, count: 1 })
+    yield* notices({ registry: editor, until: A.some((said) => said.sentence === sentence) }).pipe(
+      Effect.timeoutOption("2 seconds"),
+      TestClock.withLive
+    )
+    expect(saidBy(editor)).toMatchObject([{ sentence, canSave: false }])
+    yield* page.expectSaved(["row-2"])
   })
 )
 

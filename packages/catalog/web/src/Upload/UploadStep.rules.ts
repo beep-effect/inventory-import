@@ -62,7 +62,7 @@ const wroteItems = (event: ImportView["history"][number]): boolean =>
 
 /**
  * Whether an import can be removed: not while it has items it created, or a confirm that wrote and was not taken back
- * since, as the server keeps it with what it wrote.
+ * since, as the server keeps it with what it wrote. A confirm that created and replaced nothing leaves nothing to keep.
  *
  * @category predicates
  */
@@ -77,14 +77,16 @@ export const removeOffered = ({ createdRows, history }: Pick<ImportView, "create
  *
  * **Details**
  *
- * What a take-back kept had changed since the import, and removing the file leaves it alone. When a confirm stands that
- * was not taken back, the note claims nothing of it: the server decides whether that file can go.
+ * What a take-back kept had changed since the import, and removing the file leaves it alone. A confirm that wrote
+ * nothing changes nothing of this. When a confirm that wrote was not taken back, the note claims nothing of it: the
+ * server decides whether that file can go.
  *
  * @category getters
  */
 export const removalNote = (history: ImportView["history"]): RemovalNote => {
   if (!A.some(history, wroteItems)) return RemovalNote.cases.NothingImported.make({})
-  if (!O.exists(A.last(history), ImportEvent.guards.TakenBack)) return RemovalNote.cases.StillImported.make({})
+  const told = A.filter(history, (event) => ImportEvent.guards.TakenBack(event) || wroteItems(event))
+  if (!O.exists(A.last(told), ImportEvent.guards.TakenBack)) return RemovalNote.cases.StillImported.make({})
   return A.some(history, (event) => ImportEvent.guards.TakenBack(event) && event.kept > 0)
     ? RemovalNote.cases.TakenBackInPart.make({})
     : RemovalNote.cases.TakenBack.make({})

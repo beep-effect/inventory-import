@@ -87,7 +87,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { itemsChangedFailure, storedSinceFailure } from "../Confirm/ConfirmChanged.rules.ts"
 import { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
 import { ImportResultStore } from "../Draft/ImportResultStore.port.ts"
-import { importedNothing, takeBackUnderWay, toldHistoryOf } from "../Draft/StoredHistory.rules.ts"
+import { takeBackUnderWay, toldHistoryOf } from "../Draft/StoredHistory.rules.ts"
 import { StoredEvent } from "../Draft/values/StoredEvent.value.ts"
 import type { WrittenResult } from "../Draft/values/StoredResult.value.ts"
 import { FixedCounts, StoredResult } from "../Draft/values/StoredResult.value.ts"
@@ -862,6 +862,8 @@ export const importsEndpoints = Effect.gen(function* () {
         ? failure.KeptOpen.make({ fileName: draft.fileName })
         : failure.KeptConfirmed.make({ fileName: draft.fileName })
     })
+  const keptUnfinished = (draft: Draft) =>
+    ImportKept.make({ detail: failure.KeptUnfinished.make({ fileName: draft.fileName }) })
   const keptDuringTakeBack = ImportKept.make({ detail: failure.KeptDuringTakeBack.make({}) })
 
   const beginUpload = Effect.fn("imports.beginUpload")(function* ({
@@ -1521,9 +1523,10 @@ export const importsEndpoints = Effect.gen(function* () {
   }): Effect.fn.Return<void, DraftMoved | Forbidden | ImportKept | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* requireRole("editor")
     const found = yield* find(actor, params.id)
-    // An import whose confirm the model took has items, or is having them written, and stays.
+    if (!DraftStatus.is.Open(found.status)) return yield* kept(found)
+    // The model took a confirm this draft does not say yet: what it writes is not known.
     const draft = yield* asItStands(actor, found)
-    if (!DraftStatus.is.Open(draft.status)) return yield* kept(draft)
+    if (!DraftStatus.is.Open(draft.status)) return yield* keptUnfinished(draft)
     // An item it created that is still stored keeps the import: for good, or until the take-back that is running is done.
     const created = yield* createdStill({ actor, draft })
     if (A.isReadonlyArrayNonEmpty(created)) {
@@ -1538,19 +1541,9 @@ export const importsEndpoints = Effect.gen(function* () {
         StillBeingTakenBack: () => Effect.fail(keptDuringTakeBack),
         // Closed by a confirm since it was read.
         NotOpen: () => Effect.fail(kept(Struct.assign(draft, { status: DraftStatus.Enum.Imported }))),
-        // A confirm in force keeps the import even when it wrote nothing: its words then name no items.
-        HasItemsInForce: () =>
-          results
-            .history({ importId: draft.id, organizationId: actor.organizationId })
-            .pipe(
-              Effect.flatMap((events) =>
-                Effect.fail(
-                  importedNothing(events)
-                    ? ImportKept.make({ detail: failure.KeptNothingImported.make({ fileName: draft.fileName }) })
-                    : kept(draft)
-                )
-              )
-            ),
+        // Its last confirm is not recorded as written: it may still write, or may have failed.
+        ItemsStillBeingWritten: () => Effect.fail(keptUnfinished(draft)),
+        HasItemsInForce: () => Effect.fail(kept(draft)),
         ReviewMovedOn: ({ last }) => {
           const { change } = placeMovedOn({ draft, seen: payload.seen, last })
           const detail = failure.MovedRemove.make({ fileName: draft.fileName })

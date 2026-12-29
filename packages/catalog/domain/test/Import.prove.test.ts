@@ -36,7 +36,7 @@ layer(NodeServices.layer)("Import", (it) => {
       // The 32 rules of a step, and past 4,096 paths the prover proves nothing: a check that adds paths shows here
       // first. The item-writing check doubles TakeBackImport from 39 paths to 78; recording a take-back's walk
       // (`MarkItemsTakenBack`, catalog-22) is 78 of its own, and waiting for that walk takes ReopenImport from 50 to 58.
-      // RemoveImport also waits, adding one branch on Open (50 paths to 54).
+      // RemoveImport also waits for a walk and for the last confirm to be recorded as written: 58 paths.
       // ConfirmImport was 94 with both its later checks: the walk's wait and the fenced plan (`ConfirmPlanExpired`).
       // It is 110 since a confirm tells whether one stands already, to count what earlier take-backs kept.
       // MatchColumn has 50 paths: every press carries the actor's name, so none branches on a name or none.
@@ -57,7 +57,7 @@ layer(NodeServices.layer)("Import", (it) => {
         "TakeBackImport 78",
         "MarkItemsTakenBack 78",
         "ReopenImport 58",
-        "RemoveImport 54"
+        "RemoveImport 58"
       ])
       // The three events no command of the import records: the staging and the four decisions of the review do, and
       // their tests prove it.

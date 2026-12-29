@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d32146ea87eb9e746523056cfabbd3c773f2b76163303dde4c6cce21e271bf27",
+  "review_key": "similar-code:review:v1:5bd3873b2329113b1487db09beecb76c3ae604ea4d518eb19748835bd9b248bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import open with its matching and changes as they were; Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and replaced at 0, its last confirm recorded as written and no unfinished take-back. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

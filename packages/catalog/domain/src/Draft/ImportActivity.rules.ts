@@ -42,26 +42,26 @@ export const reopenedLine = ({ fileName, takenBack }: { readonly fileName: strin
 })
 
 /**
- * The words recorded when an open import is removed.
+ * The words recorded when an open import is removed. One never taken back imported nothing, or it would not be removed.
  *
  * @category formatting
  */
 export const removedLine = ({
   fileName,
   rowCount,
-  imported
+  takenBack
 }: {
   readonly fileName: string
   readonly rowCount: number
-  readonly imported: boolean
+  readonly takenBack: boolean
 }) => ({
   fact: O.some(
-    imported
+    takenBack
       ? ActivityFact.cases.RemovedAfterTakeBack.make({ fileName, rows: rowCount })
       : ActivityFact.cases.RemovedOpen.make({ fileName, rows: rowCount })
   ),
   action: "RemovedAnImport" as const,
-  detail: `${fileName}: ${plural(rowCount, "row", "rows")}, ${imported ? "every item it created had been taken back" : "nothing had been imported"}`
+  detail: `${fileName}: ${plural(rowCount, "row", "rows")}, ${takenBack ? "every item it created had been taken back" : "nothing had been imported"}`
 })
 
 /**
