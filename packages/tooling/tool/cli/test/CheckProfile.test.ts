@@ -43,6 +43,7 @@ import {
   alwaysRunMatch,
   changeProfile,
   changeTaskScope,
+  documents,
   documentsOnly,
   installChanged,
   isDocument,
@@ -70,7 +71,7 @@ import {
 import { prePushPlan } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { fleetRevision, uncoveredPartitions } from "../src/commands/Ci/WorkflowCoverage.rules.ts"
 import { planLine } from "./support/plan.ts"
-import { inGitTree, inTree, json } from "./support/tree.ts"
+import { committed, inGitTree, inTree, json } from "./support/tree.ts"
 
 const label = (path: string) =>
   alwaysRunMatch(path).pipe(
@@ -594,6 +595,22 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 
 layer(here)("on this repository", (it) => {
   it.effect(
+    "a push that changed documents alone starts no Fallow run: its patterns are the documents table's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const text = yield* repo.text(repo.join(repo.root, ".github/workflows/fallow.yml"))
+      const patterns = A.flatMap(documents.extensions, (extension) => [
+        `*${extension}`,
+        ...A.map(documents.folders, (folder) => `${folder}**/*${extension}`)
+      ])
+      const listed = A.join(
+        A.map(patterns, (pattern) => `      - "${pattern}"`),
+        "\n"
+      )
+      expect(text).toContain(`    paths-ignore:\n${listed}\n  schedule:`)
+    })
+  )
+  it.effect(
     "each file and folder on the list is here, so a renamed path never leaves the list silently",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
@@ -883,7 +900,9 @@ layer(here)("on this repository", (it) => {
       expect(fleetRevision({ event: "push", ref: "refs/heads/releases" })).toBe("origin/main")
       expect(fleetRevision({ event: "workflow_dispatch", ref: "refs/heads/topic" })).toBe("origin/main")
       expect(text).toContain("needs.plan.outputs.verified_inline == 'true' && needs.verification.result == 'skipped'")
-      expect(text).toContain("steps.plan.outputs.verify_inline == 'true' && steps.domains.outcome == 'success'")
+      expect(text).toContain(
+        "steps.plan.outputs.verify_inline == 'true' && (github.event_name != 'pull_request' || steps.domains.outcome == 'success')"
+      )
       expect(text).toContain(
         "github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.plan.outputs.saved_callers != 'false')"
       )
@@ -951,6 +970,8 @@ layer(here)("on this repository", (it) => {
       expect(Str.includes("  QUEUE_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main'")(ci)).toBe(
         true
       )
+      // The plan leaves the laws of a merge group and a push to the `laws` job unless the workflow says it runs them.
+      expect(Str.includes('  PLAN_RUNS_LAWS: "true"')(ci)).toBe(true)
       expect(Str.includes("  PUSH_BASE: ${{ github.event_name == 'push' && github.event.before")(ci)).toBe(true)
       for (const file of ["deploy.yml", "fleet-deploy.yml", "fallow.yml", "fleet-fallow.yml"]) {
         const text = yield* repo.text(repo.join(repo.root, `.github/workflows/${file}`))
@@ -1118,6 +1139,35 @@ describe("a base the checkout does not hold", () => {
       expect(read.cut).toEqual(ChangeRead.cases.Unread.make({ why: `HEAD has no merge base with ${read.base}` }))
       expect(ChangeRead.guards.Unread(read.missing)).toBe(true)
       expect(R.every(jobs, (_, job) => ChangeKind.runsEverything(profileOfRead(read.cut)(job).change))).toBe(true)
+    })
+  )
+})
+
+describe("a file moved out of a package into a documents folder", () => {
+  it.effect(
+    "is a change to that package, named by both its names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const manifest = (name: string) => json({ name, scripts: { test: "vitest run" } })
+      const read = yield* inGitTree(
+        {
+          "package.json": json({ name: "root", private: true, workspaces: ["packages/*"] }),
+          "turbo.json": json({ tasks: { test: {} } }),
+          "packages/pricing/package.json": manifest("@inventory/pricing"),
+          "packages/pricing/NOTES.md": "# Notes\n\nWhat a price is made of.\n"
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const base = Str.trim((yield* repo.run("git", ["rev-parse", "HEAD"])).stdout)
+          yield* repo.write(repo.join(repo.root, "docs", "a.md"), "# A\n")
+          yield* repo.run("git", ["mv", "packages/pricing/NOTES.md", "docs/NOTES.md"])
+          yield* committed("move the notes")
+          return yield* readChange(base)
+        })
+      )
+      expect(read).toMatchObject({
+        changedFiles: ["docs/NOTES.md", "docs/a.md", "packages/pricing/NOTES.md"]
+      })
+      expect(ChangeKind.guards.Documents(profileOfRead(read)("rest").change)).toBe(false)
     })
   )
 })

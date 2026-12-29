@@ -130,9 +130,9 @@ most of it is research.
       [package-quality-loop's list for beep-effect](../package-quality-loop/beep-effect.md).
 - [x] **Mutants are sampled wherever rules live**: every `*-domain` and `*-contract` package and `@inventory/review`
       has `mutants:sample` in `bun run beep check proofs`, each survivor killed or named with its reason.
-- [ ] **Seven full proof runs pass, started back to back**, in place of seven nights
+- [x] **Seven full proof runs pass, started back to back**, in place of seven nights
       ([decision](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md)):
-      `gh run list --workflow proofs-nightly.yml`.
+      `gh run list --workflow proofs-nightly.yml` ([twenty passed](history/2026-12-29-twenty-proof-runs.md)).
 - [x] **"Known wrong or missing" is settled.** Each of the 18 lines is fixed and seen, accepted by Benjamin in a
       decision, or owned by a named goal that is done: the plan's table.
 - [x] **The map is generated.** `docs/map.md`, linked from `docs/reference.md` ([Benjamin, 2026-12-03](../../explorations/ideal-architecture/decisions/2026-12-03-the-map-is-a-generated-docs-map-md.md)), names, for each module kind, what it holds, the one file to

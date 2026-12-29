@@ -65,7 +65,7 @@ const unreadSetting = (cause: Config.ConfigError) =>
 const unwritten = (cause: S.SchemaError) =>
   RepoError.make({ path: "GITHUB_OUTPUT", message: `The plan could not be written: ${cause.message}` })
 
-/** The main a merge group was built on, `GROUP_BASE`: empty on any other event. */
+/** The commit a merge group was built on, `GROUP_BASE`: the group ahead, or main. Empty on any other event. */
 const groupBase = Config.String("GROUP_BASE").pipe(Config.withDefault(""))
 
 /** Whether a push event is a merge-queue landing onto `main`, `"true"` when so. */
@@ -73,6 +73,13 @@ const queuePush = Config.String("QUEUE_PUSH").pipe(Config.withDefault(""))
 
 /** The base commit of a push event (`github.event.before`), empty when unavailable or all zeros. */
 const pushBase = Config.String("PUSH_BASE").pipe(Config.withDefault(""))
+
+/**
+ * Whether the workflow of this run lets the plan job run the laws in a merge group and on a push, `"true"` when so. The
+ * workflow comes from `main` and this command from the commit under test, so a group queued behind a change of both
+ * still runs `main`'s older workflow, whose plan job skips them: without the setting the `laws` job keeps them.
+ */
+const planRunsLaws = Config.String("PLAN_RUNS_LAWS").pipe(Config.withDefault(""))
 
 /** The repository name (`<owner>/<name>`), `GITHUB_REPOSITORY`, when running in GitHub Actions. */
 const githubRepository = Config.String("GITHUB_REPOSITORY").pipe(Config.withDefault(""))
@@ -88,8 +95,8 @@ const changeOf = Effect.fn("Ci.plan.change")(function* (input: {
 }): Effect.fn.Return<ChangeRead, RepoError, Repo> {
   if (input.event === "pull_request") return yield* readChange(input.base)
   if (input.event === "merge_group") {
-    // A merge group's whole change, from the main it was built on, so a documents change queued behind a code change
-    // is read with it. With no base named, the base `planBase` gives a group.
+    // A merge group's whole change since the group ahead of it, or since main when none is ahead: the queue lands it
+    // only after that group, whose own run checks what it brought. With no base named, the base `planBase` gives.
     const base = yield* groupBase.pipe(Effect.mapError(unreadSetting))
     return yield* readChange(Str.isEmpty(base) ? input.base : base)
   }
@@ -276,10 +283,11 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
     discard: true
   })
   if (options.github) {
+    const taken = (yield* planRunsLaws.pipe(Effect.mapError(unreadSetting))) === "true"
     yield* writeOutputs({
       plan,
       change,
-      lawsInPlan: runsLawsInPlan({ plan, change })
+      lawsInPlan: runsLawsInPlan({ plan, change }) && (event === "pull_request" || taken)
     })
     if (event === "pull_request" && O.isSome(options.pr)) {
       yield* syncMarks({ plan, pr: options.pr.value })

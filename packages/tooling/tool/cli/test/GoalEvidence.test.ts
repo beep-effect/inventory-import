@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
@@ -54,6 +55,8 @@ const hosted = (source: string) => ({
   source,
   available: true,
   missingJobs: 0,
+  documentsSince: A.empty<string>(),
+  conclusion: "success",
   workflows: [{ path: `beep-effect/inventory-import/${fleetFile}@main`, sha: source }],
   jobs: [
     {
@@ -86,16 +89,32 @@ const githubOutput = (input: ReturnType<typeof hosted>) => {
     run_attempt: 2,
     head_branch: "main",
     event: "push",
-    path: ".github/workflows/ci.yml"
+    path: ".github/workflows/ci.yml",
+    conclusion: input.conclusion
   }
+  // Pushes after the checked one, newest first, whose plan left the domains out because documents alone changed.
+  const later = A.map(input.documentsSince, (sha, index) => ({
+    ...workflow,
+    id: 100 + index,
+    head_sha: sha,
+    conclusion: "success"
+  }))
   return (args: ReadonlyArray<string>) => {
+    const skipping = A.findFirst(later, (run) =>
+      A.contains(args, `repos/{owner}/{repo}/actions/runs/${run.id}/attempts/2/jobs?per_page=100`)
+    )
+    if (O.isSome(skipping)) {
+      const { id, head_sha } = skipping.value
+      const jobs = A.map(input.jobs, (job) => ({ ...job, run_id: id, head_sha, conclusion: "skipped", steps: [] }))
+      return json({ total_count: jobs.length, jobs })
+    }
     if (A.contains(args, "repos/{owner}/{repo}/actions/runs/7/attempts/2/jobs?per_page=100")) {
       const pages = jobPages(input)
       return A.join(A.contains(args, "--paginate") ? pages : A.take(pages, 1), "\n")
     }
     if (A.contains(args, "repos/{owner}/{repo}/actions/runs/7/attempts/2"))
       return json({ ...workflow, referenced_workflows: input.workflows })
-    return json({ workflow_runs: [workflow] })
+    return json({ workflow_runs: [...later, workflow] })
   }
 }
 
@@ -289,6 +308,45 @@ it.effect(
         expect(changed).toContain("acceptance item missing")
       })
     )
+)
+
+it.effect(
+  "passes over a push of documents alone, whose plan left the domains out, and no other push without them",
+  () =>
+    inGitTree(
+      tree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const checkedRun = yield* currentRun
+        for (const path of ["goals/price/PLAN.md", "explorations/pricing/BRIEF.md", "NOTES.md"]) {
+          yield* repo.write(repo.join(repo.root, path), "# Notes")
+          yield* committed(`write ${path}`)
+        }
+        const documents = yield* head
+        const passedOver = yield* price({ ...checkedRun, documentsSince: [documents] })
+        expect(passedOver).toBe(complete)
+        const left = A.map(checkedRun.jobs, (job) => ({ ...job, conclusion: "skipped", steps: [] }))
+        const none = yield* price({ ...checkedRun, documentsSince: [documents], jobs: left })
+        expect(none).toContain("missing completed CI push on main that checked the domains")
+        yield* repo.write(repo.join(repo.root, "new-dependency"), "changed")
+        yield* committed("change more than documents")
+        const code = yield* head
+        const stale = yield* price({ ...checkedRun, documentsSince: [code, documents] })
+        expect(stale).toContain("stale inputs")
+      })
+    )
+)
+
+it.effect("reports the domains left out of a push that did not pass", () =>
+  inGitTree(
+    tree,
+    Effect.gen(function* () {
+      const run = yield* currentRun
+      const jobs = A.map(run.jobs, (job) => ({ ...job, conclusion: "skipped", steps: [] }))
+      const red = yield* price({ ...run, conclusion: "failure", jobs })
+      expect(red).toContain("did not pass (job skipped, 0 matching steps)")
+    })
+  )
 )
 
 it.effect("a different green test cannot discharge a claim and an incomplete manual observation cannot decode", () =>
