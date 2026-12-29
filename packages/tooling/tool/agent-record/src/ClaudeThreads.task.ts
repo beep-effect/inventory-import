@@ -35,7 +35,8 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { Sha256 } from "@beep/agent-record-model/Common"
 import { OwnerList } from "@beep/agent-record-model/Owner"
-import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
+import type { PlacementRule } from "@beep/agent-record-model/Placement"
+import { Doubt, OwnerSigns, Placement } from "@beep/agent-record-model/Placement"
 import { FileType } from "@beep/schema/FileType"
 
 import { ViewStopped } from "./AgentRecordTool.errors.ts"
@@ -52,6 +53,9 @@ import { Learnt, LearntFile, LearntSession, LearntVerdict, LearntWords, PrivateP
 import type { SessionNow } from "./LearntSessions.rules.ts"
 import type { Recalled } from "./LearntSessions.rules.ts"
 import { learntNow, matchWith, recallAmong, shownBefore } from "./LearntSessions.rules.ts"
+import type { CountedLines } from "./LinesOnce.rules.ts"
+import type { FileRan } from "./LinesOnce.task.ts"
+import { countLines, readingOf } from "./LinesOnce.task.ts"
 import type { UsedRepositories } from "./OlderSessions.task.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { namesPrivateModel } from "./PrivateModels.rules.ts"
@@ -68,6 +72,7 @@ import {
   beginsCut,
   isPlaceGone,
   knownStanding,
+  linesRan,
   makeShownIn,
   serverSigns,
   signsOf,
@@ -201,6 +206,19 @@ const sessionNow = ({
     files: filesOf(own),
     isRead: A.every(own, ({ got }) => O.isSome(got)),
     shown,
+    read: R.values(
+      R.map(
+        A.groupBy(
+          A.map(own, (one) => ({ name: one.copyOf, ran: shownOf(one).ran })),
+          ({ name, ran }) =>
+            `${name} ${A.join(
+              A.map(ran, ({ folder, lines }) => `${lines} ${folder}`),
+              " "
+            )}`
+        ),
+        ([one]) => one
+      )
+    ),
     ties: A.dedupe([...shown.sameThreadAs, ...shown.goesOnIn, ...shown.startedBy, ...shown.compactions, ...firstLines])
   }
 }
@@ -763,6 +781,69 @@ type KnownSession = { readonly session: string; readonly learnt: O.Option<Learnt
 /** What is told of the paths of a session, with what is known of it. */
 type LookOf = (known: KnownSession) => (at: string) => PathOwners
 
+/** Where the lines of a session ran, and where if no earlier run had found some of its folders nobody's. */
+interface RanOnce {
+  /** Those folders. */
+  readonly folders: ReadonlyArray<string>
+  readonly ran: OwnerSigns["ran"]
+  readonly ranThen: OwnerSigns["ran"]
+}
+
+/** Where the lines of each session ran, each line of a thread counted in one session only. */
+const ranOnce = Effect.fn("ClaudeThreads.ranOnce")(function* ({
+  sessions,
+  looksOf
+}: {
+  readonly sessions: ReadonlyArray<
+    KnownSession & {
+      readonly sameThreadAs: ReadonlyArray<string>
+      readonly files: ReadonlyArray<FileRan>
+      /** What copies of its files held that are gone. */
+      readonly lost: LearntSession["read"]
+    }
+  >
+  readonly looksOf: (known: KnownSession) => {
+    readonly folders: ReadonlyArray<string>
+    readonly now: (at: string) => PathOwners
+    readonly then: (at: string) => PathOwners
+  }
+}): Effect.fn.Return<HashMap.HashMap<string, RanOnce>, never, FileSystem.FileSystem> {
+  const threads = yield* Effect.forEach(
+    groupedThreads(sessions),
+    Effect.fnUntraced(function* (thread): Effect.fn.Return<
+      ReadonlyArray<readonly [string, RanOnce]>,
+      never,
+      FileSystem.FileSystem
+    > {
+      const looks = A.map(thread, (one) => ({ session: one.session, ...looksOf(one) }))
+      const ranBy = (counted: ReadonlyArray<CountedLines>) =>
+        A.map(looks, ({ session, folders, now, then }) => {
+          const own = A.filter(counted, (one) => one.session === session)
+          return { session, folders, now: linesRan(now)(own), then: linesRan(then)(own) }
+        })
+      const isOne = (either: ReadonlyArray<{ readonly held: OwnerSigns; readonly free: OwnerSigns }>): boolean =>
+        homeOf(A.map(either, ({ held }) => held)) === homeOf(A.map(either, ({ free }) => free))
+      const counted = yield* countLines({
+        files: A.flatMap(thread, ({ files }) => files),
+        lost: A.flatMap(thread, ({ session, lost }) => A.map(lost, ({ ran }) => readingOf({ session, ran }))),
+        isSettled: (some) => {
+          const ran = ranBy(some)
+          return isOne(A.map(ran, ({ now }) => now)) && isOne(A.map(ran, ({ then }) => then))
+        }
+      })
+      return A.map(ranBy(counted), ({ session, folders, now, then }) => [
+        session,
+        { folders, ran: now.held.ran, ranThen: then.held.ran }
+      ])
+    }),
+    { concurrency: 4 }
+  )
+  return HashMap.fromIterable(A.flatten(threads))
+})
+
+/** By which rule lines alone would place a thread. */
+const homeOf = (signs: ReadonlyArray<OwnerSigns>): PlacementRule => Placement.decide([OwnerSigns.sum(signs)]).rule
+
 /** The hash of a text, by which it is found again without being kept. */
 const hashOf = Effect.fnUntraced(function* (words: string): Effect.fn.Return<Sha256, ViewStopped, Digest.Digest> {
   const digest = yield* Digest.Digest
@@ -1259,38 +1340,68 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     A.map(({ at }) => at)
   )
   /**
-   * A session's own transcripts can hold the same lines, so they count as copies do. Its children's are added, each once.
+   * How the paths of a session are looked up, and how they would be if no earlier run had found some of its folders
+   * nobody's.
    */
-  const signsToday =
-    (lookOf: LookOf) =>
-    (session: (typeof sessions)[number]): OwnerSigns => {
-      const { own, mains, isSourceMissing, isApart, isUnordered, recalled } = session
-      const signs = signsOf(lookOf({ session: session.session, learnt: recalled.learnt }))
-      return OwnerSigns.sum([
-        ...A.match(mains, {
-          onEmpty: () => [],
-          onNonEmpty: (some) => [OwnerSigns.ofThread(A.map(some, (one) => signs(shownOf(one))))]
-        }),
-        ...A.map(byCopy(A.filter(own, ({ isMain }) => !isMain)), (copies) =>
-          OwnerSigns.ofThread(A.map(copies, (one) => signs(shownOf(one))))
-        ),
-        ...(isSourceMissing || isApart ? [OwnerSigns.make({ doubts: [Doubt.Enum.HalfMissing] })] : []),
-        ...(isUnordered ? [OwnerSigns.make({ doubts: [Doubt.Enum.StarterUnknown] })] : []),
-        ...(isPlaceUnread ? [OwnerSigns.make({ doubts: [Doubt.Enum.PartUnread] })] : [])
-      ])
-    }
+  const looksOf = ({ session, learnt: before }: KnownSession) => {
+    const now = lookFor({ session, learnt: before })
+    const { folders: held, others } = verdicts.asNobodys({
+      judged: judgedOf(session),
+      today: knownStanding(before)(look)
+    })
+    const then = heldBy({ judged: () => others, found: look })({ session, learnt: before })
+    return { folders: held, now, then: A.isReadonlyArrayEmpty(held) ? now : then }
+  }
+  /** Where the lines of each session ran, each line of its thread counted in one of them. */
+  const lines = yield* ranOnce({
+    looksOf,
+    sessions: [
+      ...A.map(sessions, ({ session, own, belongsWith, goesOnIn, recalled }) => ({
+        session,
+        sameThreadAs: [...belongsWith, ...goesOnIn],
+        learnt: recalled.learnt,
+        files: A.map(own, (one) => ({ session, file: one.file, ran: shownOf(one).ran })),
+        lost: recalled.isWhole
+          ? []
+          : A.flatMap(O.toArray(recalled.learnt), LearntSession.notHeld(sessionNow({ session, own }).read))
+      })),
+      ...A.map(recall.gone, (one) => ({
+        session: one.session,
+        sameThreadAs: [...one.shown.sameThreadAs, ...one.shown.goesOnIn],
+        learnt: O.some(one),
+        files: [],
+        lost: one.read
+      }))
+    ]
+  })
+  /** The signs of a session's files, with where its counted lines ran. Several of the files can hold the same line. */
+  const withLines = ({ session, signs }: { readonly session: string; readonly signs: ReadonlyArray<OwnerSigns> }) =>
+    OwnerSigns.make(
+      Struct.assign(OwnerSigns.sum([...signs, signsAside(session)]), {
+        ran: HashMap.get(lines, session).pipe(
+          O.match({ onNone: () => OwnerSigns.make({}).ran, onSome: ({ ran }) => ran })
+        )
+      })
+    )
 
-  /** Where a file was lost, what it showed counts beside what is left. Both can hold the same lines. */
-  const signsOfSession =
-    (lookOf: LookOf) =>
-    (one: (typeof sessions)[number]): OwnerSigns =>
-      one.recalled.learnt.pipe(
-        O.filter(() => !one.recalled.isWhole),
-        O.match({
-          onNone: () => signsToday(lookOf)(one),
-          onSome: (before) => OwnerSigns.ofThread([signsToday(lookOf)(one), signsLearnt(lookOf)(before)])
-        })
-      )
+  /** Where a file was lost, what it showed counts beside what is left. */
+  const signsOfSession = (one: (typeof sessions)[number]): OwnerSigns => {
+    const { session, own, isSourceMissing, isApart, isUnordered, recalled } = one
+    const doubts = A.getSomes([
+      isSourceMissing || isApart ? O.some(Doubt.Enum.HalfMissing) : O.none(),
+      isUnordered ? O.some(Doubt.Enum.StarterUnknown) : O.none(),
+      isPlaceUnread ? O.some(Doubt.Enum.PartUnread) : O.none()
+    ])
+    const lost = recalled.isWhole ? [] : O.toArray(recalled.learnt)
+    return withLines({
+      session,
+      signs: [
+        ...A.map(own, (file) => signsOf(lookFor({ session, learnt: recalled.learnt }))(shownOf(file))),
+        ...A.map(lost, signsLearnt(lookFor)),
+        OwnerSigns.make({ doubts })
+      ]
+    })
+  }
 
   const goneOnIn = HashSet.fromIterable([
     ...A.flatMap(sessions, ({ goesOnIn }) => goesOnIn),
@@ -1314,7 +1425,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         session,
         sameThreadAs: A.dedupe([...belongsWith, ...goesOnIn]),
         startedBy,
-        signs: OwnerSigns.sum([signsOfSession(lookFor)(one), signsAside(session)]),
+        signs: signsOfSession(one),
         // An older copy is shorter, so the longest is the file.
         size: A.reduce(
           A.map(byCopy(own), (copies) => A.max(A.map(copies, sizeOf), ByteSize.Order)),
@@ -1371,7 +1482,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
           O.toArray
         )
       ]),
-      signs: OwnerSigns.sum([signsLearnt(lookFor)(one), signsAside(one.session)]),
+      signs: withLines({ session: one.session, signs: [signsLearnt(lookFor)(one)] }),
       size: ByteSize.zero,
       changedAt: DateTime.makeUnsafe(0)
     })
@@ -1403,32 +1514,15 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     )
   )
 
-  /** A session that would run in more of the person's own folders if an earlier run had not found them nobody's. */
-  const nobodysThen = ({
-    session,
-    learnt: before,
-    signsBy
-  }: KnownSession & { readonly signsBy: (lookOf: LookOf) => OwnerSigns }): ReadonlyArray<HeldAsNobodys> => {
-    const { folders: places, others } = verdicts.asNobodys({
-      judged: judgedOf(session),
-      today: knownStanding(before)(look)
-    })
-    return A.isReadonlyArrayEmpty(places)
-      ? []
-      : [{ session, folders: places, ran: signsBy(heldBy({ judged: () => others, found: look })).ran }]
-  }
-  const heldAsNobodys = [
-    ...A.flatMap(sessions, (one) =>
-      nobodysThen({
-        session: one.session,
-        learnt: one.recalled.learnt,
-        signsBy: (lookOf) => signsOfSession(lookOf)(one)
-      })
-    ),
-    ...A.flatMap(recall.gone, (one) =>
-      nobodysThen({ session: one.session, learnt: O.some(one), signsBy: (lookOf) => signsLearnt(lookOf)(one) })
+  const heldAsNobodys = A.flatMap([...sessions, ...recall.gone], ({ session }) =>
+    lines.pipe(
+      HashMap.get(session),
+      O.toArray,
+      A.flatMap(({ folders: held, ranThen }): ReadonlyArray<HeldAsNobodys> =>
+        A.isReadonlyArrayEmpty(held) ? [] : [{ session, folders: held, ran: ranThen }]
+      )
     )
-  ]
+  )
   const heldAsAnothers = A.flatMap([...sessions, ...recall.gone], ({ session }): ReadonlyArray<HeldAsAnothers> => {
     const places = verdicts.asAnothers({ judged: judgedOf(session), today: look })
     return A.isReadonlyArrayNonEmpty(places) ? [{ session, folders: places }] : []

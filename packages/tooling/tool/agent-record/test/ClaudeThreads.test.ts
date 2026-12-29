@@ -1334,12 +1334,18 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the sessions of a
     "takes no typed name from a sub-agent's file, and counts the lines of two copies once",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { projects, plant, placed } = yield* makePlaces()
-      const own = typed({ says: "go" })
-      // A folder of nobody that is there.
-      const elsewhere = { type: "user", cwd: projects }
-      yield* plant({ file: "-a/twice.jsonl", records: [own, own, elsewhere] })
-      yield* plant({ file: "-b/twice.jsonl", records: [own, own, elsewhere] })
-      yield* plant({ file: "-a/twice/subagents/agent-1.jsonl", records: [typed({ says: "Ask Acme Corp" })] })
+      const records = [
+        { ...typed({ says: "go" }), uuid: "1" },
+        { ...typed({ says: "go" }), uuid: "2" },
+        // A folder of nobody that is there.
+        { type: "user", cwd: projects, uuid: "3" }
+      ]
+      yield* plant({ file: "-a/twice.jsonl", records })
+      yield* plant({ file: "-b/twice.jsonl", records })
+      yield* plant({
+        file: "-a/twice/subagents/agent-1.jsonl",
+        records: [{ ...typed({ says: "Ask Acme Corp" }), uuid: "4" }]
+      })
       const found = yield* placed(list)
       deepStrictEqual(found, [["twice", "mine", "OwnFolder"]])
       const { parts } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
@@ -1678,7 +1684,8 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the sessions of a
       const both = A.filter(parts, ({ session }) => session === "both")
       deepStrictEqual(
         A.map(both, ({ signs, size }) => [signs.ran.mine, size]),
-        [[3, ByteSize.bytes(2 * Str.length(main) + Str.length(child))]]
+        // The child's two lines count. The one of the transcript may be among them, and no other owner makes that matter.
+        [[2, ByteSize.bytes(2 * Str.length(main) + Str.length(child))]]
       )
       const placed = A.map(placeThreads(parts), (thread) => [
         A.join(

@@ -429,6 +429,9 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
     ),
     files: S.Array(LearntFile).pipe(S.annotateKey({ description: "Its transcripts, each once" })),
     shown: Shown,
+    read: S.Array(S.Struct({ name: S.String, ran: Shown.fields.ran })).pipe(
+      S.annotateKey({ description: "How many lines ran in which folder by each copy of each transcript" })
+    ),
     ties: S.Array(S.String).pipe(
       S.annotateKey({ description: "What its own lines tie it to others by: their sessions, marks and first lines" })
     ),
@@ -459,6 +462,26 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
       LearntFile.areHeld(now)(self.files)
 
   /**
+   * What copies of its transcripts held that no copy with the same name holds as much of now.
+   *
+   * **Details**
+   *
+   * The harness only adds lines, so a copy with as many lines in every folder is the same one, or a newer one.
+   */
+  static readonly notHeld =
+    (now: LearntSession["read"]) =>
+    ({ read }: Pick<LearntSession, "read">): LearntSession["read"] => {
+      const copies = A.groupBy(now, ({ name }) => name)
+      return A.filter(read, ({ name, ran }) =>
+        A.every(
+          O.getOrElse(R.get(copies, name), () => []),
+          (one) =>
+            A.some(ran, ({ folder, lines }) => !A.some(one.ran, (is) => is.folder === folder && is.lines >= lines))
+        )
+      )
+    }
+
+  /**
    * What is known of a session that lost a transcript or a sign, by what is left of it.
    *
    * **Details**
@@ -479,6 +502,7 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
             )
           : LearntFile.known(A.appendAll(before.files, now.files)),
         shown: Shown.ofCopies([before.shown, now.shown]),
+        read: [...LearntSession.notHeld(now.read)(before), ...now.read],
         ties: A.dedupe(A.appendAll(before.ties, now.ties)),
         openedIn: A.dedupe(A.appendAll(before.openedIn, now.openedIn)),
         // Those of before that still count are among them.
@@ -502,6 +526,7 @@ export declare namespace LearntSession {
     readonly repository: RepositoryName.Encoded | null
     readonly files: ReadonlyArray<LearntFile.Encoded>
     readonly shown: Shown.Encoded
+    readonly read: ReadonlyArray<{ readonly name: string; readonly ran: Shown.Encoded["ran"] }>
     readonly ties: ReadonlyArray<string>
     readonly openedIn: ReadonlyArray<string>
     readonly plain: ReadonlyArray<string>

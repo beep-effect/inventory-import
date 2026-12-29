@@ -139,6 +139,18 @@ describe("a session that was left out once", () => {
       leftOutStill({ now, learnt: [PrivateSign.make(Struct.assign(learntOnce, { hasRun }))] })
     deepStrictEqual([stillOut(true), stillOut(false)], [["p", "s"], ["s"]])
   })
+
+  it("leaves out the others it named while its transcript is there and cannot be read", () => {
+    const stillOut = (isRead: boolean) =>
+      leftOutStill({
+        now: [
+          { session: "p", mark: session, files: [ofTranscript], isRead },
+          { session: "s", mark: source, files: [ofAgent], isRead: true }
+        ],
+        learnt: [learntOnce]
+      })
+    deepStrictEqual([stillOut(false), stillOut(true)], [["p", "s"], []])
+  })
 })
 
 describe("a doubt that a private session left on a place", () => {

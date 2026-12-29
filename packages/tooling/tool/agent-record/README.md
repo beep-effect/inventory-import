@@ -154,17 +154,20 @@ What it does not find:
 - A client's clone was deleted, and a clone of yours was made at the same path, all before the first run. Nothing on the
   machine tells that a client's stood there. `agents owners` counts the sessions that ended before the repository at
   their path was made, and names those folders. The count holds nothing back.
-- A client's clone was deleted before the first run, inside a folder that you listed as yours, and the list knows that
-  client by a remote alone. A session that opened a file in it counts as yours. List a client's folders too, also those
-  that are gone.
+- A client's clone was deleted before any run read of it, inside a folder that you listed as yours, and the list knows
+  that client by a remote alone. A session that opened a file in it counts as yours. List a client's folders too, also
+  those that are gone.
+- A session ran in a stranger's clone or in a plain folder. Before the next run a clone or a linked worktree of yours
+  replaced it at the same path. The session counts as yours, because no run saw what stood there before.
 - A copy of your session went on in a private model and used a folder that nothing in the list spoke of at that time. A
   later list gives that folder or its remote to a client. By then the copy is deleted, or another folder or a clone with
   another remote stands at that path, or the folder is gone from inside one that is listed as yours. Which folders a
   private session used is not kept unless one raised a doubt or was a client's, so your own session stays yours. What
   the private session did in that folder is never captured.
-- Your line named a folder exactly at the first run that read of it, and that folder could not be read. The line counts
-  as your word, so nothing is held. If you later take the line out and a clone of yours stands there by then, the
-  session stays yours, whatever the folder was before.
+- Your line named a folder exactly at the first run that read of it, and git could not read the repository there. The
+  line counts as your word, so nothing is held. If you later take the line out and a clone of yours stands there by then,
+  the session stays yours, whatever the folder was before. In a folder that is shut the same holds for a session that ran
+  there. One that only opened a file there goes to sort inside your home, in spite of the line.
 - A thread was copied from the middle on, and the copy says nowhere that something came before. No agent that is
   captured today writes such a copy, as far as this package's code and test files show.
 - A client who is added to the list later is found in a session that is gone by the repositories it ran in or opened a
@@ -366,14 +369,17 @@ is an owner with their `folders`, `remotes`, `servers` and `names`:
 One client's file, or one line that ran in their folder, makes the thread theirs. Files of two clients keep it private.
 With neither, one line that ran in a folder listed private keeps the whole thread private, and so does one file that a
 tool opened there. `agents owners` counts the sessions that are private by such a file alone. Folders on no list count by
-most: the thread is yours when more of its lines ran in your folders than in those, and a tie is not enough. A copy
-holds its source's lines again, so the longest session of a thread says where it ran. Of two that are as long, the one
-with fewer lines in your folders does. A tool's file is judged as a line's folder is: by the longest listed folder that
-holds it, by the remote of its repository, and by every place a link leads through. A linked worktree or a submodule
-counts as the repository that keeps it, also when that one no longer knows the worktree, and a repository inside a
-client's as theirs. A remote that is a folder on this machine is followed. A listed folder that is the repository's own
-or lies inside it decides alone. A folder deleted from inside a repository that is still there counts as that
-repository's, and so does a folder inside one that may not be read; list it when it was another's.
+most: the thread is yours when more of its lines ran in your folders than in those, and a tie is not enough. Every line
+counts once, however many copies of the thread hold it. Where nothing tells whether two lines are the same one, only the
+longest copy's lines in your folders count for you, and every copy's lines elsewhere count against you. So a thread can
+wait though most of it was yours: when a transcript of it is gone, or when its lines carry no identifier.
+
+A tool's file is judged as a line's folder is: by the longest listed folder that holds it, by the remote of its
+repository, and by every place a link leads through. A linked worktree or a submodule counts as the repository that
+keeps it, also when that one no longer knows the worktree, and a repository inside a client's as theirs. A remote that
+is a folder on this machine is followed. A listed folder that is the repository's own or lies inside it decides alone. A
+folder deleted from inside a repository that is still there counts as that repository's, and so does a folder inside one
+that may not be read; list it when it was another's.
 
 With no client's file, a thread is kept private until it is sorted for any of these:
 
@@ -394,7 +400,7 @@ With no client's file, a thread is kept private until it is sorted for any of th
 
 A folder of yours or a shared tool inside a client's folder is held back as well when a wildcard may lead to it.
 
-Private folders and private models have four limits of their own:
+Private folders and private models have five limits of their own:
 
 - A wildcard, a variable or a bare name that may lead to a private folder does nothing. Only a file that was plainly
   opened there counts.
@@ -403,6 +409,9 @@ Private folders and private models have four limits of their own:
   nothing of what the copy read there.
 - A copy that went on in a private model and names no session is not joined to the one it was made from, though both
   begin with the same line. So a client's file that only the copy opened shows nothing about yours.
+- A copy that went on in a private model names its source, but that source was deleted before any run read it. Then the
+  copy is joined only to sessions that name the source too. A client's file that only the copy opened shows nothing about
+  a fork that does not name it.
 
 What this misses: a file seen only in what a tool answered is no sign, because a search names many files that nobody
 opened. So a search through a folder around a client's shows nothing, nor does a part of a path with no letter in it:

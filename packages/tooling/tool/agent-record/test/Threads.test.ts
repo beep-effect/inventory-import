@@ -196,7 +196,7 @@ describe("where a thread is kept", () => {
     )
   })
 
-  it("asks the longest session where a thread ran, and a listed private folder before that", () => {
+  it("adds up where the sessions of a thread ran, and a listed private folder before that", () => {
     const copies = (signs: ReadonlyArray<typeof mine>) =>
       placed(
         A.map(signs, (ran, at) => session({ session: `${at}`, sameThreadAs: at === 0 ? [] : ["0"], signs: { ran } }))
@@ -204,8 +204,8 @@ describe("where a thread is kept", () => {
     deepStrictEqual(
       copies([
         { ...mine, elsewhere: 60 },
-        { ...mine, mine: 40 },
-        { ...mine, mine: 41 }
+        { ...mine, mine: 20 },
+        { ...mine, mine: 30 }
       ]),
       [[["0", "2", "1"], "private", "NoOwner", false]]
     )

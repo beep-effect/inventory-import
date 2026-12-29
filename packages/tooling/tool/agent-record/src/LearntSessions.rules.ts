@@ -38,6 +38,8 @@ export interface SessionNow {
   readonly isRead: boolean
   /** What all its files show together. */
   readonly shown: Shown
+  /** How many lines ran in which folder by each file, two copies with the same numbers once. */
+  readonly read: LearntSession["read"]
   /** What its own lines tie it to others by: their sessions, the marks of compactions and its first lines. */
   readonly ties: LearntSession["ties"]
 }
@@ -293,6 +295,7 @@ export const learntNow = (input: {
       told: [],
       unread: all.unread
     }),
+    read: now.read,
     ties: now.ties,
     openedIn: A.dedupe(A.flatMap(all.opened, (at) => look(at).repositories)),
     plain: A.filter(A.dedupe([...wasPlain, ...A.filter([...ran, ...opened], isStanding)]), isNobodys),

@@ -19,10 +19,8 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -79,9 +77,6 @@ class LinesRan extends S.Opaque<LinesRan, { readonly brand: unique symbol }>()(
     elsewhere: Lines.pipe(S.annotateKey({ description: "Lines that ran in a folder nobody is listed for" }))
   }).pipe($I.annotate("LinesRan", { description: "How many lines of a thread ran in whose folders" }))
 ) {
-  /** All the lines, wherever they ran. */
-  static readonly total = (ran: Omit<LinesRan, "brand">): number => ran.mine + ran.listedPrivate + ran.elsewhere
-
   /** Where they ran. One line in a folder listed private is enough to be private. Of the others the person has them only
    * when more ran in their folders than in nobody's, so a tie is private. */
   static readonly home = (ran: Omit<LinesRan, "brand">) => {
@@ -117,7 +112,14 @@ export class OwnerSigns extends S.Opaque<OwnerSigns, { readonly brand: unique sy
     )
   }).pipe($I.annotate("OwnerSigns", { description: "What a thread's files show about its owner" }))
 ) {
-  /** The signs of several files of one thread as the signs of the thread. */
+  /**
+   * The signs of several files of one thread as the signs of the thread.
+   *
+   * **Gotchas**
+   *
+   * The lines are added up. A copy holds its source's lines again, so who makes the signs counts each line in one of
+   * them only.
+   */
   static readonly sum = (signs: ReadonlyArray<OwnerSigns>): OwnerSigns =>
     OwnerSigns.make({
       clients: A.sort(A.dedupe(A.flatMap(signs, ({ clients }) => clients)), Str.Order),
@@ -129,28 +131,6 @@ export class OwnerSigns extends S.Opaque<OwnerSigns, { readonly brand: unique sy
         elsewhere: Num.sumAll(A.map(signs, ({ ran }) => ran.elsewhere))
       })
     })
-
-  /**
-   * The signs of a thread's sessions as the signs of the thread.
-   *
-   * **Details**
-   *
-   * A copy holds its source's lines again, so lines are not added up: the longest session says where the thread ran,
-   * unless a line of one of them ran in a folder listed private. Of several that are as long, the one with the fewest
-   * lines in the person's own folders does, whatever order they come in.
-   */
-  static readonly ofThread = (sessions: A.NonEmptyReadonlyArray<OwnerSigns>): OwnerSigns => {
-    const privateThenLongest = Order.combineAll([
-      Order.mapInput(Order.Boolean, (ran: Omit<LinesRan, "brand">) => LinesRan.home(ran) === Home.Enum.ListedPrivate),
-      Order.mapInput(Num.Order, LinesRan.total),
-      Order.mapInput(Order.flip(Num.Order), (ran: Omit<LinesRan, "brand">) => ran.mine)
-    ])
-    const ran = A.max(
-      A.map(sessions, (one) => one.ran),
-      privateThenLongest
-    )
-    return Struct.assign(OwnerSigns.sum(sessions), { ran })
-  }
 }
 
 export declare namespace OwnerSigns {

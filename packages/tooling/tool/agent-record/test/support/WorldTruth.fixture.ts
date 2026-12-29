@@ -120,7 +120,9 @@ const together =
         A.filter(all, (other) => other.session === session),
         ({ from }) => O.exists(A.get(times, from), ({ deleted }) => A.contains(deleted, session))
       )
-    const threads = A.filter(all, ({ copyOf, isNaming }) => (isNaming && one.isNaming) || !A.some(copyOf, isNeverRead))
+    // A private copy always names its source, so only the fork can leave it out.
+    const isNaming = one.isNaming || A.isReadonlyArrayNonEmpty(one.copyOf)
+    const threads = A.filter(all, ({ copyOf }) => isNaming || !A.some(copyOf, isNeverRead))
     return A.filter(threads, (other) => sourceOf(other) === sourceOf(one))
   }
 
@@ -392,6 +394,36 @@ const isGone = ({ use, slot, stood, isHidden, names }: Seen): boolean => {
   return !isHidden && stood === "Nothing" && !isLikeFile && !isMineThen
 }
 
+/**
+ * Where the different lines of some sessions ran that a run has read by one time. A fork holds the first lines of its
+ * source again, and they count once.
+ */
+const linesRan =
+  ({ threads, times }: SmallWorld) =>
+  ({ members, time }: { readonly members: ReadonlyArray<Used>; readonly time: number }): ReadonlyArray<string> => {
+    const isThere = ({ session, at }: { readonly session: string; readonly at: number }): boolean =>
+      at <= time && O.exists(A.get(times, at), ({ deleted }) => !A.contains(deleted, session))
+    const begun = ({ session, home, first }: Used) => [
+      { line: `${session} first`, folder: home },
+      { line: `${session} second`, folder: home },
+      ...A.map(first.visited, (folder) => ({ line: `${session} on ${folder}`, folder }))
+    ]
+    const read = A.flatMap(members, (one) => [
+      ...(isThere({ session: one.session, at: one.from })
+        ? A.flatMap([one, ...A.filter(threads, ({ session }) => A.contains(one.forkOf, session))], begun)
+        : []),
+      ...(isThere({ session: one.session, at: one.from + 1 })
+        ? A.flatMap(one.later, ({ visited }) =>
+            A.map(visited, (folder) => ({ line: `${one.session} on ${folder}`, folder }))
+          )
+        : [])
+    ])
+    return A.map(
+      A.dedupeWith(read, (one, other) => one.line === other.line),
+      ({ folder }) => folder
+    )
+  }
+
 /** Whether a run read the same place of the same session while it stood, which counts for what it adds there. */
 const isReadBefore =
   ({ times }: SmallWorld) =>
@@ -436,12 +468,12 @@ export const reasonsAgainst =
       together(world)
     )
     const uses = A.filter(A.flatMap(members, usesOf(world)), (use) => use.time <= time)
-    /** Whether lines of its thread ran elsewhere too, so that the most of them decide. */
-    const isElsewhereToo = (use: Use): boolean =>
-      A.some(
-        A.filter(members, (one) => A.isReadonlyArrayEmpty(one.copyOf) && one.from <= time),
-        (one) => one.home !== use.typed
-      )
+    const ran = linesRan(world)({ members: A.filter(members, (one) => A.isReadonlyArrayEmpty(one.copyOf)), time })
+    /** Whether more of the different lines of its thread ran elsewhere, so that those decide. */
+    const isElsewhereToo = (use: Use): boolean => {
+      const here = A.length(A.filter(ran, (folder) => folder === use.typed))
+      return A.length(ran) - here > here
+    }
     /** Whether the place is gone, no line of today answers that, and no run read it while it stood. */
     const isLost = (seen: Seen): boolean => {
       const { use, today } = seen

@@ -514,7 +514,7 @@ export const plantAll = Effect.fnUntraced(function* (at: {
           ...A.map(
             inOrder(visited),
             (place) =>
-              `{"type":"user","uuid":"${by}-on","cwd":"${code}/${place}","message":{"content":"Go on here."}}\n`
+              `{"type":"user","uuid":"${by}-on-${place}","cwd":"${code}/${place}","message":{"content":"Go on here."}}\n`
           ),
           ...A.map(inOrder(files), (file) => opened({ file: `${code}/${file}`, session: by }))
         ]

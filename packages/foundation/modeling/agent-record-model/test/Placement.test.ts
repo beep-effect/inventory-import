@@ -14,9 +14,9 @@ import { OwnerSigns, Placement } from "@beep/agent-record-model/Placement"
 type Ran = Partial<Omit<OwnerSigns["ran"], "brand">>
 
 const ranIn = (ran: Ran): OwnerSigns => OwnerSigns.make({ ran })
-/** The rule that places a thread of these sessions, the first of which is the source of the others. */
+/** The rule that places a thread of these sessions, each of which has the lines that no other one holds. */
 const ruleOf = (sessions: A.NonEmptyReadonlyArray<Ran>) =>
-  Placement.decide([OwnerSigns.ofThread(A.map(sessions, ranIn))]).rule
+  Placement.decide([OwnerSigns.sum(A.map(sessions, ranIn))]).rule
 
 describe("a thread that ran in several folders", () => {
   it("is the person's only when more of it ran in their folders than in nobody's", () => {
@@ -42,14 +42,14 @@ describe("a thread that ran in several folders", () => {
     )
   })
 
-  it("is judged by its longest session where none ran in a folder listed private", () => {
+  it("is judged by the lines of all its sessions, not by those of the longest one", () => {
     deepStrictEqual(
-      [ruleOf([{ elsewhere: 2 }, { elsewhere: 2, mine: 3 }]), ruleOf([{ mine: 2 }, { mine: 2, elsewhere: 3 }])],
+      [ruleOf([{ elsewhere: 2 }, { mine: 3 }]), ruleOf([{ mine: 3 }, { elsewhere: 2 }, { elsewhere: 2 }])],
       ["OwnFolder", "NoOwner"]
     )
   })
 
-  it("is nobody's where two of its sessions are as long and one ran in nobody's folder, in either order", () => {
+  it("is nobody's where as many of its lines ran in nobody's folder, in either order", () => {
     deepStrictEqual(
       [ruleOf([{ mine: 2 }, { elsewhere: 2 }]), ruleOf([{ elsewhere: 2 }, { mine: 2 }])],
       ["NoOwner", "NoOwner"]
@@ -62,7 +62,7 @@ describe("a thread that opened a file in a place listed private", () => {
     OwnerSigns.make({ hasOpenedPrivate: true, ...signs })
   const home = OwnerSigns.make({ ran: { mine: 9 } })
   const placed = (sessions: A.NonEmptyReadonlyArray<OwnerSigns>) => {
-    const { owner, rule } = Placement.decide([OwnerSigns.ofThread(sessions)])
+    const { owner, rule } = Placement.decide([OwnerSigns.sum(sessions)])
     return [owner.kind, rule]
   }
 

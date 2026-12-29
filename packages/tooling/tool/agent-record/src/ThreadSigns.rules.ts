@@ -30,6 +30,8 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import type { Beginning } from "./ClaudeLine.schema.ts"
 import { SignLine } from "./ClaudeLine.schema.ts"
+import { readName } from "./ClaudeTranscript.schema.ts"
+import type { CountedLines, NamedLine } from "./LinesOnce.rules.ts"
 import { distinct, makeWrittenPaths } from "./WrittenPaths.rules.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -223,6 +225,31 @@ const valuesIn = (lines: string) => {
   )
   return { values, isCutOff }
 }
+
+/**
+ * The lines that ran in a folder, as {@link Shown} counts them, with what tells each from every other.
+ *
+ * @see {@link readingsOf} for how the same line is found in several files
+ * @category converting
+ */
+export const linesThatRan = (lines: string): ReadonlyArray<Pick<NamedLine, "folder" | "id" | "copyOf">> =>
+  A.filterMap(
+    A.getSomes(valuesIn(lines).values),
+    Filter.fromPredicateOption((value) =>
+      O.liftPredicate(SignLine.isJudged)(value).pipe(
+        O.flatMap(SignLine.decodeUnknownOption),
+        O.flatMap(({ cwd }) => cwd),
+        O.map((folder) => {
+          const name = readName(value)
+          return {
+            folder,
+            id: O.flatMap(name, ({ uuid }) => uuid),
+            copyOf: O.flatMap(name, ({ forkedFrom }) => O.flatMap(forkedFrom, ({ messageUuid }) => messageUuid))
+          }
+        })
+      )
+    )
+  )
 
 /**
  * Make the reader of a session's lines for one list of owners.
@@ -467,12 +494,49 @@ export const isPlaceGone = ({ gone }: Pick<PathOwners, "gone">): boolean =>
   O.exists(gone, ({ around, isFolderGone }) => isFolderGone && around !== "/")
 
 /** Lines that ran in a folder, by whose it is. A folder that is private by any sign is private. */
-const ranIn = ({ owners, lines }: { readonly owners: ReadonlyArray<Owner>; readonly lines: number }) => {
+const ranIn = ({
+  owners,
+  lines
+}: {
+  readonly owners: ReadonlyArray<Owner>
+  /** How many count, for each answer to whose it is. */
+  readonly lines: Pick<OwnerSigns["ran"], "mine" | "listedPrivate" | "elsewhere">
+}): OwnerSigns => {
+  const { mine, listedPrivate, elsewhere } = lines
   const none = { mine: 0, listedPrivate: 0, elsewhere: 0 }
-  if (A.some(owners, Owner.guards.Private)) return { ...none, listedPrivate: lines }
-  if (A.some(owners, Owner.guards.Mine)) return { ...none, mine: lines }
-  return A.isReadonlyArrayEmpty(owners) ? { ...none, elsewhere: lines } : none
+  if (A.some(owners, Owner.guards.Private)) return OwnerSigns.make({ ran: { ...none, listedPrivate } })
+  if (A.some(owners, Owner.guards.Mine)) return OwnerSigns.make({ ran: { ...none, mine } })
+  return OwnerSigns.make({ ran: A.isReadonlyArrayEmpty(owners) ? { ...none, elsewhere } : none })
 }
+
+/**
+ * Where the counted lines of a session ran.
+ *
+ * **Details**
+ *
+ * `held` places the thread: a line that may be the same as another counts against the person alone. `free` lets it count
+ * for the person alone, so where both lead to one answer, nobody needs to know which lines are the same.
+ *
+ * @see {@link countedOnce} for the count
+ * @category converting
+ */
+export const linesRan =
+  (look: (at: string) => PathOwners) =>
+  (counted: ReadonlyArray<CountedLines>): { readonly held: OwnerSigns; readonly free: OwnerSigns } => {
+    const found = A.map(counted, (one) => ({ ...one, owners: look(one.folder).owners, all: one.lines + one.maybe }))
+    return {
+      held: OwnerSigns.sum(
+        A.map(found, ({ owners, lines, all }) =>
+          ranIn({ owners, lines: { mine: lines, listedPrivate: all, elsewhere: all } })
+        )
+      ),
+      free: OwnerSigns.sum(
+        A.map(found, ({ owners, lines, all }) =>
+          ranIn({ owners, lines: { mine: all, listedPrivate: all, elsewhere: lines } })
+        )
+      )
+    }
+  }
 
 /** Whether a line that calls a place private hides a client's sign there, or around it. */
 const isClientHidden = ({ behind }: Pick<PathOwners, "behind">): boolean => A.isReadonlyArrayNonEmpty(behind)
@@ -577,7 +641,9 @@ export const signsOf =
         doubts: A.dedupe([...textDoubts(shown), ...A.map(doubts, ({ doubt }) => doubt)]),
         hasOpenedPrivate: A.some(opened, isPrivatePlace)
       }),
-      ...A.map(ran, (one) => OwnerSigns.make({ ran: ranIn(one) }))
+      ...A.map(ran, ({ owners, lines }) =>
+        ranIn({ owners, lines: { mine: lines, listedPrivate: lines, elsewhere: lines } })
+      )
     ])
   }
 
