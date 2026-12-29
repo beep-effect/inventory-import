@@ -195,8 +195,10 @@ states, and reads its declarations with TypeScript's checker. Each block the rel
 held and the way out is open. `--installed` reads the packages installed in `node_modules` instead, with no network:
 the code type-checks against them, so they hold every block, and a gap there is the command's own mistake.
 
-A name held is not a behaviour kept: the command opens the way, and the work below walks it. On the day it passes, a
-goal of its own does this, in order:
+A name held is not a behaviour kept: the command opens the way, and the work below walks it. No goal here does that
+work: Benjamin removed the one that would have
+([decision](../../explorations/ideal-architecture/decisions/2026-12-29-alchemy-off-the-pin-is-removed.md)), and the pin
+stays. The steps are kept as the recipe for whoever moves the code off the pin, in order:
 
 1. Each workspace asks for the release by its npm version, and the root's `overrides` lines for the packages kept here
    go. A package of `@distilled.cloud/*` goes with them: the releases name their siblings by version, not by address.
