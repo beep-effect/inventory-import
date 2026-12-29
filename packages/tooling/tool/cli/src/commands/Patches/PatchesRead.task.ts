@@ -24,7 +24,7 @@ import { Repo } from "../../Repo.service.ts"
 import { jsoncOf, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import type { PatchFile, PatchHeader, PatchSet, Patches, Refused } from "./Patches.schema.ts"
-import { patchHeader, patchInventory } from "./Patches.schema.ts"
+import { ImportingManifest, patchHeader, patchInventory } from "./Patches.schema.ts"
 import { patchesFolder, readPatch } from "./Patches.schema.ts"
 
 /**
@@ -450,6 +450,61 @@ export const applyEach: {
  * @category getters
  */
 export const installedAt = (name: string): string => `node_modules/${name}`
+
+/**
+ * The packages the patches' tests can import that are installed and import this one, by themselves or through one
+ * another. A test run beside a changed copy of a package needs them copied there too, or they would find the
+ * installed one.
+ *
+ * **Example** (Finding what reaches an engine through the library that calls it)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { inTree, json } from "../../../test/support/tree.ts"
+ * import { importersOf } from "./PatchesRead.task.ts"
+ *
+ * const tree = {
+ *   "packages/patches/package.json": json({ dependencies: { engine: "1.0.0", library: "1.0.0" } }),
+ *   "node_modules/engine/package.json": json({ name: "engine" }),
+ *   "node_modules/library/package.json": json({ name: "library", dependencies: { engine: "1.0.0" } })
+ * }
+ * const importers = await Effect.runPromise(inTree(tree, importersOf("engine")))
+ * importers // => ["library"]
+ * ```
+ *
+ * @category programs
+ */
+export const importersOf = Effect.fn("Patches.importersOf")(function* (
+  name: string
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const read = repo.json(ImportingManifest)
+  const workspace = yield* read(repo.join(repo.root, patchesFolder, "package.json"))
+  const tested = A.dedupe([...R.keys(workspace.dependencies), ...R.keys(workspace.devDependencies)])
+  const installed = yield* Effect.filter(
+    A.filter(tested, (other) => other !== name),
+    (other) => repo.exists(repo.join(repo.root, installedAt(other), "package.json"))
+  )
+  const imports = yield* Effect.forEach(
+    installed,
+    (other) =>
+      Effect.map(read(repo.join(repo.root, installedAt(other), "package.json")), (manifest) => ({
+        name: other,
+        imported: [...R.keys(manifest.dependencies), ...R.keys(manifest.peerDependencies)]
+      })),
+    { concurrency: 1 }
+  )
+  const reaching = (found: ReadonlyArray<string>): ReadonlyArray<string> => {
+    const next = A.filter(
+      imports,
+      (other) =>
+        !A.contains(found, other.name) &&
+        A.some(other.imported, (imported) => imported === name || A.contains(found, imported))
+    )
+    return A.isReadonlyArrayEmpty(next) ? found : reaching([...found, ...A.map(next, (other) => other.name)])
+  }
+  return reaching([])
+})
 
 /**
  * Whether what is installed for a package holds every change a file bun applies writes: the file comes back out of
