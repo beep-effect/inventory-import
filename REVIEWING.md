@@ -71,7 +71,7 @@ Counting files will tell you less than running one of these.
 
 | Weakness | Evidence | The work |
 | --- | --- | --- |
-| Refusals are strict, and not yet fast | On 2026-12-10 the first failing job of a pull request answered in a median of 6.3 minutes ([baseline](goals/back-pressure/history/2026-12-10-baseline.md)). The target is 40 seconds | [back-pressure](goals/back-pressure/SPEC.md), [check-selection](goals/check-selection/SPEC.md) |
+| Refusals are fast at the edit and still slow in CI | On 2026-12-10 the first failing job of a pull request answered in a median of 6.3 minutes ([baseline](goals/back-pressure/history/2026-12-10-baseline.md)). On 2026-12-29 a late refusal was read in a median of 1 second, but over two hours and mostly for type errors ([reading](goals/back-pressure/history/2026-12-29-the-after-reading.md)). Tests, proofs and the Fallow reviews still answer only in CI | [check-selection](goals/check-selection/SPEC.md) |
 | The checks prove form better than behavior, most of all in new packages | The workflow defects above | [verification-evidence](goals/verification-evidence/SPEC.md) |
 | No evidence yet for which rules earn their cost | The loop that would show it had opened no proposal when its goal was dropped on 2026-12-29 ([closing note](goals/agent-loop/PLAN.md#closing-note)) | None. [The decision](explorations/ideal-architecture/decisions/2026-12-29-nine-goals-are-finished-and-four-are-dropped.md) |
 | The app is small next to the machinery around it | The counts above | By choice. The [explorations](explorations/README.md) say where it goes |

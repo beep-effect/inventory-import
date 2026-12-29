@@ -20,7 +20,7 @@ refusals by check, and is what every later step is compared with.
 | 3 | The type-check server: the schema of a question and an answer, the service contract, then one server a machine that the edit stage asks about the one file; its memory measured with several sessions | type errors read at the edit | step 0; Benjamin, for the measurement and the server's ceiling | done [shared service](history/2026-12-21-shared-checker.md) |
 | 4 | The checks that read more than a file: each whole-tree law, the Fallow audit and the similar-code review, with what it can say at the edit or the commit under the ceiling, proved against the whole run, or the reason it stays in CI | the kinds that fail first most often, earlier or named | step 0's counts | done [check placement](history/2026-12-21-check-placement.md) |
 | 5 | The red job told: the failing job's refusal lines reach the session that owns the pull request, which asks GitHub nothing more for them | the two minutes between asks, and the read of a log, gone | step 0 | done [told whole](history/2026-12-14-step-5-done.md) |
-| 6 | The "after" reading against the line, over at least 20 late refusals with a known write time and at least 20 calls of one hook version, the documents, and the closing note | the goal's proof | steps 1 to 5 | todo |
+| 6 | The "after" reading against the line, over at least 20 late refusals with a known write time and at least 20 calls of one hook version, the documents, and the closing note | the goal's proof | steps 1 to 5 | done [the after reading](history/2026-12-29-the-after-reading.md) |
 | 7 | The two checks around each shell command, the push guard (`hook bash`) and the secret hiding (`hook redact`), started from [one small prebuilt file](#step-7-the-two-shell-checks) | about 0.3 s less on every shell command | nothing | done [prebuilt file](history/2026-12-29-prebuilt-shell-hooks.md) |
 | 8 | The edit check (`hook edit`) made faster: the repository's files [listed once per call](#step-8-a-faster-edit-check) | about 0.25 s less on an edit check, measured on one small file | nothing | done [the measurements](history/2026-12-29-step-8-measurements.md) |
 | 9 | The five-minute refresh of the shared hook checkout builds step 7's file, only when it moved the checkout and the file no longer matches its sources | no shell command waits for the full checks because a merge changed one of the file's sources | step 7 | done [how often it was out of date](history/2026-12-29-prebuilt-shell-hooks.md#how-often-the-file-is-out-of-date) |
@@ -28,28 +28,31 @@ refusals by check, and is what every later step is compared with.
 ## Blocker
 
 The [comparison on December 21](history/2026-12-21-refusal-steps.md) matched all 28 job counts.
-The late list needs the steps behind those counts. The [December 24 reading](history/2026-12-24-hook-cost-and-late-shares.md)
-says which clause is missing and how to fill it. The planner still selects Preview while
-the workflow keeps it off during local-only operation.
+The late list now has the steps behind those counts: all 32 refusing steps of `ci.yml` have
+[a stage and a share](history/2026-12-29-late-check-steps.md). No step accounts for 99 of the 2,324 failures, and they are
+listed as the remainder. The planner still selects Preview while the workflow keeps it off during local-only operation.
 
-Steps 0 to 5, 7 and 8 are done. Step 2 closed on December 29: version `e0cba2a014` of the hook read 2,136 ms and 245 MiB
-at the 95th percentile over 2,852 calls, and the three newer versions with at least 20 calls
-[are under both limits too](history/2026-12-29-step-2-the-edit-call-under-its-limits.md). Step 6 needs the same of the
-version it reads.
+Every step is done, and nothing blocks the goal.
 
-**No week is waited for and no file is frozen.** On December 29 Benjamin chose to
-[count runs, not days](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md). Step 6 reads the
-calls and refusals already recorded, and at least 20 new ones where a change needs them. The freeze on the files
-behind the hook's version is lifted. That version is the digest of every source file the hook loads, found by following
-imports from its two programs (`hookDigest` in [HookDigest.task.ts](../../packages/tooling/tool/cli/src/commands/Hook/HookDigest.task.ts), 167 files on December 29). A change to one of
-them starts a new version, which is judged on at least 20 calls of its own. The targets stay, and a missed target is
-fixed before the goal closes.
+**No week was waited for and no file was frozen.** On December 29 Benjamin chose to
+[count runs, not days](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md). The hook's
+version is the digest of every source file it loads, found by following imports from its two programs (`hookDigest` in
+[HookDigest.task.ts](../../packages/tooling/tool/cli/src/commands/Hook/HookDigest.task.ts), 167 files on December 29). A
+change to one of them starts a new version, which is judged on at least 20 calls of its own.
 
-**The shared type checker is restarted every four hours.** It was killed at its 2 GiB limit at
-2026-12-25T03:29:51Z and was down until 07:23:59Z. It fills that limit in 6 to 9 hours of use, so a user timer on
-DankStation (`inventory-type-check-restart.timer`) restarts it at 00, 04, 08, 12, 16 and 20 UTC. The limit and the
-server's code are unchanged. Each restart changes the server's id in the edit record and leaves edits a few seconds
-without type feedback.
+**The shared type checker looks after itself.** It was killed at its 2 GiB limit at 2026-12-25T03:29:51Z and was down
+until 07:23:59Z, because it filled that limit in 6 to 9 hours of use. A user timer then restarted it every four hours. The
+limit is unchanged. The orchestrator removed the timer on December 29, and three changes of that day cover its jobs:
+
+- **Memory.** The server replaces its compiler when an answer leaves more than 1.25 GiB in use. In
+  [a trial on the service](history/2026-12-29-the-checker-replaces-its-compiler.md) memory peaked at 1.80 GiB.
+- **Failure.** When the compiler gives no answer within 10 seconds, the server
+  [ends with a failure](history/2026-12-29-a-silent-compiler-restarts-the-checker.md) and the service starts a new one.
+- **Merged code.** The five-minute refresh [restarts the server](history/2026-12-29-the-refresh-restarts-the-checker.md)
+  when a file it loads has changed. The first real restart left it down for 90 seconds, which is
+  [repaired](history/2026-12-29-the-restart-does-not-wait.md). The first one after the repair took 0.3 seconds
+  ([the proof on the service](history/2026-12-29-the-restart-on-the-real-service.md)). That restart was provoked. A restart
+  by a merge that changes a loaded file is covered by tests only.
 
 **Long shell commands in Claude Code are followed again since 2026-12-29T08:58Z.** Claude Code on DankStation moves a
 command to the background after 60 seconds. The workstation's shell hook, which is not in this repository, now keeps its
@@ -108,10 +111,13 @@ chose to [drop it](decisions/2026-12-29-drop-the-always-running-edit-check-proce
 - **The ceiling of a call**, answered 2026-12-17: 5 seconds and 1 GiB, each read at the 95th percentile of one hook
   version's calls
   ([decision](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md)).
-- **The 90th percentile**, if step 0's counts show it cannot be met under the ceilings
-  ([SPEC](SPEC.md), "What ten times requires").
+- **The 90th percentile**, answered 2026-12-29: it covers
+  [only what can answer early](../../explorations/check-selection/decisions/2026-12-29-the-three-minutes-cover-only-what-can-answer-early.md),
+  and [the Fallow reviews stay out](../../explorations/check-selection/decisions/2026-12-29-the-fallow-reviews-stay-out-of-the-three-minutes.md).
 
 ## Open, to settle in the step that meets it
+
+This is the list as it stood when the goal opened.
 
 One that turns out to be a product or architecture choice is asked of Benjamin by dialog.
 
@@ -135,7 +141,39 @@ unmeasured, neither met nor missed. The four partitions of the root laws hold 38
 the documentation laws 7% and the build and test jobs 29%. The edit stage's calls on DankStation: 5,664 ms at the
 95th percentile, 163 of 4,642 recorded peaks at 1 GiB or more, the highest 4.01 GiB.
 
-**After.** Written by step 6.
+**After, 2026-12-29T13:17:22Z to 15:16:00Z** ([the reading](history/2026-12-29-the-after-reading.md)). 29 late refusals, 25 of them read at the edit with a
+known write time.
+
+| | Before | After | Limit |
+| --- | ---: | ---: | ---: |
+| Median, over every late refusal | unmeasured | 1,028 ms | 40 s |
+| 90th percentile, over those that can answer before a push | unmeasured | 1,368 ms | 3 min |
+| Late refusals read only in CI | 2,324 of 2,324 | 4 of 29 | |
+| Edit call, time at the 95th percentile | 5,664 ms | 1,368 ms | 5 s |
+| Edit call, memory at the 95th percentile | 791 MiB | 242 MiB | 1 GiB |
+
+The edit calls after are the 109 of hook version `e61886f27acd`. The type server peaked at 1.7 GiB of its 2 GiB. With every late
+check counted the 90th percentile is over 3 minutes. The sample is two hours of Claude Code on one machine, and 24 of the
+29 are type errors.
 
 The [December 21 plan comparison](history/2026-12-21-plan-comparison.md) matched all 26 partitions.
 Preview remains selected but cannot start while the local-only decision holds.
+
+## Closing note
+
+**What changed.** At the start every late refusal was read in CI. Now each harness checks the file it has just edited, the
+laws that can judge one file run there, and one shared server refuses type errors. A failed CI job is told to the session
+that owns the pull request. `bun run beep check pressure` measures all of it, and each refusing step of `ci.yml` is on
+a list with its share. No check was removed or loosened.
+
+**What was learned.**
+
+- The checks that only CI can run set the 90th percentile. Tests, proofs and the Fallow reviews do not fit at the edit, so
+  Benjamin narrowed the 3 minutes to what can answer early. The report still prints the rest.
+- A shared process needs its own way back from each failure. The type server filled its memory, held up every question
+  behind a silent compiler, and once waited 90 seconds on its own restart. That last fault showed only on the real service,
+  after the tests had passed.
+
+**What stays uncertain.** The reading met the number with a small margin: two more refusals first read in CI, of checks that
+can answer early, would have missed it. It holds almost only type errors. Nobody has yet seen a merge restart the type server
+by changing a file it loads. To read the number again, run the report over a new window.

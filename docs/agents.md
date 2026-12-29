@@ -100,9 +100,10 @@ No harness can undo an edit from this hook: each hears the refusal after the fil
 ### When a check refuses
 
 The [edit budget](standards/engineering.md#working) is 5 seconds and 1 GiB at the 95th percentile
-for one hook version. The six by-file laws share the idioms pass. For TypeScript the hook can also
-ask a shared checker about the saved bytes. The checker is off by default. A missing or stale answer
-leaves the other laws in place. The optional `typeServer` field identifies one server lifetime.
+for one hook version. The six by-file laws share the idioms pass. For TypeScript the hook also
+asks a shared type server about the saved bytes, where the machine runs one. DankStation does, as the user service
+`inventory-type-check.service` with a limit of 2 GiB. A machine without it gets no type errors at the edit. A missing or
+stale answer leaves the other laws in place. The optional `typeServer` field identifies one server lifetime.
 
 The orchestrator's minute timer runs `bun run beep orchestrator tell`. It sends failed job lines to
 the sessions that own the pull request: the helper's thread when the footer names one, else the
