@@ -18,7 +18,7 @@ import { ShapeScope } from "@inventory/catalog-domain/Comparison/ShapeScope.port
 import { ComparisonScope } from "@inventory/catalog-domain/Comparison/values/ComparisonScope.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { comparisonRow, markerKey } from "./comparisonRow.ts"
+import { comparisonRow } from "./comparisonRow.ts"
 import { decodeStoredRows, storageRefused } from "./storage.ts"
 
 const decodeScopes = decodeStoredRows({ row: ComparisonScope, step: "ShapeScope.of" })
@@ -39,7 +39,7 @@ export const ShapeScopePostgres: Layer.Layer<ShapeScope, never, Postgres> = Laye
         tx
           .select({ organizationId: comparisonRow.organizationId, generation: comparisonRow.generation })
           .from(comparisonRow)
-          .where(and(eq(comparisonRow.organizationId, organizationId), eq(comparisonRow.key, markerKey)))
+          .where(and(eq(comparisonRow.organizationId, organizationId), eq(comparisonRow.kind, "Coverage")))
       ).pipe(decodeScopes, storageRefused({ step: "ShapeScope.of", during: "Read" }))
       return A.head(scopes)
     })
