@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -159,5 +160,22 @@ it.effect(
     expect(another).not.toBe(owner)
     expect(differentHandle).not.toBe(owner)
     expect(missing).toBe(true)
+  })
+)
+
+it.effect(
+  "offers the inventory feed only where the signed grant says so",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const signed = yield* OfflineClaim.encodeJson(claim)
+    const older = Str.replace(signed, ',"feed":false', "")
+    expect(older).not.toContain("feed")
+    const offers = Effect.fnUntraced(function* (payload: string): Effect.fn.Return<boolean, S.SchemaError> {
+      const read = yield* OfflineClaim.decodeJson(payload)
+      return OfflineClaim.guards.Granted(read) && read.feed
+    })
+    const missing = yield* offers(older)
+    const refused = yield* offers(signed)
+    const offered = yield* offers(Str.replace(signed, '"feed":false', '"feed":true'))
+    expect([missing, refused, offered]).toEqual([false, false, true])
   })
 )

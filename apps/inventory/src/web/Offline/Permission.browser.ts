@@ -126,12 +126,18 @@ export const ask = Effect.fn("Offline.ask")(
 /**
  * The validated, time-bounded authority the page may use now.
  *
+ * **Details**
+ *
+ * `feed` is the one place that says whether the server offers the inventory feed. A grant that does not say so does
+ * not offer it.
+ *
  * @category models
  */
 export interface Access {
   readonly row: Prepared
   readonly deadline: DateTime.Utc
   readonly editable: boolean
+  readonly feed: boolean
 }
 
 const eligibleRow = Effect.fnUntraced(function* ({
@@ -171,6 +177,6 @@ export const authorize = (input: { readonly expected: O.Option<Enrollment>; read
       if (!OfflineClaim.guards.Granted(claim) || (input.write && claim.role === "viewer")) return yield* locked()
       const observed = Prepared.make(Struct.assign(row, { observed: now }))
       yield* put(choose({ index, row: observed }))
-      return { row: observed, deadline: claim.deadline, editable: claim.role !== "viewer" }
+      return { row: observed, deadline: claim.deadline, editable: claim.role !== "viewer", feed: claim.feed }
     })
   )

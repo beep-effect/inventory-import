@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
@@ -12,7 +13,7 @@ import { OfflineMatch } from "@inventory/catalog-web/Match/OfflineMatch.screen"
 import { OfflineReview } from "@inventory/catalog-web/Review/OfflineReview.screen"
 import { Button } from "@inventory/ui/components/button"
 
-import { send } from "./Offline.runtime.ts"
+import { comparison, send } from "./Offline.runtime.ts"
 import type { Operation } from "./Owner.browser.ts"
 import { operation } from "./Owner.browser.ts"
 
@@ -34,6 +35,7 @@ export interface LocalDraftProps {
  * @category constructors
  */
 export function LocalDraft({ draft, busy, retry, editable }: LocalDraftProps) {
+  const compared = useAtomValue(comparison)
   const { table, choices, decisions } = Draft.inputs(draft)
   const at = { id: draft.source.id, revision: draft.revision }
   const apply = (change: Change) => send(operation(Command.cases.Apply.make({ ...at, change })))
@@ -75,6 +77,7 @@ export function LocalDraft({ draft, busy, retry, editable }: LocalDraftProps) {
       table={table}
       choices={choices}
       decisions={decisions}
+      comparison={compared}
       unsaved={O.flatMap(retry, ({ command }) =>
         Command.guards.Apply(command) && Change.guards.Edit(command.change)
           ? O.some({ row: command.change.row, value: command.change.patch.value })

@@ -6,9 +6,12 @@
  */
 
 import { scheduleTask } from "@effect/atom-react/RegistryContext"
+import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -18,11 +21,14 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { changedKey } from "@inventory/access-web/Session/Session.data"
-import type { Draft, Enrollment } from "@inventory/catalog-local/Draft"
-import { Command } from "@inventory/catalog-local/Draft"
+import type { Enrollment } from "@inventory/catalog-local/Draft"
+import { Command, Draft } from "@inventory/catalog-local/Draft"
+import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
+import { comparedKeys } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 
 import { enrollmentRefusal, selected } from "./Access.rules.ts"
 import { disable, resumeCleanup } from "./Cleanup.browser.ts"
+import { compareRound, comparisonPace } from "./Comparing.rules.ts"
 import { recheck } from "./Enrollment.browser.ts"
 import { record, restore } from "./Files.browser.ts"
 import { indexKey } from "./Index.data.ts"
@@ -59,6 +65,14 @@ export const View = Data.taggedEnum<View>()
 export const view = Atom.make<View>(View.Opening()).pipe(Atom.keepAlive)
 
 /**
+ * What this browser's copy of the inventory last answered for the draft on screen. None where the server offers no
+ * inventory feed, and until a first answer.
+ *
+ * @category constants
+ */
+export const comparison = Atom.make<O.Option<Comparison>>(O.none()).pipe(Atom.keepAlive)
+
+/**
  * A single local registry with none of the online application's mounted reads.
  *
  * @category constants
@@ -77,13 +91,21 @@ let waiting = O.none<{ readonly scope: string; readonly action: Operation }>()
 let notified = O.none<number>()
 let takeover = false
 let generation = 0
+let comparing = false
+let comparedScope = O.none<string>()
 const retire = () => {
   generation++
+  comparing = false
   watching = O.none()
   notified = O.none()
   takeover = false
   O.map(live, (owner) => owner.close())
   live = O.none()
+}
+// Stored costs and vendors leave the page with the access that showed them.
+const forgetComparison = () => {
+  comparedScope = O.none()
+  localRegistry.set(comparison, O.none())
 }
 const remember = () => {
   O.map(workspace(), ({ access, retry }) => {
@@ -100,10 +122,62 @@ const hide = (problem: OfflineRefusal) => {
   )
     waiting = O.none()
   retire()
+  forgetComparison()
   show(View.Locked({ problem }))
 }
 const changed = () => hide(OfflineRefusal.make({ reason: "Changed" }))
 const fatal = () => hide(OfflineRefusal.make({ reason: "Storage" }))
+
+interface Comparable {
+  readonly owner: Owner
+  readonly keys: ReadonlyArray<string>
+}
+
+/** The review on screen and whom to ask about it. None where the server offers no feed. */
+const comparable = (): O.Option<Comparable> => {
+  const held = workspace()
+  if (O.isNone(held) || O.isNone(live) || !held.value.access.feed) return O.none()
+  const owner = live.value
+  return held.value.draft.pipe(
+    O.filter((draft) => draft.reviewing),
+    O.map((draft) => ({ owner, keys: comparedKeys(Draft.inputs(draft)) }))
+  )
+}
+
+// One round at a time, beside the page's own work. Its answer may belong to an older draft, so the keys are looked at
+// once more when it ends.
+const compare = ({ keys, owner }: Comparable): void => {
+  if (comparing) return
+  comparing = true
+  const token = generation
+  run(
+    compareRound({ keys, last: localRegistry.get(comparison), ask: owner.compare }).pipe(
+      Effect.map((next) => {
+        if (token !== generation) return
+        comparing = false
+        localRegistry.set(comparison, next)
+        comparable().pipe(
+          O.filter((now) => !Eq.equals(now.keys, keys)),
+          O.map(compare)
+        )
+      })
+    )
+  )
+}
+
+/** Ask at once about a SKU the last answer does not cover. */
+const compareNew = () => {
+  const asked = O.map(localRegistry.get(comparison), (last) => last.asked)
+  comparable().pipe(
+    O.filter(({ keys }) => O.isNone(asked) || !A.every(keys, (key) => HashSet.has(asked.value, key))),
+    O.map(compare)
+  )
+}
+
+/** The worker does not say when its copy changed, so ask again while someone can see the review. */
+const compareAgain = (page: Window) => {
+  if (page.document.visibilityState === "visible") O.map(comparable(), compare)
+}
 
 const publish = (input: {
   readonly access: Access
@@ -112,6 +186,7 @@ const publish = (input: {
 }) => {
   show(View.Workspace({ ...input, busy: false, retry: O.none() }))
   refresh()
+  compareNew()
 }
 
 /**
@@ -157,6 +232,7 @@ const read = (input: {
         const message = O.map(retry, () => "Not saved. Your last change is still in this tab.")
         show(View.Workspace({ access, draft, message, busy: false, retry }))
         refresh()
+        compareNew()
       }
     })
   )
@@ -205,8 +281,13 @@ export const openWorkspace = (mode: "Local" | "OnlineEntry" | "Recheck") => {
         : local
     if (token !== generation) return
     watching = O.some(access.row.enrollment)
+    // The last answer outlives a reconnect of the same membership, and nothing else.
+    const { scope } = access.row.enrollment
+    if (!access.feed || !O.contains(comparedScope, scope)) forgetComparison()
+    comparedScope = O.some(scope)
     const owner = yield* connect({
       enrollment: access.row.enrollment,
+      feed: access.feed,
       denied,
       takeover: () => {
         if (token !== generation) return
@@ -320,6 +401,7 @@ export const forgetWorkspace = () => {
   if (O.isNone(held)) return
   const { enrollment } = held.value.access.row
   retire()
+  forgetComparison()
   show(View.Opening())
   const token = generation
   run(
@@ -399,6 +481,7 @@ export const startPage = (page: Window) => {
   })
   page.addEventListener("pagehide", () => {
     retire()
+    forgetComparison()
     show(View.Opening())
   })
   const enter = () => enterWorkspace(page)
@@ -408,8 +491,12 @@ export const startPage = (page: Window) => {
   page.addEventListener("online", () => {
     if (O.isSome(workspace())) openWorkspace("Recheck")
   })
-  page.document.addEventListener("visibilitychange", () => inspect(true))
+  page.document.addEventListener("visibilitychange", () => {
+    inspect(true)
+    compareAgain(page)
+  })
   page.addEventListener("focus", () => inspect(true))
   page.setInterval(() => inspect(false), 500)
+  page.setInterval(() => compareAgain(page), comparisonPace)
   enter()
 }

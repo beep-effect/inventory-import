@@ -14,7 +14,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import type { Draft } from "@inventory/catalog-local/Draft"
-import { Command, Enrollment, Reply, Request, Start } from "@inventory/catalog-local/Draft"
+import { Command, Compare, Enrollment, Reply, Request, Start } from "@inventory/catalog-local/Draft"
 import { candidate } from "@inventory/catalog-local/Workspace"
 
 import { authorize, availableStorage } from "./Permission.browser.ts"
@@ -98,12 +98,21 @@ export interface Operation {
 export const operation = (command: Command): Operation => ({ id: SecureRandom.uuidV4Unsafe(), command })
 
 /**
+ * The stored items found under the keys of one question, and how far the copy they came from can be trusted.
+ *
+ * @category models
+ */
+export type Compared = Extract<Reply, { readonly _tag: "Compared" }>
+
+/**
  * A tab's live connection. Closing it destroys both the worker and any chance of showing a late answer.
  *
  * @category models
  */
 export interface Owner {
   readonly send: (input: Operation) => Effect.Effect<O.Option<Draft>, OfflineRefusal>
+  /** Asks the copy of the inventory. A worker from an older release never replies, so the caller sets the limit. */
+  readonly compare: (skus: ReadonlyArray<string>) => Effect.Effect<Compared, OfflineRefusal>
   readonly close: () => void
 }
 
@@ -114,11 +123,12 @@ export interface Owner {
  */
 export const connect = Effect.fn("Offline.connect")(function* (input: {
   readonly enrollment: Enrollment
+  readonly feed: boolean
   readonly changed: (draft: O.Option<Draft>) => void
   readonly takeover: () => void
   readonly denied: (error: OfflineRefusal) => void
 }): Effect.fn.Return<Owner, OfflineRefusal> {
-  const { enrollment } = input
+  const { enrollment, feed } = input
   const tab = SecureRandom.uuidV4Unsafe()
   const expected = O.some(enrollment)
   let closed = false
@@ -130,7 +140,7 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     catch: unavailable
   })
   const worker = yield* Effect.try({
-    try: () => candidate(Start.cases.Serve.make({ enrollment })),
+    try: () => candidate(Start.cases.Serve.make({ enrollment, feed })),
     catch: unavailable
   }).pipe(Effect.tapError(() => Effect.sync(() => channel.close())))
   const close = () => {
@@ -187,11 +197,14 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     channel.postMessage("Discover")
     return Effect.sync(() => channel.removeEventListener("message", listen))
   })
-  const send = Effect.fn("Offline.send")(function* ({
-    command,
-    id
-  }: Operation): Effect.fn.Return<O.Option<Draft>, OfflineRefusal> {
-    const write = !Command.guards.Read(command)
+  // One request and the one reply that names it. The reply is judged before access is checked again.
+  const exchange = Effect.fnUntraced(function* <A>(asked: {
+    readonly id: string
+    readonly command: Request["command"]
+    readonly write: boolean
+    readonly accept: (reply: Reply) => Effect.Effect<A, OfflineRefusal>
+  }): Effect.fn.Return<A, OfflineRefusal> {
+    const { accept, command, id, write } = asked
     yield* check(write)
     if (write) yield* availableStorage.pipe(Effect.mapError(save))
     const owner = yield* discover.pipe(Effect.timeout("40 seconds"), Effect.mapError(lost))
@@ -200,7 +213,7 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     if (closed || !O.contains(generation, owner)) return yield* lost()
     const matchesRequest = (value: Reply) =>
       !Reply.guards.Owner(value) && value.tab === tab && value.id === id && value.owner === owner
-    const draft = yield* Effect.callback<O.Option<Draft>, OfflineRefusal>((resume) => {
+    const accepted = yield* Effect.callback<A, OfflineRefusal>((resume) => {
       const listen = (event: MessageEvent<unknown>) => {
         const received = receive(event)
         if (O.isNone(received)) return
@@ -211,7 +224,7 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
         }
         if (!matchesRequest(value)) return
         channel.removeEventListener("message", listen)
-        resume(Reply.guards.Saved(value) ? Effect.succeed(value.draft) : Effect.fail(save()))
+        resume(accept(value))
       }
       channel.addEventListener("message", listen)
       channel.postMessage(wire)
@@ -219,7 +232,28 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     }).pipe(Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.fail(lost()) }))
     yield* check(false)
     if (closed || !O.contains(generation, owner)) return yield* lost()
-    return draft
+    return accepted
   })
-  return { send, close }
+  const send = Effect.fn("Offline.send")(function* ({
+    command,
+    id
+  }: Operation): Effect.fn.Return<O.Option<Draft>, OfflineRefusal> {
+    return yield* exchange({
+      id,
+      command,
+      write: !Command.guards.Read(command),
+      accept: (reply) => (Reply.guards.Saved(reply) ? Effect.succeed(reply.draft) : Effect.fail(save()))
+    })
+  })
+  const compare = Effect.fn("Offline.compare")(function* (
+    skus: ReadonlyArray<string>
+  ): Effect.fn.Return<Compared, OfflineRefusal> {
+    return yield* exchange({
+      id: SecureRandom.uuidV4Unsafe(),
+      command: Compare.make({ skus }),
+      write: false,
+      accept: (reply) => (Reply.guards.Compared(reply) ? Effect.succeed(reply) : Effect.fail(lost()))
+    })
+  })
+  return { send, compare, close }
 })
