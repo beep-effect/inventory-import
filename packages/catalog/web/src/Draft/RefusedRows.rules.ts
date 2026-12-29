@@ -22,7 +22,7 @@ type Queue = ReadonlyArray<ReviewActEntry>
 /**
  * Whether a queued command decides one row.
  *
- * @category guards
+ * @category predicates
  */
 export const isRow = QueuedCommand.guards.DecideRow
 
