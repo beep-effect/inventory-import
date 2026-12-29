@@ -19,7 +19,7 @@ import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 
 import type { Request } from "../Draft.schema.ts"
-import { Change, Command, Draft, Intent, Source } from "../Draft.schema.ts"
+import { Change, Command, Compare, Draft, Intent, Source } from "../Draft.schema.ts"
 import { privateDraft } from "./privateDraft.ts"
 import { privatePiece } from "./privatePiece.ts"
 import { privatePress } from "./privatePress.ts"
@@ -192,6 +192,8 @@ export const execute = Effect.fn("PrivateDraft.execute")(function* (input: {
   const db = yield* Database
   const { request, guard } = input
   const { command } = request
+  // The copy of the inventory answers this one. A draft has nothing to say about it.
+  if (Compare.is(command)) return yield* refused()
   return yield* db.transaction(
     Effect.fnUntraced(function* (tx): Effect.fn.Return<O.Option<Draft>, DatabaseFailure | S.SchemaError> {
       yield* guard

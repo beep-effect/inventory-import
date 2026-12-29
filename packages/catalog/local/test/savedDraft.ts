@@ -1,0 +1,74 @@
+/**
+ * One private file with an unsent edit, made by the same commands as the page sends.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
+import type * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import type { Database, DatabaseFailure } from "@beep/pglite/Database"
+
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+import type { Draft } from "@inventory/catalog-local/Draft"
+import { Change, Command, Enrollment, Request, Source } from "@inventory/catalog-local/Draft"
+
+import { execute } from "../src/internal/draftStore.ts"
+
+export const enrollment = Enrollment.make({ scope: Str.repeat("a", 64), grant: SecureRandom.uuidV4Unsafe() })
+const id = SecureRandom.uuidV4Unsafe()
+const tab = SecureRandom.uuidV4Unsafe()
+const owner = SecureRandom.uuidV4Unsafe()
+const labels = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand"]
+const start = {
+  key: SecureRandom.uuidV4Unsafe(),
+  head: {
+    fileName: "test.csv",
+    kind: "Csv",
+    sheet: null,
+    headerRowNumber: 1,
+    columns: A.map(labels, (label, index) => ({ index, label, letter: String.fromCharCode(65 + index) })),
+    notes: []
+  },
+  rowCount: 1,
+  chunkCount: 1
+} satisfies Source.Encoded["start"]
+const cells = A.map(["SHH-9574", "Oak", "packaging", "EA", "12.33", "3845"], (text) => ({ text }))
+const chunks = [{ seq: 0, rows: [{ rowNumber: 2, cells }] }]
+
+/** Sends one command to the draft's store with an open permission. */
+export const runDraft = (command: Command): Effect.Effect<O.Option<Draft>, DatabaseFailure, Database> =>
+  execute({
+    request: Request.make({ enrollment, tab, owner, id: SecureRandom.uuidV4Unsafe(), command }),
+    guard: Effect.void
+  })
+
+/** The file itself, before anyone edited it. */
+export const draftSource = Source.decodeEffect({ id, start, chunks })
+
+/** Saves the file with one edit that was never sent, and returns the draft as it is stored. */
+export const stageDraft = Effect.fnUntraced(function* (): Effect.fn.Return<
+  O.Option<Draft>,
+  DatabaseFailure | S.SchemaError,
+  Database
+> {
+  const source = yield* draftSource
+  yield* runDraft(Command.cases.Stage.make({ source }))
+  yield* runDraft(
+    Command.cases.Apply.make({
+      id,
+      revision: 0,
+      change: Change.cases.Edit.make({
+        row: RowId.make("row-2"),
+        patch: Patch.cases.Edit.make({ column: "quantityOnHand", value: "3999" }),
+        observed: "3845"
+      })
+    })
+  )
+  return yield* runDraft(Command.cases.Read.make({}))
+})

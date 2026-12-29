@@ -87,7 +87,11 @@ Check: `bun run beep laws block-files`, `bun run beep laws boundaries`
 
 This rule covers D1. The optional local layer holds one private `pgTable` per camelCase module under
 [`src/internal/`](../../packages/catalog/local/src/internal/), following the [internal module rules](internals.md).
-Only its worker uses those tables. The D1 migration glob stays scoped to hosts.
+Only its worker uses those tables. Three hold the private file (`privateDraft`, `privatePiece`, `privatePress`) and
+four the copy of the inventory: `comparisonReplica` and `comparisonCheckpoint` hold what the feed sent and how far it
+was read, `comparisonRow` and `comparisonCoverage` what was last found complete. A migration for them is a step
+appended to [`migrations.ts`](../../packages/catalog/local/src/internal/migrations.ts), never an edit of an earlier
+one. The D1 migration glob stays scoped to hosts.
 
 Catalog's tables are in `catalog-host`; access's and Better Auth's in `access-host`. A host may import another
 context's `.table.ts` files, so a foreign key across contexts is typed, and nothing else of that host
@@ -107,7 +111,8 @@ adds two exceptions for worker source. `bun run beep laws boundaries` checks the
 - `@beep/pglite` uses `@electric-sql/pglite`, `@effect/sql-pglite/PgliteClient`,
   `@effect/sql-pglite/PgliteMigrator`, `effect/sql/SqlClient` and `drizzle-orm/effect-pglite`. It exposes only
   `./Database`. Web Locks come from `@beep/browser/Locks` and `@beep/browser/Window`. Its rollback test can declare a fixture with `drizzle-orm/pg-core`.
-- `@inventory/catalog-local` uses `@beep/pglite/Database`, `drizzle-orm` and `drizzle-orm/pg-core`.
+- `@inventory/catalog-local` uses `@beep/pglite/Database`, `drizzle-orm` and `drizzle-orm/pg-core`. It alone may
+  import `@electric-sql/client`, which reads the inventory feed in the worker.
   Catalog web and the app’s browser code can use only its `./Draft` schema and `./Workspace` browser facade.
   Keep raw clients, tables and queries private. Bundle the worker migrations. Neither package may import
   Drizzle Kit, a Node migration loader, a server host or a D1 driver.
