@@ -16,6 +16,7 @@ import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { matchingOf } from "@inventory/catalog-domain/Delivery/ReviewBasis.rules"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
@@ -24,7 +25,6 @@ import type { RequestId } from "@inventory/kernel/Ids"
 
 import { decodeGroupRows, importActs } from "./ReviewHistoryAct.rules.ts"
 import type { ReviewRead } from "./ReviewPressAct.rules.ts"
-import { matchingOf } from "./ReviewPressAct.rules.ts"
 import { SinceDecided } from "./values/SinceDecided.value.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>

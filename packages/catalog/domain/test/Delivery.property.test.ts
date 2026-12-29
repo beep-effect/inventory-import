@@ -18,9 +18,12 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
+import { CancelAnswer } from "@inventory/catalog-domain/Delivery/values/CancelAnswer.value"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { ChoiceRefusal } from "@inventory/catalog-domain/Delivery/values/ChoiceRefusal.value"
+import { ConfirmBlock } from "@inventory/catalog-domain/Delivery/values/ConfirmBlock.value"
 import { ChoiceCommand, FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
+import { SendAnswer } from "@inventory/catalog-domain/Delivery/values/SendAnswer.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import { UploadAttempt } from "@inventory/catalog-domain/Delivery/values/UploadAttempt.value"
@@ -36,7 +39,10 @@ const schemas: R.ReadonlyRecord<string, S.Codec<unknown, unknown>> = {
   UploadAttempt,
   WithdrawalAnswer,
   ChoiceRefusal,
-  Sharing
+  Sharing,
+  SendAnswer,
+  CancelAnswer,
+  ConfirmBlock
 }
 
 class CommandTexts extends S.Opaque<CommandTexts, { readonly brand: unique symbol }>()(
