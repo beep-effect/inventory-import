@@ -222,7 +222,7 @@ const readWorkbook = Effect.fnUntraced(function* (file: File): Effect.fn.Return<
 
 const read = Effect.gen(function* () {
   const file = yield* chosenFile
-  if (file.name.endsWith(".csv")) {
+  if (Str.endsWith(".csv")(file.name)) {
     const { start } = yield* readLocalCsv({ file, key: SecureRandom.uuidV4Unsafe(), onProgress: constVoid })
     return Seen.make({ rows: O.some(start.rowCount) })
   }
