@@ -17,13 +17,14 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
@@ -40,6 +41,7 @@ import {
   shownResultOf
 } from "@inventory/catalog-web/Result/ResultRead.atoms"
 import { shownRowsOf } from "@inventory/catalog-web/Result/ResultStep.atoms"
+import { resultTitle } from "@inventory/catalog-web/Result/ResultStep.rules"
 import { settle } from "@inventory/client/TestWorld"
 
 import { importId, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
@@ -608,6 +610,60 @@ describe("the Result step's read", () => {
       yield* TestClock.adjust("1 minute")
       yield* settle
       expect(MutableRef.get(reads)).toBe(3)
+    })
+  )
+
+  it.effect(
+    "never shows the title of one side of a take-back over the counts of the other, whichever read ends first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const takenBackRow = RowOutcome.cases.TakenBack.make({
+        rowNumber: 2,
+        part: O.none(),
+        sku: "BOLT",
+        name: "Hex bolt"
+      })
+      const rows = MutableRef.make<ReadonlyArray<RowOutcome>>([bolt])
+      const counted = MutableRef.make(0)
+      const model = yield* resultModelWith({
+        counts: Effect.sync(() => {
+          MutableRef.update(counted, Num.increment)
+          return createdAt({ at: importedAt, rows: MutableRef.get(rows) })
+        }),
+        get pages() {
+          return [MutableRef.get(rows)]
+        }
+      })
+      const imported = viewAt({ change: 4, status: "Imported", history: [confirmEvent], result: O.some(stored) })
+      const tookBack = viewAt({
+        change: 4,
+        status: "TakenBack",
+        history: [confirmEvent, tookBackEvent],
+        result: O.some(ImportResult.make({ ...stored, created: 0, takenBack: 1, rows: [takenBackRow] }))
+      })
+      const { registry } = yield* countedPage({ model, first: imported, later: [] })
+      /** The title and the count under it, as one drawing of the step has them. */
+      const drawn = () => {
+        const view = registry.get(importViewOf(importId)).pipe(AsyncResult.value, O.map(resultTitle))
+        return [view, O.map(registry.get(shownResultOf(importId)), (shown) => shown.takenBack)]
+      }
+      const before = [O.some("Imported items.csv"), O.some(0)]
+      const after = [O.some("Took back items.csv"), O.some(1)]
+      expect(drawn()).toEqual(before)
+      // The view ends first: the model still holds the counts of before the take-back.
+      registry.set(importViewOf(importId), tookBack)
+      expect(drawn()).toEqual(after)
+      yield* settle
+      // The other way round: the model is read again once it has counted the take-back, and the view was read before.
+      MutableRef.set(rows, [takenBackRow])
+      const reads = MutableRef.get(counted)
+      registry.set(importViewOf(importId), imported)
+      registry.set(importViewOf(importId), ImportView.make(Struct.assign(imported, { change: 5 })))
+      yield* settle
+      expect(MutableRef.get(counted)).toBe(reads + 1)
+      expect(drawn()).toEqual(before)
+      registry.set(importViewOf(importId), tookBack)
+      yield* settle
+      expect(drawn()).toEqual(after)
     })
   )
 

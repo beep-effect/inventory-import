@@ -19,11 +19,11 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { State } from "@inventory/catalog-domain/Import/Import.state"
 import { askedAgainWhenBack } from "@inventory/client/Connection.atoms"
 import { member } from "@inventory/client/Member.atoms"
-import { isTransient } from "@inventory/client/SayError.rules"
 
 import { removedHere } from "../Draft/Draft.runtime.ts"
 import { importPageViewOf, importTableOf, importViewOf, removalOf } from "./ImportView.atoms.ts"
 import { followStatus } from "./Imports.atoms.ts"
+import { readAgainByItself } from "./ReadAgain.rules.ts"
 
 /**
  * What the page follows while the address names no import: nothing.
@@ -81,14 +81,14 @@ export const readAgainWhenBackOf = perKey((id: ImportId) =>
   Atom.readable((get): void => {
     get.mount(
       askedAgainWhenBack({
-        mayPass: isTransient,
+        mayPass: readAgainByItself,
         read: importPageViewOf(id),
         askAgain: (registry) => importViewOf(id).askAgain(registry, O.none())
       })
     )
     get.mount(
       askedAgainWhenBack({
-        mayPass: isTransient,
+        mayPass: readAgainByItself,
         read: importTableOf(id),
         askAgain: (registry) => importTableOf(id).askAgain(registry, O.none())
       })

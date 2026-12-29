@@ -51,6 +51,7 @@ import {
   ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
+import type { PressStanding } from "@inventory/catalog-contract/Import/values/PressStanding.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -58,6 +59,7 @@ import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { ModelAllowanceShape } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
@@ -1344,6 +1346,63 @@ describe("an import whose confirm the model is still writing", () => {
         expect(read.change).toBe(staged.change + 1)
         const changes = yield* Ref.get(asked)
         expect(A.dedupe(changes)).toEqual([read.change])
+      })
+    )
+  })
+})
+
+// A page loaded again just after a press asks what became of it. The model answers nothing while it writes an import, so
+// the answer comes from the rows alone.
+// decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
+describe("what became of a press, asked by its id", () => {
+  /** The model, busy: a read that asks it fails, or finds no import. */
+  const busy = () => Effect.fail(unread)
+  const pressOf = Effect.fnUntraced(function* (input: {
+    readonly id: ImportId
+    readonly commandId: ConfirmId
+    readonly waits: boolean
+  }): Effect.fn.Return<PressStanding, Effect.Error<ReturnType<Endpoints["press"]>>, Needs | CurrentActor> {
+    const { id, commandId, waits } = input
+    const imports = yield* endpointsWith({
+      known: () => Effect.succeed(false),
+      heldConfirm: busy,
+      confirmInForce: busy,
+      confirmWaits: (asked) => Effect.succeed(waits && asked.commandId === commandId)
+    })
+    return yield* imports.press({ params: { id, commandId } })
+  })
+
+  type AskFailure = Effect.Error<
+    ReturnType<Endpoints["press"]> | ReturnType<typeof stage> | ReturnType<Endpoints["commit"]>
+  >
+  layer(App, { buildPerTest: true })("on an import of five rows", (it) => {
+    it.effect(
+      "is not received, then sent, then recorded, and another press is told from it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AskFailure, Needs> {
+        const { id } = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
+        const pressed = ConfirmRequest.make(confirmPress())
+        const { commandId } = pressed
+        const before = yield* pressOf({ id, commandId, waits: false }).pipe(as(marcus))
+        const sent = yield* pressOf({ id, commandId, waits: true }).pipe(as(marcus))
+        const imports = yield* importsEndpoints
+        yield* imports.commit({ params: { id }, payload: pressed }).pipe(as(marcus))
+        const recorded = yield* pressOf({ id, commandId, waits: true }).pipe(as(marcus))
+        const other = yield* pressOf({
+          id,
+          commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
+          waits: false
+        }).pipe(as(marcus))
+        expect([before, sent, recorded, other]).toEqual(["NotReceived", "Sent", "Recorded", "NotReceived"])
+      })
+    )
+
+    it.effect(
+      "is not told to another organization",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AskFailure, Needs> {
+        const { id } = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
+        const commandId = ConfirmId.make(SecureRandom.uuidV4Unsafe())
+        const refused = yield* pressOf({ id, commandId, waits: true }).pipe(as(elena), Effect.flip, Effect.orDie)
+        expect(refused).toBeInstanceOf(ImportNotFound)
       })
     )
   })

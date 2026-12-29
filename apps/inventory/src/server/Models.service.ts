@@ -1421,6 +1421,14 @@ export const ImportCommandsOverCatalog = Layer.effect(
       return confirmHeldOf({ change: asked.change, state, waiting })
     }, Effect.scoped)
 
+    const confirmWaits: ImportCommandsShape["confirmWaits"] = Effect.fn("ImportCommands.confirmWaits")(function* ({
+      commandId,
+      ...asked
+    }): Effect.fn.Return<boolean, StorageUnavailable> {
+      const waiting = yield* plans.waiting(asked)
+      return A.contains(waiting, commandId)
+    })
+
     const reopen: ImportCommandsShape["reopen"] = Effect.fn("ImportCommands.reopen")(function* ({
       importId,
       commandId
@@ -1475,6 +1483,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       confirm,
       takeBack,
       heldConfirm,
+      confirmWaits,
       reopen,
       remove
     })

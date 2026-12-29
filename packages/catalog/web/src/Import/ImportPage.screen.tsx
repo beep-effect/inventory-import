@@ -32,6 +32,7 @@ import { ImportPageBody } from "./ImportPageBody.component.tsx"
 import { ImportPageSkeleton } from "./ImportPageSkeleton.component.tsx"
 import { ImportPageSteps } from "./ImportPageSteps.component.tsx"
 import { importPageViewOf, importTableOf } from "./ImportView.atoms.ts"
+import { followPressOf } from "./PressBefore.atoms.ts"
 import { ImportStep } from "./values/ImportStep.value.ts"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
@@ -65,6 +66,8 @@ export function ImportPage() {
   useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: followAnswerOf }))
   // Could not be read: read again by itself once the connection is back.
   useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: readAgainWhenBackOf }))
+  // Loaded again just after a press on Import: what became of it is asked, and said above the step.
+  useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: followPressOf }))
   const viewRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importPageViewOf }))
   const tableRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importTableOf }))
   const view = openedOf({ read: viewRead, isGone: ImportNotFound.is })
