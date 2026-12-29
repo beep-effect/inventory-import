@@ -14,7 +14,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | --- | --- | --- | --- |
 | 0 | [Write this packet](#step-0-the-packet) | `bun run beep docs check` passes and `bun run beep docs links explorations/local-first-import` lists the goal | done |
 | 1 | [One local reader for a CSV and a workbook](#step-1-the-local-reader) | The reader's corpora read the same offline and online | done |
-| 2 | [The driver says why it did not open](#step-2-the-driver) | Driver tests, one for each cause | todo |
+| 2 | [The driver says why it did not open](#step-2-the-driver) | Driver tests, one for each cause | done |
 | 3 | [The measuring command and the first readings](#step-3-the-first-readings) | Readings in `history/`, repeated by one command | todo |
 | 4 | [Saved work: schemas, contract and worker](#step-4-saved-work) | Upgrade, refusal and full-disk tests in the local package | todo |
 | 5 | [The page: any file, recovery and one review a revision](#step-5-the-page) | Tests for each line of the recovery table and a count of reviews | todo |
@@ -35,7 +35,7 @@ Steps 1, 2 and 3 can start now and at the same time. No running lane owns the co
 
 Step 5 waits for the last step of the sharing goal for two reasons. Sharing step 7 is the last to change the page's files. And steps 5 and 6 change words that the `offline-import-draft` journey waits for, while the last steps of both running goals still need that journey to pass.
 
-Step 8 also waits for Benjamin's answers to the first two [open questions](SPEC.md#open-questions). The third decides when the sheet is asked for in steps 5 and 6. If step 7 finds that a file within the reader's limits cannot be held, step 8 waits for his answer to that too.
+Benjamin answered the packet's three questions on 2026-12-29, so no step waits for them. If step 7 finds that a file within the reader's limits cannot be held, step 8 waits for his answer to that.
 
 Current blocker: none.
 
@@ -208,7 +208,7 @@ It also answers one question for step 4: with the origin's quota lowered, what d
 **New.**
 
 - The sample's check goes, and the page reads any file through `readLocalFile`. A refused file gives the reader's reason and lets go of the record and the Blob, also after a restart.
-- Where a workbook has two or more sheets with rows, the operator can have another one read. When that is asked is [Benjamin's third question](SPEC.md#open-questions). If the app asks first, only the file is kept until the answer, so a restart asks again. If it reads the fullest sheet at once, a later choice replaces the draft in one transaction.
+- Where a workbook has two or more sheets with rows, the app [asks which one to read](../../decisions/2026-12-29-an-offline-workbook-asks-which-sheet-to-read-first.md) before it saves a draft. Only the file is kept until the answer, so a restart asks again. The suggestion is the sheet the reader would choose by itself. A workbook with one such sheet is read without asking.
 - Rules first: one pure function from the record, the Blob, the database's answer and the draft to one line of [the recovery table](#what-is-found-and-what-the-person-is-told). The page does what the function says.
 - A lost draft is a state of its own. It ends when the person acknowledges it, and only then is the record cleared.
 - The comparison keys are computed once for each draft and revision.
@@ -235,7 +235,7 @@ It also answers one question for step 4: with the origin's quota lowered, what d
 **Change.**
 
 - The file choice says CSV or XLSX and the limits, in the words of the online one. "This rehearsal", "synthetic" and the sample's instructions go.
-- The [sheet chooser](../../packages/catalog/web/src/Upload/SheetChooser.component.tsx) of the online import shows the sheets. It takes plain values already. `SheetButton` does not fit: it starts a new upload.
+- A workbook with several sheets that have rows [asks first](../../decisions/2026-12-29-an-offline-workbook-asks-which-sheet-to-read-first.md): the sheets with their row counts, the app's suggestion marked, and one press to read one. The [sheet chooser](../../packages/catalog/web/src/Upload/SheetChooser.component.tsx) of the online import takes plain values already, but its words are for a sheet that was read. `SheetButton` does not fit: it starts a new upload.
 - A screen or a line for each state of the recovery table, with its one action. The lost draft names the file.
 - The prepare screen and the file choice say that the browser can clear work that was not shared, and to keep the original file. The prepare screen says it today. The file choice does not.
 - The review says when the comparison was released for space.
@@ -271,7 +271,7 @@ It ends in one of two ways. Either each file within the reader's limits can be r
 
 ## Step 8: The offer
 
-**Waits on:** step 7 and Benjamin's answers to the first two [open questions](SPEC.md#open-questions).
+**Waits on:** step 7.
 
 **Exists.** The build named `offline-rehearsal`, on `127.0.0.1`, started by the [local stack](../../packages/infra/src/internal/inventoryOffline.ts) with test accounts. The build, the address and the accounts are checked in these places:
 
@@ -285,19 +285,24 @@ It ends in one of two ways. Either each file within the reader's limits can be r
 
 The prepare page is at `/prepare-offline-import`. No menu leads there.
 
-**Change.** What Benjamin answers. Whatever that is, the operator opts in, the prepare screen says what stays on the device, and an unsupported browser is told that the online import works.
+**Change.**
 
-**Proof.** Seen on screen: the way from Import to the prepare page, the preparation, and the online import in a browser that did not opt in. That browser has no private database, no shell and no record afterwards.
+- The ordinary build gets [an offline entry at Import](../../decisions/2026-12-29-offline-import-is-offered-in-the-normal-app-off-by-default.md), behind a server setting that is off by default. With the setting off, nobody sees the entry.
+- The offer is made [in Chromium browsers only](../../decisions/2026-12-29-offline-import-is-offered-in-chromium-browsers-only.md). Any other browser is told that the online import works, and stores nothing.
+- The operator still opts in, and the prepare screen says what stays on the device.
+
+**Proof.** Seen on screen with the setting on: the way from Import to the prepare page, the preparation, and the online import in a browser that did not opt in. That browser has no private database, no shell and no record afterwards. With the setting off, or not set, Import shows no entry. A test of the browser check, and the words for another browser seen on screen.
 
 **Traps.**
 
 - Sign-out cleanup is behind the same check of the build. An offer without it would leave private data after sign-out. Change both together.
-- Changing the build alone refuses every ordinary account, because the grant is for seeded accounts only. An offer to a signed-in operator needs the grant to read the real session and membership.
+- Changing the build alone refuses every ordinary account, because the grant is for seeded accounts only. The offer to a signed-in operator needs the grant to read the real session and membership.
 - A demo or impersonated session must still be refused.
-- Only the database worker may compile WebAssembly. The offline build writes that policy for the worker's file in `vite.config.ts`. An ordinary build needs the same line.
-- The ordinary build refuses to emit any offline file, by a check in `vite.config.ts`. An offer in that build replaces the check. It does not only delete it, because the first screen must stay free of them.
+- Today any browser that passes the preparation check would do. That check does not say whether the browser is Chromium, so the offer needs one that does, before anything is stored.
+- Only the database worker may compile WebAssembly. The offline build writes that policy for the worker's file in `vite.config.ts`. The ordinary build needs the same line.
+- The ordinary build refuses to emit any offline file, by a check in `vite.config.ts`. The offer replaces the check. It does not only delete it, because the first screen must stay free of them.
 - The first screen must not download the database engine or the shell. Look at the build's bundle report before and after.
-- No deployment. An offer in the ordinary build is still a local one.
+- No deployment. The offer in the ordinary build is still a local one.
 
 ## Step 9: The journey and the close
 

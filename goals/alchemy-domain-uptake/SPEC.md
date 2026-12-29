@@ -2,7 +2,7 @@
 type: Goal
 title: "Alchemy domain uptake"
 description: "Use as close to all of @alchemy.run/domain as the app allows: 221 places, found by the domain agent's sweep at e1c3e6d, where a block of the library (views, queries, projections, streams, policies, sagas, external systems, served Apis, hosts, Vault, the operator's tools) replaces or adds to hand-written code, each built or closed with its reason."
-status: active
+status: done
 from: explorations/alchemy-domain
 ---
 
@@ -72,9 +72,15 @@ use here" with a reason that still holds.
 
 ## Acceptance
 
-- [ ] Every item in [INVENTORY](INVENTORY.md) has a status in [PLAN](PLAN.md): `done` with its check named, or
+- [x] Every item in [INVENTORY](INVENTORY.md) has a status in [PLAN](PLAN.md): `done` with its check named, or
       `closed` with its reason.
-- [ ] `bun run check` and `bun run check:full` pass after each move.
+      Counted on December 29 over the [audit list](PLAN.md#inventory-audit-on-december-25): 221 items, the same 221 ids
+      in both files, 194 `done` each with a linked check, 27 `closed` each with a reason, none open.
+- [x] `bun run check` and `bun run check:full` pass after each move.
+      Two full CI runs on main hold everything both commands run, and both passed: [one for moves 3, 4, 5, 8, 9 and
+      10](history/2026-12-29-the-finished-moves-proved.md) and [one with all ten moves in
+      it](history/2026-12-29-move-6-proved.md). Each was made after its moves had landed. Neither shows that the checks
+      passed right after each move.
 - [x] `bun run --cwd packages/catalog/domain verify` passes, with the lock committed.
       [Verification on main](history/2026-12-21-catalog-verification.md).
 - [x] The messy sample imported through Confirm on a fresh database stores 155 items, and the Result step, the Items
