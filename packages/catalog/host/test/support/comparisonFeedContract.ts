@@ -227,6 +227,22 @@ export const comparisonFeedContract = (subject: {
     )
 
     test.effect(
+      "leaves no change in the log that the copy holds, however many there are",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed> {
+        const log = yield* ChangeLog
+        yield* bothCurrent
+        yield* Effect.forEach(
+          ["1", "2", "3", "4", "5"],
+          (unitCost) => put({ organizationId: prairie, sku: "AAA-0001", unitCost }),
+          { concurrency: 1 }
+        )
+        yield* relayAll(pages)
+        const left = yield* log.read({ organizationId: prairie, after: LogPosition.make(0), take: 10 })
+        expect(O.map(left, Struct.get("entries"))).toEqual(O.some([]))
+      })
+    )
+
+    test.effect(
       "stops only the organization that lost a change, until it is built anew",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Feed> {
         const inventory = yield* InventoryMemory

@@ -119,7 +119,8 @@ const takeChanges = Effect.fnUntraced(function* (
 
 /**
  * Tells the log how far the copy has come, whatever ended the reading. A crash between a change and this note leaves
- * entries the copy already holds, and the next pass notes them here.
+ * entries the copy already holds, and the next pass notes them here. Every entry the copy holds is then removed, a page
+ * at a time.
  */
 const acknowledgeCopy = Effect.fnUntraced(function* (
   work: Work
@@ -129,7 +130,7 @@ const acknowledgeCopy = Effect.fnUntraced(function* (
   const progress = yield* copies.progress(work.organizationId)
   if (O.isSome(progress)) {
     yield* log.acknowledge(headOf(progress.value))
-    yield* log.prune(work)
+    yield* log.prune(work).pipe(Effect.repeat({ while: (removed) => removed >= work.take }))
   }
 })
 
