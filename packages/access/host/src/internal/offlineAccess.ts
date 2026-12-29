@@ -9,10 +9,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 import type * as S from "effect/Schema"
-import * as Str from "effect/String"
-import * as Hex from "effect/encoding/Hex"
 import * as Headers from "effect/http/Headers"
 import type * as HttpBody from "effect/http/HttpBody"
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
@@ -21,87 +18,55 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import nacl from "tweetnacl"
 
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import type { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { OfflineAnswer, OfflineClaim, OfflineRequest } from "@inventory/access-contract/Session/OfflineAccess.payload"
-import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import * as SessionHandlers from "@inventory/access-domain/Session/Session.handler"
+import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { authSettings } from "../Auth.config.ts"
-import type { SeededAccount, SeededMembership } from "../TestAccounts.config.ts"
-import { decodedSeededAccounts } from "../TestAccounts.config.ts"
+import type { SeededAccount } from "../TestAccounts.config.ts"
 import { AuthModels, findAuthRow } from "./authRead.ts"
-import { requestSession, signedIn, webHeadersOf } from "./signedIn.ts"
-
-interface OfflineScope extends Pick<SeededMembership, "memberId" | "organizationId"> {
-  readonly key: string
-  readonly scope: string
-  readonly account: string
-}
-
-interface SeededSession {
-  readonly session: O.Some<AuthSession>
-  readonly seed: SeededAccount
-}
+import type { OfflineScope, SeededSession } from "./offlineScopes.ts"
+import { isLive, offlineScopes } from "./offlineScopes.ts"
+import { requestSession, webHeadersOf } from "./signedIn.ts"
 
 interface ResolvedRequest extends SeededSession {
   readonly asked: OfflineRequest
   readonly target: OfflineScope
 }
 
-const local = (site: URL) =>
-  ((site.protocol === "http:" || site.protocol === "https:") &&
-    (site.hostname === "localhost" || site.hostname === "127.0.0.1" || site.hostname === "[::1]")) ||
-  (site.protocol === "https:" && Str.endsWith(".localhost")(site.hostname))
-
 const denied = HttpServerResponse.empty({ status: 403 })
 const unavailable = HttpServerResponse.empty({ status: 503 })
 const utf8 = new TextEncoder()
 
 /**
- * Bind the signing key to the local stage and origin so a replacement isolate honors the existing pin.
+ * Bind the signing key to the local stage and origin so a replacement isolate honors the existing pin. A grant says
+ * `feed` where this server also serves the inventory feed.
  *
  * @category constructors
  */
-export const offlineHandler = Effect.fnUntraced(function* (
-  origin: string
-): Effect.fn.Return<
+export const offlineHandler = Effect.fnUntraced(function* ({
+  origin,
+  feed
+}: {
+  readonly origin: string
+  readonly feed: boolean
+}): Effect.fn.Return<
   O.Option<(request: HttpServerRequest.HttpServerRequest) => Effect.Effect<HttpServerResponse.HttpServerResponse>>,
   never,
   BetterAuth | MemberDirectory
 > {
-  const settings = yield* authSettings({ production: true }).pipe(Effect.option)
-  if (O.isNone(settings)) return O.none()
-  const { testAccounts, publicUrl, secret } = settings.value
-  if (!testAccounts || O.isNone(secret) || !O.exists(publicUrl, (url) => local(url) && url.origin === origin))
-    return O.none()
-  const auth = yield* BetterAuth
-  const directory = yield* MemberDirectory
-  const mac = yield* Effect.promise(() =>
-    crypto.subtle.importKey(
-      "raw",
-      utf8.encode(Redacted.value(secret.value)),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["sign"]
-    )
-  )
+  const known = yield* offlineScopes(origin)
+  if (O.isNone(known)) return O.none()
+  const { auth, seal, seededOf, scopesOf, memberNow } = known.value
   // Separate the Ed25519 seed from both public handle domains. Only the public key leaves the issuer.
-  const seedBytes = yield* Effect.promise(() =>
-    crypto.subtle.sign("HMAC", mac, utf8.encode("offline-import-signing-v1\n" + origin))
-  )
-  const pair = nacl.sign.keyPair.fromSeed(new Uint8Array(seedBytes))
+  const seedBytes = yield* seal("offline-import-signing-v1\n" + origin)
+  const pair = nacl.sign.keyPair.fromSeed(seedBytes)
   const { publicKey } = pair
-  const handle = (text: string) =>
-    Effect.promise(() =>
-      crypto.subtle.sign("HMAC", mac, utf8.encode("offline-import-v1\n" + origin + "\n" + text))
-    ).pipe(Effect.map((bytes) => Hex.encode(new Uint8Array(bytes))))
   const answer = Effect.fnUntraced(function* (
     claim: OfflineClaim
   ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, S.SchemaError | HttpBody.HttpBodyError> {
@@ -129,24 +94,12 @@ export const offlineHandler = Effect.fnUntraced(function* (
     readonly seed: SeededAccount
     readonly page: O.Option<string>
   }): Effect.fn.Return<O.Option<OfflineScope>> {
-    const { userId } = seed
-    const account = yield* handle("account\n" + userId)
-    if (OfflineRequest.guards.Recheck(asked) && asked.account !== account) return O.none()
-    const candidates = yield* Effect.forEach(
-      seed.memberships,
-      ({ memberId, organizationId }) => {
-        const key = Member.key({ id: memberId, organizationId })
-        return handle("scope\n" + userId + "\n" + key).pipe(
-          Effect.map((scope) => ({ key, memberId, organizationId, scope }))
-        )
-      },
-      { concurrency: 1 }
+    const candidates = yield* scopesOf(seed)
+    return A.findFirst(candidates, ({ key, scope, account }) =>
+      OfflineRequest.guards.Prepare(asked)
+        ? O.contains(page, key)
+        : asked.scope === scope && asked.account === account && !O.exists(page, (named) => named !== key)
     )
-    const target = A.findFirst(candidates, ({ key, scope }) =>
-      OfflineRequest.guards.Prepare(asked) ? O.contains(page, key) : asked.scope === scope
-    )
-    if (O.isNone(target) || O.exists(page, (key) => key !== target.value.key)) return O.none()
-    return O.some({ ...target.value, account })
   })
 
   // A missing row, a failed join or a different active organization cannot authorize erasure.
@@ -172,19 +125,6 @@ export const offlineHandler = Effect.fnUntraced(function* (
     return O.some(true)
   })
 
-  const identify = Effect.fnUntraced(function* (
-    headers: Headers.Headers
-  ): Effect.fn.Return<O.Option<SeededSession>, BetterAuthError> {
-    const session = yield* requestSession({ auth, headers: webHeadersOf(headers) })
-    if (O.isNone(session) || O.isSome(session.value.impersonatorName)) return O.none()
-    const { userId, email } = session.value
-    const seed = A.findFirst(
-      decodedSeededAccounts,
-      (row) => Str.Equivalence(row.userId, userId) && Redacted.value(row.email) === Redacted.value(email)
-    )
-    return O.map(seed, (account) => ({ session, seed: account }))
-  })
-
   const parse = (request: HttpServerRequest.HttpServerRequest) =>
     accepts(request)
       ? HttpIncomingMessage.schemaBodyJson(OfflineRequest, { onExcessProperty: "error" })(request).pipe(Effect.option)
@@ -196,7 +136,8 @@ export const offlineHandler = Effect.fnUntraced(function* (
     const input = yield* parse(request)
     if (O.isNone(input)) return O.none()
     const asked = input.value
-    const identity = yield* identify(request.headers)
+    const current = yield* requestSession({ auth, headers: webHeadersOf(request.headers) })
+    const identity = seededOf(current)
     if (O.isNone(identity)) return O.none()
     const { session, seed } = identity.value
     const target = yield* resolveScope({ asked, seed, page: Headers.get(request.headers, pageMemberHeader) })
@@ -216,7 +157,8 @@ export const offlineHandler = Effect.fnUntraced(function* (
     const { scope, key, account } = target
     const sessionEnds = session.value.expiresAt
     const checkedAt = yield* DateTime.now
-    if (!DateTime.isLessThan(checkedAt, sessionEnds)) return denied
+    const live = yield* isLive(session.value)
+    if (!live) return denied
 
     if (OfflineRequest.guards.Recheck(asked)) {
       const removed = yield* recheckMembership({ userId: seed.userId, target })
@@ -224,12 +166,7 @@ export const offlineHandler = Effect.fnUntraced(function* (
       if (removed.value)
         return yield* answer(OfflineClaim.cases.Removed.make({ version: 1, origin, account, scope, checkedAt }))
     }
-    const user = yield* signedIn(session)
-    const member = yield* SessionHandlers.actorOf(user).pipe(
-      Effect.provideService(MemberDirectory, directory),
-      Effect.asSome,
-      Effect.catchTag("NotSignedIn", () => Effect.succeedNone)
-    )
+    const member = yield* memberNow(session)
     if (O.isNone(member)) return denied
     return yield* Effect.gen(function* () {
       const actor = yield* CurrentActor
@@ -243,7 +180,8 @@ export const offlineHandler = Effect.fnUntraced(function* (
           checkedAt,
           sessionEnds,
           deadline: DateTime.min(sessionEnds, DateTime.addDuration(checkedAt, "24 hours")),
-          role: actor.role
+          role: actor.role,
+          feed
         })
       )
     }).pipe(Effect.provideService(CurrentActor, member.value))

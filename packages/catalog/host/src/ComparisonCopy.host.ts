@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Redacted from "effect/Redacted"
-import * as Schedule from "effect/Schedule"
 import type * as Digest from "effect/crypto/Digest"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -26,6 +25,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ComparisonCopyPostgres } from "./internal/comparisonCopy.ts"
 import { comparisonLedger, comparisonMigrations } from "./internal/comparisonMigrations.ts"
+import { lostStorage } from "./internal/lostStorage.ts"
 import { ReconciliationLive } from "./internal/reconciliation.ts"
 import { ShapeScopePostgres } from "./internal/shapeScope.ts"
 
@@ -43,8 +43,25 @@ export const ComparisonCopyLive = (
     Layer.provide(Postgres.layer({ url, ledger: comparisonLedger, migrations: comparisonMigrations }))
   )
 
-/** Four more tries, over 15 seconds. */
-const lostStorage = Schedule.max([Schedule.exponential("1 second"), Schedule.recurs(4)])
+/**
+ * Brings the copy's tables up to date in the database at `url`, and copies nothing.
+ *
+ * @category programs
+ */
+export const comparisonTables = (url: Redacted.Redacted<string>): Effect.Effect<void, PostgresFailure> =>
+  Postgres.layer({ url, ledger: comparisonLedger, migrations: comparisonMigrations }).pipe(
+    Layer.build,
+    Effect.scoped,
+    Effect.asVoid
+  )
+
+/**
+ * The build a member may read, from a database that the relay keeps. A role that may only read the rows is enough.
+ *
+ * @category layers
+ */
+export const ShapeScopeLive = (url: Redacted.Redacted<string>): Layer.Layer<ShapeScope> =>
+  ShapeScopePostgres.pipe(Layer.provide(Postgres.existing(url)))
 
 /** Few enough for one PostgreSQL statement, enough that an inventory takes few reads. */
 const pages = { take: 500 }

@@ -1,6 +1,6 @@
 /**
  * The root command of the app's CLI: one group for each thing the app's tooling is about, its database, sign-in's
- * schema, the dev server over HTTPS, the telemetry stack, the build, the readers' snapshots, Lighthouse and the
+ * schema, the dev server over HTTPS, the telemetry stack, the inventory feed, the build, the readers' snapshots, Lighthouse and the
  * browser journeys.
  *
  * @packageDocumentation
@@ -18,6 +18,7 @@ import { authCommand } from "./commands/Auth/Auth.command.ts"
 import { buildCommand } from "./commands/Build/Build.command.ts"
 import { dbCommand } from "./commands/Db/Db.command.ts"
 import { devCommand } from "./commands/Dev/Dev.command.ts"
+import { feedCommand } from "./commands/Feed/Feed.command.ts"
 import { i18nCommand } from "./commands/I18n/I18n.command.ts"
 import { journeyCommand } from "./commands/Journey/Journey.command.ts"
 import { lighthouseCommand } from "./commands/Lighthouse/Lighthouse.command.ts"
@@ -44,6 +45,7 @@ export const rootCommand = Command.make("inventory").pipe(
     apiCommand,
     devCommand,
     telemetryCommand,
+    feedCommand,
     buildCommand,
     parityCommand,
     quickBooksSandboxCommand,

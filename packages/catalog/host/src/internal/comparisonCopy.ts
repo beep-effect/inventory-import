@@ -27,7 +27,12 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { comparisonDigest } from "@inventory/catalog-contract/Comparison/ComparisonDigest.rules"
 import { ComparisonChange } from "@inventory/catalog-contract/Comparison/values/ComparisonChange.value"
+import {
+  ComparisonRecord,
+  comparisonFormat
+} from "@inventory/catalog-contract/Comparison/values/ComparisonRecord.value"
 import { CoverageMarker } from "@inventory/catalog-contract/Comparison/values/Coverage.value"
+import { LogPosition } from "@inventory/catalog-contract/Comparison/values/LogPosition.value"
 import { SourceCut } from "@inventory/catalog-contract/Comparison/values/SourceCut.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { outcomeOn } from "@inventory/catalog-domain/Comparison/ApplyOutcome.rules"
@@ -40,11 +45,15 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { comparisonBuild } from "./comparisonBuild.ts"
-import { comparisonRow, markerKey } from "./comparisonRow.ts"
+import { comparisonRow, itemName } from "./comparisonRow.ts"
 import { decodeStoredRows, storageRefused } from "./storage.ts"
 
 const Marker = S.fromJsonString(CoverageMarker).pipe(
   withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+)
+
+const Stored = S.fromJsonString(ComparisonRecord).pipe(
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
 )
 
 const decodeProgress = decodeStoredRows({ row: CopyProgress, step: "ComparisonCopy.progress" })
@@ -55,7 +64,7 @@ const decodeIds = decodeStoredRows({
 const decodeMarkers = decodeStoredRows({ row: S.Struct({ body: Marker }), step: "ComparisonCopy.published" })
 
 const decodeContents = decodeStoredRows({
-  row: S.Struct({ at: CopyProgress, item: S.OptionFromNullOr(S.Struct({ key: S.String, body: S.String })) }),
+  row: S.Struct({ at: CopyProgress, item: S.OptionFromNullOr(S.Struct({ name: S.String, body: S.String })) }),
   step: "ComparisonCopy.contents"
 })
 
@@ -70,7 +79,28 @@ const held = (input: { readonly tx: Builders; readonly organizationId: Organizat
 
 type NewRow = typeof comparisonRow.$inferInsert
 
-/** Stores the rows, each in place of the one that had its key. */
+/** The row of an item in the form a browser reads. */
+const rowOf = ({
+  build: { organizationId, generation },
+  position,
+  fields
+}: {
+  readonly build: Pick<CopyProgress, "organizationId" | "generation">
+  readonly position: LogPosition
+  readonly fields: ItemFields
+}): Effect.Effect<NewRow, S.SchemaError> =>
+  Stored.encodeEffect(ComparisonRecord.make({ organizationId, position, format: comparisonFormat, fields })).pipe(
+    Effect.map((body) => ({
+      organizationId,
+      generation,
+      kind: "Item",
+      item: itemName({ organizationId, sku: fields.sku }),
+      position,
+      body
+    }))
+  )
+
+/** Stores the rows, each in place of the one that had its name. */
 const store = ({ tx, rows }: { readonly tx: Builders; readonly rows: ReadonlyArray<NewRow> }) =>
   A.match(rows, {
     onEmpty: () => Effect.void,
@@ -79,7 +109,7 @@ const store = ({ tx, rows }: { readonly tx: Builders; readonly rows: ReadonlyArr
         .insert(comparisonRow)
         .values([...some])
         .onConflictDoUpdate({
-          target: [comparisonRow.organizationId, comparisonRow.generation, comparisonRow.key],
+          target: [comparisonRow.organizationId, comparisonRow.generation, comparisonRow.item],
           set: { position: sql`excluded.position`, body: sql`excluded.body` }
         })
         .pipe(Effect.asVoid)
@@ -101,8 +131,8 @@ const change = ({
     moved,
     ComparisonChange.match(made, {
       Upsert: ({ fields, position }) =>
-        Effect.flatMap(ItemFields.FromJson.encodeEffect(ItemFields.make(fields)), (body) =>
-          store({ tx, rows: [{ organizationId, generation, key: fields.sku, position, body }] })
+        Effect.flatMap(rowOf({ build: progress, position, fields: ItemFields.make(fields) }), (row) =>
+          store({ tx, rows: [row] })
         ),
       Delete: ({ sku }) =>
         tx
@@ -111,7 +141,7 @@ const change = ({
             and(
               eq(comparisonRow.organizationId, organizationId),
               eq(comparisonRow.generation, generation),
-              eq(comparisonRow.key, sku)
+              eq(comparisonRow.item, itemName({ organizationId, sku }))
             )
           )
           .pipe(Effect.asVoid)
@@ -131,19 +161,20 @@ const whenMoved =
       })
     )
 
-/** The item of a row, which must be the one its key names. */
+/** The item of a row, which must be the one its name says. */
 const itemIn = ({
-  key,
+  name,
   body
 }: {
-  readonly key: string
+  readonly name: string
   readonly body: string
 }): Effect.Effect<ItemFields, UnreadableItem> =>
-  ItemFields.FromJson.decodeEffect(body).pipe(
+  Stored.decodeEffect(body).pipe(
     Effect.filterOrFail(
-      (item) => item.sku === key,
+      ({ organizationId, fields }) => itemName({ organizationId, sku: fields.sku }) === name,
       () => UnreadableItem.make({})
     ),
+    Effect.map(({ fields }) => ItemFields.make(fields)),
     Effect.catchTag("SchemaError", () => Effect.fail(UnreadableItem.make({})))
   )
 
@@ -200,7 +231,7 @@ export const ComparisonCopyPostgres: Layer.Layer<ComparisonCopy, never, Postgres
         const published = tx
           .select({ generation: comparisonRow.generation })
           .from(comparisonRow)
-          .where(and(eq(comparisonRow.organizationId, organizationId), eq(comparisonRow.key, markerKey)))
+          .where(and(eq(comparisonRow.organizationId, organizationId), eq(comparisonRow.kind, "Coverage")))
         return tx
           .insert(comparisonBuild)
           .values({ organizationId, ...start })
@@ -242,15 +273,11 @@ export const ComparisonCopyPostgres: Layer.Layer<ComparisonCopy, never, Postgres
             whenMoved(({ position }) =>
               Effect.forEach(
                 items,
-                (item) =>
-                  Effect.map(ItemFields.FromJson.encodeEffect(item), (body) => ({
-                    organizationId,
-                    generation,
-                    key: item.sku,
-                    position,
-                    body
-                  })),
-                { concurrency: 1 }
+                (fields) =>
+                  rowOf({ build: { organizationId, generation }, position: LogPosition.make(position), fields }),
+                {
+                  concurrency: 1
+                }
               ).pipe(Effect.flatMap((rows) => store({ tx, rows })))
             )
           )
@@ -282,14 +309,14 @@ export const ComparisonCopyPostgres: Layer.Layer<ComparisonCopy, never, Postgres
         // One statement sees one moment, so the items are those of the position beside them.
         const rows = yield* transaction((tx) =>
           tx
-            .select({ at: comparisonBuild, item: { key: comparisonRow.key, body: comparisonRow.body } })
+            .select({ at: comparisonBuild, item: { name: comparisonRow.item, body: comparisonRow.body } })
             .from(comparisonBuild)
             .leftJoin(
               comparisonRow,
               and(
                 eq(comparisonRow.organizationId, comparisonBuild.organizationId),
                 eq(comparisonRow.generation, comparisonBuild.generation),
-                ne(comparisonRow.key, markerKey)
+                eq(comparisonRow.kind, "Item")
               )
             )
             .where(and(ofOrganization(organizationId), ne(comparisonBuild.standing, "Filling")))
@@ -337,7 +364,10 @@ export const ComparisonCopyPostgres: Layer.Layer<ComparisonCopy, never, Postgres
                   .pipe(
                     Effect.andThen(Marker.encodeEffect(marker)),
                     Effect.flatMap((body) =>
-                      store({ tx, rows: [{ organizationId, generation, key: markerKey, position, body }] })
+                      store({
+                        tx,
+                        rows: [{ organizationId, generation, kind: "Coverage", item: organizationId, position, body }]
+                      })
                     )
                   )
               )
@@ -352,7 +382,7 @@ export const ComparisonCopyPostgres: Layer.Layer<ComparisonCopy, never, Postgres
           tx
             .select({ body: comparisonRow.body })
             .from(comparisonRow)
-            .where(and(eq(comparisonRow.organizationId, organizationId), eq(comparisonRow.key, markerKey)))
+            .where(and(eq(comparisonRow.organizationId, organizationId), eq(comparisonRow.kind, "Coverage")))
         ).pipe(decodeMarkers, storageRefused({ step: "ComparisonCopy.published", during: "Read" }))
         return O.map(A.head(rows), Struct.get("body"))
       }

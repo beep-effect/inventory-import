@@ -106,6 +106,32 @@ const isQueryError = S.is(EffectDrizzleQueryError)
 /** Whether the program failed by its own choice. A query's error carries the values it was sent, and stays here. */
 const isOwnFailure = <F>(error: F): error is Exclude<F, EffectDrizzleQueryError> => !isQueryError(error)
 
+/** One way to run a transaction on a pool. */
+const transactionsOn = ({
+  pool,
+  logger
+}: {
+  readonly pool: Pool
+  readonly logger: Context.Service.Shape<typeof EffectLogger>
+}): PostgresShape["transaction"] => {
+  const transaction: PostgresShape["transaction"] = (run) =>
+    lease(pool).pipe(
+      Effect.flatMap((held) => {
+        const db = buildersOn({ client: held.client, logger })
+        const tx: Builders = {
+          select: db.select.bind(db),
+          insert: db.insert.bind(db),
+          update: db.update.bind(db),
+          delete: db.delete.bind(db)
+        }
+        return inTransaction({ held, run: Effect.suspend(() => run(tx)) })
+      }),
+      Effect.scoped,
+      Effect.mapError((error) => (isOwnFailure(error) ? error : PostgresFailure.make({ during: "Transaction" })))
+    )
+  return transaction
+}
+
 /**
  * Transactions on a PostgreSQL database that holds the caller's tables.
  *
@@ -123,21 +149,23 @@ export class Postgres extends Context.Service<Postgres, PostgresShape>()($I.id("
           Effect.flatMap((held) => inTransaction({ held, run: upgrade({ client: held.client, ledger, migrations }) })),
           Effect.scoped
         )
-        const transaction: PostgresShape["transaction"] = (run) =>
-          lease(pool).pipe(
-            Effect.flatMap((held) => {
-              const db = buildersOn({ client: held.client, logger })
-              const tx: Builders = {
-                select: db.select.bind(db),
-                insert: db.insert.bind(db),
-                update: db.update.bind(db),
-                delete: db.delete.bind(db)
-              }
-              return inTransaction({ held, run: Effect.suspend(() => run(tx)) })
-            }),
-            Effect.scoped,
-            Effect.mapError((error) => (isOwnFailure(error) ? error : PostgresFailure.make({ during: "Transaction" })))
-          )
+        const transaction: PostgresShape["transaction"] = transactionsOn({ pool, logger })
+        return Postgres.of({ applied, transaction })
+      })
+    ).pipe(Layer.provide(EffectLogger.Default))
+
+  /**
+   * Opens the pool on a database that another program upgrades, and closes it with the scope. It creates nothing, so a
+   * role that may only read is enough. The first transaction makes the first connection.
+   */
+  static readonly existing = (url: PostgresOptions["url"]): Layer.Layer<Postgres> =>
+    Layer.effect(
+      Postgres,
+      Effect.gen(function* () {
+        const logger = yield* EffectLogger
+        const pool = yield* connections(url)
+        const applied: PostgresShape["applied"] = 0
+        const transaction: PostgresShape["transaction"] = transactionsOn({ pool, logger })
         return Postgres.of({ applied, transaction })
       })
     ).pipe(Layer.provide(EffectLogger.Default))

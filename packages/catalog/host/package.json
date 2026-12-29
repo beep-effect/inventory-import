@@ -36,6 +36,8 @@
     "./Suggester": "./src/Suggester.adapter.ts",
     "./Decider": "./src/Decider.adapter.ts",
     "./ChangeLogD1": "./src/ChangeLog.adapter.ts",
+    "./RemoteChangeLog": "./src/RemoteChangeLog.host.ts",
+    "./UnloggedOrganizations": "./src/UnloggedOrganizations.adapter.ts",
     "./ChangeLogEntry.table": "./src/ChangeLogEntry.table.ts",
     "./ChangeLogHead.table": "./src/ChangeLogHead.table.ts",
     "./TeamChannel.table": "./src/TeamChannel.table.ts",
