@@ -16,13 +16,14 @@ refusals by check, and is what every later step is compared with.
 | --- | --- | --- | --- | --- |
 | 0 | The report: the schema of a refusal (check, stage, harness, when written, when refused, when read), the edit record gaining the harness, the call's time and its peak memory, then `bun run beep check pressure` over the record and the runs of `ci.yml`, the late checks as a list, and the "before" week | the number, and the refusals counted by check and stage | nothing | done [the before week](history/2026-12-17-step-0-week.md) |
 | 1 | The edit stage in every harness: Codex, Cursor, Junie and Grok run `bun run beep hook edit` after an edit as Claude Code does, each through its own hook or the nearest thing it has | four harnesses no longer wait for CI to hear a law | nothing | done [Junie refused](history/2026-12-17-step-1-junie-done.md) |
-| 2 | Laws by file at the edit: every law on check-selection's by-file list joins the edit stage under the ceiling, and a law of that list left out is refused | the laws' refusals read in seconds | step 0; check-selection step 3 | doing [the first reading](history/2026-12-17-step-2-first-reading.md) |
+| 2 | Laws by file at the edit: every law on check-selection's by-file list joins the edit stage under the ceiling, and a law of that list left out is refused | the laws' refusals read in seconds | step 0; check-selection step 3 | done [the edit call under its limits](history/2026-12-29-step-2-the-edit-call-under-its-limits.md) |
 | 3 | The type-check server: the schema of a question and an answer, the service contract, then one server a machine that the edit stage asks about the one file; its memory measured with several sessions | type errors read at the edit | step 0; Benjamin, for the measurement and the server's ceiling | done [shared service](history/2026-12-21-shared-checker.md) |
 | 4 | The checks that read more than a file: each whole-tree law, the Fallow audit and the similar-code review, with what it can say at the edit or the commit under the ceiling, proved against the whole run, or the reason it stays in CI | the kinds that fail first most often, earlier or named | step 0's counts | done [check placement](history/2026-12-21-check-placement.md) |
 | 5 | The red job told: the failing job's refusal lines reach the session that owns the pull request, which asks GitHub nothing more for them | the two minutes between asks, and the read of a log, gone | step 0 | done [told whole](history/2026-12-14-step-5-done.md) |
 | 6 | The "after" reading against the line, over at least 20 late refusals with a known write time and at least 20 calls of one hook version, the documents, and the closing note | the goal's proof | steps 1 to 5 | todo |
 | 7 | The two checks around each shell command, the push guard (`hook bash`) and the secret hiding (`hook redact`), started from [one small prebuilt file](#step-7-the-two-shell-checks) | about 0.3 s less on every shell command | nothing | done [prebuilt file](history/2026-12-29-prebuilt-shell-hooks.md) |
 | 8 | The edit check (`hook edit`) made faster: the repository's files [listed once per call](#step-8-a-faster-edit-check) | about 0.25 s less on an edit check, measured on one small file | nothing | done [the measurements](history/2026-12-29-step-8-measurements.md) |
+| 9 | The five-minute refresh of the shared hook checkout builds step 7's file, only when it moved the checkout and the file no longer matches its sources | no shell command waits for the full checks because a merge changed one of the file's sources | step 7 | done [how often it was out of date](history/2026-12-29-prebuilt-shell-hooks.md#how-often-the-file-is-out-of-date) |
 
 ## Blocker
 
@@ -31,21 +32,10 @@ The late list needs the steps behind those counts. The [December 24 reading](his
 says which clause is missing and how to fill it. The planner still selects Preview while
 the workflow keeps it off during local-only operation.
 
-Steps 0 and 1 are done. Step 2 still needs the [edit time and memory limits](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md)
-met at the 95th percentile of one hook version. On December 24 the newest version read 9,642 ms and 2.79 GiB at the 95th percentile over 254 calls
-on a loaded machine. The orchestrator took the [proposal](history/2026-12-24-hook-cost-and-late-shares.md#proposal-taken-on-december-24) that
-day. The changed hook landed in [#2361](https://github.com/beep-effect/inventory-import/pull/2361)
-at 2026-12-24T20:13Z. [#2372](https://github.com/beep-effect/inventory-import/pull/2372) landed at
-2026-12-25T02:29Z with ten new lines in `Laws/internal/listed.ts`, one of the files behind the hook's version. The edit record shows version `b4afb6a9ef` until
-02:37Z and `fcd63ba1d1` from 02:39Z.
-
-Version `fcd63ba1d1` was over both limits in its [first four hours](history/2026-12-25-the-schema-hint-left-to-ci.md):
-6,173 ms and 1,611 MiB at the 95th percentile over 461 calls. Every call over 1 GiB built a TypeScript program for the
-schema ownership hint. On December 25 Benjamin chose to
-[leave that hint to CI](../../explorations/check-selection/decisions/2026-12-25-leave-the-schema-ownership-hint-to-ci.md).
-That landed in [#2394](https://github.com/beep-effect/inventory-import/pull/2394) at
-2026-12-25T08:05Z as version `e0cba2a014`. Its calls are expected to read about 3,192 ms and 333 MiB, as the calls that
-built no program did. The recorded calls have to show it.
+Steps 0 to 5, 7 and 8 are done. Step 2 closed on December 29: version `e0cba2a014` of the hook read 2,136 ms and 245 MiB
+at the 95th percentile over 2,852 calls, and the three newer versions with at least 20 calls
+[are under both limits too](history/2026-12-29-step-2-the-edit-call-under-its-limits.md). Step 6 needs the same of the
+version it reads.
 
 **No week is waited for and no file is frozen.** On December 29 Benjamin chose to
 [count runs, not days](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md). Step 6 reads the
@@ -61,12 +51,12 @@ DankStation (`inventory-type-check-restart.timer`) restarts it at 00, 04, 08, 12
 server's code are unchanged. Each restart changes the server's id in the edit record and leaves edits a few seconds
 without type feedback.
 
-**Long shell commands in Claude Code are covered less since 2026-12-25T04:18Z.** Claude Code on DankStation now moves a
-command to the background after 60 seconds, where it used to wait for the command's own limit (two minutes unless set
-otherwise, ten at most). The workstation's shell hook compares the files at that moment and then drops its mark, so a
-file the command changes later is neither recorded nor judged. Set against a reading from before
-that hour, fewer edits recorded from shell commands may come from this alone. Let the hook keep its mark when the tool's
-response names a background task, and compare again on a later event.
+**Long shell commands in Claude Code are followed again since 2026-12-29T08:58Z.** Claude Code on DankStation moves a
+command to the background after 60 seconds. The workstation's shell hook, which is not in this repository, now keeps its
+mark for such a command and compares the files again at each later shell command of the same session, until the command
+has ended or two hours have passed. A session that runs no further shell command is not compared again. From
+2026-12-25T04:18Z until the change the hook dropped its mark at 60 seconds, so a file changed later than that was neither
+recorded nor judged. A reading over those days misses such edits.
 
 For step 3, [two live sessions](history/2026-12-21-step-3-live-sessions.md) received type
 errors from one temporary server. Benjamin chose a permanent ceiling of 2 GiB on DankStation.

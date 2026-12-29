@@ -60,7 +60,7 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { stopwatch } from "../../internal/time.ts"
 import type { GivenFiles, Part, Turn } from "./MutantPlan.rules.ts"
-import { evidenceOf, fileOf, labelOf, nightOf, partIn, partOf, partOn, turnIn } from "./MutantPlan.rules.ts"
+import { evidenceOf, fileOf, labelOf, nightIn, nightOf, partIn, partOf, partOn, turnIn } from "./MutantPlan.rules.ts"
 import type { Mutant, VitestReport } from "./Mutants.schema.ts"
 import { classOf, keysIn, noteOf, passThroughTrial, tookOf, trialClassWords, verdictWords } from "./Mutants.schema.ts"
 import {
@@ -1526,6 +1526,8 @@ export interface MutantsFlags {
   readonly shard: O.Option<string>
   /** One turn of a rotation over the chosen mutants, as `<total>` for the day's own or `<index>/<total>`. */
   readonly turn: O.Option<string>
+  /** The number a turn is counted from in place of tonight's; an empty text is tonight's own. */
+  readonly night: O.Option<string>
   /** What each mutant is judged on. */
   readonly judge: JudgeMode
   /** Copies run at once: the unchanged ones first, then the mutants. */
@@ -1669,11 +1671,17 @@ const trialTable: {
   return `${A.join(["key\ttarget\tkind\ttrial\tclass\tverdict\tseconds\tproof said\tstories failed\tnote", ...rows], "\n")}\n`
 })
 
+/** The night's number as it was typed: a workflow passes the flag with no text when its input was left empty. */
+const nightGiven = (flags: MutantsFlags): O.Option<string> => O.filter(flags.night, Str.isNonEmpty)
+
 const mutantUsageProblem = (flags: MutantsFlags): O.Option<MutantsFinding> => {
   if (O.isSome(flags.proofLimit) && Duration.isGreaterThanOrEqualTo(flags.proofLimit.value, flags.timeout)) {
     return O.some(
       cases.Usage.make({ said: "--proof-limit must be below --timeout: a run stopped from outside leaves no result" })
     )
+  }
+  if (O.isSome(nightGiven(flags)) && O.isNone(flags.turn)) {
+    return O.some(cases.Usage.make({ said: "--night picks a turn's part: give --turn <total> with it" }))
   }
   return flags.sample && !JudgeMode.is["every-file"](flags.judge)
     ? O.some(cases.Usage.make({ said: "--sample runs every file of each mutant: leave --judge out" }))
@@ -1733,10 +1741,13 @@ const flagRead = <Named>(input: {
       )
   })
 
-/** The part and the turn the flags name, or the usage line for one that names none. */
+/** The part, the turn and the night the flags name, or the usage line for one that names none. */
 const partsRead = (
   flags: MutantsFlags
-): Result.Result<{ readonly shard: O.Option<Part>; readonly turn: O.Option<Turn> }, MutantsFinding> =>
+): Result.Result<
+  { readonly shard: O.Option<Part>; readonly turn: O.Option<Turn>; readonly night: O.Option<number> },
+  MutantsFinding
+> =>
   Result.all({
     shard: flagRead({
       raw: flags.shard,
@@ -1747,6 +1758,11 @@ const partsRead = (
       raw: flags.turn,
       read: turnIn,
       must: "--turn must be <total>, or <index>/<total> with 1 <= index <= total"
+    }),
+    night: flagRead({
+      raw: nightGiven(flags),
+      read: nightIn,
+      must: "--night must be a whole number in digits, such as 12, or left empty for tonight's own"
     })
   })
 
@@ -1816,7 +1832,7 @@ const pickedRun = (input: {
   readonly file: MutantsFile
   readonly fileName: string
   readonly flags: MutantsFlags
-  /** The day a turn is counted from, in whole days. */
+  /** Tonight, in whole days, which a turn is counted from when the flags give no night. */
   readonly day: number
 }): Result.Result<
   {
@@ -1833,9 +1849,16 @@ const pickedRun = (input: {
   const selection = selected.success
   const usage = mutantUsageProblem(flags)
   if (O.isSome(usage)) return Result.fail(usage.value)
-  return Result.flatMap(partsRead(flags), ({ shard, turn }) =>
+  return Result.flatMap(partsRead(flags), ({ shard, turn, night }) =>
     Result.map(pickMutants({ file, fileName, flags, selection }), ({ chosen, leftOut }) => {
-      const { taken, parts } = dealt({ chosen, stories: file.stories, judge: flags.judge, shard, turn, day })
+      const { taken, parts } = dealt({
+        chosen,
+        stories: file.stories,
+        judge: flags.judge,
+        shard,
+        turn,
+        day: O.getOrElse(night, () => day)
+      })
       return { selection, chosen: taken, leftOut, parts }
     })
   )
@@ -2287,7 +2310,7 @@ export const mutants: {
    *
    * const tree = { "mutants/mutants.json": json({ mutants: [], stories: [], sample: [] }) }
    * const flags: MutantsFlags = {
-   *   folder: ".", except: "", shard: O.none(), turn: O.none(), judge: "every-file", jobs: 1, keep: false,
+   *   folder: ".", except: "", shard: O.none(), turn: O.none(), night: O.none(), judge: "every-file", jobs: 1, keep: false,
    *   baseline: true, nice: 0, timeout: Duration.seconds(30), proofLimit: O.none(),
    *   all: false, list: false, sample: false, only: O.some("wrong-total")
    * }
@@ -2313,7 +2336,7 @@ export const mutants: {
    *
    * const tree = { "mutants/mutants.json": json({ mutants: [], stories: [], sample: [] }) }
    * const flags: MutantsFlags = {
-   *   folder: ".", except: "", shard: O.none(), turn: O.none(), judge: "every-file", jobs: 1, keep: false,
+   *   folder: ".", except: "", shard: O.none(), turn: O.none(), night: O.none(), judge: "every-file", jobs: 1, keep: false,
    *   baseline: true, nice: 0, timeout: Duration.seconds(30), proofLimit: O.none(),
    *   all: true, list: false, sample: true, only: O.none()
    * }

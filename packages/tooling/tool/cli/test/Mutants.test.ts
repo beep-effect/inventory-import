@@ -26,6 +26,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -184,6 +185,7 @@ const flags = (given: Partial<MutantsFlags>): MutantsFlags => ({
   except: "",
   shard: O.none(),
   turn: O.none(),
+  night: O.none(),
   judge: "every-file",
   jobs: 2,
   keep: false,
@@ -1962,6 +1964,72 @@ mutantTests("beep mutants: a part dealt by weight, and a turn", (it) => {
       expect(result.lines).toEqual([
         `err: --turn must be <total>, or <index>/<total> with 1 <= index <= total (got "${turn}")`
       ])
+    })
+  )
+})
+
+/** The turn a listing says it took, as `<index>/<total>`. */
+const turnTaken = Effect.fnUntraced(function* (given: {
+  readonly night: O.Option<string>
+}): Effect.fn.Return<string, RepoError, VitestFixture | Vitest> {
+  const result = yield* run({ list: true, turn: O.some("12"), night: given.night }, {})
+  const taken = A.head(A.getSomes(A.map(result.said, Str.match(/^out: turn (\d+\/\d+) of the rotation/))))
+  return taken.pipe(
+    O.flatMap((found) => A.get(found, 1)),
+    O.getOrElse(() => `no turn in: ${A.join([...result.said, ...result.lines], "; ")}`)
+  )
+})
+
+mutantTests("beep mutants: the night a turn is counted from", (it) => {
+  it.effect.each([{ first: 0 }, { first: 1 }, { first: 20_816 }])(
+    "twelve numbers in a row from $first take each of twelve turns once, on one day",
+    Effect.fnUntraced(function* ({ first }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const taken = yield* Effect.forEach(
+        A.makeBy(12, (after) => first + after),
+        (night) => turnTaken({ night: O.some(`${night}`) }),
+        { concurrency: 1 }
+      )
+      expect(A.sort(taken, Order.String)).toEqual(
+        A.sort(
+          A.map(A.range(1, 12), (index) => `${index}/12`),
+          Order.String
+        )
+      )
+    })
+  )
+
+  it.effect.each([
+    { when: "left out", night: O.none<string>() },
+    { when: "empty, as a workflow passes an input nobody typed", night: O.some("") }
+  ])(
+    "is tonight's own when the number is $when",
+    Effect.fnUntraced(function* ({ night }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      yield* Duration.hours(24 * 5 + 9).pipe(Duration.toMillis, TestClock.setTime)
+      const one = yield* turnTaken({ night })
+      yield* TestClock.adjust(Duration.days(1))
+      const next = yield* turnTaken({ night })
+      const named = yield* turnTaken({ night: O.some("5") })
+      expect({ one, next, named }).toEqual({ one: "6/12", next: "7/12", named: "6/12" })
+    })
+  )
+
+  it.effect.each([{ night: "1,5" }, { night: "-1" }, { night: "1e3" }, { night: "tonight" }, { night: " " }])(
+    "a number that is not whole is refused, and nothing runs: $night",
+    Effect.fnUntraced(function* ({ night }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run({ all: true, turn: O.some("2"), night: O.some(night) }, {})
+      expect(result.lines).toEqual([
+        `err: --night must be a whole number in digits, such as 12, or left empty for tonight's own (got "${night}")`
+      ])
+      expect(result.files).toEqual([])
+    })
+  )
+
+  it.effect(
+    "a number with no turn to pick is refused",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run({ all: true, night: O.some("3") }, {})
+      expect(result.lines).toEqual(["err: --night picks a turn's part: give --turn <total> with it"])
+      expect(result.files).toEqual([])
     })
   )
 })

@@ -11,11 +11,13 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import type * as Scope from "effect/Scope"
+import * as ScopedRef from "effect/ScopedRef"
 import * as Semaphore from "effect/Semaphore"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -107,22 +109,44 @@ const answerFor = (entries: ReadonlyArray<Diagnostic>): TypeCheckAnswer => {
 }
 
 /**
+ * How much memory the compiler may keep between two questions.
+ *
+ * @category models
+ */
+export interface CompilerMemory {
+  /**
+   * The bytes in use now.
+   */
+  readonly used: Effect.Effect<number, RepoError>
+  /**
+   * The compiler is replaced when an answer leaves more than this in use.
+   */
+  readonly keepAtMost: number
+}
+
+// The client starts its process at its first request, so a replacement uses no memory while the old one closes.
+const openCompiler = Effect.acquireRelease(
+  Effect.sync(() => new API()),
+  (client) => Effect.promise(() => client.close()).pipe(Effect.ignoreCause({ log: true }))
+)
+
+/**
  * Keep only the latest physical project. A different checkout or configuration replaces it.
+ *
+ * **Details**
+ *
+ * The compiler keeps memory from every project it has answered for. When an answer leaves more in use than
+ * `memory` allows, a new compiler replaces it before the next question starts. A question asked meanwhile waits.
  *
  * @category constructors
  */
-export const makeChecker = Effect.fn("TypeCheck.makeChecker")(function* (): Effect.fn.Return<
-  TypeCheckShape,
-  never,
-  Path.Path | FileSystem.FileSystem | Digest.Digest | Scope.Scope
-> {
+export const makeChecker = Effect.fn("TypeCheck.makeChecker")(function* (
+  memory: CompilerMemory
+): Effect.fn.Return<TypeCheckShape, never, Path.Path | FileSystem.FileSystem | Digest.Digest | Scope.Scope> {
   const path = yield* Path.Path
   const fs = yield* FileSystem.FileSystem
   const digest = yield* Digest.Digest
-  const api = yield* Effect.acquireRelease(
-    Effect.sync(() => new API()),
-    (client) => Effect.promise(() => client.close())
-  )
+  const compiler = yield* ScopedRef.fromAcquire(openCompiler)
   const lock = yield* Semaphore.make(1)
   let previous: string | undefined
   const inspectProject = Effect.fnUntraced(function* (input: {
@@ -132,6 +156,7 @@ export const makeChecker = Effect.fn("TypeCheck.makeChecker")(function* (): Effe
     readonly hash: string
   }): Effect.fn.Return<TypeCheckAnswer, PlatformError.PlatformError, Scope.Scope> {
     const { config, file, bytes, hash } = input
+    const api = yield* ScopedRef.get(compiler)
     // Other sessions can change any dependency between edits. Refresh the whole project before answering.
     const closeProjects = P.isNotUndefined(previous) && previous !== config ? [previous] : []
     const snapshot = yield* Effect.acquireRelease(
@@ -163,20 +188,49 @@ export const makeChecker = Effect.fn("TypeCheck.makeChecker")(function* (): Effe
     const bytes = yield* fs.readFile(file)
     const hash = yield* digest.digestHex(Digest.sha256, bytes)
     if (hash !== question.sha256) return changed
+    const api = yield* ScopedRef.get(compiler)
     const config = yield* configFor({ api, path, root, file })
     if (P.isUndefined(config)) return unknownFile
     return yield* inspectProject({ config, file, bytes, hash })
   })
-  const ask = Effect.fn("TypeCheck.ask")(
-    (question: TypeCheckQuestion) =>
-      check(question).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.scoped, lock.withPermits(1)),
-    Effect.catchCause(() => Effect.succeed(unknownFile))
+  const replaceHeavyCompiler = Effect.fnUntraced(
+    function* (): Effect.fn.Return<void, RepoError> {
+      const used = yield* memory.used
+      if (used <= memory.keepAtMost) return
+      previous = undefined
+      yield* ScopedRef.set(compiler, openCompiler)
+      yield* Effect.logInfo(`Replaced the compiler at ${used} bytes in use.`)
+    },
+    // The question already has its answer, which a failure here must not take away.
+    Effect.ignoreCause({ log: true })
+  )
+  const ask = Effect.fn("TypeCheck.ask")((question: TypeCheckQuestion) =>
+    check(question).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.scoped,
+      Effect.catchCause(() => Effect.succeed(unknownFile)),
+      Effect.tap(() => replaceHeavyCompiler()),
+      lock.withPermits(1)
+    )
   )
   return TypeCheck.of({ ask })
 })
 
 const failure = () =>
   RepoError.make({ path: "check type-server", message: "Use the capped inventory-type-check user service." })
+
+// One question can briefly need about 0.5 GiB more than it keeps, and the service stops at 2 GiB.
+const keptMemory = 1.25 * 1024 ** 3
+
+// The group's total also counts file cache, which the kernel frees by itself.
+const anonymousMemory = Effect.fnUntraced(function* (
+  group: string
+): Effect.fn.Return<number, RepoError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const stat = yield* fs.readFileString(`/sys/fs/cgroup${group}/memory.stat`).pipe(Effect.mapError(failure))
+  const bytes = Str.match(/^anon (\d+)$/m)(stat).pipe(O.flatMap(A.get(1)), O.flatMap(Num.parse))
+  return yield* Effect.fromOption(bytes).pipe(Effect.mapError(failure))
+})
 
 const serve = (checker: TypeCheckShape) =>
   Effect.callback<never, RepoError>((resume) => {
@@ -228,7 +282,10 @@ const runServer = Effect.fn("TypeCheck.runServer")(function* (): Effect.fn.Retur
   if (!Str.endsWith("/inventory-type-check.service")(group)) return yield* failure()
   const limit = yield* fs.readFileString(`/sys/fs/cgroup${group}/memory.max`).pipe(Effect.mapError(failure))
   if (Str.trim(limit) !== "2147483648") return yield* failure()
-  const checker = yield* makeChecker()
+  const used = anonymousMemory(group).pipe(Effect.provideService(FileSystem.FileSystem, fs))
+  // An unreadable count would leave the compiler growing to the limit, so it refuses the start.
+  yield* used
+  const checker = yield* makeChecker({ used, keepAtMost: keptMemory })
   return yield* serve(checker)
 })
 
