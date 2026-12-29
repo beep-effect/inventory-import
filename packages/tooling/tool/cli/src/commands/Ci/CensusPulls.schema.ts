@@ -140,6 +140,10 @@ export class PullRequestRead extends S.Opaque<PullRequestRead, { readonly brand:
   S.Struct({
     ...opened,
     ...closing,
+    mergeCommit: S.String.pipe(
+      S.annotateKey({ description: "The commit its merge made on the base branch; null when it was not merged" }),
+      S.OptionFromNullOr
+    ),
     paths: S.Array(S.String).pipe(S.annotateKey({ description: "The file paths read" })),
     fileCount: S.OptionFromNullOr(S.Int.check(S.isGreaterThanOrEqualTo(0))).pipe(
       S.annotateKey({ description: "How many files GitHub says it changes; null when it gave no file list" })
@@ -160,6 +164,7 @@ export declare namespace PullRequestRead {
     readonly createdAt: string
     readonly closedAt: string | null
     readonly mergedAt: string | null
+    readonly mergeCommit: string | null
     readonly paths: ReadonlyArray<string>
     readonly fileCount: number | null
   }
@@ -257,6 +262,12 @@ export class PullRequestNode extends S.Opaque<PullRequestNode, { readonly brand:
     ...opened,
     updatedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it was last updated" })),
     ...closing,
+    mergeCommit: S.Struct({
+      oid: S.String.pipe(S.annotateKey({ description: "The commit's name" }))
+    }).pipe(
+      S.annotateKey({ description: "The commit its merge made; null when it was not merged" }),
+      S.OptionFromNullOr
+    ),
     files: S.OptionFromNullOr(FilesPage).pipe(
       S.annotateKey({ description: "Its first page of changed files; null when GitHub gives none" })
     )
@@ -277,6 +288,7 @@ export declare namespace PullRequestNode {
     readonly updatedAt: string
     readonly closedAt: string | null
     readonly mergedAt: string | null
+    readonly mergeCommit: { readonly oid: string } | null
     readonly files: FilesPage.Encoded | null
   }
 }
