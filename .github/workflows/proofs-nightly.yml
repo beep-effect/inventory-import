@@ -26,6 +26,10 @@ on:
         description: "With part: which one, of how many"
         type: string
         default: "1/13"
+      night:
+        description: "With night or walks: a whole number, such as 12, that picks the walks' seed and the turns. Give each run the next one. Empty: the day's own"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -41,6 +45,8 @@ jobs:
     name: Fleet
     if: ${{ github.event_name == 'schedule' || inputs.run == 'night' }}
     uses: beep-effect/inventory-import/.github/workflows/fleet-proofs-nightly.yml@main
+    with:
+      night: ${{ inputs.night }}
     permissions:
       contents: read
       issues: write
@@ -116,6 +122,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Search one half
         timeout-minutes: 15
+        env:
+          EXPLORE_SEED: ${{ inputs.night }}
         run: bunx turbo run explore --filter=@inventory/catalog-domain --summarize -- ${{ matrix.file }}
 
   # Every mutant of every package judged both ways, on its recorded evidence first and with every file run. A verdict

@@ -215,7 +215,8 @@ What the evidence alone cannot show is a mutant that also stops another test fil
 to hold where a story was kept (`improvement`). For those, a job of every night runs the next part of the
 mutants with every file (`--turn`), here and in every other package, and prints which part it ran. It takes 55 nights to
 go round this package's mutants. A night starts at 08:00 UTC, so a run GitHub starts late still takes its own night's
-part. The part of a night that never ran waits for the next round.
+part. The part of a night that never ran waits for the next round. A dispatch can give a night number in place of the
+day (`--night`): runs started back to back each take the next number, and so the next part.
 
 ## Commands
 
@@ -243,7 +244,8 @@ take, set in each copy only; it must be below `--timeout`, since a run stopped f
 `--judge every-file|evidence-first|compare` (what a mutant is judged on, `every-file` unless given; `compare` judges
 each both ways, prints each verdict that differs and fails on any; `--sample` refuses all but `every-file`),
 `--shard i/n` (one part: every nth mutant, or one dealt by weight under the other two ways of judging) and `--turn n`
-(the night's part of `n`, dealt by weight; `i/n` for one by name).
+(the night's part of `n`, dealt by weight; `i/n` for one by name), with `--night N` to count that part from a number
+in place of tonight's.
 Exactly one of `--all`, `--sample`, `--only` and `--list`. It needs `bun install` to have run (it uses the
 repository's `node_modules/vitest`) and `node` on the path.
 
