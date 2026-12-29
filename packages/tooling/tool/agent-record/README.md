@@ -370,9 +370,11 @@ One client's file, or one line that ran in their folder, makes the thread theirs
 With neither, one line that ran in a folder listed private keeps the whole thread private, and so does one file that a
 tool opened there. `agents owners` counts the sessions that are private by such a file alone. Folders on no list count by
 most: the thread is yours when more of its lines ran in your folders than in those, and a tie is not enough. Every line
-counts once, however many copies of the thread hold it. Where nothing tells whether two lines are the same one, only the
-longest copy's lines in your folders count for you, and every copy's lines elsewhere count against you. So a thread can
-wait though most of it was yours: when a transcript of it is gone, or when its lines carry no identifier.
+counts once, however often the thread's transcripts hold it. In your folders, only the lines of the session that holds the
+most lines count for you. In other folders, every line counts against you unless it is known to be a copy of one that ran
+in the same folder. A line that is held twice with different folders can count in both. So a thread can wait though most
+of it was yours: when two forks of it both went on in your folders, when a transcript of it is gone or was replaced, or
+when its lines carry no identifier.
 
 A tool's file is judged as a line's folder is: by the longest listed folder that holds it, by the remote of its
 repository, and by every place a link leads through. A linked worktree or a submodule counts as the repository that

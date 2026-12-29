@@ -174,10 +174,10 @@ export const holdRun = Effect.fn("agents.holdRun")(function* (
   const another = ViewStopped.make({
     reason: `Another run captures threads on this machine, so this one stops. Run it again once that one is done. If none is running, the last mark in ${running} was left behind, and it stops counting ten minutes after its time.`
   })
-  const now = yield* DateTime.now
   const isSilent = Effect.fnUntraced(function* (mark: string): Effect.fn.Return<boolean, PlatformError.PlatformError> {
     const { mtime } = yield* fs.stat(mark)
     if ((yield* fs.readFileString(mark)) === ended) return true
+    const now = yield* DateTime.now
     return mtime.pipe(
       O.flatMap(DateTime.make),
       O.map(DateTime.distance(now)),

@@ -4,15 +4,17 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
+import * as Str from "effect/String"
 
 import { ClientName, ClientOwner, MineOwner, OwnerList } from "@beep/agent-record-model/Owner"
 
 import { runOutcomeReader } from "../../src/Outcomes.task.ts"
 import type { PlannedFails, PlannedNeeds, Where } from "./PlannedRun.fixture.ts"
-import { machine } from "./PlannedRun.fixture.ts"
+import { machine, runAt } from "./PlannedRun.fixture.ts"
 
 /** What a run over real repositories may fail with. */
 export type WorkshopFails = PlannedFails | Effect.Error<ReturnType<typeof runOutcomeReader>>
@@ -64,3 +66,19 @@ export const workshop = Effect.fnUntraced(function* (): Effect.fn.Return<Worksho
 /** A line in which an agent read a file. */
 export const opened = ({ file, session }: { readonly file: string; readonly session: string }): string =>
   `{"type":"assistant","uuid":"${session}-read","message":{"model":"example-model","content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"${file}"}}]}}\n`
+
+/** By which rule the next run places each thread. */
+export const rulesOf = (where: Workshop["where"]) =>
+  Effect.map(runAt(where), ({ own }) =>
+    A.map(
+      own.read.threads,
+      ({ parts, placement }) =>
+        `${A.join(
+          A.sort(
+            A.map(parts, ({ session }) => session),
+            Str.Order
+          ),
+          " "
+        )} ${placement.rule}`
+    )
+  )

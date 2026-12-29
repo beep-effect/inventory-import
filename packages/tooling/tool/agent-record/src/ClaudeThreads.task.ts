@@ -65,7 +65,7 @@ import { leftOutStill, privateSignsOf, signsFromPrivate } from "./PrivateSigns.r
 import type { StarterCounts, WordsMatch } from "./ThreadLinks.rules.ts"
 import type { SessionStart } from "./ThreadLinks.rules.ts"
 import { asCompared, linkThreads, mayOpenWith } from "./ThreadLinks.rules.ts"
-import type { PathOwners } from "./ThreadSigns.rules.ts"
+import type { PathOwners, ShownPiece } from "./ThreadSigns.rules.ts"
 import {
   Shown,
   beginningOf,
@@ -392,30 +392,19 @@ const withoutSource = (input: {
  * at a compaction holds a summary of what came before, whoever holds the mark of it. So does one that another transcript
  * says it goes on in. Those that an earlier run left out because of a transcript that is gone now are left out still.
  */
-const leftOutAmong = Effect.fn("ClaudeThreads.leftOutAmong")(function* (input: {
+const leftOutAmong = (input: {
   readonly files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
-  readonly models: PrivateModelList
-  readonly readings: FileReadings
+  /** What the transcripts of the private sessions lead to. */
+  readonly told: ReadonlyArray<Pick<Looked, "marks" | "goesOnIn">>
   /** The sessions that an earlier run left out. */
   readonly leftOutBefore: ReadonlyArray<string>
-}): Effect.fn.Return<
-  { readonly withheld: HashSet.HashSet<string>; readonly sourceGone: HashSet.HashSet<string> },
-  never,
-  FileSystem.FileSystem
-> {
-  const { files, models, readings, leftOutBefore } = input
+}): { readonly withheld: HashSet.HashSet<string>; readonly sourceGone: HashSet.HashSet<string> } => {
+  const { files, told, leftOutBefore } = input
   const [open, own] = A.partition(files, (one) => (isPrivateRun(one) ? Result.fail(one) : Result.succeed(one)))
   const begun = A.filterMap(
     A.filter(open, ({ isMain }) => isMain),
     Filter.fromPredicateOption((one) => O.map(compactionOf(one), (mark) => ({ mark, session: one.session })))
   )
-  const told = yield* Effect.forEach(
-    A.filter(own, ({ isMain }) => isMain),
-    // One that can no longer be read is private all the same, and only what follows from it is not known.
-    ({ file, session }) =>
-      readings.looked({ file, read: lookAt({ file, from: 0, session, models }) }).pipe(Effect.option),
-    { concurrency: 1 }
-  ).pipe(Effect.map(A.getSomes))
   const privateMarks = HashSet.fromIterable(A.flatMap(told, ({ marks }) => marks))
   // Only a session with a file is counted.
   const here = HashSet.fromIterable(A.map(files, ({ session }) => session))
@@ -450,7 +439,7 @@ const leftOutAmong = Effect.fn("ClaudeThreads.leftOutAmong")(function* (input: {
     ])
   })
   return { withheld, sourceGone: HashSet.difference(withoutSource({ files, copies }), withheld) }
-})
+}
 
 /** Those without a time come last. Where the times are the same, a message comes before a later half. */
 const byStart = Order.combineAll([
@@ -943,30 +932,27 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         (
           { isSettled, hasBegun },
           lines
-        ): readonly [{ readonly isSettled: boolean; readonly hasBegun: boolean }, ReadonlyArray<FileRead>] => {
+        ): readonly [
+          { readonly isSettled: boolean; readonly hasBegun: boolean },
+          ReadonlyArray<ShownPiece & Pick<FileRead, "beginning" | "isPrivate">>
+        ] => {
+          const piece = shownIn({ lines, isMain })
           if (namesPrivateModel({ lines, models })) {
-            const shown = shownIn({ lines, isMain })
-            return [{ isSettled: true, hasBegun: true }, [Struct.assign(unseen, { shown, isPrivate: true })]]
+            return [{ isSettled: true, hasBegun: true }, [{ ...piece, beginning: O.none(), isPrivate: true }]]
           }
           const beginning = isSettled ? O.none<Beginning>() : beginningOf(lines)
           const isCut = hasBegun ? O.none<boolean>() : beginsCut(lines)
-          const shown = shownIn({ lines, isMain })
+          const shown = withCut({ shown: piece.shown, isCut: O.contains(isCut, true) })
           return [
             { isSettled: isSettled || O.isSome(beginning), hasBegun: hasBegun || O.isSome(isCut) },
-            [
-              FileRead.make({
-                shown: withCut({ shown, isCut: O.contains(isCut, true) }),
-                beginning,
-                isPrivate: false
-              })
-            ]
+            [{ ...piece, shown, beginning, isPrivate: false }]
           ]
         }
       ),
       Stream.takeUntil(({ isPrivate }) => isPrivate)
     )
     const read = yield* Stream.runCollect(pieces)
-    const shown = Shown.sum(A.map(read, (one) => one.shown))
+    const shown = Shown.ofPieces(read)
     if (A.some(read, ({ isPrivate }) => isPrivate)) {
       // What its earlier pieces showed goes too. Only the lines say whose a sub-agent's file beside its parent is.
       const sameThreadAs = isLoneChild ? shown.sameThreadAs : []
@@ -1018,6 +1004,17 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       ).pipe(Effect.map((found) => ({ ...one, ...found }))),
     { concurrency: 1 }
   )
+  // What a private model wrote is private however little of its transcript can be read. Only where it leads is not known.
+  const traced = yield* Effect.forEach(
+    A.filter(looked, (one) => one.isMain && isPrivateRun(one)),
+    ({ file, session }) =>
+      readings.looked({ file, read: lookAt({ file, from: 0, session, models }) }).pipe(
+        Effect.option,
+        Effect.map((told) => ({ session, told }))
+      ),
+    { concurrency: 1 }
+  )
+  const untraced = HashSet.fromIterable(A.flatMap(traced, ({ session, told }) => (O.isNone(told) ? [session] : [])))
   const standing = yield* Effect.forEach(
     R.toEntries(A.groupBy(looked, ({ session }) => session)),
     Effect.fnUntraced(function* ([session, own]): Effect.fn.Return<
@@ -1029,15 +1026,14 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         session,
         mark: yield* hashOf(session),
         files: yield* hashedFiles(filesOf(own)),
-        isRead: A.every(own, ({ got }) => O.isSome(got))
+        isRead: !HashSet.has(untraced, session) && A.every(own, ({ got }) => O.isSome(got))
       }
     }),
     { concurrency: 16 }
   )
-  const { withheld, sourceGone } = yield* leftOutAmong({
+  const { withheld, sourceGone } = leftOutAmong({
     files: looked,
-    models,
-    readings,
+    told: A.getSomes(A.map(traced, ({ told }) => told)),
     leftOutBefore: leftOutStill({ now: standing, learnt: learnt.privates })
   })
   // A private session is read whole for its sign alone. Nothing else that it shows is kept, in the readings neither.
@@ -1045,7 +1041,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     readPieces(file).pipe(
       Stream.map((lines) => shownIn({ lines, isMain })),
       Stream.runCollect,
-      Effect.map(Shown.sum),
+      Effect.map(Shown.ofPieces),
       Effect.option
     )
   const aside = yield* Effect.forEach(
@@ -1363,7 +1359,10 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         files: A.map(own, (one) => ({ session, file: one.file, ran: shownOf(one).ran })),
         lost: recalled.isWhole
           ? []
-          : A.flatMap(O.toArray(recalled.learnt), LearntSession.notHeld(sessionNow({ session, own }).read))
+          : A.flatMap(
+              O.toArray(recalled.learnt),
+              LearntSession.notHeld({ now: sessionNow({ session, own }).read, isReplaced: recalled.isReplaced })
+            )
       })),
       ...A.map(recall.gone, (one) => ({
         session: one.session,

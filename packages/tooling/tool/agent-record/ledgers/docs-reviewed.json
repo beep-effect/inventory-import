@@ -1,5 +1,5 @@
 {
-  "base": "99240ee35dbd4ebace7b915b8f5dfc03851fb03f",
+  "base": "3f06b6c1d03e4bf3e0b5f6171d2e5b1421a8b6b2",
   "exports": {
     "NamespaceDeclaration:Type:@beep/agent-record/AgentRecordTool.CaptureInvariant.Encoded": "45487113760e0b140078bd88d57258d2905e819abc9b091c8407253646e4c461:beaac02d029d26d83c727a5fe732086f9b078b092d17868f4f84c278029fb940",
     "NamespaceDeclaration:Type:@beep/agent-record/AgentRecordTool.CaptureStopped.Encoded": "49035beea7cb6a6d43a76a081176769d80dee1da1dbbaaa66d28a1f6c3d8d9b2:7affad51c7fd64e20c4f3c99ee563c0cddb7c5859c38577e8a56ca1aa7a4c5e8",
@@ -166,6 +166,7 @@
     "RootDeclaration:Type:@beep/agent-record/ThreadSigns.rules.FolderOwners": "a8672b0a1d15ec46b1c9f00710a777d7a35cd01b951c07d484c3ff522a9943fe:3443a3ae3e08a900a4b6727d8b6f74dcf500ae72b9473dc5f32539b2cc4547f4",
     "RootDeclaration:Type:@beep/agent-record/ThreadSigns.rules.GoneFolder": "761371f5288148180f6c35493b89345bebc55a91638658384e040e93c4b0b9ef:5f969a6cd991671444e7ef5ce137d6d575d3e1c36ad577ffeded152b6ad1d780",
     "RootDeclaration:Type:@beep/agent-record/ThreadSigns.rules.PathOwners": "45efecd5dcf8ed17c75e9e2938cbf1bd2b6440e27e00431cc06eb07794cd9296:cc3433e4704c6eb04e26597411eb3d2cedb2d35525de996f3a0926ed989d234f",
+    "RootDeclaration:Type:@beep/agent-record/ThreadSigns.rules.ShownPiece": "8f23c5660dc3f1699507e67cac5b710024338aed8c0672e3a76b85ea8c590345:24578aa197e29ed72199ae8b699117c8e6a7dd9241e19a595b8a6f2ac4de8073",
     "RootDeclaration:Type:@beep/agent-record/Transfer.task.Sent": "2bb24a6a70aeb79bb77295fae393fcd98bedd41d4148757322135665319733cd:782ae19e925cf5ab662b18d87d19b5a35112f393cf990bd76b635f4c8dcd33f5",
     "RootDeclaration:Type:@beep/agent-record/TrimRun.task.ClearedCopy": "6b745a359409de17e659689b666dc967d8e22f3a816606978f291b9253a17631:90664744634bc4c090fb8bfab451e63cdd90db0d0d4292d39a166f1c9d7b812d",
     "RootDeclaration:Type:@beep/agent-record/WrittenPaths.rules.Named": "ca91d42005805a1d8d0a0e4ac34634b0df75848ae20288c50f385c8f6908d815:f728ebfbe8a513778e1210eb102ac3a669047dde4f6ba9a95a5cde8587ee903f",
@@ -351,8 +352,9 @@
     "RootDeclaration:Value:@beep/agent-record/LearntSessions.rules.recallAmong": "224df992d4100d9b52e42137e829206ce3fbabea1efade3263c2c63271c96c87:e4df0cd9db0a16115747c7e2ca716fad87f3d5ec88fcac70224fea1c90dde740",
     "RootDeclaration:Value:@beep/agent-record/LearntSessions.rules.shownBefore": "cf7a42b5f9ccfda77407b7af9d311d8b07c9c902160f42ec94c46105e7301d0d:db42c5fc5f9b060ca523ebc0da67839d38d7d481ce0f7406541b6ddeafa1f812",
     "RootDeclaration:Value:@beep/agent-record/LineEnds.rules.lastNewline": "ad37474093fd6737b3f8c694ecae92fb01c003091022761024ec8bb289fd544f:367706a682f4d49453a931a501117f088d14a98381f19865cb384d4b9eb2225e",
-    "RootDeclaration:Value:@beep/agent-record/LinesOnce.rules.countedOnce": "833bcf62dffb0784a879d91bb453feb9114eabbfc031c243db75c895cae117b1:f079af5258c42d064ec42e0c4f9bca238ada1611825985d6640c346f04be6f1d",
-    "RootDeclaration:Value:@beep/agent-record/LinesOnce.rules.readingsOf": "811f2812126cc5dc47c0af23cd5da52bae0dda7b64fe4565f9a9ebca7497b4f8:1a9cac1ae128dfe6776783da1c9f6574fe5a7458e4dcc91b5c5ddd7a64828c7d",
+    "RootDeclaration:Value:@beep/agent-record/LinesOnce.rules.countedOnce": "859821ea829efecd269638d14c186b135f83b92077bce10d215778cf1daea8f0:f2efc5db9b04a7af44824a8875b68fafb4b04e77b5ecd7a67232e876e9c3b911",
+    "RootDeclaration:Value:@beep/agent-record/LinesOnce.rules.inOneFile": "47ad640b08492db01a64567e0f49c6517900f453a5799121318e4d28b7314333:ec28dd16780278274eb2e16e655cf6dae9e63518bf92a56ccdbc66ef8cf840e0",
+    "RootDeclaration:Value:@beep/agent-record/LinesOnce.rules.readingsOf": "112f4f30efb8f49115e9406ef46df0faf38fd87c26e4cbaa2b4c0dba75e350ae:d8c02deb079aa404b2a0566baa1150ae5ed1f69b099006303b64295c7af230b5",
     "RootDeclaration:Value:@beep/agent-record/LinesOnce.task.countLines": "7a86bf0a75eb8e7b640ba73995bfa5bf764922a60979d1f12f0aba29d7e124bc:adb2c363d3e3ad6617a9ddab1fbe2d4edc543b7825b39b6cbcb9db12734ec95f",
     "RootDeclaration:Value:@beep/agent-record/LinesOnce.task.readingOf": "ab95d17cd4af78e0929bcefb0282ae80628c6aada0639a3fb5de39c9497abdda:df05b83b30f1cea6e31cfd93fca8c69a5fcfb3613ac26f4ba4b25f54520d2bbd",
     "RootDeclaration:Value:@beep/agent-record/LocalEnrollment.EnrolledRepository": "11603c2800e19a798148e1d1e2f52e76ed3cc3354a325426e5403ec5e8b56ec3:607994092fe31a90ac0e0d8c2877e095f602391ee51cff9b84597a65c5cfe66b",

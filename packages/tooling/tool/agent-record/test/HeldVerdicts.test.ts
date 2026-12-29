@@ -24,22 +24,9 @@ import { modelLine } from "./support/ModelLines.fixture.ts"
 import type { PlannedNeeds } from "./support/PlannedRun.fixture.ts"
 import { plant, runAt } from "./support/PlannedRun.fixture.ts"
 import type { WorkshopFails as Fails, Workshop } from "./support/Workshop.fixture.ts"
-import { opened, workshop } from "./support/Workshop.fixture.ts"
+import { opened, rulesOf, workshop } from "./support/Workshop.fixture.ts"
 
 const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
-
-/** By which rule the next run places each thread. */
-const rulesOf = (where: Workshop["where"]) =>
-  Effect.map(runAt(where), ({ own }) =>
-    A.map(
-      own.read.threads,
-      ({ parts, placement }) =>
-        `${A.join(
-          A.map(parts, ({ session }) => session),
-          " "
-        )} ${placement.rule}`
-    )
-  )
 
 /** The same list with one folder more under the person. */
 const alsoMine =

@@ -11,14 +11,15 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
+import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
-import { grouped } from "./Threads.rules.ts"
 import { distinct } from "./WrittenPaths.rules.ts"
 
 /**
@@ -56,6 +57,13 @@ export interface NamedLine {
   readonly copyOf: O.Option<string>
 }
 
+/** A reading as one text, which tells it from any other that differs. */
+const inWords = (reading: ReadonlyArray<LinesIn>): string =>
+  A.join(
+    A.map(reading, ({ session, folder, lines }) => `${session} ${folder} ${lines}`),
+    "\n"
+  )
+
 const linesIn = (reading: ReadonlyArray<LinesIn>): number => Num.sumAll(A.map(reading, ({ lines }) => lines))
 
 /**
@@ -64,12 +72,13 @@ const linesIn = (reading: ReadonlyArray<LinesIn>): number => Num.sumAll(A.map(re
  * **Details**
  *
  * One reading can hold lines of another, and nothing says which. The longest one's are certainly different lines. All
- * those of the others may be among them.
+ * those of the others may be among them. Of two that are equally long, the names decide which one comes first, so that
+ * the answer does not depend on the order in which the files were found.
  *
  * @category getters
  */
 export const countedOnce = (readings: ReadonlyArray<ReadonlyArray<LinesIn>>): ReadonlyArray<CountedLines> => {
-  const longestFirst = Order.mapInput(Order.flip(Num.Order), linesIn)
+  const longestFirst = Order.combine(Order.mapInput(Order.flip(Num.Order), linesIn), Order.mapInput(Str.Order, inWords))
   const ordered = A.sort(readings, longestFirst)
   return A.flatMap(ordered, (reading, place) =>
     A.map(reading, ({ session, folder, lines }) =>
@@ -103,19 +112,8 @@ const counted = (lines: ReadonlyArray<Omit<LinesIn, "lines">>): ReadonlyArray<Li
     }))
   )
 
-/**
- * The lines of a thread's files as readings that each hold a line once.
- *
- * **Details**
- *
- * A copied line keeps the identifier of its source or names it. Sessions that share a line are read as one. One that
- * shares none with the others may have been written anew with other identifiers, so it is a reading of its own. So are
- * the lines without an identifier, and those that ran in another folder by another copy.
- *
- * @see {@link countedOnce} for what is made of them
- * @category getters
- */
-export const readingsOf = (lines: ReadonlyArray<NamedLine>): ReadonlyArray<ReadonlyArray<LinesIn>> => {
+/** Lines by the one that each was first made from, so that all copies of a line have the same identifier. */
+const byFirst = (lines: ReadonlyArray<NamedLine>): ReadonlyArray<Omit<NamedLine, "copyOf">> => {
   const sources = HashMap.fromIterable(
     A.filterMap(
       lines,
@@ -123,7 +121,7 @@ export const readingsOf = (lines: ReadonlyArray<NamedLine>): ReadonlyArray<Reado
     )
   )
   const first = firstOf(sources)
-  const told = A.map(lines, ({ file, session, folder, id, copyOf }) => ({
+  return A.map(lines, ({ file, session, folder, id, copyOf }) => ({
     file,
     session,
     folder,
@@ -132,38 +130,69 @@ export const readingsOf = (lines: ReadonlyArray<NamedLine>): ReadonlyArray<Reado
       O.flatMap(first)
     )
   }))
+}
+
+/**
+ * How many different lines of one file ran in each folder, the folders in the order they first come up in.
+ *
+ * **Details**
+ *
+ * A file can hold the same line twice. Lines without an identifier are taken as different ones.
+ *
+ * @see {@link readingsOf} for the lines of several files
+ * @category getters
+ */
+export const inOneFile = (
+  lines: ReadonlyArray<Pick<NamedLine, "folder" | "id" | "copyOf">>
+): ReadonlyArray<Omit<LinesIn, "session">> => {
+  const told = byFirst(A.map(lines, (line) => ({ ...line, file: "", session: "" })))
+  return A.map(R.toEntries(A.groupBy(told, ({ folder }) => folder)), ([folder, ran]) => {
+    const named = A.getSomes(A.map(ran, ({ id }) => id))
+    return { folder, lines: distinct(named).length + (ran.length - named.length) }
+  })
+}
+
+/**
+ * The lines of a thread's files as readings that each hold a line once.
+ *
+ * **Details**
+ *
+ * A copied line keeps the identifier of its source or names it. It belongs to the session that holds the most lines of
+ * all those that hold it, and the others keep only what that one lacks. Such a rest is a reading of its own, because
+ * some of its lines may have been written anew with other identifiers. So are the lines without an identifier, and those
+ * that ran in another folder by another copy.
+ *
+ * @see {@link countedOnce} for what is made of them
+ * @category getters
+ */
+export const readingsOf = (lines: ReadonlyArray<NamedLine>): ReadonlyArray<ReadonlyArray<LinesIn>> => {
+  const told = byFirst(lines)
   const named = R.values(
     A.groupBy(
       A.filter(told, ({ id }) => O.isSome(id)),
       ({ id }) => O.getOrElse(id, () => "")
     )
   )
-  const groups = grouped(
-    A.map(R.toEntries(A.groupBy(named, ([{ session }]) => session)), ([session, same]) => ({
-      session,
-      sameThreadAs: distinct(
-        A.flatMap(
-          same,
-          A.map((line) => line.session)
-        )
-      ),
-      lines: A.map(same, ([line]) => line)
-    }))
+  const holders = A.flatMap(named, (same) => distinct(A.map(same, ({ session }) => session)))
+  const held = A.groupBy(holders, identity)
+  const lengthOf = ({ session }: Pick<NamedLine, "session">): number =>
+    R.get(held, session).pipe(
+      O.map(A.length),
+      O.getOrElse(() => 0)
+    )
+  const longestFirst = Order.combine(
+    Order.mapInput(Order.flip(Num.Order), lengthOf),
+    Order.mapInput(Str.Order, ({ session }: Pick<NamedLine, "session">) => session)
   )
-  const elsewhere = A.flatMap(named, ([line, ...others]) => A.filter(others, ({ folder }) => folder !== line.folder))
+  const shared = A.map(named, (same) => A.sort(same, longestFirst))
+  const bySession = A.groupBy(
+    A.map(shared, ([line]) => line),
+    ({ session }) => session
+  )
+  const elsewhere = A.flatMap(shared, ([line, ...others]) => A.filter(others, ({ folder }) => folder !== line.folder))
   const unnamed = A.groupBy(
     A.filter(told, ({ id }) => O.isNone(id)),
     ({ file }) => file
   )
-  return A.map(
-    [
-      ...A.map(
-        groups,
-        A.flatMap((one) => one.lines)
-      ),
-      ...R.values(unnamed),
-      ...A.map(elsewhere, A.of)
-    ],
-    counted
-  )
+  return A.map([...R.values(bySession), ...R.values(unnamed), ...A.map(elsewhere, A.of)], counted)
 }

@@ -11,8 +11,11 @@ import { deepStrictEqual } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import type { OwnerList } from "@beep/agent-record-model/Owner"
@@ -171,7 +174,49 @@ const mine = { remotes: ["git.example/x/own"] }
 const acme = { remotes: ["git.example/x/acme-site"] }
 const goesOnInD = '{"type":"continued-in","continuedInSessionId":"d"}\n'
 
+/** A disk that, once told to, gives the beginning of one file and fails on what stands after its last newline. */
+const failingAfter = Effect.fnUntraced(function* (
+  file: string
+): Effect.fn.Return<
+  { readonly disk: FileSystem.FileSystem; readonly fails: Effect.Effect<void> },
+  never,
+  FileSystem.FileSystem
+> {
+  const fs = yield* FileSystem.FileSystem
+  const isFailing = yield* Ref.make(false)
+  const off = PlatformError.badArgument({ module: "FileSystem", method: "readAlloc" })
+  const open = Effect.fnUntraced(function* (
+    ...at: Parameters<FileSystem.FileSystem["open"]>
+  ): Effect.fn.Return<FileSystem.File, PlatformError.PlatformError, Scope.Scope> {
+    const handle = yield* fs.open(...at)
+    if (at[0] !== file || !(yield* Ref.get(isFailing))) return handle
+    const readAlloc: FileSystem.File["readAlloc"] = (size, options) =>
+      BigInt(options?.position ?? 0) > 0n ? Effect.fail(off) : handle.readAlloc(size, options)
+    return Struct.assign(handle, { readAlloc })
+  })
+  return { disk: FileSystem.FileSystem.of(Struct.assign(fs, { open })), fails: Ref.set(isFailing, true) }
+})
+
 layer(services)("a session that a private one says it goes on in", (it) => {
+  it.effect(
+    "stays left out while only the beginning of the private one can be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const { where, clone } = yield* stage()
+      const folder = yield* clone({ folder: "own", remote: "own" })
+      yield* plant({ ...where, session: "d", folder })
+      const p = { ...where, session: "p", folder }
+      const file = yield* plant({ ...p, ends: modelLine("private/one") + goesOnInD })
+      const { disk, fails } = yield* failingAfter(file)
+      // The last line has no end yet, so it is read apart from the others.
+      const grown = plant({ ...p, turns: 9, hour: 30, ends: `${modelLine("private/one")}${goesOnInD}{"type":"user"` })
+      const list = listing({ mine })
+      const found = yield* told({ where, runs: [{ list }, { goes: Effect.andThen(grown, fails) }, {}] }).pipe(
+        Effect.provideService(FileSystem.FileSystem, disk)
+      )
+      deepStrictEqual(found, [[], [], []])
+    }, Effect.scoped)
+  )
+
   it.effect(
     "stays left out after the private one's transcript is deleted",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {

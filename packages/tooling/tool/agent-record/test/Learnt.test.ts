@@ -266,6 +266,32 @@ layer(NodeServices.layer)("what was learnt of owners", (it) => {
   )
 
   it.effect(
+    "stops beside a run that renewed its mark while this one was held up",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const now = yield* Clock.currentTimeMillis
+      yield* leaveMark({ data, number: 1, at: now })
+      const needs = yield* Effect.context<Needs>()
+      const heldUp = TestClock.adjust("11 minutes").pipe(
+        Effect.andThen(leaveMark({ data, number: 1, at: now + 11 * minute })),
+        Effect.orDie,
+        Effect.provideContext(needs)
+      )
+      const slow = FileSystem.FileSystem.of(
+        Struct.assign(fs, { readDirectory: (path: string) => Effect.andThen(heldUp, fs.readDirectory(path)) })
+      )
+      const answer = yield* holdRun(data).pipe(
+        Effect.asVoid,
+        Effect.scoped,
+        Effect.provideService(FileSystem.FileSystem, slow),
+        said
+      )
+      deepStrictEqual(Str.includes("Another run captures")(answer), true)
+    })
+  )
+
+  it.effect(
     "begins at once after a run that is done",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem

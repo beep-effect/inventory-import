@@ -466,11 +466,14 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
    *
    * **Details**
    *
-   * The harness only adds lines, so a copy with as many lines in every folder is the same one, or a newer one.
+   * The harness only adds lines, so a copy with as many lines in every folder is the same one, or a newer one. Where
+   * another file took the place of one, none of its lines are known to be held. They get a name of their own, so that no
+   * later run takes them for lines of the new file.
    */
   static readonly notHeld =
-    (now: LearntSession["read"]) =>
+    ({ now, isReplaced }: { readonly now: LearntSession["read"]; readonly isReplaced: boolean }) =>
     ({ read }: Pick<LearntSession, "read">): LearntSession["read"] => {
+      if (isReplaced) return A.map(read, ({ name, ran }) => ({ name: `replaced ${name}`, ran }))
       const copies = A.groupBy(now, ({ name }) => name)
       return A.filter(read, ({ name, ran }) =>
         A.every(
@@ -502,7 +505,7 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
             )
           : LearntFile.known(A.appendAll(before.files, now.files)),
         shown: Shown.ofCopies([before.shown, now.shown]),
-        read: [...LearntSession.notHeld(now.read)(before), ...now.read],
+        read: [...LearntSession.notHeld({ now: now.read, isReplaced })(before), ...now.read],
         ties: A.dedupe(A.appendAll(before.ties, now.ties)),
         openedIn: A.dedupe(A.appendAll(before.openedIn, now.openedIn)),
         // Those of before that still count are among them.

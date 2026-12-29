@@ -89,7 +89,7 @@ const shownBy = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Shown, S.SchemaError, Path.Path> {
   const shownIn = yield* makeShownIn({ list, home })
   const lines = yield* linesOf(records)
-  return shownIn({ lines, isMain: true })
+  return shownIn({ lines, isMain: true }).shown
 })
 const clientsBy = (...records: ReadonlyArray<unknown>) => Effect.map(shownBy(...records), ({ clients }) => clients)
 const doubtsBy = (...records: ReadonlyArray<unknown>) => Effect.map(shownBy(...records), ({ doubts }) => doubts)
@@ -151,7 +151,7 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
         home
       })
       const lines = yield* linesOf([used({ name: `mcp__${connector}__search` })])
-      const listed = shownIn({ lines, isMain: true })
+      const listed = shownIn({ lines, isMain: true }).shown
       deepStrictEqual([listed.clients, listed.doubts], [[acme], []])
       const named = yield* Effect.forEach(
         [typed({ says: "What did ACME Corp want?" }), { type: "attachment", cwd: work, attachment: queued }],
@@ -217,7 +217,7 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
         { type: "file-history-snapshot", cwd: 3 },
         { type: "user", cwd: 3 }
       ])
-      const shown = shownIn({ lines: `${lines}{"type":"user","cwd":\n`, isMain: false })
+      const { shown } = shownIn({ lines: `${lines}{"type":"user","cwd":\n`, isMain: false })
       deepStrictEqual(shown.sameThreadAs, ["compacted", "resumed", "copied", "branched", "forked"])
       deepStrictEqual(shown.goesOnIn, ["went on in"])
       deepStrictEqual(shown.startedBy, ["starter", "some later way"])
@@ -323,8 +323,8 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Path.Path> {
       const shownIn = yield* makeShownIn({ list, home })
       const lines = yield* linesOf([typed({ says: "What did Acme Corp want?" })])
-      deepStrictEqual(shownIn({ lines, isMain: true }).doubts, ["ClientNamed"])
-      deepStrictEqual(shownIn({ lines, isMain: false }).doubts, [])
+      deepStrictEqual(shownIn({ lines, isMain: true }).shown.doubts, ["ClientNamed"])
+      deepStrictEqual(shownIn({ lines, isMain: false }).shown.doubts, [])
       const asked = yield* doubtsBy(typed({ says: "Acme Corp", isSidechain: true }))
       deepStrictEqual(asked, [])
     })
@@ -376,10 +376,10 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
       })
       const read = (server: string) => used({ name: "ReadMcpResourceTool", input: { server, uri: "a:b" } })
       const client = yield* linesOf([read("plugin:acme:files")])
-      deepStrictEqual(shownIn({ lines: client, isMain: true }).clients, [acme])
+      deepStrictEqual(shownIn({ lines: client, isMain: true }).shown.clients, [acme])
       const shared = yield* Effect.forEach(
         [read("claude.ai Mail"), used({ name: "mcp__claude_ai_Mail__search" })],
-        (record) => Effect.map(linesOf([record]), (lines) => shownIn({ lines, isMain: true }).doubts),
+        (record) => Effect.map(linesOf([record]), (lines) => shownIn({ lines, isMain: true }).shown.doubts),
         { concurrency: 1 }
       )
       deepStrictEqual(shared, [["SharedServer"], ["SharedServer"]])

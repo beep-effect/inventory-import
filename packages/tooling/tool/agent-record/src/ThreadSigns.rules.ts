@@ -22,6 +22,7 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { ListedOwner } from "@beep/agent-record-model/Owner"
 import { ClientName, Owner, OwnerList } from "@beep/agent-record-model/Owner"
@@ -32,6 +33,7 @@ import type { Beginning } from "./ClaudeLine.schema.ts"
 import { SignLine } from "./ClaudeLine.schema.ts"
 import { readName } from "./ClaudeTranscript.schema.ts"
 import type { CountedLines, NamedLine } from "./LinesOnce.rules.ts"
+import { inOneFile } from "./LinesOnce.rules.ts"
 import { distinct, makeWrittenPaths } from "./WrittenPaths.rules.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -50,6 +52,20 @@ const inEachFolder = (input: {
     R.toEntries,
     A.map(([folder, ran]) => ({ folder, lines: input.count(A.map(ran, ({ lines }) => lines)) }))
   )
+
+/** A line that ran in a folder, as one file tells it. */
+type RanLine = Pick<NamedLine, "folder" | "id" | "copyOf">
+
+/**
+ * What a piece of one file shows, with its lines that ran in a folder
+ *
+ * @see {@link Shown.ofPieces} for what the whole file shows
+ * @category models
+ */
+export interface ShownPiece {
+  readonly shown: Shown
+  readonly lines: ReadonlyArray<RanLine>
+}
 
 /**
  * What files of one session show about whose thread it is
@@ -104,6 +120,12 @@ export class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
       compactions: distinct(A.flatMap(several, ({ compactions }) => compactions)),
       told: A.flatMap(several, ({ told }) => told),
       unread: Num.sumAll(A.map(several, ({ unread }) => unread))
+    })
+
+  /** What the pieces of one file show together. A line that stands in several of them counts once. */
+  static readonly ofPieces = (pieces: ReadonlyArray<ShownPiece>): Shown =>
+    Struct.assign(Shown.sum(A.map(pieces, ({ shown }) => shown)), {
+      ran: inOneFile(A.flatMap(pieces, ({ lines }) => lines))
     })
 
   /** What several copies of one file show together. They hold the same lines, so the most in one folder count. */
@@ -226,30 +248,38 @@ const valuesIn = (lines: string) => {
   return { values, isCutOff }
 }
 
+/** The lines that can show whose a thread is, each as it stands and as it was read, or nothing for an unread one. */
+const judgedIn = (values: ReadonlyArray<O.Option<unknown>>) =>
+  // A record of another kind shows nothing. One of a known kind that does not decode is unread, as broken JSON is.
+  A.map(
+    A.filter(values, (value) => O.isNone(value) || SignLine.isJudged(value.value)),
+    O.flatMap((value) => O.map(SignLine.decodeUnknownOption(value), (line) => ({ value, line })))
+  )
+
+/** Those of the read lines that ran in a folder, with their names. */
+const ranAmong = (read: ReadonlyArray<{ readonly value: unknown; readonly line: SignLine }>): ReadonlyArray<RanLine> =>
+  A.filterMap(
+    read,
+    Filter.fromPredicateOption(({ value, line }) =>
+      O.map(line.cwd, (folder) => {
+        const name = readName(value)
+        return {
+          folder,
+          id: O.flatMap(name, ({ uuid }) => uuid),
+          copyOf: O.flatMap(name, ({ forkedFrom }) => O.flatMap(forkedFrom, ({ messageUuid }) => messageUuid))
+        }
+      })
+    )
+  )
+
 /**
  * The lines that ran in a folder, as {@link Shown} counts them, with what tells each from every other.
  *
  * @see {@link readingsOf} for how the same line is found in several files
  * @category converting
  */
-export const linesThatRan = (lines: string): ReadonlyArray<Pick<NamedLine, "folder" | "id" | "copyOf">> =>
-  A.filterMap(
-    A.getSomes(valuesIn(lines).values),
-    Filter.fromPredicateOption((value) =>
-      O.liftPredicate(SignLine.isJudged)(value).pipe(
-        O.flatMap(SignLine.decodeUnknownOption),
-        O.flatMap(({ cwd }) => cwd),
-        O.map((folder) => {
-          const name = readName(value)
-          return {
-            folder,
-            id: O.flatMap(name, ({ uuid }) => uuid),
-            copyOf: O.flatMap(name, ({ forkedFrom }) => O.flatMap(forkedFrom, ({ messageUuid }) => messageUuid))
-          }
-        })
-      )
-    )
-  )
+export const linesThatRan = (lines: string): ReadonlyArray<RanLine> =>
+  ranAmong(A.getSomes(judgedIn(valuesIn(lines).values)))
 
 /**
  * Make the reader of a session's lines for one list of owners.
@@ -265,7 +295,7 @@ export const linesThatRan = (lines: string): ReadonlyArray<Pick<NamedLine, "fold
 export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
   readonly list: OwnerList
   readonly home: string
-}): Effect.fn.Return<(part: { readonly lines: string; readonly isMain: boolean }) => Shown, never, Path.Path> {
+}): Effect.fn.Return<(part: { readonly lines: string; readonly isMain: boolean }) => ShownPiece, never, Path.Path> {
   const path = yield* Path.Path
   const { list, home } = input
   const ofPath = remembered(OwnerList.ofPath(list))
@@ -298,16 +328,10 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
 
   return ({ lines, isMain }) => {
     const { values, isCutOff } = valuesIn(lines)
-    // A record of another kind shows nothing. One of a known kind that does not decode is unread, as broken JSON is.
-    const judged = A.map(
-      A.filter(values, (value) => O.isNone(value) || SignLine.isJudged(value.value)),
-      O.flatMap(SignLine.decodeUnknownOption)
-    )
-    const read = A.getSomes(judged)
-    const folders = A.filterMap(
-      read,
-      Filter.fromPredicateOption(({ cwd }) => cwd)
-    )
+    const judged = judgedIn(values)
+    const whole = A.getSomes(judged)
+    const read = A.map(whole, ({ line }) => line)
+    const ran = ranAmong(whole)
     const given = A.flatMap(read, (line) =>
       A.map(SignLine.opening(line), (value) => written.inInput({ value, from: folderOf(line) }))
     )
@@ -316,11 +340,8 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
     const servers = A.dedupe(A.flatMap(read, SignLine.servers))
     const asked = signsOfServers(servers)
     const started = A.flatMap(read, SignLine.starters)
-    return Shown.make({
-      ran: A.map(R.toEntries(A.groupBy(folders, (folder) => folder)), ([folder, ran]) => ({
-        folder,
-        lines: ran.length
-      })),
+    const shown = Shown.make({
+      ran: inOneFile(ran),
       clients: A.dedupe([
         ...A.filterMap(A.map(paths, ofPath), Filter.fromPredicateOption(O.flatMap(clientOf))),
         ...asked.clients
@@ -349,6 +370,7 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
       told: A.flatMap(read, SignLine.told),
       unread: judged.length - read.length
     })
+    return { shown, lines: ran }
   }
 })
 

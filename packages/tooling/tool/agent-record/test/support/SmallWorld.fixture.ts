@@ -86,8 +86,13 @@ export interface Names {
   readonly hiddenRemotes: ReadonlyArray<string>
 }
 
+/** How a fork's file holds its source's lines: as they were, all of them twice, or under other identifiers after the first. */
+export const copyings = ["Same", "Twice", "Anew"] as const
+export type Copying = (typeof copyings)[number]
+
 /** One invented machine: what stands there before each run, and the threads on it. */
 export interface SmallWorld {
+  readonly copying: Copying
   readonly times: ReadonlyArray<Stands>
   readonly threads: ReadonlyArray<Used>
   /** The list of owners at each time. */
@@ -221,6 +226,7 @@ export const smallWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> 
     { concurrency: 1 }
   )
   return {
+    copying: "Same",
     times: [first, second, third],
     threads,
     lists: yield* Effect.flatMap(edited(unlisted), someLists),
@@ -274,6 +280,7 @@ export const quietWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> 
     return { ...quiet, from, first: used, later: A.map(one.later, () => used), copyOf: isCopy ? ["s1"] : [] }
   })
   return {
+    copying: "Same",
     times: [{ ...start, at: first, link: yield* near, isShut }, ...since],
     threads: yield* Effect.forEach(threads, usedBy, { concurrency: 1 }),
     // A first list that names one of the folders decides most of it alone.
@@ -354,6 +361,26 @@ export const wideWorld = Effect.gen(function* (): Effect.fn.Return<SmallWorld> {
     lists: A.map(world.lists, (names, time) => (time >= since === isTakenOut ? names : adding(names)))
   }
 })
+
+/**
+ * A quiet machine whose fork holds its source's lines in another way. The source ran in the person's own repository and
+ * the fork went on in another folder, so that the lines counted twice would make the thread the person's.
+ */
+export const copiedAs = (copying: Copying): Effect.Effect<SmallWorld> =>
+  Effect.map(quietWorld, (world) => {
+    const [away = "own"] = A.flatMap(world.threads, ({ session, home }) => (session === "s2" ? [home] : []))
+    const homeOf = ({ session, home }: Used): string => (session === "f1" ? away : session === "s2" ? "own" : home)
+    return { ...world, copying, threads: A.map(world.threads, (one) => ({ ...one, home: homeOf(one) })) }
+  })
+
+/** What a fork's file holds of its source, whose lines these are. */
+const copiedLines = ({ lines: some, copying }: { readonly lines: string; readonly copying: Copying }): string => {
+  if (copying === "Twice") return some + some
+  const [first, ...others] = Str.split(some, `"uuid":"`)
+  return copying === "Same"
+    ? some
+    : A.join([first, ...A.take(others, 1), ...A.map(A.drop(others, 1), (one) => `anew ${one}`)], `"uuid":"`)
+}
 
 /** The list of owners with those names, for the folder that everything stands in. */
 export const listOf = ({ code, names }: { readonly code: string; readonly names: Names }): OwnerList => {
@@ -495,12 +522,13 @@ export const plantAll = Effect.fnUntraced(function* (at: {
   readonly projects: string
   readonly code: string
   readonly threads: ReadonlyArray<Used>
+  readonly copying: Copying
   readonly named: (session: string) => string
   readonly inOrder: (paths: ReadonlyArray<string>) => ReadonlyArray<string>
   readonly now: Stands
   readonly time: number
 }): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
-  const { projects, code, threads, named, inOrder, now, time } = at
+  const { projects, code, threads, copying, named, inOrder, now, time } = at
   const fs = yield* FileSystem.FileSystem
   yield* fs.remove(projects, { recursive: true, force: true })
   yield* Effect.forEach(
@@ -529,7 +557,8 @@ export const plantAll = Effect.fnUntraced(function* (at: {
         const of = named(source.session)
         const first = A.join(linesOf(of)(source.first), "")
         const names = one.isNaming ? link(source.session) : ""
-        return transcriptOf({ session: of, folder: `${code}/${source.home}`, turns: 2, ends: first + names })
+        const begins = transcriptOf({ session: of, folder: `${code}/${source.home}`, turns: 2, ends: first })
+        return copiedLines({ lines: begins, copying }) + names
       })
       const text = A.join(begun, "") + transcriptOf({ session, folder, turns: 2, ends: A.join(ends, "") })
       return Effect.flatMap(plant({ projects, session, folder }), (file) =>

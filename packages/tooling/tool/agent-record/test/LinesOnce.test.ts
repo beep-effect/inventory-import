@@ -18,27 +18,11 @@ import * as Digest from "effect/crypto/Digest"
 import { OwnerList, PrivateOwner } from "@beep/agent-record-model/Owner"
 
 import type { PlannedNeeds } from "./support/PlannedRun.fixture.ts"
-import { plant, plantBeside, runAt, transcriptOf } from "./support/PlannedRun.fixture.ts"
+import { plant, plantBeside, transcriptOf } from "./support/PlannedRun.fixture.ts"
 import type { WorkshopFails as Fails, Workshop } from "./support/Workshop.fixture.ts"
-import { workshop } from "./support/Workshop.fixture.ts"
+import { rulesOf, workshop } from "./support/Workshop.fixture.ts"
 
 const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
-
-/** By which rule the next run places each thread. */
-const rulesOf = (where: Workshop["where"]) =>
-  Effect.map(runAt(where), ({ own }) =>
-    A.map(
-      own.read.threads,
-      ({ parts, placement }) =>
-        `${A.join(
-          A.sort(
-            A.map(parts, ({ session }) => session),
-            Str.Order
-          ),
-          " "
-        )} ${placement.rule}`
-    )
-  )
 
 /** Some turns, each a line that names itself by the session it was first written in. */
 interface Turns {
@@ -212,6 +196,72 @@ layer(services)("where a thread ran", (it) => {
       })
       const rules = yield* rulesOf(where)
       deepStrictEqual(rules, ["f p NoOwner"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "counts a line once that one file holds twice, by its identifier or by the line it was made from",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const rules = yield* Effect.forEach(
+        ["", `,"forkedFrom":{"sessionId":"p","messageUuid":"p-0"}`],
+        Effect.fnUntraced(function* (from): Effect.fn.Return<ReadonlyArray<string>, Fails, PlannedNeeds> {
+          const { where, own, strange, write } = yield* world()
+          const home = { by: "p", folder: own, turns: 5 }
+          const again = A.join(
+            A.makeBy(5, (turn) => {
+              const named = Str.isNonEmpty(from)
+                ? `"uuid":"again-${turn}"${Str.replace("p-0", `p-${turn}`)(from)}`
+                : `"uuid":"p-${turn}"`
+              return `{"type":"user",${named},"cwd":"${own}","message":{"content":"Go on."}}\n`
+            }),
+            ""
+          )
+          yield* write({ session: "p", begins: again, turns: [home, { by: "p-on", folder: strange, turns: 7 }] })
+          return [...(yield* rulesOf(where)), ...(yield* rulesOf(where))]
+        }),
+        { concurrency: 1 }
+      )
+      deepStrictEqual(rules, [
+        ["p NoOwner", "p NoOwner"],
+        ["p NoOwner", "p NoOwner"]
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "takes no line of a fork for another one where only some of the copied lines kept their identifiers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const { where, own, strange, write } = yield* world()
+      yield* write({ session: "p", turns: [{ by: "p", folder: own, turns: 5 }] })
+      yield* write({
+        session: "f",
+        begins: forkOf("p"),
+        turns: [
+          { by: "p", folder: own, turns: 1 },
+          { by: "f", folder: own, turns: 4 },
+          { by: "f-on", folder: strange, turns: 7 }
+        ]
+      })
+      deepStrictEqual([yield* rulesOf(where), yield* rulesOf(where)], [["f p NoOwner"], ["f p NoOwner"]])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "is the person's where a thread and its fork both went on at home, until nobody's folders come near the longer one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const { where, own, strange, write } = yield* world()
+      const shared = { by: "p", folder: own, turns: 5 }
+      yield* write({ session: "p", turns: [shared, { by: "p-on", folder: own, turns: 3 }] })
+      const forkWith = (turns: number) =>
+        write({
+          session: "f",
+          begins: forkOf("p"),
+          turns: [shared, { by: "f-on", folder: own, turns: 4 }, { by: "f-away", folder: strange, turns }]
+        })
+      yield* forkWith(8)
+      const before = yield* rulesOf(where)
+      yield* forkWith(9)
+      deepStrictEqual([before, yield* rulesOf(where)], [["f p OwnFolder"], ["f p NoOwner"]])
     }, Effect.scoped)
   )
 

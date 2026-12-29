@@ -29,8 +29,9 @@ import { Learnt } from "../src/Learnt.schema.ts"
 import { machineThreads } from "../src/OwnThreads.task.ts"
 import { privateModels } from "./support/ModelLines.fixture.ts"
 import type { PlannedFails, PlannedNeeds } from "./support/PlannedRun.fixture.ts"
-import type { Names, SmallWorld, Stands } from "./support/SmallWorld.fixture.ts"
+import type { Copying, Names, SmallWorld, Stands } from "./support/SmallWorld.fixture.ts"
 import {
+  copiedAs,
   gitOncePerSettings,
   listOf,
   openBox,
@@ -157,7 +158,7 @@ const wrongIn = Effect.fnUntraced(function* (
     readonly time: number
   }): Effect.fn.Return<Told, Fails, PlannedNeeds> {
     yield* standAs({ code, now, before: A.takeRight(A.take(world.times, time), 1) })
-    const planted = { code, threads: world.threads, now, time }
+    const planted = { code, threads: world.threads, copying: world.copying, now, time }
     yield* plantAll({ ...planted, projects: `${root}/one`, named: identity, inOrder: identity })
     yield* plantAll({ ...planted, projects: `${root}/two`, named: turned, inOrder: A.reverse })
     const list = listOf({ code, names })
@@ -208,9 +209,18 @@ const tellingWide = [
   40350, 40425, 40457, 40619, 40724, 40802, 40990, 41002, 41180, 41557, 41608, 41968, 51928, 51940, 63073
 ]
 
+/** Those with a fork that repeats lines, where a line that is counted twice makes the thread the person's. */
+const tellingTwice = [15, 19, 50, 84, 133, 158]
+const tellingAnew = [18, 41, 72, 101, 149]
+
 /** The machine of a number, and the one with more on it. */
 const narrow = (number: number) => ({ seed: `world ${number}`, made: number % 4 === 0 ? smallWorld : quietWorld })
 const wide = (number: number) => ({ seed: `wide ${number}`, made: wideWorld })
+/** A machine where a fork's file holds the lines of its source twice, or holds most of them under new identifiers. */
+const copied = (copying: Copying) => (number: number) => ({
+  seed: `world ${number}`,
+  made: copiedAs(copying)
+})
 
 /** The machines of which something is wrong, each with all that it is. */
 const wrongAmong = (machines: ReadonlyArray<ReturnType<typeof narrow>>) =>
@@ -233,7 +243,9 @@ layer(services)("what earlier runs left, on machines made by chance", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
       const wrong = yield* wrongAmong([
         ...A.map([...A.range(0, 39), ...telling], narrow),
-        ...A.map([...A.range(0, 39), ...tellingWide], wide)
+        ...A.map([...A.range(0, 39), ...tellingWide], wide),
+        ...A.map(tellingTwice, copied("Twice")),
+        ...A.map(tellingAnew, copied("Anew"))
       ]).pipe(Effect.provideServiceEffect(ChildProcessSpawner.ChildProcessSpawner, gitOncePerSettings))
       deepStrictEqual(wrong, [])
     }),

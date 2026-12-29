@@ -265,6 +265,29 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))(
     )
 
     it.effect(
+      "counts the lines of a replaced transcript beside those of the larger one that took its place",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+        const { where, clone } = yield* workshop()
+        const own = yield* clone({ folder: "own", remote: "own" })
+        const strange = yield* clone({ folder: "strange", remote: "strange" })
+        const away = (by: string) => transcriptOf({ session: by, folder: strange, turns: 5 })
+        const session = { ...where, session: "s1", folder: own }
+        // Only the mark that the second one lacks tells that it is another file.
+        const mark = '{"type":"system","subtype":"compact_boundary","uuid":"mark"}\n'
+        yield* plant({ ...session, turns: 1, ends: away("a") + mark })
+        const first = yield* runAt(where)
+        yield* plant({ ...session, turns: 8, hour: 25, ends: away("b") })
+        const second = yield* runAt(where)
+        yield* plant({ ...session, turns: 9, hour: 50, ends: away("b") })
+        const third = yield* runAt(where)
+        deepStrictEqual(
+          A.map([first, second, third], (one) => taken(one.own)),
+          [[], [], []]
+        )
+      }, Effect.scoped)
+    )
+
+    it.effect(
       "stays with the client whose listed folder a link led to when the link is removed",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
         const fs = yield* FileSystem.FileSystem
