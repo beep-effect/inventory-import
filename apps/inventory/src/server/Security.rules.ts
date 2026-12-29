@@ -92,6 +92,10 @@ const purchasingPolicy = A.join(
   "; "
 )
 
+/** What the offline rehearsal answers about one person's prepared browser. No cache may keep it, a private one included. */
+const isPrivateRead = (path: string) =>
+  path === "/api/auth/offline-import" || Str.startsWith("/api/inventory-comparison/")(path)
+
 const encoder = new TextEncoder()
 
 /** A script's SHA-256 hash in base64, as a content security policy names it. */
@@ -185,7 +189,7 @@ export const withSecurityHeaders: {
     request: Request
   ): Effect.fn.Return<Response, UnreadablePage, Digest.Digest> {
     const secured = secure(new Response(response.body, response))
-    if (import.meta.env.MODE === "offline-rehearsal" && new URL(request.url).pathname === "/api/auth/offline-import") {
+    if (import.meta.env.MODE === "offline-rehearsal" && isPrivateRead(new URL(request.url).pathname)) {
       secured.headers.set("Cache-Control", "private, no-store")
       return secured
     }

@@ -821,7 +821,7 @@ layer(
   )
 
   it.effect(
-    "names the seeded operator on both Workers of the offline preview",
+    "names the seeded operator on both Workers of the offline preview, and gives the feed's settings to the site alone",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RenderError,
@@ -830,9 +830,16 @@ layer(
       yield* localInventory.pipe(
         Effect.provideService(ServeProductionBuild, true),
         Effect.provideService(OfflinePreview, O.some({ root: "/synthetic", port: 4456 })),
-        Effect.provideService(GivenLocalSettings, offlineSettings("http://127.0.0.1:4456"))
+        Effect.provideService(
+          GivenLocalSettings,
+          offlineSettings({ origin: "http://127.0.0.1:4456", feed: O.some(Redacted.make("synthetic feed")) })
+        )
       )
       const stack = yield* Alchemy.Stack
+      // The feed's secrets are the site's alone.
+      const feed = yield* readSecret(websiteEnv(stack).INVENTORY_FEED)
+      expect(feed).toBe("synthetic feed")
+      expect(modelEnv(stack)).not.toHaveProperty("INVENTORY_FEED")
       const modelOperators = yield* readSecret(modelEnv(stack).AUTH_OPERATOR_EMAILS)
       const siteOperators = yield* readSecret(websiteEnv(stack).AUTH_OPERATOR_EMAILS)
       expect(modelOperators).toBe("priya@example-works.test")
