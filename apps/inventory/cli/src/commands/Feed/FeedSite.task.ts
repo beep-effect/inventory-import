@@ -39,10 +39,10 @@ export const runningFeed = Effect.fn("feed.running")(function* (): Effect.fn.Ret
   if (O.isNone(secrets)) return O.none()
   const known = secrets.value
   // Compose refuses the port of a service that does not run.
-  const ports = yield* Effect.all({
-    postgres: feed.port({ known, of: "postgres" }),
-    electric: feed.port({ known, of: "electric" })
-  }).pipe(
+  const ports = yield* Effect.all(
+    { postgres: feed.port({ known, of: "postgres" }), electric: feed.port({ known, of: "electric" }) },
+    { concurrency: 1 }
+  ).pipe(
     Effect.asSome,
     Effect.catchTag("CommandFailed", () => Effect.succeedNone)
   )

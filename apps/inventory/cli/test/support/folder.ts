@@ -19,6 +19,7 @@ import * as R from "effect/Record"
 import type * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Command from "effect/cli/Command"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -26,6 +27,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 import type { AppShape, ToolRun } from "../../src/App.service.ts"
 import { App } from "../../src/App.service.ts"
 import { ToolUnstarted } from "../../src/Cli.errors.ts"
+import { Journey } from "../../src/commands/Journey/Journey.service.ts"
 
 /** File contents by path from the app's folder. */
 export type Tree = R.ReadonlyRecord<string, string>
@@ -51,6 +53,9 @@ export const built =
       Effect.flatMap((context) => Effect.provideContext(effect, context)),
       Effect.scoped
     )
+
+/** What the commands of `journey` and `feed` need beside the App: the journeys' own service and randomness. */
+export const journeyServices = Layer.merge(SecureRandom.layerWebCrypto, Journey.layer)
 
 /** Every file of `tree` written under `root`, with the folders it needs. */
 export const planted = Effect.fnUntraced(function* (input: {

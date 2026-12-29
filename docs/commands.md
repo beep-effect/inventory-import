@@ -942,6 +942,7 @@ The app played in a real browser
 | `bun run beep app journey import-sample` | Import the messy sample from the first screen to the Result step and check its counts against the confirm |
 | `bun run beep app journey import-series` | Send a read from each API reference document, then repeat sample imports and verify the surviving inventory after take-back |
 | `bun run beep app journey offline-import-draft` | Reopen a synthetic inventory CSV offline and verify the private edit history |
+| `bun run beep app journey inventory-comparison-feed` | Compare an offline review with a synced copy of the inventory, and break the feed |
 | `bun run beep app journey take-back` | Import the messy sample, take it back on the Result step, and check every item it created is gone and the take-back recorded |
 | `bun run beep app journey take-back-kept` | Edit one imported item and verify that taking back the import preserves its identity and cost |
 

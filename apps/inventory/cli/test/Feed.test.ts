@@ -14,6 +14,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -24,7 +25,6 @@ import type * as Scope from "effect/Scope"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 import type * as ChildProcess from "effect/process/ChildProcess"
@@ -45,10 +45,9 @@ import { FeedSecrets } from "../src/commands/Feed/Feed.schema.ts"
 import { feedProject } from "../src/commands/Feed/Feed.service.ts"
 import { startFeed } from "../src/commands/Feed/FeedStart.task.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
-import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
+import { built, cliOf, journeyServices, noTools, ranIn } from "./support/folder.ts"
 
-const feed = (words: ReadonlyArray<string>) =>
-  cliOf(feedCommand)(words).pipe(built(Layer.merge(SecureRandom.layerWebCrypto, Journey.layer)))
+const feed = (words: ReadonlyArray<string>) => cliOf(feedCommand)(words).pipe(built(journeyServices))
 
 /** Runs `effect` as the child that already holds this checkout's lock. */
 const holdingLock = <Out, E, Needs>(effect: Effect.Effect<Out, E, Needs>) =>
@@ -130,7 +129,7 @@ const servingSite = Effect.fnUntraced(function* (health: number): Effect.fn.Retu
     readonly kept: string
     readonly started: ReadonlyArray<string>
   },
-  unknown,
+  never,
   App | NodeServices.NodeServices | HttpClient.HttpClient | Scope.Scope
 > {
   const whole = yield* App
@@ -173,13 +172,10 @@ const servingSite = Effect.fnUntraced(function* (health: number): Effect.fn.Retu
   })
   return yield* run.pipe(
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: whole.dir })),
-    built(
-      Layer.merge(SecureRandom.layerWebCrypto, Journey.layer).pipe(
-        Layer.provideMerge(App.inFolder(whole.file("apps", "inventory")))
-      )
-    ),
+    built(journeyServices.pipe(Layer.provideMerge(App.inFolder(whole.file("apps", "inventory"))))),
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-    Effect.provideService(FetchHttpClient.Fetch, answering)
+    Effect.provideService(FetchHttpClient.Fetch, answering),
+    Effect.orDie
   )
 })
 
@@ -265,6 +261,31 @@ describe("the inventory feed's commands", () => {
       })
       assertSuccess(ran.result, undefined)
       expect([ran.out, ran.err]).toEqual([[], []])
+    })
+  )
+
+  it.effect(
+    "publishes Electric on a port it is given, and lets Docker choose otherwise",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { calls, tools } = dockerAnswering("")
+      const ran = yield* ranIn({
+        tree: {},
+        tools,
+        run: holdingLock(
+          Effect.gen(function* () {
+            const project = yield* feedProject
+            const known = FeedSecrets.mint()
+            yield* project.compose({ known, words: ["up"], electric: O.some(40_107) })
+            yield* project.compose({ known, words: ["up"] })
+            const ports = pipe(
+              MutableRef.get(calls),
+              A.map(({ env }) => O.fromUndefinedOr(env?.FEED_ELECTRIC_PORT))
+            )
+            expect(ports).toEqual([O.some("40107"), O.none()])
+          })
+        )
+      })
+      assertSuccess(ran.result, undefined)
     })
   )
 

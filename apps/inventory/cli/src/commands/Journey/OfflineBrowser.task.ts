@@ -19,6 +19,7 @@ import { chromium } from "playwright-core"
 
 import { OfflineRequest } from "@inventory/access-contract/Session/OfflineAccess.payload"
 
+import { feedPaths } from "../../../../src/server/ComparisonFeed.data.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import { step } from "./Sample.task.ts"
@@ -26,10 +27,22 @@ import { step } from "./Sample.task.ts"
 const shell = "/offline-import/"
 const staticFile = /^\/offline-import\/(?:assets\/[\w.-]+-[\w-]{8}\.(?:js|css|woff2|wasm|data)|shell-[a-f0-9]+\.js)$/
 
-const isStaticRequest = ({ event, url }: { readonly event: Request; readonly url: URL }) =>
-  event.method() === "GET" &&
+/**
+ * What the traffic count reads of one request. None of it is kept.
+ *
+ * @category models
+ */
+export interface Attempt {
+  readonly method: string
+  readonly url: URL
+  readonly navigation: boolean
+  readonly body: string | null
+}
+
+const isStaticRequest = ({ method, url, navigation }: Attempt) =>
+  method === "GET" &&
   Str.isEmpty(url.search) &&
-  (staticFile.test(url.pathname) || (event.isNavigationRequest() && url.pathname === shell))
+  (staticFile.test(url.pathname) || (navigation && url.pathname === shell))
 
 const decodeRequest = S.decodeUnknownOption(S.fromJsonString(OfflineRequest), { onExcessProperty: "error" })
 
@@ -41,23 +54,49 @@ const decodeRequest = S.decodeUnknownOption(S.fromJsonString(OfflineRequest), { 
  */
 export const onlyRecheck = (body: string | null) => O.exists(decodeRequest(body), OfflineRequest.guards.Recheck)
 
-const isRecheck = ({ event, url }: { readonly event: Request; readonly url: URL }) =>
-  event.method() === "POST" && url.href === url.origin + "/api/auth/offline-import" && onlyRecheck(event.postData())
+const isRecheck = ({ method, url, body }: Attempt) =>
+  method === "POST" && url.href === url.origin + "/api/auth/offline-import" && onlyRecheck(body)
+
+// Electric's own words for its place in a Shape. Any other could carry a row of the file.
+const shapeWords = ["live", "handle", "offset", "cursor", "expired_handle", "cache-buster"]
+
+const isFeedRead = ({ method, url, body }: Attempt) =>
+  method === "GET" &&
+  body === null &&
+  (url.pathname === feedPaths.shape
+    ? A.every(A.fromIterable(url.searchParams.keys()), (word) => A.contains(shapeWords, word))
+    : url.pathname === feedPaths.head && Str.isEmpty(url.search))
+
+/**
+ * Which count a request of the private page belongs to. A read of the inventory feed is expected only where `feed`
+ * says that the site offers one.
+ *
+ * @category converting
+ */
+export const trafficOf =
+  ({ origin, feed }: { readonly origin: string; readonly feed: boolean }) =>
+  (attempt: Attempt): "access" | "feed" | "files" | "unexpected" => {
+    if (attempt.url.origin !== origin) return "unexpected"
+    if (isRecheck(attempt)) return "access"
+    if (isStaticRequest(attempt)) return "files"
+    return feed && isFeedRead(attempt) ? "feed" : "unexpected"
+  }
 
 // Count attempts, even when offline. Never retain URLs, headers, request bodies or failure messages.
-const traffic = (origin: string) => {
+const traffic = (site: { readonly origin: string; readonly feed: boolean }) => {
+  const kindOf = trafficOf(site)
+  const counted = { access: 0, feed: 0, files: 0, unexpected: 0 }
   let recording = false
-  let files = 0
-  let access = 0
-  let unexpected = 0
   let sockets = 0
   const request = (event: Request) => {
     if (!recording) return
-    const url = new URL(event.url())
-    if (url.origin !== origin) unexpected++
-    else if (isRecheck({ event, url })) access++
-    else if (isStaticRequest({ event, url })) files++
-    else unexpected++
+    const kind = kindOf({
+      method: event.method(),
+      url: new URL(event.url()),
+      navigation: event.isNavigationRequest(),
+      body: event.postData()
+    })
+    counted[kind]++
   }
   const tab = (page: Page) => {
     page.on("websocket", () => {
@@ -70,7 +109,7 @@ const traffic = (origin: string) => {
     start: Effect.sync(() => {
       recording = true
     }),
-    counts: Effect.sync(() => ({ files, access, unexpected, sockets }))
+    counts: Effect.sync(() => ({ ...counted, sockets }))
   }
 }
 
@@ -146,22 +185,25 @@ export interface Profile {
 /**
  * Allocate once per rehearsal. Open in a nested scope or close explicitly before reopening. Start counting
  * immediately before selecting the file and read counts after reconnecting. Opening leaves navigation to
- * the caller so an unprepared profile's failed navigation can be tested separately.
+ * the caller so an unprepared profile's failed navigation can be tested separately. Set `feed` where the site offers
+ * the inventory feed: its reads are then counted apart, and without it they are unexpected.
  *
  * @category programs
  */
 export const offlineProfile = Effect.fn("journey.offlineProfile")(function* ({
   origin,
-  executablePath
+  executablePath,
+  feed = false
 }: {
   readonly origin: string
   readonly executablePath: string
+  readonly feed?: boolean
 }): Effect.fn.Return<Profile, JourneyFailed, FileSystem.FileSystem | Scope.Scope> {
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
     return yield* JourneyFailed.make({ message: "The offline journey needs the local preview origin." })
   const fs = yield* FileSystem.FileSystem
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "offline-import-" }).pipe(JourneyFailed.mapError())
-  const monitor = traffic(origin)
+  const monitor = traffic({ origin, feed })
   const open = Effect.fn("journey.open")(function* (
     offline: boolean
   ): Effect.fn.Return<Session, JourneyFailed | StepThrew, Scope.Scope> {
