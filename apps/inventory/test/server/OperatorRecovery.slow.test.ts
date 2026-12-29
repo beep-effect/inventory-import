@@ -24,11 +24,11 @@ import type { Pool } from "pg"
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { D1Binding } from "@beep/d1/D1"
+import { temporaryPostgres } from "@beep/postgres/TemporaryPostgres"
 import { JsonValue } from "@beep/schema/Wire"
 
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 
-import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { TestDatabase, settingsLayer, testOrigin, testSettings } from "./support/app.ts"
 import { applyTrialMigrations } from "./support/scim/migrations.ts"
 

@@ -569,6 +569,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
     id: "catalog-28",
     root: catalog,
     files: [
+      "src/Comparison/ApplyOutcome.rules.ts",
       "src/Comparison/ChangeLog.memory.ts",
       "src/Comparison/ChangeLog.port.ts",
       "src/Comparison/ComparisonCopy.memory.ts",
@@ -588,6 +589,19 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Comparison/values/RelayOutcome.value.ts",
       "src/internal/cutOf.ts",
       "src/internal/idPage.ts"
+    ]
+  }),
+  FallowGroup.make({
+    id: "catalog-29",
+    root: catalog,
+    files: [
+      "src/Delivery/values/ChoiceDelivery.value.ts",
+      "src/Delivery/values/ChoiceRefusal.value.ts",
+      "src/Delivery/values/FrozenCommand.value.ts",
+      "src/Delivery/values/SharedDraft.value.ts",
+      "src/Delivery/values/Sharing.value.ts",
+      "src/Delivery/values/UploadAttempt.value.ts",
+      "src/Delivery/values/WithdrawalAnswer.value.ts"
     ]
   }),
   FallowGroup.make({

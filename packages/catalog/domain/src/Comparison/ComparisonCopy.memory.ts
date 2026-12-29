@@ -28,6 +28,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import { cutOf } from "../internal/cutOf.ts"
 import { idPage } from "../internal/idPage.ts"
 import { $I } from "../internal/identity.ts"
+import { outcomeOn } from "./ApplyOutcome.rules.ts"
 import type { ComparisonCopyShape } from "./ComparisonCopy.port.ts"
 import { ComparisonCopy } from "./ComparisonCopy.port.ts"
 import type { UnreadableItem } from "./UnreadableItem.rejection.ts"
@@ -71,25 +72,6 @@ const itemsAfter = (input: { readonly items: Build["items"]; readonly change: Co
 /** The items a reader may still be shown once a new build starts: the published build's, wherever they are held. */
 const readable = ({ progress, items, beside }: Build): O.Option<Rows> =>
   progress.standing === "Published" ? O.some({ generation: progress.generation, items }) : beside
-
-/** What becomes of the change on this build. */
-const outcomeOn = ({
-  progress,
-  generation,
-  change
-}: {
-  readonly progress: CopyProgress
-  readonly generation: ComparisonGenerationId
-  readonly change: ComparisonChange
-}): ApplyOutcome => {
-  if (progress.generation !== generation || progress.standing === "Filling") {
-    return "Superseded"
-  }
-  if (change.position <= progress.position) {
-    return "AlreadyHeld"
-  }
-  return change.previousPosition === progress.position ? "Applied" : "Gap"
-}
 
 /** The place a build or a marker names. */
 const headOf = (at: Omit<ScopeHead, "brand">): ScopeHead =>

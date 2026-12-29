@@ -19,6 +19,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { getSchema } from "better-auth/db"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
 
+import { temporaryPostgres } from "@beep/postgres/TemporaryPostgres"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { quietDelivery } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
@@ -34,7 +35,6 @@ import { App } from "../../App.service.ts"
 import { CheckFailed, CommandFailed } from "../../Cli.errors.ts"
 import { postgresMissing, postgresSchemaLines, undeclaredColumns } from "./AuthSchema.rules.ts"
 import { planAuthSchema } from "./AuthSchemaPlan.task.ts"
-import { temporaryPostgres } from "./TemporaryPostgres.resource.ts"
 
 const migrations = "../../packages/infra/auth-integration/postgres"
 const migrationFolder = /^\d{14}_.+$/
@@ -67,7 +67,7 @@ export const checkPostgresSchema = Effect.fn("auth.checkPostgresSchema")(functio
   const latest = yield* Effect.fromOption(A.last(folders)).pipe(
     CommandFailed.mapOperationError("No PostgreSQL migration found")
   )
-  const pool = yield* temporaryPostgres
+  const pool = yield* temporaryPostgres.pipe(Effect.mapError(({ message }) => CommandFailed.make({ message })))
   for (const folder of folders) {
     const path = app.file(migrations, folder, "migration.sql")
     const sql = yield* fs.readFileString(path).pipe(CommandFailed.mapOperationError(`Read ${path}`))

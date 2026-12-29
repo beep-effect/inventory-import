@@ -1089,15 +1089,15 @@ ledger part, so a base from before the marker is still a base.
   The boundary check limits that package’s public entries to `./Workspace` and `./Draft`, refuses SQL in web
   code and checks for raw client re-exports. For D1, Drizzle (`drizzle-orm`,
   `drizzle-kit`, `@better-auth/drizzle-adapter`) is declared, or mapped by a `#` alias, only by `@beep/d1`,
-  `@beep/better-auth`, a host and an app, never the root, and it and the entries that load it
+  `@beep/better-auth`, `@beep/postgres`, a host and an app, never the root, and it and the entries that load it
   (`better-auth/adapters/drizzle`, `@alchemy.run/better-auth/Drizzle`) are imported, a type, a `require()` and a `#`
-  alias included, only in those two drivers, a host, an app's `src/server/` and `cli/`, its `drizzle.config.ts`,
+  alias included, only in those three drivers, a host, an app's `src/server/` and `cli/`, its `drizzle.config.ts`,
   `apps/inventory/test/server/` and `apps/model/src/` (`drizzleAppPlaces`); anywhere else, any code file of a contract, a domain, the kernel, a web package, a package's configuration or the
   root, it is refused with what to write instead (TB-4). Outside those places the app imports no host's `.table.ts`
-  or `.relations.ts`, and a web package imports only `@beep/better-auth/Client` and `/ClientSchema` of the two drivers.
+  or `.relations.ts`, and a web package imports only `@beep/better-auth/Client` and `/ClientSchema` of the three drivers.
   The app imports a host, any entry and a type included, only on its server side: its `src/server/`, `cli/` and
   `drizzle.config.ts`, `apps/inventory/test/server/` and all of `apps/model/` (`hostAppPlaces`); the rest of it, its
-  browser code, imports of the two drivers only that browser half too, each refusal saying where to move the file.
+  browser code, imports of the three drivers only that browser half too, each refusal saying where to move the file.
   Its tests are `packages/tooling/tool/cli/test/Boundaries.test.ts`.
 - **`laws exports`** (run by the kit's own `check`, from its folder) holds the kit's keys into its vendored folders
   exact: every file under `src/components` and `src/hooks` has one key, every key names a file that exists, and no

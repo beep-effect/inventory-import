@@ -23,6 +23,7 @@ import type * as SqlError from "effect/sql/SqlError"
 
 import { loopbackIssuer } from "@beep/better-auth/BetterAuth"
 import { D1Binding } from "@beep/d1/D1"
+import type { temporaryPostgres } from "@beep/postgres/TemporaryPostgres"
 import { JsonValue } from "@beep/schema/Wire"
 
 import { deviceGrantType } from "@inventory/access-host/DeviceGrant"
@@ -30,7 +31,6 @@ import { itemsReadScope, mcpResourceOf } from "@inventory/access-host/McpIssuer"
 import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import type { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { SeededAccounts, TestDatabase, testOrigin } from "./support/app.ts"
 import { itemRowStored } from "./support/itemRows.ts"
 import type { TrialApp } from "./support/trialApp.ts"

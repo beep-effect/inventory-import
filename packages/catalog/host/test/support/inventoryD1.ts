@@ -213,9 +213,14 @@ const inventoryD1: Layer.Layer<
   })
 )
 
-/** The feed whose inventory and change log are on a migrated D1. The copy and the rest are the in-memory twins. */
-export const feedD1 = Layer.merge(ReconciliationMemory, ShapeScopeMemory).pipe(
-  Layer.provideMerge(Layer.mergeAll(ChangeLogD1, inventoryD1, ComparisonCopyMemory)),
+/** The inventory and its change log on a migrated D1, without a copy. */
+export const changeLogOnD1 = Layer.merge(ChangeLogD1, inventoryD1).pipe(
   Layer.provideMerge(Layer.merge(stores, Digest.layerWebCrypto)),
   Layer.orDie
+)
+
+/** The feed whose inventory and change log are on a migrated D1. The copy and the rest are the in-memory twins. */
+export const feedD1 = Layer.merge(ReconciliationMemory, ShapeScopeMemory).pipe(
+  Layer.provideMerge(ComparisonCopyMemory),
+  Layer.provideMerge(changeLogOnD1)
 )
