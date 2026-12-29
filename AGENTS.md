@@ -50,8 +50,8 @@ Add each temporary rule here with the date Benjamin gave it (YYYY-MM-DD) and rem
   `bun run beep infra dev`, tests). This pauses every earlier leave to deploy, in any page, goal or decision, and in
   the section below. Only Benjamin lifts it ([decision](decisions/2026-12-24-no-deployments-until-further-notice.md)).
 
-<!-- BEGIN asking-benjamin (rulings R14, R15 and R18, 2026-12-24). Projected by beep; edit the source in beep-effect
-     goals/agent-pool-doctrine, not this copy. -->
+<!-- BEGIN asking-benjamin (rulings R14, R15 and R18, 2026-12-24). Projected by machine-tools; edit dankstation-ops
+     machine-tools/src/models/asking-benjamin.md, not this copy. -->
 ## Asking Benjamin (every harness)
 
 When work needs Benjamin (a decision, an open question, an approval, a blocked sign-in), ask him with your harness's ask
@@ -89,7 +89,9 @@ tool in that same turn. Never end a turn with his decision left in prose ("Decis
   Delete the task when he answers. Outside T3, keep waiting.
 - **More than 50 helpers.** Ask before one job starts more than 50 helpers (sub-agents, Workflow children and
   delegated threads, at every level together). This question always waits for him.
-- **A hand-back with nothing for him** says "Nothing needs Benjamin."
+- **A hand-back with nothing for him** ends with exactly one of these: "Finished. Nothing needs Benjamin." when nothing
+  is left in this thread, or "Not finished: <what is running or left, and what starts it again>. Nothing needs
+  Benjamin."
 
 ### Sign-ins and credentials
 
