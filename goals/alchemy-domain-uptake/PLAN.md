@@ -34,7 +34,9 @@ with [#2472](https://github.com/beep-effect/inventory-import/pull/2472), and hos
 [#2474](https://github.com/beep-effect/inventory-import/pull/2474). web-27 was [seen on screen](history/2026-12-29-an-import-followed-through-a-reload.md) on
 December 29. The same day catalog-18, catalog-40, catalog-43, host-20, host-25 and web-41 were closed on tests that
 need no deployment, after the [December 29 decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md)
-took away every requirement for something deployed. That makes it **190 done, 27 closed, 4 open**.
+took away every requirement for something deployed. Then web-14 was [timed](history/2026-12-29-the-early-view-request-timed.md)
+and web-35 [seen on screen](history/2026-12-29-the-history-lines-seen-on-screen.md), both on the local app. That makes
+it **192 done, 27 closed, 2 open**.
 The earlier audit of the same day, read at [718aa281cf](https://github.com/beep-effect/inventory-import/commit/718aa281cf39af8340e910634f9940c45ffd683e),
 counted 157 done, 27 closed and 37 open. The pull requests merged since finished 24 of those 37, and none of the 157
 was reopened. The last four are ops-01, ops-02 and web-26, with [#2421](https://github.com/beep-effect/inventory-import/pull/2421),
@@ -58,8 +60,6 @@ The [acceptance list](SPEC.md#acceptance) also needs the paired check results fo
 
 ### Open inventory items
 
-- **Move 3** (1) web-14.
-- **Move 5** (1) web-35.
 - **Move 6** (2) access-08, access-22.
 
 By what each one waits for:
@@ -67,7 +67,6 @@ By what each one waits for:
 - **Code or a test that can be built now** (0): none. All ten
   [settled steps](history/2026-12-25-how-the-old-import-tables-leave.md) that end the second write to D1 and drop the
   old import tables are merged.
-- **A measurement and a look on the local app** (2): web-14, web-35.
 - **The people model's release** (1): access-08.
 - **The end of the site's own writer of people** (1): access-22. Every organization on every stage has to be founded
   first, and then that writer is removed. Nobody starts on it before.
@@ -187,7 +186,7 @@ See the [restart trial](../alchemy-uptake/PLAN.md), [two independent restarts](.
 
 ### Move 3: Import writes
 
-69 done, 2 closed, 1 open.
+70 done, 2 closed, 0 open.
 
 See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker controls](history/2026-12-22-local-controls.md) and [Result readback](history/2026-12-21-move-3-readback.md). The [search exclusions](../../packages/catalog/domain/test/catalogSearch.ts) explain why Verify does not search the policies of catalog-18 and catalog-40. The [browser decision](../../explorations/alchemy-domain/decisions/2026-11-29-move-3-q2-the-browser-calls-for-confirm-take-back-and-remove.md) retains the HTTP entry points.
 
@@ -260,7 +259,7 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts), [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts)
 - **web-13** `done` When the import is not found in the organization the kept rows belong to, they are let go and named, and nobody is asked who is signed in. In another organization they stay, and a Review step drawn several times asks once. The answer that decides is still that of `GET /imports/:id`, not `ImportReview`'s.
   [RemovedImportRows.test.ts](../../packages/catalog/web/test/Import/RemovedImportRows.test.ts), [ReaderRefused.test.ts](../../packages/catalog/web/test/Import/ReaderRefused.test.ts), [ImportReview.api.test.ts](../../packages/catalog/domain/test/ImportReview.api.test.ts)
-- **web-14** `open` The table is taken once and the old import read is absent. Compare preview refresh time to the first Review row before and after the change.
+- **web-14** `done` The page asks early for the import's view and its table, and each answer is taken once. [Timed on the built app](history/2026-12-29-the-early-view-request-timed.md), the early view request shows no reliable gain at 100 ms of added delay, so it missed the rule set beforehand. At 300 ms the first Review row came about 97 ms sooner. It adds no request, and was kept by judgement.
   [workspace.test.ts](../../apps/inventory/test/web/Shell/workspace.test.ts), [Early.browser.test.ts](../../packages/client/test/Early.browser.test.ts)
 - **web-15** `done` On the manual memory host, `ImportStatus` after a match and `ImportReview` after an act are each still old with no receipt and new with it. The slow confirm behind `DraftRows` is covered on D1.
   [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts), [ImportReview.api.test.ts](../../packages/catalog/domain/test/ImportReview.api.test.ts), [ConfirmBehind.slow.test.ts](../../apps/inventory/test/server/ConfirmBehind.slow.test.ts)
@@ -369,7 +368,7 @@ See the [two successive edits](history/2026-12-20-move-4-live.md) and [eight mut
 
 ### Move 5: Uploads, suggestions and history
 
-19 done, 0 closed, 1 open.
+20 done, 0 closed, 0 open.
 
 See the [staging and reaction controls](history/2026-12-22-reaction-controls.md) and [client responses](history/2026-12-21-suggestion-http.md).
 
@@ -403,8 +402,8 @@ See the [staging and reaction controls](history/2026-12-22-reaction-controls.md)
   [ImportLists.slow.test.ts](../../apps/inventory/test/server/ImportLists.slow.test.ts), [ImportLists.api.test.ts](../../packages/catalog/domain/test/ImportLists.api.test.ts)
 - **web-34** `done` Repeated and concurrent presses preserve one pass and expose fallback.
   [SuggestionPass.api.test.ts](../../packages/catalog/domain/test/SuggestionPass.api.test.ts), [SuggestPress.test.ts](../../packages/catalog/web/test/Review/SuggestPress.test.ts)
-- **web-35** `open` Read the pre-deploy confirmation on the upgraded screen and observe take-back and reconnect without duplicate lines.
-  [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts), [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts)
+- **web-35** `done` The Result step lists the confirm and the take-back once each, oldest first, and draws a line that arrives on the open stream. [Seen on the local app](history/2026-12-29-the-history-lines-seen-on-screen.md) after a take-back, a reload and a cut connection. The cut was made inside the page, not on a real network.
+  [HistoryLines.test.ts](../../packages/catalog/web/test/Result/HistoryLines.test.ts), [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts), [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts)
 - **host-25** `done` Adding the history writer fills an earlier confirmation from the stored events, and every press and completion handed over twice is written once. This ran on the memory platform. No deploy has run the backfill.
   [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts)
   [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts)
@@ -455,7 +454,7 @@ See the [People previews](history/2026-12-16-move-6-held-directory.md), [members
   [AccessApis.api.test.ts](../../packages/access/domain/test/AccessApis.api.test.ts), [ScimLifecycle.slow.test.ts](../../apps/inventory/test/server/ScimLifecycle.slow.test.ts), [ModelWorker.test.ts](../../apps/model/test/ModelWorker.test.ts), [People.test.ts](../../packages/access/domain/test/People.test.ts), [Groups.test.ts](../../packages/access/domain/test/Groups.test.ts), [Activity.test.ts](../../packages/access/domain/test/Activity.test.ts)
 - **access-23** `done` The last-admin and missing-member stories and both sentences are covered. Add and pre-founding writes still need their HTTP inputs by decision.
   [Members.story.test.ts](../../packages/access/domain/test/Members.story.test.ts), [People.test.ts](../../packages/access/web/test/People/People.test.ts)
-- **access-24** `done` "resumes after founding and a partial roster, then preserves all links and activity on replay" runs the seed twice, and the ledger test holds that the accounts file writes no member row. Local development still links members in SQL by design. No preview or staging run was made.
+- **access-24** `done` "resumes after founding and a partial roster, then preserves all links and activity on replay" runs the seed twice, and the ledger test holds that the accounts file writes no member row. A local Alchemy stack still links members in SQL and founds its stored organizations when it starts; plain Vite founds nothing. No preview or staging run was made.
   [SeedPeople.slow.test.ts](../../apps/inventory/test/server/SeedPeople.slow.test.ts), [MigrateLedger.slow.test.ts](../../apps/inventory/cli/test/MigrateLedger.slow.test.ts), [StagePlan.test.ts](../../packages/infra/test/StagePlan.test.ts)
 - **web-36** `done` The tests cover rollback, a resend under the same command id after a lost reply, and receipts. In a local browser an Add and a role change were followed through to settled, and a refused change of the last admin was put back ([December 25 record](history/2026-12-25-four-items-on-screen.md)). Removing a person was not pressed.
   [People.test.ts](../../packages/access/web/test/People/People.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
