@@ -29,5 +29,20 @@ export const migrations = [
     body text not null, primary key (draft, seq)
   )`
   ],
-  ['create table "privateProbe" (nonce uuid primary key)']
+  ['create table "privateProbe" (nonce uuid primary key)'],
+  [
+    `create table "comparisonReplica" (
+    item text primary key, sku text not null constraint "comparisonReplica_sku_unique" unique,
+    generation uuid not null, body text not null
+  )`,
+    `create table "comparisonCheckpoint" (
+    single boolean primary key default true constraint "comparisonCheckpoint_single" check (single),
+    handle text not null, reached text not null, "organizationId" text, marker text
+  )`,
+    `create table "comparisonRow" (sku text primary key, body text not null)`,
+    `create table "comparisonCoverage" (
+    single boolean primary key default true constraint "comparisonCoverage_single" check (single),
+    marker text not null, "verifiedAt" text not null, "current" boolean not null
+  )`
+  ]
 ]

@@ -1484,6 +1484,54 @@ describe("laws boundaries", () => {
       })
     )
     it.effect(
+      "lets only the private worker read the inventory feed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+        const client = "@electric-sql/client"
+        const local = {
+          "packages/catalog/local/package.json": json({
+            name: "@inventory/catalog-local",
+            beep: { family: "context", context: "catalog", layer: "local" },
+            dependencies: {
+              "@beep/pglite": "workspace:*",
+              "drizzle-orm": "catalog:",
+              "@inventory/catalog-domain": "workspace:*",
+              [client]: "catalog:"
+            },
+            exports: { "./Draft": "./src/Draft.schema.ts", "./Workspace": "./src/Workspace.browser.ts" }
+          }),
+          "packages/catalog/local/src/internal/inventoryFeed.ts": `import "${client}"`
+        }
+        const held = yield* inTree({ ...worker, ...local }, checked)
+        expect(printed(held)).toEqual(["out: check-boundaries OK  6 workspaces"])
+        const elsewhere = [
+          "packages/catalog/local/src/Workspace.browser.ts",
+          "packages/catalog/web/src/Screen.screen.tsx",
+          "packages/catalog/domain/src/Rule.rules.ts",
+          "packages/drivers/pglite/src/Database.service.ts",
+          "apps/inventory/src/web/Start.browser.ts",
+          "apps/inventory/src/server/Feed.ts"
+        ]
+        const report = yield* inTree(
+          {
+            ...worker,
+            ...local,
+            ...R.fromEntries(A.map(elsewhere, (file) => [file, `import "${client}"`])),
+            "packages/drivers/pglite/package.json": json({
+              name: "@beep/pglite",
+              beep: { family: "drivers" },
+              dependencies: { [client]: "catalog:" },
+              exports: { "./Database": "./src/Database.service.ts" }
+            }),
+            "apps/inventory/package.json": json({ name: "@inventory/app", dependencies: { [client]: "catalog:" } })
+          },
+          checked
+        )
+        const lines = A.join(printed(report), "\n")
+        for (const file of elsewhere) expect(lines).toContain(`${file} imports ${client}`)
+        for (const name of ["@beep/pglite", "@inventory/app"]) expect(lines).toContain(`${name} declares ${client}`)
+      })
+    )
+    it.effect(
       "lets the three drivers, a host, an app's server and cli and its drizzle.config.ts declare and import it",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(

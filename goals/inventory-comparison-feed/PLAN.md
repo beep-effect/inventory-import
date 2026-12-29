@@ -18,7 +18,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 3 | [Capture changes in D1](#step-3-capture-in-d1) | Tests through the real item store on a migrated database | todo |
 | 4 | [PostgreSQL driver, copy and relay](#step-4-postgresql-and-the-relay) | Slow tests with a real PostgreSQL and a real D1 test database | todo |
 | 5 | [Local services and the Shape proxy](#step-5-local-services-and-the-proxy) | Route tests through the whole app, then one edit seen in the right Shape | todo |
-| 6 | [The copy in the browser](#step-6-the-copy-in-the-browser) | Browser tests against a fake Shape server | todo |
+| 6 | [The copy in the browser](#step-6-the-copy-in-the-browser) | Browser tests against a fake Shape server | done |
 | 7 | [Review reads the copy](#step-7-the-review-screen) | Component tests, then the counts of acceptance 8 on screen | todo |
 | 8 | [The journey and the close](#step-8-the-journey-and-the-close) | 20 runs back to back and `bun run beep goals done inventory-comparison-feed` | todo |
 
@@ -144,7 +144,7 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 
 **Change.** A PostgreSQL driver package, made with `bun run beep create-package postgres --family drivers --description "<when to use it>"`. Tables for rows, progress and generations, with their own migration folder and ledger. An adapter that applies a change and advances progress in one PostgreSQL transaction. Bounded retry around the relay. The backfill, the rebuild into a new generation and the removal of organizations D1 no longer holds are already in `Relay.rules.ts`, and `Reconciliation.rules.ts` compares the two sides.
 
-**Files.** `packages/drivers/postgres/` (*new*), new adapter files in `packages/catalog/host/src/`, a PostgreSQL migration folder, [TemporaryPostgres.resource.ts](../../apps/inventory/cli/src/commands/Auth/TemporaryPostgres.resource.ts), `Boundaries.check.ts` and its test, the root `package.json`, `bun.lock` and `tables.md`.
+**Files.** `packages/drivers/postgres/` (*new*), new adapter files in `packages/catalog/host/src/`, a PostgreSQL migration folder, `TemporaryPostgres.resource.ts` (moves into `packages/drivers/postgres/`), `Boundaries.check.ts` and its test, the root `package.json`, `bun.lock` and `tables.md`.
 
 **Proof.** `comparisonCopyContract` and `comparisonFeedContract` over the PostgreSQL adapters. Slow tests: a crash after the PostgreSQL commit and before the acknowledgment, a duplicate, a gap, an undecodable entry, a cost change during a backfill, two organizations sharing a SKU, an organization removed and a replaced D1. After each, the copy's digest equals D1's.
 

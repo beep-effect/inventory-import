@@ -578,6 +578,8 @@ describe("ci similar-code", () => {
           "out/slice-000ab.json": "{}",
           "out/slice-000ab.json.verdicts.json": "{}",
           "out/slice-000b.json": "{}",
+          "out/slice-1000b.json": "{}",
+          "out/last-1000.json": "{}",
           "out/notes.json": "{}"
         }
       })
@@ -702,18 +704,19 @@ describe("ci similar-code", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const files = {
         [`out/${scanRecordFile}`]: json({
-          slices: ["slice-000", "slice-008", "slice-016"],
-          done: ["slice-000", "slice-008"]
+          slices: ["slice-000", "slice-008", "slice-016", "slice-1000"],
+          done: ["slice-000", "slice-008", "slice-1000"]
         }),
         "out/slice-000a.json": whole,
         "out/slice-008.json": whole,
         "out/last-008.json": whole,
+        "out/slice-1000b.json": whole,
         // Cut off as it was written.
         "out/slice-016.json": "{"
       }
-      const read = ["out/last-008.json", "out/slice-000a.json", "out/slice-008.json"]
+      const read = ["out/last-008.json", "out/slice-000a.json", "out/slice-008.json", "out/slice-1000b.json"]
       const missing =
-        "the scan did not finish 1 of the 3 slices of out, so pairs of functions in them went uncompared: slice-016"
+        "the scan did not finish 1 of the 4 slices of out, so pairs of functions in them went uncompared: slice-016"
       const checked = yield* afterScan({ files, report: false })
       expect(checked).toEqual({ passed: false, read, summaries: [] })
       const reported = yield* afterScan({ files, report: true })
@@ -721,7 +724,7 @@ describe("ci similar-code", () => {
         passed: true,
         read,
         summaries: [
-          `### Similar functions\n\n2 of 3 slices scanned. ${followed}\n\n`,
+          `### Similar functions\n\n3 of 4 slices scanned. ${followed}\n\n`,
           `\`\`\`text\nsimilar-code FOUND  ${missing}\n\`\`\`\n`
         ]
       })

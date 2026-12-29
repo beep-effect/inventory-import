@@ -141,6 +141,7 @@
         "@effect/sql-pglite",
         "@effect/tsgo",
         "@effect/vitest",
+        "@electric-sql/client",
         "@electric-sql/pglite",
         "@fontsource-variable/ibm-plex-sans",
         "@fontsource-variable/jetbrains-mono",
