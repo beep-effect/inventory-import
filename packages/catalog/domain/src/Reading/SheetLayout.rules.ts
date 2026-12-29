@@ -471,10 +471,10 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     )
   )
   const zeroCells = A.map(zeros, ({ text }) => text)
-  const zeroRows = A.map(zeros, ({ row }) => row)
+  const zeroRows = A.dedupe(A.map(zeros, ({ row }) => row))
   const longs = A.fromIterable(cellsMatching((cell) => CellType.is.Number(cell.type) && /^-?\d{16,}/.test(cell.text)))
   const longCells = A.map(longs, ({ cell, ref }) => `${ref} (${cell.text})`)
-  const longRows = A.map(longs, ({ row }) => row)
+  const longRows = A.dedupe(A.map(longs, ({ row }) => row))
 
   const above = A.filter(filled, (row) => row.rowNumber < headerRow.rowNumber)
   const hiddenColumns = A.filter(grid.hiddenColumns, (c) =>

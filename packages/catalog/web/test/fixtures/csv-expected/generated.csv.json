@@ -3900,8 +3900,8 @@
       {
         "kind": "StrayQuote",
         "level": "Warning",
-        "message": "Rows 2, 2, 92 and 7 more have a quote (\") in an odd place; check how they were split into columns.",
-        "rows": [2, 2, 92, 92, 188, 188, 284, 284, 378, 378]
+        "message": "Rows 2, 92, 188 and 2 more have a quote (\") in an odd place; check how they were split into columns.",
+        "rows": [2, 92, 188, 284, 378]
       },
       {
         "kind": "ExtraCells",

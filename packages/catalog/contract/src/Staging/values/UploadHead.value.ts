@@ -6,14 +6,15 @@
  */
 
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Struct from "effect/Struct"
 
-import { columnLetters } from "@beep/xlsx/XlsxAddress"
+import { columnFromLetters, columnLetters } from "@beep/xlsx/XlsxAddress"
 
 import { $I } from "../../internal/identity.ts"
-import { StagedColumn } from "../../values/StagedColumn.value.ts"
+import { StagedColumn, lastColumnIndex } from "../../values/StagedColumn.value.ts"
 import { StagedHead } from "./StagedHead.value.ts"
 import { StagedNote } from "./StagedNote.value.ts"
 
@@ -29,30 +30,45 @@ export const maxNotes = 1000
 
 type HeadParts = { readonly notes: ReadonlyArray<StagedNote> }
 
+/** The file's column that holds place 0 of the table, as this column's letter and place say. */
+const startOf = (column: StagedColumn): O.Option<number> =>
+  columnFromLetters(column.letter).pipe(
+    O.map((at) => at - column.index),
+    O.filter((start) => start >= 0)
+  )
+
 /**
- * True when no two columns share a place and each column's letter is the one Excel gives its place: the Match step
- * offers a column by its place, so a second column at the same place could never be picked.
+ * True when no two columns share a place and their letters are the file's own, in step with their places from the one
+ * column the table starts in. The Match step offers a column by its place, so a second column at the same place could
+ * never be picked.
  */
 const onePerPlace = (columns: ReadonlyArray<StagedColumn>): boolean =>
   A.dedupeWith(columns, (one, other) => one.index === other.index).length === columns.length &&
-  A.every(columns, (column) => columnLetters(column.index) === column.letter)
+  O.exists(O.all(A.map(columns, startOf)), (starts) => A.dedupe(starts).length <= 1)
 
-// Columns each at their own place, with Excel's letter for it. Drawn columns are made so: one a place, its letter set.
+/** Drawn columns made to agree: one a place, lettered from the first one's letter, or as far on as the last one fits. */
+const lettered = (drawn: ReadonlyArray<StagedColumn>): ReadonlyArray<StagedColumn> => {
+  const columns = A.dedupeWith(drawn, (one, other) => one.index === other.index)
+  const room = A.reduce(columns, lastColumnIndex, (left, column) => Math.min(left, lastColumnIndex - column.index))
+  const start = A.head(columns).pipe(
+    O.flatMap((column) => columnFromLetters(column.letter)),
+    O.match({ onNone: () => 0, onSome: (at) => Math.min(at, room) })
+  )
+  return A.map(columns, (column) =>
+    StagedColumn.make(Struct.assign(column, { letter: columnLetters(start + column.index) }))
+  )
+}
+
 const ColumnsOnePerPlace = S.declare(
   (input: unknown): input is ReadonlyArray<StagedColumn> => StagedColumn.Collection.is(input) && onePerPlace(input)
 ).pipe(
   $I.annotate("ColumnsOnePerPlace", {
     title: "One column a place",
-    description: "No two columns share a place, and each column's letter is the one Excel gives its place",
-    expected: "columns each at their own place, with the letter Excel gives that place",
+    description: "No two columns share a place, and their letters follow their places from the table's first column",
+    expected: "columns each at their own place, with the file's letters in step from one starting column",
     toCodecArbitrary: () =>
       S.link<ReadonlyArray<StagedColumn>>()(StagedHead.fields.columns, {
-        decode: SchemaGetter.transform((columns: ReadonlyArray<StagedColumn>) =>
-          A.map(
-            A.dedupeWith(columns, (one, other) => one.index === other.index),
-            (column) => StagedColumn.make(Struct.assign(column, { letter: columnLetters(column.index) }))
-          )
-        ),
+        decode: SchemaGetter.transform(lettered),
         encode: SchemaGetter.forbiddenEncoding
       })
   })
@@ -69,12 +85,13 @@ const eachNoteNamesARowOnce = S.makeFilter(
 )
 
 /**
- * A staged file without its rows as an upload sends it: at most 1000 notes, each column at its own place with its
- * letter, each note naming a row once
+ * A staged file without its rows as an upload sends it: at most 1000 notes, each column at its own place with the
+ * file's letter, each note naming a row once
  *
  * **Details**
  *
  * The upload checks the note limit, column positions, Excel letters and note row numbers as it writes the head.
+ * A table may start in any column: the one at place 0 of a table that starts in column B has the letter B.
  * Reading a stored `StagedHead` still accepts files written before these checks.
  *
  * @see {@link UploadHead.Encoded} for fields such as `fileName` and `kind`
@@ -85,7 +102,7 @@ export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique sy
   S.Struct({
     ...StagedHead.fields,
     columns: StagedHead.fields.columns.pipe(S.decodeTo(ColumnsOnePerPlace)).annotateKey({
-      description: "The file's columns, in order, one to 200: each at its own place, with Excel's letter for it"
+      description: "The file's columns, in order, one to 200: each at its own place, with the file's letter for it"
     }),
     notes: S.Array(StagedNote)
       .check(S.isMaxLength(maxNotes))
@@ -95,7 +112,7 @@ export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique sy
     .pipe(
       $I.annotate("UploadHead", {
         description:
-          "A staged file without its rows as an upload sends it: at most 1000 notes, each column at its own place with its letter, each note naming a row once"
+          "A staged file without its rows as an upload sends it: at most 1000 notes, each column at its own place with the file's letter, each note naming a row once"
       })
     )
 ) {
