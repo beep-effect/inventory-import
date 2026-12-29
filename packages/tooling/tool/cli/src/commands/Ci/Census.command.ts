@@ -55,7 +55,7 @@ const workflow = Flag.Literals("workflow", CensusWorkflow.literals).pipe(
 
 const ceiling = Flag.Int("ceiling").pipe(
   Flag.withDescription(
-    "The longest p95 a job's work may have, in whole seconds: exits non-zero and names each job and event over it, and each event with fewer than 20 answered runs; a job measured in fewer than 20 is judged by its slowest run and named"
+    "The longest p95 a job's work may have, in whole seconds: exits non-zero and names each job and event over it, and each event with fewer than 20 answered runs; a job measured in fewer than 20 is judged by its slowest run and named, and one cancelled after it held its runner for longer is over"
   ),
   Flag.withSchema(S.Int.check(S.isGreaterThanOrEqualTo(1))),
   Flag.map(Duration.seconds),

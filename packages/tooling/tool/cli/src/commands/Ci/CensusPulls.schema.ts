@@ -52,15 +52,42 @@ export declare namespace PullChangeClass {
 }
 
 /**
+ * How far each pull request's file list is read
+ *
+ * **Details**
+ *
+ * `UntilCode` reads on only while every path is a document, which is all its class needs. `Every` reads the whole list.
+ *
+ * @see {@link FilesWanted.Encoded} for the input alternatives including `"UntilCode"` and `"Every"`
+ * @category models
+ */
+export const FilesWanted = LiteralKit(["UntilCode", "Every"]).pipe(
+  $I.annotate("FilesWanted", { description: "How far each pull request's file list is read" })
+)
+
+export type FilesWanted = typeof FilesWanted.Type
+
+export declare namespace FilesWanted {
+  /**
+   * `FilesWanted` on the wire.
+   *
+   * @see {@link FilesWanted} for the schema that distinguishes the cases including `"UntilCode"` and `"Every"`
+   * @category models
+   */
+  export type Encoded = "UntilCode" | "Every"
+}
+
+/**
  * The pull requests of a repository updated since an instant
  *
- * @see {@link PullsQuery.Encoded} for the `repository` and `since` fields
+ * @see {@link PullsQuery.Encoded} for fields such as `repository` and `since`
  * @category models
  */
 export class PullsQuery extends S.Opaque<PullsQuery, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
-    since: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "The earliest update read" }))
+    since: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "The earliest update read" })),
+    files: FilesWanted.pipe(S.annotateKey({ description: "How far each pull request's file list is read" }))
   }).pipe($I.annotate("PullsQuery", { description: "The pull requests of a repository updated since an instant" }))
 ) {}
 
@@ -68,12 +95,13 @@ export declare namespace PullsQuery {
   /**
    * `PullsQuery` on the wire.
    *
-   * @see {@link PullsQuery} for the schema that checks the `repository` and `since` fields
+   * @see {@link PullsQuery} for the schema that checks fields such as `repository` and `since`
    * @category models
    */
   export interface Encoded {
     readonly repository: string
     readonly since: string
+    readonly files: FilesWanted.Encoded
   }
 }
 
@@ -102,7 +130,7 @@ const closing = {
  * **Details**
  *
  * Its life runs from `createdAt` to `closedAt`, open-ended while it is open. `paths` are the files read, which may be
- * fewer than `fileCount`: the paths stop at the first hundred unless those were all documents. `fileCount` is none
+ * fewer than `fileCount`: unless every file was asked for, the paths stop at the first page with one that is not a document. `fileCount` is none
  * when GitHub gave no file list.
  *
  * @see {@link PullRequestRead.Encoded} for fields such as `number` and `headRefName`

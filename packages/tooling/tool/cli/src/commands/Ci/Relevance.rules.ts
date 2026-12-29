@@ -9,7 +9,8 @@
  * A job is reached when the plan, asked as for a pull request with the pull request's paths, allocates one of the
  * partitions its name holds; that is the plan's rule today, over the workspaces of the checkout the report runs in. A
  * task is reached when a changed path is among the files turbo hashed for it in that run, or a task it waits for is
- * reached. A task listed by name as reading the whole tree counts as reached and is shown apart.
+ * reached; a task turbo's summary leaves out, because it has no script, is read as the plan reads it. A task listed by
+ * name as reading the whole tree counts as reached and is shown apart.
  *
  * @packageDocumentation
  */
@@ -38,6 +39,7 @@ import { bareJobName } from "../Check/CiPartition.schema.ts"
 import { previousPartitionNames } from "../Check/CiPartitions.data.ts"
 import { planFor } from "../Check/CiPlan.rules.ts"
 import type { TaskSpec } from "../Check/TaskInputs.schema.ts"
+import { TaskDep, decodeTaskDep, workspaceTaskReached } from "../Check/TaskInputs.schema.ts"
 import { WholeTreeLaw } from "../Check/WholeTreeLaws.schema.ts"
 import { requiredNames, secondText } from "./Census.rules.ts"
 import type { CensusSpan, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
@@ -493,8 +495,58 @@ export const taskFactsOf = (input: {
   )
 }
 
-/** The ids of the tasks reached through their own inputs or, at any depth, through a task they wait for. */
-const reachedIds = (tasks: ReadonlyArray<TaskFacts>): HashSet.HashSet<string> => {
+/**
+ * Whether a change reaches a task turbo's summary leaves out, asked by turbo's id for it.
+ *
+ * **Details**
+ *
+ * Turbo lists only tasks with a script. A task that only orders others and folds their sources into a hash
+ * (`transit`) has none, so it appears only among what the listed tasks wait for. It is read as the plan reads it, from
+ * the workspaces and the `turbo.json` files of the checkout the report runs in. A workspace that checkout does not hold
+ * counts as reached. The lockfile is left to `globalTouched`. Each id is worked out once.
+ *
+ * @category getters
+ */
+export const unlistedReach = (input: {
+  readonly changed: ReadonlyArray<string>
+  readonly packages: ReadonlyArray<ProfilePackage>
+  readonly taskSpecs: ReadonlyArray<TaskSpec>
+}): ((taskId: string) => boolean) => {
+  let known = HashMap.empty<string, boolean>()
+  const reaches = (taskId: string): boolean =>
+    decodeTaskDep(taskId).pipe(
+      O.filter(TaskDep.guards.Package),
+      O.exists(({ workspace, task }) =>
+        workspaceTaskReached({
+          workspace,
+          task,
+          changedFiles: input.changed,
+          packages: input.packages,
+          lockNames: [],
+          specs: input.taskSpecs
+        })
+      )
+    )
+  return (taskId) =>
+    HashMap.get(known, taskId).pipe(
+      O.getOrElse(() => {
+        const reached = reaches(taskId)
+        known = HashMap.set(known, taskId, reached)
+        return reached
+      })
+    )
+}
+
+/**
+ * The ids of the tasks reached through their own inputs or, at any depth, through a task they wait for, one the
+ * summary leaves out among them.
+ */
+const reachedIds = (input: {
+  readonly tasks: ReadonlyArray<TaskFacts>
+  readonly unlisted: (taskId: string) => boolean
+}): HashSet.HashSet<string> => {
+  const { tasks, unlisted } = input
+  const listed = HashSet.fromIterable(A.map(tasks, (task) => task.taskId))
   const step = (reached: HashSet.HashSet<string>): HashSet.HashSet<string> => {
     const next = HashSet.fromIterable(
       A.map(
@@ -512,7 +564,12 @@ const reachedIds = (tasks: ReadonlyArray<TaskFacts>): HashSet.HashSet<string> =>
   return step(
     HashSet.fromIterable(
       A.map(
-        A.filter(tasks, (task) => A.isReadonlyArrayNonEmpty(task.touched)),
+        A.filter(
+          tasks,
+          (task) =>
+            A.isReadonlyArrayNonEmpty(task.touched) ||
+            A.some(task.dependencies, (dependency) => !HashSet.has(listed, dependency) && unlisted(dependency))
+        ),
         (task) => task.taskId
       )
     )
@@ -525,7 +582,8 @@ const reachedIds = (tasks: ReadonlyArray<TaskFacts>): HashSet.HashSet<string> =>
  * **Details**
  *
  * A law listed as reading the whole tree is `WholeTree`; a task with a changed path among its own inputs, or that waits
- * for such a task at any depth, is `Reached`; a task turbo replayed is `Replayed`. Any other task ran though the change
+ * for such a task at any depth, is `Reached`, and so is one that waits for a task turbo's summary leaves out and
+ * `unlisted` answers for; a task turbo replayed is `Replayed`. Any other task ran though the change
  * did not reach it: `ForcedRun` when its turbo run or its whole job was forced, `WiderInputs` when the change reached it only through what
  * every task hashes, and `NoCacheResult` otherwise.
  *
@@ -534,9 +592,10 @@ const reachedIds = (tasks: ReadonlyArray<TaskFacts>): HashSet.HashSet<string> =>
 export const taskVerdicts = (input: {
   readonly tasks: ReadonlyArray<TaskFacts>
   readonly forced: boolean
+  readonly unlisted: (taskId: string) => boolean
 }): ReadonlyArray<TaskVerdict> => {
   const tasks = input.tasks
-  const reached = reachedIds(tasks)
+  const reached = reachedIds(input)
   return A.map(tasks, (task): TaskVerdict => {
     if (WholeTreeLaw.is(task.task)) return TaskVerdict.cases.WholeTree.make({})
     if (HashSet.has(reached, task.taskId)) return TaskVerdict.cases.Reached.make({})
@@ -648,6 +707,33 @@ export const addCauses = (all: ReadonlyArray<Causes>): Causes =>
 export const causesTotal = (causes: Causes): number =>
   causes.jobNotReached + causes.forcedRun + causes.widerInputs + causes.noCacheResult
 
+/**
+ * A reached job's billed minutes its change could not fail when the time outside its tasks (its runner's setup, the
+ * install) is waste only if none of its tasks was relevant: the irrelevant tasks' own time and, in such a job, the
+ * time outside its tasks. A task the change reached and a law that reads the whole tree are relevant.
+ *
+ * **Details**
+ *
+ * It is the second reading of the share, printed after the one `billedShares` gives, which is the reported figure. The
+ * tasks' own time counts for no more than the minutes billed.
+ *
+ * @category getters
+ */
+export const irrelevantSetupApart = (input: {
+  readonly billed: number
+  readonly tasks: ReadonlyArray<TaskFacts>
+  readonly verdicts: ReadonlyArray<TaskVerdict>
+}): number => {
+  if (!A.isReadonlyArrayNonEmpty(input.tasks)) return 0
+  const minutes = A.map(overlapShares(input.tasks), (millis) => Duration.toMinutes(millis))
+  const busy = Num.sumAll(minutes)
+  const shares = busy > input.billed ? billedShares(input) : minutes
+  const own = causesTotal(sharesByVerdict({ verdicts: input.verdicts, shares }).causes)
+  return A.some(input.verdicts, TaskVerdict.isAnyOf(["Reached", "WholeTree"]))
+    ? own
+    : own + Math.max(0, input.billed - busy)
+}
+
 /** What one job adds to its pull request's event. */
 interface JobPart {
   readonly jobName: string
@@ -655,6 +741,7 @@ interface JobPart {
   readonly planning: number
   readonly wholeTree: number
   readonly causes: Causes
+  readonly irrelevantSetupApart: number
   readonly irrelevantTasks: ReadonlyArray<NamedMinutes>
   readonly unmapped: O.Option<string>
   readonly timesUnread: number
@@ -728,6 +815,7 @@ export const jobPart = (input: {
   readonly times: O.Option<JobTimes>
   readonly timesWanted: boolean
   readonly forced: boolean
+  readonly unlisted: (taskId: string) => boolean
 }): JobPart => {
   const billed = billedMinutes(input.job)
   const bare = bareJobName(input.job.name)
@@ -737,6 +825,7 @@ export const jobPart = (input: {
     planning: 0,
     wholeTree: 0,
     causes: Causes.none,
+    irrelevantSetupApart: 0,
     irrelevantTasks: [],
     unmapped: O.none(),
     timesUnread: 0,
@@ -746,15 +835,20 @@ export const jobPart = (input: {
     Planning: () => part({ planning: billed }),
     Gate: () => part({}),
     Unmapped: () => part({ unmapped: O.some(bare) }),
-    NotReached: () => part({ causes: Causes.make(Struct.assign(Causes.none, { jobNotReached: billed })) }),
+    NotReached: () =>
+      part({
+        causes: Causes.make(Struct.assign(Causes.none, { jobNotReached: billed })),
+        irrelevantSetupApart: billed
+      }),
     Reached: () =>
       O.match(input.times, {
         onNone: () => part({ timesUnread: input.timesWanted && billed > 0 ? 1 : 0 }),
         onSome: (times) => {
-          const verdicts = taskVerdicts({ tasks: times.tasks, forced: input.forced })
+          const verdicts = taskVerdicts({ tasks: times.tasks, forced: input.forced, unlisted: input.unlisted })
           const shares = billedShares({ billed, tasks: times.tasks })
           return part({
             ...sharesByVerdict({ verdicts, shares }),
+            irrelevantSetupApart: irrelevantSetupApart({ billed, tasks: times.tasks, verdicts }),
             irrelevantTasks: irrelevantTasksOf({ tasks: times.tasks, verdicts, shares })
           })
         }
@@ -791,6 +885,7 @@ const timesOfJob = (input: {
  * **Details**
  *
  * A cancelled run's minutes count, as the census counts them, and are shown apart; its jobs are judged as any other.
+ * When not every changed path was read, no task is judged and every job counts as reached.
  *
  * @category getters
  */
@@ -798,17 +893,26 @@ export const pullRelevanceOf = (input: {
   readonly pull: PullRequestRead
   readonly runs: ReadonlyArray<RunParts>
   readonly allocated: ReadonlyArray<PartitionId>
+  readonly packages: ReadonlyArray<ProfilePackage>
+  readonly taskSpecs: ReadonlyArray<TaskSpec>
   readonly table: ReadonlyArray<Partition>
 }): PullRelevance => {
+  const whole = pathsWhole(input.pull)
+  const unlisted = unlistedReach({
+    changed: input.pull.paths,
+    packages: input.packages,
+    taskSpecs: input.taskSpecs
+  })
   const judged = A.map(input.runs, (one): JudgedRun => {
     const parts = A.map(one.read.jobs, (job) => {
       const verdict = jobVerdict({ name: job.name, allocated: input.allocated, table: input.table })
       return jobPart({
         job,
         verdict,
-        times: timesOfJob({ name: job.name, times: one.times, table: input.table }),
-        timesWanted: O.isSome(timesArtifactOf({ name: job.name, table: input.table })),
-        forced: forcedJob({ name: job.name, event: one.read.run.event, table: input.table })
+        times: whole ? timesOfJob({ name: job.name, times: one.times, table: input.table }) : O.none(),
+        timesWanted: whole && O.isSome(timesArtifactOf({ name: job.name, table: input.table })),
+        forced: forcedJob({ name: job.name, event: one.read.run.event, table: input.table }),
+        unlisted
       })
     })
     return { run: one.read.run, parts }
@@ -827,7 +931,8 @@ export const pullRelevanceOf = (input: {
       cancelledMinutes: Num.sumAll(A.map(cancelledParts, (part) => part.billed)),
       planningMinutes: Num.sumAll(A.map(parts, (part) => part.planning)),
       wholeTree: Num.sumAll(A.map(parts, (part) => part.wholeTree)),
-      causes: addCauses(A.map(parts, (part) => part.causes))
+      causes: addCauses(A.map(parts, (part) => part.causes)),
+      irrelevantSetupApart: Num.sumAll(A.map(parts, (part) => part.irrelevantSetupApart))
     })
   })
   const allParts = A.flatMap(judged, (one) => one.parts)
@@ -835,7 +940,7 @@ export const pullRelevanceOf = (input: {
     number: input.pull.number,
     changeClass: classOf(input.pull),
     files: input.pull.paths.length,
-    pathsWhole: pathsWhole(input.pull),
+    pathsWhole: whole,
     events,
     jobsUnmapped: A.dedupe(A.flatMap(allParts, (part) => O.toArray(part.unmapped))),
     timesUnread: Num.sumAll(A.map(allParts, (part) => part.timesUnread)),
@@ -874,6 +979,10 @@ export const nearestRank = (input: {
   return A.get(sorted, Math.max(0, Math.ceil((input.at / 100) * sorted.length) - 1))
 }
 
+/** Some minutes over the minutes billed, from 0 to 1; none when nothing was billed. */
+const shareOf = (input: { readonly part: number; readonly billed: number }): O.Option<number> =>
+  Num.divide(input.part, input.billed).pipe(O.map(Num.clamp({ minimum: 0, maximum: 1 })))
+
 /**
  * The window's report: each merged pull request's relevance, the totals with the share irrelevant, the documents-only
  * changes' billed minutes at the median and p90, and the local runs as given.
@@ -889,6 +998,7 @@ export const relevanceReportOf = (input: {
   const events = A.flatMap(input.pulls, (pull) => pull.events)
   const billed = Num.sumAll(A.map(input.pulls, pullBilled))
   const irrelevant = Num.sumAll(A.map(input.pulls, pullIrrelevant))
+  const setupApart = Num.sumAll(A.map(events, (event) => event.irrelevantSetupApart))
   const documents = A.map(
     A.filter(input.pulls, (pull) => pull.changeClass === PullChangeClass.Enum.Documents),
     pullBilled
@@ -908,7 +1018,9 @@ export const relevanceReportOf = (input: {
     totals: RelevanceTotals.make({
       billedMinutes: billed,
       irrelevantMinutes: irrelevant,
-      share: billed === 0 ? O.none() : O.some(Num.clamp(irrelevant / billed, { minimum: 0, maximum: 1 })),
+      share: shareOf({ part: irrelevant, billed }),
+      irrelevantSetupApart: setupApart,
+      shareSetupApart: shareOf({ part: setupApart, billed }),
       cancelledMinutes: Num.sumAll(A.map(events, (event) => event.cancelledMinutes)),
       wholeTree: Num.sumAll(A.map(events, (event) => event.wholeTree)),
       planningMinutes: Num.sumAll(A.map(events, (event) => event.planningMinutes)),
@@ -1053,6 +1165,7 @@ export const relevanceLines = (report: RelevanceReport): ReadonlyArray<string> =
     ...alignedRows(A.map(causes, ([name, value]) => [name, minutesCell(value)])),
     "",
     `Billed: ${groupedCount(totals.billedMinutes)} min, ${groupedCount(totals.cancelledMinutes)} of them in cancelled runs; irrelevant: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}). Whole tree: ${minutesCell(totals.wholeTree)} min. Planning job: ${groupedCount(totals.planningMinutes)} min of the billed, never irrelevant.`,
+    setupApartText(totals),
     `Documents-only changes: ${groupedCount(report.documents.pulls)}; billed minutes from the first push to main at the median ${optionMinutesCell(report.documents.p50)} and p90 ${optionMinutesCell(report.documents.p90)}, against the ${documentsLine}-minute line at the median (${againstLine({ value: report.documents.p50, line: documentsLine })}).`,
     ...(A.isReadonlyArrayNonEmpty(report.unmappedRootFiles)
       ? [`Unmapped root files (still running everything): ${A.join(report.unmappedRootFiles, ", ")}.`]
@@ -1118,6 +1231,14 @@ const namedMinutesSection = (input: {
   ]
 }
 
+/**
+ * The second reading of the share in one sentence: a job's setup is waste only when none of its tasks was relevant.
+ *
+ * @category formatting
+ */
+export const setupApartText = (totals: RelevanceTotals): string =>
+  `With a job's setup counted as waste only when none of its tasks was relevant: ${percentCell(totals.shareSetupApart)} (${minutesCell(totals.irrelevantSetupApart)} min); no line is read on it.`
+
 const issueHeaderLines = (input: {
   readonly report: RelevanceReport
   readonly address: O.Option<string>
@@ -1134,6 +1255,7 @@ const issueMetricLines = (report: RelevanceReport): ReadonlyArray<string> => {
   const totals = report.totals
   return [
     `- Share irrelevant: ${percentCell(totals.share)} (${minutesCell(totals.irrelevantMinutes)} / ${groupedCount(totals.billedMinutes)} billed min, ${groupedCount(totals.cancelledMinutes)} in cancelled runs) against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}).`,
+    `- ${setupApartText(totals)}`,
     `- Documents-only (${groupedCount(report.documents.pulls)} PRs): median ${optionMinutesCell(report.documents.p50)} min, p90 ${optionMinutesCell(report.documents.p90)} min against the ${documentsLine}-minute line (${againstLine({ value: report.documents.p50, line: documentsLine })}).`,
     `- Whole-tree laws: ${minutesCell(totals.wholeTree)} min; Planning job: ${groupedCount(totals.planningMinutes)} min.`
   ]

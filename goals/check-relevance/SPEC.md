@@ -45,7 +45,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
 - No gate that reads the report's number, and no merge blocked by it.
 - No refusal of a new task that declares no inputs: the weekly report is what keeps the line.
 - No new workflow file, no label a gate reads, no new runner pool and no paid plan change.
-- No line for local runs until Benjamin sets one from a week's report.
+- No line for local runs until Benjamin sets one from a report of at least 20 recorded runs.
 
 ## Constraints
 

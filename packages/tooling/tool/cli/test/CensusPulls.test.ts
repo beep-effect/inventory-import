@@ -10,17 +10,23 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { requiredNames } from "../src/commands/Ci/Census.rules.ts"
 import type { Conclusion } from "../src/commands/Ci/Census.schema.ts"
 import { CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
@@ -39,21 +45,23 @@ import {
   readsMoreFiles,
   runClass
 } from "../src/commands/Ci/CensusPulls.rules.ts"
-import type { PullsQuery } from "../src/commands/Ci/CensusPulls.schema.ts"
+import type { FilesWanted } from "../src/commands/Ci/CensusPulls.schema.ts"
 import {
   ChangedFile,
   FilesPage,
   PageInfo,
   PullRequestNode,
   PullRequestRead,
-  PullsCensus
+  PullsCensus,
+  PullsQuery
 } from "../src/commands/Ci/CensusPulls.schema.ts"
 import type { CensusPullsGitHubShape } from "../src/commands/Ci/CensusPulls.service.ts"
-import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
+import { CensusPullsGitHub, CensusPullsGitHubLive } from "../src/commands/Ci/CensusPulls.service.ts"
 import { pullsCensusIn } from "../src/commands/Ci/CensusPulls.task.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
 import { at, ciGitHubStandIn, jobOf, mergedPullOf, pullOf, runOf } from "./support/ciGitHub.ts"
+import { inTree, json } from "./support/tree.ts"
 
 const secondsOf = (time: O.Option<Duration.Duration>): O.Option<number> => O.map(time, Duration.toSeconds)
 
@@ -403,10 +411,82 @@ describe("the paging of the GraphQL read", () => {
     })
 
   it("reads further files only while every path read is a document and more follow", () => {
-    expect(readsMoreFiles({ paths: ["docs/a.md"], page: filesOf({ paths: ["docs/a.md"], more: true }) })).toBe(true)
-    expect(readsMoreFiles({ paths: ["src/a.ts"], page: filesOf({ paths: ["src/a.ts"], more: true }) })).toBe(false)
-    expect(readsMoreFiles({ paths: ["docs/a.md"], page: filesOf({ paths: ["docs/a.md"], more: false }) })).toBe(false)
+    expect(
+      readsMoreFiles({ paths: ["docs/a.md"], page: filesOf({ paths: ["docs/a.md"], more: true }), files: "UntilCode" })
+    ).toBe(true)
+    expect(
+      readsMoreFiles({ paths: ["src/a.ts"], page: filesOf({ paths: ["src/a.ts"], more: true }), files: "UntilCode" })
+    ).toBe(false)
+    expect(
+      readsMoreFiles({ paths: ["src/a.ts"], page: filesOf({ paths: ["src/a.ts"], more: true }), files: "Every" })
+    ).toBe(true)
+    expect(
+      readsMoreFiles({ paths: ["docs/a.md"], page: filesOf({ paths: ["docs/a.md"], more: false }), files: "Every" })
+    ).toBe(false)
   })
+
+  it.effect(
+    "joins the pages of a pull request's files, to the end when every file is wanted, else to the first code file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const pageOf = ({ path, next }: { readonly path: string; readonly next: string | null }) => ({
+        totalCount: 3,
+        pageInfo: { hasNextPage: P.isNotNull(next), endCursor: next },
+        nodes: [{ path }]
+      })
+      const listing = {
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [
+          {
+            number: 7,
+            headRefName: "topic",
+            createdAt: "2026-12-01T00:00:00Z",
+            updatedAt: "2026-12-02T00:00:00Z",
+            closedAt: null,
+            mergedAt: null,
+            files: pageOf({ path: "docs/a.md", next: "second" })
+          }
+        ]
+      }
+      const further = {
+        second: pageOf({ path: "src/b.ts", next: "third" }),
+        third: pageOf({ path: "src/c.ts", next: null })
+      }
+      const answer = (args: ReadonlyArray<string>) =>
+        A.findFirst(R.toEntries(further), ([cursor]) => A.contains(args, `after=${cursor}`)).pipe(
+          O.match({
+            onNone: () => ({ data: { repository: { pullRequests: listing } } }),
+            onSome: ([, files]) => ({ data: { repository: { pullRequest: { files } } } })
+          })
+        )
+      const pathsRead = (files: FilesWanted) =>
+        inTree(
+          {},
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            const github = Repo.of({
+              ...repo,
+              run: dual(
+                (args) => P.isString(args[0]),
+                (_: string, args: ReadonlyArray<string>) =>
+                  Effect.succeed(
+                    toolAnswer({ code: 0, stdout: json(answer(args)), stderr: "", bytes: new Uint8Array() })
+                  )
+              )
+            })
+            const built = yield* Layer.build(CensusPullsGitHubLive).pipe(Effect.provideService(Repo, github))
+            const reader = Context.get(built, CensusPullsGitHub)
+            const read = yield* reader.pullRequestsSince(
+              PullsQuery.make({ repository: "owner/name", since: span.since, files })
+            )
+            return A.map(read, (pull) => pull.paths)
+          })
+        )
+      const every = yield* pathsRead("Every")
+      const untilCode = yield* pathsRead("UntilCode")
+      expect(every).toEqual([["docs/a.md", "src/b.ts", "src/c.ts"]])
+      expect(untilCode).toEqual([["docs/a.md", "src/b.ts"]])
+    })
+  )
 
   it("stops at a page whose last pull request was updated before the window", () => {
     const since = at("2026-12-01T00:00:00Z")

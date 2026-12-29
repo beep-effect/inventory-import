@@ -22,13 +22,14 @@ import * as S from "effect/Schema"
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
 import { isDocument } from "../Check/CheckProfile.schema.ts"
 import { bareJobName } from "../Check/CiPartition.schema.ts"
-import { endedAs, percentile, requiredNames, secondText, secondsCell } from "./Census.rules.ts"
+import { endedAs, heldNoRunner, percentile, requiredNames, secondText, secondsCell } from "./Census.rules.ts"
 import type { CensusSpan, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { CiEvent } from "./Census.schema.ts"
 import type { FilesPage, PullRequestNode } from "./CensusPulls.schema.ts"
 import {
   ClassGates,
   EventCost,
+  FilesWanted,
   GateTimes,
   PerMerged,
   PullChangeClass,
@@ -44,18 +45,13 @@ import {
  * **Details**
  *
  * A job counts when it has both `started_at` and `completed_at` and was not skipped; a cancelled job that started
- * counts, since it held a runner. Older caches lack runner ids. For cancellations only, a start at or before creation
- * then stands in for no assignment. A length of zero or less is 0, and every other job is 0.
+ * counts, since it held a runner (`heldNoRunner` says when it did not). A length of zero or less is 0, and every other
+ * job is 0.
  *
  * @category getters
  */
 export const billedMinutes = (job: WorkflowJob): number =>
-  endedAs({ conclusion: job.conclusion, as: ["skipped"] }) ||
-  (endedAs({ conclusion: job.conclusion, as: ["cancelled"] }) &&
-    O.match(job.runner_id, {
-      onNone: () => O.exists(job.started_at, (started) => DateTime.isLessThanOrEqualTo(started, job.created_at)),
-      onSome: (runner) => !O.exists(runner, (id) => id > 0)
-    }))
+  heldNoRunner(job)
     ? 0
     : O.match(O.all({ started: job.started_at, completed: job.completed_at }), {
         onNone: () => 0,
@@ -257,13 +253,17 @@ export const pullsCensusOf = (input: {
 }
 
 /**
- * Whether a pull request's files must be read further: more pages follow and every path read so far is a document,
- * so a later path could make it code.
+ * Whether a pull request's files must be read further: more pages follow, and either every file is wanted or every path
+ * read so far is a document, so a later path could make it code.
  *
  * @category predicates
  */
-export const readsMoreFiles = (input: { readonly paths: ReadonlyArray<string>; readonly page: FilesPage }): boolean =>
-  input.page.pageInfo.hasNextPage && A.every(input.paths, isDocument)
+export const readsMoreFiles = (input: {
+  readonly paths: ReadonlyArray<string>
+  readonly page: FilesPage
+  readonly files: FilesWanted
+}): boolean =>
+  input.page.pageInfo.hasNextPage && (FilesWanted.is.Every(input.files) || A.every(input.paths, isDocument))
 
 /**
  * Whether a page of pull requests, most recently updated first, ends before an instant, so no later page holds one
