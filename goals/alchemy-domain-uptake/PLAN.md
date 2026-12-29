@@ -915,7 +915,7 @@ Next: catalog-19 and catalog-23 (the Result step), then catalog-17 (Activity), t
   - **A take-back pressed while the items are still being written**: it is never sent by itself. The person presses again ([2026-11-29](../../DECISIONS.md), "A take-back pressed while"). The app answers "The items of … are still being written, so nothing was taken back. Take it back again in a moment."
   - **"You left this row out."**: the Left out view shows each row's reason ([2026-11-29](../../DECISIONS.md), "Whether the Review step's Left out view shows each row's reason"). This is the reason on a row the person left out. He was not asked for the exact wording.
   - **An agent held below the act** (access-05): no agent sends a command above its cap today, so no screen can show this refusal. If one did, `requireRole` would say "… acts for you with at most the viewer role. This needs the editor role. Do this yourself to continue." No other sentence is needed.
-- Has one question open, about "Put back". The [closing note](#closing-note) states it.
+- Has no question waiting. One message about "Put back" is known to be wrong. The [closing note](#closing-note) names it.
 - Enabled Access on the Cloudflare account on 2026-11-29 ([infra](../infra/PLAN.md)); previews have deployed behind it since ([where the stages stand](history/2026-12-03-access-and-deploys.md)).
 - Nothing here needs a deployment ([December 29 decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md)). tests-21 runs on the local stack ([decision](../../explorations/alchemy-domain/decisions/2026-12-03-the-whole-flow-test-runs-on-the-local-stack-only.md)).
 
@@ -941,8 +941,9 @@ All 40 have been read since, and each has its status in the [audit list](#invent
   [decision](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md). The proof
   pages list what was never tried: [moves 3, 4, 5, 8, 9 and 10](history/2026-12-29-the-finished-moves-proved.md) and
   [move 6](history/2026-12-29-move-6-proved.md).
-- **What is still Benjamin's.** One question, on which no acceptance item rests. Two rows share a SKU and the person has
-  left one of them out. The other is then kept. "Put back" on the row left out says "Row put back", but the row stays
-  left out, now because the other was kept. It was seen on screen at a2885948
-  ([QA](../../docs/qa/QA.md), 2026-11-29) and the review kit still did it on December 29. The counts and the stored
-  decisions are right. The message is not. No decision covers it.
+- **What is still Benjamin's.** Nothing waits for him.
+- **A known fault.** Two rows share a SKU and the person has left one of them out. The other is then kept. "Put back" on
+  the row left out says "Row put back", but the row stays left out, now because the other was kept. It was seen on
+  screen at a2885948 ([QA](../../docs/qa/QA.md), 2026-11-29) and the review kit still did it on December 29. What
+  happens to the row follows his answer of [2026-11-29](../../DECISIONS.md) ("What a row left out by a keep of its rival
+  offers"), and it stays. Only the message is wrong. A follow-up outside this goal corrects it.
