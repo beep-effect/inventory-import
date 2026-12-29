@@ -159,13 +159,15 @@ const driversFolder = "packages/drivers"
 const modelingFolder = "packages/foundation/modeling"
 const heavyModeling = ["@beep/yaml", "@beep/markdown", "@beep/glob", "@beep/rdf", "@beep/lockfiles", "@beep/toml"]
 // The longest of the workspaces that ran beside the app before it was given a runner of its own, joined by
-// github-actions from drivers and by the access screens from the other workspaces, whose runners had less room.
+// github-actions from drivers and by the access screens and the infrastructure package from the other workspaces, whose
+// runners had less room.
 const appCompanions = [
   "@inventory/model-app",
   "@inventory/patches",
   "@inventory/review",
   githubActions,
-  "@inventory/access-web"
+  "@inventory/access-web",
+  "@beep/infra"
 ]
 // Workspaces short enough to share the runner of another short partition, three of them once the app's companions.
 const shortPackages = [
@@ -467,7 +469,7 @@ export const partitions: ReadonlyArray<Partition> = [
     // Few packages with long tests, each with two test workers.
     runner: packageChecks({ times: "turbo-runs-rest-app-companions", workers: 2 }),
     reach: profiled("rest"),
-    weight: 135, // Estimate until the next census: 110 before the access screens, whose tests take 50 to 67 seconds.
+    weight: 150, // Estimate: 86 in a forced merge group, before the infrastructure package, whose tests take 90 there.
     alone: O.none()
   }),
   Partition.make({
