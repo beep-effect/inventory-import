@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import { changeLogEntry } from "../ChangeLogEntry.table.ts"
+import { changeLogHead } from "../ChangeLogHead.table.ts"
 import { confirmPlan } from "../ConfirmPlan.table.ts"
 import { confirmPlanPiece } from "../ConfirmPlanPiece.table.ts"
 import { importBatchRow } from "../ImportBatchRow.table.ts"
@@ -43,6 +45,8 @@ export const catalogTables = {
   importDecisionHistory,
   importDraftTakenBack,
   itemRow,
+  changeLogEntry,
+  changeLogHead,
   itemRowCopy,
   confirmPlan,
   confirmPlanPiece,

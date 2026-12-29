@@ -15,7 +15,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 0 | [Write this packet](#step-0-the-packet) | `bun run beep docs check` passes and `bun run beep docs links explorations/local-first-import` lists the goal | done |
 | 1 | [Schemas, canonical encoding and digest](#step-1-schemas) | Property tests in the catalog contract package | done |
 | 2 | [Service contracts with in-memory twins](#step-2-contracts) | Relay and backfill programs run on the twins | done |
-| 3 | [Capture changes in D1](#step-3-capture-in-d1) | Tests through the real item store on a migrated database | todo |
+| 3 | [Capture changes in D1](#step-3-capture-in-d1) | Tests through the real item store on a migrated database ([#2539](https://github.com/beep-effect/inventory-import/pull/2539)), and [what it costs](history/2026-12-29-what-the-change-log-costs.md) | done |
 | 4 | [PostgreSQL driver, copy and relay](#step-4-postgresql-and-the-relay) | Slow tests with a real PostgreSQL and a real D1 test database | todo |
 | 5 | [Local services and the Shape proxy](#step-5-local-services-and-the-proxy) | Route tests through the whole app, then one edit seen in the right Shape | todo |
 | 6 | [The copy in the browser](#step-6-the-copy-in-the-browser) | Browser tests against a fake Shape server | done |
@@ -168,7 +168,7 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 **Change.**
 
 1. An app command that starts PostgreSQL 18 with `wal_level=logical` and Electric, on allocated loopback ports, one Compose project per checkout. Use a role with the least rights, a publication made by hand, `REPLICA IDENTITY FULL`, a secret held by the server and a bounded slot size.
-2. A relay command that uses the D1 change log through a Worker route. It never opens the live SQLite file. It lists D1's organizations and calls `backfill` for each one without a scope head, because `relayAll` finds only those that have one. An organization whose items are older than the triggers, or that has no items, gets its verified copy this way.
+2. A relay command that uses the D1 change log through a Worker route. It never opens the live SQLite file. It lists D1's organizations and calls `backfill` for each one without a scope head, because `relayAll` finds only those that have one. Only an organization with no items needs this: the migration gave a scope head to each one that held items, and storing an item makes one.
 3. A same-origin Shape proxy and an authorized read of the D1 scope head.
 4. A setting that says whether the feed is offered.
 

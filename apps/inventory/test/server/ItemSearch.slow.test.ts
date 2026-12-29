@@ -1,7 +1,8 @@
 /**
  * The search triggers on the database the migrations build: an item written, renamed and removed is found, found
  * under its new name only, and no longer found, through `itemRowSearch` by the item's own rowid. This says the three
- * triggers are there and do their work, and that the rebuild of `confirmPlan` made its generation trigger again.
+ * triggers are there and do their work, that the rebuild of `confirmPlan` made its generation trigger again, and that
+ * the change log has its three.
  *
  * @packageDocumentation
  */
@@ -37,7 +38,7 @@ const removeItem = Effect.gen(function* () {
 
 layer(TestDatabase, { timeout: "60 seconds" })("the search triggers on the migrated item rows", (it) => {
   it.effect(
-    "are the three the search index needs and the plan's generation trigger, all a migrated database holds",
+    "are, with the three of the change log and the plan's generation trigger, all a migrated database holds",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
       const sql = yield* SqlClient.SqlClient
       const triggers = yield* SqlSchema.findAll({
@@ -47,6 +48,9 @@ layer(TestDatabase, { timeout: "60 seconds" })("the search triggers on the migra
       })(undefined)
       expect(A.map(triggers, (trigger) => trigger.name)).toEqual([
         "confirmPlanGeneration",
+        "itemRow_change_delete",
+        "itemRow_change_insert",
+        "itemRow_change_update",
         "itemRow_search_delete",
         "itemRow_search_insert",
         "itemRow_search_update"

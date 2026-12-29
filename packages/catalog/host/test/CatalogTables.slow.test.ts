@@ -212,6 +212,13 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         row: rows.importDraftTakenBack,
         schema: catalogRows.importDraftTakenBack
       })
+      // Before `itemRow`, whose triggers write to both.
+      yield* roundTrip({
+        table: tables.changeLogEntry,
+        row: rows.changeLogEntry,
+        schema: catalogRows.changeLogEntry
+      })
+      yield* roundTrip({ table: tables.changeLogHead, row: rows.changeLogHead, schema: catalogRows.changeLogHead })
       yield* roundTrip({ table: tables.itemRow, row: rows.itemRow, schema: heldItemRows.created })
       yield* roundTrip({ table: tables.itemRowCopy, row: rows.itemRowCopy, schema: heldItemRows.copy })
       yield* roundTrip({ table: tables.confirmPlan, row: rows.confirmPlan, schema: ExpiringConfirmPlan })

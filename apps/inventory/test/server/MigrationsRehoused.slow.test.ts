@@ -12,6 +12,9 @@
  * every kind those tables held, and migrated on. Every row of a table that stays is there as it was, and the past
  * imports, each import's result and Activity answer the same.
  *
+ * The migration that brings the change log is applied to a database that holds items: they get no entry, and a build of
+ * the copy reads them from the item rows.
+ *
  * @packageDocumentation
  */
 
@@ -28,6 +31,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { SqlExecutor } from "@alchemy.run/sql/Migrations"
@@ -38,15 +42,22 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ChangeLog } from "@inventory/catalog-domain/Comparison/ChangeLog.port"
+import { ComparisonCopyMemory } from "@inventory/catalog-domain/Comparison/ComparisonCopy.memory"
+import { ComparisonCopy } from "@inventory/catalog-domain/Comparison/ComparisonCopy.port"
+import { ReconciliationMemory } from "@inventory/catalog-domain/Comparison/Reconciliation.memory"
+import { relayAll } from "@inventory/catalog-domain/Comparison/Relay.rules"
 import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
+import { ChangeLogD1 } from "@inventory/catalog-host/ChangeLogD1"
 import { ImportListStoreD1 } from "@inventory/catalog-host/ImportListStoreD1"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ImportLinesFromCatalogD1 } from "@inventory/model-app/CatalogHost"
 
+import { itemRowStored } from "./support/itemRows.ts"
 import { appliedFrom, databaseBefore, foldersOnly, freshExecutor, migrations } from "./support/migrations.ts"
 
 /**
@@ -513,7 +524,8 @@ const oldTablesDropped = Effect.fnUntraced(function* (): Effect.fn.Return<
   yield* appliedFrom({ executor, dir: source })
 
   const tablesAfter = yield* tablesIn(executor)
-  expect(tablesAfter).toEqual(staying)
+  // A table that a later migration adds is not this test's.
+  expect(A.intersection(tablesAfter, tablesBefore)).toEqual(staying)
   const kept = yield* rowsIn({ executor, tables: staying })
   expect(kept).toEqual(stored)
   const keys = yield* executor.query("PRAGMA foreign_key_check").pipe(Effect.orDie)
@@ -563,6 +575,63 @@ const oldTablesDropped = Effect.fnUntraced(function* (): Effect.fn.Return<
   }
 }, Effect.scoped)
 
+/** The migration that makes the change log, its triggers and a head for each organization that holds items. */
+const changeLogMade = "20261229135259_change_log"
+
+/** The feed over the database's own log, with the copy in memory. */
+const feed = ReconciliationMemory.pipe(
+  Layer.provideMerge(Layer.merge(ChangeLogD1, ComparisonCopyMemory)),
+  Layer.provideMerge(Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCrypto))
+)
+
+/** One item of Prairie's, stored as the app stored it before the log existed. */
+const storedBefore = (sku: string) =>
+  itemRowStored({
+    organizationId: prairie,
+    importId: "imp_before",
+    member: "mem_marcus",
+    sku,
+    name: "Washer",
+    category: "Supplies",
+    unitCost: "0.40",
+    version: "v1",
+    sourcePart: 0,
+    at: "2026-12-04T00:00:00.000Z"
+  })
+
+/** Items stored before the change log existed, and the copy built after. */
+const storedBeforeTheLog = Effect.fnUntraced(function* (): Effect.fn.Return<
+  void,
+  never,
+  Scope.Scope | FileSystem.FileSystem | Path.Path
+> {
+  const path = yield* Path.Path
+  const { executor, services } = yield* databaseBefore(changeLogMade)
+  yield* Effect.forEach(["OLD-0001", "OLD-0002", "OLD-0003"], storedBefore, { concurrency: 1, discard: true }).pipe(
+    Effect.provideContext(services),
+    Effect.orDie
+  )
+  const dir = yield* path.fromFileUrl(migrations).pipe(Effect.orDie)
+  yield* appliedFrom({ executor, dir })
+
+  const entries = yield* executor.query("SELECT position FROM changeLogEntry").pipe(Effect.orDie)
+  const heads = yield* executor
+    .query("SELECT organizationId, position, acknowledged, length(source) AS sourceLength FROM changeLogHead")
+    .pipe(Effect.orDie)
+  expect(entries).toEqual([])
+  expect(heads).toEqual([{ organizationId: prairie, position: 0, acknowledged: 0, sourceLength: 32 }])
+
+  const readers = yield* Layer.build(feed.pipe(Layer.provide(Layer.succeedContext(services)))).pipe(Effect.orDie)
+  const { cut, published } = yield* Effect.gen(function* () {
+    const log = yield* ChangeLog
+    const copies = yield* ComparisonCopy
+    yield* relayAll({ take: 2 })
+    return { cut: yield* log.cut(prairie), published: yield* copies.published(prairie) }
+  }).pipe(Effect.provideContext(readers), Effect.orDie)
+  expect(O.map(cut, (at) => at.count)).toEqual(O.some(3))
+  expect(O.map(published, (copy) => copy.cut)).toEqual(cut)
+}, Effect.scoped)
+
 layer(NodeServices.layer, { timeout: "120 seconds" })(
   "the migrations re-housed into folders, on Alchemy's ledger",
   (it) => {
@@ -571,6 +640,12 @@ layer(NodeServices.layer, { timeout: "120 seconds" })(
     it.effect(
       "drops the import's old tables, and loses no row of another table and nothing a person reads",
       oldTablesDropped,
+      120_000
+    )
+
+    it.effect(
+      "gives items stored before the change log no entry, and a copy built from the item rows holds them all",
+      storedBeforeTheLog,
       120_000
     )
 

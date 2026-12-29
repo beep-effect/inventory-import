@@ -242,7 +242,7 @@ export const modelsDrafting = <E, R>(draftStore: Layer.Layer<DraftStore, E, R>) 
   Models.inMemoryOn({ platform: clockedPlatform, catalogStores: Layer.merge(CatalogStoresD1, draftStore) })
 
 /** Use the app's own session and the model Worker's D1 membership projection for seed and sign-in checks. */
-const modelsWithMemberRows = (platform: typeof clockedPlatform) =>
+export const modelsWithMemberRows = (platform: typeof clockedPlatform) =>
   Models.overHosted().pipe(
     Layer.provide(
       modelsOn({

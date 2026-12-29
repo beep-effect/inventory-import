@@ -2,7 +2,7 @@
 type: Goal
 title: "back-pressure"
 description: "An agent reads the refusal of a mistake ten times sooner: from the write to the refusal in a median of 40 seconds and 3 minutes at the 90th percentile, over the checks that today refuse first in CI, by a report that measures it, checks on the one file edited in every harness under a ceiling, one type-check server a machine, and a red job told to the session that owns it, with nothing checked less."
-status: active
+status: done
 from: explorations/check-selection
 ---
 
@@ -99,10 +99,11 @@ step 4 starts.
       say at the edit or the commit under the ceiling, or with the reason it stays in CI.
 - [x] On one pull request, the session that owns it reads the failed step's refusal within a minute of the job
       ending, and the run of that session shows no call to GitHub in that minute.
-- [ ] Over at least 20 recorded calls of one hook version, the edit stage's calls stay under 5 seconds and under
+- [x] Over at least 20 recorded calls of one hook version, the edit stage's calls stay under 5 seconds and under
       1 GiB at the peak, both at the 95th percentile, and the type-check server stays under its ceiling.
-- [ ] The "after" reading, at least 20 late refusals with a known write time, meets the number of the objective. It
-      is written in PLAN beside the "before" week.
+      [109 calls of `e61886f27acd`, and the server's peaks](history/2026-12-29-the-after-reading.md#the-edit-call).
+- [x] The "after" reading, at least 20 late refusals with a known write time, meets the number of the objective. It
+      is written in [PLAN](PLAN.md#before-and-after) beside the "before" week. [The reading](history/2026-12-29-the-after-reading.md).
 - [x] All jobs and tasks from the before week still run on a change that reaches everything,
       except [Preview while local-only](../../explorations/check-selection/decisions/2026-12-21-count-preview-separately-while-local-only.md).
       The [full plan and workflow comparison](history/2026-12-21-refusal-steps.md#the-plan-after-the-relevance-timeout-change)

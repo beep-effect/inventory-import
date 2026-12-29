@@ -323,10 +323,12 @@ const started = (w: MutableRef.MutableRef<World>) =>
   A.filter(w.current.log, (entry) => Str.startsWith("ask: ")(entry) || Str.startsWith("quiet: ")(entry))
 
 describe("the tables a dump names", () => {
-  it("are the app's own: not the search index or its tables, SQLite's, Cloudflare's or the migrations' ledger", () => {
+  it("are the app's own: not the search index or its tables, the change log, SQLite's, Cloudflare's or the migrations' ledger", () => {
     expect(
       dumpTables([
         ListedTable.make({ name: "_cf_KV", sql: O.some("CREATE TABLE _cf_KV (key TEXT)") }),
+        ListedTable.make({ name: "changeLogEntry", sql: O.some("CREATE TABLE `changeLogEntry` (`position` integer)") }),
+        ListedTable.make({ name: "changeLogHead", sql: O.some("CREATE TABLE `changeLogHead` (`position` integer)") }),
         ListedTable.make({ name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(id INTEGER)") }),
         ListedTable.make({
           name: "__alchemy_migrations",

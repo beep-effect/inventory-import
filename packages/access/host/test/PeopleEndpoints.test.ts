@@ -58,13 +58,13 @@ import { Sentence } from "@inventory/kernel/Text"
 
 import { dana, danaAccount, danaMembership } from "./support/dana.ts"
 
-const founded: PeopleFoundingShape["founded"] = () => Effect.succeed(false)
+const founded: PeopleFoundingShape["founded"] = () => Effect.succeed(true)
 // The model writer and the review store of the directory tests: each act records nothing.
 const noCommits: MemberCommandsShape["add"] & MemberCommandsShape["remove"] & MemberCommandsShape["changeRole"] = () =>
   Effect.succeed([])
 const nobody: MemberCommandsShape["people"] = () => Effect.succeed([])
 const holdsNothing: HeldDirectoryChangesShape["hold"] = () => Effect.void
-const storedFounding = Layer.succeed(PeopleFounding, PeopleFounding.of({ founded }))
+const modelFounding = Layer.succeed(PeopleFounding, PeopleFounding.of({ founded }))
 
 /** The access ports the people endpoints and the session identity read, without the rows they start from. */
 const peoplePorts = Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, GroupStore.memory)
@@ -72,7 +72,7 @@ const peoplePorts = Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, G
 const twins = Layer.mergeAll(
   peoplePorts.pipe(Layer.provide(AccessMemoryRef.seeded({ accounts: [danaAccount], memberships: [danaMembership] }))),
   SecureRandom.layerWebCrypto,
-  storedFounding
+  modelFounding
 )
 
 layer(twins)("peopleEndpoints request scope", (it) => {
@@ -196,7 +196,7 @@ it.effect(
         impersonatorName: O.some("Casey Operator")
       })
     )
-    const services = Layer.mergeAll(impersonatedTwins, impersonatedSession, SecureRandom.layerWebCrypto, storedFounding)
+    const services = Layer.mergeAll(impersonatedTwins, impersonatedSession, SecureRandom.layerWebCrypto, modelFounding)
     const mounted = TestPeopleApi.pipe(
       HttpApiBuilder.layer,
       Layer.provide(TestPeopleLive),
@@ -292,7 +292,7 @@ layer(twins)("directory review authorization", (it) => {
 
 layer(twins)("directory review actions", (it) => {
   it.effect(
-    "passes the stored People services and preserves a superseded review's refusal",
+    "passes the People services and preserves a superseded review's refusal",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       DirectoryChangeRefused | Forbidden | StorageUnavailable | void,
@@ -328,7 +328,7 @@ layer(twins)("directory review actions", (it) => {
           const model = yield* MemberCommands
           const isFounded = yield* model.founded(actor.organizationId)
           const served = yield* PeopleStore
-          expect(isFounded).toBe(false)
+          expect(isFounded).toBe(true)
           expect(actor).toEqual(admin)
           expect(served).toBe(store)
           yield* SecureRandom.SecureRandom
