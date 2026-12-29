@@ -23,18 +23,6 @@ import type { ComparisonScope } from "@inventory/catalog-domain/Comparison/value
 import { $I } from "../internal/identity.ts"
 import type { ComparisonFeedSettings } from "./ComparisonFeed.config.ts"
 
-/**
- * Where the feed answers. `relay` is for the relay command alone.
- *
- * @category constants
- */
-export const feedPaths = {
-  available: "/api/inventory-comparison/available",
-  shape: "/api/inventory-comparison/shape",
-  head: "/api/inventory-comparison/head",
-  relay: "/api/inventory-comparison/relay"
-} as const
-
 const place = S.String.check(S.isPattern(/^[\w-]{1,128}$/))
 
 /**

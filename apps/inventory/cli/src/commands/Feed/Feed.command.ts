@@ -26,7 +26,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import { ComparisonCopyLive, comparisonTables } from "@inventory/catalog-host/ComparisonCopy"
 import { RemoteChangeLog, relayInventory } from "@inventory/catalog-host/RemoteChangeLog"
 
-import { feedPaths } from "../../../../src/server/ComparisonFeed.rules.ts"
+import { feedPaths } from "../../../../src/server/ComparisonFeed.data.ts"
 import { App } from "../../App.service.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CommandFailed, ToolExited } from "../../Cli.errors.ts"

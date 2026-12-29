@@ -28,7 +28,8 @@ import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ComparisonFeedSettings } from "./ComparisonFeed.config.ts"
-import { ShapeQuestion, feedPaths, isRelay, shapeAnswer, shapeRequest } from "./ComparisonFeed.rules.ts"
+import { feedPaths } from "./ComparisonFeed.data.ts"
+import { ShapeQuestion, isRelay, shapeAnswer, shapeRequest } from "./ComparisonFeed.rules.ts"
 
 /**
  * What the feed's routes stand on.

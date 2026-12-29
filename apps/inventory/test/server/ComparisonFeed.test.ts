@@ -49,8 +49,8 @@ import { Member } from "@inventory/kernel/Member"
 
 import { feedRoutes, toServe } from "../../src/server/App.layer.ts"
 import { ComparisonFeedSettings } from "../../src/server/ComparisonFeed.config.ts"
+import { feedPaths } from "../../src/server/ComparisonFeed.data.ts"
 import { comparisonFeedRoutes } from "../../src/server/ComparisonFeed.route.ts"
-import { feedPaths } from "../../src/server/ComparisonFeed.rules.ts"
 
 const origin = "http://127.0.0.1:4791"
 const generation = ComparisonGenerationId.make("6f0d1f0a-5c0f-4a53-9b0e-0c7a3f6f2b11")
