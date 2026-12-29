@@ -89,7 +89,9 @@ builds are CI's ([decision](decisions/2026-12-05-local-runs-the-first-stage-only
   token reaches a job only on the `merge_group` event, and the push's replay rate is measured before its forced run
   is removed.
 - **A stacked group's base.** Up to five groups build at once, each on the one ahead. The selector's base for a
-  group is `main`, not the group ahead, or a group could skip what an earlier, later-dropped group changed.
+  group is the group ahead, or `main` when none is ahead. That group's own run checks what it brought, and GitHub
+  builds the later groups again when one ahead is dropped. This brief first said `main`
+  ([decision](decisions/2026-12-29-a-merge-group-is-compared-with-the-group-ahead-of-it.md)).
 - **Per file by proof.** A law is per file only when its verdict on a file reads nothing else. Each law claimed as
   per file is shown so by running it both ways over history; one that fails the comparison runs whole.
 - **The fifteen laws that name no inputs.** They read every file under the root. Each gets inputs or stays on every
@@ -120,7 +122,7 @@ One goal, [check-selection](../../goals/check-selection/SPEC.md)
 | Step | What | Built on |
 | --- | --- | --- |
 | 0 | The "before" week | ci-plan's `bun run beep ci census` (its step 1); time by class and the counts for each merged pull request are NET-NEW in it |
-| 1 | The backstop: a nightly forced run on `main`, a red night as `main` red, a stacked group planned against `main` | `proofs-nightly.yml`, the merge gate in the CLI's `pr merge`, ci-plan's plan (its step 3); the nightly full run and its issue are NET-NEW. The forced run at the merge group and the replaying push are ci-plan's step 2 |
+| 1 | The backstop: a nightly forced run on `main`, a red night as `main` red, a stacked group planned against the group ahead | `proofs-nightly.yml`, the merge gate in the CLI's `pr merge`, ci-plan's plan (its step 3); the nightly full run and its issue are NET-NEW. The forced run at the merge group and the replaying push are ci-plan's step 2 |
 | 2 | The laws in the plan's stage, gates that read the plan, the plan as the pull request's marks | ci-plan's `CiPlan` and plan job, the `check` and `model` gate jobs of `ci.yml`; the marks command is NET-NEW (`bun run beep pr marks` is decided in change-taxonomy, not built) |
 | 3 | Laws by input and by file | the law tasks of `packages/tooling/tool/cli/turbo.json`, `CheckLaws.command.ts`, the ledgers in `packages/tooling/tool/cli/ledgers/`; per-file runs of a law and the both-ways comparison are NET-NEW |
 | 4 | The run-everything list narrows | the always-run list and documents table in `CheckProfile.schema.ts`, ci-plan's partition table, `beep check replay` (`CheckReplay.schema.ts`); reading `bun.lock` per workspace is NET-NEW |

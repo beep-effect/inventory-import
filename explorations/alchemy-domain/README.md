@@ -4,14 +4,16 @@ title: Alchemy domain
 description: Everything @alchemy.run/domain and what plugs into it offers, read at its main@dbfd0dd, concept by concept, with how inventory-import would use each. The reference the brief is built on, written so its pages can later become agent skills.
 status: graduated
 stage: graduated
-next: the goal alchemy-domain-uptake builds the brief, with moves 1 and 2 done and move 3 doing (its PLAN.md); 21a, 42 to 55 and 60 to 62 stay open in DECISIONS.md, each asked when its move opens; 56 was answered on 2026-11-29; edge cases among several people on one import are settled by his standing rule and listed for him to overrule
+next: nothing; the goal alchemy-domain-uptake built the brief and is done since 2026-12-29 (its PLAN.md); 21a, 42 to 55 and 60 to 62 are answered in decisions/ (42 on 2026-12-04, the others on 2026-12-14) and 56 was on 2026-11-29; edge cases among several people on one import are settled by his standing rule and listed for him to overrule
 ---
 
 # Alchemy domain
 
-inventory-import is in the package shape of beep-effect, and nothing in it imports `@alchemy.run/domain`. Benjamin's
-answer to that, on 2026-11-19, was "Not borrow use.": the app is where he explores the library in full and settles
-its designs before porting beep-effect to it. His words are in [CAPTURE.md](CAPTURE.md).
+inventory-import is in the package shape of beep-effect. When this packet was written, nothing in it imported
+`@alchemy.run/domain`. Its models are built on the library now
+([alchemy-domain-uptake](../../goals/alchemy-domain-uptake/PLAN.md)). Benjamin's answer, on 2026-11-19, was
+"Not borrow use.": the app is where he explores the library in full and settles its designs before porting
+beep-effect to it. His words are in [CAPTURE.md](CAPTURE.md).
 
 This packet is the reading that comes before the design. It holds one page for every concept of the library and of
 what he asked to have used beside it, each saying what the thing is, how it is declared, what to avoid, what it

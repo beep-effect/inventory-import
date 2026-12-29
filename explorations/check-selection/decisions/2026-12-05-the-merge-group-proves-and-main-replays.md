@@ -13,6 +13,8 @@ recommended: "The merge group proves; main replays"
 answer: "The merge group proves; main replays"
 supersedes:
   - "explorations/ideal-architecture/decisions/2026-11-29-change-classification-round-three-main-a-change-to-the-rules#main always runs everything"
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-29-a-merge-group-is-compared-with-the-group-ahead-of-it#the merge group asks the profile against main"
 ---
 
 # The merge group proves and main replays

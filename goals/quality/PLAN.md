@@ -19,12 +19,11 @@ request of its own.
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done [notes](history/2026-11-29-status-notes.md) |
 | 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done [notes](history/2026-11-29-status-notes.md) |
 | 6 | The five longest files split | several days, one file a pull request | done [notes](history/2026-11-29-status-notes.md) |
-| 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | doing [notes](history/2026-12-20-step-7-live.md) |
+| 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | done [notes](history/2026-12-29-the-last-two-boxes.md) |
 
-**Current blocker:** none of this goal's own. Steps 0 to 6 are done. Step 7 closes when
-[alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) is done, and this goal builds nothing of it. That goal
-[needs nothing deployed](../../explorations/alchemy-domain/decisions/2026-12-29-the-uptake-needs-nothing-deployed.md),
-and neither goal [waits for a date](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md).
+**Current blocker:** none. Every step is done. Step 7 closed on 2026-12-29 with
+[alchemy-domain-uptake](../alchemy-domain-uptake/SPEC.md), and [this page](history/2026-12-29-the-last-two-boxes.md) has
+the evidence for the last two acceptance lines.
 
 ## What was done before this plan
 
@@ -176,9 +175,13 @@ its SPEC says `done` (pull request 133, merged 2026-11-29). Move 2 was built bef
 atoms goal is merged" was not held to for move 2; nothing recorded says whether he waived it, and it holds now. This
 step is closed when that goal's SPEC says `done`, and nothing in it is built from this goal.
 
+**Closed, 2026-12-29.** That goal's SPEC says `done`, with all ten moves built. `docs/verify.md` now says that the Review
+screen sends row and group decisions to the Catalog model. What the paragraph above says of moves 1 to 10 was so on
+2026-11-29.
+
 ## His to decide
 
-Each is asked through `AskUserQuestion` when its step opens, and its answer written here.
+Each was asked through `AskUserQuestion` when its step opened, and its answer written here. None is open.
 
 | Step | Question | What I would recommend, and why |
 | --- | --- | --- |
