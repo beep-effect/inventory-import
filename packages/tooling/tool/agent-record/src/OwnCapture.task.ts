@@ -215,8 +215,9 @@ export const ownCapture = Effect.fn("agents.ownCapture")(function* (input: {
   // Kept before the capture too, so that a run stopped in it has not read everything for nothing.
   yield* stillHeld.pipe(Effect.andThen(save), Effect.mapError(stopped))
   // Before the capture as well: what is captured now stays under its repository also when its folder is gone by the next
-  // run.
-  yield* saveLearnt({ data, learnt: withRepositories(plan.repositories)(read.learnt), before: kept }).pipe(
+  // run. Asked again, because another run can have begun while a machine slept over the readings.
+  yield* stillHeld.pipe(
+    Effect.andThen(saveLearnt({ data, learnt: withRepositories(plan.repositories)(read.learnt), before: kept })),
     Effect.mapError(stopped)
   )
   const claude = yield* makeClaudeCodeReader({ plan, models, readings })

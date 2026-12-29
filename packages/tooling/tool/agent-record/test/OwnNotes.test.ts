@@ -17,6 +17,7 @@ import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -24,6 +25,7 @@ import * as Digest from "effect/crypto/Digest"
 import * as TestClock from "effect/testing/TestClock"
 
 import { CapturedSessions } from "../src/CapturedSessions.schema.ts"
+import { holdRun, learntFiles } from "../src/Learnt.task.ts"
 import { leftLines } from "../src/OwnCapture.task.ts"
 import { withLines } from "./support/Lines.fixture.ts"
 import { listPrivateModels, modelLine } from "./support/ModelLines.fixture.ts"
@@ -293,6 +295,43 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("two agents captur
       deepStrictEqual(
         A.map(A.getFailures(both), ({ message }) => Str.includes("Another run captures threads")(message)),
         [true]
+      )
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "leave what was learnt to the later one, where it began while the first one slept over its readings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { projects, data } = yield* enrolledHome
+      const { file, running } = yield* learntFiles(data)
+      const real = yield* TestClock.withLive(Clock.currentTimeMillis)
+      yield* TestClock.setTime(real)
+      yield* plant({ projects, session: "s1" })
+      const needs = yield* Effect.context<PlannedNeeds>()
+      const { stillHeld } = yield* holdRun(data)
+      // Right after its first check, which lets it save its readings, its mark is eleven minutes old.
+      const asleep = Effect.gen(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
+        const old = real / 1000 - 11 * 60
+        const marks = yield* fs.readDirectory(running)
+        yield* Effect.forEach(marks, (mark) => fs.utimes(`${running}/${mark}`, old, old), {
+          concurrency: 1,
+          discard: true
+        })
+        yield* holdRun(data)
+      }).pipe(Effect.orDie, Effect.provideContext(needs))
+      const checks = yield* Ref.make(0)
+      const sleeping = stillHeld.pipe(
+        Effect.tap(() =>
+          Ref.updateAndGet(checks, Num.increment).pipe(Effect.flatMap((at) => (at === 1 ? asleep : Effect.void)))
+        )
+      )
+      const late = yield* plannedAt({ projects, data, wait: 0, stillHeld: sleeping }).pipe(
+        Effect.match({ onSuccess: () => "", onFailure: ({ message }) => message })
+      )
+      deepStrictEqual(
+        [Str.includes("another one began")(late), yield* fs.exists(file), yield* Ref.get(checks)],
+        [true, false, 1]
       )
     }, Effect.scoped)
   )

@@ -107,8 +107,10 @@ How the file is kept, and what it says:
   numbered mark in `learnt.running/` in the capture folder and renews its time every minute. The next run makes the mark
   with the next number, so two that begin at once never both go on. One that was killed leaves its mark behind, and it
   stops counting ten minutes after its time. A run that slept through those ten minutes, as when a laptop is closed, can
-  find that another one began. It then stops and keeps nothing, and leaves the other's mark alone. One limit stays: a
-  machine that falls asleep for ten minutes in the instant between that check and the write it allows.
+  find that another one began. It then stops, leaves the other's mark alone and from then on writes no notes, nothing of
+  what it learnt and no run into `outbox/`. Only what it read of each transcript can still be saved, and a later run uses
+  that only for a file that did not change since. One limit stays: a machine that falls asleep for ten minutes in the
+  instant between that check and the write it allows.
 - Where `git` cannot be started, or is stopped while it answers, the run stops and captures nothing. Otherwise each
   repository it asked about would stay in doubt. One that `git` itself cannot read is in doubt.
 - A session captured before stays under its repository. Where `learnt.json` does not say which one that was, the

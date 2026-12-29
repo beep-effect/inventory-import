@@ -31,6 +31,7 @@ import type {
 import type { EnrolledRepository, LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 
 import { agentsCaptureCommand } from "../../src/Agents.command.ts"
+import type { StillHeld } from "../../src/Learnt.task.ts"
 import type { OwnCapture } from "../../src/OwnCapture.task.ts"
 import { ownCapture } from "../../src/OwnCapture.task.ts"
 import type { RefusedSessions } from "../../src/RefusedSessions.schema.ts"
@@ -74,12 +75,14 @@ export const nextRun = Effect.fnUntraced(function* (input: {
   readonly mayLearnAnew?: boolean
   /** The home folder. Only below it does a folder that cannot be opened put a thread in doubt. */
   readonly home?: string
+  /** The check that no other run began, where a case has another one begin. */
+  readonly stillHeld?: StillHeld
 }): Effect.fn.Return<
   OwnCapture,
   RunFails,
   FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const { copies = [], wait = "1 day", mayLearnAnew = false, home = "/work" } = input
+  const { copies = [], wait = "1 day", mayLearnAnew = false, home = "/work", stillHeld = Effect.void } = input
   yield* TestClock.adjust(wait)
   return yield* ownCapture({
     home,
@@ -88,7 +91,7 @@ export const nextRun = Effect.fnUntraced(function* (input: {
     list: O.getOrElse(O.fromUndefinedOr(input.list), () => ownedBy(input)),
     models: privateModels,
     refused: O.getOrElse(O.fromUndefinedOr(input.refused), () => ({ entries: [] })),
-    stillHeld: Effect.void,
+    stillHeld,
     chosen: [input.projects, ...copies],
     mayLearnAnew
   })
