@@ -107,11 +107,16 @@ build serves none of it.
 
 1. Run `bun run beep app feed up`. It makes the passwords on the first start, waits until both services answer and
    writes the site's settings to `apps/inventory/.wrangler/private-feed/worker.json`. It prints no secret.
-2. Start the rehearsal with the text of that file in `INVENTORY_FEED`. Without the variable the rehearsal offers no
-   inventory, and its Prepare screen says so.
-3. Run `bun run beep app feed relay --origin <the rehearsal's http://127.0.0.1 address>` after each change that should
-   reach the browser. One run copies every organization's changes once. Until you run it, the change stays in D1.
+2. Run `bun run beep app feed site` in a second terminal. It builds the rehearsal, serves it with those settings on a
+   free `http://127.0.0.1` port and prints the address. The site has the two seeded organizations and no items. Ctrl-C
+   stops it and discards its database.
+3. Run `bun run beep app feed relay --origin <the printed address>` after each change that should reach the browser.
+   One run copies every organization's changes once. Until you run it, the change stays in D1.
 4. Run `bun run beep app feed down` to stop both services and delete the copy and its secrets. D1 keeps the inventory.
+
+After `feed down` and `feed up` the secrets and ports are new. Restart a rehearsal that is still running. It keeps the
+old settings, so it goes on offering the feed on its Prepare screen, and it refuses the relay. If `feed up` cannot
+bring the copy's tables up to date, run `feed down`, then `feed up`.
 
 `bun run beep app feed status` says whether the feed answers. Electric's place in PostgreSQL's log is limited to
 256 MB. If Electric stays stopped for longer than that allows, readers fetch their copy again.

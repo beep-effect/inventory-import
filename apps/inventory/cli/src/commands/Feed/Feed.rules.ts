@@ -5,8 +5,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Match from "effect/Match"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 
 import { RelayOutcome } from "@inventory/catalog-domain/Comparison/values/RelayOutcome.value"
 
@@ -24,6 +27,16 @@ export const composeEnv = (secrets: FeedSecrets) => ({
   FEED_READER_PASSWORD: secrets.reader,
   FEED_ELECTRIC_SECRET: secrets.electricSecret
 })
+
+/**
+ * What Docker said, with each of the feed's secrets taken out.
+ *
+ * @category formatting
+ */
+export const withoutSecrets = ({ said, secrets }: { readonly said: string; readonly secrets: FeedSecrets }): string =>
+  A.reduce(R.values(composeEnv(secrets)), Str.trim(said), (text, secret) =>
+    Str.replaceAll(Redacted.value(secret), "<secret>")(text)
+  )
 
 /**
  * The copy's database, as one of its roles.
@@ -71,8 +84,36 @@ Inventory feed running.
   Electric: http://127.0.0.1:${electric}
   Settings for the site: apps/inventory/.wrangler/private-feed/worker.json
 
+Start the offline rehearsal with bun run beep app feed site. Restart one that is already running: it keeps the
+settings it started with.
 Copy the inventory with bun run beep app feed relay --origin <the site's http://127.0.0.1 address>.
 Stop the feed and remove its data with bun run beep app feed down.`
+
+/**
+ * Said once the rehearsal answers.
+ *
+ * @category formatting
+ */
+export const siteText = (origin: string): string => `
+Offline rehearsal running at ${origin}
+Copy its inventory with bun run beep app feed relay --origin ${origin}
+Ctrl-C stops it and discards its database.`
+
+/**
+ * Why the site takes no relay, from the status it answered. None when it takes it.
+ *
+ * @category getters
+ */
+export const relayRefusal = (status: number): O.Option<string> =>
+  Match.value(status).pipe(
+    Match.when(403, () =>
+      O.some(
+        "The site refused the relay. It was started with the settings of another feed: stop it and start it again with bun run beep app feed site."
+      )
+    ),
+    Match.when(404, () => O.some("The site offers no inventory feed. Start it with bun run beep app feed site.")),
+    Match.orElse(() => O.none())
+  )
 
 /**
  * How a pass ended, as counts. It names no organization.

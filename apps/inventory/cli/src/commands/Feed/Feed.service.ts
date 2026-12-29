@@ -8,7 +8,6 @@
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
 import { ComparisonFeedSettings } from "../../../../src/server/ComparisonFeed.config.ts"
 import { App } from "../../App.service.ts"
@@ -17,7 +16,7 @@ import { CommandFailed } from "../../Cli.errors.ts"
 import { localProxy } from "../Dev/LocalProxy.service.ts"
 import { composeArgs } from "../Telemetry/Telemetry.rules.ts"
 import { publishedPort } from "../Telemetry/TelemetryBinding.service.ts"
-import { composeEnv, databaseUrl } from "./Feed.rules.ts"
+import { composeEnv, databaseUrl, withoutSecrets } from "./Feed.rules.ts"
 import { FeedSecrets } from "./Feed.schema.ts"
 
 /**
@@ -89,7 +88,7 @@ export const feedProject = Effect.gen(function* () {
     const answer = yield* app.capture({ command: "docker", args: [...base, ...words], env: composeEnv(known) })
     if (answer.code === 0) return answer.stdout
     return yield* CommandFailed.make({
-      message: `Docker Compose failed for ${project}. ${Str.trim(answer.stderr)}`
+      message: `Docker Compose failed for ${project}. ${withoutSecrets({ said: answer.stderr, secrets: known })}`
     })
   })
   const port = ({ known, of }: { readonly known: FeedSecrets; readonly of: "postgres" | "electric" }) =>
@@ -114,5 +113,11 @@ export const feedProject = Effect.gen(function* () {
     const text = yield* ComparisonFeedSettings.encodeJson(settings).pipe(CommandFailed.mapWriteError(settingsFile))
     yield* write({ file: settingsFile, text })
   })
-  return { project, prepare, secrets, mint, remove, compose, port, publishSettings }
+  /** The settings' text as the site is given it, or none before `feed up`. */
+  const settings = Effect.gen(function* () {
+    const there = yield* app.exists(settingsFile)
+    if (!there) return O.none<string>()
+    return yield* fs.readFileString(settingsFile).pipe(CommandFailed.mapReadError(settingsFile), Effect.asSome)
+  })
+  return { project, prepare, secrets, mint, remove, compose, port, publishSettings, settings }
 })

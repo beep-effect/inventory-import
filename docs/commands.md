@@ -892,6 +892,7 @@ The inventory feed's local services, in Docker
 | --- | --- |
 | `bun run beep app feed up` | Start the feed's PostgreSQL and Electric and wait until they answer |
 | `bun run beep app feed status` | Check this checkout's feed without starting it |
+| `bun run beep app feed site` | Build and serve the offline rehearsal with the feed, until it is stopped |
 | `bun run beep app feed relay` | Copy the inventory of a running offline rehearsal into the feed, once |
 | `bun run beep app feed down` | Stop the feed and remove it with its copy |
 

@@ -6,12 +6,13 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertSome, assertSuccess } from "@effect/vitest/utils"
+import { describe, expect, it, vi } from "@effect/vitest"
+import { assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -19,6 +20,8 @@ import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import { RelayOutcome } from "@inventory/catalog-domain/Comparison/values/RelayOutcome.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -29,12 +32,15 @@ import { App } from "../src/App.service.ts"
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { localProxy } from "../src/commands/Dev/LocalProxy.service.ts"
 import { feedCommand } from "../src/commands/Feed/Feed.command.ts"
-import { composeEnv, hasStopped, relayText } from "../src/commands/Feed/Feed.rules.ts"
+import { composeEnv, hasStopped, relayRefusal, relayText } from "../src/commands/Feed/Feed.rules.ts"
 import { FeedSecrets } from "../src/commands/Feed/Feed.schema.ts"
 import { feedProject } from "../src/commands/Feed/Feed.service.ts"
+import { startFeed } from "../src/commands/Feed/FeedStart.task.ts"
+import { Journey } from "../src/commands/Journey/Journey.service.ts"
 import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
 
-const feed = (words: ReadonlyArray<string>) => cliOf(feedCommand)(words).pipe(built(SecureRandom.layerWebCrypto))
+const feed = (words: ReadonlyArray<string>) =>
+  cliOf(feedCommand)(words).pipe(built(Layer.merge(SecureRandom.layerWebCrypto, Journey.layer)))
 
 /** Runs `effect` as the child that already holds this checkout's lock. */
 const holdingLock = <Out, E, Needs>(effect: Effect.Effect<Out, E, Needs>) =>
@@ -146,6 +152,117 @@ describe("the inventory feed's commands", () => {
       })
       assertSuccess(ran.result, undefined)
       expect([ran.out, ran.err]).toEqual([[], []])
+    })
+  )
+
+  it.effect(
+    "publishes the table before Electric starts, and starts again with the same secrets",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { calls, tools } = dockerAnswering("127.0.0.1:40100\n")
+      const answering = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(null, { status: 200 }))
+      const databases = MutableRef.make(A.empty<string>())
+      const start = startFeed((url) =>
+        Effect.sync(() => {
+          MutableRef.update(databases, A.append(Redacted.value(url)))
+          MutableRef.update(calls, A.append({ command: "tables", args: [], env: {} }))
+        })
+      ).pipe(Effect.provideService(FetchHttpClient.Fetch, answering))
+      const kept = feedProject.pipe(
+        Effect.flatMap(({ secrets }) => secrets),
+        Effect.flatMap(Effect.fromOption),
+        Effect.map(secretsOf)
+      )
+      const stepsOf = A.map(({ command, args }: ToolRun) => A.join([command, ...A.drop(args, 5)], " "))
+      const ran = yield* ranIn({
+        tree: {},
+        tools,
+        run: holdingLock(
+          Effect.gen(function* () {
+            yield* start
+            const first = yield* kept
+            const steps = [
+              "docker up --detach --wait postgres",
+              "docker port postgres 5432",
+              "tables",
+              "docker exec -T postgres psql --quiet --username=postgres --dbname=feed --file=/feed/publish.sql",
+              "docker up --detach electric",
+              "docker port electric 3000"
+            ]
+            expect(stepsOf(MutableRef.get(calls))).toEqual(["docker down --volumes", ...steps])
+            MutableRef.set(calls, A.empty())
+            yield* start
+            const second = yield* kept
+            expect(stepsOf(MutableRef.get(calls))).toEqual(steps)
+            expect(first).toHaveLength(5)
+            expect(second).toEqual(first)
+            expect(A.dedupe(MutableRef.get(databases))).toHaveLength(1)
+            const words = A.flatMap(MutableRef.get(calls), ({ args }) => args)
+            const console = yield* TestConsole.logLines
+            const said = A.join([...words, ...A.map(console, String)], " ")
+            expect(said).toContain("Restart one that is already running")
+            expect(A.filter(first, (secret) => Str.includes(secret)(said))).toEqual([])
+          })
+        )
+      })
+      assertSuccess(ran.result, undefined)
+    })
+  )
+
+  it.effect(
+    "repeats what Docker said of a failure without the secrets in it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const capture: AppShape["capture"] = ({ env }) =>
+        Effect.succeed({
+          code: 1,
+          stdout: "",
+          stderr: `no space left: ${A.join(
+            A.map(R.values(env), (value) => (Redacted.isRedacted(value) ? Redacted.value(value) : value)),
+            " "
+          )}`
+        })
+      const ran = yield* ranIn({
+        tree: {},
+        tools: () => Effect.succeed({ capture }),
+        run: holdingLock(
+          Effect.gen(function* () {
+            const project = yield* feedProject
+            const known = FeedSecrets.mint()
+            const { message } = yield* project.compose({ known, words: ["up"] }).pipe(Effect.flip)
+            expect(message).toBe(
+              `Docker Compose failed for ${project.project}. no space left: <secret> <secret> <secret> <secret> <secret>`
+            )
+          })
+        )
+      })
+      assertSuccess(ran.result, undefined)
+    })
+  )
+
+  it.effect(
+    "tells a site that refuses the relay's secret from one that does not answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { tools } = dockerAnswering("127.0.0.1:40100\n")
+      const refusing = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(null, { status: 403 }))
+      const ran = yield* ranIn({
+        tree: {},
+        tools,
+        run: holdingLock(
+          feedProject.pipe(
+            Effect.flatMap(({ mint }) => mint),
+            Effect.andThen(feed(["feed", "relay", "--origin", "http://127.0.0.1:4791"])),
+            Effect.provideService(FetchHttpClient.Fetch, refusing)
+          )
+        )
+      })
+      assertFailure(
+        ran.result,
+        CommandFailed.make({
+          message:
+            "The site refused the relay. It was started with the settings of another feed: stop it and start it again with bun run beep app feed site."
+        })
+      )
+      assertNone(relayRefusal(200))
+      assertSome(relayRefusal(404), "The site offers no inventory feed. Start it with bun run beep app feed site.")
     })
   )
 

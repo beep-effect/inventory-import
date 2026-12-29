@@ -97,11 +97,12 @@ export const offlineApp = Effect.gen(function* () {
       )
     )
     .pipe(StepThrew.mapError())
+  const exited = handle.exitCode.pipe(Effect.orElseSucceed(() => -1))
   // Alchemy announces localhost even when the socket binds only IPv4. The trusted origin uses the explicit IP.
   const origin = yield* waitForServer({
     server: {
       said: handle.all.pipe(Stream.decodeText, Stream.ignore({ log: "Warn" })),
-      exited: handle.exitCode.pipe(Effect.orElseSucceed(() => -1))
+      exited
     },
     port,
     originFrom: (said) =>
@@ -129,5 +130,5 @@ export const offlineApp = Effect.gen(function* () {
     if (databases.length !== 1) return yield* StepThrew.make({ thrown: "Expected one isolated local D1 database" })
     return yield* countsIn(`${directory}/${databases[0]}`)
   })
-  return { origin, counts }
+  return { origin, counts, exited }
 }).pipe(Effect.withSpan("Journey.offlineApp"))
