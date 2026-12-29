@@ -29,7 +29,7 @@ import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.v
 import { firstDecisions, itemsOfRow, noHistory, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
 import { OfflineMatch } from "@inventory/catalog-web/Match/OfflineMatch.screen"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
-import { comparedKeys } from "@inventory/catalog-web/Review/OfflineComparison.rules"
+import { InventoryCopy, comparedKeys } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 import { OfflineReview } from "@inventory/catalog-web/Review/OfflineReview.screen"
 
 import { sample, textFile } from "../support/files.ts"
@@ -80,7 +80,7 @@ it.effect(
           table,
           choices,
           decisions,
-          comparison: O.none(),
+          copy: InventoryCopy.NotOffered(),
           unsaved: O.none(),
           busy: false,
           editable: true,
@@ -132,11 +132,11 @@ const reviewed = Effect.gen(function* () {
   const keys = comparedKeys(draft)
   expect(keys).toHaveLength(25)
   const check = yield* lastCheck
-  const show = (comparison: Comparison) =>
+  const show = (answer: Comparison) =>
     render(
       React.createElement(OfflineReview, {
         ...draft,
-        comparison: O.some(comparison),
+        copy: InventoryCopy.Answered({ answer }),
         unsaved: O.none(),
         busy: false,
         editable: true,
