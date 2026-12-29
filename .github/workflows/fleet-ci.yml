@@ -39,7 +39,8 @@ env:
   # again, twice at most. That covers the whole download only when there is one: `filter: blob:none` fetches the files in
   # a second one that is never tried again, so no job uses it. Most jobs that derive the plan again fetch 50 commits
   # deep, their own and main.
-  # The plan, the laws, the night's report, the preview, the Fallow audit and the similar code review take every commit.
+  # The plan of a pull request and of a night, the laws, the night's report, the preview and the Fallow audit take every
+  # commit.
   # goals/five-minute-jobs/history/2026-12-25-one-download-for-a-checkout.md
   GIT_HTTP_LOW_SPEED_LIMIT: "1000000"
   GIT_HTTP_LOW_SPEED_TIME: "45"
@@ -54,8 +55,8 @@ jobs:
   # below takes its matrix from this job's outputs and derives the plan again before its work (`ci plan --verify`), so
   # a plan that left out a partition with work fails the run. A job the plan gives no work is skipped, and the required
   # name that waits for it says so.
-  # The jobs of their own a pull request starts (the preview, the Fallow audit, the similar code review) are listed in
-  # `started` and start only when the plan lists them (goals/check-relevance, step 4).
+  # The jobs of their own a pull request starts (the preview, the Fallow audit) and the night's scan for similar functions
+  # are listed in `started` and start only when the plan lists them (goals/check-relevance, step 4).
   plan:
     name: The plan of this run
     if: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
@@ -422,6 +423,11 @@ jobs:
         run: |
           "$CHROME_PATH" --version
           bun run --cwd apps/inventory two-reviewers -- --expect chosen
+      # For a run whose table still names this journey: one made before the import series read the reference itself. Its
+      # plan is held against main's workflow, so the step goes once no such run is left.
+      - name: Send a read from each development API reference document
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'ApiReference') }}
+        run: bun run beep app journey api-reference
       - name: Switch and sign out two accounts on one browser
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'BrowserAccounts') }}
         run: bun run beep app journey browser-accounts

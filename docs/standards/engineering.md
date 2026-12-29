@@ -158,8 +158,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   (`rest-docs`), the app alone (`rest-app`), its longest companions with `@beep/github-actions`
   (`rest-app-companions`), the agent record (`rest-agent-record`), five short packages (`rest-short`) and the remaining
   packages (`rest-others`). A change that
-  reaches the fast tests of one of the first four companions, or of the client, the vocabulary or the catalog's
-  contract, also runs `rest-app`'s, so the `UiVerification` step runs for it.
+  reaches the fast tests of the agent record, the model app, the patches or the review region, or of the client, the
+  vocabulary or the catalog's contract, also runs `rest-app`'s, so the `UiVerification` step runs for it.
   The matrix also runs the catalog screens, browser journeys and the CLI's second and third sets of fast tests
   (`test:second` and `test:third`; the first, `test`, runs with `rest-longest`). The CLI's `vitest.config.ts` splits
   tests by file glob. Its `test/TestSets.test.ts` checks that each file belongs to exactly one set. The start-up
@@ -233,8 +233,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   (`TaskSpec` in `TaskInputs.schema.ts`, with `!test/**` keeping unit tests off `transit`/`build` and `apps/docs`
   `test:reference` separated from `build`; passing via `PLAN` to `beep check packages --part`), with workspace
   manifests, workspace `turbo.json` exceptions, `bun.lock`, non-rule CLI files, root settings, and
-  `decisions/`/`.agents/` markdown separated cleanly from run-everything; non-queue pushes and nights allocate every
-  non-PR-only partition. On documents-only pull requests (`runsLawsInPlan`), `plan`
+  `decisions/`/`.agents/` markdown separated cleanly from run-everything; nights allocate every partition but the
+  pull request's own, and non-queue pushes the same but the night's scan for similar functions. On documents-only pull requests (`runsLawsInPlan`), `plan`
   connects to the shared cache read-only and runs the selected root and documentation laws inline before any heavy job takes a runner, leaving the
   `laws` matrix out of `jobs`; code pull requests, merge groups (which run forced `laws-root` in `laws`),
   pushes (keeping `LEDGER_BASE` ledger comparisons in `laws`), and nights keep the `laws` matrix. `ci plan --github` writes the plan's computed marks

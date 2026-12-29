@@ -507,8 +507,8 @@ const eventSelectsByProfile = (input: { readonly event: PlanEvent; readonly sele
 /**
  * The plan of one run: a pull request, merge group, or queue-pushed `main` run (`selectPush: true`) allocates each
  * partition its change reaches by the partition's profile rule and declared task inputs, leaving out the rest with the
- * reason; a non-queue push and the nightly run (`schedule`, or `workflow_dispatch` when asked for again) allocate every
- * non-PR partition whatever the change.
+ * reason; the nightly run (`schedule`, or `workflow_dispatch` when asked for again) allocates every partition but the pull
+ * request's own whatever the change, and a non-queue push the same but the night's own.
  *
  * @category getters
  */

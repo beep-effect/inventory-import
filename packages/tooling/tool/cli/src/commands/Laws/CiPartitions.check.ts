@@ -7,7 +7,7 @@
  * The law reads the workspaces, the laws and the journey commands, never the workflow. A unit of work is one
  * workspace's task among the full tier's (`CheckTier.tierTasks("full")`) that the workspace has a script for, each law
  * of the root half as turbo runs it (`lawTasks`), the documentation half of the laws, and each browser journey command
- * outside `localOnlyJourneys`. Each is held once: by
+ * outside `localOnlyJourneys`. A journey that runs another one first (`journeysWithin`) holds both. Each is held once: by
  * one partition whole, or by partitions that run every set of it (`SLOW_SET`), each set once. A package added to
  * the repository lands in the partition whose selection takes every other one; a partition that names a workspace
  * the repository does not have, a law that is not one of its half or a journey command that does not exist, a profile
@@ -429,6 +429,11 @@ const localOnlyJourneys: R.ReadonlyRecord<string, string> = {
   TakeBackKept: "local take-back kept-rows verification run by hand or by the qa agent"
 }
 
+/** The journeys a CI journey runs on its own site before its own, each by the name of its command's file. */
+const journeysWithin: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
+  ImportSeries: ["ApiReference"]
+}
+
 /** The browser journey command stem run by each partition extra, if any. */
 const extraJourneyName: R.ReadonlyRecord<PartitionExtra, O.Option<string>> = {
   Ripgrep: O.none(),
@@ -519,11 +524,17 @@ const holdingsOf =
             })),
       Journeys: ({ journeys, extras }) =>
         A.appendAll(
-          A.map(journeys, (journey): Holding => ({
-            unit: `journey:${journey}`,
-            partition: partition.id,
-            part: O.none()
-          })),
+          A.map(
+            A.flatMap(journeys, (journey) => [
+              journey,
+              ...O.getOrElse(R.get(journeysWithin, journey), A.empty<string>)
+            ]),
+            (journey): Holding => ({
+              unit: `journey:${journey}`,
+              partition: partition.id,
+              part: O.none()
+            })
+          ),
           extraJourneyHoldings({ partition, extras })
         ),
       Started: () => A.empty<Holding>()

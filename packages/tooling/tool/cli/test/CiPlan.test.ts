@@ -198,6 +198,7 @@ const journeys: ReadonlyArray<string> = [
   "Username",
   "BrowserHandoff",
   "ImportSeries",
+  "ApiReference",
   "GridKeys",
   "UiVerification"
 ]
@@ -259,7 +260,7 @@ describe("domain verification", () => {
 })
 
 describe("the partition table", () => {
-  it("holds the 41 parts of the check and the 3 started jobs, each id once", () => {
+  it("holds the 42 parts of the check and the 3 started jobs, each id once", () => {
     expect(everyId).toHaveLength(45)
     expect(A.dedupe(everyId)).toHaveLength(45)
     expect(A.flatMap(partitions, (partition) => startedOf(partition).pipe(O.as(partition.id), O.toArray))).toEqual(
@@ -667,7 +668,7 @@ describe("the plan of a run", () => {
     expect(startedFor({ plan: app, table: partitions })).toEqual(["preview", "audit"])
   })
 
-  it("a push and the nightly run, scheduled or asked for again, allocate every partition, whatever the change, but the pull request's own jobs", () => {
+  it("the nightly run, scheduled or asked for again, allocates every partition but the pull request's own jobs, whatever the change, and a push the same but the night's scan", () => {
     for (const event of nights) {
       const plan = planFor({ event, change: changeOf(["docs/ci.md"]), table: partitions })
       expect(ids(plan), event).toEqual(A.filter(everyId, (id) => !A.contains(pullRequestIds, id)))
