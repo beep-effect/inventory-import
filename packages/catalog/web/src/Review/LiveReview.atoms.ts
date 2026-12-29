@@ -836,6 +836,12 @@ const runQueue = apiRuntime.fn<Input>()(
       sayWhatStays({ registry, act, before, after: sent.success.read })
     }
 
+    /** On an act refused for the role: the role this page holds may be an old one, so who is signed in is asked again. */
+    const askedForRole = (sent: Result.Result<unknown, unknown>): Effect.Effect<void> =>
+      Result.isFailure(sent) && QueuedActRefused.is(sent.failure) && NotPermitted.is(sent.failure.rejection)
+        ? askedOnce
+        : Effect.void
+
     /** Say a failure that was not a refusal, and stop sending: false. */
     const unsaid = (failure: unknown) => {
       Cause.fail(failure).pipe(showFailure)
@@ -883,9 +889,7 @@ const runQueue = apiRuntime.fn<Input>()(
         )
         .pipe(Effect.result)
       showSent({ act, before, sent })
-      // Refused for the role: the role this page holds may be an old one, so who is signed in is asked again.
-      if (Result.isFailure(sent) && QueuedActRefused.is(sent.failure) && NotPermitted.is(sent.failure.rejection))
-        yield* askedOnce
+      yield* askedForRole(sent)
       const rematch = yield* retryAfterRematch({ client, act, failure: Result.getFailure(sent) })
       yield* lock.withPermit(
         Effect.suspend(() => {

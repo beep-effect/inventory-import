@@ -380,13 +380,13 @@ export const confirmLines = (
 ): ReadonlyArray<LineWords> => {
   const { created, updated, fileName } = input
   const counted = { created, updated, fileName }
-  const detail = `Created ${created} items${updated === 0 ? "" : ` and replaced ${updated}`} from ${fileName}`
+  const items = `${created} items${updated === 0 ? "" : ` and replaced ${updated}`}`
   // The installed Effect always gives the digest the ids are worked out by; with none, no line is written.
   const imported = O.map(batchLineId(input.place), (id): LineWords => ({
     id,
     fact: O.some(ActivityFact.cases.Imported.make(counted)),
     action: "ImportedItems",
-    detail
+    detail: `Created ${items} from ${fileName}`
   }))
   const late = lateLineId(input.place).pipe(
     O.filter(() => finishedLate(input)),
@@ -394,7 +394,7 @@ export const confirmLines = (
       id,
       fact: O.some(ActivityFact.cases.FinishedImport.make(counted)),
       action: "FinishedACutOffImport",
-      detail
+      detail: `Same import of ${fileName}, now finished: created ${items}`
     }))
   )
   return A.getSomes([imported, late])
