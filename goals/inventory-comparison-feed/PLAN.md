@@ -74,7 +74,8 @@ One function turns an organization's items into a versioned digest, `v1:` and 64
 - Take the digest over decoded `ItemFields`, encoded again. Decoding trims, lowercases and removes repeated tags, so a digest of the stored text would differ between D1 and the browser for older rows.
 - Leave position, generation and source id out of the digest. `itemRow` holds none of them, so D1 could never reproduce a digest that did.
 - Leave out the aisle label, audit fields, origins and revision. `StoredItem.fieldsOf` already strips an item to `ItemFields`.
-- Fix the key order with the RFC 8785 text of [`@beep/jsonc`](../../packages/foundation/modeling/jsonc/src/JsoncFingerprint.ts). Otherwise moving a field in the source file changes every digest.
+- The digest hashes the JSON of `ItemFields.FromJson`, in the order the schema declares the fields. The RFC 8785 text of [`@beep/jsonc`](../../packages/foundation/modeling/jsonc/src/JsoncFingerprint.ts) does not serve: it refuses an unpaired Unicode surrogate, which an item's text may hold, so one such item would keep its organization unverified for good.
+- A changed field, or a changed order of the fields, changes every digest. Raise the version from `v1:` in the same change. A test pins the digest of one item and fails until then.
 - A SQLite trigger can make a random id only as `lower(hex(randomblob(16)))`, so the source id is not a version 4 UUID.
 - The stored item key is `<organization id>/<SKU key>`, as [`itemKeyOf`](../../packages/catalog/domain/src/Item/ItemText.schema.ts) writes it. The schemas leave it out because the organization and SKU give it. The adapters of steps 3, 4 and 6 that read an `item` column refuse a row whose key disagrees with its fields.
 
