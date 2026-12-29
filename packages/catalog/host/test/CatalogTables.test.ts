@@ -47,6 +47,8 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem> {
       const files = yield* tableFiles
       expect(A.map(files, ({ file }) => file)).toEqual([
+        "ChangeLogEntry.table.ts",
+        "ChangeLogHead.table.ts",
         "ConfirmPlan.table.ts",
         "ConfirmPlanPiece.table.ts",
         "ImportBatchRow.table.ts",

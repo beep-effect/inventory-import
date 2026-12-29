@@ -347,14 +347,17 @@ inside a transaction, not yet on D1)
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-a-table-rebuild-is-written-by-hand-under-a-law.md)).
 
 A rebuild of `confirmPlan` makes its trigger `confirmPlanGeneration` (migration 0013) again, as a rebuild of `itemRow`
-makes the three search triggers again.
+makes the three search triggers and the three change-log triggers again. `DROP TABLE` fires no delete trigger, so a
+rebuild of `itemRow` also gives every row of `changeLogHead` a new `source`
+(`UPDATE changeLogHead SET source = lower(hex(randomblob(16)))`): each copy fed from the log is then built again.
+`packages/catalog/host/test/ChangeLogTriggers.slow.test.ts` runs such a rebuild.
 
 A rebuild that drizzle-kit cannot declare in full is written as the earlier migration wrote it: the
 `confirmPlanPiece` reference stays `DEFERRABLE INITIALLY DEFERRED`.
 
 The migration check refuses a migration with `PRAGMA foreign_keys`, and
-`apps/inventory/test/server/ItemSearch.slow.test.ts` reads the four triggers a migrated database holds (the three
-search triggers and `confirmPlanGeneration`).
+`apps/inventory/test/server/ItemSearch.slow.test.ts` reads the seven triggers a migrated database holds (the three
+search triggers, the three change-log triggers and `confirmPlanGeneration`).
 
 A migration that drops a table children point at drops the children first. A rebuild that keeps its rows is proved
 on a database filled at the migration before it: `apps/inventory/test/server/MigrationsRehoused.slow.test.ts` compares
@@ -499,6 +502,7 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/dri
 | --- | --- | --- |
 | The FTS5 search table `itemRowSearch` | a migration | Drizzle has no virtual table |
 | The search triggers `itemRow_search_insert`, `itemRow_search_update` and `itemRow_search_delete` | a migration (`20261215064244_item_row_pages`) | Drizzle has no trigger |
+| The change-log triggers `itemRow_change_insert`, `itemRow_change_update` and `itemRow_change_delete` | a migration (`20261229135259_change_log`) | Drizzle has no trigger |
 | The trigger `confirmPlanGeneration` on `confirmPlan` | a migration (0013) | Drizzle has no trigger |
 | The deferral of the cascading reference from `confirmPlanPiece` to `confirmPlan` | migration 0012, checked in `CatalogTables.slow.test.ts` | Drizzle cannot declare `DEFERRABLE` |
 | `itemRowSearch_data`, `itemRowSearch_idx`, `itemRowSearch_content`, `itemRowSearch_docsize`, `itemRowSearch_config` | SQLite | FTS5 owns its data blocks, index, content, document sizes and configuration, respectively |
