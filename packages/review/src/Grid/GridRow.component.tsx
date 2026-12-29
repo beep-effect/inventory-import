@@ -471,7 +471,7 @@ function usePrimaryAnswer({ props, name, problem }: AnswerContext): O.Option<Rea
                           actions.edit(view.row.id, column, pick.value)
                         }}
                       >
-                        /* A suggestion's reason can be long: it wraps inside its button, never past the panel. */
+                        {/* A suggestion's reason can be long: it wraps inside its button, never past the panel. */}
                         <span className="py-1.5 whitespace-normal">{Choice.buttonText(pick)}</span>
                       </Button>
                     ))}
