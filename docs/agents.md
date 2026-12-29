@@ -199,6 +199,10 @@ only when the refresh moved the copy and that file no longer matches. The step l
 beside the service. Setup writes that file again when the path of Bun changes, so put an override of your own in
 another file of that folder. A failed build leaves the refresh in place, and the hooks run the full command.
 
+The same step restarts the shared type server (`inventory-type-check.service`) when a source or an installed package it
+loads [has changed since the last restart](../goals/back-pressure/history/2026-12-29-the-refresh-restarts-the-checker.md),
+whoever moved the copy. It does nothing where that service is absent or stopped.
+
 - The registered agents share the edit program. The edited worktree supplies the file, formatter and
   ledgers. An edit in a different clone still goes to that clone's hook.
 - Claude Code also shares its Bash and question guards, script check, schema hint and redaction
