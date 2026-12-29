@@ -154,7 +154,7 @@ describe("every schema generates only valid values", () => {
 
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
 const featuresWire = { testAccounts: null, pwnedPasswordCheck: false }
-const defaultFlags = { canCreateOrganization: true, discord: false }
+const defaultFlags = { discord: false }
 
 describe("the wire", () => {
   it.effect(
@@ -340,23 +340,6 @@ it.effect(
     yield* codec.decoding().succeedEffect(featuresWire, features)
     yield* codec.decoding().succeedEffect(wire, stage)
     yield* codec.encoding().succeedEffect(stage, wire)
-  })
-)
-
-it.effect(
-  "defaults old session features to self-service and preserves an explicit closure",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const codec = new TestSchema.Asserts(SignInFeatures)
-    const closed = SignInFeatures.make(Struct.assign(features, { canCreateOrganization: false }))
-    const wire = {
-      ...featuresWire,
-      discord: false,
-      canCreateOrganization: false,
-      signUp: "Closed"
-    } satisfies SignInFeatures.Encoded
-    yield* codec.decoding().succeedEffect(featuresWire, features)
-    yield* codec.decoding().succeedEffect(wire, closed)
-    yield* codec.encoding().succeedEffect(closed, wire)
   })
 )
 

@@ -1,5 +1,5 @@
 /**
- * Real Better Auth calls configured by {@link authOptions} cover session initialization and organization creation. The
+ * Real Better Auth calls configured by {@link authOptions} cover session initialization and the refusal to create an organization. The
  * tests also inspect the policy returned by {@link authRules}.
  *
  * @packageDocumentation
@@ -125,7 +125,7 @@ it.effect(
 )
 
 it.effect(
-  "refuses direct organization creation even with a system user id on an operator-led host",
+  "refuses direct organization creation, even with a system user id",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | void> {
     const store = makeStore()
     const auth = betterAuth(
@@ -134,8 +134,7 @@ it.effect(
           ...choices,
           database: memoryAdapter(store),
           secret,
-          rateLimit: false,
-          canCreateOrganization: false
+          rateLimit: false
         })
       )
     )
@@ -168,49 +167,6 @@ it.effect(
     )
     expect(store["organization"]).toEqual([])
     expect(store["member"]).toEqual([])
-  })
-)
-
-it.effect(
-  "lets an account create its fifth organization and refuses the sixth",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | void> {
-    const store = makeStore()
-    // Test Utils makes the account and its session: no password, no sign-up route, no cookie read back by hand.
-    const auth = betterAuth(
-      withTestUtils(authOptions({ ...choices, database: memoryAdapter(store), secret, rateLimit: false }))
-    )
-    const { test } = yield* Effect.promise(() => auth.$context)
-    const ada = yield* Effect.tryPromise({
-      try: () => test.saveUser(test.createUser({ name: "Ada", email: "ada@example.test" })),
-      catch: rejectedAuthCall
-    })
-    const headers = yield* Effect.tryPromise({
-      try: () => test.getAuthHeaders({ userId: ada.id }),
-      catch: rejectedAuthCall
-    })
-    for (const number of [1, 2, 3, 4]) {
-      yield* Effect.tryPromise({
-        try: () => auth.api.createOrganization({ headers, body: { name: `Org ${number}`, slug: `org-${number}` } }),
-        catch: rejectedAuthCall
-      })
-    }
-    expect(store["member"]).toHaveLength(4)
-
-    const fifth = yield* Effect.tryPromise({
-      try: () => auth.api.createOrganization({ headers, body: { name: "Org 5", slug: "org-5" } }),
-      catch: rejectedAuthCall
-    })
-    expect(fifth).toMatchObject({ slug: "org-5" })
-
-    const sixth = yield* Effect.tryPromise({
-      try: () => auth.api.createOrganization({ headers, body: { name: "Org 6", slug: "org-6" } }),
-      catch: rejectedAuthCall
-    }).pipe(Effect.asVoid, Effect.flip)
-    expect(sixth.cause).toMatchObject({
-      status: "FORBIDDEN",
-      body: { code: "YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS" }
-    })
-    expect(store["member"]).toHaveLength(5)
   })
 )
 

@@ -1,6 +1,6 @@
 /**
  * The organization plugin can gain routes on upgrade. Exercise its actual router on
- * an operator-led host, independently of the list of routes closed by the app.
+ * the host, independently of the list of routes closed by the app.
  *
  * @packageDocumentation
  */
@@ -47,8 +47,7 @@ it.effect(
       ...choices,
       baseURL: O.some(origin),
       secret,
-      database: memoryAdapter({}),
-      canCreateOrganization: false
+      database: memoryAdapter({})
     })
     const auth = betterAuth(options)
     const plugins: ReadonlyArray<BetterAuthPlugin> = options.plugins

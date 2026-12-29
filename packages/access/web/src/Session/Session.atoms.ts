@@ -136,7 +136,7 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
         if (SessionState.guards.SignedOut(answer)) rememberEnded(had)
         leavePage()
       }
-      // A page that is one account's before it has a member (the screen that creates its first organization): anybody
+      // A page that is one account's before it has a member (the screen that waits for its first organization): anybody
       // else, or nobody, leaves it, so nothing typed there is there for them.
       if (
         O.exists(

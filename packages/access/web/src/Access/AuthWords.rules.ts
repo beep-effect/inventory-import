@@ -36,7 +36,6 @@ const notDone = AuthStep.match({
   SignInAs: () => signInAsRefused,
   SignUp: () => "The account was not made. Try again.",
   SignOut: () => "You were not signed out. Try again.",
-  CreateOrganization: () => "The organization was not made. Try again.",
   Switch: () => "The organization was not opened. Try again.",
   VerifyEmail: () => "The address was not verified. Try again.",
   ResetPassword: () => "The password was not reset. Try again.",

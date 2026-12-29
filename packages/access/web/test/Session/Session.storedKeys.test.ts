@@ -135,8 +135,7 @@ vi.mock("@beep/better-auth/Client", () => ({
           ? Effect.fail(auth.wrongPassword ? wrongPassword : refused)
           : Effect.succeed(SignInOutcome.cases.SignedIn.make({}))
       }),
-    signUp: () => Effect.void,
-    createOrganization: () => Effect.void
+    signUp: () => Effect.void
   } satisfies BetterAuthClient
 }))
 const route = vi.hoisted(() => ({ to: Array<string>(), exits: Array<string>() }))

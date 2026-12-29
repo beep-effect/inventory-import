@@ -1,5 +1,5 @@
 /**
- * The sign-in page's two forms ({@link signInForm} and {@link signUpForm}) on Node: their blanks, their parity
+ * The sign-in page's two forms ({@link signInForm} and {@link accountSignUpForm}) on Node: their blanks, their parity
  * with the browser's own check of each box (the rule the page ran before, `required`, `type="email"` and a new
  * password's `minLength`, which the forms' codecs replace), and Better Auth's refusals through a stand-in
  * {@link BetterAuthClient}, including the box marked and focused for a sign-up refusal.
@@ -8,8 +8,8 @@
  */
 
 import { RegistryContext } from "@effect/atom-react"
-import { assert, describe, expect, it, layer } from "@effect/vitest"
-import { assertDefined, assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
+import { assert, describe, expect, it } from "@effect/vitest"
+import { assertDefined, assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
@@ -30,7 +30,6 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -49,13 +48,7 @@ import { vi } from "vitest"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import type { SecondFactorMethod } from "@beep/better-auth/ClientSchema"
-import {
-  BetterAuthRefused,
-  Credentials,
-  NewAccount,
-  NewOrganization,
-  SignInOutcome
-} from "@beep/better-auth/ClientSchema"
+import { BetterAuthRefused, Credentials, NewAccount, SignInOutcome } from "@beep/better-auth/ClientSchema"
 import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime"
 import * as English from "@beep/locale/English"
 
@@ -67,45 +60,34 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { reportFormPress, submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { emailRefused } from "@inventory/access-web/Access/AuthWords.data"
 import { withPageContext } from "@inventory/access-web/Access/PageContext.runtime"
-import { CreateOrganization } from "@inventory/access-web/SignIn/CreateOrganization.screen"
-import { organizationSlugCodecs, slugFor } from "@inventory/access-web/SignIn/OrganizationSlug.browser"
-import { createOrganization } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { readerSignInForms } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
 import { SignInForms } from "@inventory/access-web/SignIn/SignInForms.component"
 import { WaitForOrganization } from "@inventory/access-web/SignIn/WaitForOrganization.component"
-import { OrganizationNameRefused } from "@inventory/access-web/SignIn/values/OrganizationNameRefused.value"
-import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { plainSentence } from "@inventory/form/Form.rules"
 import { drawnIn } from "@inventory/form/FormFocus.browser"
 import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
 import { DisplayName } from "@inventory/kernel/Text"
 import * as Buttons from "@inventory/ui/components/button"
-import * as Cards from "@inventory/ui/components/card"
-import * as Inputs from "@inventory/ui/components/input"
 
 import {
+  AccountSignUpForm,
   RefusedBox,
   SignInForm,
-  SignInRefused,
-  SignUpForm,
+  accountSignUpForm,
   emailMissing,
   identifierMissing,
   identifierRefused,
   makeSignInForms,
   nameMissing,
-  organizationMissing,
   passwordMissing,
   passwordShort,
-  signInForm,
-  signUpForm
+  signInForm
 } from "../../src/SignIn/SignIn.form.ts"
-import { refusalOf } from "../../src/SignIn/SignIn.rules.ts"
 import { $I } from "../../src/internal/identity.ts"
 import { makeRegistry, mount } from "../Fixtures.ts"
 
-const { providerCreate, providerSignIn, providerPreload } = vi.hoisted(() => ({
-  providerCreate: vi.fn<BetterAuthClient["createOrganization"]>(),
+const { providerSignIn, providerPreload } = vi.hoisted(() => ({
   providerSignIn: vi.fn<BetterAuthClient["signIn"]>(),
   providerPreload: vi.fn<() => Effect.Effect<void>>()
 }))
@@ -129,8 +111,7 @@ vi.mock("@beep/better-auth/Client", () => ({
     signIn: providerSignIn,
     signUp: () => Effect.void,
     signOut: Effect.void,
-    setActiveOrganization: () => Effect.void,
-    createOrganization: providerCreate
+    setActiveOrganization: () => Effect.void
   } satisfies BetterAuthClient
 }))
 
@@ -143,20 +124,19 @@ const onBoxes = (fields: R.ReadonlyRecord<string, string>): Problems => Problems
 const signInTyped = (values: Partial<SignInForm.Encoded>): SignInForm.Encoded =>
   signInForm.blank({ email: "dana@example-works.test", password: "local-test-password", ...values })
 
-/** Builds valid {@link SignUpForm} input, then applies the test’s field overrides. */
-const signUpTyped = (values: Partial<SignUpForm.Encoded>): SignUpForm.Encoded =>
-  signUpForm.blank({
+/** Builds valid {@link AccountSignUpForm} input, then applies the test’s field overrides. */
+const signUpTyped = (values: Partial<AccountSignUpForm.Encoded>): AccountSignUpForm.Encoded =>
+  accountSignUpForm.blank({
     name: "Rosa Lindqvist",
     email: "rosa@lindqvist-tools.test",
     password: "a long new password",
-    organization: "Lindqvist Tools",
     ...values
   })
 
 describe("the forms open from their blanks", () => {
   it("opens both with every box empty, as the page did", () => {
     expect(signInForm.blank({})).toEqual({ email: "", password: "" })
-    expect(signUpForm.blank({})).toEqual({ name: "", email: "", password: "", organization: "" })
+    expect(accountSignUpForm.blank({})).toEqual({ name: "", email: "", password: "" })
   })
 })
 
@@ -171,19 +151,6 @@ it.effect(
       .pipe(Effect.provideService(AtomRegistry.AtomRegistry, opened.registry), Effect.orDie)
     expect(opened.secondFactor).toEqual([["totp"]])
     expect(opened.signedIn.times).toBe(0)
-  })
-)
-
-it.effect(
-  "makes only the account and refreshes identity on an operator-led stage",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const opened = yield* page({})
-    const form = opened.forms.accountSignUpForm
-    expect(form.blank({})).toEqual({ name: "", email: "", password: "" })
-    const values = form.blank({ name: " Rosa Lindqvist ", email: "rosa@example.test", password: "a long new password" })
-    yield* form.run(values).pipe(Effect.provideService(AtomRegistry.AtomRegistry, opened.registry), Effect.orDie)
-    expect(A.map(opened.asked, (entry) => entry.call)).toEqual(["SignUp"])
-    expect(opened.signedIn.times).toBe(1)
   })
 )
 
@@ -289,7 +256,7 @@ describe("password sign-in with an email or username", () => {
 
 describe("parity with the browser's own check of the sign-up form", () => {
   it.each(emailCases)("sign-up email $typed is $browser", (tried) => {
-    const read = signUpForm.read(signUpTyped({ email: tried.typed }))
+    const read = accountSignUpForm.read(signUpTyped({ email: tried.typed }))
     if (tried.browser === "valid") {
       assertSuccess(
         Result.map(read, (account) => Redacted.value(account.email)),
@@ -310,7 +277,7 @@ describe("parity with the browser's own check of the sign-up form", () => {
     [Str.repeat(128)("a"), "valid"]
   ]
   it.each(signUpPasswordCases)("password %j is %s", (typed, browser) => {
-    const read = signUpForm.read(signUpTyped({ password: typed }))
+    const read = accountSignUpForm.read(signUpTyped({ password: typed }))
     if (browser === "valid") {
       assertSuccess(
         Result.map(read, (account) => Redacted.value(account.password)),
@@ -331,19 +298,13 @@ describe("parity with the browser's own check of the sign-up form", () => {
     { typed: "Rosa Lindqvist", browser: "valid", refused: false, sent: "Rosa Lindqvist" },
     { typed: "  Rosa Lindqvist ", browser: "valid", refused: false, sent: "Rosa Lindqvist" }
   ]
-  it.each(cases)("name or organization $typed was $browser in the browser", (tried) => {
-    const name = signUpForm.read(signUpTyped({ name: tried.typed }))
-    const organization = signUpForm.read(signUpTyped({ organization: tried.typed }))
+  it.each(cases)("name $typed was $browser in the browser", (tried) => {
+    const name = accountSignUpForm.read(signUpTyped({ name: tried.typed }))
     if (tried.refused) {
       assertFailure(name, onBoxes({ name: nameMissing }))
-      assertFailure(organization, onBoxes({ organization: organizationMissing }))
     } else {
       assertSuccess(
         Result.map(name, (account) => account.name),
-        tried.sent
-      )
-      assertSuccess(
-        Result.map(organization, (account) => account.organization),
         tried.sent
       )
     }
@@ -352,34 +313,33 @@ describe("parity with the browser's own check of the sign-up form", () => {
   it("refuses the two browser-valid examples that contain only spaces", () => {
     const refused = A.filter(
       cases,
-      ({ browser, typed }) => browser === "valid" && Result.isFailure(signUpForm.read(signUpTyped({ name: typed })))
+      ({ browser, typed }) =>
+        browser === "valid" && Result.isFailure(accountSignUpForm.read(signUpTyped({ name: typed })))
     )
     expect(refused).toHaveLength(2)
   })
 
   it("says every problem at once, each on its box", () => {
     assertFailure(
-      signUpForm.read(signUpForm.blank({})),
-      onBoxes({ name: nameMissing, email: emailMissing, password: passwordMissing, organization: organizationMissing })
+      accountSignUpForm.read(accountSignUpForm.blank({})),
+      onBoxes({ name: nameMissing, email: emailMissing, password: passwordMissing })
     )
   })
 
   it("reads a good sign-up into what is sent", () => {
     assertSuccess(
       Result.map(
-        signUpForm.read(signUpTyped({ email: " rosa@lindqvist-tools.test " })),
-        ({ name, email, password, organization }) => ({
+        accountSignUpForm.read(signUpTyped({ email: " rosa@lindqvist-tools.test " })),
+        ({ name, email, password }) => ({
           name,
           email: Redacted.value(email),
-          password: Redacted.value(password),
-          organization
+          password: Redacted.value(password)
         })
       ),
       {
         name: "Rosa Lindqvist",
         email: "rosa@lindqvist-tools.test",
-        password: "a long new password",
-        organization: "Lindqvist Tools"
+        password: "a long new password"
       }
     )
   })
@@ -388,8 +348,7 @@ describe("parity with the browser's own check of the sign-up form", () => {
 /** What the stand-in for {@link BetterAuthClient} was asked, in order. */
 const Asked = S.Union([
   S.Struct({ call: S.tag("SignIn"), sent: Credentials }),
-  S.Struct({ call: S.tag("SignUp"), sent: NewAccount }),
-  S.Struct({ call: S.tag("CreateOrganization"), sent: NewOrganization })
+  S.Struct({ call: S.tag("SignUp"), sent: NewAccount })
 ]).pipe(S.toTaggedUnion("call"), $I.annotate("Asked", { description: "A recorded call to Better Auth." }))
 type Asked = typeof Asked.Type
 
@@ -397,7 +356,6 @@ type Asked = typeof Asked.Type
 interface Answers {
   readonly signIn: Effect.Effect<SignInOutcome, BetterAuthRefused>
   readonly signUp: Effect.Effect<void, BetterAuthRefused>
-  readonly createOrganization: Effect.Effect<void, BetterAuthRefused>
 }
 
 /** A {@link BetterAuthRefused} as Better Auth's client gives one, with a code when it has one. */
@@ -411,8 +369,10 @@ const makeFormApis = (forms: Forms) => (registry: AtomRegistry.AtomRegistry) => 
     ...forms.signInForm.saving((submission) => registry.set(forms.signInForm.submitOf(signIn), submission))
   })
   const signUp = new FormApi({
-    ...forms.signUpForm.options({}),
-    ...forms.signUpForm.saving((submission) => registry.set(forms.signUpForm.submitOf(signUp), submission))
+    ...forms.accountSignUpForm.options({}),
+    ...forms.accountSignUpForm.saving((submission) =>
+      registry.set(forms.accountSignUpForm.submitOf(signUp), submission)
+    )
   })
   return { signIn, signUp }
 }
@@ -435,7 +395,6 @@ const page = Effect.fn("SignInTest.page")(function* (
   const answering: Answers = {
     signIn: Effect.succeed(SignInOutcome.cases.SignedIn.make({})),
     signUp: Effect.void,
-    createOrganization: Effect.void,
     ...answers
   }
   const auth: BetterAuthClient<never> = {
@@ -463,11 +422,6 @@ const page = Effect.fn("SignInTest.page")(function* (
         return answering.signUp
       }),
     signOut: Effect.void,
-    createOrganization: (sent) =>
-      Effect.suspend(() => {
-        asked.push(Asked.cases.CreateOrganization.make({ sent }))
-        return answering.createOrganization
-      }),
     setActiveOrganization: () => Effect.void
   }
   const signedIn = { times: 0 }
@@ -486,7 +440,7 @@ const page = Effect.fn("SignInTest.page")(function* (
   const registry = yield* makeRegistry()
   const { signIn, signUp } = makeFormApis(forms)(registry)
   yield* AtomRegistry.mount(registry, forms.signInForm.submitOf(signIn))
-  yield* AtomRegistry.mount(registry, forms.signUpForm.submitOf(signUp))
+  yield* AtomRegistry.mount(registry, forms.accountSignUpForm.submitOf(signUp))
   yield* mount(signIn.mount)
   yield* Effect.forEach(
     ["email", "password"] as const,
@@ -494,7 +448,7 @@ const page = Effect.fn("SignInTest.page")(function* (
     { concurrency: 1 }
   )
   yield* mount(signUp.mount)
-  const signUpOrder = ["name", "email", "password", "organization"] as const
+  const signUpOrder = ["name", "email", "password"] as const
   yield* Effect.forEach(signUpOrder, (name) => mount(() => new FieldApi({ form: signUp, name }).mount()), {
     concurrency: 1
   })
@@ -540,17 +494,16 @@ const signedUpWith = Effect.fn("signedUpWith")(function* ({
   typed
 }: {
   readonly opened: Page
-  readonly typed: SignUpForm.Encoded
+  readonly typed: AccountSignUpForm.Encoded
 }): Effect.fn.Return<Page, PressFailure> {
   opened.signUp.setFieldValue("name", typed.name)
   opened.signUp.setFieldValue("email", typed.email)
   opened.signUp.setFieldValue("password", typed.password)
-  opened.signUp.setFieldValue("organization", typed.organization)
   yield* submitForm(() => opened.signUp.handleSubmit())
   // The form's own check refused the press: nothing was sent, and nothing is waited for.
-  if (!AsyncResult.isInitial(opened.registry.get(opened.forms.signUpForm.submitOf(opened.signUp)))) {
+  if (!AsyncResult.isInitial(opened.registry.get(opened.forms.accountSignUpForm.submitOf(opened.signUp)))) {
     yield* Effect.exit(
-      AtomRegistry.getResult(opened.registry, opened.forms.signUpForm.submitOf(opened.signUp), {
+      AtomRegistry.getResult(opened.registry, opened.forms.accountSignUpForm.submitOf(opened.signUp), {
         suspendOnWaiting: true
       })
     )
@@ -684,20 +637,19 @@ describe("signing up, through a stand-in for Better Auth", () => {
       expect(opened.signUp.getFieldMeta("name")?.errors).toMatchObject([{ message: nameMissing }])
       expect(opened.signUp.getFieldMeta("email")?.errors).toMatchObject([{ message: emailRefused }])
       expect(opened.signUp.getFieldMeta("password")?.errors).toMatchObject([{ message: passwordShort }])
-      expect(opened.signUp.getFieldMeta("organization")?.errors).toEqual([])
       expect(opened.focused).toEqual(["name"])
       expect(opened.asked).toEqual([])
     })
   )
 
   it.effect(
-    "makes the account, then its organization with a slug of its name, then asks who is signed in",
+    "makes the account and nothing else, then asks who is signed in",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { asked, signedIn, signUp } = yield* signedUpWith({
         opened: yield* page({}),
         typed: signUpTyped({ name: " Rosa Lindqvist ", email: " rosa@lindqvist-\r\ntools.test " })
       })
-      expect(A.map(asked, (entry) => entry.call)).toEqual(["SignUp", "CreateOrganization"])
+      expect(A.map(asked, (entry) => entry.call)).toEqual(["SignUp"])
       expect(
         Eq.equals(
           A.get(asked, 0),
@@ -712,15 +664,6 @@ describe("signing up, through a stand-in for Better Auth", () => {
           )
         )
       ).toBe(true)
-      const organization = A.get(asked, 1).pipe(
-        O.filter(Asked.guards.CreateOrganization),
-        O.map(({ sent }) => sent)
-      )
-      assertSome(
-        O.map(organization, (sent) => sent.name),
-        "Lindqvist Tools"
-      )
-      expect(O.exists(organization, (sent) => /^lindqvist-tools-[0-9a-f]{6}$/.test(sent.slug))).toBe(true)
       expect(signedIn.times).toBe(1)
       expect(signUp.state.errors).toEqual([])
     })
@@ -843,54 +786,6 @@ describe("signing up, through a stand-in for Better Auth", () => {
       expect(signedIn.times).toBe(0)
     })
   )
-
-  it.effect.each([
-    { organization: "North... / + Line", stem: "north-line" },
-    { organization: "abcdefghijklmnopqrstuvwxyz0123456789abcdef", stem: "abcdefghijklmnopqrstuvwxyz0123456789abcd" },
-    {
-      organization: "abcdefghijklmnopqrstuvwxyz0123456789abc / rest",
-      stem: "abcdefghijklmnopqrstuvwxyz0123456789abc-"
-    },
-    { organization: "東京！", stem: "organization" }
-  ])(
-    "makes the expected organization slug for $organization",
-    Effect.fnUntraced(function* ({
-      organization,
-      stem
-    }: {
-      readonly organization: string
-      readonly stem: string
-    }): Effect.fn.Return<void, PressFailure, Scope.Scope> {
-      const { asked } = yield* signedUpWith({ opened: yield* page({}), typed: signUpTyped({ organization }) })
-      const created = O.filter(A.get(asked, 1), Asked.guards.CreateOrganization)
-      assertSome(
-        O.map(created, ({ sent }) => sent.name),
-        organization
-      )
-      expect(O.exists(created, ({ sent }) => new RegExp(`^${stem}-[0-9a-f]{6}$`).test(sent.slug))).toBe(true)
-    })
-  )
-
-  it.effect(
-    "says a refused organization of the form, the account made, and does not ask who is signed in",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
-      const { signUp, asked, signedIn } = yield* signedUpWith({
-        opened: yield* page({
-          createOrganization: refusal({
-            status: O.some(400),
-            code: O.some("ORGANIZATION_ALREADY_EXISTS"),
-            sentence: O.some("Organization already exists")
-          })
-        }),
-        typed: signUpTyped({})
-      })
-      expect(A.map(asked, (entry) => entry.call)).toEqual(["SignUp", "CreateOrganization"])
-      expect(signUp.state.errors).toContainEqual(
-        plainSentence("An organization with this name already exists. Choose another name.")
-      )
-      expect(signedIn.times).toBe(0)
-    })
-  )
 })
 
 const drawOn = (registry: AtomRegistry.AtomRegistry) => (screen: React.ReactNode) =>
@@ -958,8 +853,8 @@ it.effect.each([
     Reflect.apply(click, undefined, [])
     const account = draw()
     expect(account).toContain(">Create an account</h1>")
-    if (offer === SignUpOffer.Enum.Invited) expect(account).toContain("For an email that has been invited.")
-    else expect(account).not.toContain("For an email that has been invited.")
+    expect(account).toContain("An operator or an admin adds you to an organization")
+    expect(account).not.toContain("Organization name")
   })
 )
 
@@ -968,9 +863,9 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const registry = yield* makeRegistry()
     const button = vi.spyOn(Buttons, "Button")
-    const { signInForm, signUpForm } = registry.get(readerSignInForms)
+    const { signInForm, accountSignUpForm } = registry.get(readerSignInForms)
     const inForm = vi.spyOn(signInForm, "useForm")
-    const upForm = vi.spyOn(signUpForm, "useForm")
+    const upForm = vi.spyOn(accountSignUpForm, "useForm")
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         button.mockRestore()
@@ -1055,9 +950,9 @@ it.effect(
   "fetches Better Auth's client once as the pointer comes, and leaves both forms clear",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const registry = yield* makeRegistry()
-    const { signInForm, signUpForm } = registry.get(readerSignInForms)
+    const { signInForm, accountSignUpForm } = registry.get(readerSignInForms)
     const inForm = vi.spyOn(signInForm, "useForm")
-    const upForm = vi.spyOn(signUpForm, "useForm")
+    const upForm = vi.spyOn(accountSignUpForm, "useForm")
     const preloaded = yield* Deferred.make<void>()
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
@@ -1097,9 +992,9 @@ it.effect(
     const registry = yield* makeRegistry()
     const originalButton = Buttons.Button
     const button = vi.spyOn(Buttons, "Button")
-    const { signInForm, signUpForm } = registry.get(readerSignInForms)
+    const { signInForm, accountSignUpForm } = registry.get(readerSignInForms)
     const inForm = vi.spyOn(signInForm, "useForm")
-    const upForm = vi.spyOn(signUpForm, "useForm")
+    const upForm = vi.spyOn(accountSignUpForm, "useForm")
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         button.mockRestore()
@@ -1145,12 +1040,15 @@ it.effect(
     expect(draw()).toContain(">Create an account</h1>")
     expect(upApi.state.values).toMatchObject(first)
     expect(inApi.state.errors).toEqual([])
-    const details = { name: "Rosa", organization: "Prairie Tools" }
+    const details = { name: "Rosa" }
     upApi.setFieldValue("name", details.name)
-    upApi.setFieldValue("organization", details.organization)
     upApi.setFieldValue("email", second.email)
     upApi.setFieldValue("password", second.password)
-    signUpForm.put(upApi, "onServer", Problems.make({ fields: { email: "User already exists. Use another email." } }))
+    accountSignUpForm.put(
+      upApi,
+      "onServer",
+      Problems.make({ fields: { email: "User already exists. Use another email." } })
+    )
     expect(upApi.getFieldMeta("email")?.errors).toEqual(["User already exists. Use another email."])
 
     switchButton()
@@ -1167,7 +1065,7 @@ it.effect(
 it("redacts passwords in both decoded forms", () => {
   const password = "keep this password private"
   const signIn = signInForm.read(signInTyped({ password }))
-  const signUp = signUpForm.read(signUpTyped({ password }))
+  const signUp = accountSignUpForm.read(signUpTyped({ password }))
   assertSuccess(
     Result.map(signIn, (fields) => Redacted.isRedacted(fields.password)),
     true
@@ -1193,124 +1091,9 @@ describe("what is said of a failure that is no refusal", () => {
     expect(signInForm.refusal(Cause.die("boom"))).toEqual(
       saidOfForm("It may not have gone through. Reload the page to see what is stored before trying again.")
     )
-    expect(signUpForm.refusal(Cause.interrupt())).toEqual(noProblems)
+    expect(accountSignUpForm.refusal(Cause.interrupt())).toEqual(noProblems)
   })
 })
-
-it("generates organization names that decode to valid slug stems", () => {
-  new TestSchema.Asserts(organizationSlugCodecs.stem).arbitrary().verifyGeneration()
-})
-
-const fixedRandom = Layer.succeed(
-  SecureRandom.SecureRandom,
-  SecureRandom.make(() => Uint8Array.of(0xab, 0xcd, 0xef, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
-)
-
-layer(fixedRandom)("organization slug entropy", (it) => {
-  it.effect(
-    "makes the slug suffix from injected entropy",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SecureRandom.SecureRandom> {
-      const slug = yield* slugFor("North... Line")
-      expect(slug).toBe("north-line-abcdef")
-    })
-  )
-})
-
-it.effect.each(["success", "refusal"])(
-  "creating a first organization waits for Better Auth: %s",
-  Effect.fnUntraced(function* (outcome: string): Effect.fn.Return<void, never, Scope.Scope> {
-    const spans: Array<string> = []
-    const previous = pageRuntime()
-    const runtime = ManagedRuntime.make(
-      Layer.succeed(
-        Tracer.Tracer,
-        Tracer.make({
-          span: (options) => {
-            spans.push(options.name)
-            return Tracer.nativeTracer.span(options)
-          }
-        })
-      )
-    )
-    installPageRuntime(runtime)
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => installPageRuntime(previous)).pipe(Effect.andThen(runtime.disposeEffect))
-    )
-    const arrived = yield* Deferred.make<NewOrganization>()
-    const answer = yield* Deferred.make<void, BetterAuthRefused>()
-    providerCreate
-      .mockReset()
-      .mockImplementation((sent) => Deferred.succeed(arrived, sent).pipe(Effect.andThen(Deferred.await(answer))))
-    const registry = yield* makeRegistry()
-    yield* AtomRegistry.mount(registry, createOrganization)
-    const onCreated = vi.fn()
-    const onSignOut = vi.fn()
-    const name = "North Line"
-    const card = vi.spyOn(Cards, "CardContent")
-    const input = vi.spyOn(Inputs, "Input")
-    const button = vi.spyOn(Buttons, "Button")
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => {
-        card.mockRestore()
-        input.mockRestore()
-        button.mockRestore()
-      })
-    )
-    const draw = () => {
-      button.mockClear()
-      return drawOn(registry)(React.createElement(CreateOrganization, { onCreated, onSignOut }))
-    }
-    draw()
-    const change = input.mock.lastCall?.[0].onChange
-    assertDefined(change)
-    Reflect.apply(change, undefined, [{ target: { value: name } }])
-    draw()
-    const form = card.mock.lastCall?.[0].children
-    assert(React.isValidElement<React.ComponentProps<"form">>(form))
-    expect(form.type).toBe("form")
-    const submit = form.props.onSubmit
-    assertDefined(submit)
-    Reflect.apply(submit, undefined, [{ preventDefault: vi.fn() }])
-    const sent = yield* Deferred.await(arrived)
-    const waiting = draw()
-    const pendingButton = A.findFirst(button.mock.calls, ([props]) => props.type === "submit")
-    assert(O.isSome(pendingButton), "Pending submit button is present")
-    expect(pendingButton.value[0].disabled).toBe(true)
-    expect(waiting).toContain('aria-label="Loading"')
-    expect(sent.slug).toMatch(/^north-line-[0-9a-f]{6}$/)
-    expect(providerCreate.mock.calls).toEqual([[NewOrganization.make({ name, slug: sent.slug })]])
-    expect(onCreated).not.toHaveBeenCalled()
-
-    const refused = BetterAuthRefused.make({ status: O.some(403), sentence: O.some("Organization refused") })
-    if (outcome === "success") yield* Deferred.succeed(answer, undefined)
-    else yield* Deferred.fail(answer, refused)
-    const result = yield* AtomRegistry.getResult(registry, createOrganization, { suspendOnWaiting: true }).pipe(
-      Effect.result
-    )
-    if (outcome === "success") assertSuccess(result, undefined)
-    else {
-      assertFailure(result, SignInRefused.make({ reason: "The organization was not made. Try again." }))
-      const settled = draw()
-      const enabledButton = A.findFirst(button.mock.calls, ([props]) => props.type === "submit")
-      assert(O.isSome(enabledButton), "Settled submit button is present")
-      expect(enabledButton.value[0].disabled).toBe(false)
-      expect(settled).toContain("The organization was not made. Try again.")
-      expect(settled).not.toContain("Organization refused")
-      expect(settled).not.toContain('aria-label="Loading"')
-    }
-    expect(onCreated).toHaveBeenCalledTimes(outcome === "success" ? 1 : 0)
-    expect(A.filter(spans, (name) => name === "SignIn.createOrganization")).toHaveLength(1)
-    // Sign out, beside the button, signs out and creates nothing.
-    draw()
-    const signOutButton = A.findFirst(button.mock.calls, ([props]) => props.children === "Sign out")
-    assert(O.isSome(signOutButton), "Sign out is offered")
-    const signOut = signOutButton.value[0].onClick
-    assertDefined(signOut)
-    Reflect.apply(signOut, undefined, [])
-    expect(onSignOut).toHaveBeenCalledTimes(1)
-    expect(onCreated).toHaveBeenCalledTimes(outcome === "success" ? 1 : 0)
-  })
-)
 
 it.effect(
   "records the sign-up span and sends only tagged form-press messages to console and OTLP",
@@ -1361,7 +1144,7 @@ it.effect(
     const services = yield* runtime.contextEffect
     const opened = yield* page({})
     yield* signedUpWith({ opened, typed: signUpTyped({}) })
-    expect(spans).toContain("SignIn.signUp")
+    expect(spans).toContain("SignIn.signUpAccount")
     expect(opened.signedIn.times).toBe(1)
     const sentinel = "private-form-rejection"
     const message = "The sign-in form stopped before it was sent"
@@ -1400,54 +1183,6 @@ describe("a sign-up refusal code", () => {
       yield* asserts.decoding().succeedEffect("USER_ALREADY_EXISTS", "email")
       yield* asserts.decoding().succeedEffect("PASSWORD_COMPROMISED", "password")
       yield* asserts.decoding().failEffect("INVALID_EMAIL_OR_PASSWORD", "Expected @inventory/access-web/RefusedBox")
-    })
-  )
-})
-
-describe("the first organization's name, read as sign-up reads it", () => {
-  it.effect(
-    "refuses a name of spaces only with the organization box's sentence, and sends nothing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      providerCreate.mockReset().mockImplementation(() => Effect.void)
-      const registry = yield* makeRegistry()
-      yield* AtomRegistry.mount(registry, createOrganization)
-      const onCreated = vi.fn()
-      registry.set(createOrganization, { name: "   ", onCreated })
-      const result = yield* AtomRegistry.getResult(registry, createOrganization, { suspendOnWaiting: true }).pipe(
-        Effect.result
-      )
-      assertFailure(result, OrganizationNameRefused.make({ message: "Give the organization a name." }))
-      assertSome(
-        registry.get(createOrganization).pipe(
-          refusalOf,
-          O.map((said) => said.sentence)
-        ),
-        "Give the organization a name."
-      )
-      expect(providerCreate).not.toHaveBeenCalled()
-      expect(onCreated).not.toHaveBeenCalled()
-    })
-  )
-
-  it.effect(
-    "sends the name without the spaces at either end",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      OrganizationNameRefused | SignInRefused | ChunkNotLoaded,
-      Scope.Scope
-    > {
-      providerCreate.mockReset().mockImplementation(() => Effect.void)
-      const registry = yield* makeRegistry()
-      yield* AtomRegistry.mount(registry, createOrganization)
-      const onCreated = vi.fn()
-      registry.set(createOrganization, { name: "  North Line  ", onCreated })
-      yield* AtomRegistry.getResult(registry, createOrganization, { suspendOnWaiting: true })
-      const sent = O.flatMap(A.head(providerCreate.mock.calls), A.head)
-      assertSome(
-        O.map(sent, (organization) => organization.name),
-        "North Line"
-      )
-      expect(onCreated).toHaveBeenCalledTimes(1)
     })
   )
 })

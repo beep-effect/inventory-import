@@ -362,7 +362,7 @@ So the plan does not lose them: the test accounts card
 ([TestAccountsCard.component.tsx](../../../packages/access/web/src/SignIn/TestAccountsCard.component.tsx), 71
 lines), the handoff code view (SignInView.value.ts:21-28), "Continue as" for an account still signed in
 (SignedIn.component.tsx:159), the first-organization page
-([CreateOrganization.screen.tsx](../../../packages/access/web/src/SignIn/CreateOrganization.screen.tsx), 98 lines)
+([CreateOrganization.screen.tsx](https://github.com/beep-effect/inventory-import/blob/fbfa23dbde635fd6d86fe0ccc2ae46ef0806b0ff/packages/access/web/src/SignIn/CreateOrganization.screen.tsx), 98 lines)
 and its waiting twin, the typed values that travel from sign-in to sign-up and back
 (SignInForms.component.tsx:363-383), Reload in place of the button when the client code did not load
 ([SignInSubmit.component.tsx](../../../packages/access/web/src/SignIn/SignInSubmit.component.tsx):19-26), and

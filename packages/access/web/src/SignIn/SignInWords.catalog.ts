@@ -24,8 +24,6 @@ export const SignInCopy = LiteralKit([
   "Already",
   "Closed",
   "Credentials",
-  "Invited",
-  "Admin",
   "Waiting",
   "EmailCodeTitle",
   "WorkAccountTitle",
@@ -42,7 +40,6 @@ export const SignInCopy = LiteralKit([
   "Name",
   "Email",
   "Password",
-  "Organization",
   "Identifier",
   "SubmitCreate",
   "TryPurchasing",
@@ -74,7 +71,6 @@ export const SignInCopy = LiteralKit([
   "NameMissing",
   "EmailMissing",
   "PasswordMissing",
-  "OrganizationMissing",
   "IdentifierMissing",
   "IdentifierRefused",
   "EmailRefused",
@@ -103,8 +99,6 @@ export declare namespace SignInCopy {
     | "Already"
     | "Closed"
     | "Credentials"
-    | "Invited"
-    | "Admin"
     | "Waiting"
     | "EmailCodeTitle"
     | "WorkAccountTitle"
@@ -121,7 +115,6 @@ export declare namespace SignInCopy {
     | "Name"
     | "Email"
     | "Password"
-    | "Organization"
     | "Identifier"
     | "SubmitCreate"
     | "TryPurchasing"
@@ -153,7 +146,6 @@ export declare namespace SignInCopy {
     | "NameMissing"
     | "EmailMissing"
     | "PasswordMissing"
-    | "OrganizationMissing"
     | "IdentifierMissing"
     | "IdentifierRefused"
     | "EmailRefused"
@@ -178,7 +170,6 @@ export const signInBook = {
     NameMissing: "Give your name.",
     EmailMissing: "Give your email.",
     PasswordMissing: "Give your password.",
-    OrganizationMissing: "Give the organization a name.",
     IdentifierMissing: "Give your email or username.",
     IdentifierRefused: "Enter an email address or a username of 3–30 letters, digits, periods or underscores.",
     EmailRefused: "Email was not accepted. Check it and try again.",
@@ -195,8 +186,6 @@ export const signInBook = {
     Already: "I already have an account",
     Closed: "Use your email and password. New accounts are added by the person who runs this app.",
     Credentials: "Use your email and password.",
-    Invited: "For an email that has been invited. You will be the admin of a new organization.",
-    Admin: "You will be the admin of a new organization.",
     Waiting: "An operator or an admin adds you to an organization",
     EmailCodeTitle: "Sign in with an email code",
     WorkAccountTitle: "Sign in with your work account",
@@ -214,7 +203,6 @@ export const signInBook = {
     Name: "Your name",
     Email: "Email",
     Password: "Password",
-    Organization: "Organization name",
     Identifier: "Email or username",
     SubmitCreate: "Create account",
     TryPurchasing: "Try the purchasing example",
@@ -263,13 +251,6 @@ export const signInBook = {
     PasswordMissing: modelEntry({
       text: "Escriba su contraseña.",
       sourceHash: "df69a0c927bf67ff6990ec03623384382d9614bc470fe8a055e1c29c759a6453",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-17",
-      reviewed: false
-    }),
-    OrganizationMissing: modelEntry({
-      text: "Escriba un nombre para la organización.",
-      sourceHash: "a6c57c20ff4489320edd96d2659c0e264d1ef9994adf3f657b7828936ed68ef3",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
       reviewed: false
@@ -386,20 +367,6 @@ export const signInBook = {
       on: "2026-12-17",
       reviewed: false
     }),
-    Invited: modelEntry({
-      text: "Para un correo electrónico que ha sido invitado. Usted será el administrador de una nueva organización.",
-      sourceHash: "865b063137cd64aef8a55f100c08f7c88e7161da5cf337d2afc7469eefb2cc4c",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-17",
-      reviewed: false
-    }),
-    Admin: modelEntry({
-      text: "Usted será el administrador de una nueva organización.",
-      sourceHash: "f2b3d8c88aa2afb0ae730035f1bc6fe660a56e28cabd6a8098205fd63e974250",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-17",
-      reviewed: false
-    }),
     Waiting: modelEntry({
       text: "Un operador o un administrador lo agrega a una organización",
       sourceHash: "79ae788dc0ad764461b8664e2a54512c057a01f377e2dd38c280e985932c5404",
@@ -508,13 +475,6 @@ export const signInBook = {
     Password: modelEntry({
       text: "Contraseña",
       sourceHash: "e7cf3ef4f17c3999a94f2c6f612e8a888e5b1026878e4e19398b23bd38ec221a",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-17",
-      reviewed: false
-    }),
-    Organization: modelEntry({
-      text: "Nombre de la organización",
-      sourceHash: "9a807d52ba21603eed8114507b12c323ffe5881eaeb790904246e9a90f992661",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
       reviewed: false

@@ -121,7 +121,6 @@ export const signIn = (options: {
           // `bun run dev:https` once BETTER_AUTH_URL names its https address.
           secureCookies: resolved.secureCookies,
           pwnedPasswordCheck: settings.pwnedPasswordCheck,
-          canCreateOrganization: settings.organizationCreation.canCreateOrganization,
           mayCreateAccount: O.some((email) => mayCreateAccount(settings.signUp, email)),
           passwordToVerify: O.some((typed) =>
             passwordToVerify({
