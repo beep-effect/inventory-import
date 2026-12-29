@@ -86,8 +86,9 @@ step 4 starts.
 - [x] `bun run beep check pressure` prints, for a window, each refusal's check, stage and harness with the time
       from the write to the refusal, and the median and 90th percentile of the late checks. [PLAN](PLAN.md) holds
       the "before" week. [Both report windows](history/2026-12-21-plan-comparison.md#checking-the-refusal-report).
-- [ ] The late checks are a committed list, each with the stage that first refuses it and its share of the "before"
+- [x] The late checks are a committed list, each with the stage that first refuses it and its share of the "before"
       week's refusals. `bun run check` refuses a check of `ci.yml` that is on neither that list nor the edit stage.
+      [Each step's stage and share](history/2026-12-29-late-check-steps.md).
 - [x] One refused edit in each of Claude Code, Codex, Cursor, Junie and Grok, each read from the record's line,
       which names its harness.
 - [x] Every law that check-selection's comparison lists as run by file runs at the edit. `bun run check` refuses a
