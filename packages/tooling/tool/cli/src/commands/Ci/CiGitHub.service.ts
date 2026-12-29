@@ -1,8 +1,8 @@
 /**
  * What the `ci` steps ask GitHub, through `gh`: the last passing push of CI on a branch, a pull request's comments and
  * the writing of one, the open issues with a label and the opening of one, and, for the census, the checkout's
- * repository, the completed runs of `ci.yml` made in a window, a run's jobs (an attempt's through the census's cache) and
- * the account's core quota. Every call a `ci` step makes to GitHub goes
+ * repository, the completed runs of `ci.yml` made in a window, a run's jobs (an attempt's through the census's cache), a
+ * job's annotations and the account's core quota. Every call a `ci` step makes to GitHub goes
  * through this one service, so a test stands in for it and no test writes to GitHub.
  *
  * **Details**
@@ -35,6 +35,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { JobAnnotation } from "../Orchestrator/Tell.schema.ts"
 import { spanQuery } from "./Census.rules.ts"
 import type { WorkflowJob } from "./Census.schema.ts"
 import { CensusSpan, CensusWorkflow, JobsPage, RunsPage, SpanListing } from "./Census.schema.ts"
@@ -364,6 +365,11 @@ export interface CiGitHubShape {
    * when there are, else read and kept.
    */
   readonly attemptJobs: (attempt: AttemptRef) => Effect.Effect<ReadonlyArray<WorkflowJob>, RepoError>
+  /** The first hundred annotations of a job's check run, whose id is the job's: one call. */
+  readonly jobAnnotations: (job: {
+    readonly repository: string
+    readonly jobId: number
+  }) => Effect.Effect<ReadonlyArray<JobAnnotation>, RepoError>
   /** The account's core quota, from `gh api rate_limit`, which costs no call of it. */
   readonly coreQuota: Effect.Effect<CoreQuota, RepoError>
 }
@@ -480,6 +486,25 @@ export const coreQuotaOf = Effect.fn("CiGitHub.coreQuotaOf")(function* (
     remaining: core.remaining,
     resetsAt: DateTime.makeUnsafe(core.reset * 1000)
   })
+})
+
+/**
+ * The first hundred annotations of a job's check run, read through the `gh` given: one call, never tried again here.
+ *
+ * @category programs
+ */
+export const jobAnnotationsOf = Effect.fn("CiGitHub.jobAnnotationsOf")(function* (input: {
+  readonly gh: ReturnType<typeof ghOf>
+  readonly repository: string
+  readonly jobId: number
+}): Effect.fn.Return<ReadonlyArray<JobAnnotation>, RepoError> {
+  const step = `Reading the annotations of job ${input.jobId}`
+  const said = yield* input.gh({
+    step,
+    args: ["api", `repos/${input.repository}/check-runs/${input.jobId}/annotations?per_page=100`],
+    stdin: ""
+  })
+  return yield* JobAnnotation.ListFromJson.decodeEffect(said).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
 })
 
 /**
@@ -838,6 +863,9 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       return yield* cache.through({ attempt, fresh })
     })
 
+    const jobAnnotations: CiGitHubShape["jobAnnotations"] = ({ repository, jobId }) =>
+      jobAnnotationsOf({ gh, repository, jobId })
+
     const coreQuota: CiGitHubShape["coreQuota"] = coreQuotaOf(gh)
 
     return CiGitHub.of({
@@ -857,6 +885,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       runsCount,
       jobsOf,
       attemptJobs,
+      jobAnnotations,
       coreQuota
     })
   })
