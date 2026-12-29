@@ -19,6 +19,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import { App } from "../../App.service.ts"
+import { seedLocalPeople } from "../Seeds/LocalFounding.task.ts"
 import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { catalogOrigin, serverLimit } from "./Journey.rules.ts"
 import { Journey, waitForServer } from "./Journey.service.ts"
@@ -115,6 +116,7 @@ export const offlineApp = Effect.gen(function* () {
       })
     )
   )
+  yield* seedLocalPeople(origin).pipe(Effect.mapError(({ message }) => JourneyFailed.make({ message })))
   const directory = `${home}/state/local/d1/cloudflare-runtime-D1DatabaseObject`
   // An edit to the stack makes Alchemy reload with a fresh database. Never report the old one's counts.
   const counts = Effect.gen(function* () {

@@ -93,6 +93,7 @@ export const ciGitHubStandIn = (input: {
   const runsCount: CiGitHubShape["runsCount"] = answer("runsCount")(() => Effect.succeed(0))
   const jobsOf: CiGitHubShape["jobsOf"] = answer("jobsOf")(dies("jobsOf"))
   const attemptJobs: CiGitHubShape["attemptJobs"] = answer("attemptJobs")(dies("attemptJobs"))
+  const jobAnnotations: CiGitHubShape["jobAnnotations"] = answer("jobAnnotations")(dies("jobAnnotations"))
   const coreQuota: CiGitHubShape["coreQuota"] = answer("coreQuota")(Effect.succeed(plentyLeft))
   return {
     passingPushHeads,
@@ -111,6 +112,7 @@ export const ciGitHubStandIn = (input: {
     runsCount,
     jobsOf,
     attemptJobs,
+    jobAnnotations,
     coreQuota
   }
 }

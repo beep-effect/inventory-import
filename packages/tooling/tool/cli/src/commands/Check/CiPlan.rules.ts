@@ -408,6 +408,13 @@ const settingsPartition = (input: {
   })(partition.work)
 }
 
+/** Why a partition of the night's is left out on any other event: no change reaches it. */
+const atNightAlone = LeftOutReason.cases.NotReached.make({ sentence: "skips: it starts at night alone." })
+
+/** A partition of the night's, left out on any other event. */
+const nightOnly = (partition: Partition): Result.Result<never, LeftOut> =>
+  Result.fail(LeftOut.make({ partition: partition.id, reason: atNightAlone }))
+
 /** The allocation of one partition on a selected event (`pull_request`, `merge_group`, or queue `push`). */
 const onSelectedEvent =
   (input: {
@@ -417,11 +424,13 @@ const onSelectedEvent =
     readonly scope: ChangeTaskScope
   }) =>
   (partition: Partition): Result.Result<Allocation, LeftOut> => {
-    if (PartitionReach.guards.PullRequests(partition.reach) && input.event !== "pull_request") {
+    const { event } = input
+    if (PartitionReach.guards.Night(partition.reach)) return nightOnly(partition)
+    if (PartitionReach.guards.PullRequests(partition.reach) && event !== "pull_request") {
       return Result.fail(
         LeftOut.make({
           partition: partition.id,
-          reason: LeftOutReason.cases.PullRequestsOnly.make({ event: input.event })
+          reason: LeftOutReason.cases.PullRequestsOnly.make({ event })
         })
       )
     }
@@ -434,13 +443,13 @@ const onSelectedEvent =
         Result.succeed(Allocation.make({ partition: partition.id, why: "every change runs it, documents included" })),
       Profiled: ({ job }) => reached(job),
       PullRequests: ({ job }) => reached(job),
-      GroupChange: ({ job }) => reached(job)
+      Night: () => nightOnly(partition)
     })(partition.reach)
   }
 
 /**
  * The allocation of one partition on an unselected run (`schedule`, `workflow_dispatch`, or non-queue `push`):
- * every one, except those that start on a pull request alone.
+ * every one, except those that start on a pull request alone and, on a push, those that start at night alone.
  */
 const onOtherEvent =
   (input: { readonly event: PlanEvent }) =>
@@ -450,6 +459,7 @@ const onOtherEvent =
       return Result.fail(
         LeftOut.make({ partition: partition.id, reason: LeftOutReason.cases.PullRequestsOnly.make({ event }) })
       )
+    if (PartitionReach.guards.Night(partition.reach) && event === "push") return nightOnly(partition)
     return Result.succeed(Allocation.make({ partition: partition.id, why: `a ${event} event runs every partition` }))
   }
 
@@ -492,8 +502,8 @@ const eventSelectsByProfile = (input: { readonly event: PlanEvent; readonly sele
 /**
  * The plan of one run: a pull request, merge group, or queue-pushed `main` run (`selectPush: true`) allocates each
  * partition its change reaches by the partition's profile rule and declared task inputs, leaving out the rest with the
- * reason; a non-queue push and the nightly run (`schedule`, or `workflow_dispatch` when asked for again) allocate every
- * non-PR partition whatever the change.
+ * reason; the nightly run (`schedule`, or `workflow_dispatch` when asked for again) allocates every partition but the pull
+ * request's own whatever the change, and a non-queue push the same but the night's own.
  *
  * @category getters
  */
@@ -664,7 +674,6 @@ export const allocatedFor = (input: {
 const jobOfRequired: R.ReadonlyRecord<RequiredName, MatrixJob> = {
   Check: "parts",
   Proofs: "model",
-  Itself: "reason",
   Neither: "reason"
 }
 
@@ -774,22 +783,32 @@ export const matrixFor = (input: {
   })
 }
 
+/** The partitions a run could have started and did not. The night's own say nothing of what another event left out. */
+const leftOutOf = (plan: CiPlan): ReadonlyArray<LeftOut> =>
+  A.filter(
+    plan.leftOut,
+    ({ reason }) => !(LeftOutReason.guards.NotReached(reason) && reason.sentence === atNightAlone.sentence)
+  )
+
+/** Whether the change was documents only, by why the plan left out what it did. */
+const leftOutForDocuments = (plan: CiPlan): boolean => {
+  const left = leftOutOf(plan)
+  return A.isReadonlyArrayNonEmpty(left) && A.every(left, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
+}
+
 /**
  * Whether the `plan` job runs the first-stage laws inline on this run instead of allocating the `laws` matrix job.
  *
  * **Details**
  *
- * True on a documents-only pull request (change was read, `leftOut` is non-empty, and every left-out partition is
- * `DocumentsOnly`). On code pull requests, merge groups (forced), pushes (retaining `LEDGER_BASE` comparisons against
+ * True on a documents-only pull request (change was read, something was left out, and every left-out partition but the
+ * night's is `DocumentsOnly`). On code pull requests, merge groups (forced), pushes (retaining `LEDGER_BASE` comparisons against
  * the last passing push), and nights the `laws` matrix runs instead.
  *
  * @category predicates
  */
 export const runsLawsInPlan = (input: { readonly plan: CiPlan; readonly change: ChangeRead }): boolean =>
-  input.plan.event === "pull_request" &&
-  ChangeRead.guards.Read(input.change) &&
-  A.isReadonlyArrayNonEmpty(input.plan.leftOut) &&
-  A.every(input.plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
+  input.plan.event === "pull_request" && ChangeRead.guards.Read(input.change) && leftOutForDocuments(input.plan)
 
 /**
  * A merge group still runs both caller suites. Only a readable documents-only pull request can finish domain
@@ -1056,10 +1075,8 @@ const skippedMarksOf = (input: {
 
 const laneOf = (input: { readonly plan: CiPlan; readonly anyHeavy: boolean }): string => {
   // literal-case: GitHub label names for computed CI plan marks
-  if (A.isReadonlyArrayEmpty(input.plan.leftOut)) return "lane:full"
-  const onlyDocuments =
-    !input.anyHeavy && A.every(input.plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
-  return onlyDocuments ? "lane:documents" : "lane:selected"
+  if (A.isReadonlyArrayEmpty(leftOutOf(input.plan))) return "lane:full"
+  return !input.anyHeavy && leftOutForDocuments(input.plan) ? "lane:documents" : "lane:selected"
 }
 
 /**
@@ -1079,7 +1096,7 @@ export const planMarks = (input: {
   const hasReason = A.isReadonlyArrayNonEmpty(allocatedTo({ plan, table, job: "reason" }))
   const started = startedFor({ plan, table })
   const hasPreview = A.contains(started, "preview")
-  const hasFallow = A.contains(started, "audit") || A.contains(started, "similar-code-review")
+  const hasFallow = A.contains(started, "audit")
   const anyHeavy = hasParts || hasModel || hasReason || hasPreview || hasFallow
   return [laneOf({ plan, anyHeavy }), ...skippedMarksOf({ hasParts, hasModel, hasReason, hasPreview, hasFallow })]
 }

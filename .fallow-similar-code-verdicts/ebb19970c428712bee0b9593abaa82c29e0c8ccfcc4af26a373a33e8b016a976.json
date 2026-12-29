@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ebb19970c428712bee0b9593abaa82c29e0c8ccfcc4af26a373a33e8b016a976",
+  "review_key": "similar-code:review:v1:bf85d3b392db7ae93f730a8b0a165203919a7b307f17cada7b4a20cb3a35494f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OnlyAnImportWithNothingInForceIsRemoved reads the import alone and says when it may be removed. AnUndoDoesNotReachPastAConfirm reads a row as well: the row is decided, and its change came after the import's last confirm. The first compares that confirm with the change its record was written at, the second with the row's change, so neither can stand for the other."
+}

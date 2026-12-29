@@ -29,7 +29,7 @@ import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { ghAgain } from "../Ci/Census.task.ts"
 import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
-import { coreQuotaOf } from "../Ci/CiGitHub.service.ts"
+import { coreQuotaOf, jobAnnotationsOf } from "../Ci/CiGitHub.service.ts"
 import { PrNumber } from "../Pr/Provenance.schema.ts"
 import { openPullNodes, openPullsAnswer } from "./SweepGitHub.service.ts"
 import { FailedJob, JobAnnotation, TellPull } from "./Tell.schema.ts"
@@ -286,19 +286,8 @@ export const TellGitHubLive: Layer.Layer<TellGitHub, never, Repo> = Layer.effect
       }).pipe(ghAgain)
     })
 
-    const jobAnnotations: TellGitHubShape["jobAnnotations"] = Effect.fn("TellGitHub.jobAnnotations")(function* (
-      jobId: number
-    ): Effect.fn.Return<ReadonlyArray<JobAnnotation>, RepoError> {
-      const step = `Reading the annotations of job ${jobId}`
-      const text = yield* gh({
-        step,
-        args: ["api", `repos/{owner}/{repo}/check-runs/${jobId}/annotations?per_page=50`],
-        stdin: ""
-      }).pipe(ghAgain)
-      return yield* JobAnnotation.ListFromJson.decodeEffect(text).pipe(
-        Effect.mapError((cause) => RepoError.make({ path: step, message: cause.message }))
-      )
-    })
+    const jobAnnotations: TellGitHubShape["jobAnnotations"] = (jobId) =>
+      jobAnnotationsOf({ gh, repository: "{owner}/{repo}", jobId }).pipe(ghAgain)
 
     const coreQuota: TellGitHubShape["coreQuota"] = coreQuotaOf(gh)
 

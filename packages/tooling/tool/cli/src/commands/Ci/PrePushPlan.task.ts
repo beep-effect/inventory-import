@@ -26,8 +26,8 @@ import type { LocalStage } from "../Check/CheckChanged.schema.ts"
 import { RunSubject, recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.ts"
 import { CurrentRecording, expectingPeakOf } from "../Check/CheckRecorder.service.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
-import type { PartitionId } from "../Check/CiPartition.schema.ts"
-import { CiPlan, PartitionWork, SlowSetName } from "../Check/CiPartition.schema.ts"
+import type { LeftOut, PartitionId } from "../Check/CiPartition.schema.ts"
+import { Allocation, CiPlan, PartitionWork, SlowSetName } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import {
   allocates,
@@ -44,6 +44,7 @@ import { PushCache, pushCacheOf } from "./PrePushCache.schema.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
 import { WorkflowDrift, WorkflowFingerprint } from "./PrePushWorkflows.schema.ts"
+import { PushedPlan } from "./PushedPlan.schema.ts"
 
 /** The table of fingerprints, from the root of a checkout. */
 const fingerprintTable = "packages/tooling/tool/cli/src/commands/Ci/PrePushWorkflows.data.ts"
@@ -148,6 +149,31 @@ export const firstStageSteps = (plan: CiPlan): ReadonlyArray<PrePushStep> => {
         ]
       : [])
   ]
+}
+
+/** The partitions that run laws: the plan's first stage. */
+const lawPartitions: ReadonlyArray<PartitionId> = A.map(
+  A.filter(partitions, ({ work }) => PartitionWork.guards.Laws(work)),
+  ({ id }) => id
+)
+
+/**
+ * A plan with every law partition it leaves out allocated whole, for a plan this copy reads in part: what a partition
+ * it does not know took from the others cannot be told, so no law is left out. A law partition the plan does not name
+ * is not in the pushed branch's table, which could not run it.
+ */
+const withEveryLaw = (plan: CiPlan): CiPlan => {
+  const isLaw = (entry: LeftOut) => A.contains(lawPartitions, entry.partition)
+  return CiPlan.make({
+    event: plan.event,
+    allocated: [
+      ...plan.allocated,
+      ...A.map(A.filter(plan.leftOut, isLaw), ({ partition }) =>
+        Allocation.make({ partition, why: "the plan names a partition this copy does not know" })
+      )
+    ],
+    leftOut: A.filter(plan.leftOut, (entry) => !isLaw(entry))
+  })
 }
 
 /**
@@ -430,6 +456,7 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
       partition: "rest-app-companions",
       name: "CI packages (app companions and github-actions)"
     }),
+    yield* packageStep({ partition: "rest-agent-record", name: "CI packages (the agent record)" }),
     yield* packageStep({ partition: "rest-docs", name: "CI packages (documentation site)" }),
     yield* packageStep({ partition: "rest-drivers", name: "CI packages (drivers)" }),
     yield* packageStep({ partition: "rest-modeling-heavy", name: "CI packages (heaviest modeling packages)" }),
@@ -481,11 +508,21 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     yield* Console.log(result)
     const line = A.findFirst(Str.split("\n")(result), Str.startsWith(planOutput))
     if (O.isNone(line)) return yield* RepoError.make({ path: "ci plan", message: "The CI plan did not print the plan" })
-    return yield* CiPlan.FromJson.decodeEffect(Str.slice(planOutput.length)(line.value)).pipe(
+    const { plan, unnamed } = yield* PushedPlan.fromJson(Str.slice(planOutput.length)(line.value)).pipe(
       Effect.mapError((cause) =>
         RepoError.make({ path: "ci plan", message: `The CI plan could not be read: ${cause.message}` })
       )
     )
+    if (!A.isReadonlyArrayNonEmpty(unnamed)) return plan
+    yield* Effect.forEach(
+      unnamed,
+      (name) =>
+        Console.log(
+          `CI ONLY: the partition ${name}, which this copy of the hook does not know: CI runs it, and every law this copy knows runs here`
+        ),
+      { concurrency: 1, discard: true }
+    )
+    return withEveryLaw(plan)
   })
   const plan = yield* planned()
   const first = firstStageSteps(plan)
@@ -502,7 +539,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     verify: A.some(["verify", "verify-access"] as const, runs),
     fold: A.some(["fold", "fold-second", "mutants", "mutants-catalog"] as const, runs),
     reason: runs("reason"),
-    fallow: A.some(["fallow-audit", "similar-code-review"] as const, runs),
+    fallow: runs("fallow-audit"),
     preview: runs("preview")
   }
   const remaining = A.filter(CheckTier.tierTasks("loop"), (task) => {
@@ -560,7 +597,6 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
           name: "CI two reviewers",
           args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"]
         },
-        { name: "CI API reference", args: ["run", "beep", "app", "journey", "api-reference"] },
         { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
         { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
         { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
@@ -636,10 +672,6 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     [true, "Not held reads the live labels of the pull request or merge queue entry"],
     [selected.slow, "live Have I Been Pwned request in test:live"],
     [selected.fallow, "Fallow annotations and PR comments"],
-    // A discovery runs the local model over every function it has no cached vector for, up to fallow's fixed bound of
-    // fifteen minutes, and needs the model installed: the pull request's job runs it, and before a push
-    // `bun run beep ci similar-code <discovery.json>` checks a discovery made by hand.
-    [selected.fallow, "Fallow similar-code discovery and its verdict review"],
     [
       selected.preview,
       "Actions email masking, Cloudflare credentials, state-backed Alchemy plan, database guard, deployment and preview access"

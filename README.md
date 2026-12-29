@@ -121,7 +121,9 @@ session, unless you signed out in that tab; a production build always shows the 
 | `elena@sample-supply.test` | admin, Sample Supply Co. (test) |
 | `tom@sample-supply.test` | editor, Sample Supply Co. (test) |
 
-"Create an account" makes a new person and their own organization, which they are the admin of. Someone in two
+Under `bun run dev`, "Create an account" makes a new person who waits until an admin adds them on People or
+[an organization is founded for them](docs/local-development.md#people-and-organizations). In the lightweight app
+(`bun run --cwd apps/inventory dev`) a new person opens their own organization and is its admin. Someone in two
 organizations switches in the menu under their name.
 
 Sessions are signed with `BETTER_AUTH_SECRET`. The first `bun run dev` writes a random one into `apps/inventory/.dev.vars`

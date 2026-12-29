@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c4b4e3bce00dc6acc1979ebb647230c1eb4ebd9e19b8559fa25512dc4ce520e4",
+  "review_key": "similar-code:review:v1:10b1828ecfd1aab6066c87d5690569a04ff0ad263ba7ae5792c0ba737e88ef38",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnActThatChangesNothingLeavesTheImport is a rule of an act on a row: when the act would leave the row's decision as it is, the import's count of changes stays the same. OnlyAnImportWithNothingInForceIsRemoved is a rule of the import's own life: it is removed only while open, with nothing in force and its confirm and take-back finished. They share the form of a rule and the guard for an open import, and compare different fields."
+}

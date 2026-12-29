@@ -11,6 +11,9 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as Stream from "effect/Stream"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { RouteStore } from "portless"
 
@@ -121,6 +124,67 @@ describe("named local apps", () => {
           message: "Port 2443 does not answer with this repository’s Portless certificate and proxy marker."
         })
       )
+    })
+  )
+})
+
+// A start of `service` whose app reports its listener, then runs for a while. Answers the addresses the launcher asked.
+const askedAtStart = Effect.fnUntraced(function* (
+  service: "inventory" | "inventory-preview" | "inventory-vite" | "taxonomy"
+): Effect.fn.Return<ReadonlyArray<string>, never> {
+  const asked: Array<string> = []
+  const client = HttpClient.make((request) => {
+    asked.push(new URL(request.url).pathname)
+    return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 503 })))
+  })
+  const run = Effect.gen(function* () {
+    const { dir } = yield* App
+    const home = { HOME: dir, PORTLESS_APP_PORT: "49006" }
+    const { lock } = yield* localProxy.pipe(
+      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(home))
+    )
+    const held = ConfigProvider.fromUnknown({ ...home, INVENTORY_LOCAL_LOCK: lock(service) })
+    yield* dev(["dev", "local", service]).pipe(
+      Effect.provideService(ConfigProvider.ConfigProvider, held),
+      Effect.provideService(HttpClient.HttpClient, client)
+    )
+  })
+  let waits = 0
+  const check = yield* ranIn({
+    tree: {},
+    run,
+    tools: () =>
+      Effect.succeed({
+        installed: () => Effect.succeed("vite"),
+        writeErr: () => Effect.void,
+        running: () =>
+          Effect.succeed({
+            said: Stream.make("[Website] ready at http://localhost:49006\n", "  Local:   http://127.0.0.1:49006/\n"),
+            // The launcher first races the app's end against its listener, then waits for the end itself.
+            exited: Effect.suspend(() =>
+              ++waits === 1 ? Effect.never : Effect.yieldNow.pipe(Effect.repeat({ times: 200 }), Effect.as(0))
+            )
+          })
+      })
+  })
+  assertSuccess(check.result, undefined)
+  return asked
+})
+
+describe("founding at the start of a local app", () => {
+  it.effect.each(["inventory", "inventory-preview"] as const)(
+    "asks a started %s stack whether it is ready to found",
+    Effect.fnUntraced(function* (service): Effect.fn.Return<void, never> {
+      const asked = yield* askedAtStart(service)
+      expect(asked).toEqual(["/api/auth/ok"])
+    })
+  )
+
+  it.effect.each(["inventory-vite", "taxonomy"] as const)(
+    "leaves %s alone, whose database no operator founds",
+    Effect.fnUntraced(function* (service): Effect.fn.Return<void, never> {
+      const asked = yield* askedAtStart(service)
+      expect(asked).toEqual([])
     })
   )
 })

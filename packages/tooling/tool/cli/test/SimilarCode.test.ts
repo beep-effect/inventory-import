@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 import type { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { Runner } from "../src/commands/Ci/Runner.service.ts"
 import {
   ScanPart,
   SimilarCodeDiscovery,
@@ -188,6 +189,17 @@ const scanned = ({
 const saying = (said: { readonly code: number; readonly stdout?: string; readonly stderr?: string }) =>
   toolAnswer({ stdout: "", stderr: "", ...said, bytes: new Uint8Array() })
 
+/** A runner that hands each summary it is given to `summary`, and takes nothing else. */
+const summarizing = (summary: (markdown: string) => void) =>
+  Runner.of({
+    output: Effect.fn("Runner.output")(() => Effect.void),
+    env: Effect.fn("Runner.env")(() => Effect.void),
+    summary: Effect.fn("Runner.summary")((markdown: string) => Effect.sync(() => summary(markdown)))
+  })
+
+/** The runner of a run that writes no summary. */
+const withoutSummary = summarizing(() => undefined)
+
 /**
  * Runs `ci similar-code` on one discovery over a fallow that answers `strict` to the review that requires a verdict
  * for each candidate and `plain` to the one that does not: whether each review asked required one, and how it ended.
@@ -213,8 +225,42 @@ const reviewedOnce = (input: {
             })
         )
       })
-      const ended = yield* Effect.exit(similarCodeStep(["out"]).pipe(Effect.provideService(Repo, fallow)))
+      const ended = yield* Effect.exit(
+        similarCodeStep({ paths: ["out"], report: false }).pipe(
+          Effect.provideService(Repo, fallow),
+          Effect.provideService(Runner, withoutSummary)
+        )
+      )
       return { required, passed: Exit.isSuccess(ended) }
+    })
+  )
+
+/**
+ * Runs `ci similar-code` on one discovery whose one pair has no verdict, as a report or as the check: whether it passed,
+ * and what it wrote to the run's summary.
+ */
+const openPair = (report: boolean) =>
+  inTree(
+    { "out/slice-000.json": discoveryText({ status: "complete", phases: [], skips: [] }) },
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const summaries: Array<string> = []
+      const fallow = Repo.of({
+        ...repo,
+        run: dual(
+          (args) => P.isString(args[0]),
+          () => Effect.succeed(saying({ code: 8, stdout: reviewed("unverified") }))
+        )
+      })
+      const runner = summarizing((markdown) => {
+        summaries.push(markdown)
+      })
+      const ended = yield* similarCodeStep({ paths: ["out"], report }).pipe(
+        Effect.provideService(Repo, fallow),
+        Effect.provideService(Runner, runner),
+        Effect.exit
+      )
+      return { passed: Exit.isSuccess(ended), summary: A.join(summaries, "") }
     })
   )
 
@@ -241,7 +287,10 @@ const reviewedFrom = (input: {
           (_: string, args: ReadonlyArray<string>) => answered(args)
         )
       })
-      yield* similarCodeStep(input.paths).pipe(Effect.provideService(Repo, fallow))
+      yield* similarCodeStep({ paths: input.paths, report: false }).pipe(
+        Effect.provideService(Repo, fallow),
+        Effect.provideService(Runner, withoutSummary)
+      )
       return A.sort(A.dedupe(read), Order.String)
     })
   )
@@ -358,6 +407,19 @@ describe("ci similar-code", () => {
     expect(lines[0]).toContain("--candidates similar.json")
     expect(lines[1]).toBe("err:   sc_0001  review_key scr_0001  0.912  src/a.ts:12 readRows  src/b.ts:40 loadRows")
   })
+
+  it.effect(
+    "fails on a pair with no verdict, and as a report passes and lists the pair in the run's summary",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const checked = yield* openPair(false)
+      const reported = yield* openPair(true)
+      expect(checked).toEqual({ passed: false, summary: "" })
+      expect(reported.passed).toBe(true)
+      expect(reported.summary).toContain("similar-code FOUND  ")
+      expect(reported.summary).toContain("src/a.ts:12")
+      expect(reported.summary).toContain("src/b.ts:40")
+    })
+  )
 
   it("fails with what fallow said when its review is not JSON", () => {
     expect(findings({ code: 2, stdout: "", stderr: "verdicts file is invalid\n" })).toEqual([

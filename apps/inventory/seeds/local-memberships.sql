@@ -1,4 +1,5 @@
--- Local development only. The persistent stacks, plain Vite and the disposable offline preview have no seed operator.
+-- Local development only. These links let the seeded accounts in at once, plain Vite included, which founds nothing.
+-- A local Alchemy stack founds the two organizations over them when it starts.
 -- Run after organizations and accounts.
 -- Leave existing links, changed roles and removed people alone, including Dana's second membership.
 UPDATE OR IGNORE member SET userId = 'usr_dana' WHERE organizationId = 'org_prairie' AND id = 'mem_dana' AND userId IS NULL AND removedAt IS NULL;

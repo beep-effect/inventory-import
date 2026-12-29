@@ -1,6 +1,6 @@
 /**
  * The partition table: each job of CI's check as the workflow runs it, and each job of its own a pull request starts
- * beside it (the preview, the Fallow audit, the Fallow similar code review), with the required name it answers to,
+ * beside it (the preview, the Fallow audit) and the night's scan for similar functions, with the required name it answers to,
  * what it runs, its runner's settings, the profile rule that says which change reaches it and its weight. The
  * workflow's plan job allocates its matrices and lists the started jobs from it (`ci plan --github`), and the pre-push
  * hook selects its steps from the same plan.
@@ -26,8 +26,8 @@ import {
 /**
  * The package checks and the catalog's screens: three tasks at a time by default (the app runs two tasks with three
  * test workers), one test worker each except the CLI, the catalog's domain, the CLI's second and third test sets, the
- * app, and the catalog's screens, which take three, and the slowest modeling packages and the app's companions, which
- * take two. Thirty minutes, since a limit close to a job's own time cancels it on a slow day.
+ * app, and the catalog's screens, which take three, the slowest modeling packages and the app's companions, which
+ * take two, and the agent record, which takes four. Thirty minutes, since a limit close to a job's own time cancels it on a slow day.
  */
 const packageChecks = ({
   times,
@@ -151,6 +151,7 @@ const accessDomain = "@inventory/access-domain"
 const appPackage = "@inventory/app"
 const accessHost = "@inventory/access-host"
 const githubActions = "@beep/github-actions"
+const agentRecord = "@beep/agent-record"
 const screens = "@inventory/catalog-web"
 const docsSite = "@inventory/docs"
 const vocabulary = "@beep/vocabulary"
@@ -159,13 +160,7 @@ const modelingFolder = "packages/foundation/modeling"
 const heavyModeling = ["@beep/yaml", "@beep/markdown", "@beep/glob", "@beep/rdf", "@beep/lockfiles", "@beep/toml"]
 // The longest of the workspaces that ran beside the app before it was given a runner of its own, joined by
 // github-actions from drivers to balance the two runners.
-const appCompanions = [
-  "@beep/agent-record",
-  "@inventory/model-app",
-  "@inventory/patches",
-  "@inventory/review",
-  githubActions
-]
+const appCompanions = ["@inventory/model-app", "@inventory/patches", "@inventory/review", githubActions]
 // Workspaces short enough to share the runner of another short partition, three of them once the app's companions.
 const shortPackages = [
   "@inventory/data-table",
@@ -234,12 +229,12 @@ export const previousPartitionNames: ReadonlyArray<{
   },
   {
     id: "rest-app",
-    ids: ["rest-app", "rest-app-companions", "rest-short"],
+    ids: ["rest-app", "rest-app-companions", "rest-agent-record", "rest-short"],
     name: "Check, test and build of the app and the longest tests"
   },
   {
     id: "rest-app-companions",
-    ids: ["rest-app-companions", "rest-short"],
+    ids: ["rest-app-companions", "rest-agent-record", "rest-short"],
     name: "Check, test and build of the app's companions and github-actions"
   },
   {
@@ -403,6 +398,7 @@ export const partitions: ReadonlyArray<Partition> = [
           docsSite,
           appPackage,
           ...appCompanions,
+          agentRecord,
           ...movedToModeling,
           ...shortPackages
         ],
@@ -462,10 +458,24 @@ export const partitions: ReadonlyArray<Partition> = [
       selection: PackageSelection.cases.Named.make({ packages: appCompanions }),
       extras: []
     }),
-    // Few packages with long tests. With one worker each, the longest held the runner for 190 seconds.
+    // Few packages with long tests, each with two test workers.
     runner: packageChecks({ times: "turbo-runs-rest-app-companions", workers: 2 }),
     reach: profiled("rest"),
-    weight: 160, // Median of four forced hosted runs.
+    weight: 110, // Its tests' forced hosted times on their own, until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "rest-agent-record",
+    name: "Check, test and build of the agent record",
+    required: "Check",
+    work: PartitionWork.cases.Packages.make({
+      selection: PackageSelection.cases.Named.make({ packages: [agentRecord] }),
+      extras: []
+    }),
+    // One package whose tests took 185 seconds beside the app's companions, on two workers and often started last.
+    runner: packageChecks({ times: "turbo-runs-rest-agent-record", concurrency: 2, workers: 4 }),
+    reach: profiled("rest"),
+    weight: 130, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -734,7 +744,7 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "Import series and API reference",
     required: "Check",
     work: PartitionWork.cases.Journeys.make({
-      journeys: ["ImportSeries", "ApiReference"],
+      journeys: ["ImportSeries"],
       extras: []
     }),
     runner: plain(15),
@@ -887,17 +897,16 @@ export const partitions: ReadonlyArray<Partition> = [
     weight: 80,
     alone: O.some("it writes the pull request's comments and check run")
   }),
-  // A pull request and a merge group skip it with no runner when their whole change is documents only: the one row
-  // a merge group reads its change for, until a merge group's selection reads it for every row.
-  // decision: a-documents-only-change-skips-the-similar-code-review-with-no-runner
+  // The night scans the whole repository and lists the pairs that have no verdict. Nothing waits for it.
+  // decision: similar-code-is-reported-at-night-and-blocks-nothing
   Partition.make({
     id: "similar-code-review",
     name: "Fallow similar code review",
-    required: "Itself",
+    required: "Neither",
     work: PartitionWork.cases.Started.make({ job: "similar-code-review" }),
     runner: plain(45),
-    reach: PartitionReach.cases.GroupChange.make({ job: "fallow" }),
+    reach: PartitionReach.cases.Night.make({}),
     weight: 169, // Estimate from the hosted run until the next census.
-    alone: O.some("it runs fallow's local model over the changed functions")
+    alone: O.some("it runs fallow's local model over the repository's functions")
   })
 ]

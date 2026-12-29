@@ -430,7 +430,8 @@ layer(NodeServices.layer)("the project's settings", (it) => {
       expect(A.filter(commands, Str.includes("bin.main.ts hook "))).toEqual([
         edit,
         `${cli} hook schema-idiom`,
-        `${cli} hook redact`
+        // The prebuilt file comes first, and only its exit 40 stops the full command (HookQuick.test.ts).
+        `payload=$(cat); { printf %s "$payload" | timeout 1 "$(git -C "$CLAUDE_PROJECT_DIR" config --local --get beep.editHookRoot)/../../../.git/beep/hook-quick.js" redact; } >/dev/null 2>&1; [ $? -eq 40 ] && exit 0; printf %s "$payload" | ${cli} hook redact`
       ])
       expect(A.filter(commands, Str.includes(" laws format-hook"))).toEqual([])
       expect(A.filter(commands, Str.includes(".sh"))).toEqual([])

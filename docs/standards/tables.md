@@ -283,7 +283,9 @@ example. No stored row is changed. For production, Benjamin approves the exact e
 
 Run `bun run beep app db violations --database /path/to/inventory.sqlite` on a restored SQLite copy. The
 [local counts](../../explorations/ideal-architecture/research/2026-12-03-local-violations.md) cover two databases at migration 0016.
-Staging awaits a sanitized export with known provenance.
+On 2026-12-04 the exports of [staging](../../goals/drizzle/history/2026-12-03-step-10-violations.md) and
+[production](../../goals/drizzle/history/2026-12-04-step-11-production.md) had no row against any rule. No stage is
+deployed now, so a new check is counted on local databases only.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 

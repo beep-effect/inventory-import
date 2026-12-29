@@ -19,6 +19,7 @@ import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Hash from "effect/Hash"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
@@ -116,25 +117,27 @@ export const keepReadings = Effect.fn("agents.keepReadings")(function* (kept: {
   const path = yield* Path.Path
   const { folder, madeBy } = kept
   const shelfOf = (file: string): number => Math.abs(Hash.string(file)) % shelves
-  const fileOf = (shelf: number): string => path.join(folder, `${shelf}.json.zst`)
+  const nameOf = (shelf: number): string => `${shelf}.json.zst`
+  const fileOf = (shelf: number): string => path.join(folder, nameOf(shelf))
+  // Most shelves of a small machine have no file. Trying to open each of the 256 took half the time of a short run.
+  const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => A.empty<string>()))
+  const stored = HashSet.fromIterable(names)
 
   const before = yield* Cache.make({
     capacity: Number.POSITIVE_INFINITY,
-    lookup: (shelf: number) =>
-      fs.readFile(fileOf(shelf)).pipe(
-        Effect.option,
-        Effect.map((stored) =>
-          pipe(
-            stored,
-            O.flatMap(unpackChecked),
-            O.flatMap((bytes) => ReadingShelf.FromJson.decodeOption(new TextDecoder().decode(bytes))),
-            O.filter((one) => one.madeBy === madeBy),
-            O.match({ onNone: () => A.empty<FileReading>(), onSome: ({ readings }) => readings }),
-            A.map((one) => [one.file, one] as const),
-            HashMap.fromIterable
-          )
-        )
+    lookup: Effect.fnUntraced(function* (shelf: number): Effect.fn.Return<HashMap.HashMap<string, FileReading>> {
+      if (!pipe(stored, HashSet.has(nameOf(shelf)))) return HashMap.empty<string, FileReading>()
+      const packed = yield* fs.readFile(fileOf(shelf)).pipe(Effect.option)
+      return pipe(
+        packed,
+        O.flatMap(unpackChecked),
+        O.flatMap((bytes) => ReadingShelf.FromJson.decodeOption(new TextDecoder().decode(bytes))),
+        O.filter((one) => one.madeBy === madeBy),
+        O.match({ onNone: () => A.empty<FileReading>(), onSome: ({ readings }) => readings }),
+        A.map((one) => [one.file, one] as const),
+        HashMap.fromIterable
       )
+    })
   })
   const asked = MutableHashMap.empty<string, FileReading>()
   const changed = MutableHashSet.empty<number>()

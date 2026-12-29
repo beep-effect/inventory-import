@@ -314,15 +314,24 @@ export const locationOf = (response: HttpClientResponse.HttpClientResponse): O.O
   Headers.get(response.headers, "location").pipe(O.filter(Str.isNonEmpty))
 
 /**
+ * The value of the Better Auth session token cookie in `cookies`, when present.
+ *
+ * @category getters
+ */
+export const sessionCookie = (cookies: Cookies.Cookies): O.Option<string> =>
+  cookies.pipe(
+    Cookies.toRecord,
+    R.toEntries,
+    A.findFirst(([name]) => Str.endsWith("session_token")(name)),
+    O.map(([, value]) => value)
+  )
+
+/**
  * Whether `cookies` holds an active Better Auth session token cookie.
  *
  * @category predicates
  */
-export const hasSessionCookie = (cookies: Cookies.Cookies): boolean =>
-  cookies.pipe(
-    Cookies.toRecord,
-    R.some((_, name) => Str.endsWith("session_token")(name))
-  )
+export const hasSessionCookie = (cookies: Cookies.Cookies): boolean => cookies.pipe(sessionCookie, O.isSome)
 
 /**
  * Sign a seeded account in by password through the challenge, and keep its session cookies.
