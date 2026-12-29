@@ -1,0 +1,99 @@
+/**
+ * What the feed's commands pass to Compose, where its databases answer, and what they say.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
+
+import { RelayOutcome } from "@inventory/catalog-domain/Comparison/values/RelayOutcome.value"
+
+import type { FeedSecrets } from "./Feed.schema.ts"
+
+/**
+ * The variables the feed's compose file asks for.
+ *
+ * @category converting
+ */
+export const composeEnv = (secrets: FeedSecrets) => ({
+  FEED_OWNER_PASSWORD: secrets.owner,
+  FEED_RELAY_PASSWORD: secrets.relay,
+  FEED_ELECTRIC_PASSWORD: secrets.electric,
+  FEED_READER_PASSWORD: secrets.reader,
+  FEED_ELECTRIC_SECRET: secrets.electricSecret
+})
+
+/**
+ * The copy's database, as one of its roles.
+ *
+ * @category converting
+ */
+export const databaseUrl = ({
+  role,
+  password,
+  port
+}: {
+  readonly role: "inventory_relay" | "inventory_reader"
+  readonly password: Redacted.Redacted<string>
+  readonly port: number
+}): Redacted.Redacted<string> => {
+  const url = new URL(`postgresql://${role}@127.0.0.1:${port}/feed`)
+  url.password = Redacted.value(password)
+  return Redacted.make(url.href)
+}
+
+/**
+ * Whether the relay may send its secret there: this computer's own loopback address and nowhere else.
+ *
+ * @category predicates
+ */
+export const isLoopback = ({ protocol, hostname }: URL): boolean => protocol === "http:" && hostname === "127.0.0.1"
+
+/**
+ * Said once the feed answers. It names no secret.
+ *
+ * @category formatting
+ */
+export const runningText = ({
+  project,
+  postgres,
+  electric
+}: {
+  readonly project: string
+  readonly postgres: number
+  readonly electric: number
+}): string => `
+Inventory feed running.
+  Compose project: ${project}
+  PostgreSQL: 127.0.0.1:${postgres}
+  Electric: http://127.0.0.1:${electric}
+  Settings for the site: apps/inventory/.wrangler/private-feed/worker.json
+
+Copy the inventory with bun run beep app feed relay --origin <the site's http://127.0.0.1 address>.
+Stop the feed and remove its data with bun run beep app feed down.`
+
+/**
+ * How a pass ended, as counts. It names no organization.
+ *
+ * @category formatting
+ */
+export const relayText = (outcomes: ReadonlyArray<RelayOutcome>): string => {
+  const words = A.map(outcomes, (outcome) =>
+    RelayOutcome.guards.Stopped(outcome) ? `Stopped (${outcome.reason})` : outcome.kind
+  )
+  const counted = A.map(R.toEntries(A.groupBy(words, (word) => word)), ([word, those]) => `${word}: ${those.length}`)
+  return A.match(counted, {
+    onEmpty: () => "The inventory has no organizations.",
+    onNonEmpty: (parts) => `Organizations relayed. ${A.join(parts, ", ")}.`
+  })
+}
+
+/**
+ * Whether any organization's copy takes no more changes.
+ *
+ * @category predicates
+ */
+export const hasStopped = (outcomes: ReadonlyArray<RelayOutcome>): boolean =>
+  A.some(outcomes, RelayOutcome.guards.Stopped)

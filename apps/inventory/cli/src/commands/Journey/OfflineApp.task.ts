@@ -12,6 +12,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -68,6 +69,7 @@ export const offlineApp = Effect.gen(function* () {
   const cli = yield* app.installed("alchemy/bin/cli.js").pipe(StepThrew.mapError())
   const entry = app.file("../../packages/infra/src/internal/inventoryOffline.ts")
   const path = yield* Config.String("PATH").pipe(StepThrew.mapError())
+  const feed = yield* Config.option(Config.String("INVENTORY_FEED")).pipe(StepThrew.mapError())
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner
     .spawn(
@@ -87,7 +89,9 @@ export const offlineApp = Effect.gen(function* () {
             ALCHEMY_TELEMETRY_DISABLED: "1",
             INVENTORY_OFFLINE_ROOT: app.dir,
             INVENTORY_OFFLINE_PORT: `${port}`,
-            NO_COLOR: "1"
+            NO_COLOR: "1",
+            // Absent, the preview offers no inventory feed.
+            ...R.getSomes({ INVENTORY_FEED: feed })
           }
         }
       )
