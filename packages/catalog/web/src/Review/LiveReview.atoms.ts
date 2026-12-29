@@ -9,6 +9,7 @@ import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Equivalence from "effect/Equivalence"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -366,7 +367,24 @@ const groupsToSaveOf = perKey((id: ImportId) =>
           : O.none()
       })
     )
-  })
+  }).pipe(Atom.withEquality(Eq.equals))
+)
+
+/** Whether two answers of the review are the one object. Reading a large one through costs too much for every act. */
+const sameRead = O.makeEquivalence(Equivalence.strictEqual())
+
+/**
+ * The review the check below compares with, or why there is none. Asking for it again changes neither: an answer that
+ * says the same is kept as the object it was, so the review is compared by reference and never read through.
+ */
+const reviewComparedOf = perKey((id: ImportId) =>
+  Atom.withEquality(
+    Atom.map(importReviewOf(id), (review) => ({
+      read: AsyncResult.value(review),
+      failed: AsyncResult.cause(review)
+    })),
+    (held, next) => sameRead(held.read, next.read) && Eq.equals(held.failed, next.failed)
+  )
 )
 
 /**
@@ -379,10 +397,10 @@ const groupsMoved = perKey((id: ImportId) =>
       HashMap.HashMap<RequestId, O.Option<ReadonlyArray<string>>>,
       Effect.Error<ReturnType<typeof groupMovedSince>> | Atom.Failure<ReturnType<typeof importReviewOf>>
     > {
-      const review = get(importReviewOf(id))
-      const known = O.all({ me: get(member), read: AsyncResult.value(review) })
+      const { read: compared, failed } = get(reviewComparedOf(id))
+      const known = O.all({ me: get(member), read: compared })
       const groups = get(groupsToSaveOf(id))
-      if (O.isNone(known) && AsyncResult.isFailure(review)) return yield* Effect.failCause(review.cause)
+      if (O.isNone(known) && O.isSome(failed)) return yield* Effect.failCause(failed.value)
       if (O.isNone(known)) return HashMap.empty()
       const { me, read } = known.value
       const checked = yield* Effect.forEach(
@@ -426,7 +444,7 @@ export const liveReviewRefusalsOf = perKey((id: ImportId) =>
         return O.map(entry.refusal, ({ rejection }) => ({
           commandId,
           sentence: held
-            ? readerActHeldNow(reader)({ command, since })
+            ? readerActHeldNow(reader)({ command, since, sending })
             : readerActFailure({ reader, member: get(member) })({ command, rejection }).sentence,
           canSave: held && SinceDecided.guards.Unmoved(since) && !sending
         }))
@@ -1158,6 +1176,7 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
       })
       get.mount(importReviewOf(id).back)
       get.mount(history(id).back)
+      get.mount(groupsMoved(id).back)
     }),
     0
   )

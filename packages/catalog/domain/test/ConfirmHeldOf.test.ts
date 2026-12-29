@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { confirmHeldOf } from "@inventory/catalog-domain/Confirm/StillWriting.rules"
@@ -48,6 +49,11 @@ const notHeld = ConfirmHeld.cases.NotHeld.make({})
 describe("a confirm of an import whose draft row reads open", () => {
   it("is being written where the model is ahead of the draft row", () => {
     expect(confirmHeldOf({ change: 3, state: imported, waiting: [another, press] })).toEqual(writing)
+  })
+
+  it("is held the same where the model has it written and only the draft row is behind", () => {
+    const written = O.map(imported, (state) => ImportState.Imported.make(Struct.assign(state, { writtenAt: 4 })))
+    expect(confirmHeldOf({ change: 3, state: written, waiting: [press] })).toEqual(writing)
   })
 
   it("is not being written where the draft row was reopened after it", () => {

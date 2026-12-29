@@ -92,7 +92,7 @@ export class ImportNotFound extends Domain.Rejection(
  *
  * **Details**
  *
- * An import that was never staged, is confirmed, is taken back or was removed gets it.
+ * An import that is confirmed, is taken back or was removed gets it. Removing a removed one again gets `ImportNotFound`.
  *
  * @category errors
  */

@@ -45,6 +45,7 @@ const ActFailureText = S.TaggedUnion({
   Title: {},
   NotPermitted: { role: Role.annotateKey({ description: "The role required for this decision" }) },
   RoleHeldNow: {},
+  HeldWhileSending: {},
   CheckingSince: {},
   SinceUnread: {},
   RowsChangedSince: {
@@ -87,6 +88,8 @@ export const actFailureText = {
     Title: "The review decision was not saved",
     NotPermitted: "Ask an admin in your organization for the {$role} role.",
     RoleHeldNow: "Your role allows this now. Save it again, or dismiss it.",
+    HeldWhileSending:
+      "Your role allows this now. Your other decision is still being sent. Wait for it, or dismiss this one.",
     CheckingSince: "Your role allows this now. Checking whether the review changed since you decided.",
     SinceUnread:
       "Your role allows this now, but we could not check whether the review changed since you decided. Reload the page to check again, or dismiss this.",
@@ -138,6 +141,13 @@ export const actFailureText = {
       sourceHash: "be5f71552ac75daf7ec9624dfdbe7ac757b0be807f08ac8758c2432c7a591323",
       model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
+      reviewed: false
+    }),
+    HeldWhileSending: modelEntry({
+      text: "Su rol ya lo permite. Su otra decisión todavía se está enviando. Espere a que termine o descarte esta.",
+      sourceHash: "cf4de356281e8bdbb39ee5d4d017ee5a1d1cc308052e133cf93e22d871717aa8",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-29",
       reviewed: false
     }),
     CheckingSince: modelEntry({
@@ -453,17 +463,27 @@ const movedSentence =
  * **Details**
  *
  * `since` is what became of the review under a group decision (`groupMovedSince`). Any other act can be saved as it is.
+ * While another decision is on its way (`sending`) nothing can be saved again. The sentence asks to wait and does not
+ * promise a save after it: that decision can move the same group.
  *
  * @category formatting
  */
 export const readerActHeldNow =
   (reader: WordsShape) =>
-  ({ since, command }: { readonly command: QueuedCommand; readonly since: SinceDecided }): string => {
+  ({
+    since,
+    command,
+    sending
+  }: {
+    readonly command: QueuedCommand
+    readonly since: SinceDecided
+    readonly sending: boolean
+  }): string => {
     const say = reader.say(actFailureText)
     return namedFor(reader)({
       command,
       sentence: SinceDecided.match(since, {
-        Unmoved: () => say(text.RoleHeldNow.make({})),
+        Unmoved: () => say(sending ? text.HeldWhileSending.make({}) : text.RoleHeldNow.make({})),
         Checking: () => say(text.CheckingSince.make({})),
         Unread: () => say(text.SinceUnread.make({})),
         Moved: movedSentence(reader)

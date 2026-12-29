@@ -9,6 +9,7 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
@@ -363,6 +364,7 @@ it.effect(
     pressOnLines({ registry: editor, label: "Use mine" })
     yield* page.waits({ registry: editor, count: 1 })
     yield* onceActsAnswered({ registry: editor, id: importId })
+    yield* notices({ registry: editor, until: A.some(({ canSave }) => canSave) })
     saveAgain({ registry: editor, label: "Leave out 2" })
     yield* page.waits({ registry: editor, count: 0 })
     yield* page.expectSaved(["row-2", "row-3", "row-4"])
@@ -380,6 +382,7 @@ it.effect(
     saveAgain({ registry: editor, label: "Leave out 2." })
     yield* page.waits({ registry: editor, count: 1 })
     yield* onceActsAnswered({ registry: editor, id: importId })
+    yield* notices({ registry: editor, until: A.some(({ canSave }) => canSave) })
     saveAgain({ registry: editor, label: "Leave out 2 more" })
     yield* page.waits({ registry: editor, count: 0 })
     yield* page.expectSaved(["row-3", "row-4", "row-5", "row-6"])
@@ -399,7 +402,7 @@ it.effect(
     const editor = yield* page.editorAgain
     yield* page.waits({ registry: editor, count: 1 })
     saveAgain({ registry: editor, label: "Leave out 2" })
-    yield* notices({ registry: editor, until: A.every(({ canSave }) => !canSave) })
+    yield* notices({ registry: editor, until: A.some(({ sentence }) => Str.includes("Row 3 changed")(sentence)) })
     yield* onceActsAnswered({ registry: editor, id: importId })
     expect(saidBy(editor)).toMatchObject([
       {
@@ -704,6 +707,86 @@ it.effect.each(checks)(
     )
     expect(saidBy(editor)).toMatchObject([{ sentence, canSave: false }])
     yield* page.expectSaved(["row-2"])
+  })
+)
+
+it.effect(
+  "Save again comes back by itself once the connection does, after a check that could not be read",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    yield* page.refused([leaveOutRow, leaveOutTwo])
+    const other = yield* page.editorAgain
+    yield* page.waits({ registry: other, count: 2 })
+    pressOnLines({ registry: other, label: "Use mine" })
+    yield* page.waits({ registry: other, count: 1 })
+    yield* onceActsAnswered({ registry: other, id: importId })
+
+    const down = MutableRef.make(true)
+    const { ImportActs } = page.sender
+    const list = (...args: Parameters<typeof ImportActs.list>) =>
+      Effect.suspend(() => (down.current ? Effect.fail(lostConnection) : ImportActs.list(...args)))
+    const editor = yield* page.opened({ who: ana, client: { ...page.sender, ImportActs: { ...ImportActs, list } } })
+    yield* page.waits({ registry: editor, count: 1 })
+    yield* notices({ registry: editor, until: A.some(({ sentence }) => Str.includes("could not check")(sentence)) })
+
+    MutableRef.set(down, false)
+    window.dispatchEvent(new Event("online"))
+    yield* notices({ registry: editor, until: A.some(({ canSave }) => canSave) }).pipe(
+      Effect.timeoutOption("2 seconds"),
+      TestClock.withLive
+    )
+    expect(saidBy(editor)).toMatchObject([
+      { sentence: "Not saved: Leave out 2. Your role allows this now. Save it again, or dismiss it.", canSave: true }
+    ])
+  })
+)
+
+it.effect(
+  "Save again stays while the review is read again and nothing in it changed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    yield* page.refused([leaveOutRow, leaveOutTwo])
+    const other = yield* page.editorAgain
+    yield* page.waits({ registry: other, count: 2 })
+    pressOnLines({ registry: other, label: "Use mine" })
+    yield* page.waits({ registry: other, count: 1 })
+    yield* onceActsAnswered({ registry: other, id: importId })
+
+    const held = MutableRef.make(false)
+    const { ImportActs } = page.sender
+    const list = (...args: Parameters<typeof ImportActs.list>) =>
+      Effect.suspend(() => (held.current ? Effect.never : ImportActs.list(...args)))
+    const editor = yield* page.opened({ who: ana, client: { ...page.sender, ImportActs: { ...ImportActs, list } } })
+    yield* page.waits({ registry: editor, count: 1 })
+    yield* notices({ registry: editor, until: A.some(({ canSave }) => canSave) })
+
+    // A second check would never answer, and Save again would be gone.
+    MutableRef.set(held, true)
+    editor.refresh(importReviewOf(importId))
+    expect(editor.get(importReviewOf(importId)).waiting).toBe(true)
+    expect(saidBy(editor)).toMatchObject([{ canSave: true }])
+    yield* AtomRegistry.getResult(editor, importReviewOf(importId), { suspendOnWaiting: true }).pipe(Effect.orDie)
+    expect(saidBy(editor)).toMatchObject([{ canSave: true }])
+  })
+)
+
+it.effect(
+  "a group decision names no Save again while another decision is on its way",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* scene
+    yield* page.refused([leaveOutTwo])
+    const editor = yield* page.opened({ who: ana, client: { ...page.sender, DecideRow: () => Effect.never } })
+    yield* page.waits({ registry: editor, count: 1 })
+    yield* notices({ registry: editor, until: A.some(({ canSave }) => canSave) })
+    yield* page.pressEach({ registry: editor, presses: [leaveOutRow] })
+    yield* notices({ registry: editor, until: A.every(({ canSave }) => !canSave) })
+    expect(saidBy(editor)).toMatchObject([
+      {
+        sentence:
+          "Not saved: Leave out 2. Your role allows this now. Your other decision is still being sent. Wait for it, or dismiss this one.",
+        canSave: false
+      }
+    ])
   })
 )
 

@@ -15,7 +15,7 @@ import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import * as Rejection from "../Import.rejection.ts"
-import type * as ImportState from "../Import.state.ts"
+import * as ImportState from "../Import.state.ts"
 import * as ImportRemoved from "../events/ImportRemoved.event.ts"
 import { ItemsStillBeingWritten } from "./TakeBackImport.command.ts"
 
@@ -93,7 +93,7 @@ export type Refusal =
  * **Details**
  *
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer; `ImportNotFound`
- * for an import never staged or another organization's; `NotOpen` for an import that is not open;
+ * for an import never staged, already removed or another organization's; `NotOpen` for one confirmed or taken back;
  * `ReviewMovedOn` when `seen` is not the last change;
  * `StillBeingTakenBack` until the last take-back has recorded its walk;
  * `ItemsStillBeingWritten` until its last confirm is recorded as written;
@@ -152,6 +152,11 @@ export const decide: {
     before: ImportState.State,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
+    // Removed by another press: gone, as for one never staged. The stored draft can still read open.
+    if (ImportState.guards.Removed(before)) {
+      yield* Rejection.requireOwnedImport({ state: before, actor: yield* CurrentActor })
+      return yield* Rejection.ImportNotFound.make({ reason: Rejection.NoImportThere })
+    }
     // The press clears standing before the walk removes and restores items. HasItemsInForce can let D1 remove
     // the draft on its own, so the unfinished walk must take precedence.
     const { actor, state: s } = yield* Rejection.openSeenAfterTakeBack({ before, cmd })

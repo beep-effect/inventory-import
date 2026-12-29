@@ -147,7 +147,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
     // Declared before `/:id`, which would read "open" as an id.
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("open", "/open", { success: OpenImports })
-      .annotate(OpenApi.Summary, "The imports nobody has confirmed yet")
+      .annotate(OpenApi.Summary, "The imports open for review")
       .annotate(
         OpenApi.Description,
         "Every import that is still open, each as its own file, so a person who loaded two files (a .csv and an .xlsx of the same list) can continue either or remove either. The newest are sent in full; `older` counts the rest. Any member may read it."
@@ -318,10 +318,10 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       success: HttpApiSchema.NoContent,
       error: RemoveRejection.members
     })
-      .annotate(OpenApi.Summary, "Remove an import nobody has confirmed")
+      .annotate(OpenApi.Summary, "Remove an open import with nothing it wrote in force")
       .annotate(
         OpenApi.Description,
-        "Removes an import nobody has confirmed and answers 204 with no body: the staged file and its saved decisions, in one batch with the audit line. The press names the import's last change its screen had received (`seen`, from `ImportView.press`) and an id made once for it (`commandId`). One that has created items is kept (409 `ImportKept`); one changed since the screen read it is refused with 409 `DraftMoved` (nothing removed); removing again answers 404 `ImportNotFound`, since it is gone. Needs the editor role."
+        "Removes an open import with nothing it wrote in force (nobody confirmed it, its import was taken back, or its import wrote nothing) and answers 204 with no body: the staged file and its saved decisions, in one batch with the audit line. The press names the import's last change its screen had received (`seen`, from `ImportView.press`) and an id made once for it (`commandId`). One that is closed, has items in force, is still being taken back or whose last import may not be finished is kept (409 `ImportKept`); one changed since the screen read it is refused with 409 `DraftMoved` (nothing removed); removing again answers 404 `ImportNotFound`, since it is gone. Needs the editor role."
       )
   )
   .middleware(RequestValidation)

@@ -27,9 +27,9 @@ import { RemoveImport } from "./RemoveImport.component.tsx"
 export type OpenImportProps = { readonly view: ImportView; readonly lead: boolean; readonly canImport: boolean }
 
 /**
- * A file somebody loaded and nobody has confirmed: continue its review, or remove it. Removing asks first, because
- * the decisions made on it go with it. One that has already created items (confirmed once, then opened again) has
- * no Remove: the server keeps it with what it wrote.
+ * A file that is open for review: continue it, or remove it. Removing asks first, because the decisions made on it go
+ * with it. One that was confirmed and opened again has no Remove while items it wrote are in force: the server keeps
+ * it with them.
  *
  * @category constructors
  */

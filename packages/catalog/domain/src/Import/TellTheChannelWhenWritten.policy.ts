@@ -50,7 +50,8 @@ export class TellTheChannelWhenWritten extends Domain.Policy(
  * delivery surfaces to the platform, which can redeliver the event under the same key.
  *
  * Each run first reads the import as it is now, and posts nothing for a confirmation that has since been taken back.
- * A plan confirmed after the take-back has a later change number and gets its own notice.
+ * A plan confirmed after the take-back has a later change number and gets its own notice. An import removed before the
+ * notice went out gets none either, also when its confirmation wrote nothing and was never taken back.
  *
  * **Gotchas**
  *
@@ -78,7 +79,7 @@ export const TellTheChannelWhenWrittenLive = TellTheChannelWhenWritten.toLayer(
       const { organizationId, pressed, notice } = due.value
       // The delivery holds the state at the completion, which a later take-back does not change.
       const current = yield* imports.get(source)
-      // An import is removed only when no confirmation stands.
+      // Removed since: nothing it wrote is in force, so there is nothing left to tell the channel.
       if (ImportState.guards.Unstaged(current) || ImportState.guards.Removed(current)) return
       if (O.exists(pressed.change, (change) => current.tookBackAt > change)) return
       yield* post({
