@@ -78,7 +78,7 @@ export const reviewFailures = {
     StoredSince:
       "Another import stored {$sku} ({$name}){$others} since this review, so nothing was imported. Look at it again before you confirm.",
     ChangedStored:
-      "What is stored for the SKUs in this file changed since this review, so nothing was imported. Look at it again before you confirm.",
+      "The review of this file now comes out differently from what your screen shows, so nothing was imported. Look at it again before you confirm.",
     AsWritten: "{$text}",
     AlreadyStoredAtWrite: "This SKU is already there. It is skipped, not changed.",
     ChangedAfterConfirm: "{$sku} changed after you confirmed",
@@ -219,8 +219,8 @@ export const reviewFailures = {
       reviewed: false
     }),
     ChangedStored: modelEntry({
-      text: "Lo que está guardado para los SKU de este archivo cambió desde esta revisión, así que no se importó nada. Vuelva a revisarla antes de confirmar.",
-      sourceHash: "d6639a54acda8ea5fe0883ad1295b2e38f13bb09d9ed7236f7e426adbe86a9fb",
+      text: "La revisión de este archivo da ahora un resultado distinto del que muestra su pantalla, así que no se importó nada. Vuelva a revisarla antes de confirmar.",
+      sourceHash: "7af6e219d1bd878537cbfc321dbc181f34eb8c478a64b15a7d074dc37b3d5aa4",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-28",
       reviewed: false

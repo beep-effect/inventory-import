@@ -34,6 +34,7 @@ import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
 
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
+import { rowsListed } from "../Review/TakeBack.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { QueuedCommand } from "./values/QueuedCommand.value.ts"
 
@@ -43,6 +44,11 @@ const ActFailureText = S.TaggedUnion({
   Title: {},
   NotPermitted: { role: Role.annotateKey({ description: "The role required for this decision" }) },
   RoleHeldNow: {},
+  RowsChangedSince: {
+    count: S.Natural.annotateKey({ description: "How many rows of the group changed" }),
+    rows: S.String.annotateKey({ description: "The rows by number, as a list" })
+  },
+  ReviewChangedSince: {},
   NotOpen: {},
   ConfirmedSince: {},
   GroupedSince: {},
@@ -78,6 +84,10 @@ export const actFailureText = {
     Title: "The review decision was not saved",
     NotPermitted: "Ask an admin in your organization for the {$role} role.",
     RoleHeldNow: "Your role allows this now. Save it again, or dismiss it.",
+    RowsChangedSince:
+      ".input {$count :integer useGrouping=never}\n.match $count\n1 {{Row {$rows} changed since you decided. Look at it, decide again if you still want to, then dismiss this.}}\n* {{Rows {$rows} changed since you decided. Look at them, decide again if you still want to, then dismiss this.}}",
+    ReviewChangedSince:
+      "The review changed since you decided. Look at its rows, decide again if you still want to, then dismiss this.",
     NotOpen: "This import is no longer open for review.",
     ConfirmedSince:
       "This import was confirmed while you were reviewing it. Open the import again to see what was saved.",
@@ -120,6 +130,20 @@ export const actFailureText = {
     RoleHeldNow: modelEntry({
       text: "Su rol ya lo permite. Guárdelo de nuevo o descártelo.",
       sourceHash: "be5f71552ac75daf7ec9624dfdbe7ac757b0be807f08ac8758c2432c7a591323",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    RowsChangedSince: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{La fila {$rows} cambió desde que usted decidió. Revísela, decida de nuevo si todavía quiere hacerlo y después descarte este aviso.}}\n* {{Las filas {$rows} cambiaron desde que usted decidió. Revíselas, decida de nuevo si todavía quiere hacerlo y después descarte este aviso.}}",
+      sourceHash: "965ab26fad829b9a47e4fccdd637c45f66be1afc3cfdc2ee4606f4ea3d3c7a3c",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    ReviewChangedSince: modelEntry({
+      text: "La revisión cambió desde que usted decidió. Revise sus filas, decida de nuevo si todavía quiere hacerlo y después descarte este aviso.",
+      sourceHash: "515eeaccfe9b6c040dfc672c3b565351497ed10a9aa70c34b98e85facb790526",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-28",
       reviewed: false
@@ -392,14 +416,34 @@ export const readerActFailure =
 
 /**
  * What is said of an act that was refused for the role once the reader holds that role: it is still not saved, and can
- * be saved now.
+ * be saved now, or what has to be looked at first.
+ *
+ * **Details**
+ *
+ * `changed` holds the rows of a group decision that changed since it was made (`groupMovedSince`), or none when the
+ * act can be saved as it is.
  *
  * @category formatting
  */
 export const readerActHeldNow =
   (reader: WordsShape) =>
-  (command: QueuedCommand): string =>
-    namedFor(reader)({ command, sentence: reader.say(actFailureText)(text.RoleHeldNow.make({})) })
+  ({
+    changed,
+    command
+  }: {
+    readonly command: QueuedCommand
+    readonly changed: O.Option<ReadonlyArray<string>>
+  }): string => {
+    const sentence = O.match(changed, {
+      onNone: () => text.RoleHeldNow.make({}),
+      onSome: (rows) => {
+        const count = rows.length
+        if (count === 0) return text.ReviewChangedSince.make({})
+        return text.RowsChangedSince.make({ count, rows: rowsListed({ rows, count, words: reader }) })
+      }
+    })
+    return namedFor(reader)({ command, sentence: reader.say(actFailureText)(sentence) })
+  }
 
 /**
  * Render a failed review action using the English catalog, for no known member.

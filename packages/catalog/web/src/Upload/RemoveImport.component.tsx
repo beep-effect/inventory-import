@@ -35,7 +35,7 @@ export type RemoveImportProps = { readonly view: ImportView }
 
 /**
  * Removes an import nobody has confirmed, after asking: the decisions made on it go with it. Draws nothing for one
- * that has created items.
+ * whose confirm still stands.
  *
  * @category constructors
  */

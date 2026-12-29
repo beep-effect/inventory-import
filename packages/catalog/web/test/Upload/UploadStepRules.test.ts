@@ -16,7 +16,8 @@ import {
   continueOffered,
   olderSentence,
   rejectedSentence,
-  removalNote
+  removalNote,
+  removeOffered
 } from "@inventory/catalog-web/Upload/UploadStep.rules"
 import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
 
@@ -30,6 +31,30 @@ const stopped = O.map(
   StoredFile.decodeOption({ name: "items.csv", size: 10, lastModified: 0, sheet: null }),
   (file) => ({ file, savedAt })
 )
+
+const by = "Dana Whitfield"
+const batchId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
+const confirmed = ({ created, updated }: { readonly created: number; readonly updated: number }) =>
+  ImportEvent.cases.Confirmed.make({
+    batchId,
+    by,
+    at: savedAt,
+    created,
+    updated,
+    already: 0,
+    notImported: 0,
+    finishedLate: false
+  })
+const takenBack = (kept: number) =>
+  ImportEvent.cases.TakenBack.make({
+    batchId,
+    by,
+    at: savedAt,
+    removed: 2,
+    restored: 0,
+    kept,
+    finishedLate: false
+  })
 
 describe("the first screen's offers", () => {
   it("offers Continue for a stopped file until an import of it exists", () => {
@@ -60,29 +85,6 @@ describe("the first screen's offers", () => {
   })
 
   it("says of a file being removed what became of what it imported", () => {
-    const by = "Dana Whitfield"
-    const batchId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
-    const confirmed = ({ created, updated }: { readonly created: number; readonly updated: number }) =>
-      ImportEvent.cases.Confirmed.make({
-        batchId,
-        by,
-        at: savedAt,
-        created,
-        updated,
-        already: 0,
-        notImported: 0,
-        finishedLate: false
-      })
-    const takenBack = (kept: number) =>
-      ImportEvent.cases.TakenBack.make({
-        batchId,
-        by,
-        at: savedAt,
-        removed: 2,
-        restored: 0,
-        kept,
-        finishedLate: false
-      })
     const nothing = "Nothing from it was imported, and the file itself is untouched."
     expect(removalSentence([])).toBe(nothing)
     expect(removalSentence([confirmed({ created: 0, updated: 0 })])).toBe(nothing)
@@ -96,5 +98,17 @@ describe("the first screen's offers", () => {
     expect(
       removalSentence([confirmed({ created: 2, updated: 0 }), takenBack(0), confirmed({ created: 0, updated: 1 })])
     ).toBe("The file itself is untouched.")
+  })
+
+  it("offers Remove only while no confirm that wrote stands", () => {
+    const offered = (history: Parameters<typeof removalNote>[0]) => removeOffered({ createdRows: [], history })
+    const updatedOnly = confirmed({ created: 0, updated: 2 })
+    const wroteNothing = confirmed({ created: 0, updated: 0 })
+    expect(offered([])).toBe(true)
+    expect(offered([wroteNothing])).toBe(true)
+    expect(offered([updatedOnly])).toBe(false)
+    expect(offered([updatedOnly, takenBack(0)])).toBe(true)
+    expect(offered([updatedOnly, takenBack(0), wroteNothing])).toBe(true)
+    expect(offered([updatedOnly, takenBack(0), updatedOnly])).toBe(false)
   })
 })

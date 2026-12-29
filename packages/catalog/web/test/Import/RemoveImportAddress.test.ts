@@ -11,17 +11,15 @@ import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
-import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importAddress, importInAddress, stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
-import { openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
-import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
+import { importNo, viewAt } from "../support/catalog.ts"
+import { removalWorld } from "../support/removal.ts"
 
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {
@@ -56,26 +54,7 @@ const here = () => `${browser.at.pathname}${browser.at.search}`
 const worldOn = (time: Layer.Layer<never>) => {
   const first = viewAt({ id: importNo(31), change: 1, fileName: "a.csv" })
   const second = viewAt({ id: importNo(32), change: 1, fileName: "b.csv" })
-  return registryOnTime({
-    ...registryStart,
-    time,
-    endpoints: {
-      imports: {
-        open: () => Effect.succeed(OpenImports.make({ views: [first, second], older: 0 })),
-        remove: () => Effect.void
-      }
-    }
-  }).pipe(
-    Effect.map((registry) => {
-      registry.mount(openImports)
-      const press = (view: typeof first) => {
-        registry.mount(removeImportOf(view.id))
-        registry.set(removeImportOf(view.id), view)
-        return Effect.exit(AtomRegistry.getResult(registry, removeImportOf(view.id)))
-      }
-      return { registry, first, second, press }
-    })
-  )
+  return removalWorld({ first, second, time, imports: { remove: () => Effect.void } })
 }
 
 /** The two open imports, on the clock of the `it.effect` test that asks for them. */

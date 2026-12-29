@@ -33,7 +33,8 @@ import { settle, testTime } from "@inventory/client/TestWorld"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { emptyTable } from "../support/catalog.ts"
-import { importNo, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
+import { importNo, viewAt } from "../support/catalog.ts"
+import { removalWorld } from "../support/removal.ts"
 
 // Removing reads the browser's address (it leaves one that names the import: `RemoveImportAddress.test.ts`); here it
 // names none.
@@ -59,54 +60,47 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
   const second = viewAt({ id: importNo(22), change: 1, fileName: "b.csv" })
   // An import removed, or found already gone, is no longer in the list the server answers (`gone`).
   const asked = { open: 0, past: 0, table: 0, gone: MutableHashSet.empty<ImportId>() }
-  return registryOnTime({
-    ...registryStart,
+  return removalWorld({
+    first,
+    second,
     time,
-    endpoints: {
-      imports: {
-        open: () =>
-          Effect.sync(() => {
-            asked.open++
-            return OpenImports.make({
-              views: A.filter([first, second], (view) => !MutableHashSet.has(asked.gone, view.id)),
-              older: 0
+    imports: {
+      open: () =>
+        Effect.sync(() => {
+          asked.open++
+          return OpenImports.make({
+            views: A.filter([first, second], (view) => !MutableHashSet.has(asked.gone, view.id)),
+            older: 0
+          })
+        }),
+      confirmed: () =>
+        Effect.sync(() => {
+          asked.past++
+          return []
+        }),
+      table: () =>
+        Effect.sync(() => {
+          asked.table++
+          return Struct.assign(emptyTable, { fileName: `items-${asked.table}.csv` })
+        }),
+      remove: (request: Parameters<Remove>[0]) =>
+        remove(request).pipe(
+          Effect.tap(() => Effect.sync(() => MutableHashSet.add(asked.gone, request.params.id))),
+          Effect.tapError((error) =>
+            Effect.sync(() => {
+              if (ImportNotFound.is(error)) MutableHashSet.add(asked.gone, request.params.id)
             })
-          }),
-        confirmed: () =>
-          Effect.sync(() => {
-            asked.past++
-            return []
-          }),
-        table: () =>
-          Effect.sync(() => {
-            asked.table++
-            return Struct.assign(emptyTable, { fileName: `items-${asked.table}.csv` })
-          }),
-        remove: (request: Parameters<Remove>[0]) =>
-          remove(request).pipe(
-            Effect.tap(() => Effect.sync(() => MutableHashSet.add(asked.gone, request.params.id))),
-            Effect.tapError((error) =>
-              Effect.sync(() => {
-                if (ImportNotFound.is(error)) MutableHashSet.add(asked.gone, request.params.id)
-              })
-            )
           )
-      }
+        )
     }
   }).pipe(
-    Effect.map((registry) => {
-      registry.mount(openImports)
+    Effect.map((page) => {
       const listed = () =>
-        registry.get(openImports).pipe(
+        page.registry.get(openImports).pipe(
           AsyncResult.value,
           O.map((list) => A.map(list.views, (view) => view.fileName))
         )
-      const press = (view: typeof first) => {
-        registry.mount(removeImportOf(view.id))
-        registry.set(removeImportOf(view.id), view)
-        return Effect.exit(AtomRegistry.getResult(registry, removeImportOf(view.id)))
-      }
-      return { registry, first, second, asked, listed, press }
+      return { ...page, asked, listed }
     })
   )
 }

@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -35,6 +36,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as Fold from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
@@ -64,6 +66,7 @@ import { catalogModel } from "../Catalog.runtime.ts"
 import { tabQueueOf } from "../Draft/Draft.atoms.ts"
 import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
+import { groupMovedSince } from "../Draft/GroupResend.rules.ts"
 import { retryAfterRematch, retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
 import { readerActFailure, readerActHeldNow } from "../Draft/ReviewActFailure.rules.ts"
 import { acknowledgeAct, applyReviewReceipt, resumeActs, waitingReviewPress } from "../Draft/ReviewActQueue.rules.ts"
@@ -250,6 +253,7 @@ export const liveReviewDecisionsOf = perKey((id: ImportId) =>
 )
 
 const isRow = QueuedCommand.guards.DecideRow
+const isGroupDecision = QueuedCommand.guards.DecideGroup
 
 /** A settlement keeps its alternatives on disk until the receipt releases those exact command ids. */
 const settlingIds = (queue: Queue) =>
@@ -274,7 +278,7 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
     const settling = settlingIds(queue)
     const tab = get(thisTab)
     const lifted = get(roleHeldNow)
-    const shown = A.filterMap(
+    const refusedRows = A.filterMap(
       queue,
       Filter.fromPredicateOption((entry) => {
         const { command } = entry.act
@@ -303,8 +307,15 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
           overtaken,
           refused
         })
-        return O.some({ row: command.row, side, saved, overtaken })
+        return O.some({ row: command.row, side, saved, overtaken, origin: O.orElse(entry.act.originTab, () => tab) })
       })
+    )
+    // A tab's newest decision of a row was made over its older ones and holds the row's whole decision.
+    const shown = pipe(
+      refusedRows,
+      A.reverse,
+      A.dedupeWith((newer, older) => newer.row === older.row && Eq.equals(newer.origin, older.origin)),
+      A.reverse
     )
     return R.map(
       A.groupBy(shown, ({ row }) => row),
@@ -321,9 +332,52 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
   })
 )
 
+/** The refused group decisions that wait for the person to save them again, their role being held now. */
+const groupsToSaveOf = perKey((id: ImportId) =>
+  Atom.readable((get) => {
+    const queue = get(keptQueue(id))
+    const lifted = get(roleHeldNow)
+    const settling = settlingIds(queue)
+    return A.filterMap(
+      queue,
+      Filter.fromPredicateOption((entry) => {
+        const { command, commandId } = entry.act
+        return isGroupDecision(command) && lifted(entry) && !HashSet.has(settling, commandId)
+          ? O.some({ command, commandId })
+          : O.none()
+      })
+    )
+  })
+)
+
+/** What keeps each of those from being saved as it was made (`groupMovedSince`), by command id. */
+const groupsMoved = perKey((id: ImportId) =>
+  catalogModel.queried(
+    Effect.fnUntraced(function* (client, get): Effect.fn.Return<
+      HashMap.HashMap<RequestId, ReadonlyArray<string>>,
+      Effect.Error<ReturnType<typeof groupMovedSince>>
+    > {
+      const known = O.all({ me: get(member), read: AsyncResult.value(get(importReviewOf(id))) })
+      const groups = get(groupsToSaveOf(id))
+      if (O.isNone(known)) return HashMap.empty()
+      const { me, read } = known.value
+      const moved = yield* Effect.forEach(
+        groups,
+        ({ command, commandId }) =>
+          groupMovedSince({ client, command, me: me.id, read }).pipe(
+            Effect.map(O.map((rows) => [commandId, rows] as const))
+          ),
+        { concurrency: 1 }
+      )
+      return HashMap.fromIterable(A.getSomes(moved))
+    }),
+    reads(id)
+  )
+)
+
 /**
  * Refusals that do not have a row to settle stay visible above the review. One refused for a role the member holds now
- * says that instead, and can be saved again.
+ * says that instead, and can be saved again unless the review moved under it: it then says what to look at.
  *
  * @category constructors
  */
@@ -331,18 +385,23 @@ export const liveReviewRefusalsOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const reader = get(readerWording)
     const lifted = get(roleHeldNow)
-    return A.getSomes(
-      A.map(get(keptQueue(id)), (entry) => {
-        if (!ReviewActEntry.isRefused(entry) || isRow(entry.act.command)) return O.none()
+    const queue = get(keptQueue(id))
+    const settling = settlingIds(queue)
+    const moved = AsyncResult.value(get(groupsMoved(id)))
+    const sending = get(actOnItsWayOf(id))
+    return A.filterMap(
+      queue,
+      Filter.fromPredicateOption((entry) => {
         const { command, commandId } = entry.act
-        const canSave = lifted(entry)
+        if (!ReviewActEntry.isRefused(entry) || isRow(command) || HashSet.has(settling, commandId)) return O.none()
+        const changed = O.flatMap(moved, HashMap.get(commandId))
+        const held = lifted(entry)
         return O.map(entry.refusal, ({ rejection }) => ({
           commandId,
-          sentence: canSave
-            ? readerActHeldNow(reader)(command)
+          sentence: held
+            ? readerActHeldNow(reader)({ command, changed })
             : readerActFailure({ reader, member: get(member) })({ command, rejection }).sentence,
-          canSave,
-          dismiss: ReviewActEntry.guards.NotSaved(entry)
+          canSave: held && O.isNone(changed) && !sending
         }))
       })
     )
@@ -517,8 +576,56 @@ const keep = Effect.fnUntraced(function* ({
   remember({ registry, key, queue })
 })
 
-const setEntry = ({ queue, entry }: { readonly queue: Queue; readonly entry: ReviewActEntry }): Queue =>
-  A.map(queue, (current) => (current.act.commandId === entry.act.commandId ? entry : current))
+/** The queue with one of its acts in a new state, or sent on under a new id. */
+const setEntry = ({
+  queue,
+  act,
+  entry
+}: {
+  readonly queue: Queue
+  readonly act: QueuedReviewAct
+  readonly entry: ReviewActEntry
+}): Queue => A.map(queue, (current) => (current.act.commandId === act.commandId ? entry : current))
+
+/** What the queue holds once an act was answered, or could not be sent. */
+const queueAfter = ({
+  act,
+  queue,
+  rematch,
+  sent
+}: {
+  readonly act: QueuedReviewAct
+  readonly queue: Queue
+  /** What becomes of an act refused for a column matched again, read afresh. */
+  readonly rematch: Retry
+  readonly sent: Result.Result<{ readonly change: number }, unknown>
+}): Queue => {
+  const set = (entry: ReviewActEntry) => setEntry({ queue, act, entry })
+  if (Result.isSuccess(sent)) {
+    const settled = act.settles.pipe(O.toArray, A.flatten, HashSet.fromIterable)
+    return A.filter(
+      applyReviewReceipt(queue, act, sent.success.change),
+      (entry) => !HashSet.has(settled, entry.act.commandId)
+    )
+  }
+  if (!QueuedActRefused.is(sent.failure)) return set(ActWaiting.make({ act }))
+  const dropped = () => acknowledgeAct(queue, act.commandId)
+  // The decision it was made from is still in the queue, and says why it is not saved.
+  if (O.isSome(act.settles)) return dropped()
+  const refusal = O.some(sent.failure)
+  const held = () => set(ActHeld.make({ act, refusal }))
+  return Outcome.matchOrElse(
+    sent.failure.outcome,
+    {
+      SentAgainWithout: () =>
+        Retry.match(rematch, { Hold: held, Drop: dropped, Send: ({ act }) => set(ActWaiting.make({ act })) }),
+      NamedAndDropped: dropped,
+      PressAgain: dropped,
+      NotSaved: () => set(ActNotSaved.make({ act, refusal }))
+    },
+    held
+  )
+}
 
 const queueIn = ({ registry, key }: { readonly registry: Registry; readonly key: string }): Queue =>
   O.match(registry.get(tabQueueOf(key)), { onNone: () => ReviewActEntry.Collection.empty, onSome: (queue) => queue })
@@ -680,31 +787,60 @@ const runQueue = apiRuntime.fn<Input>()(
             key,
             queue: A.filter(
               queueIn({ registry, key }),
-              (entry) => entry.act.commandId !== dismissed || !ReviewActEntry.guards.NotSaved(entry)
+              (entry) => entry.act.commandId !== dismissed || !ReviewActEntry.isRefused(entry)
             )
           })
         )
       )
 
-    /** Put an act that was not saved back in line, under a new id: the old one was answered with the refusal. */
-    const resend = (resent: RequestId) =>
-      lock.withPermit(
-        Effect.suspend(() =>
-          keep({
+    /**
+     * Send an act that was not saved again, under a new id: the old one was answered with the refusal. A group
+     * decision goes on the review as it is now, and only where nothing moved under it. The refused one stays in the
+     * queue until this one is saved, so the decision outlasts another refusal.
+     */
+    const resend = Effect.fnUntraced(function* ({
+      resent,
+      read
+    }: {
+      readonly resent: RequestId
+      readonly read: ReviewRead
+    }): Effect.fn.Return<void, ReviewQueueNotKept | S.SchemaError | Effect.Error<ReturnType<typeof groupMovedSince>>> {
+      const isResent = (entry: ReviewActEntry) =>
+        entry.act.commandId === resent && ReviewActEntry.guards.NotSaved(entry)
+      const known = O.all({ entry: A.findFirst(queueIn({ registry, key }), isResent), me: registry.get(member) })
+      if (O.isNone(known)) return
+      const { act } = known.value.entry
+      const { command } = act
+      const commandId = RequestId.make(SecureRandom.uuidV4Unsafe())
+      const isGroup = isGroupDecision(command)
+      if (isGroup) {
+        const moved = yield* groupMovedSince({ client, command, me: known.value.me.id, read })
+        if (O.isSome(moved)) return
+      }
+      const again = ActWaiting.make({
+        act: QueuedReviewAct.make(
+          isGroup
+            ? {
+                ...act,
+                commandId,
+                command: DecideGroup.Command.make({ ...command, seen: read.place.change }),
+                settles: O.some([resent])
+              }
+            : { ...act, commandId }
+        )
+      })
+      yield* lock.withPermit(
+        Effect.suspend(() => {
+          const queue = queueIn({ registry, key })
+          if (!A.some(queue, isResent) || HashSet.has(settlingIds(queue), resent)) return Effect.void
+          return keep({
             registry,
             key,
-            queue: A.map(queueIn({ registry, key }), (entry) =>
-              entry.act.commandId === resent && ReviewActEntry.guards.NotSaved(entry)
-                ? ActWaiting.make({
-                    act: QueuedReviewAct.make(
-                      Struct.assign(entry.act, { commandId: RequestId.make(SecureRandom.uuidV4Unsafe()) })
-                    )
-                  })
-                : entry
-            )
+            queue: isGroup ? A.append(queue, again) : setEntry({ queue, act, entry: again })
           })
-        )
+        })
       )
+    })
 
     /** Settle each picked row: drop ours for theirs, or send ours again with the decision kept. */
     const settle = Effect.fnUntraced(function* ({
@@ -730,7 +866,7 @@ const runQueue = apiRuntime.fn<Input>()(
               return
             }
             const chosen = pick.keep.decision
-            const ours = A.findFirst(
+            const ours = A.findLast(
               picked,
               ({ act }) => isRow(act.command) && Eq.equals(FlagsText.decodeOption(act.command.flags), chosen)
             )
@@ -815,14 +951,14 @@ const runQueue = apiRuntime.fn<Input>()(
     }): Effect.fn.Return<void, QueueFailure, never> {
       if (O.isSome(read)) yield* queueRequest({ request, read: read.value })
       if (RunRequest.guards.Dismiss(request)) yield* dismiss(request.dismissed)
-      if (RunRequest.guards.Resend(request)) yield* resend(request.resent)
       if (O.isNone(read)) return
+      if (RunRequest.guards.Resend(request)) yield* resend({ resent: request.resent, read: read.value })
       if (RunRequest.guards.Settle(request)) yield* settle({ picks: request.picks, read: read.value })
       if (RunRequest.isAnyOf([RunKind.Enum.Open, RunKind.Enum.Retry])(request)) yield* retryHeld(read.value)
     })
 
-    /** On a sent act's answer, while this tab is still here: the read it brings, and what stays after a group undo. */
-    const showSent = ({
+    /** Show an act's answer: the read it brings and what stays after a group undo, or why it was not saved. */
+    const showAnswer = Effect.fnUntraced(function* ({
       act,
       before,
       sent
@@ -830,23 +966,23 @@ const runQueue = apiRuntime.fn<Input>()(
       readonly act: QueuedReviewAct
       readonly before: O.Option<ReviewRead>
       readonly sent: Result.Result<{ readonly read: ReviewRead }, unknown>
-    }) => {
-      if (!stillHere() || Result.isFailure(sent)) return
-      registry.set(importReviewOf(id), sent.success.read)
-      sayWhatStays({ registry, act, before, after: sent.success.read })
-    }
-
-    /** On an act refused for the role: the role this page holds may be an old one, so who is signed in is asked again. */
-    const askedForRole = (sent: Result.Result<unknown, unknown>): Effect.Effect<void> =>
-      Result.isFailure(sent) && QueuedActRefused.is(sent.failure) && NotPermitted.is(sent.failure.rejection)
-        ? askedOnce
-        : Effect.void
-
-    /** Say a failure that was not a refusal, and stop sending: false. */
-    const unsaid = (failure: unknown) => {
-      Cause.fail(failure).pipe(showFailure)
-      return false
-    }
+    }): Effect.fn.Return<void> {
+      if (!stillHere()) return
+      if (Result.isSuccess(sent)) {
+        const { read } = sent.success
+        registry.set(importReviewOf(id), read)
+        return sayWhatStays({ registry, act, before, after: read })
+      }
+      if (!QueuedActRefused.is(sent.failure)) return showFailure(Cause.fail(sent.failure))
+      const { rejection } = sent.failure
+      const said = readerActFailure({ reader: registry.get(readerWording), member: registry.get(member) })({
+        command: act.command,
+        rejection
+      })
+      toast.error(said.title, { description: said.sentence })
+      // The role this page holds may be an old one, so who is signed in is asked again.
+      if (NotPermitted.is(rejection)) yield* askedOnce
+    })
 
     /** Claim and send the next act of the queue: true to go on, false when the queue is done or this tab must stop. */
     const sendNext = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -869,7 +1005,7 @@ const runQueue = apiRuntime.fn<Input>()(
             keep({
               key,
               registry,
-              queue: setEntry({ queue: queueIn({ registry, key }), entry: ActWaiting.make({ act }) })
+              queue: setEntry({ queue: queueIn({ registry, key }), act, entry: ActWaiting.make({ act }) })
             })
           )
         )
@@ -888,67 +1024,22 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         )
         .pipe(Effect.result)
-      showSent({ act, before, sent })
-      yield* askedForRole(sent)
+      yield* showAnswer({ act, before, sent })
       const rematch = yield* retryAfterRematch({ client, act, failure: Result.getFailure(sent) })
       yield* lock.withPermit(
-        Effect.suspend(() => {
-          const queue = queueIn({ registry, key })
-          if (Result.isSuccess(sent)) {
-            const acknowledged = applyReviewReceipt(queue, act, sent.success.change)
-            if (O.isNone(act.settles)) return keep({ key, registry, queue: acknowledged })
-            const settled = HashSet.fromIterable(act.settles.value)
-            return keep({
-              key,
-              registry,
-              queue: A.filter(acknowledged, (entry) => !HashSet.has(settled, entry.act.commandId))
-            })
-          }
-          if (!QueuedActRefused.is(sent.failure))
-            return keep({ key, registry, queue: setEntry({ queue, entry: ActWaiting.make({ act }) }) })
-          const refused = sent.failure
-          const said = readerActFailure({ reader: registry.get(readerWording), member: registry.get(member) })({
-            command: act.command,
-            rejection: refused.rejection
-          })
-          if (stillHere()) void toast.error(said.title, { description: said.sentence })
-          const refusal = O.some(refused)
-          const kept = (entry: ReviewActEntry) => keep({ key, registry, queue: setEntry({ queue, entry }) })
-          const dropped = () => keep({ key, registry, queue: acknowledgeAct(queue, act.commandId) })
-          if (O.isSome(act.settles)) return dropped()
-          return Outcome.matchOrElse(
-            refused.outcome,
-            {
-              SentAgainWithout: () =>
-                Retry.match(rematch, {
-                  Hold: () => kept(ActHeld.make({ act, refusal })),
-                  Drop: dropped,
-                  Send: ({ act: next }) =>
-                    keep({
-                      key,
-                      registry,
-                      queue: A.map(queue, (entry) =>
-                        entry.act.commandId === act.commandId ? ActWaiting.make({ act: next }) : entry
-                      )
-                    })
-                }),
-              NamedAndDropped: dropped,
-              PressAgain: dropped,
-              NotSaved: () => kept(ActNotSaved.make({ act, refusal }))
-            },
-            () => kept(ActHeld.make({ act, refusal }))
-          )
-        }).pipe(
+        Effect.suspend(() =>
+          keep({ key, registry, queue: queueAfter({ act, queue: queueIn({ registry, key }), rematch, sent }) })
+        ).pipe(
           Effect.tapError(() =>
             Effect.sync(() => {
-              const queue = setEntry({ queue: queueIn({ registry, key }), entry: ActWaiting.make({ act }) })
+              const queue = setEntry({ queue: queueIn({ registry, key }), act, entry: ActWaiting.make({ act }) })
               remember({ registry, key, queue })
             })
           )
         )
       )
       if (stillHere()) askAgain({ registry, id })
-      return Result.isSuccess(sent) || QueuedActRefused.is(sent.failure) || unsaid(sent.failure)
+      return Result.isSuccess(sent) || QueuedActRefused.is(sent.failure)
     })
 
     const run = Effect.fnUntraced(function* (): Effect.fn.Return<void, QueueFailure, ModelClient> {

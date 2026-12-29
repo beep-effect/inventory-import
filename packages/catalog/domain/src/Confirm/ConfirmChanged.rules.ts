@@ -136,7 +136,8 @@ export const itemsChangedReason = (input: Parameters<typeof itemsChangedFailure>
  *
  * The newest of the compared items are taken out one after another and the file is reviewed without them. Once that
  * review has the digest the press named, the screen was shown exactly the others, so the ones taken out were stored
- * since. An edit, a take-back or more than ten new items prove nothing here.
+ * since. An edit, a take-back or more than ten new items prove nothing here. Each step reviews the whole file, so only
+ * items stored after the file was staged are tried: with none, nothing is reviewed again.
  *
  * @category constructors
  */
@@ -144,6 +145,7 @@ export const storedSinceFailure = Effect.fn("Confirm.storedSinceFailure")(functi
   readonly compared: ReadonlyArray<StoredItem>
   readonly rows: ReadonlyArray<ReviewedRow>
   readonly shown: Digest
+  readonly stagedAt: DateTime.Utc
   readonly rowsWith: (storedItems: ReadonlyArray<StoredItem>) => ReadonlyArray<ReviewedRow>
 }): Effect.fn.Return<O.Option<ReviewFailure.StoredSince>> {
   const keys = HashSet.fromIterable(
@@ -154,19 +156,25 @@ export const storedSinceFailure = Effect.fn("Confirm.storedSinceFailure")(functi
   )
   const newest = A.take(
     A.sort(
-      A.filter(input.compared, (item) => HashSet.has(keys, skuKey(item))),
+      A.filter(
+        input.compared,
+        (item) => DateTime.isGreaterThanOrEqualTo(item.createdAt, input.stagedAt) && HashSet.has(keys, skuKey(item))
+      ),
       newestFirst
     ),
     mostStoredSince
   )
-  const proved = yield* Effect.findFirst(A.makeBy(newest.length, Num.increment), (count) => {
-    const since = HashSet.fromIterable(A.map(A.take(newest, count), (item) => item.id))
-    const storedItems = A.filter(input.compared, (item) => !HashSet.has(since, item.id))
-    return Effect.map(
-      digestOf(confirmPicture({ rows: input.rowsWith(storedItems), storedItems })),
-      (digest) => digest === input.shown
-    )
-  })
+  const proved = yield* Effect.findFirst(
+    A.map(newest, (_, at) => Num.increment(at)),
+    (count) => {
+      const since = HashSet.fromIterable(A.map(A.take(newest, count), (item) => item.id))
+      const storedItems = A.filter(input.compared, (item) => !HashSet.has(since, item.id))
+      return Effect.map(
+        digestOf(confirmPicture({ rows: input.rowsWith(storedItems), storedItems })),
+        (digest) => digest === input.shown
+      )
+    }
+  )
   return O.flatMap(proved, (count) =>
     O.map(A.head(newest), ({ sku, name }) => ReviewFailure.cases.StoredSince.make({ sku, name, others: count - 1 }))
   )

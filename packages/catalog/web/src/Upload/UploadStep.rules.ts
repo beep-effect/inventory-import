@@ -57,13 +57,19 @@ export const continueOffered = (input: {
   return O.isSome(input.stopped) && !landed && !input.busy && input.canImport
 }
 
+const wroteItems = (event: ImportView["history"][number]): boolean =>
+  ImportEvent.guards.Confirmed(event) && event.created + event.updated > 0
+
 /**
- * Whether an import can be removed: not once it has created items, since the server keeps it with what it wrote.
+ * Whether an import can be removed: not while it has items it created, or a confirm that wrote and was not taken back
+ * since, as the server keeps it with what it wrote.
  *
  * @category predicates
  */
-export const removeOffered = (view: Pick<ImportView, "createdRows">): boolean =>
-  A.isReadonlyArrayEmpty(view.createdRows)
+export const removeOffered = ({ createdRows, history }: Pick<ImportView, "createdRows" | "history">): boolean => {
+  const sinceTakenBack = A.takeWhile(A.reverse(history), (event) => !ImportEvent.guards.TakenBack(event))
+  return A.isReadonlyArrayEmpty(createdRows) && !A.some(sinceTakenBack, wroteItems)
+}
 
 /**
  * What a person is told of a file they are about to remove: whether anything was imported from it, read from its
@@ -77,8 +83,7 @@ export const removeOffered = (view: Pick<ImportView, "createdRows">): boolean =>
  * @category getters
  */
 export const removalNote = (history: ImportView["history"]): RemovalNote => {
-  const wrote = A.some(history, (event) => ImportEvent.guards.Confirmed(event) && event.created + event.updated > 0)
-  if (!wrote) return RemovalNote.cases.NothingImported.make({})
+  if (!A.some(history, wroteItems)) return RemovalNote.cases.NothingImported.make({})
   if (!O.exists(A.last(history), ImportEvent.guards.TakenBack)) return RemovalNote.cases.StillImported.make({})
   return A.some(history, (event) => ImportEvent.guards.TakenBack(event) && event.kept > 0)
     ? RemovalNote.cases.TakenBackInPart.make({})

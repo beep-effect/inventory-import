@@ -6,10 +6,11 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
@@ -74,13 +75,16 @@ describe("a Confirm refused for a changed stored item", () => {
 
 const rowsWith = (storedItems: ReadonlyArray<StoredItem>) => reviewForConfirm({ storedItems, out: false }).rows
 
+const stagedAt = DateTime.makeUnsafe("2026-01-02T00:00:00Z")
+
 /** What the refusal says to a screen that was shown the review over `before`, now that `now` is stored. */
 const saidSince = Effect.fnUntraced(function* (input: {
   readonly before: ReadonlyArray<StoredItem>
   readonly now: ReadonlyArray<StoredItem>
 }): Effect.fn.Return<O.Option<string>> {
   const shown = yield* digestOf(confirmPicture({ rows: rowsWith(input.before), storedItems: input.before }))
-  const failure = yield* storedSinceFailure({ compared: input.now, rows: rowsWith(input.now), shown, rowsWith })
+  const rows = rowsWith(input.now)
+  const failure = yield* storedSinceFailure({ compared: input.now, rows, shown, stagedAt, rowsWith })
   return O.map(failure, englishFailure)
 })
 
@@ -104,6 +108,26 @@ describe("a Confirm refused because another import stored an item since", () => 
         two,
         "Another import stored AAA-0001 (Crate) and 1 other since this review, so nothing was imported. Look at it again before you confirm."
       )
+    })
+  )
+
+  it.effect(
+    "reviews nothing again when no item was stored after the file was staged",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const reviewed = MutableRef.make(0)
+      const shown = yield* digestOf(confirmPicture({ rows: rowsWith(later), storedItems: A.drop(later, 1) }))
+      const failure = yield* storedSinceFailure({
+        compared: later,
+        rows: rowsWith(later),
+        shown,
+        stagedAt: DateTime.add(stagedAt, { seconds: 1 }),
+        rowsWith: (items) => {
+          MutableRef.increment(reviewed)
+          return rowsWith(items)
+        }
+      })
+      assertNone(failure)
+      strictEqual(MutableRef.get(reviewed), 0)
     })
   )
 

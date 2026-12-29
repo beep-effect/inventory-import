@@ -715,8 +715,8 @@ export const importsEndpoints = Effect.gen(function* () {
           ...pendingWrites,
           StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
           ConfirmPlanExpired: () => Effect.fail(moved(draft)),
-          // The screen had read the import's last change (`ReviewMovedOn` otherwise), so what changed is a stored item
-          // it compares with: the refusal names what the server knows of it.
+          // The screen had read the import's last change (`ReviewMovedOn` otherwise). The refusal names the stored item
+          // that changed where the server knows one, and otherwise says only that the review comes out differently.
           NotWhatWasShown: () =>
             itemsChanged.pipe(
               Effect.map(
@@ -762,6 +762,7 @@ export const importsEndpoints = Effect.gen(function* () {
         compared: reviewed.compared,
         rows: current.rows,
         shown: payload.shown,
+        stagedAt: draft.createdAt,
         rowsWith: (items) =>
           review({
             formatters: englishReviewFormatters,

@@ -48,7 +48,7 @@ export function ReviewRefusals(props: ReviewRefusalsProps) {
       <TriangleAlertIcon aria-hidden />
       <AlertDescription>
         <ul className="flex flex-col gap-2">
-          {A.map(refusals, ({ commandId, sentence, canSave, dismiss: dismissible }) => (
+          {A.map(refusals, ({ commandId, sentence, canSave }) => (
             <li key={commandId} className="flex flex-wrap items-center gap-2">
               <span>{sentence}</span>
               {canSave ? (
@@ -56,11 +56,9 @@ export function ReviewRefusals(props: ReviewRefusalsProps) {
                   {say(ReviewScreen.cases.SaveAgain.make({}))}
                 </Button>
               ) : null}
-              {dismissible ? (
-                <Button variant="outline" size="xs" onClick={() => dismiss(commandId)}>
-                  {say(ReviewScreen.cases.Dismiss.make({}))}
-                </Button>
-              ) : null}
+              <Button variant="outline" size="xs" onClick={() => dismiss(commandId)}>
+                {say(ReviewScreen.cases.Dismiss.make({}))}
+              </Button>
             </li>
           ))}
         </ul>
