@@ -194,9 +194,15 @@ export const dateText = (parts: {
  */
 export const columnLetter = columnLetters
 
+/** Column letters in the spreadsheet's order: Z before AA. */
+const byColumn = Order.combine(Order.mapInput(Order.Number, Str.length), Order.String)
+
 const isBlank = (row: GridRow): boolean => A.every(row.cells, (cell) => CellType.is.Empty(cell.type))
 const filledCount = (row: GridRow): number =>
   A.reduce(row.cells, 0, (n, cell) => (CellType.is.Empty(cell.type) ? n : n + 1))
+/** The place of a row's first cell that holds anything. */
+const firstFilled = (row: GridRow): O.Option<number> =>
+  A.findFirstIndex(row.cells, (cell) => !CellType.is.Empty(cell.type))
 const isNumberLike = S.is(S.String.check(S.isPattern(/^[\s\d.,+\-$€£%()]*$/)))
 const hasDigit = S.is(S.String.check(S.isPattern(/\d/)))
 /** A header cell is words: text that is not a number in disguise. */
@@ -323,49 +329,8 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   }
   const headerRow = header.value
 
-  // Columns run from the header's first named cell to its last; letters stay the file's own.
-  // The header row was chosen for its named cells, so it has a first and a last one.
-  const span = O.all({
-    first: A.findFirstIndex(headerRow.cells, (cell) => !CellType.is.Empty(cell.type)),
-    last: A.findLastIndex(headerRow.cells, (cell) => !CellType.is.Empty(cell.type))
-  })
-  if (O.isNone(span)) return yield* Effect.die(Invariant.make({ message: "the header row has no named cell" }))
-  const firstColumn = span.value.first
-  const lastColumn = span.value.last
-  const headers = A.map(A.take(A.drop(headerRow.cells, firstColumn), lastColumn - firstColumn + 1), (cell, offset) => ({
-    text: cell.text,
-    trimmed: Str.trim(cell.text),
-    letter: columnLetter(firstColumn + offset),
-    offset
-  }))
-  const firstNamed = R.fromEntries(
-    A.filterMap(A.reverse(headers), ({ trimmed, offset }) => {
-      const key = Str.toLowerCase(trimmed)
-      // The original plain-object assignment never indexed the inherited prototype accessor.
-      return Str.isEmpty(key) || key === "__proto__" ? Result.failVoid : Result.succeed([key, offset] as const)
-    })
-  )
-  const described = A.map(headers, ({ text, trimmed, letter, offset }) => {
-    const before = O.filter(R.get(firstNamed, Str.toLowerCase(trimmed)), (first) => first < offset)
-    const unnamed = Str.isEmpty(trimmed)
-    const label = unnamed ? `Column ${letter}` : O.isSome(before) ? `${trimmed} (column ${letter})` : trimmed
-    return {
-      column: Column.make({ index: offset, letter, header: text, label }),
-      duplicate: O.map(
-        before,
-        (first) => `${quote(trimmed)} (columns ${columnLetter(firstColumn + first)} and ${letter})`
-      ),
-      unnamed: unnamed ? O.some(letter) : O.none(),
-      spaced: !unnamed && trimmed !== text ? O.some(quote(text)) : O.none()
-    }
-  })
-  const columns = A.map(described, (header) => header.column)
-  const duplicates = A.getSomes(A.map(described, (header) => header.duplicate))
-  const unnamed = A.getSomes(A.map(described, (header) => header.unnamed))
-  const spaced = A.getSomes(A.map(described, (header) => header.spaced))
   const start = A.findFirstIndex(grid.rows, (row) => row.rowNumber === headerRow.rowNumber)
   if (O.isNone(start)) return yield* Effect.die(Invariant.make({ message: "the header row is not in the grid" }))
-  const width = lastColumn - firstColumn + 1
   const under = A.drop(grid.rows, start.value + 1)
   const tableStart = A.findFirstIndex(
     under,
@@ -407,6 +372,49 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     A.filterMap(body, (row) => (keep(row) ? Result.succeed(row.rowNumber) : Result.failVoid))
   const blankInside = numbered(isBlank)
   const data = A.filter(body, (row) => !isBlank(row))
+
+  // Columns run from the first with a name or a value in the table's rows to the last with a name; letters stay the
+  // file's own. A title above the rows and a second table under them are not the table's, so neither moves its start.
+  // The header row was chosen for its named cells, so it has a first and a last one.
+  const span = O.all({
+    first: firstFilled(headerRow),
+    last: A.findLastIndex(headerRow.cells, (cell) => !CellType.is.Empty(cell.type))
+  })
+  if (O.isNone(span)) return yield* Effect.die(Invariant.make({ message: "the header row has no named cell" }))
+  const firstColumn = A.reduce(A.getSomes(A.map(data, firstFilled)), span.value.first, Num.min)
+  const lastColumn = span.value.last
+  const headers = A.map(A.take(A.drop(headerRow.cells, firstColumn), lastColumn - firstColumn + 1), (cell, offset) => ({
+    text: cell.text,
+    trimmed: Str.trim(cell.text),
+    letter: columnLetter(firstColumn + offset),
+    offset
+  }))
+  const firstNamed = R.fromEntries(
+    A.filterMap(A.reverse(headers), ({ trimmed, offset }) => {
+      const key = Str.toLowerCase(trimmed)
+      // The original plain-object assignment never indexed the inherited prototype accessor.
+      return Str.isEmpty(key) || key === "__proto__" ? Result.failVoid : Result.succeed([key, offset] as const)
+    })
+  )
+  const described = A.map(headers, ({ text, trimmed, letter, offset }) => {
+    const before = O.filter(R.get(firstNamed, Str.toLowerCase(trimmed)), (first) => first < offset)
+    const unnamed = Str.isEmpty(trimmed)
+    const label = unnamed ? `Column ${letter}` : O.isSome(before) ? `${trimmed} (column ${letter})` : trimmed
+    return {
+      column: Column.make({ index: offset, letter, header: text, label }),
+      duplicate: O.map(
+        before,
+        (first) => `${quote(trimmed)} (columns ${columnLetter(firstColumn + first)} and ${letter})`
+      ),
+      unnamed: unnamed ? O.some(letter) : O.none(),
+      spaced: !unnamed && trimmed !== text ? O.some(quote(text)) : O.none()
+    }
+  })
+  const columns = A.map(described, (header) => header.column)
+  const duplicates = A.getSomes(A.map(described, (header) => header.duplicate))
+  const unnamed = A.getSomes(A.map(described, (header) => header.unnamed))
+  const spaced = A.getSomes(A.map(described, (header) => header.spaced))
+  const width = lastColumn - firstColumn + 1
   const rows = A.map(data, (row) =>
     Row.make({
       rowNumber: row.rowNumber,
@@ -414,7 +422,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
         O.match(A.get(row.cells, firstColumn + k), { onNone: () => Cell.empty, onSome: identity })
       ),
       extra: A.filterMap(row.cells, (cell, c) =>
-        !Num.between(c, { minimum: firstColumn, maximum: lastColumn }) && !CellType.is.Empty(cell.type)
+        c > lastColumn && !CellType.is.Empty(cell.type)
           ? Result.succeed(ExtraCell.make({ letter: columnLetter(c), cell }))
           : Result.failVoid
       ),
@@ -426,6 +434,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   const short = A.filterMap(data, (row) =>
     row.cells.length < lastColumn + 1 ? Result.succeed(row.rowNumber) : Result.failVoid
   )
+  const extraColumns = A.sort(A.dedupe(A.flatMap(rows, (row) => A.map(row.extra, ({ letter }) => letter))), byColumn)
   const withExtra = rowNumbers((row) => A.isReadonlyArrayNonEmpty(row.extra))
   const hiddenRows = rowNumbers((row) => row.hidden)
   const totals = rowNumbers((row) =>
@@ -566,7 +575,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       note({
         kind: "ExtraCells",
         level: "Warning",
-        message: `${Rows(withExtra)} ${withExtra.length === 1 ? "has values" : "have values"} beyond the named columns; they are kept apart, not under any column.`,
+        message: `${Rows(withExtra)} ${withExtra.length === 1 ? "has values" : "have values"} in ${extraColumns.length === 1 ? "column" : "columns"} ${listOf(extraColumns)}, beyond the named columns; they are not imported.`,
         rows: withExtra
       })
     ),

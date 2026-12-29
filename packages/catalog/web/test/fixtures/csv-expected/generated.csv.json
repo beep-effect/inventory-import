@@ -3906,7 +3906,7 @@
       {
         "kind": "ExtraCells",
         "level": "Warning",
-        "message": "Rows 2, 92, 188 and 2 more have values beyond the named columns; they are kept apart, not under any column.",
+        "message": "Rows 2, 92, 188 and 2 more have values in columns F and G, beyond the named columns; they are not imported.",
         "rows": [2, 92, 188, 284, 378]
       }
     ]

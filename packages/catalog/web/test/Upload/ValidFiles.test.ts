@@ -173,27 +173,39 @@ const receivedOf = Effect.fnUntraced(function* (
   return yield* UploadStart.decodeEffect(wire)
 })
 
+const fromB = [
+  { index: 0, letter: "B", label: "SKU" },
+  { index: 1, letter: "C", label: "Item" }
+]
+
 describe("a table that does not start in column A keeps the file's own letters", () => {
   it.effect.each([
-    { name: "a CSV with an empty first column", file: csv(",SKU,Item\n,A-1,Bolt\n") },
+    { name: "a CSV with an empty first column", file: csv(",SKU,Item\n,A-1,Bolt\n"), columns: fromB },
+    {
+      name: "a CSV whose first column has values and no heading, which is a column like any other",
+      file: csv(",Name,Unit\nBLT-1,Bolt,Each\nBLT-2,Nut,Each\n"),
+      columns: [
+        { index: 0, letter: "A", label: "Column A" },
+        { index: 1, letter: "B", label: "Name" },
+        { index: 2, letter: "C", label: "Unit" }
+      ]
+    },
     {
       name: "a workbook table at B2",
       file: workbook({
         codes: [],
         rows: `<row r="2">${text("B2", "SKU")}${text("C2", "Item")}</row><row r="3">${text("B3", "A-1")}${text("C3", "Bolt")}</row>`
-      })
+      }),
+      columns: fromB
     }
   ])(
     "$name",
-    Effect.fnUntraced(function* ({ file }): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+    Effect.fnUntraced(function* ({ file, columns }): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const chosen = yield* file
       const { end, starts } = yield* uploaded(chosen)
       expect(end).toEqual(UploadEnd.cases.Arrived.make({}))
       const received = yield* receivedOf(starts)
-      expect(received.head.columns).toEqual([
-        { index: 0, letter: "B", label: "SKU" },
-        { index: 1, letter: "C", label: "Item" }
-      ])
+      expect(received.head.columns).toEqual(columns)
     })
   )
 })

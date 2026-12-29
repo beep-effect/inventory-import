@@ -275,3 +275,101 @@ describe("describeWorkbook", () => {
     })
   )
 })
+
+describe("the column a table starts in", () => {
+  const heads = [Cell.empty, t("Name"), t("Unit")]
+  const bolt = [Cell.empty, t("Bolt"), t("Each")]
+  const nut = [Cell.empty, t("Nut"), t("Each")]
+  const unnamed = "EmptyHeader"
+
+  it.effect.each([
+    {
+      name: "the first with values in the rows, though its heading is blank",
+      rows: [heads, [t("BLT-1"), t("Bolt"), t("Each")], [t("BLT-2"), t("Nut"), t("Each")]],
+      merges: [],
+      columns: ["A Column A", "B Name", "C Unit"],
+      first: [t("BLT-1"), t("Bolt"), t("Each")],
+      kinds: [unnamed]
+    },
+    {
+      name: "the first with a label in the total row, which is then known for a total",
+      rows: [heads, bolt, [t("Total"), Cell.empty, n(12)]],
+      merges: [],
+      columns: ["A Column A", "B Name", "C Unit"],
+      first: [Cell.empty, t("Bolt"), t("Each")],
+      kinds: [unnamed, "TotalRow"]
+    },
+    {
+      name: "the first with the one value of a merged cell beside the rows",
+      rows: [heads, [t("Fasteners"), t("Bolt"), t("Each")], nut],
+      merges: [{ firstRow: 2, lastRow: 3, firstColumn: 0, lastColumn: 0 }],
+      columns: ["A Column A", "B Name", "C Unit"],
+      first: [t("Fasteners"), t("Bolt"), t("Each")],
+      kinds: [unnamed, "MergedCells"]
+    },
+    {
+      name: "the first heading, when the column before it is wholly empty",
+      rows: [heads, bolt, nut],
+      merges: [],
+      columns: ["B Name", "C Unit"],
+      first: [t("Bolt"), t("Each")],
+      kinds: []
+    },
+    {
+      name: "the first heading, under a merged title that starts further left",
+      rows: [[t("Stock list")], heads, bolt],
+      merges: [{ firstRow: 1, lastRow: 1, firstColumn: 0, lastColumn: 2 }],
+      columns: ["B Name", "C Unit"],
+      first: [t("Bolt"), t("Each")],
+      kinds: ["RowsAboveHeader", "MergedCells"]
+    },
+    {
+      name: "the first heading, above a second table that starts further left",
+      rows: [heads, bolt, [], [t("Vendor"), t("City")], [t("Acme"), t("Austin")]],
+      merges: [],
+      columns: ["B Name", "C Unit"],
+      first: [t("Bolt"), t("Each")],
+      kinds: ["SecondTable"]
+    }
+  ])(
+    "is $name",
+    Effect.fnUntraced(function* ({ rows, merges, columns, first, kinds }): Effect.fn.Return<void, RefusedFile> {
+      const table = yield* describeWorkbook({
+        fileName: "stock.xlsx",
+        sheets: [sheet(gridWith(rows, { merges }), "Items")],
+        sheet: O.none(),
+        notes: []
+      })
+      expect(A.map(table.columns, ({ letter, label }) => `${letter} ${label}`)).toEqual(columns)
+      expect(O.map(A.head(table.rows), (row) => row.cells)).toEqual(O.some(first))
+      expect(A.map(table.notes, (note) => note.kind)).toEqual(kinds)
+    })
+  )
+
+  it.effect.each([
+    {
+      name: "one row",
+      rows: [[t("BLT-1"), n(5), t("loose")]],
+      message: "Row 2 has values in column C, beyond the named columns; they are not imported."
+    },
+    {
+      name: "two rows, the later one nearer the headings",
+      rows: [
+        [t("BLT-1"), n(5), Cell.empty, t("far")],
+        [t("BLT-2"), n(5), t("near")]
+      ],
+      message: "Rows 2 and 3 have values in columns C and D, beyond the named columns; they are not imported."
+    }
+  ])(
+    "says values past the last heading are not imported, by their letters: $name",
+    Effect.fnUntraced(function* ({ rows, message }): Effect.fn.Return<void, RefusedFile> {
+      const table = yield* describeWorkbook({
+        fileName: "stock.xlsx",
+        sheets: [sheet(grid([[t("SKU"), t("Qty")], ...rows]), "Items")],
+        sheet: O.none(),
+        notes: []
+      })
+      expect(A.map(table.notes, (note) => note.message)).toEqual([message])
+    })
+  )
+})
