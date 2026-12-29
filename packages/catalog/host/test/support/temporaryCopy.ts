@@ -1,0 +1,78 @@
+/**
+ * The copy on a real PostgreSQL. The tests of one file share a cluster, which is stopped after the last, and each test
+ * has a database of its own.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Layer from "effect/Layer"
+import * as Scope from "effect/Scope"
+import * as Digest from "effect/crypto/Digest"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { and, asc, eq, ne } from "drizzle-orm"
+import { afterAll } from "vitest"
+
+import { Postgres } from "@beep/postgres/Postgres"
+import { temporaryCluster } from "@beep/postgres/TemporaryPostgres"
+
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { changeLogMemory } from "@inventory/catalog-domain/Comparison/ChangeLog.memory"
+import type { CopyRowsShape } from "@inventory/catalog-domain/Comparison/ComparisonCopy.memory"
+import { CopyRows } from "@inventory/catalog-domain/Comparison/ComparisonCopy.memory"
+import { ComparisonCopyLive } from "@inventory/catalog-host/ComparisonCopy"
+
+import { comparisonLedger, comparisonMigrations } from "../../src/internal/comparisonMigrations.ts"
+import { comparisonRow, markerKey } from "../../src/internal/comparisonRow.ts"
+import type { Feed } from "./comparisonBench.ts"
+
+const scope = Scope.makeUnsafe()
+const cluster = Layer.buildWithScope(NodeServices.layer, scope).pipe(
+  Effect.flatMap((services) => temporaryCluster.pipe(Scope.provide(scope), Effect.provideContext(services))),
+  Effect.cached,
+  Effect.runSync
+)
+afterAll(() => Effect.runPromise(Scope.close(scope, Exit.void)))
+
+const CopyRowsPostgres = Layer.effect(
+  CopyRows,
+  Effect.gen(function* () {
+    const { transaction } = yield* Postgres
+    const of: CopyRowsShape["of"] = ({ organizationId, generation }) =>
+      transaction((tx) =>
+        tx
+          .select({ body: comparisonRow.body })
+          .from(comparisonRow)
+          .where(
+            and(
+              eq(comparisonRow.organizationId, organizationId),
+              eq(comparisonRow.generation, generation),
+              ne(comparisonRow.key, markerKey)
+            )
+          )
+          .orderBy(asc(comparisonRow.key))
+      ).pipe(
+        Effect.flatMap(Effect.forEach(({ body }) => ItemFields.FromJson.decodeEffect(body), { concurrency: 1 })),
+        Effect.orDie
+      )
+    return CopyRows.of({ of })
+  })
+)
+
+const platform = Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCrypto)
+
+/**
+ * The feed with its copy in an empty PostgreSQL database and its log in memory. `Postgres` is a second pool on that
+ * database, for what a test does behind the copy's back.
+ */
+export const feedPostgres: Layer.Layer<Feed | Postgres> = Layer.unwrap(
+  Effect.gen(function* () {
+    const { fresh } = yield* cluster
+    const url = yield* fresh
+    const beside = Postgres.layer({ url, ledger: comparisonLedger, migrations: comparisonMigrations })
+    return Layer.merge(ComparisonCopyLive(url), Layer.provideMerge(CopyRowsPostgres, beside))
+  })
+).pipe(Layer.provideMerge(changeLogMemory), Layer.provideMerge(platform), Layer.orDie)

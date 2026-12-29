@@ -18,6 +18,7 @@ import type * as SqlError from "effect/sql/SqlError"
 
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Stage } from "@beep/d1/D1Error"
+import type { PostgresFailure } from "@beep/postgres/PostgresError"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageStep } from "@inventory/kernel/Storage"
@@ -28,7 +29,13 @@ import { StorageUnavailable, storageUnreachable } from "@inventory/kernel/Storag
  *
  * @category models
  */
-export type StorageFailure = SqlError.SqlError | D1Error | S.SchemaError | Cause.NoSuchElementError | StorageUnavailable
+export type StorageFailure =
+  | SqlError.SqlError
+  | D1Error
+  | PostgresFailure
+  | S.SchemaError
+  | Cause.NoSuchElementError
+  | StorageUnavailable
 
 /**
  * Decode stored rows separately from the query's own request encoding.
@@ -81,6 +88,7 @@ export const storageRefused =
   <A, R>(effect: Effect.Effect<A, StorageFailure, R>): Effect.Effect<A, StorageUnavailable, R> =>
     Effect.catchTags(effect, {
       SqlError: (failure) => storageUnreachable({ during, failure }),
+      PostgresFailure: (failure) => storageUnreachable({ during, failure }),
       D1Error: (failure) =>
         D1Stage.match(failure.stage, {
           Execute: () => storageUnreachable({ during, failure }),
