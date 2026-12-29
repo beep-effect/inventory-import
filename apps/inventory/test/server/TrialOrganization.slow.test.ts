@@ -39,7 +39,7 @@ import {
 import { applyTrialMigrations } from "./support/scim/migrations.ts"
 import { upgradeTrialAccounts } from "./support/scim/upgrade.ts"
 import type { TrialApp } from "./support/trialApp.ts"
-import { callSite, loginWithOrg, openTrialApp, readJson } from "./support/trialApp.ts"
+import { callSite, foundTrialPrairie, loginWithOrg, openTrialApp, readJson } from "./support/trialApp.ts"
 
 class OrgSummary extends S.Opaque<OrgSummary, { readonly brand: unique symbol }>()(
   S.Struct({ id: S.String, name: S.String })
@@ -330,6 +330,7 @@ class IssuedKey extends S.Opaque<IssuedKey, { readonly brand: unique symbol }>()
 
 const assertPeopleRoundtrip = Effect.fn("TrialOrganizationTest.assertPeopleRoundtrip")(function* (input: {
   readonly site: TrialApp
+  readonly settled: Effect.Effect<void>
   readonly cookie: string
   readonly source: D1Binding["Service"]
 }): Effect.fn.Return<void, S.SchemaError> {
@@ -344,6 +345,7 @@ const assertPeopleRoundtrip = Effect.fn("TrialOrganizationTest.assertPeopleRound
   const { success: added } = yield* readJson({ schema: PersonAddedOutcome, response: addedRes })
   expect(added.role).toBe("viewer")
 
+  yield* input.settled
   const d1Added = yield* Effect.promise(() =>
     input.source.prepare("SELECT id, userId, role, removedAt FROM member WHERE id = ?").bind(added.memberId).first()
   )
@@ -360,6 +362,7 @@ const assertPeopleRoundtrip = Effect.fn("TrialOrganizationTest.assertPeopleRound
   const promoted = yield* readJson({ schema: PersonSummary, response: promotedRes })
   expect(promoted.role).toBe("editor")
 
+  yield* input.settled
   const peopleRes = yield* callSite({
     site: input.site,
     method: "GET",
@@ -378,6 +381,7 @@ const assertPeopleRoundtrip = Effect.fn("TrialOrganizationTest.assertPeopleRound
   })
   expect(removedRes.status).toBe(204)
 
+  yield* input.settled
   const d1Removed = yield* Effect.promise(() =>
     input.source.prepare("SELECT id, userId, removedAt FROM member WHERE id = ?").bind(added.memberId).first()
   )
@@ -541,13 +545,14 @@ layer(Layer.fresh(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.la
       > {
         const site = yield* openTrialApp({ pluginRoutes: false })
         const source = yield* D1Binding
+        yield* foundTrialPrairie(site)
         const jar = yield* loginWithOrg({
           site,
           email: "dana@example-works.test",
           organizationId: "org_prairie"
         })
         const cookie = Cookies.toCookieHeader(jar)
-        yield* assertPeopleRoundtrip({ site, cookie, source })
+        yield* assertPeopleRoundtrip({ site, settled: site.settled, cookie, source })
         yield* assertNonCreatingStagingRoutes({ site, cookie })
         yield* assertClosedStagingRoutes({ site, cookie })
       })

@@ -107,8 +107,7 @@ export class Access extends Domain.Model(
  * The host supplies five ports. {@link MemberRows} writes through {@link MemberRowStore}, {@link People} reads
  * through {@link PeopleList}, and {@link AuditTrail} reads through {@link AuditTrailStore}.
  * {@link MailOnAdd} finds the added person through {@link NoticeRecipients} and sends through {@link Mailer}.
- * The model supplies its own aggregates and decisions. The site provides the stores for unfounded organizations
- * at its HTTP endpoints.
+ * The model supplies its own aggregates and decisions.
  *
  * @category services
  */

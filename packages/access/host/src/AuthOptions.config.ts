@@ -75,7 +75,7 @@ import { admittedSessionGuard } from "./internal/admittedSession.ts"
 import { boundSessionCreation, freshAccountGuard } from "./internal/freshAccount.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
-import { OrganizationAuditHooks, TeamAuditHooks } from "./internal/organizationHooks.ts"
+import { TeamAuditHooks } from "./internal/organizationHooks.ts"
 import { supportLinkRefusal } from "./internal/supportSession.ts"
 
 /**
@@ -520,13 +520,11 @@ export type AuthRulesInput = Omit<AuthOptionsInput, "database" | "secret">
  *
  * **Details**
  *
- * {@link authRules} puts these routes in `disabledPaths`. The app's People handler writes memberships through
- * Better Auth's server calls
- * (`api.addMember`, `api.updateMemberRole`) or the model once the organization is founded. Better Auth checks
- * `disabledPaths` in its router only, so those server calls still run. Teams, roles, grants and the organization's
- * own update stay open.
+ * {@link authRules} puts these routes in `disabledPaths`. The access model is the only writer of a member. Better
+ * Auth checks `disabledPaths` in its router only, so its server calls still answer; the app calls none that writes a
+ * member. Teams, roles, grants and the organization's own update stay open.
  *
- * decision: 2026-12-16-an-organizations-people-writes-move-to-the-model-at-its-founding
+ * decision: 2026-12-29-only-an-operator-founds-an-organization-everywhere
  *
  * @category constants
  */
@@ -816,15 +814,6 @@ export const authRules = (input: AuthRulesInput) => {
           // Better Auth's sessionless server call with a userId bypasses the plugin's allow flag.
           beforeCreateOrganization: () => hook(Effect.fail(APIError.fromStatus("FORBIDDEN"))),
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } })),
-          afterAddMember: ({ member, user }) =>
-            hook(runAuditHook({ tag: OrganizationAuditHooks, run: (hooks) => hooks.onMemberAdded({ member, user }) })),
-          afterUpdateMemberRole: ({ member, previousRole, user }) =>
-            hook(
-              runAuditHook({
-                tag: OrganizationAuditHooks,
-                run: (hooks) => hooks.onMemberRoleUpdated({ member, previousRole, user })
-              })
-            ),
           afterCreateTeam: () =>
             hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("Created") })),
           afterUpdateTeam: () =>

@@ -24,6 +24,7 @@ import {
   LastAdmin,
   NotPermitted,
   OperatorNotPermitted,
+  OrganizationNotFounded,
   PersonNotFound,
   openMembership
 } from "../Membership.rejection.ts"
@@ -47,7 +48,7 @@ export class Command extends Domain.Command(
     middleware: [Session],
     input: { organizationId: OrganizationId, memberId: MemberId, by: MemberId, userId: UserId },
     events: [MemberRemoved.Event, LeaveCounted.Event, AccountReleased.Event],
-    rejects: [NotPermitted, OperatorNotPermitted, PersonNotFound, LastAdmin]
+    rejects: [NotPermitted, OperatorNotPermitted, OrganizationNotFounded, PersonNotFound, LastAdmin]
   },
   $I.named("RemoveMember", { description: "Remove a member from their organization, as an admin of it" })
 ) {}

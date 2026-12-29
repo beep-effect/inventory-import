@@ -24,9 +24,9 @@ import { AuditTrail } from "./Activity/AuditTrail.read.ts"
 import { AddTeamMember, CreateTeam, DefineRole, GrantDefinedRole, RenameTeam } from "./People/Groups.payload.ts"
 import { DefinedRoleRefused, GroupNotFound, TeamMemberRefused } from "./People/Groups.rejection.ts"
 import { DirectoryChangeRefused } from "./People/HeldDirectoryChange.rejection.ts"
+import { OrganizationSetUp } from "./People/OrganizationSetUp.read.ts"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "./People/People.payload.ts"
 import { LastAdmin, PersonNotFound } from "./People/People.rejection.ts"
-import { PeopleWritePath } from "./People/PeopleWritePath.read.ts"
 import { DefinedRole, DefinedRoleGrant } from "./People/values/DefinedRole.value.ts"
 import { HeldDirectoryChange, HeldDirectoryKey } from "./People/values/HeldDirectoryChange.value.ts"
 import { ListBehind } from "./People/values/ListBehind.value.ts"
@@ -137,10 +137,15 @@ export class PeopleApi extends HttpApiGroup.make("people")
         "Who is in the caller's organization, with each person's role. Any member may read it."
       ),
     // literal-case: HttpApi accessor name
-    HttpApiEndpoint.get("writePath", "/write-path", {
-      success: PeopleWritePath,
+    HttpApiEndpoint.get("setUp", "/set-up", {
+      success: OrganizationSetUp,
       error: StorageUnavailable
-    }).annotate(OpenApi.Summary, "Read the People writer for the caller's organization"),
+    })
+      .annotate(OpenApi.Summary, "Whether the caller's organization is set up")
+      .annotate(
+        OpenApi.Description,
+        "Until an operator has set up the organization its people can be read and not changed: adding a person, changing a role and removing a person are refused. Any member may read it."
+      ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("add", "/", {
       payload: AddPerson,
@@ -150,7 +155,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
       .annotate(OpenApi.Summary, "Add a person who has signed up, with a role")
       .annotate(
         OpenApi.Description,
-        "Adds a person by the email they signed up with; no email is sent. Answers 200 either way: the person added (or already there with that role), or why not (`AddPersonProblem`: nobody signed up with that email, or they are already a member with another role). In an organization the access model holds, an add recorded before the list showed it answers 202 `ListBehind`, with the person and a sentence saying the list follows. Needs the admin role."
+        "Adds a person by the email they signed up with; no email is sent. Answers 200 either way: the person added (or already there with that role), or why not (`AddPersonProblem`: nobody signed up with that email, or they are already a member with another role). An add recorded before the list showed it answers 202 `ListBehind`, with the person and a sentence saying the list follows. Needs the admin role."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("setRole", "/:memberId/role", {
@@ -162,7 +167,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
       .annotate(OpenApi.Summary, "Change a person's role")
       .annotate(
         OpenApi.Description,
-        "Changes a member's role. Refused with 409 `LastAdmin` when it would leave the organization with no admin. In an organization the access model holds, a change recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
+        "Changes a member's role. Refused with 409 `LastAdmin` when it would leave the organization with no admin. A change recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.delete("remove", "/:memberId", {
@@ -173,7 +178,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
       .annotate(OpenApi.Summary, "Remove a person from the organization")
       .annotate(
         OpenApi.Description,
-        "Removes a member from the organization and answers 204 with no body. Refused with 409 `LastAdmin` when it would leave the organization with no admin. In an organization the access model holds, a removal recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
+        "Removes a member from the organization and answers 204 with no body. Refused with 409 `LastAdmin` when it would leave the organization with no admin. A removal recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
       ),
     HttpApiEndpoint.get("directoryChanges", "/directory-changes", {
       success: S.Array(HeldDirectoryChange.annotateKey({ description: "One held change" })).annotate({

@@ -62,6 +62,7 @@ run `bun run --cwd apps/inventory dev:https -- --port 5174`. It uses mkcert or t
 ## People and organizations
 
 A change on People is recorded in the model, and the model takes one only for an organization an operator has founded.
+The lightweight app founds nothing, so its People list can only be read. Teams and Roles still change there.
 `bun run dev` and `bun run start` found what their database stores each time they start, with the seeded account
 `priya@example-works.test` as the operator. The two seeded organizations keep all their people. An organization a
 person opened before this founding existed starts with its longest-standing admin, and the console names everyone who
@@ -78,8 +79,8 @@ bun cli/src/bin.main.ts admin found-organization --url <the printed HTTPS URL> -
 On this machine the command signs in as the local operator and needs no token. If `apps/inventory/.dev.vars` sets
 `AUTH_OPERATOR_EMAILS`, keep `priya@example-works.test` in the list or neither the start nor this command can found.
 
-The lightweight app founds nothing. Its models live in memory and it has no operator, so a new account there waits
-until an admin of a seeded organization adds it on People. To found an organization, use `bun run dev`.
+The lightweight app has no operator, so nobody can be added there and a new account keeps waiting. To add a person or
+found an organization, use `bun run dev`.
 
 ## Private telemetry
 

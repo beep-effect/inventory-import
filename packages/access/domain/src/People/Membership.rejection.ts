@@ -102,6 +102,32 @@ export class PersonNotFound extends Domain.Rejection(
 }
 
 /**
+ * Nobody has set up the organization on the model yet
+ *
+ * **Details**
+ *
+ * An operator founds an organization with the people it already has. Until then the record holds none of its people,
+ * so nothing is said of the member the command names: they may well be in the organization.
+ *
+ * @see {@link OrganizationState.Founded} for the state a change of members needs
+ * @category errors
+ */
+export class OrganizationNotFounded extends Domain.Rejection(
+  "OrganizationNotFounded",
+  {},
+  $I.named("OrganizationNotFounded", {
+    description: "Nobody has set up the organization on the model yet",
+    httpApiStatus: 409
+  })
+) {
+  /**
+   * A conflict: one Warn line naming who was refused what, with no stack (the error standard). A field, not a getter:
+   * the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Warn"
+}
+
+/**
  * The organization would be left with no admin
  *
  * **Details**
@@ -129,7 +155,7 @@ export class LastAdmin extends Domain.Rejection(
  * @see {@link openMembership} for the order in which membership checks can fail
  * @category errors
  */
-export type MembershipRefusal = NotPermitted | OperatorNotPermitted | PersonNotFound
+export type MembershipRefusal = NotPermitted | OperatorNotPermitted | OrganizationNotFounded | PersonNotFound
 
 /**
  * A member command reads the {@link Organization} and two {@link Member} records for the target and sender, keyed
@@ -185,7 +211,7 @@ const openSender = Effect.fn("Membership.openSender")(function* ({
   organization,
   sender
 }: Pick<MemberReads, "organization" | "sender">): Effect.fn.Return<OrganizationState.Founded, MembershipRefusal> {
-  if (!OrganizationState.guards.Founded(organization.state)) return yield* PersonNotFound.make({})
+  if (!OrganizationState.guards.Founded(organization.state)) return yield* OrganizationNotFounded.make({})
   if (!MemberState.isAdminIn(sender.state)) {
     return yield* NotPermitted.make({ required: "admin", held: MemberState.roleHeld(sender.state) })
   }
@@ -213,10 +239,11 @@ const openRecords = Effect.fn("Membership.openRecords")(function* ({
  *
  * It refuses, in this order: an operator of either kind ({@link OperatorNotPermitted}); a session that is not an
  * admin's or carries an agent ({@link NotPermitted}, holding the session's role); a sender that is not the person
- * acting ({@link NotPermitted}); another organization or one not founded ({@link PersonNotFound}); a sender the
- * record does not hold as an admin who is in ({@link NotPermitted}, holding the record's role); and a member who is
- * not in ({@link PersonNotFound}). The session is asked first, then the record, and the sender before the member,
- * so two admins demoting each other at once refuse the second as no longer an admin.
+ * acting ({@link NotPermitted}); another organization ({@link PersonNotFound}); one not founded
+ * ({@link OrganizationNotFounded}); a sender the record does not hold as an admin who is in ({@link NotPermitted},
+ * holding the record's role); and a member who is not in ({@link PersonNotFound}). The session is asked first, then the
+ * record, and the sender before the member, so two admins demoting each other at once refuse the second as no longer an
+ * admin.
  *
  * @see {@link openAdding} for the checks that stop before looking up the target member
  * @see {@link NotPermitted} for the authorization failure that precedes a target lookup
@@ -238,9 +265,9 @@ export const openMembership = Effect.fn("Membership.openMembership")(function* (
  * It refuses as {@link openMembership} does, in the same order, up to the member: an operator of either kind
  * ({@link OperatorNotPermitted}); a session that is not an admin's or carries an agent ({@link NotPermitted},
  * holding the session's role); a sender that is not the person acting ({@link NotPermitted}); another organization
- * or one not founded ({@link PersonNotFound}); and a sender the record does not hold as an admin who is in
- * ({@link NotPermitted}, holding the record's role). The member added is not asked here: who they are is the add's
- * own decision.
+ * ({@link PersonNotFound}); one not founded ({@link OrganizationNotFounded}); and a sender the record does not hold as
+ * an admin who is in ({@link NotPermitted}, holding the record's role). The member added is not asked here: who they
+ * are is the add's own decision.
  *
  * @see {@link openMembership} for the corresponding checks on an existing membership
  * @category programs

@@ -26,6 +26,7 @@ import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTra
 import { OrganizationRecord } from "@inventory/access-domain/Organization/OrganizationRecord.view"
 import type { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
 import type * as GroupsHandlers from "@inventory/access-domain/People/Groups.handler"
+import type { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
 import type * as PeopleHandlers from "@inventory/access-domain/People/People.handler"
 import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
@@ -33,12 +34,14 @@ import type * as SessionHandlers from "@inventory/access-domain/Session/Session.
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import type { CurrentAgent } from "@inventory/kernel/Agent"
 
-it("keeps all direct site handlers on the four stores, actor, agent and random source", () => {
+it("keeps all direct site handlers on the four stores, the member commands, actor, agent and random source", () => {
   // Check every export of these modules, including handlers called outside the HTTP endpoints.
   type Direct = typeof ActivityHandlers & typeof GroupsHandlers & typeof PeopleHandlers & typeof SessionHandlers
   type Stores = AuditTrailStore | GroupStore | PeopleStore | MemberDirectory
   type SiteRequirements = Effect.Services<ReturnType<Direct[keyof Direct]>>
-  expectTypeOf<SiteRequirements>().toExtend<Stores | CurrentActor | CurrentAgent | SecureRandom.SecureRandom>()
+  expectTypeOf<SiteRequirements>().toExtend<
+    Stores | MemberCommands | CurrentActor | CurrentAgent | SecureRandom.SecureRandom
+  >()
 })
 
 /** The tags of a list of commands, in order. */

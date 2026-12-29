@@ -34,7 +34,7 @@ import type { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPos
 import { SeededAccounts, TestDatabase, testOrigin } from "./support/app.ts"
 import { itemRowStored } from "./support/itemRows.ts"
 import type { TrialApp } from "./support/trialApp.ts"
-import { callSite, loginWithOrg, mergeCookies, openTrialApp, readJson } from "./support/trialApp.ts"
+import { callSite, foundTrialPrairie, loginWithOrg, mergeCookies, openTrialApp, readJson } from "./support/trialApp.ts"
 import {
   JsonArray,
   McpErrorResponse,
@@ -274,12 +274,23 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         D1Binding | FileSystem.FileSystem | Scope.Scope | SqlClient.SqlClient
       > {
         const site = yield* openTrialApp({ pluginRoutes: true })
+        yield* foundTrialPrairie(site)
         const challenge = yield* challengeFor
         const danaPrairie = yield* loginWithOrg({
           site,
           email: "dana@example-works.test",
           organizationId: "org_prairie"
         })
+        // The model removes a person it knows: this one joins it by email and keeps their membership.
+        const joined = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/v1/people",
+          cookie: Cookies.toCookieHeader(danaPrairie),
+          jsonBody: { email: "mcp-member@example-works.test", role: "viewer" }
+        })
+        expect(joined.status).toBe(200)
+        yield* site.settled
 
         const created = yield* callSite({
           site,
@@ -411,6 +422,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           cookie: Cookies.toCookieHeader(danaPrairie)
         })
         expect(removed.status).toBe(204)
+        yield* site.settled
         const removedRead = yield* readFacets({ site, bearer: prairieToken })
         expect(removedRead.status).toBe(403)
         const removedMcp = yield* listItemsCall({ site, bearer: prairieToken, id: "m-p-2" })
