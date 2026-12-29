@@ -705,11 +705,11 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, BoundariesFindi
       where: "packages/catalog/contract/src/Item.read.ts",
       imported: "drizzle-orm"
     }),
-    "err:   packages/catalog/contract/src/Item.read.ts imports drizzle-orm: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts"
+    "err:   packages/catalog/contract/src/Item.read.ts imports drizzle-orm: Drizzle is imported only in @beep/d1, @beep/better-auth, @beep/postgres, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts"
   ],
   DeclaresDrizzle: [
     BoundariesFinding.cases.DeclaresDrizzle.make({ name: "@inventory/catalog-contract", dependency: "drizzle-orm" }),
-    "err:   @inventory/catalog-contract declares drizzle-orm: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema"
+    "err:   @inventory/catalog-contract declares drizzle-orm: only @beep/d1, @beep/better-auth, @beep/postgres, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema"
   ],
   TableOutside: [
     BoundariesFinding.cases.TableOutside.make({
@@ -731,7 +731,7 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, BoundariesFindi
       where: "packages/access/web/src/Access/Auth.browser.ts",
       specifier: "@beep/better-auth/BetterAuth"
     }),
-    "err:   packages/access/web/src/Access/Auth.browser.ts imports @beep/better-auth/BetterAuth: a web package imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4)"
+    "err:   packages/access/web/src/Access/Auth.browser.ts imports @beep/better-auth/BetterAuth: a web package imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1, @beep/better-auth and @beep/postgres runs on Drizzle (docs/standards/tables.md, TB-4)"
   ],
   HostOutside: [
     BoundariesFinding.cases.HostOutside.make({
@@ -745,7 +745,7 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, BoundariesFindi
       where: "apps/inventory/src/web/Shell/Preload.browser.ts",
       specifier: "@beep/d1/Drizzle"
     }),
-    "err:   apps/inventory/src/web/Shell/Preload.browser.ts imports @beep/d1/Drizzle: the app's browser code, outside its server side (its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/), imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries"
+    "err:   apps/inventory/src/web/Shell/Preload.browser.ts imports @beep/d1/Drizzle: the app's browser code, outside its server side (its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and anywhere in apps/model/), imports only a driver's browser half (@beep/better-auth/Client, @beep/better-auth/ClientSchema), since the rest of @beep/d1, @beep/better-auth and @beep/postgres runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries"
   ],
   OneFileKey: [
     BoundariesFinding.cases.OneFileKey.make({
