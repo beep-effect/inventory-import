@@ -53,6 +53,7 @@ import { ImportPlace } from "@inventory/catalog-contract/Import/values/ImportPla
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
+import { PressStanding } from "@inventory/catalog-contract/Import/values/PressStanding.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -1049,6 +1050,29 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* imports.table(draft, actor.organizationId)
   })
 
+  // Asked from the rows alone, so a page loaded again while an import is written is answered at once.
+  // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
+  const press = Effect.fn("imports.press")(function* ({
+    params
+  }: {
+    readonly params: { readonly id: ImportId; readonly commandId: ConfirmId }
+  }): Effect.fn.Return<PressStanding, ImportNotFound | StorageUnavailable, CurrentActor> {
+    const actor = yield* CurrentActor
+    const { commandId } = params
+    const asked = { importId: params.id, organizationId: actor.organizationId }
+    const draft = yield* imports.find(params.id, actor.organizationId)
+    if (O.isNone(draft)) return yield* missing(actor)
+    // The waiting presses first: a press recorded between the two reads is then found in the second.
+    const waits = yield* commands.confirmWaits({ ...asked, commandId })
+    const events = yield* results.history(asked)
+    const recorded = A.some(
+      events,
+      StoredEvent.match({ Confirmed: ({ confirm }) => confirm === commandId, TakenBack: () => false })
+    )
+    if (recorded) return PressStanding.Enum.Recorded
+    return waits ? PressStanding.Enum.Sent : PressStanding.Enum.NotReceived
+  })
+
   const recordCsv = Effect.fn("imports.recordCsv")(function* (input: {
     readonly actor: Member
     readonly press: string
@@ -1537,6 +1561,7 @@ export const importsEndpoints = Effect.gen(function* () {
     recordReviewDownload,
     get,
     table,
+    press,
     open,
     confirmed,
     commit,

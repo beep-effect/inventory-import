@@ -317,6 +317,43 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       ]).toEqual([0, 0, 0, 0, 25, 25])
     })
   )
+
+  it.effect(
+    "a press whose plan the nightly sweep keeps before its items are written reads as recorded, of an import that is not open",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      ConfirmErrors | SqlError.SqlError,
+      TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const sql = yield* SqlClient.SqlClient
+      const marcus = as("mem_marcus")
+      const table = yield* stage(new File([clean], "items_clean.csv"))
+      const staged = yield* delivering(upload({ client, table }).pipe(marcus))
+      const payload = ConfirmRequest.make(pressed(staged))
+      const { commandId } = payload
+      const told = Effect.gen(function* () {
+        const standing = yield* client.imports.press({ params: { id: staged.id, commandId } })
+        const view = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } })
+        return [standing, view.status]
+      }).pipe(marcus, delivering)
+      yield* host.itemWriter.close
+      yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(marcus, delivering)
+      yield* statusOf({ importId: staged.id, memberId: "mem_marcus" }).pipe(
+        Effect.repeat({ until: O.exists(ImportState.itemsBeingWritten), times: 2000 }),
+        delivering
+      )
+      // What the sweep records of a plan a day old whose import the model holds as confirmed.
+      yield* sql`UPDATE confirmPlan SET kept = 1 WHERE commandId = ${commandId}`
+      const kept = yield* told
+      expect(kept).toEqual(["Recorded", "Imported"])
+
+      yield* host.itemWriter.open
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const written = yield* told
+      expect(written).toEqual(["Recorded", "Imported"])
+    }, Effect.ensuring(host.itemWriter.open))
+  )
 })
 
 layer(testAppOn(lossy.models))("a piece of the item writer that is run again, on D1", (it) => {

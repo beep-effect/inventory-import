@@ -27,6 +27,12 @@ export const ReviewNotice = S.TaggedUnion({
   OtherConfirm: {},
   SignedOutConfirm: {},
   ConfirmHeld: {},
+  PressChecking: {},
+  PressCheckingLater: {},
+  PressArrived: {},
+  PressLost: {},
+  PressUnknown: {},
+  PressNotFoundOut: {},
   NoneImported: {},
   AnotherDraft: {},
   ReviewDownloadRow: {},
@@ -65,6 +71,12 @@ export declare namespace ReviewNotice {
     | { readonly _tag: "OtherConfirm" }
     | { readonly _tag: "SignedOutConfirm" }
     | { readonly _tag: "ConfirmHeld" }
+    | { readonly _tag: "PressChecking" }
+    | { readonly _tag: "PressCheckingLater" }
+    | { readonly _tag: "PressArrived" }
+    | { readonly _tag: "PressLost" }
+    | { readonly _tag: "PressUnknown" }
+    | { readonly _tag: "PressNotFoundOut" }
     | { readonly _tag: "NoneImported" }
     | { readonly _tag: "AnotherDraft" }
     | { readonly _tag: "ReviewDownloadRow" }
@@ -103,6 +115,16 @@ export const reviewNotices = {
     SignedOutConfirm: "Not imported: you are signed out",
     ConfirmHeld:
       "Nothing was confirmed. Your decisions are kept in this browser; confirm again once you are signed in as yourself.",
+    PressChecking:
+      "You pressed Import just before this page was loaded again. The app is checking whether the press arrived.",
+    PressCheckingLater: "The app is checking what came of your press on Import.",
+    PressArrived: "Your press on Import arrived. This page shows what came of it as soon as it is known.",
+    PressLost:
+      "Your press on Import has not gone through so far, and this import is still open. Once its rows are shown, you can press Import again: two presses never import the file twice.",
+    PressUnknown:
+      "Your press on Import arrived, but this import is still open and the app cannot tell yet what came of the press. Once its rows are shown, you can check them and press Import again: two presses never import the file twice.",
+    PressNotFoundOut:
+      "The app could not find out what came of your press on Import. Load this page again to ask again.",
     NoneImported: "Nothing was imported",
     AnotherDraft:
       "This review was showing decisions another person made in this browser, not saved yet. It now shows the import for you: check it, then import.",
@@ -293,6 +315,48 @@ export const reviewNotices = {
       sourceHash: "e7e5a8f44f83a31e7657e53f61dc8066c59ffa5322237c08849d42564b0507c3",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    PressChecking: modelEntry({
+      text: "Pulsaste Importar justo antes de que esta página se cargara de nuevo. La aplicación está comprobando si la pulsación llegó.",
+      sourceHash: "5bef872bcf86ab1c5c78c262e5d258094b62573b94a3ce0363745f6a19c7aec2",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    PressCheckingLater: modelEntry({
+      text: "La aplicación está comprobando qué resultó de tu pulsación en Importar.",
+      sourceHash: "664af06288c5c1532a0399cf03483162a0fc80ed0db19a522a5b47b4b57ae91a",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    PressArrived: modelEntry({
+      text: "Tu pulsación en Importar llegó. Esta página muestra el resultado en cuanto se sepa.",
+      sourceHash: "fb91f4357b3f0e21eb1115ac479f52e2285f7b88e8efb8c1cee74ce3d09dce8f",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    PressLost: modelEntry({
+      text: "Tu pulsación en Importar no se ha completado hasta ahora, y esta importación sigue abierta. Cuando se muestren sus filas, puedes pulsar Importar de nuevo: dos pulsaciones nunca importan el archivo dos veces.",
+      sourceHash: "7f9295b3f6d7400bca58f54a5e04486233e20f4fd885b0b0d95b36ac50a37536",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    PressUnknown: modelEntry({
+      text: "Tu pulsación en Importar llegó, pero esta importación sigue abierta y la aplicación todavía no puede saber qué resultó de la pulsación. Cuando se muestren sus filas, puedes revisarlas y pulsar Importar de nuevo: dos pulsaciones nunca importan el archivo dos veces.",
+      sourceHash: "e15a229408dbf303066eafd3a7823dda66760517b12b90d48ba762602043965e",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
+      reviewed: false
+    }),
+    PressNotFoundOut: modelEntry({
+      text: "La aplicación no ha podido averiguar qué resultó de tu pulsación en Importar. Carga esta página de nuevo para volver a preguntarlo.",
+      sourceHash: "8d9cc844599c82512593f35670813ffe664f9e30917d20e481e8d3d4699b5339",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-28",
       reviewed: false
     }),
     NoneImported: modelEntry({

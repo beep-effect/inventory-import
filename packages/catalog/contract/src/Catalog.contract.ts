@@ -40,11 +40,13 @@ import {
 import { DownloadRequest, RemoveRequest, ReviewDownloadRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { DiscordChannelId } from "./Import/values/DiscordChannelId.value.ts"
 import { PastImport } from "./Import/values/PastImport.value.ts"
+import { PressStanding } from "./Import/values/PressStanding.value.ts"
 import { ItemQuery } from "./Item/values/ItemQuery.value.ts"
 import { StagingOutcome } from "./Staging/FileProblem.read.ts"
 import { StagedTable } from "./Staging/Staged.read.ts"
 import { UploadChunk, UploadDiscard, UploadStart } from "./Staging/Upload.payload.ts"
 import { $I } from "./internal/identity.ts"
+import { ConfirmId } from "./values/ConfirmId.id.ts"
 import { ImportId } from "./values/ImportId.id.ts"
 import { ReasonForPerson } from "./values/ReasonForPerson.value.ts"
 import { RowId } from "./values/RowId.id.ts"
@@ -257,6 +259,20 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(
         OpenApi.Description,
         "The file's rows as they were staged. They never change after the upload, so the screen fetches them once. Any member may read it."
+      ),
+    // literal-case: HttpApi accessor name
+    HttpApiEndpoint.get("press", "/:id/presses/:commandId", {
+      params: {
+        ...importId,
+        commandId: ConfirmId.annotateKey({ description: "The id the press on Import was sent under (`commandId`)" })
+      },
+      success: PressStanding,
+      error: ImportNotFound
+    })
+      .annotate(OpenApi.Summary, "What became of one press on Import")
+      .annotate(
+        OpenApi.Description,
+        "For a page loaded again just after a press: whether that press is `Recorded` on the import, `Sent` to be recorded, or `NotReceived` so far. Read from the stored rows alone, so it answers at once while an import is being written. `NotReceived` can still change while the request may be on its way; `Sent` does not say the import was made. Any member may read it."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("commit", "/:id/commit", {

@@ -24,7 +24,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { perKey } from "@beep/browser/PerKey"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { CommitRejection, DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
@@ -50,8 +50,12 @@ import { importViewOf, importViewShownOf } from "../Import/ImportView.atoms.ts"
 import { importRefusalFor } from "../Import/ImportWords.rules.ts"
 import { askImportAgain, importReviewOf } from "../Import/Imports.atoms.ts"
 import { putConfirmed } from "../Import/Imports.runtime.ts"
+import { keepPress, pressAnswered } from "../Import/PressBefore.atoms.ts"
 import { forgetReview, holdOf } from "./ReviewDraft.atoms.ts"
 import { ConfirmHold } from "./values/ConfirmHold.value.ts"
+
+/** Whether the server answered the press, by refusing it: any other failure leaves open what became of it. */
+const isRefusal = S.is(CommitRejection)
 
 /** How long a held-back confirm waits before the newer picture is asked for again. */
 const heldAskedAgainAfter = "2 seconds"
@@ -299,8 +303,10 @@ const send = Effect.fnUntraced(function* (input: {
     return failed()
   }
   // The press's own id, made once here and sent again with any retry of this request.
+  const commandId = ConfirmId.make(SecureRandom.uuidV4Unsafe())
+  const key = keepPress({ registry, id, commandId })
   yield* ConfirmRequest.makeEffect({
-    commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
+    commandId,
     seen: named.seen,
     shown: named.shown
   }).pipe(
@@ -316,6 +322,7 @@ const send = Effect.fnUntraced(function* (input: {
     onceEnded((exit) =>
       Exit.match(exit, {
         onSuccess: (view) => {
+          pressAnswered({ registry, key })
           const onScreen = registry.get(holdOf(id)).onScreen
           registry.update(holdOf(id), (now) => ConfirmHold.make(Struct.assign(now, { out: false, heldBack: O.none() })))
           putConfirmed({ registry, view })
@@ -329,6 +336,8 @@ const send = Effect.fnUntraced(function* (input: {
               // Cut off (the page's runtime let go): nothing is said, and the import's picture says what was written.
               onNone: failed,
               onSome: (error) => {
+                // A lost answer leaves the press kept: a page loaded again then asks what became of it.
+                if (isRefusal(error)) pressAnswered({ registry, key })
                 if (DraftMoved.is(error)) return heldBackBy({ registry, id, pressedOn, error })
                 // Closed already, or the answer was lost: said, and the import's picture says what was written.
                 const reader = registry.get(readerWording)

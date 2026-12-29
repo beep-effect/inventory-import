@@ -40,7 +40,7 @@ import { catalogKeys } from "../Catalog.data.ts"
 import { catalogModel } from "../Catalog.runtime.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { atLeastShown, importMatching } from "../Import/Imports.atoms.ts"
-import { beingTakenBack, unwritten, writingTakesLong } from "./ResultStep.rules.ts"
+import { beingTakenBack, resultUnderTitle, unwritten, writingTakesLong } from "./ResultStep.rules.ts"
 
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type CountsError = Effect.Error<ReturnType<MemberClient["ImportResultCounts"]>>
@@ -425,8 +425,25 @@ const viewAfterWrittenOf = perKey((id: ImportId) =>
   })
 )
 
+/** The model's answer as the step draws it, under the title of the page's last read of the import. */
+const drawnAnswer = (input: {
+  readonly answer: ResultAnswer
+  readonly view: O.Option<ImportView>
+  readonly passed: boolean
+}): ResultAnswer =>
+  ResultAnswer.$match(input.answer, {
+    Counted: (counted) =>
+      input.view.pipe(
+        O.flatMap((view) => resultUnderTitle({ view, counted: counted.result })),
+        O.match({ onNone: () => counted, onSome: (result) => ResultAnswer.Counted({ result }) })
+      ),
+    Writing: (writing) => (input.passed ? ResultAnswer.Writing({ confirmed: O.none() }) : writing),
+    Stored: (stored) => stored
+  })
+
 /**
- * One import's Result as the step shows it: the model's answer when the model has a confirm of it, the result its view
+ * One import's Result as the step shows it: the model's answer when the model has a confirm of it (its view's own
+ * counts while the two tell of different sides of a take-back), the result its view
  * keeps when it has none, and "Writing your items" while the model's wait ran out or neither holds the result of a
  * confirmed import yet, said from today's read alone until the model's first answer. Any other failure is the read's
  * failure.
@@ -454,10 +471,9 @@ export const resultAnswerOf = perKey((id: ImportId) =>
     return AsyncResult.flatMap(model, (answer, answered) =>
       O.match(answer, {
         onSome: (shown) =>
-          AsyncResult.success<ResultAnswer>(
-            passed && ResultAnswer.$is("Writing")(shown) ? ResultAnswer.Writing({ confirmed: O.none() }) : shown,
-            { waiting: answered.waiting }
-          ),
+          AsyncResult.success(drawnAnswer({ answer: shown, view: AsyncResult.value(get(importViewOf(id))), passed }), {
+            waiting: answered.waiting
+          }),
         onNone: () =>
           AsyncResult.map(get(importViewOf(id)), (view): ResultAnswer =>
             unwritten(view)

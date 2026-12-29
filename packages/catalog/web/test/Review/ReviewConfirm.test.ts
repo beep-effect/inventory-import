@@ -14,6 +14,7 @@ import type * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -45,6 +46,7 @@ import { tabQueueOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { reviewQueueKey } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { QueuedActRefused } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
 import type { HeldBack } from "@inventory/catalog-web/Draft/values/HeldBack.value"
+import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
 import {
   ActHeld,
@@ -55,6 +57,8 @@ import {
 } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { importTableOf, importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
+import { pressKey } from "@inventory/catalog-web/Import/PressBefore.rules"
+import { KeptPress } from "@inventory/catalog-web/Import/values/KeptPress.value"
 import { liveReviewPressOf, liveReviewWaitingOf } from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { commitReview, importBlocked } from "@inventory/catalog-web/Review/ReviewBody.runtime"
 import {
@@ -68,6 +72,7 @@ import { currentLiveReviewOf } from "@inventory/catalog-web/Review/ReviewStep.at
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 
@@ -116,7 +121,7 @@ vi.mock("@inventory/ui/components/toast", () => toastModule)
 vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
 /** What the server refuses a confirm with. */
-type Refusal = DraftMoved | AlreadyImported
+type Refusal = DraftMoved | AlreadyImported | StorageUnavailable
 
 const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
 
@@ -260,6 +265,41 @@ describe("the review's confirm", () => {
       t.press()
       yield* settle
       expect(t.confirms.length).toBe(1)
+    })
+  )
+
+  it.effect.each([
+    { came: "lost", kept: true, ends: Exit.fail(StorageUnavailable.make({ during: "Write" })) },
+    {
+      came: "a refusal",
+      kept: false,
+      ends: Exit.fail(DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), change: 0 }))
+    },
+    {
+      came: "imported",
+      kept: false,
+      ends: Exit.succeed(viewAt({ id: importNo(62), change: 1, status: "Imported", result: O.none() }))
+    }
+  ])(
+    "keeps the press for a page loaded again until its answer: $came",
+    Effect.fnUntraced(function* ({ kept, ends }): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const { storage } = yield* installTabStorage()
+      const id = importNo(62)
+      const t = yield* world(id)
+      const key = pressKey({ actor: MemberRef.of(owner), id })
+      t.press()
+      yield* settle
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      const { commandId } = first.payload
+      const keeps = () =>
+        O.fromNullOr(storage.getItem(key)).pipe(
+          O.flatMap(KeptPress.FromJson.decodeOption),
+          O.map((press) => press.commandId)
+        )
+      expect(keeps()).toEqual(O.some(commandId))
+      yield* Deferred.done(first.answer, ends)
+      yield* settle
+      expect(keeps()).toEqual(kept ? O.some(commandId) : O.none())
     })
   )
 
