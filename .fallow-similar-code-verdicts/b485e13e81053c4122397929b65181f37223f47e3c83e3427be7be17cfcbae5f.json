@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b485e13e81053c4122397929b65181f37223f47e3c83e3427be7be17cfcbae5f",
+  "review_key": "similar-code:review:v1:c1f4cee8d751e24146c41b0ef92745ac23e94308dfb0582013a1b2f6903aa3f0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "usePrimaryAnswer returns a grid row's one small answer control, with a pick's choices in a panel. RowCard draws a whole queue card, with touch-sized answers, every choice laid out on the card, the reason and the rival row. Both match on RowAnswer, whose rule answerOf already owns; the controls differ for each surface."
+}
