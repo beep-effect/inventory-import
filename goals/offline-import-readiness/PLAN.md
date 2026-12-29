@@ -15,7 +15,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 0 | [Write this packet](#step-0-the-packet) | `bun run beep docs check` passes and `bun run beep docs links explorations/local-first-import` lists the goal | done |
 | 1 | [One local reader for a CSV and a workbook](#step-1-the-local-reader) | The reader's corpora read the same offline and online | todo |
 | 2 | [The driver says why it did not open](#step-2-the-driver) | Driver tests, one for each cause | todo |
-| 3 | [The measuring command and the first readings](#step-3-the-first-readings) | Readings in `history/`, repeated by one command | todo |
+| 3 | [The measuring command and the first readings](#step-3-the-first-readings) | Readings in `history/`, repeated by one command | done |
 | 4 | [Saved work: schemas, contract and worker](#step-4-saved-work) | Upgrade, refusal and full-disk tests in the local package | todo |
 | 5 | [The page: any file, recovery and one review a revision](#step-5-the-page) | Tests for each line of the recovery table and a count of reviews | todo |
 | 6 | [Screens](#step-6-screens) | Component tests, then seen on screen | todo |
