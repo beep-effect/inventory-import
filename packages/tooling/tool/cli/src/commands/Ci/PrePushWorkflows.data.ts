@@ -52,7 +52,7 @@ export const plannedWorkflows: ReadonlyArray<WorkflowFingerprint> = [
   }),
   WorkflowFingerprint.make({
     file: "fleet-proofs-nightly.yml",
-    sha256: "90957b4ad4c4e6990cb756ca7de6a6bf46525af007efcc48d9150bb6faad0114"
+    sha256: "64351b1694a392714d573f164ad160441f8376ad280b5c8fd9bdfd520bf79a6a"
   }),
   WorkflowFingerprint.make({
     file: "fleet-reference.yml",
@@ -68,7 +68,7 @@ export const plannedWorkflows: ReadonlyArray<WorkflowFingerprint> = [
   }),
   WorkflowFingerprint.make({
     file: "proofs-nightly.yml",
-    sha256: "8002cee2c45d87b78effd0b409da08dbb1f270951705ad9798dcb5e0a976ec0a"
+    sha256: "dffd47b81cb958f5a25c8cc8ab1859d33db13a790a44ee641ea4f85aeca513af"
   }),
   WorkflowFingerprint.make({
     file: "reference.yml",

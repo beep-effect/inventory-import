@@ -208,6 +208,11 @@ export declare namespace WorkflowRun {
  */
 export class WorkflowJob extends S.Opaque<WorkflowJob, { readonly brand: unique symbol }>()(
   S.Struct({
+    id: S.Int.pipe(
+      S.annotateKey({ description: "The job's id, which is also its check run's; absent in older caches" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     name: S.String.pipe(S.annotateKey({ description: "The job's name, as the list of checks shows it" })),
     conclusion,
     runner_id: S.Int.pipe(
@@ -236,6 +241,7 @@ export declare namespace WorkflowJob {
    * @category models
    */
   export interface Encoded {
+    readonly id?: number
     readonly name: string
     readonly conclusion: Conclusion.Encoded | null
     readonly created_at: string

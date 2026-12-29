@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -23,7 +24,7 @@ import * as Digest from "effect/crypto/Digest"
 import { RepoError } from "../src/Cli.errors.ts"
 import { given } from "../src/Groups.command.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { buildQuick } from "../src/commands/Hook/BuildQuick.task.ts"
+import { buildQuick, buildSharedQuick } from "../src/commands/Hook/BuildQuick.task.ts"
 import type { QuickHook } from "../src/commands/Hook/Quick.schema.ts"
 import { QuickRecord, QuickStamp } from "../src/commands/Hook/Quick.schema.ts"
 import { shareHooks } from "../src/commands/Hook/ShareHooks.task.ts"
@@ -64,8 +65,8 @@ const decodeSettings = S.decodeEffect(
   S.fromJsonString(S.Struct({ hooks: S.Struct({ PreToolUse: HookList, PostToolUse: HookList }) }))
 )
 
-type Services = Repo | FileSystem.FileSystem | Digest.Digest | Scope.Scope
-type Failure = RepoError | S.SchemaError | PlatformError.PlatformError
+type Services = Repo | FileSystem.FileSystem | Path.Path | Digest.Digest | Scope.Scope
+type Failure = RepoError | S.SchemaError | PlatformError.PlatformError | PlatformError.BadArgument
 
 /** What a hook answered, and whether the full command was started for it. */
 interface Answer {
@@ -304,6 +305,75 @@ layer(Digest.layerWebCrypto)("the prebuilt hook file", (it) => {
           expect(A.dedupe(A.map(lines, ({ build }) => build))).toHaveLength(2)
           const left = yield* repo.run("ls", ["-A", repo.dirname(file)])
           expect(Str.split("\n")(Str.trim(left.stdout))).toEqual(["hook-quick.js", "hook-quick.ndjson"])
+        })
+      ),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "is built by the timed refresh only when that moved the checkout and the file no longer matches",
+    () =>
+      inClone(
+        Effect.fnUntraced(function* ({ ask, file, shared }: Clone): Effect.fn.Return<void, Failure, Services> {
+          const repo = yield* Repo
+          const unit = yield* repo.text(`${checkout}${cli}/systemd/inventory-import-edit-hook.service`)
+          const steps = A.filter(Str.split("\n")(unit), Str.startsWith("ExecStart="))
+          expect(steps).toHaveLength(2)
+          const bundlings: Array<string> = []
+          const counted = repoRunLayer((tool, args, options) => {
+            if (A.contains(args, "build")) bundlings.push(tool)
+            return repo.run(tool, args, options)
+          })
+          // The service's own two git steps, then the step its drop-in adds.
+          const timed = Effect.gen(function* () {
+            yield* Effect.forEach(
+              steps,
+              Effect.fnUntraced(function* (step): Effect.fn.Return<void, RepoError, Repo> {
+                const words = Str.split(" ")(Str.replaceAll(step, "${EDIT_ROOT}", shared))
+                const ran = yield* repo.run("/usr/bin/git", A.drop(words, 1))
+                expect(ran.code).toBe(0)
+              }),
+              { concurrency: 1 }
+            )
+            return yield* buildSharedQuick({ moved: true }).pipe(given(counted))
+          })
+          const landed = Effect.fnUntraced(function* (name: string): Effect.fn.Return<void, RepoError, Repo> {
+            const path = repo.join(repo.root, name)
+            const text = (yield* repo.exists(path)) ? yield* repo.text(path) : ""
+            yield* repo.write(path, `${text}// landed\n`)
+            yield* committed("a landed change")
+            yield* repo.run("git", ["branch", "-f", "main", "HEAD"])
+          })
+          const first = yield* repo.text(file)
+
+          const idle = yield* timed
+          expect(idle).toContain("moved nothing")
+
+          yield* landed("docs/page.ts")
+          const matching = yield* timed
+          expect(matching).toContain("matches its sources")
+          expect(bundlings).toEqual([])
+          const kept = yield* repo.text(file)
+          expect(kept).toBe(first)
+
+          yield* landed(rules)
+          const built = yield* timed
+          expect(built).toContain("Built")
+          expect(bundlings).toHaveLength(2)
+          const answer = yield* ask({ hook: "bash", payload: quiet })
+          expect(answer).toEqual(answered)
+
+          // Out of date with nothing moved: the next move or install mends it, and no timer tries again and again.
+          yield* repo.write(file, first)
+          const still = yield* timed
+          expect(still).toContain("moved nothing")
+          expect(bundlings).toHaveLength(2)
+
+          yield* repo.run("rm", [file])
+          yield* landed("docs/page.ts")
+          const missing = yield* timed
+          expect(missing).toContain("Built")
+          expect(bundlings).toHaveLength(4)
         })
       ),
     { timeout: 60_000 }

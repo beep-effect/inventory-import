@@ -11,6 +11,7 @@ import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -24,9 +25,9 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { isolatedGit } from "../../internal/isolatedGit.ts"
-import { sharedSources } from "./LatestEdit.task.ts"
+import { nominatedSources } from "./LatestEdit.task.ts"
 import { QuickStamp } from "./Quick.schema.ts"
-import { digestOf, stamped } from "./Quick.task.ts"
+import { digestOf, isCurrent, stamped } from "./Quick.task.ts"
 
 const entry = "commands/Hook/Quick.main.ts"
 
@@ -120,6 +121,17 @@ const rotated = Effect.fn("BuildQuick.rotated")(function* (
     yield* fs.rename(record, Str.replace(/\.ndjson$/, ".1.ndjson")(record))
 })
 
+/** Where the built file of the clone that holds `dir` lies, with its record beside it. */
+const builtFile = Effect.fn("BuildQuick.builtFile")(function* (dir: string): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  const common = yield* tool({
+    name: "git",
+    args: ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    cwd: dir
+  })
+  return repo.join(common, "beep", "hook-quick.js")
+})
+
 /**
  * Builds the file from one checkout's command sources and answers its path, or none when they hold no entry to build.
  *
@@ -138,12 +150,8 @@ export const buildQuick = Effect.fn("BuildQuick.buildQuick")(function* (
   const fs = yield* FileSystem.FileSystem
   const present = yield* repo.exists(repo.join(dir, entry))
   if (!present) return O.none()
-  const common = yield* tool({
-    name: "git",
-    args: ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-    cwd: dir
-  })
-  const home = repo.join(common, "beep")
+  const file = yield* builtFile(dir)
+  const home = repo.dirname(file)
   yield* fs.makeDirectory(home, { recursive: true })
   const folder = yield* fs.makeTempDirectoryScoped({ directory: home, prefix: "hook-quick-" })
   const first = yield* bundled({ dir, folder })
@@ -155,7 +163,6 @@ export const buildQuick = Effect.fn("BuildQuick.buildQuick")(function* (
   const stamp = QuickStamp.make({ digest, inputs })
   const bun = yield* tool({ name: "bun", args: ["-p", "process.execPath"], cwd: dir })
   const text = yield* stamped({ bundle: `#!${bun}\n${bundle}`, stamp })
-  const file = repo.join(home, "hook-quick.js")
   const ready = repo.join(folder, "hook-quick.js")
   yield* fs.writeFileString(ready, text, { mode: 0o755 })
   yield* fs.rename(ready, file)
@@ -163,13 +170,32 @@ export const buildQuick = Effect.fn("BuildQuick.buildQuick")(function* (
   return O.some(file)
 }, Effect.scoped)
 
+/** Whether the last merge in a checkout moved it. Git writes `ORIG_HEAD` at each merge, also at one that moves nothing. */
+const lastMergeMoved = Effect.fn("BuildQuick.lastMergeMoved")(function* (
+  dir: string
+): Effect.fn.Return<boolean, RepoError, Repo> {
+  const repo = yield* Repo
+  const answer = yield* isolatedGit(repo).run("git", ["rev-parse", "--verify", "--quiet", "ORIG_HEAD"], { cwd: dir })
+  if (answer.code !== 0) return false
+  const head = yield* tool({ name: "git", args: ["rev-parse", "HEAD"], cwd: dir })
+  return head !== Str.trim(answer.stdout)
+})
+
 /**
- * `hook build`'s program: builds the file from the checkout this clone shares its hooks from.
+ * `hook build`'s program: builds the file from the checkout this clone shares its hooks from. With `moved` it is the
+ * last step of the timed refresh, and builds only when that refresh moved the checkout and the file no longer matches.
  *
  * @category programs
  */
-export const buildSharedQuick = Effect.gen(function* () {
-  const shared = yield* sharedSources()
+export const buildSharedQuick = Effect.fn("BuildQuick.buildSharedQuick")(function* (input: {
+  readonly moved: boolean
+}): Effect.fn.Return<string, BuildFailure | PlatformError.BadArgument, BuildServices | Path.Path> {
+  const shared = yield* nominatedSources()
+  if (input.moved && O.isSome(shared)) {
+    if (!(yield* lastMergeMoved(shared.value))) return "The last refresh moved nothing, so nothing was built."
+    const file = yield* builtFile(shared.value)
+    if (yield* isCurrent(file)) return `${file} matches its sources, so nothing was built.`
+  }
   const built = O.isSome(shared) ? yield* buildQuick(shared.value) : O.none<string>()
   if (O.isNone(built))
     return yield* RepoError.make({
