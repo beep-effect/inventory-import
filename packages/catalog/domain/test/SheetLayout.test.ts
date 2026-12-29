@@ -348,6 +348,59 @@ describe("the column a table starts in", () => {
 
   it.effect.each([
     {
+      name: "one, in the middle",
+      rows: [
+        [t("SKU"), Cell.empty, t("Unit")],
+        [t("A-1"), t("x"), t("Each")]
+      ],
+      message: 'Column B has no name in row 1; its cells are kept under "Column B".'
+    },
+    {
+      name: "two, one of them on the left",
+      rows: [
+        [Cell.empty, t("SKU"), t("Name"), Cell.empty, t("Unit")],
+        [n(1), t("A-1"), t("Bolt"), t("x"), t("Each")]
+      ],
+      message: 'Columns A and D have no name in row 1; their cells are kept under "Column A" and "Column D".'
+    }
+  ])(
+    "says under which label each column without a name is kept: $name",
+    Effect.fnUntraced(function* ({ rows, message }): Effect.fn.Return<void, RefusedFile> {
+      const table = yield* describeWorkbook({
+        fileName: "stock.xlsx",
+        sheets: [sheet(grid(rows), "Items")],
+        sheet: O.none(),
+        notes: []
+      })
+      expect(A.map(table.notes, (note) => note.message)).toEqual([message])
+    })
+  )
+
+  it.effect.each([
+    { name: "in the unnamed column itself", total: [t("Total"), Cell.empty, Cell.empty, n(11)], rows: [3] },
+    {
+      name: "in the first named column, after a row number",
+      total: [n(3), t("Subtotal"), Cell.empty, n(11)],
+      rows: [3]
+    },
+    { name: "in neither: a later column", total: [n(3), t("Bolt"), t("Total"), n(11)], rows: [] }
+  ])(
+    "knows a total by its label beside an unnamed first column: $name",
+    Effect.fnUntraced(function* ({ total, rows }): Effect.fn.Return<void, RefusedFile> {
+      const heads = [Cell.empty, t("Item Name"), t("SKU"), t("Qty")]
+      const table = yield* describeWorkbook({
+        fileName: "stock.xlsx",
+        sheets: [sheet(grid([heads, [n(1), t("Bolt"), t("A-1"), n(11)], total]), "Items")],
+        sheet: O.none(),
+        notes: []
+      })
+      const totals = A.filter(table.notes, (note) => note.kind === "TotalRow")
+      expect(A.flatMap(totals, (note) => note.rows)).toEqual(rows)
+    })
+  )
+
+  it.effect.each([
+    {
       name: "one row",
       rows: [[t("BLT-1"), n(5), t("loose")]],
       message: "Row 2 has values beyond the named columns, in C; they are not imported."

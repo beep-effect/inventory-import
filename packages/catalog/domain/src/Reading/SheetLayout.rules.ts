@@ -437,12 +437,14 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   const extraColumns = A.sort(A.dedupe(A.flatMap(rows, (row) => A.map(row.extra, ({ letter }) => letter))), byColumn)
   const withExtra = rowNumbers((row) => A.isReadonlyArrayNonEmpty(row.extra))
   const hiddenRows = rowNumbers((row) => row.hidden)
-  const totals = rowNumbers((row) =>
+  const startsWithTotal = (cells: ReadonlyArray<Cell>): boolean =>
     O.exists(
-      A.findFirst(row.cells, (cell) => !CellType.is.Empty(cell.type)),
+      A.findFirst(cells, (cell) => !CellType.is.Empty(cell.type)),
       (cell) => CellType.is.Text(cell.type) && totalWord.test(cell.text)
     )
-  )
+  // An unnamed column before the first heading may hold a total's label, or a row number beside it.
+  const beforeNamed = span.value.first - firstColumn
+  const totals = rowNumbers((row) => startsWithTotal(row.cells) || startsWithTotal(A.drop(row.cells, beforeNamed)))
   const spacedCells = rowNumbers((row) =>
     A.some(row.cells, (cell) => CellType.is.Text(cell.type) && cell.text !== Str.trim(cell.text))
   )
@@ -503,7 +505,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       note({
         kind: "EmptyHeader",
         level: "Warning",
-        message: `${unnamed.length === 1 ? "Column" : "Columns"} ${listOf(unnamed)} ${unnamed.length === 1 ? "has" : "have"} no name in row ${headerRow.rowNumber}; ${unnamed.length === 1 ? "its cells are" : "their cells are"} kept under "Column ${unnamed[0]}".`,
+        message: `${unnamed.length === 1 ? "Column" : "Columns"} ${listOf(unnamed)} ${unnamed.length === 1 ? "has" : "have"} no name in row ${headerRow.rowNumber}; ${unnamed.length === 1 ? "its cells are" : "their cells are"} kept under ${listOf(A.map(unnamed, (letter) => `"Column ${letter}"`))}.`,
         rows: [headerRow.rowNumber]
       })
     ),
