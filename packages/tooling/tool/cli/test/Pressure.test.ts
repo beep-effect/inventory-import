@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
@@ -13,15 +14,23 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
-import { lateChecks } from "../src/commands/Check/LateChecks.data.ts"
+import {
+  LateStep,
+  firstFailedSteps,
+  lateChecks,
+  lateRefusals,
+  lateRemainder,
+  lateSteps
+} from "../src/commands/Check/LateChecks.data.ts"
 import { ByFileLaw } from "../src/commands/Check/LawsByFile.schema.ts"
 import type { JobReason, PressureHarness } from "../src/commands/Check/Pressure.schema.ts"
 import { LateReading, LateTime, PressureTake } from "../src/commands/Check/Pressure.schema.ts"
@@ -704,6 +713,50 @@ describe("a window's refusals", () => {
       LateChecksFinding.cases.Fail.make({}),
       LateChecksFinding.cases.Unlisted.make({ check: "Unlisted job" }),
       LateChecksFinding.cases.Unlisted.make({ check: "The one check" })
+    ])
+  })
+
+  it("adds the step shares and the remainder up to every late refusal, job by job", () => {
+    const counted = A.map([...lateSteps, lateRemainder], (row) => row.share * lateRefusals)
+    expect(Num.sumAll(counted)).toBeCloseTo(2324)
+    const byJob = A.map(lateChecks, (row) => ({
+      job: row.check,
+      count: A.reduce(firstFailedSteps, 0, (sum, [job, , , count]) => (job === row.check ? sum + count : sum))
+    }))
+    expect(byJob).toEqual(
+      A.map(lateChecks, (row) => ({
+        job: row.check,
+        count: Math.round(O.getOrElse(row.share, () => -1) * lateRefusals)
+      }))
+    )
+  })
+
+  it("refuses a step row without a stage or without a share", () => {
+    const read = S.decodeUnknownOption(LateStep)
+    assertSome(
+      read({ check: "The one check", stage: "ci", share: 0 }),
+      LateStep.make({ check: "The one check", stage: "ci", share: 0 })
+    )
+    assertNone(read({ check: "The one check", share: 0 }))
+    assertNone(read({ check: "The one check", stage: "ci" }))
+  })
+
+  it("refuses a workflow step that is on neither the committed step list nor the edit stage", () => {
+    const step = (name: string) => `      - name: ${name}\n        run: bun run beep check packages`
+    const committed = A.map(lateSteps, (row) => row.check)
+    const editStage = ByFileLaw.literals
+    const judged = (names: ReadonlyArray<string>) =>
+      lateCheckFindings({
+        jobs: [],
+        workflow: A.join(["jobs:", "  parts:", "    steps:", ...A.map(names, step)], "\n"),
+        listed: committed,
+        editStage,
+        hookSource: sourceOf(editStage)
+      })
+    expect(A.map(judged(committed), LateChecksFinding.guards.Held)).toEqual([true])
+    expect(judged([...committed, "A new check"])).toEqual([
+      LateChecksFinding.cases.Fail.make({}),
+      LateChecksFinding.cases.Unlisted.make({ check: "A new check" })
     ])
   })
 

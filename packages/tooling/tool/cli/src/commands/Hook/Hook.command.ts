@@ -285,7 +285,7 @@ const buildCommand = Command.make(
   {
     moved: Flag.Boolean("moved").pipe(
       Flag.withDescription(
-        "Build only when the last refresh moved the shared checkout and the file no longer matches its sources"
+        "As the refresh timer does: restart the shared type server when what it loads changed, and build only when the last refresh moved the shared checkout and the file no longer matches its sources"
       ),
       Flag.withDefault(false)
     )
@@ -298,7 +298,7 @@ const buildCommand = Command.make(
     )
 ).pipe(
   Command.withDescription(
-    "Build the one file `hook bash` and `hook redact` start from, out of the clone's shared hook checkout, into `beep/hook-quick.js` in the git common dir. The file can only answer that there is nothing to do; a payload that may be refused or redacted, and a file that is missing, older than its sources, cut short or failing, run the full command. `hook share` and each dependency install build it as well, and the refresh timer does with --moved. Each answer appends one line to `beep/hook-quick.ndjson` beside it, with the digest of the sources that answered and the time it took, and no word of the payload"
+    "Build the one file `hook bash` and `hook redact` start from, out of the clone's shared hook checkout, into `beep/hook-quick.js` in the git common dir. The file can only answer that there is nothing to do; a payload that may be refused or redacted, and a file that is missing, older than its sources, cut short or failing, run the full command. `hook share` and each dependency install build it as well, and the refresh timer does with --moved, which also restarts the running `inventory-type-check` user service when a source or package that loads changed. Each answer appends one line to `beep/hook-quick.ndjson` beside it, with the digest of the sources that answered and the time it took, and no word of the payload"
   ),
   example({ words: "", does: "Builds the file again after the shared hook sources changed" })
 )
