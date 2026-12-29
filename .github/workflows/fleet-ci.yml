@@ -35,15 +35,16 @@ env:
   GROUP_BASE: ${{ github.event.merge_group.base_sha }}
   QUEUE_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name == 'github-merge-queue[bot]' && 'true' || '' }}
   PUSH_BASE: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
-  # git gives up on a connection slower than a million bytes a second for 45 seconds, and actions/checkout then fetches
+  # git gives up on a connection slower than a million bytes a second for 15 seconds, and actions/checkout then fetches
   # again, twice at most. That covers the whole download only when there is one: `filter: blob:none` fetches the files in
   # a second one that is never tried again, so no job uses it. Most jobs that derive the plan again fetch 50 commits
   # deep, their own and main.
   # The plan of a pull request and of a night, the laws, the night's report, the preview and the Fallow audit take every
   # commit.
   # goals/five-minute-jobs/history/2026-12-25-one-download-for-a-checkout.md
+  # goals/five-minute-jobs/history/2026-12-29-a-stalled-checkout-is-given-up-sooner.md
   GIT_HTTP_LOW_SPEED_LIMIT: "1000000"
-  GIT_HTTP_LOW_SPEED_TIME: "45"
+  GIT_HTTP_LOW_SPEED_TIME: "15"
 
 jobs:
   # The plan of the run: which partitions of the check it gives a runner, read from the partition table in the
