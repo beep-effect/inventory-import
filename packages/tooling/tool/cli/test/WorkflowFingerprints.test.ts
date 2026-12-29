@@ -1,10 +1,13 @@
-import { describe, expect, it } from "@effect/vitest"
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
 
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -35,6 +38,18 @@ const tree = {
 }
 
 const encoder = new TextEncoder()
+
+const table = "packages/tooling/tool/cli/src/commands/Ci/PrePushWorkflows.data.ts"
+
+/** A table of fingerprints as the repository's own is written, its rows given. */
+const tableOf = (rows: ReadonlyArray<WorkflowFingerprint>) =>
+  `export const plannedWorkflows: ReadonlyArray<WorkflowFingerprint> = [\n${A.join(
+    A.map(
+      rows,
+      ({ file, sha256 }) => `  WorkflowFingerprint.make({\n    file: "${file}",\n    sha256: "${sha256}"\n  })`
+    ),
+    ",\n"
+  )}\n]\n`
 
 /** The plan the fixture is compared with, ci.yml's fingerprint taken from its bytes. */
 const plan = Effect.gen(function* () {
@@ -132,7 +147,7 @@ describe("laws workflow-fingerprints", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const changed = "name: CI\n# probe\n"
       const { refused, actual, drifts } = yield* inTree(
-        R.set(plannedFiles, `${folder}/ci.yml`, changed),
+        { ...plannedFiles, [`${folder}/ci.yml`]: changed, [table]: tableOf(plannedWorkflows) },
         Effect.gen(function* () {
           const repo = yield* Repo
           const actual = yield* repo.sha256(encoder.encode(changed))
@@ -154,7 +169,68 @@ describe("laws workflow-fingerprints", () => {
       expect(written).toEqual(drifts)
     })
   )
+
+  it.effect(
+    "the hook judges a push by the fingerprints of the checkout it tests, and refuses one that is wrong, missing or unreadable",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const right = yield* inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const sha256 = yield* repo.sha256(encoder.encode("name: New\n"))
+          return WorkflowFingerprint.make({ file: "ci.yml", sha256 })
+        })
+      )
+      const wrong = WorkflowFingerprint.make({ file: "ci.yml", sha256: stale })
+      const pushed = (files: Readonly<Record<string, string>>) =>
+        inTree(
+          { [`${folder}/ci.yml`]: "name: New\n", ...files },
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            const ended = yield* Effect.result(verifyPrePushWorkflows(repo.root))
+            return Result.isSuccess(ended)
+          })
+        )
+      const inWords = 'WorkflowFingerprint.make({ file: "ci.yml", sha256: digestOf("ci.yml") })'
+      // The program's own table never names this ci.yml, so only the checkout's can pass it.
+      const passed = yield* Effect.all(
+        {
+          right: pushed({ [table]: tableOf([right]) }),
+          besideAComment: pushed({ [table]: `// ${inWords}\n${tableOf([right])}` }),
+          wrong: pushed({ [table]: tableOf([wrong]) }),
+          unnamed: pushed({ [table]: tableOf([right]), [`${folder}/new.yml`]: "name: New\n" }),
+          empty: pushed({ [table]: tableOf([]) }),
+          inWords: pushed({ [table]: `${tableOf([right])}${inWords}\n` }),
+          noTable: pushed({})
+        },
+        { concurrency: 1 }
+      )
+      expect(passed).toEqual({
+        right: true,
+        besideAComment: true,
+        wrong: false,
+        unnamed: false,
+        empty: false,
+        inWords: false,
+        noTable: false
+      })
+    })
+  )
 })
+
+layer(Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer)))(
+  "the repository's own table",
+  (it) => {
+    it.effect(
+      "is read as text as the program holds it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+        const repo = yield* Repo
+        const source = yield* repo.text(repo.join(repo.root, table))
+        expect(WorkflowFingerprint.inSource(source)).toEqual(O.some(plannedWorkflows))
+      })
+    )
+  }
+)
 
 // Every planned file, each with bytes the plan never saw: the hook and the law read the same tree.
 const plannedFiles = R.fromIterableWith(plannedWorkflows, ({ file }) => [`${folder}/${file}`, `name: ${file}\n`])

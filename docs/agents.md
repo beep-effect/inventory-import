@@ -200,7 +200,8 @@ A failed fetch leaves the last copy in place. Existing installations keep the sa
   command. The CLI recognises these calls by their arguments and `CLAUDE_PROJECT_DIR`.
 - Git supplies `GIT_EXEC_PATH` for staged lint and lockfile fixes, commit trailers, merge page
   regeneration, orphan folder cleanup and boundary sync. The publication hook uses
-  `BEEP_GIT_PRE_PUSH=1`. Git's branch, index, input and arguments stay with the invoking
+  `BEEP_GIT_PRE_PUSH=1`. It takes one thing from the pushed branch, the fingerprints of the workflows, so a branch
+  that changes a workflow and writes its fingerprint passes. Git's branch, index, input and arguments stay with the invoking
   worktree. Generators and checks that the hook starts there still read that checkout.
 - Calls without their launcher variable and unrelated commands run locally. This includes
   `bun run beep ci preflight HEAD` and an untagged `bun run beep hook edit`.
