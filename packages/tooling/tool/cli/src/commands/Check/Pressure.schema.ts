@@ -267,12 +267,94 @@ export declare namespace DiagnosticTiming {
 }
 
 /**
+ * One percentile of late refusals, where an unknown write counts as over the limit
+ *
+ * **Details**
+ *
+ * `Known` is a measured time from the write to the read. `Over` means the rank falls on a refusal missing its write or
+ * its read, so all that can be said is that it counts as longer than the limit. `NoRefusal` is an empty group.
+ *
+ * @see {@link LateTime.Encoded} for the input alternatives tagged `NoRefusal`, `Known` and `Over`
+ * @category models
+ */
+export const LateTime = S.TaggedUnion({
+  NoRefusal: {},
+  Known: {
+    time: S.DurationFromMillis.pipe(S.annotateKey({ description: "The measured time at the rank, in milliseconds" }))
+  },
+  Over: {
+    limit: S.DurationFromMillis.pipe(
+      S.annotateKey({ description: "The limit the unknown time counts as passing, in milliseconds" })
+    )
+  }
+}).pipe(
+  $I.annotate("LateTime", {
+    description: "One percentile of late refusals, where an unknown write counts as over the limit"
+  })
+)
+
+export type LateTime = typeof LateTime.Type
+
+export declare namespace LateTime {
+  /**
+   * `LateTime` as it is written.
+   *
+   * @see {@link LateTime} for the schema that checks the cases tagged `NoRefusal`, `Known` and `Over`
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "NoRefusal" }
+    | { readonly _tag: "Known"; readonly time: number }
+    | { readonly _tag: "Over"; readonly limit: number }
+}
+
+/**
+ * One group of late refusals: where they were caught, and how long they took to be read
+ *
+ * **Details**
+ *
+ * `beforePush` and `onlyCi` add up to every refusal of the group. No CI refusal is linked to an earlier edit, so one
+ * mistake refused at both places counts in both.
+ *
+ * @see {@link LateReading.Encoded} for fields such as `beforePush` and `onlyCi`
+ * @category models
+ */
+export class LateReading extends S.Opaque<LateReading, { readonly brand: unique symbol }>()(
+  S.Struct({
+    beforePush: Count0.pipe(S.annotateKey({ description: "Refusals at the edit, the commit or the push" })),
+    onlyCi: Count0.pipe(S.annotateKey({ description: "Refusals read from a CI job" })),
+    median: LateTime.pipe(S.annotateKey({ description: "The nearest-rank median over the whole group" })),
+    p90: LateTime.pipe(S.annotateKey({ description: "The nearest-rank 90th percentile over the whole group" }))
+  }).pipe(
+    $I.annotate("LateReading", {
+      description: "One group of late refusals: where they were caught, and how long they took to be read"
+    })
+  )
+) {}
+
+export declare namespace LateReading {
+  /**
+   * `LateReading` as it is written.
+   *
+   * @see {@link LateReading} for the schema that checks fields such as `beforePush` and `onlyCi`
+   * @category models
+   */
+  export interface Encoded {
+    readonly beforePush: number
+    readonly onlyCi: number
+    readonly median: LateTime.Encoded
+    readonly p90: LateTime.Encoded
+  }
+}
+
+/**
  * The refusals of one window, and the late checks' median and 90th percentile
  *
  * **Details**
  *
- * The median and the 90th percentile are nearest rank over the late refusals that have both a write and a read, in
- * milliseconds. A late refusal missing either end is counted in `lateIncomplete` and left out of both. `editP95` and
+ * `every` reads all late refusals. `answerable` reads only those of checks that can answer before a push. In both, a
+ * refusal missing its write or its read counts as over the limit. `lateComplete` and `lateIncomplete` count the late
+ * refusals with both ends and without. `editP95` and
  * `editPeak` are every edit call in the window, refused or not: the 95th percentile of the call's time, and the
  * highest peak memory the record holds.
  *
@@ -294,16 +376,14 @@ export class PressureReport extends S.Opaque<PressureReport, { readonly brand: u
       })
     ).pipe(S.annotateKey({ description: "Samples and times by check and harness" })),
     refusals: S.Array(Refusal).pipe(S.annotateKey({ description: "Each refusal in the window, oldest first" })),
-    lateComplete: Count0.pipe(
-      S.annotateKey({ description: "Late refusals with both a write and a read, the ones the median is taken over" })
-    ),
+    lateComplete: Count0.pipe(S.annotateKey({ description: "Late refusals with both a write and a read" })),
     lateIncomplete: Count0.pipe(
-      S.annotateKey({ description: "Late refusals missing the write or the read, left out of the median" })
+      S.annotateKey({ description: "Late refusals missing the write or the read, counted as over the limit" })
     ),
-    lateMedian: duration(
-      "The median time from the write to the read over the complete late refusals; none when there are none"
+    every: LateReading.pipe(S.annotateKey({ description: "All late refusals" })),
+    answerable: LateReading.pipe(
+      S.annotateKey({ description: "The late refusals of checks that can answer before a push" })
     ),
-    lateP90: duration("The 90th percentile of that time, by nearest rank; none when there are none"),
     shares: S.Array(PressureShare).pipe(
       S.annotateKey({ description: "Each late check's count of the window's late refusals, the largest first" })
     ),
@@ -398,8 +478,8 @@ export declare namespace PressureReport {
     readonly refusals: ReadonlyArray<Refusal.Encoded>
     readonly lateComplete: number
     readonly lateIncomplete: number
-    readonly lateMedian?: number
-    readonly lateP90?: number
+    readonly every: LateReading.Encoded
+    readonly answerable: LateReading.Encoded
     readonly shares: ReadonlyArray<PressureShare.Encoded>
     readonly byDigest: ReadonlyArray<{
       readonly hookDigest?: Sha256Hex.Encoded
@@ -429,14 +509,15 @@ export declare namespace PressureReport {
   }
 }
 
-const weeklySample = LiteralKit([
+const lateSample = LiteralKit([
   "OpenWindow",
-  "DifferentDuration",
   "PartialCensus",
+  "TooFewCalls",
+  "TooFewTimedLate",
   "NoUsefulReplies",
   "NoUsefulLateReplies",
   "Measured"
-]).pipe($I.annotate("WeeklySample", { description: "Whether a full week has measured useful late replies" }))
+]).pipe($I.annotate("LateSample", { description: "Whether a window holds enough runs to read late timings from" }))
 
 /**
  * A window's report, and whether every run in the window was read
@@ -444,8 +525,9 @@ const weeklySample = LiteralKit([
  * **Details**
  *
  * `complete` is false when the census's budget left runs unread. The median of a partial window is withheld: part of
- * the runs would read as the whole. `note` says what was left. `weekly` checks duration, elapsed time and sample
- * availability separately. A measured week still needs its coverage, percentiles and cost reviewed.
+ * the runs would read as the whole. `note` says what was left. `sample` says whether the window has ended, was read
+ * whole and holds enough runs, whatever its length. A measured sample still needs its coverage, percentiles and cost
+ * reviewed.
  *
  * @see {@link PressureTake.Encoded} for fields such as `repository` and `span`
  * @see {@link PressureReport} for the report produced from the sample
@@ -456,7 +538,7 @@ export class PressureTake extends S.Opaque<PressureTake, { readonly brand: uniqu
     repository: S.NonEmptyString.pipe(S.annotateKey({ description: "Repository whose CI runs were read" })),
     span: CensusSpan.pipe(S.annotateKey({ description: "Requested window after resolving defaults" })),
     asOf: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the census began" })),
-    weekly: weeklySample.pipe(S.annotateKey({ description: "Whether this sample can supply weekly late timings" })),
+    sample: lateSample.pipe(S.annotateKey({ description: "Whether this window can supply late timings" })),
     report: PressureReport.pipe(S.annotateKey({ description: "The window's report" })),
     complete: S.Boolean.pipe(S.annotateKey({ description: "Whether every run in the window was read" })),
     note: S.String.pipe(
@@ -485,10 +567,11 @@ export declare namespace PressureTake {
     readonly repository: string
     readonly span: CensusSpan.Encoded
     readonly asOf: string
-    readonly weekly:
+    readonly sample:
       | "OpenWindow"
-      | "DifferentDuration"
       | "PartialCensus"
+      | "TooFewCalls"
+      | "TooFewTimedLate"
       | "NoUsefulReplies"
       | "NoUsefulLateReplies"
       | "Measured"

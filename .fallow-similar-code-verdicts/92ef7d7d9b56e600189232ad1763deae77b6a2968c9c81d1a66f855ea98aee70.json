@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:92ef7d7d9b56e600189232ad1763deae77b6a2968c9c81d1a66f855ea98aee70",
+  "review_key": "similar-code:review:v1:369b7c5a51ebd770d349446ad07452740d83db8b9b70d606b7261e62f7f908f8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lastCheckConclusion reads one check name: it keeps the ended runs whose job holds that name and returns the conclusion of the one that ended last. lastConclusion reads a whole job: it calls lastCheckConclusion for each of the job's check names and ranks the answers, red first, then inconclusive, then success, so a passing sibling never hides a failed one. The second is built on the first; one function would have to choose between latest and worst."
+}

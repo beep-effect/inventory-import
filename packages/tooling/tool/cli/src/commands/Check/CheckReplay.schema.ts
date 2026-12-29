@@ -20,7 +20,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../internal/identity.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
 import type { CiPlan, Partition, PartitionId } from "./CiPartition.schema.ts"
-import { PartitionReach, PartitionWork, bareJobName } from "./CiPartition.schema.ts"
+import { PartitionReach, PartitionWork, checksInJob } from "./CiPartition.schema.ts"
 import { partitions, previousPartitionNames } from "./CiPartitions.data.ts"
 import { allocates } from "./CiPlan.rules.ts"
 
@@ -189,12 +189,6 @@ export declare namespace CheckRunsPage {
 const byEnd = Order.mapInput(O.makeOrder(DateTime.Order), (run: CheckRun) => run.completed_at)
 
 /**
- * The names of the partitions one check ran: one, or several joined by " + " where CI's plan packed them onto one
- * runner.
- */
-const namesIn = (run: CheckRun): ReadonlyArray<string> => Str.split(" + ")(bareJobName(run.name))
-
-/**
  * The ways a check ends that say something: it passed, or it failed (a time-out is a failure). A skipped, cancelled or
  * neutral end, or one GitHub adds later, is none of them, so the decode of a page stays open to every word GitHub writes.
  */
@@ -212,7 +206,7 @@ const lastCheckConclusion = (options: {
   O.flatMap(
     A.last(
       A.sort(
-        A.filter(options.runs, (run) => A.contains(namesIn(run), options.name) && O.isSome(run.completed_at)),
+        A.filter(options.runs, (run) => A.contains(checksInJob(run.name), options.name) && O.isSome(run.completed_at)),
         byEnd
       )
     ),

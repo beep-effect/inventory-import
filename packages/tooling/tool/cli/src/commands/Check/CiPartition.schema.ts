@@ -1501,6 +1501,13 @@ export const FLEET_JOB_PREFIX = "Fleet / "
 export const bareJobName = (name: string): string =>
   Str.startsWith(FLEET_JOB_PREFIX)(name) ? Str.slice(FLEET_JOB_PREFIX.length)(name) : name
 
+/**
+ * The checks one job's name holds: one, or several joined by " + " where CI's plan packed them onto one runner.
+ *
+ * @category converting
+ */
+export const checksInJob = (name: string): ReadonlyArray<string> => Str.split(" + ")(bareJobName(name))
+
 export declare namespace MatrixRow {
   /**
    * The encoded value of `MatrixRow`, written out.
