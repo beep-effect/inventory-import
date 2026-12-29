@@ -444,23 +444,33 @@ const decideStep =
     })
   }
 
+/** Refuses an undo that puts back something other than what lies under the row's current step. */
+const underRefusal = (input: {
+  readonly state: RowState.State
+  readonly command: UndoRowStep.Command
+}): O.Option<ChoiceRefusal> => {
+  const { next, below } = input.command
+  const under = O.map(O.liftPredicate(input.state, RowState.guards.Decided), (decided) => decided.below)
+  const isTrue = (sealed: string): boolean =>
+    Str.isEmpty(sealed) || (sizesAreTrue(next) && seal({ level: next, below }) === sealed)
+  return O.exists(under, (sealed) => !isTrue(sealed)) ? O.some(UndoRowStep.NotWhatWasUnder.make({})) : O.none()
+}
+
 const undoStep =
   (command: UndoRowStep.Command): Step =>
   (held) => {
-    const { row, step, undo, madeOn, sawUndone, next, below } = command
+    const { row, step, undo, madeOn, sawUndone } = command
     const at = rowOf({ held, row })
     const { state } = at
     const holdsStep = RowState.guards.Decided(state) && state.change === undo
     const isTheirs = holdsStep && state.by === member
-    const isWhatWasUnder =
-      !holdsStep || Str.isEmpty(state.below) || (sizesAreTrue(next) && seal({ level: next, below }) === state.below)
     return unless({
       refusals: [
         openRefusal({ held, command }),
         isTheirs ? O.none() : O.some(NotYourStep.make({ otherAuthor: holdsStep })),
         undoneRefusal({ state, sawUndone }),
         matchingRefusal({ held, madeOn }),
-        isWhatWasUnder ? O.none() : O.some(UndoRowStep.NotWhatWasUnder.make({}))
+        holdsStep ? underRefusal({ state, command }) : O.none()
       ],
       next: () => Result.succeed(undoneBy({ held, by: member, row, step }))
     })

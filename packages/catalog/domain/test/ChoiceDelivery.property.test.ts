@@ -210,6 +210,35 @@ const nothing: World = {
   takenBack: false
 }
 
+/** What the draft says has become of the choice. */
+interface End {
+  readonly taken: boolean
+  readonly stopped: boolean
+  readonly back: boolean
+}
+
+const endOf = (world: World): End => {
+  const delivery = deliveryIn(world.draft)
+  return {
+    taken: ChoiceDelivery.guards.Accepted(delivery),
+    stopped: ChoiceDelivery.guards.Cancelled(delivery),
+    back: ChoiceDelivery.guards.TakenBack(delivery)
+  }
+}
+
+/** Which of the ends the draft claims are not so at the server. */
+const untrueOf = ({ world, end }: { readonly world: World; readonly end: End }): End => {
+  const { recorded, withdrawn, closed, undoAsked, takenBack } = world
+  const canLand = recorded || (!withdrawn && !closed)
+  return {
+    taken: end.taken && (!recorded || undoAsked),
+    stopped: end.stopped && canLand,
+    back: end.back && !takenBack
+  }
+}
+
+const allTrue: End = { taken: false, stopped: false, back: false }
+
 describe("a choice whose requests and answers cross", () => {
   // Breaks when a withdrawal alone cancels a choice, when an answer to an earlier send settles a later state, or when
   // a choice that turns out to be recorded reads as accepted after its Undo.
@@ -221,17 +250,9 @@ describe("a choice whose requests and answers cross", () => {
         const worlds = A.scan(happenings, nothing, happened)
         A.forEach(worlds, (world, at) => {
           const delivery = deliveryIn(world.draft)
-          const { recorded, closed, undoAsked, takenBack } = world
-          const over = {
-            taken: ChoiceDelivery.guards.Accepted(delivery),
-            stopped: ChoiceDelivery.guards.Cancelled(delivery),
-            back: ChoiceDelivery.guards.TakenBack(delivery)
-          }
-          expect({ ...over, wrong: over.taken && (!recorded || undoAsked) }).toEqual({ ...over, wrong: false })
-          expect({ ...over, wrong: over.back && !takenBack }).toEqual({ ...over, wrong: false })
-          const canLand = recorded || (!world.withdrawn && !closed)
-          expect({ ...over, wrong: over.stopped && canLand }).toEqual({ ...over, wrong: false })
-          const isOver = over.taken || over.stopped || over.back
+          const end = endOf(world)
+          expect({ end, untrue: untrueOf({ world, end }) }).toEqual({ end, untrue: allTrue })
+          const isOver = end.taken || end.stopped || end.back
           expect(O.isNone(confirmBlock(world.draft))).toBe(isOver)
           // What is settled stays as it is, whatever is heard after it.
           const after = A.drop(worlds, at)

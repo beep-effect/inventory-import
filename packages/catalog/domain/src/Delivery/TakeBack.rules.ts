@@ -87,11 +87,13 @@ export const matchTakeBack = Effect.fnUntraced(function* (
   return ChoiceBuild.cases.Ready.make({ command })
 })
 
-/** A recorded value as its take-back needs it: where it was typed and what the cell read before. */
-interface TypedValue {
+/** What the take-back of a recorded value is worked out from: where it was typed and what the cell read before. */
+interface ValueTakeBack extends TakeBackOf {
   readonly row: RowId
   readonly patch: Extract<Patch, { readonly kind: "Edit" }>
   readonly observed: string
+  readonly step: Uuid
+  readonly under: O.Option<UndoLevel>
 }
 
 /** Whether the field reads another column now than when a change was recorded. */
@@ -105,31 +107,11 @@ const isRematched = (input: TakeBackOf & { readonly column: string }): boolean =
   return O.exists(fieldNamed(column), (field) => !sameColumn(of(field).then, of(field).now))
 }
 
-/**
- * The command that takes a recorded value back, that nothing has to be sent, or why it waits.
- *
- * **Details**
- *
- * While the choice is the row's decision, the import puts back what was under it, which `under` brings. Otherwise, and
- * after the import refused that once, the cell's earlier value is laid over what the row holds now. `step` names the
- * take-back in the import's history.
- *
- * @category constructors
- */
-export const editTakeBack = Effect.fnUntraced(function* (
-  input: TakeBackOf & TypedValue & { readonly step: Uuid; readonly under: O.Option<UndoLevel> }
+/** The command of a take-back that nothing holds: what was under the choice's step, or the cell's earlier value. */
+const restoreBuild = Effect.fnUntraced(function* (
+  input: ValueTakeBack & { readonly isCurrent: boolean }
 ): Effect.fn.Return<ChoiceBuild, S.SchemaError> {
-  const { read, importId, row, patch, observed, step, change, under } = input
-  const closed = closedHold(read)
-  if (O.isSome(closed)) return held(closed.value)
-  const isCurrent = O.exists(R.get(read.own, row), (own) => own.change === change)
-  const reads = cellReads({ ...input, column: patch.column })
-  const isGone = undoneAt(read, row) === change || O.contains(reads, observed)
-  if (!isCurrent && isGone) return ChoiceBuild.cases.AlreadySo.make({})
-  const isMoved = !isCurrent || isRematched({ ...input, column: patch.column })
-  const hold = rowHold({ ...input, column: patch.column, mine: observed, reads, isMoved })
-  if (O.isSome(hold)) return held(hold.value)
-
+  const { read, importId, row, patch, observed, step, change, under, isCurrent } = input
   const wasRefused = O.exists(holdOf(input), ({ why }) => HoldReason.guards.TakeBackRefused(why))
   const covered = coveredAfter(read, row, change)
   if (isCurrent && !covered && !wasRefused && O.isSome(under)) {
@@ -155,4 +137,30 @@ export const editTakeBack = Effect.fnUntraced(function* (
     onNone: () => ChoiceBuild.cases.AlreadySo.make({}),
     onSome: (restore): ChoiceBuild => ChoiceBuild.cases.Ready.make({ command: restore })
   })
+})
+
+/**
+ * The command that takes a recorded value back, that nothing has to be sent, or why it waits.
+ *
+ * **Details**
+ *
+ * While the choice is the row's decision, the import puts back what was under it, which `under` brings. Otherwise, and
+ * after the import refused that once, the cell's earlier value is laid over what the row holds now. `step` names the
+ * take-back in the import's history.
+ *
+ * @category constructors
+ */
+export const editTakeBack = Effect.fnUntraced(function* (
+  input: ValueTakeBack
+): Effect.fn.Return<ChoiceBuild, S.SchemaError> {
+  const { read, row, patch, observed, change } = input
+  const closed = closedHold(read)
+  if (O.isSome(closed)) return held(closed.value)
+  const isCurrent = O.exists(R.get(read.own, row), (own) => own.change === change)
+  const reads = cellReads({ ...input, column: patch.column })
+  const isGone = undoneAt(read, row) === change || O.contains(reads, observed)
+  if (!isCurrent && isGone) return ChoiceBuild.cases.AlreadySo.make({})
+  const isMoved = !isCurrent || isRematched({ ...input, column: patch.column })
+  const hold = rowHold({ ...input, column: patch.column, mine: observed, reads, isMoved })
+  return O.isSome(hold) ? held(hold.value) : yield* restoreBuild({ ...input, isCurrent })
 })
