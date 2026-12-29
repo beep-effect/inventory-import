@@ -31,6 +31,7 @@ import type { CheckRecordLine } from "../Check/CheckRecord.schema.ts"
 import { HistoryRun, RunKind, RunSubject, ofAChange } from "../Check/CheckRecord.schema.ts"
 import { secondText } from "./Census.rules.ts"
 import type { CensusSpan } from "./Census.schema.ts"
+import type { TaskReach } from "./Relevance.rules.ts"
 import {
   addCauses,
   causesTotal,
@@ -158,13 +159,13 @@ export const localRunOf = (input: {
   readonly pathCount: number
   readonly timesFound: number
   readonly tasks: ReadonlyArray<TaskFacts>
-  readonly unlisted: (taskId: string) => boolean
+  readonly reach: TaskReach
 }): LocalRunRelevance => {
   const shares = A.map(overlapShares(input.tasks), minutesOfMillis)
   const judged =
     input.paths === LocalPaths.Enum.Kept
       ? sharesByVerdict({
-          verdicts: taskVerdicts({ tasks: input.tasks, forced: false, unlisted: input.unlisted }),
+          verdicts: taskVerdicts({ tasks: input.tasks, forced: false, reach: input.reach }),
           shares
         })
       : { wholeTree: 0, causes: Causes.none }

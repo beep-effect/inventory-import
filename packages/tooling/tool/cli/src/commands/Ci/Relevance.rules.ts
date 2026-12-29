@@ -442,10 +442,8 @@ export const taskFactsOf = (input: {
  * (`transit`) has none, so it appears only among what the listed tasks wait for. It is read as the plan reads it, from
  * the workspaces and the `turbo.json` files of the checkout the report runs in. A workspace that checkout does not hold
  * counts as reached. The lockfile is left to `globalTouched`. Each id is worked out once.
- *
- * @category getters
  */
-export const unlistedReach = (input: {
+const unlistedReach = (input: {
   readonly changed: ReadonlyArray<string>
   readonly packages: ReadonlyArray<ProfilePackage>
   readonly taskSpecs: ReadonlyArray<TaskSpec>
@@ -473,6 +471,61 @@ export const unlistedReach = (input: {
         return reached
       })
     )
+}
+
+/**
+ * What a change reaches that a task's own facts do not say, each asked by turbo's id for a task: `unlisted` for one
+ * turbo's summary leaves out, and `beyondInputs` for one that reads more than its inputs name.
+ *
+ * @see {@link taskReachOf} for the answers of one change
+ * @category models
+ */
+export interface TaskReach {
+  readonly unlisted: (taskId: string) => boolean
+  readonly beyondInputs: (taskId: string) => boolean
+}
+
+/** The task that writes every package's generated tests, by turbo's id. */
+const generatedWrite = "@inventory/patches#generated:write"
+
+/**
+ * Whether one of the changed paths is a source `generated:write` reads: a package's `package.json`, or its TypeScript
+ * under `src/`.
+ */
+const generatedSourceChanged = (input: {
+  readonly changed: ReadonlyArray<string>
+  readonly packages: ReadonlyArray<ProfilePackage>
+}): boolean => {
+  const folders = HashSet.fromIterable(A.map(input.packages, (one) => one.dir))
+  return A.some(input.changed, (path) => {
+    const source = Str.match(/^(.+?)\/(?:package\.json|src\/.+(?<!\.d)\.tsx?)$/)(path)
+    return O.exists(source, ([, folder]) => folder !== undefined && HashSet.has(folders, folder))
+  })
+}
+
+/**
+ * What one change reaches beyond the facts of the tasks that ran.
+ *
+ * **Details**
+ *
+ * `generated:write` alone reads more than its inputs name. A task that waits for it takes its hash, so its inputs leave
+ * out the packages' sources, or an edit to one package would run every package's checks again. A changed source needs
+ * the task all the same.
+ *
+ * **Gotchas**
+ *
+ * A task that waits for one reached beyond its inputs is not reached through it: its own package's sources are among
+ * its own inputs.
+ *
+ * @category getters
+ */
+export const taskReachOf = (input: {
+  readonly changed: ReadonlyArray<string>
+  readonly packages: ReadonlyArray<ProfilePackage>
+  readonly taskSpecs: ReadonlyArray<TaskSpec>
+}): TaskReach => {
+  const generated = generatedSourceChanged(input)
+  return { unlisted: unlistedReach(input), beyondInputs: (taskId) => generated && taskId === generatedWrite }
 }
 
 /**
@@ -514,34 +567,38 @@ const reachedIds = (input: {
   )
 }
 
+/** Why a task ran that the change did not reach. */
+const needlessCause = (input: { readonly task: TaskFacts; readonly forced: boolean }) => {
+  if (input.task.forced || input.forced) return "ForcedRun"
+  return A.isReadonlyArrayNonEmpty(input.task.globalTouched) ? "WiderInputs" : "NoCacheResult"
+}
+
 /**
  * What each task of a job is to the change, in the order given.
  *
  * **Details**
  *
  * A law listed as reading the whole tree is `WholeTree`; a task with a changed path among its own inputs, or that waits
- * for such a task at any depth, is `Reached`, and so is one that waits for a task turbo's summary leaves out and
- * `unlisted` answers for; a task turbo replayed is `Replayed`. Any other task ran though the change
- * did not reach it: `ForcedRun` when its turbo run or its whole job was forced, `WiderInputs` when the change reached it only through what
- * every task hashes, and `NoCacheResult` otherwise.
+ * for such a task at any depth, is `Reached`. So is one that waits for a task turbo's summary leaves out, where
+ * `unlisted` says so, and one the change reaches beyond its inputs, where `beyondInputs` says so. A task turbo replayed
+ * is `Replayed`. Any other task ran though the change did not reach it: `ForcedRun` when its turbo run or its whole job
+ * was forced, `WiderInputs` when the change reached it only through what every task hashes, and `NoCacheResult`
+ * otherwise.
  *
  * @category getters
  */
 export const taskVerdicts = (input: {
   readonly tasks: ReadonlyArray<TaskFacts>
   readonly forced: boolean
-  readonly unlisted: (taskId: string) => boolean
+  readonly reach: TaskReach
 }): ReadonlyArray<TaskVerdict> => {
-  const tasks = input.tasks
-  const reached = reachedIds(input)
+  const { tasks, reach } = input
+  const reached = reachedIds({ tasks, unlisted: reach.unlisted })
   return A.map(tasks, (task): TaskVerdict => {
     if (WholeTreeLaw.is(task.task)) return TaskVerdict.cases.WholeTree.make({})
-    if (HashSet.has(reached, task.taskId)) return TaskVerdict.cases.Reached.make({})
+    if (HashSet.has(reached, task.taskId) || reach.beyondInputs(task.taskId)) return TaskVerdict.cases.Reached.make({})
     if (task.replayed) return TaskVerdict.cases.Replayed.make({})
-    if (task.forced || input.forced) return TaskVerdict.cases.Irrelevant.make({ cause: "ForcedRun" })
-    if (A.isReadonlyArrayNonEmpty(task.globalTouched))
-      return TaskVerdict.cases.Irrelevant.make({ cause: "WiderInputs" })
-    return TaskVerdict.cases.Irrelevant.make({ cause: "NoCacheResult" })
+    return TaskVerdict.cases.Irrelevant.make({ cause: needlessCause({ task, forced: input.forced }) })
   })
 }
 
@@ -753,7 +810,7 @@ export const jobPart = (input: {
   readonly times: O.Option<JobTimes>
   readonly timesWanted: boolean
   readonly forced: boolean
-  readonly unlisted: (taskId: string) => boolean
+  readonly reach: TaskReach
 }): JobPart => {
   const billed = billedMinutes(input.job)
   const bare = bareJobName(input.job.name)
@@ -782,7 +839,7 @@ export const jobPart = (input: {
       O.match(input.times, {
         onNone: () => part({ timesUnread: input.timesWanted && billed > 0 ? 1 : 0 }),
         onSome: (times) => {
-          const verdicts = taskVerdicts({ tasks: times.tasks, forced: input.forced, unlisted: input.unlisted })
+          const verdicts = taskVerdicts({ tasks: times.tasks, forced: input.forced, reach: input.reach })
           const shares = billedShares({ billed, tasks: times.tasks })
           return part({
             ...sharesByVerdict({ verdicts, shares }),
@@ -836,7 +893,7 @@ export const pullRelevanceOf = (input: {
   readonly table: ReadonlyArray<Partition>
 }): PullRelevance => {
   const whole = pathsWhole(input.pull)
-  const unlisted = unlistedReach({
+  const reach = taskReachOf({
     changed: input.pull.paths,
     packages: input.packages,
     taskSpecs: input.taskSpecs
@@ -850,7 +907,7 @@ export const pullRelevanceOf = (input: {
         times: whole ? timesOfJob({ name: job.name, times: one.times, table: input.table }) : O.none(),
         timesWanted: whole && O.isSome(timesArtifactOf({ name: job.name, table: input.table })),
         forced: forcedJob({ name: job.name, event: one.read.run.event, table: input.table }),
-        unlisted
+        reach
       })
     })
     return { run: one.read.run, parts }
