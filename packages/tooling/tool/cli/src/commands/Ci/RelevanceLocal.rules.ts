@@ -158,11 +158,15 @@ export const localRunOf = (input: {
   readonly pathCount: number
   readonly timesFound: number
   readonly tasks: ReadonlyArray<TaskFacts>
+  readonly unlisted: (taskId: string) => boolean
 }): LocalRunRelevance => {
   const shares = A.map(overlapShares(input.tasks), minutesOfMillis)
   const judged =
     input.paths === LocalPaths.Enum.Kept
-      ? sharesByVerdict({ verdicts: taskVerdicts({ tasks: input.tasks, forced: false }), shares })
+      ? sharesByVerdict({
+          verdicts: taskVerdicts({ tasks: input.tasks, forced: false, unlisted: input.unlisted }),
+          shares
+        })
       : { wholeTree: 0, causes: Causes.none }
   return LocalRunRelevance.make({
     id: input.run.started.id,

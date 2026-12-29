@@ -41,7 +41,7 @@ export const pullsCensusIn = Effect.fn("CensusPulls.pullsCensusIn")(function* (i
   const read = yield* runsWithJobs({ query: input.query, choose: everyRunOnce, budget: input.budget })
   if (read.plan.left > 0) return PullsCensusTake.make({ census: O.none<PullsCensus>(), read })
   const pulls = yield* pullsGitHub.pullRequestsSince(
-    PullsQuery.make({ repository: input.query.repository, since: input.query.span.since })
+    PullsQuery.make({ repository: input.query.repository, since: input.query.span.since, files: "UntilCode" })
   )
   return PullsCensusTake.make({
     census: O.some(pullsCensusOf({ span: input.query.span, listed: read.listed, reads: read.reads, pulls })),

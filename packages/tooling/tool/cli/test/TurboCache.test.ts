@@ -200,6 +200,31 @@ layer(here)("turbo's results, shared between machines", (it) => {
       const pass = root.tasks[docModelsTask]
       expect(pass?.dependsOn.pipe(O.getOrThrow)).toEqual([installedTask])
       expect(pass?.cache).toEqual(O.some(false))
+      // `beep ci relevance` reads these to say whether a change reached the pass. A glob over every file of a package
+      // would call it reached by each test it never loads, so the folders beside the sources are named one by one.
+      expect(pass?.inputs.pipe(O.getOrThrow)).toEqual([
+        "package.json",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/{apps,packages}/**/.gitignore",
+        "$TURBO_ROOT$/{bun.lock,package.json,tsconfig*.json,vitest.shared.ts}",
+        "$TURBO_ROOT$/{apps,packages}/**/{package,tsconfig*}.json",
+        "$TURBO_ROOT$/{apps,packages}/**/src/**/*.{ts,tsx,json}",
+        "$TURBO_ROOT$/apps/inventory/*.config.ts",
+        "$TURBO_ROOT$/apps/inventory/public/theme-init.js",
+        "$TURBO_ROOT$/apps/inventory/{cli,test}/**/*.{ts,tsx,json}",
+        "$TURBO_ROOT$/apps/model/test/**/*.ts",
+        "$TURBO_ROOT$/packages/{access/web,catalog/web,client,review,foundation/ui-system/ui,foundation/modeling/xlsx}/test/**/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/drivers/*/types/*.d.ts",
+        "$TURBO_ROOT$/packages/ontology/robot.lock.json",
+        "$TURBO_ROOT$/packages/ontology/fixtures/**/*.json",
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "!$TURBO_ROOT$/**/{.data,.turbo,.scratch,dist,coverage}/**",
+        "!$TURBO_ROOT$/apps/**/{.cloudflare,.wrangler}/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
+        "!$TURBO_ROOT$/{apps,packages}/**/.alchemy/**",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
+      ])
       const scripts: ReadonlyArray<string> = R.keys(docPackageScripts)
       const perPackage = A.flatMap(files, ({ file, decoded }) =>
         A.map(

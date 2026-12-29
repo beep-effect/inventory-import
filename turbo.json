@@ -65,10 +65,36 @@
     },
 
     // One TypeScript pass over the workspace writes each package's documentation model and the targets a link to it may
-    // name, and leaves a package whose inputs are unchanged as it is.
+    // name, and leaves a package whose inputs are unchanged as it is. Its inputs are the files its TypeScript projects load: every
+    // package's sources and manifests, the tests and settings of the projects that hold more than their sources, the
+    // root's projects, the lockfile, and git's ignore rules, since it lists files through git. A project that starts to
+    // load another folder needs a line here. Never replayed: the inputs say which changes reach it (`beep ci
+    // relevance`), not when a stored model may stand in.
     "@beep/repo-cli#doc-workspace-inputs": {
       "dependsOn": ["@inventory/patches#patches:installed"],
-      "inputs": ["package.json"],
+      "inputs": [
+        "package.json",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/{apps,packages}/**/.gitignore",
+        "$TURBO_ROOT$/{bun.lock,package.json,tsconfig*.json,vitest.shared.ts}",
+        "$TURBO_ROOT$/{apps,packages}/**/{package,tsconfig*}.json",
+        "$TURBO_ROOT$/{apps,packages}/**/src/**/*.{ts,tsx,json}",
+        "$TURBO_ROOT$/apps/inventory/*.config.ts",
+        "$TURBO_ROOT$/apps/inventory/public/theme-init.js",
+        "$TURBO_ROOT$/apps/inventory/{cli,test}/**/*.{ts,tsx,json}",
+        "$TURBO_ROOT$/apps/model/test/**/*.ts",
+        "$TURBO_ROOT$/packages/{access/web,catalog/web,client,review,foundation/ui-system/ui,foundation/modeling/xlsx}/test/**/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/drivers/*/types/*.d.ts",
+        "$TURBO_ROOT$/packages/ontology/robot.lock.json",
+        "$TURBO_ROOT$/packages/ontology/fixtures/**/*.json",
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "!$TURBO_ROOT$/**/{.data,.turbo,.scratch,dist,coverage}/**",
+        "!$TURBO_ROOT$/apps/**/{.cloudflare,.wrangler}/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
+        "!$TURBO_ROOT$/{apps,packages}/**/.alchemy/**",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
+      ],
       "cache": false
     },
 

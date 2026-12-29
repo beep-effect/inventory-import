@@ -8,8 +8,8 @@
  * GraphQL, never REST's file listing of each pull request: the account's REST quota is what the census spends on runs
  * and jobs, and GraphQL has its own. The query goes to `gh api graphql` on standard input (`-F query=@-`), the
  * variables as `-f` for a string and `-F` for a number. Pull requests come fifty a page, most recently updated first,
- * until a page ends before the instant; each with its first hundred files, and further pages of files only while every
- * path read is a document.
+ * until a page ends before the instant; each with its first hundred files, and further pages of files while every path read
+ * is a document, or to the end when the query wants every file.
  *
  * @packageDocumentation
  */
@@ -29,7 +29,7 @@ import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { ghAgain } from "./Census.task.ts"
 import { endsBefore, pullRequestRead, readsMoreFiles } from "./CensusPulls.rules.ts"
-import type { FilesPage, PullRequestNode, PullRequestRead, PullsQuery } from "./CensusPulls.schema.ts"
+import type { FilesPage, FilesWanted, PullRequestNode, PullRequestRead, PullsQuery } from "./CensusPulls.schema.ts"
 import { FilesAnswer, PullsAnswer } from "./CensusPulls.schema.ts"
 
 /**
@@ -38,7 +38,7 @@ import { FilesAnswer, PullsAnswer } from "./CensusPulls.schema.ts"
  * @category services
  */
 export interface CensusPullsGitHubShape {
-  /** Every pull request updated since the query's instant, with its file paths: whole unless a path is not a document. */
+  /** Every pull request updated since the query's instant, with its file paths, read as far as the query wants. */
   readonly pullRequestsSince: (query: PullsQuery) => Effect.Effect<ReadonlyArray<PullRequestRead>, RepoError>
 }
 
@@ -161,15 +161,16 @@ export const CensusPullsGitHubLive: Layer.Layer<CensusPullsGitHub, never, Repo> 
       return answer.data.repository.pullRequest.files
     })
 
-    /** The paths of a pull request: its first page, then further pages while every path read is a document. */
+    /** The paths of a pull request: its first page, then further pages as far as `files` wants. */
     const pathsOf = Effect.fn("CensusPullsGitHub.pathsOf")(function* (pull: {
       readonly owner: string
       readonly name: string
       readonly number: number
       readonly paths: ReadonlyArray<string>
       readonly page: FilesPage
+      readonly files: FilesWanted
     }): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
-      if (!readsMoreFiles({ paths: pull.paths, page: pull.page })) return pull.paths
+      if (!readsMoreFiles(pull)) return pull.paths
       const next = yield* filesPage({
         owner: pull.owner,
         name: pull.name,
@@ -191,14 +192,21 @@ export const CensusPullsGitHubLive: Layer.Layer<CensusPullsGitHub, never, Repo> 
     })
 
     /** A listed pull request with its paths read. */
-    const readOf = (place: { readonly owner: string; readonly name: string }) => (node: PullRequestNode) =>
-      O.match(node.files, {
-        onNone: () => Effect.succeed(pullRequestRead({ node, paths: A.empty() })),
-        onSome: (page) =>
-          pathsOf({ ...place, number: node.number, paths: A.map(page.nodes, (file) => file.path), page }).pipe(
-            Effect.map((paths) => pullRequestRead({ node, paths }))
-          )
-      })
+    const readOf =
+      (from: { readonly owner: string; readonly name: string; readonly query: PullsQuery }) =>
+      (node: PullRequestNode) =>
+        O.match(node.files, {
+          onNone: () => Effect.succeed(pullRequestRead({ node, paths: A.empty() })),
+          onSome: (page) =>
+            pathsOf({
+              owner: from.owner,
+              name: from.name,
+              number: node.number,
+              paths: A.map(page.nodes, (file) => file.path),
+              page,
+              files: from.query.files
+            }).pipe(Effect.map((paths) => pullRequestRead({ node, paths })))
+        })
 
     /** The pull requests from a cursor on, until a page ends before the instant or no page follows. */
     const pullsFrom = Effect.fn("CensusPullsGitHub.pullsFrom")(function* (from: {

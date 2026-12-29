@@ -471,7 +471,10 @@ workstation's own check records without calling GitHub), how many billed job-min
 in jobs, tasks, forced runs, or wide inputs that each change could not fail (`goals/check-relevance`). Tasks listed by
 name as reading the whole tree (`WholeTreeLaw`) count as reached and are shown in their own column; unmapped root files
 outside workspaces (`unmappedRootFiles`) still run everything and are named in both the pull request notes and the
-summary report.
+summary report. A task without a script, such as `transit`, is missing from turbo's summary; the report reads it from
+the checkout's workspaces and `turbo.json` files, as the plan does. A second share follows the first. It counts a job's
+time outside its tasks (its runner's setup, the install) as irrelevant only when none of its tasks was relevant. The
+10% line is read on the first.
 
 Tracked root files outside workspaces that are not install-wide (`package.json`, `tsconfig.base.json`, `turbo.json`,
 `.bun-version`, `.tool-versions`, `bunfig.toml`), `bun.lock`, or root documentation (`*.md`) live in `rootSettings` in
