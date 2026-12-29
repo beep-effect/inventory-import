@@ -66,7 +66,7 @@ import { catalogModel } from "../Catalog.runtime.ts"
 import { tabQueueOf } from "../Draft/Draft.atoms.ts"
 import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
-import { groupMovedSince } from "../Draft/GroupResend.rules.ts"
+import { groupMovedSince, sinceDecidedOf } from "../Draft/GroupResend.rules.ts"
 import {
   isRow,
   madeOver,
@@ -100,6 +100,7 @@ import { QueuedReviewAct } from "../Draft/values/QueuedReviewAct.value.ts"
 import { Retry } from "../Draft/values/Retry.value.ts"
 import { ActHeld, ActNotSaved, ActWaiting, ReviewActEntry } from "../Draft/values/ReviewActEntry.value.ts"
 import { Side } from "../Draft/values/Side.value.ts"
+import { SinceDecided } from "../Draft/values/SinceDecided.value.ts"
 import { askImportAgain, importReviewOf } from "../Import/Imports.atoms.ts"
 import { askedOnce, askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
 import { $I } from "../internal/identity.ts"
@@ -368,26 +369,31 @@ const groupsToSaveOf = perKey((id: ImportId) =>
   })
 )
 
-/** What keeps each of those from being saved as it was made (`groupMovedSince`), by command id. */
+/**
+ * What keeps each of those from being saved as it was made (`groupMovedSince`), by command id: none where the check
+ * found nothing, and no entry where it was not made.
+ */
 const groupsMoved = perKey((id: ImportId) =>
   catalogModel.queried(
     Effect.fnUntraced(function* (client, get): Effect.fn.Return<
-      HashMap.HashMap<RequestId, ReadonlyArray<string>>,
-      Effect.Error<ReturnType<typeof groupMovedSince>>
+      HashMap.HashMap<RequestId, O.Option<ReadonlyArray<string>>>,
+      Effect.Error<ReturnType<typeof groupMovedSince>> | Atom.Failure<ReturnType<typeof importReviewOf>>
     > {
-      const known = O.all({ me: get(member), read: AsyncResult.value(get(importReviewOf(id))) })
+      const review = get(importReviewOf(id))
+      const known = O.all({ me: get(member), read: AsyncResult.value(review) })
       const groups = get(groupsToSaveOf(id))
+      if (O.isNone(known) && AsyncResult.isFailure(review)) return yield* Effect.failCause(review.cause)
       if (O.isNone(known)) return HashMap.empty()
       const { me, read } = known.value
-      const moved = yield* Effect.forEach(
+      const checked = yield* Effect.forEach(
         groups,
         ({ command, commandId }) =>
           groupMovedSince({ client, command, me: me.id, read }).pipe(
-            Effect.map(O.map((rows) => [commandId, rows] as const))
+            Effect.map((moved) => [commandId, moved] as const)
           ),
         { concurrency: 1 }
       )
-      return HashMap.fromIterable(A.getSomes(moved))
+      return HashMap.fromIterable(checked)
     }),
     reads(id)
   )
@@ -395,7 +401,8 @@ const groupsMoved = perKey((id: ImportId) =>
 
 /**
  * Refusals that do not have a row to settle stay visible above the review. One refused for a role the member holds now
- * says that instead, and can be saved again unless the review moved under it: it then says what to look at.
+ * says that instead, and can be saved again. A group decision can only once a finished check found that nothing moved
+ * under it, and says what to look at, or that the check runs or could not be read, until then.
  *
  * @category constructors
  */
@@ -405,21 +412,23 @@ export const liveReviewRefusalsOf = perKey((id: ImportId) =>
     const lifted = get(roleHeldNow)
     const queue = get(keptQueue(id))
     const settling = settlingIds(queue)
-    const moved = AsyncResult.value(get(groupsMoved(id)))
+    const check = get(groupsMoved(id))
     const sending = get(actOnItsWayOf(id))
     return A.filterMap(
       queue,
       Filter.fromPredicateOption((entry) => {
         const { command, commandId } = entry.act
         if (!ReviewActEntry.isRefused(entry) || isRow(command) || HashSet.has(settling, commandId)) return O.none()
-        const changed = O.flatMap(moved, HashMap.get(commandId))
+        const since = isGroupDecision(command)
+          ? sinceDecidedOf({ check, commandId })
+          : SinceDecided.cases.Unmoved.make({})
         const held = lifted(entry)
         return O.map(entry.refusal, ({ rejection }) => ({
           commandId,
           sentence: held
-            ? readerActHeldNow(reader)({ command, changed })
+            ? readerActHeldNow(reader)({ command, since })
             : readerActFailure({ reader, member: get(member) })({ command, rejection }).sentence,
-          canSave: held && O.isNone(changed) && !sending
+          canSave: held && SinceDecided.guards.Unmoved(since) && !sending
         }))
       })
     )
