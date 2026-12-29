@@ -68,23 +68,6 @@ const skippedComparison = A.join(
 )
 
 /**
- * The drift test as `bun run format` leaves it: the repository's own oxfmt, given the text on its standard input
- * under the file's path, puts the imports in IM-1's layers by `.oxfmtrc.json`. A checkout with no oxfmt (a test's
- * tree) keeps the text as generated, and so does an answer oxfmt refuses.
- */
-const formattedAs = Effect.fn("Encoded.formattedAs")(function* (drift: {
-  readonly file: string
-  readonly text: string
-}): Effect.fn.Return<string, RepoError, Repo> {
-  const { file, text } = drift
-  const repo = yield* Repo
-  const oxfmt = repo.join(repo.root, "node_modules", ".bin", "oxfmt")
-  if (!(yield* repo.exists(oxfmt))) return text
-  const answer = yield* repo.run(oxfmt, [`--stdin-filepath=${file}`], { stdin: text })
-  return answer.code === 0 && Str.isNonEmpty(answer.stdout) ? answer.stdout : text
-})
-
-/**
  * What is wrong with a drift test: missing, stale or not needed
  *
  * **Details**
@@ -365,10 +348,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
       )
       const target = `${folder}/${encodedTestFile}`
       const path = repo.join(repo.root, target)
-      const wanted = yield* O.match(driftTest(written), {
-        onNone: () => Effect.succeed(R.get(emptyOutputs, folder)),
-        onSome: (text) => formattedAs({ file: target, text }).pipe(Effect.provideService(Repo, repo), Effect.asSome)
-      })
+      const wanted = O.orElse(driftTest(written), () => R.get(emptyOutputs, folder))
       const there = yield* repo.exists(path)
       // Before the text is read: another writer running now removes a file no source asks for, and no other.
       if (O.isNone(wanted)) return yield* unneeded({ there, path, target })
