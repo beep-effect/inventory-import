@@ -1,6 +1,6 @@
 /**
- * Better Auth's browser client as Effects: sign in, make an account, sign out, make an organization, choose the
- * organization to work in. Each ends when Better Auth has answered and fails with `BetterAuthRefused`, or with
+ * Better Auth's browser client as Effects: sign in, make an account, sign out, choose the organization to work
+ * in. Each ends when Better Auth has answered and fails with `BetterAuthRefused`, or with
  * `BetterAuthClientNotLoaded` when the client itself could not be fetched; a screen writes no Promise. This file is the
  * one place the client's Promises come in.
  *
@@ -24,7 +24,7 @@ import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
+import type { Credentials, NewAccount } from "./BetterAuthClient.schema.ts"
 import {
   AccountSession,
   AuthenticatorEnrollment,
@@ -208,7 +208,6 @@ export interface BrowserClient {
   }
   readonly signOut: () => ClientReply
   readonly organization: {
-    readonly create: (body: { readonly name: string; readonly slug: string }) => ClientReply
     readonly setActive: (body: {
       readonly organizationId: string
       readonly fetchOptions: { readonly signal: AbortSignal; readonly headers?: R.ReadonlyRecord<string, string> }
@@ -401,8 +400,6 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
   readonly signUp: (account: NewAccount) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Ends the session of this browser. */
   readonly signOut: Effect.Effect<void, BetterAuthRefused | NotLoaded>
-  /** Makes an organization the signed-in person is the admin of. */
-  readonly createOrganization: (organization: NewOrganization) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /**
    * Moves the session to another organization the person belongs to; the server checks the membership. Interrupted, its
    * request is aborted, so an abandoned switch does not complete.
@@ -597,13 +594,6 @@ export const makeBetterAuthClient = <NotLoaded>(
   signOut: Effect.flatMap(load, (client) => asked(() => client.signOut())).pipe(
     Effect.withSpan("BetterAuthClient.signOut")
   ),
-  createOrganization: Effect.fn("BetterAuthClient.createOrganization")(function* ({
-    name,
-    slug
-  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
-    const client = yield* load
-    return yield* asked(() => client.organization.create({ name, slug }))
-  }),
   setActiveOrganization: Effect.fn("BetterAuthClient.setActiveOrganization")(
     function* (organizationId): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
       const client = yield* load

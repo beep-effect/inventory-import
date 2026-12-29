@@ -1,6 +1,6 @@
 /**
- * {@link SignInForm} and {@link SignUpForm} share an email field that strips newlines. Sign-up also asks for
- * a name, a new password and, on self-service hosts, an organization. {@link SignUpFieldRefused} marks a
+ * {@link SignInForm} and {@link AccountSignUpForm} strip newlines from the email box. Sign-up also asks for
+ * a name and a new password. {@link SignUpFieldRefused} marks a
  * duplicate email or breached password on its field. {@link SignInRefused} reports wrong credentials on the form.
  *
  * @packageDocumentation
@@ -18,7 +18,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused, SecondFactorMethod } from "@beep/better-auth/ClientSchema"
-import { Credentials, NewAccount, NewOrganization, SignInOutcome } from "@beep/better-auth/ClientSchema"
+import { Credentials, NewAccount, SignInOutcome } from "@beep/better-auth/ClientSchema"
 import * as English from "@beep/locale/English"
 import { formIssueFormatterWith } from "@beep/locale/IssueWords"
 import type { WordsShape } from "@beep/locale/Words"
@@ -34,30 +34,28 @@ import { auth } from "../Access/Auth.browser.ts"
 import { emailRefused } from "../Access/AuthWords.data.ts"
 import { authSentence } from "../Access/AuthWords.rules.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
-import type { AuthStep } from "../Access/values/AuthStep.value.ts"
 import { accountChangeCompleted } from "../Session/Session.atoms.ts"
 import { $I } from "../internal/identity.ts"
-import { organizationSlug } from "./OrganizationSlug.browser.ts"
 import * as SignInState from "./SignIn.state.ts"
 import { signInCard } from "./SignInCard.atoms.ts"
 import { PasswordHint, passwordHintBook, signInBook } from "./SignInWords.catalog.ts"
 
 /**
- * What the name box on {@link AccountSignUpForm} and {@link SignUpForm} says when it is empty.
+ * What the name box on {@link AccountSignUpForm} says when it is empty.
  *
  * @category constants
  */
 export const nameMissing = signInBook.en.NameMissing
 
 /**
- * What the email box on {@link AccountSignUpForm} and {@link SignUpForm} says when it is empty.
+ * What the email box on {@link AccountSignUpForm} says when it is empty.
  *
  * @category constants
  */
 export const emailMissing = signInBook.en.EmailMissing
 
 /**
- * What the password box on {@link SignInForm}, {@link AccountSignUpForm} or {@link SignUpForm} says when it is empty.
+ * What the password box on {@link SignInForm} or {@link AccountSignUpForm} says when it is empty.
  *
  * @category constants
  */
@@ -65,7 +63,7 @@ export const passwordMissing = signInBook.en.PasswordMissing
 
 /**
  * The fewest characters a new password may have: Better Auth's `minPasswordLength`, which the box said before.
- * {@link AccountSignUpForm} and {@link SignUpForm} check the new password against this minimum and show
+ * {@link AccountSignUpForm} checks the new password against this minimum and shows
  * {@link passwordShort} if the password is too short.
  *
  * @category constants
@@ -77,13 +75,6 @@ export const shortestPassword = 12
  * @category constants
  */
 export const passwordShort = `Use at least ${shortestPassword} characters.`
-
-/**
- * The message {@link OrganizationNameField} reports when the organization box is empty.
- *
- * @category constants
- */
-export const organizationMissing = signInBook.en.OrganizationMissing
 
 /**
  * An email box's value as the browser hands it over: newlines taken out, then the spaces at either end (the HTML
@@ -101,46 +92,11 @@ const BrowserEmail = S.String.check(emailPresent, emailAllowed).pipe(S.decodeTo(
 
 const BlankText = S.String.pipe(S.withConstructorDefault(Effect.succeed("")))
 
-/** A name containing only spaces gets the same message as an empty box,
- * {@link nameMissing} for a person or {@link organizationMissing} for an organization. */
+/** A name containing only spaces gets the same message as an empty box, {@link nameMissing}. */
 const personNamed = S.isNonEmpty({ message: nameMissing })
-const organizationNamed = S.isNonEmpty({ message: organizationMissing })
-const named = (present: typeof personNamed) =>
-  BlankText.pipe(
-    S.decodeTo(S.Trim.check(present), SchemaTransformation.transform({ decode: identity, encode: identity }))
-  )
-
-/**
- * An organization name with surrounding spaces removed and blank names refused.
- *
- * **Details**
- *
- * Sign-up and the first-organization page both say "Give the organization a name." ({@link organizationMissing})
- * if the field is blank.
- *
- * @see {@link OrganizationNameField.Encoded} for the organization name before trimming
- * @category models
- */
-export const OrganizationNameField = named(organizationNamed).pipe(
-  $I.annotate("OrganizationNameField", {
-    description: "An organization name with surrounding spaces removed and blank names refused."
-  }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema)
-  }))
+const PersonName = BlankText.pipe(
+  S.decodeTo(S.Trim.check(personNamed), SchemaTransformation.transform({ decode: identity, encode: identity }))
 )
-
-export type OrganizationNameField = typeof OrganizationNameField.Type
-
-export declare namespace OrganizationNameField {
-  /**
-   * The organization name as entered.
-   *
-   * @see {@link OrganizationNameField} for the schema that trims the name and rejects blank input
-   * @category models
-   */
-  export type Encoded = string
-}
 
 const EmailField = BlankText.pipe(
   S.decodeTo(BrowserEmail, SchemaTransformation.transform({ decode: sanitized, encode: identity }))
@@ -183,7 +139,7 @@ const PasswordField = S.RedactedFromValue(BlankText.check(passwordPresent))
 const NewPasswordField = S.RedactedFromValue(BlankText.check(newPasswordPresent, longEnough))
 
 const accountFields = {
-  name: named(personNamed).pipe(S.annotateKey({ description: "The person's name, as typed" })),
+  name: PersonName.pipe(S.annotateKey({ description: "The person's name, as typed" })),
   email: EmailField.pipe(S.annotateKey({ description: "The email, as typed" })),
   password: NewPasswordField.pipe(S.annotateKey({ description: "The new password, as typed" }))
 }
@@ -246,41 +202,11 @@ export declare namespace SignInForm {
 }
 
 /**
- * The sign-up form's four boxes, each read
- *
- * **Details**
- *
- * The form reads each box separately. It shares the three account fields with {@link AccountSignUpForm}
- * and uses {@link OrganizationNameField} for the organization the new account will run.
- *
- * @see {@link SignUpForm.Encoded} for the typed field values.
- * @category models
- */
-export class SignUpForm extends S.Opaque<SignUpForm, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...accountFields,
-    organization: OrganizationNameField.pipe(S.annotateKey({ description: "The new organization's name, as typed" }))
-  }).pipe($I.annotate("SignUpForm", { description: "The sign-up form's four boxes, each read" }))
-) {}
-
-export declare namespace SignUpForm {
-  /**
-   * What the sign-up form holds as typed.
-   *
-   * @see {@link SignUpForm} for the decoded form.
-   * @category models
-   */
-  export interface Encoded extends AccountSignUpForm.Encoded {
-    readonly organization: string
-  }
-}
-
-/**
  * Better Auth refused a sign-in or a sign-up, in the person's sentence.
  *
  * **Details**
  *
- * Better Auth did not sign the person in, make the account or make its organization. `reason` is the sentence the
+ * Better Auth did not sign the person in or make the account. `reason` is the sentence the
  * person reads, the app's for the refusal's code ({@link authSentence}), said of the form.
  *
  * @see {@link SignInRefused.Encoded} for the refusal tag and the reason displayed on the form
@@ -355,15 +281,6 @@ export declare namespace SignUpFieldRefused {
     readonly reason: string
   }
 }
-
-/** Converts a {@link BetterAuthRefused} into a {@link SignInRefused} with the message
- * {@link authSentence} selects for the requested {@link AuthStep}.
- * @category converting
- */
-export const refusedOf =
-  (step: AuthStep) =>
-  (refused: BetterAuthRefused): SignInRefused =>
-    SignInRefused.make({ reason: authSentence({ refused, step }) })
 
 /**
  * The Better Auth codes that refuse one sign-up box, read as that box.
@@ -443,13 +360,12 @@ const fieldLabels = [
   [emailPresent, "EmailMissing"],
   [emailAllowed, "EmailRefused"],
   [personNamed, "NameMissing"],
-  [organizationNamed, "OrganizationMissing"],
   [passwordPresent, "PasswordMissing"],
   [newPasswordPresent, "PasswordMissing"]
 ] as const
 
 /**
- * Builds forms for {@link SignInForm}, {@link SignUpForm} and {@link AccountSignUpForm} with the page's
+ * Builds forms for {@link SignInForm} and {@link AccountSignUpForm} with the page's
  * {@link BetterAuthClient} or a test double. Only success runs `signedIn`.
  * Each field shows errors on submission and then as the person types. {@link SignUpFieldRefused}
  * marks a duplicate email or breached password on its field. {@link SignInRefused} applies to the form.
@@ -515,32 +431,12 @@ export const makeSignInForms = (options: {
     }
   }
 
-  /** Makes the account, then its organization. The first Better Auth refusal ({@link SignUpFieldRefused}
-   * or {@link SignInRefused}) ends sign-up at that step. */
-  const signUp = Effect.fn("SignIn.signUp")(function* (
-    account: SignUpForm
-  ): Effect.fn.Return<void, SignInRefused | SignUpFieldRefused | ChunkNotLoaded, AtomRegistry.AtomRegistry> {
-    const slug = yield* organizationSlug(account.organization)
-    yield* makeAccount(account)
-    yield* options.auth
-      .createOrganization(NewOrganization.make({ name: account.organization, slug }))
-      .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("CreateOrganization"), Effect.fail)))
-    yield* options.signedIn
-  })
-
   return {
     signInForm: accessForms.make({
       schema: SignInForm,
       submit: dual(2, (payload: SignInForm, _context: { readonly values: SignInForm.Encoded }) =>
         withPageContext(signIn(payload))
       )
-    }),
-    signUpForm: accessForms.make({
-      schema: SignUpForm,
-      submit: dual(2, (payload: SignUpForm, _context: { readonly values: SignUpForm.Encoded }) =>
-        withPageContext(signUp(payload))
-      ),
-      refused
     }),
     accountSignUpForm: accessForms.make({
       schema: AccountSignUpForm,
@@ -557,7 +453,7 @@ export const makeSignInForms = (options: {
  * On success, {@link accountChangeCompleted} refreshes the session.
  * @category constants
  */
-export const { signInForm, signUpForm } = makeSignInForms({
+export const { signInForm, accountSignUpForm } = makeSignInForms({
   words: English.words,
   auth,
   signedIn: askWhoIsSignedIn(),

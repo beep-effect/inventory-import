@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -16,7 +16,7 @@ import * as S from "effect/Schema"
 import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { AuthOrganizationId, authSessionOf } from "@beep/better-auth/BetterAuthSession"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
-import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import { Credentials, NewAccount } from "@beep/better-auth/ClientSchema"
 
 import { authServer, browser } from "./support/browser.ts"
 
@@ -65,15 +65,25 @@ describe("Better Auth's signed-in browser client", () => {
   )
 
   it.effect(
-    "stores the organizations, switches to the other one, and revokes the former session cookie",
+    "switches between the organizations a person belongs to, and revokes the former session cookie",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError | S.SchemaError | BetterAuthRefused> {
       const server = authServer()
       const page = browser(server)
       yield* page.client.signUp(dana)
-      const prairie = NewOrganization.make({ name: "Prairie Works", slug: "prairie-works" })
-      const meadow = NewOrganization.make({ name: "Meadow Works", slug: "meadow-works" })
-      yield* page.client.createOrganization(prairie)
-      yield* page.client.createOrganization(meadow)
+      const signedUp = yield* page.getSession()
+      const userId = signedUp.data?.user.id
+      assertDefined(userId)
+      const prairie = { name: "Prairie Works", slug: "prairie-works" }
+      const meadow = { name: "Meadow Works", slug: "meadow-works" }
+      yield* Effect.forEach(
+        [prairie, meadow],
+        (body) =>
+          Effect.tryPromise({
+            try: () => server.api.createOrganization({ body: { ...body, userId } }),
+            catch: sessionError
+          }),
+        { concurrency: 1, discard: true }
+      )
 
       const organizations = yield* Effect.tryPromise({
         try: () => server.api.listOrganizations({ headers: page.headers() }),
@@ -86,6 +96,7 @@ describe("Better Auth's signed-in browser client", () => {
       expect(organizations).toHaveLength(2)
       expect(first.value).toMatchObject(prairie)
       expect(second.value).toMatchObject(meadow)
+      yield* page.client.setActiveOrganization(second.value.id)
       const before = yield* Effect.tryPromise({
         try: () => server.api.getSession({ headers: page.headers() }),
         catch: sessionError

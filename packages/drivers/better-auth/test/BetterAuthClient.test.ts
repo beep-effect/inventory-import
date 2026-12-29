@@ -6,12 +6,14 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -27,8 +29,7 @@ import {
   ChallengeResponse,
   ClientAnswer,
   Credentials,
-  NewAccount,
-  NewOrganization
+  NewAccount
 } from "@beep/better-auth/ClientSchema"
 import { throwInTest } from "@beep/test-throw"
 
@@ -124,6 +125,15 @@ describe("Better Auth's browser client requests", () => {
   )
 })
 
+describe("the organization calls a browser is given", () => {
+  it("offers choosing an organization, and none that writes an organization or a member", () => {
+    const { client } = browser(authServer())
+    expect(A.filter(R.keys(client), (name) => /organization|member|invit/i.test(name))).toEqual([
+      "setActiveOrganization"
+    ])
+  })
+})
+
 describe("an organization switch", () => {
   it.effect(
     "abandoned while under way, aborts its request instead of letting it complete",
@@ -144,10 +154,6 @@ describe("Better Auth's browser client refusals", () => {
     "fails what needs a session when the browser sends none",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const { client } = browser(authServer())
-      const made = yield* Effect.flip(
-        client.createOrganization(NewOrganization.make({ name: "Example Works", slug: "example-works" }))
-      )
-      assertSome(made.status, 401)
       const chosen = yield* Effect.flip(client.setActiveOrganization("org_prairie"))
       assertSome(chosen.status, 401)
     })

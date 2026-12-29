@@ -23,11 +23,10 @@ import * as React from "react"
 
 import { ContinueAsAccount } from "@inventory/access-web/Session/ContinueAsAccount.component"
 import { OperatorBanner } from "@inventory/access-web/Session/OperatorBanner.component"
-import { refreshSession, session, sessionView } from "@inventory/access-web/Session/Session.atoms"
+import { session, sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { sessionEnded, signedOutHere } from "@inventory/access-web/Session/Session.browser"
 import { settingsLabels } from "@inventory/access-web/Session/Settings.atoms"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
-import { CreateOrganization } from "@inventory/access-web/SignIn/CreateOrganization.screen"
 import { SignIn } from "@inventory/access-web/SignIn/SignIn.screen"
 import { WaitForOrganization } from "@inventory/access-web/SignIn/WaitForOrganization.component"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -111,17 +110,11 @@ export type SignedInProps = {
 
 function FirstOrganization() {
   const say = useAtomValue(settingsLabels)
-  const { features } = useAtomValue(sessionView)
-  const refresh = useAtomSet(refreshSession)
   const leave = useAtomSet(signOutHere)
   return (
     <>
       <OperatorBanner />
-      {O.exists(features, (site) => site.canCreateOrganization) ? (
-        <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />
-      ) : (
-        <WaitForOrganization onSignOut={() => leave()} />
-      )}
+      <WaitForOrganization onSignOut={() => leave()} />
       <div className="mt-4 flex justify-center">
         <a
           className="inline-flex min-h-11 items-center font-medium underline"
@@ -135,8 +128,8 @@ function FirstOrganization() {
 }
 
 /**
- * Account pages also admit signed-in people without an organization. Other pages require membership and show the sign-in screen or the
- * screen that creates their first organization. The server enforces the same rule on every request. Once drawn, they
+ * Account pages also admit signed-in people without an organization. Other pages require membership and show the sign-in screen or
+ * {@link WaitForOrganization}. The server enforces the same rule on every request. Once drawn, they
  * stay drawn while the session is asked again, and are drawn anew, with nothing typed or open in them, for another
  * organization the person switches to.
  *

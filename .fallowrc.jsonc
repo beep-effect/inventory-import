@@ -455,7 +455,7 @@
       // out (never `typeof X.Encoded`), held together by the generated encoded test.
       "dup:24981f3aaa42bf3b:2",
       // SignInCopy has the same schema and explicit Encoded pairing. The generated test checks all the message keys.
-      "dup:6e3b10b8b7b4d3c1:2",
+      "dup:e9a05668b847eac2:2",
       // FreshSignIn and CodeStep share only the required dual update signatures and documentation shape.
       // Their State, Message and Intent types and example transitions belong to separate machines.
       "dup:41fc43eddac4ad71:2",

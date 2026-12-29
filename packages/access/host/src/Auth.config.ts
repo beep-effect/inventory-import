@@ -19,7 +19,7 @@ import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
-import { organizationCreation } from "./AccountRecovery.config.ts"
+import { namedOperators } from "./AccountRecovery.config.ts"
 import { DubTokenSetting } from "./DubLead.config.ts"
 import { StripeSecretSetting, WebhookSecretSetting } from "./OrganizationBilling.config.ts"
 import { ReservedTestAccounts, decodedSeededAccounts, testAccountPassword } from "./TestAccounts.config.ts"
@@ -169,8 +169,8 @@ export const testAccountReservations = (build: { readonly production: boolean })
  * - `SIGN_UP`: {@link SignUpSetting} controls who may make an account. `open`, `closed`, or the emails that may,
  *   separated by commas. Default: closed in a production build, open in development. A value that is not `open`
  *   never opens it.
- * - `AUTH_OPERATOR_EMAILS`: the named operators. With a nonempty list, {@link organizationCreation} closes
- *   self-service organization creation on D1. The PostgreSQL host already closes that route.
+ * - `AUTH_OPERATOR_EMAILS`: the operators {@link namedOperators} reads. They found organizations and review a lost
+ *   authenticator. Empty names nobody.
  * - `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`: both must be nonblank to offer Discord.
  *   The browser receives only the availability flag. New accounts still require sign-up permission.
  * - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: the Google web client's id and secret. Both set, Google sign-in
@@ -190,7 +190,7 @@ export const testAccountReservations = (build: { readonly production: boolean })
  */
 export const authSettings = (build: { readonly production: boolean; readonly postgresAuth?: boolean }) =>
   Config.all({
-    organizationCreation: organizationCreation(build),
+    operators: namedOperators,
     secret: Config.schema(SigningSecret, "BETTER_AUTH_SECRET").pipe(Config.withDefault(O.none())),
     publicUrl: Config.schema(OptionalPublicUrl, "BETTER_AUTH_URL").pipe(Config.withDefault(O.none())),
     pwnedPasswordCheck: Config.Boolean("PWNED_PASSWORD_CHECK").pipe(Config.withDefault(build.production)),

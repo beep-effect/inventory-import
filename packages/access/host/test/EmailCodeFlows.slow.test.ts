@@ -590,18 +590,18 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", 
   it.effect(
     "sends no organization invitation: Better Auth's invitation route is closed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
-      const { call } = yield* synthetic
+      const { store, call } = yield* synthetic
+      const createdAt = at(1000)
+      store["organization"] = [{ id: "org_sample", name: "Sample Supply", slug: "sample-supply", createdAt }]
+      store["member"] = [
+        { id: "mem_approved", organizationId: "org_sample", userId: approved.id, role: "admin", createdAt }
+      ]
       const signedIn = yield* call({
         path: "/sign-in/email",
         body: { email: approved.email, password: approved.password }
       })
       const cookie = yield* Effect.fromOption(sessionFrom(signedIn.cookies)).pipe(Effect.mapError(rejectedAuthCall))
-      const created = yield* call({
-        path: "/organization/create",
-        body: { name: "Sample Supply", slug: "sample-supply" },
-        cookie
-      })
-      expect(created.status).toBe(200)
+      expect(store["session"]).toContainEqual(expect.objectContaining({ activeOrganizationId: "org_sample" }))
       const invited = yield* call({
         path: "/organization/invite-member",
         body: { email: "guest@example.test", role: "viewer" },
