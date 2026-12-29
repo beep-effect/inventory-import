@@ -120,20 +120,20 @@ export class Postgres extends Context.Service<Postgres, PostgresShape>()($I.id("
         const logger = yield* EffectLogger
         const pool = yield* connections(url)
         const applied: PostgresShape["applied"] = yield* lease(pool).pipe(
-          Effect.flatMap((client) => inTransaction({ client, run: upgrade({ client, ledger, migrations }) })),
+          Effect.flatMap((held) => inTransaction({ held, run: upgrade({ client: held.client, ledger, migrations }) })),
           Effect.scoped
         )
         const transaction: PostgresShape["transaction"] = (run) =>
           lease(pool).pipe(
-            Effect.flatMap((client) => {
-              const db = buildersOn({ client, logger })
+            Effect.flatMap((held) => {
+              const db = buildersOn({ client: held.client, logger })
               const tx: Builders = {
                 select: db.select.bind(db),
                 insert: db.insert.bind(db),
                 update: db.update.bind(db),
                 delete: db.delete.bind(db)
               }
-              return inTransaction({ client, run: Effect.suspend(() => run(tx)) })
+              return inTransaction({ held, run: Effect.suspend(() => run(tx)) })
             }),
             Effect.scoped,
             Effect.mapError((error) => (isOwnFailure(error) ? error : PostgresFailure.make({ during: "Transaction" })))

@@ -134,6 +134,42 @@ layer(Cluster.layer, { timeout: "60 seconds" })("a PostgreSQL transaction", (it)
   )
 
   it.effect(
+    "is not carried into the next one when its rollback was never sent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Cluster | Scope.Scope> {
+      const { url, db } = yield* fresh
+      const hasty = yield* opened({
+        url: Redacted.make(`${Redacted.value(url)}&query_timeout=2000`),
+        migrations: [first]
+      })
+      const taken = yield* Deferred.make<void>()
+      const letGo = yield* Deferred.make<void>()
+      const other = yield* db
+        .transaction((tx) =>
+          tx
+            .insert(kept)
+            .values({ id: "b", body: "other" })
+            .pipe(
+              Effect.andThen(Deferred.succeed(taken, undefined)),
+              Effect.andThen(Deferred.await(letGo)),
+              Effect.andThen(Effect.fail(Refused.make({})))
+            )
+        )
+        .pipe(Effect.exit, Effect.forkChild)
+      yield* Deferred.await(taken)
+      // The second insert waits for the other program until the client gives up, and the ROLLBACK waits behind it.
+      const failure = yield* hasty
+        .transaction((tx) => Effect.andThen(write(tx), tx.insert(kept).values({ id: "b", body: "two" })))
+        .pipe(Effect.result)
+      yield* Deferred.succeed(letGo, undefined)
+      yield* Fiber.join(other)
+      yield* hasty.transaction((tx) => tx.insert(kept).values({ id: "c", body: "three" }))
+      const seen = yield* rows(db)
+      expect(failure).toEqual(Result.fail(lost))
+      expect(seen).toEqual([{ id: "c", body: "three" }])
+    })
+  )
+
+  it.effect(
     "says that a server cannot be reached",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Cluster | Scope.Scope> {
       const url = Redacted.make("postgres://nobody@/absent?host=/nonexistent&port=5432")
