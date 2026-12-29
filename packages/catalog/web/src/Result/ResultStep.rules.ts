@@ -184,6 +184,30 @@ export const beingTakenBack = (view: ImportView): boolean =>
   ImportStatus.is.TakenBack(view.status) && O.exists(A.last(view.history), P.not(ImportEvent.guards.TakenBack))
 
 /**
+ * Whether the import stands taken back with its numbers stored: what the title "Took back" says.
+ *
+ * @category predicates
+ */
+export const tookBack = (view: ImportView): boolean => ImportStatus.is.TakenBack(view.status) && !beingTakenBack(view)
+
+/**
+ * The view's own result, where its counts and not the model's stand under the title that `view` gives: the two tell
+ * of different sides of a take-back. None where the model's counts may stand.
+ *
+ * **Details**
+ *
+ * The title comes from the import's view and the counts from the model, two reads that end moments apart. A take-back
+ * that ends between them would show "Took back" over the counts of before it, or "Imported" over the counts of after
+ * it. The view holds its own counts, read with its title.
+ *
+ * @category getters
+ */
+export const resultUnderTitle = (input: {
+  readonly view: ImportView
+  readonly counted: ImportResult
+}): O.Option<ImportResult> => O.filter(input.view.result, () => tookBack(input.view) !== input.counted.takenBack > 0)
+
+/**
  * What the step says of an import that is being taken back, in its header line and its toast.
  *
  * @category formatting
@@ -224,7 +248,7 @@ export const filterOf = (input: {
   O.match(input.chosen, {
     onSome: (chosen) => chosen,
     onNone: () =>
-      ImportStatus.is.TakenBack(input.view.status) && !beingTakenBack(input.view)
+      tookBack(input.view)
         ? ResultFilter.Enum.TakenBack
         : input.result.notImported > 0
           ? ResultFilter.Enum.NotImported
@@ -377,7 +401,7 @@ export const headerLineSentence = (input: { readonly view: ImportView; readonly 
  */
 export const finishedLateSentence = (view: ImportView): O.Option<string> =>
   A.findLast(view.history, ImportEvent.guards.TakenBack).pipe(
-    O.filter((event) => event.finishedLate && ImportStatus.is.TakenBack(view.status) && !beingTakenBack(view)),
+    O.filter((event) => event.finishedLate && tookBack(view)),
     O.map(
       (event) =>
         `The take-back of ${view.fileName} took longer than usual and has now finished: removed ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}.`

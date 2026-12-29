@@ -40,6 +40,7 @@ import {
   shownResultOf
 } from "@inventory/catalog-web/Result/ResultRead.atoms"
 import { shownRowsOf } from "@inventory/catalog-web/Result/ResultStep.atoms"
+import { resultTitle } from "@inventory/catalog-web/Result/ResultStep.rules"
 import { settle } from "@inventory/client/TestWorld"
 
 import { importId, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
@@ -608,6 +609,52 @@ describe("the Result step's read", () => {
       yield* TestClock.adjust("1 minute")
       yield* settle
       expect(MutableRef.get(reads)).toBe(3)
+    })
+  )
+
+  it.effect(
+    "never shows the title of one side of a take-back over the counts of the other, whichever read ends first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const takenBackRow = RowOutcome.cases.TakenBack.make({
+        rowNumber: 2,
+        part: O.none(),
+        sku: "BOLT",
+        name: "Hex bolt"
+      })
+      const rows = MutableRef.make<ReadonlyArray<RowOutcome>>([bolt])
+      const model = yield* resultModelWith({
+        counts: Effect.sync(() => createdAt({ at: importedAt, rows: MutableRef.get(rows) })),
+        get pages() {
+          return [MutableRef.get(rows)]
+        }
+      })
+      const imported = viewAt({ change: 4, status: "Imported", history: [confirmEvent], result: O.some(stored) })
+      const tookBack = viewAt({
+        change: 4,
+        status: "TakenBack",
+        history: [confirmEvent, tookBackEvent],
+        result: O.some(ImportResult.make({ ...stored, created: 0, takenBack: 1, rows: [takenBackRow] }))
+      })
+      const { registry } = yield* countedPage({ model, first: imported, later: [] })
+      /** The title and the count under it, as one drawing of the step has them. */
+      const drawn = () => {
+        const view = registry.get(importViewOf(importId)).pipe(AsyncResult.value, O.map(resultTitle))
+        return [view, O.map(registry.get(shownResultOf(importId)), (shown) => shown.takenBack)]
+      }
+      const before = [O.some("Imported items.csv"), O.some(0)]
+      const after = [O.some("Took back items.csv"), O.some(1)]
+      expect(drawn()).toEqual(before)
+      // The view ends first: the model still holds the counts of before the take-back.
+      registry.set(importViewOf(importId), tookBack)
+      expect(drawn()).toEqual(after)
+      // The other way round: the model has counted the take-back, and the view has not been read since.
+      MutableRef.set(rows, [takenBackRow])
+      registry.set(importViewOf(importId), imported)
+      yield* settle
+      expect(drawn()).toEqual(before)
+      registry.set(importViewOf(importId), tookBack)
+      yield* settle
+      expect(drawn()).toEqual(after)
     })
   )
 
