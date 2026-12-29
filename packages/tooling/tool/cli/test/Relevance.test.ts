@@ -87,6 +87,7 @@ import {
   taskVerdicts,
   timesArtifactOf,
   timesPlanOf,
+  verdictsBySources,
   weeklyReportDayUtc
 } from "../src/commands/Ci/Relevance.rules.ts"
 import {
@@ -494,29 +495,43 @@ describe("what a task is to a change", () => {
     expect(verdictsOver({ changed: ["docs/a.md"], over: gone })).toStrictEqual(["Reached"])
   })
 
-  it("counts the task that writes the generated tests as reached by a source it reads, and no task that waits for it", () => {
+  it("judges the task that writes the generated tests by its inputs, and by sources only where a task that waits ran", () => {
     const packages = [
       ProfilePackage.make({ name: "@x/a", dir: "packages/a", dependencies: [], scripts: ["check"] }),
       ProfilePackage.make({ name: "@x/a-web", dir: "packages/a/web", dependencies: [], scripts: ["check"] })
     ]
-    const tasks = [
+    const waiting = (replayed: boolean) => [
       taskOf({ id: "@inventory/patches#generated:write", task: "generated:write" }),
-      taskOf({ id: "@x/b#check", dependencies: ["@inventory/patches#generated:write"] })
+      taskOf({ id: "@x/b#check", dependencies: ["@inventory/patches#generated:write"], replayed }),
+      taskOf({ id: "@x/c#check" })
     ]
-    const verdicts = (path: string) =>
-      A.map(
-        taskVerdicts({ tasks, forced: false, reach: taskReachOf({ changed: [path], packages, taskSpecs: [] }) }),
-        tagOf
-      )
-    for (const read of [
+    const needless = "Irrelevant:NoCacheResult"
+    const read = ({ path, tasks }: { readonly path: string; readonly tasks: ReadonlyArray<TaskFacts> }) => {
+      const reach = taskReachOf({ changed: [path], packages, taskSpecs: [] })
+      const verdicts = taskVerdicts({ tasks, forced: false, reach })
+      return {
+        judged: A.map(verdicts, tagOf),
+        bySources: A.map(verdictsBySources({ tasks, verdicts, reach }), tagOf)
+      }
+    }
+    for (const path of [
       "packages/a/src/Item/Item.ts",
       "packages/a/web/src/Page.tsx",
       "packages/a/package.json",
       "packages/a/tsconfig.json",
       "packages/a/tsconfig.test.json"
-    ])
-      expect(verdicts(read), read).toStrictEqual(["Reached", "Irrelevant:NoCacheResult"])
-    for (const unread of [
+    ]) {
+      expect(read({ path, tasks: waiting(false) }), path).toStrictEqual({
+        judged: [needless, needless, needless],
+        bySources: ["Reached", needless, needless]
+      })
+      // Every task that waits for it was replayed, so nothing read what it wrote.
+      expect(read({ path, tasks: waiting(true) }), path).toStrictEqual({
+        judged: [needless, "Replayed", needless],
+        bySources: [needless, "Replayed", needless]
+      })
+    }
+    for (const path of [
       "docs/a.md",
       "packages/a/README.md",
       "packages/a/test/Item.test.ts",
@@ -526,7 +541,7 @@ describe("what a task is to a change", () => {
       "tsconfig.base.json",
       "package.json"
     ])
-      expect(verdicts(unread), unread).toStrictEqual(["Irrelevant:NoCacheResult", "Irrelevant:NoCacheResult"])
+      expect(read({ path, tasks: waiting(false) }).bySources, path).toStrictEqual([needless, needless, needless])
   })
 
   it("follows a reach through a chain of tasks waited for", () => {
@@ -767,6 +782,8 @@ describe("a pull request's relevance and the window's totals", () => {
     expect(O.map(report.totals.shareSetupApart, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.138))
     const at = (words: string) => A.findFirstIndex(lines, Str.includes(words))
     expect(O.map(at("against the 10% line"), Num.increment)).toStrictEqual(at("setup counted as waste only when none"))
+    expect(O.map(report.totals.shareBySources, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.161))
+    expect(O.map(at("setup counted as waste only when none"), Num.increment)).toStrictEqual(at("For information only"))
     expect(report.unmappedRootFiles).toEqual([])
   })
 

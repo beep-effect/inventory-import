@@ -475,7 +475,8 @@ const unlistedReach = (input: {
 
 /**
  * What a change reaches that a task's own facts do not say, each asked by turbo's id for a task: `unlisted` for one
- * turbo's summary leaves out, and `beyondInputs` for one that reads more than its inputs name.
+ * turbo's summary leaves out, and `beyondInputs` for one that reads more than its inputs name, which only the reading
+ * by sources asks (`verdictsBySources`).
  *
  * @see {@link taskReachOf} for the answers of one change
  * @category models
@@ -509,13 +510,7 @@ const generatedSourceChanged = (input: {
  * **Details**
  *
  * `generated:write` alone reads more than its inputs name. A task that waits for it takes its hash, so its inputs leave
- * out the packages' sources, or an edit to one package would run every package's checks again. A changed source needs
- * the task all the same.
- *
- * **Gotchas**
- *
- * A task that waits for one reached beyond its inputs is not reached through it: its own package's sources are among
- * its own inputs.
+ * out the packages' sources, or an edit to one package would run every package's checks again.
  *
  * @category getters
  */
@@ -580,8 +575,7 @@ const needlessCause = (input: { readonly task: TaskFacts; readonly forced: boole
  *
  * A law listed as reading the whole tree is `WholeTree`; a task with a changed path among its own inputs, or that waits
  * for such a task at any depth, is `Reached`. So is one that waits for a task turbo's summary leaves out, where
- * `unlisted` says so, and one the change reaches beyond its inputs, where `beyondInputs` says so. A task turbo replayed
- * is `Replayed`. Any other task ran though the change did not reach it: `ForcedRun` when its turbo run or its whole job
+ * `unlisted` says so. A task turbo replayed is `Replayed`. Any other task ran though the change did not reach it: `ForcedRun` when its turbo run or its whole job
  * was forced, `WiderInputs` when the change reached it only through what every task hashes, and `NoCacheResult`
  * otherwise.
  *
@@ -596,10 +590,38 @@ export const taskVerdicts = (input: {
   const reached = reachedIds({ tasks, unlisted: reach.unlisted })
   return A.map(tasks, (task): TaskVerdict => {
     if (WholeTreeLaw.is(task.task)) return TaskVerdict.cases.WholeTree.make({})
-    if (HashSet.has(reached, task.taskId) || reach.beyondInputs(task.taskId)) return TaskVerdict.cases.Reached.make({})
+    if (HashSet.has(reached, task.taskId)) return TaskVerdict.cases.Reached.make({})
     if (task.replayed) return TaskVerdict.cases.Replayed.make({})
     return TaskVerdict.cases.Irrelevant.make({ cause: needlessCause({ task, forced: input.forced }) })
   })
+}
+
+/**
+ * The same verdicts read by the sources a task reads as well as by its declared inputs: one that reads more than its
+ * inputs name is `Reached` when the change touches such a source and a task that waits for it ran.
+ *
+ * **Details**
+ *
+ * The reading is printed as information beside the share, and no line is judged on it.
+ *
+ * **Gotchas**
+ *
+ * Where turbo replayed every task that waits for it, nothing read what it wrote, so it was not needed. A task that waits
+ * for it is not reached through it: its own package's sources are among its own inputs.
+ *
+ * @category getters
+ */
+export const verdictsBySources = (input: {
+  readonly tasks: ReadonlyArray<TaskFacts>
+  readonly verdicts: ReadonlyArray<TaskVerdict>
+  readonly reach: TaskReach
+}): ReadonlyArray<TaskVerdict> => {
+  const needed = (taskId: string): boolean =>
+    input.reach.beyondInputs(taskId) &&
+    A.some(input.tasks, (task) => !task.replayed && A.contains(task.dependencies, taskId))
+  return A.map(A.zip(input.tasks, input.verdicts), ([task, verdict]) =>
+    TaskVerdict.guards.Irrelevant(verdict) && needed(task.taskId) ? TaskVerdict.cases.Reached.make({}) : verdict
+  )
 }
 
 /**
@@ -737,6 +759,7 @@ interface JobPart {
   readonly wholeTree: number
   readonly causes: Causes
   readonly irrelevantSetupApart: number
+  readonly irrelevantBySources: number
   readonly irrelevantTasks: ReadonlyArray<NamedMinutes>
   readonly unmapped: O.Option<string>
   readonly timesUnread: number
@@ -821,6 +844,7 @@ export const jobPart = (input: {
     wholeTree: 0,
     causes: Causes.none,
     irrelevantSetupApart: 0,
+    irrelevantBySources: 0,
     irrelevantTasks: [],
     unmapped: O.none(),
     timesUnread: 0,
@@ -833,7 +857,8 @@ export const jobPart = (input: {
     NotReached: () =>
       part({
         causes: Causes.make(Struct.assign(Causes.none, { jobNotReached: billed })),
-        irrelevantSetupApart: billed
+        irrelevantSetupApart: billed,
+        irrelevantBySources: billed
       }),
     Reached: () =>
       O.match(input.times, {
@@ -841,9 +866,11 @@ export const jobPart = (input: {
         onSome: (times) => {
           const verdicts = taskVerdicts({ tasks: times.tasks, forced: input.forced, reach: input.reach })
           const shares = billedShares({ billed, tasks: times.tasks })
+          const bySources = verdictsBySources({ tasks: times.tasks, verdicts, reach: input.reach })
           return part({
             ...sharesByVerdict({ verdicts, shares }),
             irrelevantSetupApart: irrelevantSetupApart({ billed, tasks: times.tasks, verdicts }),
+            irrelevantBySources: causesTotal(sharesByVerdict({ verdicts: bySources, shares }).causes),
             irrelevantTasks: irrelevantTasksOf({ tasks: times.tasks, verdicts, shares })
           })
         }
@@ -927,7 +954,8 @@ export const pullRelevanceOf = (input: {
       planningMinutes: Num.sumAll(A.map(parts, (part) => part.planning)),
       wholeTree: Num.sumAll(A.map(parts, (part) => part.wholeTree)),
       causes: addCauses(A.map(parts, (part) => part.causes)),
-      irrelevantSetupApart: Num.sumAll(A.map(parts, (part) => part.irrelevantSetupApart))
+      irrelevantSetupApart: Num.sumAll(A.map(parts, (part) => part.irrelevantSetupApart)),
+      irrelevantBySources: Num.sumAll(A.map(parts, (part) => part.irrelevantBySources))
     })
   })
   const allParts = A.flatMap(judged, (one) => one.parts)
@@ -994,6 +1022,7 @@ export const relevanceReportOf = (input: {
   const billed = Num.sumAll(A.map(input.pulls, pullBilled))
   const irrelevant = Num.sumAll(A.map(input.pulls, pullIrrelevant))
   const setupApart = Num.sumAll(A.map(events, (event) => event.irrelevantSetupApart))
+  const bySources = Num.sumAll(A.map(events, (event) => event.irrelevantBySources))
   const documents = A.map(
     A.filter(input.pulls, (pull) => pull.changeClass === PullChangeClass.Enum.Documents),
     pullBilled
@@ -1016,6 +1045,8 @@ export const relevanceReportOf = (input: {
       share: shareOf({ part: irrelevant, billed }),
       irrelevantSetupApart: setupApart,
       shareSetupApart: shareOf({ part: setupApart, billed }),
+      irrelevantBySources: bySources,
+      shareBySources: shareOf({ part: bySources, billed }),
       cancelledMinutes: Num.sumAll(A.map(events, (event) => event.cancelledMinutes)),
       wholeTree: Num.sumAll(A.map(events, (event) => event.wholeTree)),
       planningMinutes: Num.sumAll(A.map(events, (event) => event.planningMinutes)),
@@ -1161,6 +1192,7 @@ export const relevanceLines = (report: RelevanceReport): ReadonlyArray<string> =
     "",
     `Billed: ${groupedCount(totals.billedMinutes)} min, ${groupedCount(totals.cancelledMinutes)} of them in cancelled runs; irrelevant: ${minutesCell(totals.irrelevantMinutes)} min, ${percentCell(totals.share)} against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}). Whole tree: ${minutesCell(totals.wholeTree)} min. Planning job: ${groupedCount(totals.planningMinutes)} min of the billed, never irrelevant.`,
     setupApartText(totals),
+    bySourcesText(totals),
     `Documents-only changes: ${groupedCount(report.documents.pulls)}; billed minutes from the first push to main at the median ${optionMinutesCell(report.documents.p50)} and p90 ${optionMinutesCell(report.documents.p90)}, against the ${documentsLine}-minute line at the median (${againstLine({ value: report.documents.p50, line: documentsLine })}).`,
     ...(A.isReadonlyArrayNonEmpty(report.unmappedRootFiles)
       ? [`Unmapped root files (still running everything): ${A.join(report.unmappedRootFiles, ", ")}.`]
@@ -1234,6 +1266,15 @@ const namedMinutesSection = (input: {
 export const setupApartText = (totals: RelevanceTotals): string =>
   `With a job's setup counted as waste only when none of its tasks was relevant: ${percentCell(totals.shareSetupApart)} (${minutesCell(totals.irrelevantSetupApart)} min); no line is read on it.`
 
+/**
+ * The share read by the sources a task reads, in one sentence: the time of `generated:write` is needed when a source it
+ * reads changed and a task that waits for it ran.
+ *
+ * @category formatting
+ */
+export const bySourcesText = (totals: RelevanceTotals): string =>
+  `For information only, with \`generated:write\` counted as needed where a source it reads changed and a task that waits for it ran: ${percentCell(totals.shareBySources)} (${minutesCell(totals.irrelevantBySources)} min); no line is read on it.`
+
 const issueHeaderLines = (input: {
   readonly report: RelevanceReport
   readonly address: O.Option<string>
@@ -1251,6 +1292,7 @@ const issueMetricLines = (report: RelevanceReport): ReadonlyArray<string> => {
   return [
     `- Share irrelevant: ${percentCell(totals.share)} (${minutesCell(totals.irrelevantMinutes)} / ${groupedCount(totals.billedMinutes)} billed min, ${groupedCount(totals.cancelledMinutes)} in cancelled runs) against the ${irrelevantLine * 100}% line (${againstLine({ value: totals.share, line: irrelevantLine })}).`,
     `- ${setupApartText(totals)}`,
+    `- ${bySourcesText(totals)}`,
     `- Documents-only (${groupedCount(report.documents.pulls)} PRs): median ${optionMinutesCell(report.documents.p50)} min, p90 ${optionMinutesCell(report.documents.p90)} min against the ${documentsLine}-minute line (${againstLine({ value: report.documents.p50, line: documentsLine })}).`,
     `- Whole-tree laws: ${minutesCell(totals.wholeTree)} min; Planning job: ${groupedCount(totals.planningMinutes)} min.`
   ]
