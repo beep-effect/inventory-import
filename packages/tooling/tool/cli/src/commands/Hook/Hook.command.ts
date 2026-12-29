@@ -279,6 +279,20 @@ const shareCommand = Command.make(
   example({ words: "--once", does: "Refreshes the detached hook checkout without installing a timer" })
 )
 
+/** Build the prebuilt file on demand; `hook share` and each dependency install do it too. */
+const buildCommand = Command.make("build", {}, () =>
+  Effect.promise(() => import("./BuildQuick.task.ts")).pipe(
+    Effect.flatMap(({ buildSharedQuick }) => buildSharedQuick),
+    within(hereRepo),
+    Effect.flatMap(Console.log)
+  )
+).pipe(
+  Command.withDescription(
+    "Build the one file `hook bash` and `hook redact` start from, out of the clone's shared hook checkout, into `beep/hook-quick.js` in the git common dir. The file can only answer that there is nothing to do; a payload that may be refused or redacted, and a file that is missing, older than its sources, cut short or failing, run the full command. `hook share` and each dependency install build it as well. Each answer appends one line to `beep/hook-quick.ndjson` beside it, with the digest of the sources that answered and the time it took, and no word of the payload"
+  ),
+  example({ words: "", does: "Builds the file again after the shared hook sources changed" })
+)
+
 /**
  * The `hook` group.
  *
@@ -298,7 +312,8 @@ export const hookCommand = Command.make("hook").pipe(
       hookSchemaIdiomCommand,
       hookRedactCommand,
       sessionsCommand,
-      shareCommand
+      shareCommand,
+      buildCommand
     )
   )
 )
