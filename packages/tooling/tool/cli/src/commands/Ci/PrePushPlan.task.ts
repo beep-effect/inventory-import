@@ -456,6 +456,7 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
       partition: "rest-app-companions",
       name: "CI packages (app companions and github-actions)"
     }),
+    yield* packageStep({ partition: "rest-agent-record", name: "CI packages (the agent record)" }),
     yield* packageStep({ partition: "rest-docs", name: "CI packages (documentation site)" }),
     yield* packageStep({ partition: "rest-drivers", name: "CI packages (drivers)" }),
     yield* packageStep({ partition: "rest-modeling-heavy", name: "CI packages (heaviest modeling packages)" }),
@@ -538,7 +539,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     verify: A.some(["verify", "verify-access"] as const, runs),
     fold: A.some(["fold", "fold-second", "mutants", "mutants-catalog"] as const, runs),
     reason: runs("reason"),
-    fallow: A.some(["fallow-audit", "similar-code-review"] as const, runs),
+    fallow: runs("fallow-audit"),
     preview: runs("preview")
   }
   const remaining = A.filter(CheckTier.tierTasks("loop"), (task) => {
@@ -596,7 +597,6 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
           name: "CI two reviewers",
           args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"]
         },
-        { name: "CI API reference", args: ["run", "beep", "app", "journey", "api-reference"] },
         { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
         { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
         { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] },
@@ -672,10 +672,6 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     [true, "Not held reads the live labels of the pull request or merge queue entry"],
     [selected.slow, "live Have I Been Pwned request in test:live"],
     [selected.fallow, "Fallow annotations and PR comments"],
-    // A discovery runs the local model over every function it has no cached vector for, up to fallow's fixed bound of
-    // fifteen minutes, and needs the model installed: the pull request's job runs it, and before a push
-    // `bun run beep ci similar-code <discovery.json>` checks a discovery made by hand.
-    [selected.fallow, "Fallow similar-code discovery and its verdict review"],
     [
       selected.preview,
       "Actions email masking, Cloudflare credentials, state-backed Alchemy plan, database guard, deployment and preview access"

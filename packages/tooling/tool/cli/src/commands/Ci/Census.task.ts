@@ -32,6 +32,7 @@ import {
   halves,
   notStarted,
   secondsWord,
+  slowestJudged,
   spanFits,
   spanOverCap,
   toMeasure
@@ -412,8 +413,9 @@ export const censusRun = Effect.fn("Census.censusRun")(function* <A, R>(input: {
 
 /**
  * `ci census`: the census of a window's runs of one workflow, printed as tables, or as one JSON document with `--json`
- * (`censusRun`). With a ceiling it names the jobs an event never started (`notStarted`), then fails, naming each job
- * whose p95 is over it and each event and job with too few runs to judge (`ceilingProblems`). A read that left runs for
+ * (`censusRun`). With a ceiling it names the jobs an event never started (`notStarted`) and those judged by their
+ * slowest run (`slowestJudged`), then fails, naming each job whose p95 is over it, each event with too few runs to judge
+ * and each job no run measured (`ceilingProblems`). A read that left runs for
  * the next census is no verdict, so it fails too.
  *
  * @category programs
@@ -444,7 +446,8 @@ export const census = Effect.fn("Census.census")(function* (
     })
   }
   const say = options.json ? Console.error : Console.log
-  yield* Effect.forEach(notStarted(printed.value), (line) => say(line), { concurrency: 1, discard: true })
+  const named = [...notStarted(printed.value), ...slowestJudged(printed.value)]
+  yield* Effect.forEach(named, (line) => say(line), { concurrency: 1, discard: true })
   yield* emit(err)(ceilingProblems({ census: printed.value, ceiling }))
   yield* say(`Every job's work is at or under ${secondsWord(ceiling)} s at p95 on each event that starts it.`)
 })

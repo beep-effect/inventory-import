@@ -41,6 +41,7 @@ import {
 } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
+import { PartitionReach } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import type { WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
 import { CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
@@ -292,6 +293,7 @@ describe("what a job is to a change", () => {
   it("maps split historical job names to every target partition for verdict while keeping one primary artifact", () => {
     const cases: ReadonlyArray<readonly [string, PartitionId, O.Option<string>]> = [
       ["Check, test and build of the app and the longest tests", "rest-app-companions", O.some("turbo-runs-rest-app")],
+      ["Check, test and build of the app and the longest tests", "rest-agent-record", O.some("turbo-runs-rest-app")],
       ["Check, test and build of the app and the longest tests", "rest-short", O.some("turbo-runs-rest-app")],
       [
         "Check, test and build of the app's companions and github-actions",
@@ -356,7 +358,7 @@ describe("what a job is to a change", () => {
     ])
     expect(
       allocatedForPull({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"], fileCount: 200 }), ...facts })
-    ).toHaveLength(partitions.length)
+    ).toHaveLength(A.filter(partitions, ({ reach }) => !PartitionReach.guards.Night(reach)).length)
   })
 })
 

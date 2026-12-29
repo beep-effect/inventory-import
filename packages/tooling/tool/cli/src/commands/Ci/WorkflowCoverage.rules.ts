@@ -70,7 +70,6 @@ const runsRow = (input: { readonly steps: ReadonlyArray<WorkflowStep>; readonly 
 /** What the step of each browser journey runs. */
 const journeyCommands: R.ReadonlyRecord<Journey, string> = {
   TwoReviewers: "bun run --cwd apps/inventory two-reviewers -- --expect chosen",
-  ApiReference: "bun run beep app journey api-reference",
   BrowserAccounts: "bun run beep app journey browser-accounts",
   Username: "bun run beep app journey username",
   BrowserHandoff: "bun run beep app journey browser-handoff",

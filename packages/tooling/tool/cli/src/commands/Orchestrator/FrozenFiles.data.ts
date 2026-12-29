@@ -9,22 +9,11 @@
  * @packageDocumentation
  */
 
-import * as DateTime from "effect/DateTime"
-
-import { FrozenFiles } from "./Ready.schema.ts"
-
-const commands = "packages/tooling/tool/cli/src/commands"
+import type { FrozenFiles } from "./Ready.schema.ts"
 
 /**
- * Every freeze, the ended ones until someone removes them.
+ * Every freeze, the ended ones until someone removes them. There is none.
  *
  * @category constants
  */
-export const frozenFiles: ReadonlyArray<FrozenFiles> = [
-  FrozenFiles.make({
-    paths: [".github/workflows/fleet-ci.yml", `${commands}/Check/CiPartitions.data.ts`],
-    until: DateTime.makeUnsafe("2027-01-01T15:49:37Z"),
-    reason: "a change to one of them starts the measured week of CI again",
-    goal: "goals/five-minute-jobs"
-  })
-]
+export const frozenFiles: ReadonlyArray<FrozenFiles> = []

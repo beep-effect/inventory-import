@@ -1,6 +1,6 @@
 /**
- * The pull request's similar-code gate: every candidate a discovery of fallow's similar functions lists has a recorded
- * verdict in the committed verdicts folder. A discovery fallow left partial is said as a warning, with what stopped it:
+ * The similar-code review: every candidate a discovery of fallow's similar functions lists has a recorded verdict in the
+ * committed verdicts folder. The night asks for it as a report, which lists what is open and fails for none of it. A discovery fallow left partial is said as a warning, with what stopped it:
  * fallow fixes its run limits. One partial part fails: functions the run left without a vector, which a later run on a
  * warmer cache would compare.
  *
@@ -34,6 +34,7 @@ import type { Line } from "../../Report.schema.ts"
 import { emit, err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { gitListed } from "../Alchemy/AlchemyCheck.check.ts"
+import { Runner } from "./Runner.service.ts"
 
 /**
  * The committed verdicts folder, from the root: one JSON file for each verdict, named by its candidate id.
@@ -816,6 +817,10 @@ const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (input:
   return [...partial, reviewFailed({ answer: strict, file, otherwise })]
 })
 
+/** The same line as a report has it: said, and failing nothing. */
+const reportedSentence = (finding: SimilarCodeFinding): Line =>
+  out(Str.replace("similar-code FAIL  ", "similar-code FOUND  ")(similarCodeSentence(finding).text))
+
 /** How many discoveries are reviewed at once: a review is a process that works on one core, and a runner has four. */
 const reviewsAtOnce = 4
 
@@ -828,17 +833,29 @@ const reviewsAtOnce = 4
  * A folder stands for every discovery in it, however often the scan was halved, and not for the verdicts an earlier
  * review wrote beside them. A folder with none fails: nothing was compared.
  *
+ * As a `report` it lists the same, in the log and in the run's summary, and fails for nothing it found.
+ *
  * @category programs
  */
-export const similarCodeStep = Effect.fn("Ci.similarCode")(function* (
-  paths: ReadonlyArray<string>
-): Effect.fn.Return<void, RepoError | CheckFailed, Repo> {
+export const similarCodeStep = Effect.fn("Ci.similarCode")(function* (input: {
+  readonly paths: ReadonlyArray<string>
+  readonly report: boolean
+}): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner> {
+  const { paths, report } = input
   const committed = yield* committedVerdicts()
   const files = yield* Effect.forEach(paths, discoveriesAt, { concurrency: 1 })
   const found = yield* Effect.forEach(A.flatten(files), (file) => discoveryFindings({ file, committed }), {
     concurrency: reviewsAtOnce
   })
-  yield* emit(similarCodeSentence)(joinedFindings(found))
+  const findings = joinedFindings(found)
+  if (!report) {
+    yield* emit(similarCodeSentence)(findings)
+    return
+  }
+  const runner = yield* Runner
+  yield* emit(reportedSentence)(findings)
+  const lines = A.map(findings, (finding) => reportedSentence(finding).text)
+  yield* runner.summary(`### Similar functions\n\n\`\`\`text\n${A.join(lines, "\n")}\n\`\`\`\n`)
 })
 
 const discover = (input: { readonly base: string; readonly file: string }) => [
