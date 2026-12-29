@@ -105,7 +105,6 @@ export const credentialProblems: R.ReadonlyRecord<string, SignInCopy> = {
   INVALID_EMAIL: "EmailRefused"
 }
 
-const nameTaken = "An organization with this name already exists. Choose another name."
 const reloadToSee = "Reload to see the organizations you belong to."
 
 /**
@@ -123,12 +122,6 @@ export const byCode: R.ReadonlyRecord<string, string> = {
     "That code from your authenticator is wrong. Check the app shows this account, then enter its newest code.",
   INVALID_BACKUP_CODE: "That recovery code is wrong or was already used. Each recovery code works once.",
   INVALID_TWO_FACTOR_COOKIE: "This sign-in waited too long. Go back and sign in with your password again.",
-  ORGANIZATION_ALREADY_EXISTS: nameTaken,
-  ORGANIZATION_SLUG_ALREADY_TAKEN: nameTaken,
-  YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
-    "Your account may not create an organization. Ask the person who runs this app to add you to one.",
-  YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
-    "Your account has as many organizations as it may have. Ask the person who runs this app to add you to one.",
   USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: `You are no longer a member of that organization. ${reloadToSee}`,
   ORGANIZATION_NOT_FOUND: `That organization no longer exists. ${reloadToSee}`
 }

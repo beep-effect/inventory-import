@@ -130,8 +130,8 @@ describe("Better Auth configuration boundary", () => {
     )
   })
 
-  it("closes the relative create path on an operator-led host and keeps organization selection open", () => {
-    const options = authOptions({ ...choices, database: database(), secret, canCreateOrganization: false })
+  it("closes the relative create path with no setting and keeps organization selection open", () => {
+    const options = authOptions({ ...choices, database: database(), secret })
     expect(options.disabledPaths).toContain("/organization/create")
     expect(options.disabledPaths).not.toContain("/organization/set-active")
     expect(options.disabledPaths).not.toContain("/organization/update")
@@ -151,7 +151,6 @@ describe("Better Auth configuration boundary", () => {
       ])
     )
     const stayOpen = [
-      "/organization/create",
       "/organization/update",
       "/organization/create-team",
       "/organization/add-team-member",

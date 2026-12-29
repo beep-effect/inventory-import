@@ -68,7 +68,7 @@ export const authStartup = Effect.fn("authStartup")(function* (build: {
   )
   return {
     settings,
-    operators: settings.organizationCreation.operators,
+    operators: settings.operators,
     providers,
     usernames: O.map(registry, ({ client }) => client),
     oneTap: googleOneTap(providers.google),

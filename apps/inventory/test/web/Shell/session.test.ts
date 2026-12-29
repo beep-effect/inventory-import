@@ -1181,11 +1181,11 @@ describe("leaving the page", () => {
   )
 })
 
-describe("the screen that creates a first organization", () => {
+describe("the screen of an account in no organization", () => {
   const otherAccount = inNoOrganizationAs("ada@example.com")
 
   it.effect(
-    "is one account's: another account, or nobody, leaves it, so nothing typed there is theirs",
+    "is one account's: another account, or nobody, leaves it, so nobody waits under another's account",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       for (const answer of [otherAccount, nobody, signedInAs({ who: "Marcus", organization: "Prairie" })]) {
         const t = yield* loadAs({ ...pageStart() }, inNoOrganization)
@@ -1195,7 +1195,7 @@ describe("the screen that creates a first organization", () => {
         yield* settle
         expect(t.page.left).toEqual(["/"])
       }
-      // The same account, once its organization is made: it goes on, as theirs.
+      // The same account, once it is added to an organization: it goes on, as its member.
       const t = yield* loadAs({ ...pageStart() }, inNoOrganization)
       t.ask()
       yield* settle
@@ -1223,14 +1223,16 @@ describe("the screen that creates a first organization", () => {
   })
 
   it.effect(
-    "links to account settings before organization creation on both kinds of stage",
+    "says who adds the person to an organization and links to account settings, on both kinds of stage",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const withoutAuthenticator = yield* drawNoOrganization(inNoOrganization)
-      expect(withoutAuthenticator).toContain("Create your organization")
+      expect(withoutAuthenticator).toContain("An operator or an admin adds you to an organization")
+      expect(withoutAuthenticator).not.toContain("Create your organization")
       expect(withoutAuthenticator).toContain('href="/settings/profile">Settings</a>')
 
       const withAuthenticator = yield* drawNoOrganization(inNoOrganizationWithAuthenticator("operator@example.com"))
-      expect(withAuthenticator).toContain("Create your organization")
+      expect(withAuthenticator).toContain("An operator or an admin adds you to an organization")
+      expect(withAuthenticator).not.toContain("Create your organization")
       expect(withAuthenticator).toContain('href="/settings/profile">Settings</a>')
     })
   )

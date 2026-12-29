@@ -10,8 +10,8 @@ import type { TestFetch } from "./support/app.ts"
 import { answerAs, browser, signInApp, signInStart } from "./support/app.ts"
 
 // Closed sign-up end to end (decision "infra I8"), through the Worker's own composition on a real D1 database: a
-// production build makes no account for anyone the owner has not named, by any route, and the person he names makes
-// their account and is the admin of the organization they create.
+// production build makes no account for anyone the owner has not named, by any route, and the person the owner names
+// makes their account and waits for an operator or an admin to add them to an organization.
 
 // The sentence a refused person reads, as written in the access model.
 const signUpClosedMessage =
@@ -24,7 +24,6 @@ const sessionFeatureKeys = [
   "linkedAccounts",
   "connectedApps",
   "pwnedPasswordCheck",
-  "canCreateOrganization",
   "signUp"
 ]
 /** The session answer read as written, every key of its features kept. */
@@ -66,7 +65,7 @@ layer(
   { timeout: "60 seconds" }
 )("a production build whose owner named two emails", (it) => {
   it.effect(
-    "makes the first admin of an organization from a named email, and refuses any other",
+    "makes an account in no organization from a named email, lets it create none, and refuses any other email",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const stranger = browser("10.0.2.1")
       const refused = yield* stranger.send("/api/auth/sign-up/email", {
@@ -79,7 +78,7 @@ layer(
       const page = yield* stranger.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
       expect(page.json).toMatchObject({
         status: "SignedOut",
-        features: { signUp: "Invited", canCreateOrganization: true }
+        features: { signUp: "Invited" }
       })
       // The emails themselves are not told to the browser.
       // Read as written, every key kept: the contract's schema would leave an extra one out.
@@ -93,17 +92,14 @@ layer(
         extra: {}
       })
       expect(made.status).toBe(200)
-      const created = yield* owner.send("/api/auth/organization/create", {
+      const refusedCreate = yield* owner.send("/api/auth/organization/create", {
         method: "POST",
-        body: O.some({
-          name: "Owner Works",
-          slug: "owner-works"
-        }),
+        body: O.some({ name: "Owner Works", slug: "owner-works" }),
         extra: {}
       })
-      expect(created.status).toBe(200)
-      const me = yield* owner.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
-      expect(me.json).toMatchObject({ role: "admin", organizationName: "Owner Works" })
+      expect(refusedCreate.status).toBe(404)
+      const waiting = yield* owner.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
+      expect(waiting.json).toMatchObject({ status: "NoOrganization", organizations: [] })
     })
   )
 })
@@ -137,7 +133,7 @@ layer(
       const session = yield* answerAs(response, SessionState)
       expect(session).toMatchObject({
         status: "NoOrganization",
-        features: { canCreateOrganization: false, signUp: "Invited" }
+        features: { signUp: "Invited" }
       })
       const sent = yield* featuresSent(response)
       expect(R.keys(sent.features)).toEqual(sessionFeatureKeys)

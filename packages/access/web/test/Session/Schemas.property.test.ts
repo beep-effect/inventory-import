@@ -1,5 +1,5 @@
 /**
- * Generation checks for {@link SignInForm}, {@link SignUpForm}, {@link AddPersonForm} and the
+ * Generation checks for {@link SignInForm}, {@link AccountSignUpForm}, {@link AddPersonForm} and the
  * {@link SessionView} the shell reads.
  *
  * @packageDocumentation
@@ -28,14 +28,13 @@ import { SessionView } from "@inventory/access-web/Session/values/SessionView.va
 import { StaleAnotherMember } from "@inventory/access-web/Session/values/StaleAnotherMember.value"
 import { StaleNoSession } from "@inventory/access-web/Session/values/StaleNoSession.value"
 import { StalePage } from "@inventory/access-web/Session/values/StalePage.value"
-import { organizationSlugCodecs } from "@inventory/access-web/SignIn/OrganizationSlug.browser"
 import { ShownForm } from "@inventory/access-web/SignIn/values/ShownForm.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { AddPersonForm } from "../../src/People/AddPerson.form.ts"
-import { SignInForm, SignInRefused, SignUpFieldRefused, SignUpForm } from "../../src/SignIn/SignIn.form.ts"
+import { AccountSignUpForm, SignInForm, SignInRefused, SignUpFieldRefused } from "../../src/SignIn/SignIn.form.ts"
 import { present } from "../support/sessionView.ts"
 
 // The names of the schemas and of the client's key as each was made before any file moved: a moved or split file keeps
@@ -48,10 +47,9 @@ describe("the names of the access screens' schemas", () => {
     expect(named(AddPersonForm)).toBe("@inventory/access-web/AddPersonForm")
     expect(named(ShownForm)).toBe("@inventory/access-web/ShownForm")
     expect(named(SignInForm)).toBe("@inventory/access-web/SignInForm")
-    expect(named(SignUpForm)).toBe("@inventory/access-web/SignUpForm")
+    expect(named(AccountSignUpForm)).toBe("@inventory/access-web/AccountSignUpForm")
     expect(named(SignInRefused)).toBe("@inventory/access-web/SignInRefused")
     expect(named(SignUpFieldRefused)).toBe("@inventory/access-web/SignUpFieldRefused")
-    expect(named(organizationSlugCodecs.stem)).toBe("@inventory/access-web/OrganizationSlugStem")
     expect(named(StaleNoSession)).toBe("@inventory/access-web/StaleNoSession")
     expect(named(StaleAnotherMember)).toBe("@inventory/access-web/StaleAnotherMember")
     expect(named(StalePage)).toBe("@inventory/access-web/StalePage")
@@ -99,7 +97,7 @@ it("generates valid sign-in values", () => {
 })
 
 it("generates valid sign-up values", () => {
-  new TestSchema.Asserts(SignUpForm).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(AccountSignUpForm).arbitrary().verifyGeneration()
 })
 
 it("generates valid Add person values", () => {

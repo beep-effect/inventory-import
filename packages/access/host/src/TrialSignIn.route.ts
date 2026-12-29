@@ -320,7 +320,6 @@ export const trialSignIn = (input: {
           secureCookies: args.resolved.secureCookies,
           rateLimit: true,
           pwnedPasswordCheck: input.pluginRoutes || settings.pwnedPasswordCheck,
-          canCreateOrganization: settings.organizationCreation.canCreateOrganization,
           mayCreateAccount: O.some(() => false),
           passwordToVerify: verifiedPassword,
           backgroundTasks: O.none(),

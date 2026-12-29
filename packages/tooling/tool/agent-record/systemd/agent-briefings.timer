@@ -1,9 +1,10 @@
 [Unit]
-Description=Build private package and skill briefings hourly
+Description=Build private package and skill briefings daily
 
 [Timer]
-OnCalendar=*-*-* *:20:00
-Persistent=true
+OnCalendar=*-*-* 09:20:00 UTC
+# A build loads the disk for over an hour: a missed one waits for the next day, never for the next start.
+Persistent=false
 
 [Install]
 WantedBy=timers.target

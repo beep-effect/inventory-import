@@ -61,11 +61,6 @@ describe("authSentence", () => {
     },
     { code: "INVALID_EMAIL", step: "SignUp", said: "Email was not accepted. Check it and try again." },
     {
-      code: "ORGANIZATION_SLUG_ALREADY_TAKEN",
-      step: "CreateOrganization",
-      said: "An organization with this name already exists. Choose another name."
-    },
-    {
       code: "USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION",
       step: "Switch",
       said: "You are no longer a member of that organization. Reload to see the organizations you belong to."

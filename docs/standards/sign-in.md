@@ -17,7 +17,8 @@ page, where nobody has an account yet. How it is wired is in [sign-in](../auth.m
   Worker uses Alchemy's Drizzle layer over the same tables. The model Worker's `SignInDrizzle.slow.test.ts` reads a
   site-issued cookie on migrated D1 and checks that the session ends when the person signs out on the site.
 - **Organizations through its organization plugin** on the app's own organization and member tables: that is the
-  tenancy ([security](security.md)). Check: a new account gets its own organization.
+  tenancy ([security](security.md)). Only an operator founds one. Check: a new account has no
+  organization, and `/organization/create` answers 404.
 - **Email and password for now.** The write-up says why it is not what production should use (phishing, reuse,
   no second factor), and what would come next: a second factor or passkeys, and a log of sessions a person can see
   and end. Check: "To make this production-ready" has that paragraph.

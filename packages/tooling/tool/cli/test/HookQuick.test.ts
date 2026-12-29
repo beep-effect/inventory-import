@@ -23,7 +23,7 @@ import * as Digest from "effect/crypto/Digest"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { given } from "../src/Groups.command.ts"
-import { Repo } from "../src/Repo.service.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { buildQuick, buildSharedQuick } from "../src/commands/Hook/BuildQuick.task.ts"
 import type { QuickHook } from "../src/commands/Hook/Quick.schema.ts"
 import { QuickRecord, QuickStamp } from "../src/commands/Hook/Quick.schema.ts"
@@ -34,8 +34,9 @@ import { committed, inGitTree, json, repoRunLayer } from "./support/tree.ts"
 const checkout = new URL("../../../../../", import.meta.url).pathname
 const cli = "packages/tooling/tool/cli"
 const rules = `${cli}/src/commands/Hook/Hook.rules.ts`
+const typeServer = `${cli}/src/commands/Check/TypeServer.command.ts`
 
-/** The loader the refresh looks for, and what the bundle holds of the CLI. One missing here fails the build by name. */
+/** The loader the refresh looks for, and what the two bundles hold of the CLI. One missing here fails the build by name. */
 const copied = [
   `${cli}/src/commands/Hook/LatestHook.task.ts`,
   rules,
@@ -47,7 +48,19 @@ const copied = [
       "commands/Hook/Redact.rules.ts",
       "commands/Hook/Redact.schema.ts",
       "Sha256Hex.schema.ts",
-      "internal/identity.ts"
+      "internal/identity.ts",
+      "commands/Check/TypeCheck.schema.ts",
+      "commands/Check/TypeCheck.service.ts",
+      "commands/Check/TypeServer.command.ts",
+      "commands/Check/TypeSocket.task.ts",
+      "Cli.errors.ts",
+      "Door.data.ts",
+      "Report.schema.ts",
+      "Repo.schema.ts",
+      "Repo.service.ts",
+      "Sync.schema.ts",
+      "internal/reportFormatting.ts",
+      "internal/toolThreads.ts"
     ],
     (file) => `${cli}/src/${file}`
   )
@@ -127,6 +140,69 @@ const sources = Effect.fn("HookQuickTest.sources")(function* (): Effect.fn.Retur
   const texts = yield* Effect.forEach(copied, (name) => repo.text(`${checkout}${name}`), { concurrency: "unbounded" })
   return R.fromEntries(A.zip(copied, texts))
 })
+
+/** The refresh service's own two git steps, read from its unit. The step its drop-in adds is `buildSharedQuick`. */
+const pulled = Effect.fn("HookQuickTest.pulled")(function* (shared: string): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const unit = yield* repo.text(`${checkout}${cli}/systemd/inventory-import-edit-hook.service`)
+  const steps = A.filter(Str.split("\n")(unit), Str.startsWith("ExecStart="))
+  expect(steps).toHaveLength(2)
+  yield* Effect.forEach(
+    steps,
+    Effect.fnUntraced(function* (step): Effect.fn.Return<void, RepoError, Repo> {
+      const words = Str.split(" ")(Str.replaceAll(step, "${EDIT_ROOT}", shared))
+      const ran = yield* repo.run("/usr/bin/git", A.drop(words, 1))
+      expect(ran.code).toBe(0)
+    }),
+    { concurrency: 1 }
+  )
+})
+
+/** Puts one more line at the end of a file on `main`. */
+const landed = Effect.fn("HookQuickTest.landed")(function* (name: string): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const path = repo.join(repo.root, name)
+  const text = (yield* repo.exists(path)) ? yield* repo.text(path) : ""
+  yield* repo.write(path, `${text}// landed\n`)
+  yield* committed("a landed change")
+  yield* repo.run("git", ["branch", "-f", "main", "HEAD"])
+})
+
+interface Manager {
+  /** What `systemctl show` says of the type server's unit. */
+  readonly shows: string
+  /** The status `systemctl try-restart` ends with. */
+  readonly code: number
+}
+
+/** The timed refresh with a stand-in for `systemctl`, and how many restarts it asked for so far. */
+const refreshing = Effect.fn("HookQuickTest.refreshing")(function* (
+  shared: string
+): Effect.fn.Return<
+  (manager: Manager) => Effect.Effect<{ readonly said: string; readonly restarts: number }, Failure, Services>,
+  never,
+  Repo
+> {
+  const repo = yield* Repo
+  const restarts: Array<string> = []
+  return Effect.fnUntraced(function* (
+    manager: Manager
+  ): Effect.fn.Return<{ readonly said: string; readonly restarts: number }, Failure, Services> {
+    const managed = repoRunLayer((tool, args, options) => {
+      if (!A.contains(args, "systemctl")) return repo.run(tool, args, options)
+      const answer = { bytes: new Uint8Array(), stderr: "" }
+      if (!A.contains(args, "try-restart"))
+        return Effect.succeed(toolAnswer({ ...answer, code: 0, stdout: manager.shows }))
+      restarts.push(A.join(args, " "))
+      return Effect.succeed(toolAnswer({ ...answer, code: manager.code, stdout: "" }))
+    })
+    yield* pulled(shared)
+    const said = yield* buildSharedQuick({ moved: true }).pipe(given(managed))
+    return { said, restarts: restarts.length }
+  })
+})
+
+const running = (root: string): Manager => ({ shows: `ActiveState=active\nWorkingDirectory=${root}\n`, code: 0 })
 
 const inClone = <E>(test: (clone: Clone) => Effect.Effect<void, E, Services>) =>
   inGitTree(
@@ -316,34 +392,12 @@ layer(Digest.layerWebCrypto)("the prebuilt hook file", (it) => {
       inClone(
         Effect.fnUntraced(function* ({ ask, file, shared }: Clone): Effect.fn.Return<void, Failure, Services> {
           const repo = yield* Repo
-          const unit = yield* repo.text(`${checkout}${cli}/systemd/inventory-import-edit-hook.service`)
-          const steps = A.filter(Str.split("\n")(unit), Str.startsWith("ExecStart="))
-          expect(steps).toHaveLength(2)
           const bundlings: Array<string> = []
           const counted = repoRunLayer((tool, args, options) => {
             if (A.contains(args, "build")) bundlings.push(tool)
             return repo.run(tool, args, options)
           })
-          // The service's own two git steps, then the step its drop-in adds.
-          const timed = Effect.gen(function* () {
-            yield* Effect.forEach(
-              steps,
-              Effect.fnUntraced(function* (step): Effect.fn.Return<void, RepoError, Repo> {
-                const words = Str.split(" ")(Str.replaceAll(step, "${EDIT_ROOT}", shared))
-                const ran = yield* repo.run("/usr/bin/git", A.drop(words, 1))
-                expect(ran.code).toBe(0)
-              }),
-              { concurrency: 1 }
-            )
-            return yield* buildSharedQuick({ moved: true }).pipe(given(counted))
-          })
-          const landed = Effect.fnUntraced(function* (name: string): Effect.fn.Return<void, RepoError, Repo> {
-            const path = repo.join(repo.root, name)
-            const text = (yield* repo.exists(path)) ? yield* repo.text(path) : ""
-            yield* repo.write(path, `${text}// landed\n`)
-            yield* committed("a landed change")
-            yield* repo.run("git", ["branch", "-f", "main", "HEAD"])
-          })
+          const timed = pulled(shared).pipe(Effect.andThen(buildSharedQuick({ moved: true }).pipe(given(counted))))
           const first = yield* repo.text(file)
 
           const idle = yield* timed
@@ -374,6 +428,78 @@ layer(Digest.layerWebCrypto)("the prebuilt hook file", (it) => {
           const missing = yield* timed
           expect(missing).toContain("Built")
           expect(bundlings).toHaveLength(4)
+        })
+      ),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "restarts the type server once for a source or a compiler that changed, whoever moved the checkout",
+    () =>
+      inClone(
+        Effect.fnUntraced(function* ({ shared }: Clone): Effect.fn.Return<void, Failure, Services> {
+          const repo = yield* Repo
+          // A compiler of the test's own, nearer to the shared sources than the one this checkout installed.
+          const modules = repo.join(shared, "node_modules")
+          const native = repo.join(modules, "@tsrs/native/package.json")
+          yield* repo.write(repo.join(modules, "tsrs/package.json"), json({ name: "tsrs", version: "1.0.0" }))
+          yield* repo.write(repo.join(modules, "tsrs/async.js"), "export const API = 1, DiagnosticCategory = 2\n")
+          yield* repo.write(native, json({ version: "1.0.0" }))
+          const refresh = yield* refreshing(shared)
+          const count = Effect.map(refresh(running(shared)), ({ restarts }) => restarts)
+          const unknown = yield* count
+          const idle = yield* count
+          yield* landed(typeServer)
+          const byTimer = yield* count
+          const again = yield* count
+          yield* landed(typeServer)
+          yield* shareHooks({ once: true })
+          const byInstall = yield* count
+          yield* repo.write(native, json({ version: "1.0.1" }))
+          const compiler = yield* count
+          const last = yield* count
+          expect([unknown, idle, byTimer, again, byInstall, compiler, last]).toEqual([1, 1, 2, 2, 3, 4, 4])
+        })
+      ),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "leaves the type server running for a move that changes nothing it loads",
+    () =>
+      inClone(
+        Effect.fnUntraced(function* ({ shared }: Clone): Effect.fn.Return<void, Failure, Services> {
+          const refresh = yield* refreshing(shared)
+          const first = yield* refresh(running(shared))
+          yield* landed(rules)
+          const moved = yield* refresh(running(shared))
+          expect(moved.said).toContain("Built")
+          expect([first.restarts, moved.restarts]).toEqual([1, 1])
+        })
+      ),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "refreshes without a type server, beside another clone's, and past a restart that fails",
+    () =>
+      inClone(
+        Effect.fnUntraced(function* ({ shared }: Clone): Effect.fn.Return<void, Failure, Services> {
+          const refresh = yield* refreshing(shared)
+          const refreshed = Effect.fnUntraced(function* (
+            manager: Manager
+          ): Effect.fn.Return<number, Failure, Services> {
+            yield* landed(rules)
+            const { restarts, said } = yield* refresh(manager)
+            expect(said).toContain("Built")
+            return restarts
+          })
+          const absent = yield* refreshed({ shows: "ActiveState=inactive\nWorkingDirectory=\n", code: 5 })
+          const elsewhere = yield* refreshed(running("/another/clone"))
+          const failed = yield* refreshed({ ...running(shared), code: 1 })
+          const retried = yield* refreshed(running(shared))
+          const done = yield* refreshed(running(shared))
+          expect([absent, elsewhere, failed, retried, done]).toEqual([0, 0, 1, 2, 2])
         })
       ),
     { timeout: 60_000 }

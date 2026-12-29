@@ -566,6 +566,31 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
     ]
   }),
   FallowGroup.make({
+    id: "catalog-28",
+    root: catalog,
+    files: [
+      "src/Comparison/ChangeLog.memory.ts",
+      "src/Comparison/ChangeLog.port.ts",
+      "src/Comparison/ComparisonCopy.memory.ts",
+      "src/Comparison/ComparisonCopy.port.ts",
+      "src/Comparison/Reconciliation.memory.ts",
+      "src/Comparison/Reconciliation.port.ts",
+      "src/Comparison/Reconciliation.rules.ts",
+      "src/Comparison/Relay.rules.ts",
+      "src/Comparison/ShapeScope.memory.ts",
+      "src/Comparison/ShapeScope.port.ts",
+      "src/Comparison/UnreadableItem.rejection.ts",
+      "src/Comparison/values/ApplyOutcome.value.ts",
+      "src/Comparison/values/ComparisonScope.value.ts",
+      "src/Comparison/values/CopyProgress.value.ts",
+      "src/Comparison/values/LogPage.value.ts",
+      "src/Comparison/values/Reconciled.value.ts",
+      "src/Comparison/values/RelayOutcome.value.ts",
+      "src/internal/cutOf.ts",
+      "src/internal/idPage.ts"
+    ]
+  }),
+  FallowGroup.make({
     id: "usage-1",
     root: usage,
     files: ["src/Allowance/AllowanceDays.view.ts"]

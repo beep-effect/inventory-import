@@ -1,6 +1,6 @@
 /**
- * What the browser sends Better Auth and what Better Auth answers, for the five things a person does there: sign in,
- * make an account, sign out, make an organization, and choose the organization to work in.
+ * What the browser sends Better Auth and what Better Auth answers, for the four things a person does there: sign in,
+ * make an account, sign out, and choose the organization to work in.
  *
  * @packageDocumentation
  */
@@ -113,36 +113,6 @@ export declare namespace NewAccount {
     readonly name: string
     readonly email: string
     readonly password: string
-  }
-}
-
-/**
- * A new organization the signed-in person will run
- *
- * **Details**
- *
- * A new organization: its name, and the slug the organization plugin requires.
- *
- * @see {@link NewOrganization.Encoded} for the `name` and `slug` fields
- * @category models
- */
-export class NewOrganization extends S.Opaque<NewOrganization, { readonly brand: unique symbol }>()(
-  S.Struct({
-    name: Typed.pipe(S.annotateKey({ description: "The organization's name, as typed" })),
-    slug: Typed.pipe(S.annotateKey({ description: "Its unique slug: lowercase words joined by hyphens" }))
-  }).pipe($I.annotate("NewOrganization", { description: "A new organization the signed-in person will run" }))
-) {}
-
-export declare namespace NewOrganization {
-  /**
-   * The organization's name and slug as strings.
-   *
-   * @see {@link NewOrganization} for the schema that checks the `name` and `slug` fields
-   * @category models
-   */
-  export interface Encoded {
-    readonly name: string
-    readonly slug: string
   }
 }
 

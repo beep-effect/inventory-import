@@ -9,14 +9,12 @@ import * as S from "effect/Schema"
 
 import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 
-import { OrganizationNameField } from "../SignIn/SignIn.form.ts"
-
 /** Read a nonblank, trimmed name from the submitted form with {@link readScalarForm}.
- * {@link OrganizationNameField} applies the same rule as sign-up.
+ * A name of spaces only reads as none.
  * @category constructors
  */
 export const readName = readScalarForm(
-  S.Struct({ name: OrganizationNameField.annotateKey({ description: "The new organization name" }) })
+  S.Struct({ name: S.Trim.check(S.isNonEmpty()).annotateKey({ description: "The new organization name" }) })
 )
 
 /** The DNS label includes a 19-character prefix and can hold at most 63 characters.

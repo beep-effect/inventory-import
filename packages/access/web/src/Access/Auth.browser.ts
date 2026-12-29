@@ -70,6 +70,5 @@ export const auth: BetterAuthClient<ChunkNotLoaded> = {
   changeEmail: flow(betterAuthClient.changeEmail, protectedRequest),
   signUp: flow(betterAuthClient.signUp, protectedRequest),
   signOut: asChunk(betterAuthClient.signOut),
-  createOrganization: flow(betterAuthClient.createOrganization, asChunk),
   setActiveOrganization: flow(betterAuthClient.setActiveOrganization, asChunk)
 }

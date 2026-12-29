@@ -39,7 +39,7 @@ A member's prepared browser holds a verified copy, limited to one organization, 
 - [ ] Two organizations that both store SHH-9574 stay apart, also when one browser profile asks for the same address as a member of each in turn. Proved by the journey and the proxy's route tests.
 - [ ] Create, edit, replace, restore and delete each reach the copy in the order D1 committed them. An edit of the aisle label alone sends nothing. Proved by the catalog host's tests on a migrated database.
 - [ ] A backfill during which stored costs change ends equal to D1. Proved by the relay's tests.
-- [ ] A crash after the PostgreSQL commit and before the acknowledgment replays without a second effect. A gap or an undecodable change stops only its own organization. A replaced D1 starts a new generation. Proved by the relay's tests and repeated by the journey.
+- [ ] A crash after the PostgreSQL commit and before the acknowledgment replays without a second effect. An undecodable change, or one that a published copy misses, stops only its own organization. A replaced D1 starts a new generation. Proved by the relay's tests and repeated by the journey.
 - [ ] While the feed lags, Review keeps the old verified time and marks a row without a comparison "Inventory check pending". Seen on screen in the journey.
 - [ ] A Shape restart, a lost replication slot and a forced refetch each replace only the copy. An unsent edit made before the refetch is still there after it. Proved by the journey.
 - [ ] A copy that missed one cost update, with an equal item count, fails its digest check. The verified time does not advance and the copy is rebuilt. Proved by the browser tests and the journey.
