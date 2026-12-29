@@ -838,6 +838,12 @@ export class RunAttempt extends S.Opaque<RunAttempt, { readonly brand: unique sy
     head: commit("The commit of `main` the run checked"),
     attempt: place("Which attempt of the run it is, the first being 1"),
     finished: S.Boolean.pipe(S.annotateKey({ description: "Whether the attempt has finished" })),
+    cutOff: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether it ended cancelled with a job stopped at its work, as one that runs out of its time is; false for any other end"
+      })
+    ),
     conclusion: S.String.pipe(
       S.annotateKey({ description: "How the attempt ended, once it has, as GitHub words it" }),
       S.OptionFromOptionalKey
@@ -845,7 +851,7 @@ export class RunAttempt extends S.Opaque<RunAttempt, { readonly brand: unique sy
   }).pipe(
     $I.annotate("RunAttempt", {
       description:
-        "One attempt of a run of `ci.yml` on `main`, as the gate weighs it: the run and the commit it checked, which attempt it is, whether it has finished and how it ended. A rerun keeps its run's id and adds an attempt, so a run that is running again, or whose rerun was cancelled, still has the attempt before it."
+        "One attempt of a run of `ci.yml` on `main`, as the gate weighs it: the run and the commit it checked, which attempt it is, whether it has finished and how it ended. A rerun keeps its run's id and adds an attempt, so a run that is running again, or whose rerun was cancelled before its jobs began, still has the attempt before it."
     })
   )
 ) {}
@@ -862,6 +868,7 @@ export declare namespace RunAttempt {
     readonly head: string
     readonly attempt: number
     readonly finished: boolean
+    readonly cutOff: boolean
     readonly conclusion?: string
   }
 }
