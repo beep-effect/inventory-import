@@ -194,7 +194,9 @@ const refreshing = Effect.fn("HookQuickTest.refreshing")(function* (
       if (!A.contains(args, "try-restart"))
         return Effect.succeed(toolAnswer({ ...answer, code: 0, stdout: manager.shows }))
       restarts.push(A.join(args, " "))
-      return Effect.succeed(toolAnswer({ ...answer, code: manager.code, stdout: "" }))
+      // The service is ordered after the refresh, so a restart that is waited for ends only at the refresh's time limit.
+      const code = A.contains(args, "--no-block") ? manager.code : 1
+      return Effect.succeed(toolAnswer({ ...answer, code, stdout: "" }))
     })
     yield* pulled(shared)
     const said = yield* buildSharedQuick({ moved: true }).pipe(given(managed))
