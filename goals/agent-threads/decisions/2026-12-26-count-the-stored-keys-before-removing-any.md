@@ -11,9 +11,6 @@ options:
   - "Leave them"
 recommended: "Count them first"
 answer: "Count them first"
-governs:
-  - packages/tooling/tool/agent-record/src/StoredKeys.task.ts
-  - packages/tooling/tool/agent-record/src/StoredKeys.command.ts
 ---
 
 # The keys that the store may still hold are counted first
