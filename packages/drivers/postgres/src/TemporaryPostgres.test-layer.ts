@@ -56,7 +56,7 @@ const refused = (message: string) => () => TemporaryPostgresFailure.make({ messa
  * connection string, so that many tests can share one cluster. The directory is made where `TMPDIR` says, which is
  * memory where that is `/tmp`.
  *
- * @category resources
+ * @category programs
  */
 export const temporaryCluster = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
@@ -107,7 +107,7 @@ export const temporaryCluster = Effect.gen(function* () {
 /**
  * A pool on a fresh cluster's own database, for schema checks and integration tests.
  *
- * @category resources
+ * @category programs
  */
 export const temporaryPostgres = Effect.gen(function* () {
   const { url } = yield* temporaryCluster

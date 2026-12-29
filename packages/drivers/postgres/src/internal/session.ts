@@ -13,7 +13,7 @@
 import * as Effect from "effect/Effect"
 
 import type { EmptyRelations } from "drizzle-orm"
-import type { EffectDrizzleQueryError, EffectLoggerShape, QueryEffectHKTBase } from "drizzle-orm/effect-core"
+import type { EffectLoggerShape } from "drizzle-orm/effect-core"
 import { nodePgCodecs } from "drizzle-orm/node-postgres/codecs"
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres/session"
 import { nodePgRawTextTypes } from "drizzle-orm/node-postgres/session"
@@ -22,16 +22,7 @@ import { PgEffectDatabase, PgEffectPreparedQuery, PgEffectSession } from "drizzl
 import type { PoolClient } from "pg"
 
 import { PostgresFailure } from "../Postgres.errors.ts"
-
-/**
- * What a query built here fails with, and that it asks for no service.
- *
- * @category models
- */
-export interface PostgresQueryHKT extends QueryEffectHKTBase {
-  readonly error: EffectDrizzleQueryError
-  readonly context: never
-}
+import type { PostgresQueryHKT } from "../Postgres.service.ts"
 
 /**
  * Drizzle's builders over one connection, with no relations.

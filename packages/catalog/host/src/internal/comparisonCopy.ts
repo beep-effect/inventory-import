@@ -23,12 +23,14 @@ import { and, asc, eq, gt, ne, not, sql } from "drizzle-orm"
 
 import type { Builders } from "@beep/postgres/Postgres"
 import { Postgres } from "@beep/postgres/Postgres"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { comparisonDigest } from "@inventory/catalog-contract/Comparison/ComparisonDigest.rules"
 import { ComparisonChange } from "@inventory/catalog-contract/Comparison/values/ComparisonChange.value"
 import { CoverageMarker } from "@inventory/catalog-contract/Comparison/values/Coverage.value"
 import { SourceCut } from "@inventory/catalog-contract/Comparison/values/SourceCut.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { outcomeOn } from "@inventory/catalog-domain/Comparison/ApplyOutcome.rules"
 import type { ComparisonCopyShape } from "@inventory/catalog-domain/Comparison/ComparisonCopy.port"
 import { ComparisonCopy } from "@inventory/catalog-domain/Comparison/ComparisonCopy.port"
 import { UnreadableItem } from "@inventory/catalog-domain/Comparison/UnreadableItem.rejection"
@@ -37,12 +39,13 @@ import { CopyProgress } from "@inventory/catalog-domain/Comparison/values/CopyPr
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { comparisonBuild } from "./internal/comparisonBuild.ts"
-import { comparisonRow, markerKey } from "./internal/comparisonRow.ts"
-import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
+import { comparisonBuild } from "./comparisonBuild.ts"
+import { comparisonRow, markerKey } from "./comparisonRow.ts"
+import { decodeStoredRows, storageRefused } from "./storage.ts"
 
-const Marker = S.fromJsonString(CoverageMarker)
-const markerText = S.encodeEffect(Marker)
+const Marker = S.fromJsonString(CoverageMarker).pipe(
+  withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+)
 
 const decodeProgress = decodeStoredRows({ row: CopyProgress, step: "ComparisonCopy.progress" })
 const decodeIds = decodeStoredRows({
@@ -64,25 +67,6 @@ const buildOf = ({ tx, organizationId }: { readonly tx: Builders; readonly organ
 /** Locks the organization's build until the transaction ends, and says where it stands. */
 const held = (input: { readonly tx: Builders; readonly organizationId: OrganizationId }) =>
   buildOf(input).for("update").pipe(decodeProgress, Effect.map(A.head))
-
-/** What becomes of the change on this build. */
-const outcomeOn = ({
-  progress,
-  generation,
-  change
-}: {
-  readonly progress: CopyProgress
-  readonly generation: CopyProgress["generation"]
-  readonly change: ComparisonChange
-}): ApplyOutcome => {
-  if (progress.generation !== generation || progress.standing === "Filling") {
-    return "Superseded"
-  }
-  if (change.position <= progress.position) {
-    return "AlreadyHeld"
-  }
-  return change.previousPosition === progress.position ? "Applied" : "Gap"
-}
 
 type NewRow = typeof comparisonRow.$inferInsert
 
@@ -351,7 +335,7 @@ export const ComparisonCopyPostgres: Layer.Layer<ComparisonCopy, never, Postgres
                     and(eq(comparisonRow.organizationId, organizationId), ne(comparisonRow.generation, generation))
                   )
                   .pipe(
-                    Effect.andThen(markerText(marker)),
+                    Effect.andThen(Marker.encodeEffect(marker)),
                     Effect.flatMap((body) =>
                       store({ tx, rows: [{ organizationId, generation, key: markerKey, position, body }] })
                     )

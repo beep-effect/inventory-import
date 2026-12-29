@@ -24,10 +24,10 @@ import type { ShapeScope } from "@inventory/catalog-domain/Comparison/ShapeScope
 import type { RelayOutcome } from "@inventory/catalog-domain/Comparison/values/RelayOutcome.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { ComparisonCopyPostgres } from "./ComparisonCopy.adapter.ts"
-import { ReconciliationLive } from "./Reconciliation.adapter.ts"
-import { ShapeScopePostgres } from "./ShapeScope.adapter.ts"
+import { ComparisonCopyPostgres } from "./internal/comparisonCopy.ts"
 import { comparisonLedger, comparisonMigrations } from "./internal/comparisonMigrations.ts"
+import { ReconciliationLive } from "./internal/reconciliation.ts"
+import { ShapeScopePostgres } from "./internal/shapeScope.ts"
 
 /**
  * The copy, its check and the scope a member reads, on the database at `url`. Its tables are brought up to date before

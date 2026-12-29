@@ -18,8 +18,8 @@ import { ShapeScope } from "@inventory/catalog-domain/Comparison/ShapeScope.port
 import { ComparisonScope } from "@inventory/catalog-domain/Comparison/values/ComparisonScope.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { comparisonRow, markerKey } from "./internal/comparisonRow.ts"
-import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
+import { comparisonRow, markerKey } from "./comparisonRow.ts"
+import { decodeStoredRows, storageRefused } from "./storage.ts"
 
 const decodeScopes = decodeStoredRows({ row: ComparisonScope, step: "ShapeScope.of" })
 

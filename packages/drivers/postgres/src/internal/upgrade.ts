@@ -12,11 +12,18 @@ import * as S from "effect/Schema"
 import type { PoolClient, QueryConfig } from "pg"
 import { escapeIdentifier } from "pg"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { PostgresFailure } from "../Postgres.errors.ts"
 
-const Ledger = S.Array(S.Struct({ version: S.Int, statements: S.String }))
-const decodeLedger = S.decodeUnknownEffect(Ledger)
-const statementsText = S.encodeEffect(S.fromJsonString(S.Array(S.String)))
+const Ledger = S.Array(S.Struct({ version: S.Int, statements: S.String })).pipe(
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+)
+const Statements = S.String.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+)
 
 const refused = () => PostgresFailure.make({ during: "Upgrade" })
 
@@ -45,10 +52,10 @@ export const upgrade = Effect.fnUntraced(function* ({
   yield* run({ text: "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", values: [ledger] })
   yield* run(`CREATE TABLE IF NOT EXISTS ${table} (version integer PRIMARY KEY, statements text NOT NULL)`)
   const answer = yield* run(`SELECT version, statements FROM ${table} ORDER BY version`)
-  const held = yield* decodeLedger(answer.rows).pipe(Effect.mapError(refused))
-  const texts = yield* Effect.forEach(migrations, (statements) => statementsText(statements), { concurrency: 1 }).pipe(
-    Effect.mapError(refused)
-  )
+  const held = yield* Ledger.decodeUnknownEffect(answer.rows).pipe(Effect.mapError(refused))
+  const texts = yield* Effect.forEach(migrations, (statements) => Statements.encodeEffect(statements), {
+    concurrency: 1
+  }).pipe(Effect.mapError(refused))
   const wanted = A.map(texts, (statements, index) => ({ version: index + 1, statements }))
   if (!Eq.equals(held, A.take(wanted, held.length))) return yield* refused()
   const missing = A.drop(migrations, held.length)

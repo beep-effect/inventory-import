@@ -6,7 +6,6 @@
 
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { dual } from "effect/Function"
 
 import type { Pool, PoolClient } from "pg"
 
@@ -50,15 +49,15 @@ const rollback = (client: PoolClient) =>
  *
  * @category programs
  */
-export const inTransaction: {
-  (client: PoolClient): <T, E, Env>(self: Effect.Effect<T, E, Env>) => Effect.Effect<T, E | PostgresFailure, Env>
-  <T, E, Env>(self: Effect.Effect<T, E, Env>, client: PoolClient): Effect.Effect<T, E | PostgresFailure, Env>
-} = dual(
-  2,
-  <T, E, Env>(self: Effect.Effect<T, E, Env>, client: PoolClient): Effect.Effect<T, E | PostgresFailure, Env> =>
-    Effect.acquireUseRelease(
-      send({ client, statement: "BEGIN" }),
-      () => self,
-      (_, exit) => (Exit.isSuccess(exit) ? commit(client) : rollback(client))
-    )
-)
+export const inTransaction = <T, E, Env>({
+  client,
+  run
+}: {
+  readonly client: PoolClient
+  readonly run: Effect.Effect<T, E, Env>
+}): Effect.Effect<T, E | PostgresFailure, Env> =>
+  Effect.acquireUseRelease(
+    send({ client, statement: "BEGIN" }),
+    () => run,
+    (_, exit) => (Exit.isSuccess(exit) ? commit(client) : rollback(client))
+  )

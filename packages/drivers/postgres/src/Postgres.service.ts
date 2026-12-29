@@ -15,22 +15,37 @@ import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
+import type { QueryEffectHKTBase } from "drizzle-orm/effect-core"
 import { EffectDrizzleQueryError, EffectLogger } from "drizzle-orm/effect-core"
+import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres/session"
+import type { PgEffectDatabase } from "drizzle-orm/pg-core/effect"
 import { Pool } from "pg"
 
 import { PostgresFailure } from "./Postgres.errors.ts"
 import { $I } from "./internal/identity.ts"
 import { inTransaction, lease } from "./internal/lease.ts"
-import type { PostgresBuilders } from "./internal/session.ts"
 import { buildersOn } from "./internal/session.ts"
 import { upgrade } from "./internal/upgrade.ts"
+
+/**
+ * What a query built here fails with, and that it asks for no service.
+ *
+ * @category models
+ */
+export interface PostgresQueryHKT extends QueryEffectHKTBase {
+  readonly error: EffectDrizzleQueryError
+  readonly context: never
+}
 
 /**
  * The builders a transaction runs its queries with. Neither the client nor a second transaction is offered.
  *
  * @category models
  */
-export interface Builders extends Pick<PostgresBuilders, "select" | "insert" | "update" | "delete"> {}
+export interface Builders extends Pick<
+  PgEffectDatabase<PostgresQueryHKT, NodePgQueryResultHKT>,
+  "select" | "insert" | "update" | "delete"
+> {}
 
 /**
  * Where the tables are, and what they must be.
@@ -56,6 +71,8 @@ export interface PostgresShape {
   readonly applied: number
   /**
    * Runs every query of `run` in one READ COMMITTED transaction on one connection.
+   *
+   * **Details**
    *
    * A result is delivered only after the commit. A failure of `run` rolls everything back and is passed on; a query
    * that failed is a `PostgresFailure`.
@@ -103,7 +120,7 @@ export class Postgres extends Context.Service<Postgres, PostgresShape>()($I.id("
         const logger = yield* EffectLogger
         const pool = yield* connections(url)
         const applied: PostgresShape["applied"] = yield* lease(pool).pipe(
-          Effect.flatMap((client) => upgrade({ client, ledger, migrations }).pipe(inTransaction(client))),
+          Effect.flatMap((client) => inTransaction({ client, run: upgrade({ client, ledger, migrations }) })),
           Effect.scoped
         )
         const transaction: PostgresShape["transaction"] = (run) =>
@@ -116,7 +133,7 @@ export class Postgres extends Context.Service<Postgres, PostgresShape>()($I.id("
                 update: db.update.bind(db),
                 delete: db.delete.bind(db)
               }
-              return Effect.suspend(() => run(tx)).pipe(inTransaction(client))
+              return inTransaction({ client, run: Effect.suspend(() => run(tx)) })
             }),
             Effect.scoped,
             Effect.mapError((error) => (isOwnFailure(error) ? error : PostgresFailure.make({ during: "Transaction" })))
