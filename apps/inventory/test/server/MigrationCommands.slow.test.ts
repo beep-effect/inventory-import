@@ -53,7 +53,9 @@ const fixture = Effect.gen(function* () {
         "src/api/Model.contract.ts",
         "src/build",
         "src/internal/identity.ts",
-        // The CLI registers all journeys before selecting a database command.
+        // The CLI registers the feed and all journeys before selecting a database command.
+        "src/server/ComparisonFeed.config.ts",
+        "src/server/ComparisonFeed.rules.ts",
         "src/web/Offline/Index.data.ts",
         "src/web/Offline/values/OfflineIndex.value.ts",
         "src/web/Offline/values/Prepared.value.ts",
