@@ -49,7 +49,7 @@ The size of file this holds for is measured, with a command that repeats the rea
 `bun run beep app journey offline-import-readiness` is the journey step 9 adds. Where an item names a test instead, the plan's step names the package that holds it.
 
 - [ ] A CSV that is not the sample, and a workbook with one sheet, open offline from a closed browser and reach Review. Their rows equal those of the online import of the same file, and with a verified copy of the inventory so do the five counts. Seen on screen in the journey.
-- [ ] A workbook with two sheets that have rows shows both with their row counts, and the operator can have either one read. The sheet read is named with the draft. [The third open question](#open-questions) decides whether the app asks first. Seen on screen in the journey.
+- [ ] A workbook with two sheets that have rows [asks which one to read](../../decisions/2026-12-29-an-offline-workbook-asks-which-sheet-to-read-first.md) before a draft is saved. It shows both with their row counts, marks the app's suggestion, and reads the one the operator presses. The sheet read is named with the draft. Seen on screen in the journey.
 - [ ] Offline and online give the same table, notes and refusals for every case of the reader's CSV and workbook corpora. Proved by tests in `packages/catalog/web/`.
 - [ ] A file over its limit, a damaged workbook and a file with no rows are each refused with their reason, also when the tab closed during the read. Another file can then be chosen without preparing again. Seen on screen in the journey.
 - [ ] A database written by each earlier browser migration opens in the current build with its file, column matches, edits, Undo and Redo unchanged. Proved by the local package's tests and repeated in the browser by the journey.
@@ -62,18 +62,15 @@ The size of file this holds for is measured, with a command that repeats the rea
 - [ ] A tab closed during a save, two open tabs and a change of owner during a large first save leave either the draft before or the draft after, never a part. Proved by the journey.
 - [ ] One draft revision is reviewed at most once for its comparison keys, however many rounds run. Proved by a test that counts reviews.
 - [ ] `history/` holds the readings of [the plan's table](PLAN.md#what-is-measured), with the browser, the machine, the file sizes and the command. Where a file within the reader's limits cannot be held, Benjamin has said what the operator is told, before the offer.
-- [ ] The offer is what Benjamin answered to [the first open question](#open-questions). An operator who did not opt in stores nothing on the device. Proved by the journey.
+- [ ] The ordinary build has [an offline entry at Import behind a server setting that is off by default](../../decisions/2026-12-29-offline-import-is-offered-in-the-normal-app-off-by-default.md). With the setting off, no entry is shown. With it on, an operator who did not opt in stores nothing on the device. Proved by the journey.
+- [ ] The offer is made [in Chromium browsers only](../../decisions/2026-12-29-offline-import-is-offered-in-chromium-browsers-only.md). Any other browser says that the online import works, and stores nothing. Proved by a test of the browser check, and seen on screen.
 - [ ] `bun run beep app journey import-sample`, `offline-import-draft`, `inventory-comparison-feed` and `offline-import-sharing` still pass.
 - [ ] The storage, upgrade and ownership drills pass 20 recorded runs on one unchanged commit. They may run back to back. A failed run is recorded with its cause and the count starts again.
 - [ ] `bun run beep goals done offline-import-readiness` prints `goals/offline-import-readiness: complete`.
 
 ## Open questions
 
-No recorded decision answers these. They are Benjamin's. The first two hold back step 8 only, the third one part of steps 5 and 6.
-
-1. **Where is the offer made?** The opt-in is decided: an operator turns offline access on for one browser and organization after signing in. The [first slice](../../explorations/local-first-import/decisions/2026-12-21-first-slice.md) kept it out of the normal operator path until the later proofs. Nothing says where it appears after them, now that nothing is hosted. Today it exists only in the `offline-rehearsal` build on `127.0.0.1`, no menu leads to it, and the server prepares a browser for the seeded test accounts only.
-2. **Which browsers get the offer?** An unsupported browser keeps the online path, which is decided. Which browsers count as supported is not. Today any browser that passes the preparation check would do. Our journeys drive Chromium only.
-3. **Does a workbook with several sheets ask first?** Online, the app reads the sheet with the most data, names it and lets the person read another, which starts a new upload. Offline there is one draft, so reading another sheet replaces it with its matches and edits.
+None. Benjamin answered the packet's three questions on 2026-12-29. The answers are the last three of the decisions he chose, below. If a file within the reader's limits cannot be held, what the operator is told is a new question for him.
 
 ## Decisions
 
@@ -85,6 +82,9 @@ Benjamin chose:
 - [Share the draft on reconnect](../../decisions/2026-12-21-offline-draft-sharing.md) and [keep the device's copy until its import is confirmed](../../decisions/2026-12-29-the-device-keeps-a-shared-draft-until-its-import-is-confirmed.md)
 - [Take back an unsent choice on the device](../../decisions/2026-12-21-offline-undo.md)
 - [Clear a removed member's local work](../../decisions/2026-12-21-offline-membership-removal.md), [lock it when the permission window ends](../../decisions/2026-12-21-offline-permission-window.md) and [keep it read-only after a change to viewer](../../decisions/2026-12-21-offline-role-change.md)
+- [Offer it in the normal app, off by default](../../decisions/2026-12-29-offline-import-is-offered-in-the-normal-app-off-by-default.md)
+- [Offer it in Chromium browsers only](../../decisions/2026-12-29-offline-import-is-offered-in-chromium-browsers-only.md)
+- [Ask which sheet of a workbook to read first](../../decisions/2026-12-29-an-offline-workbook-asks-which-sheet-to-read-first.md)
 
 The agent chose these under his delegation, and he [confirmed them with the brief](../../explorations/local-first-import/decisions/2026-12-21-brief-confirmed.md):
 
