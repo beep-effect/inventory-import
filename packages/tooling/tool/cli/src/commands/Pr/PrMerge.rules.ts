@@ -20,7 +20,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
-import { bareJobName } from "../Check/CiPartition.schema.ts"
+import { bareJobName, checksInJob } from "../Check/CiPartition.schema.ts"
 import { requiredNames } from "../Ci/Census.rules.ts"
 import { planningJob } from "../Ci/Relevance.rules.ts"
 import type { JobState, MergeInput, MergeTarget, QueueStanding, RunAttempt } from "./PrMerge.schema.ts"
@@ -161,8 +161,14 @@ interface EndedJob {
   readonly name: string
   readonly status: string
   readonly conclusion: string
-  readonly steps: ReadonlyArray<unknown>
+  readonly steps: ReadonlyArray<{ readonly name: string; readonly conclusion: string }>
 }
+
+/** How the names of the night's jobs that only report begin. No merge waits for one, however it ends. */
+const REPORTING = ["Reading for the weekly CI relevance report", "Weekly CI relevance", "Report the night on main"]
+
+const reports = (job: EndedJob): boolean => A.some(REPORTING, (start) => Str.startsWith(start)(bareJobName(job.name)))
+const addsUp = (job: EndedJob): boolean => A.contains(requiredNames, bareJobName(job.name))
 
 /**
  * Whether a cancelled attempt says all the same that `main` is red: a job of it was stopped at its work, or had failed
@@ -171,35 +177,42 @@ interface EndedJob {
  * **Gotchas**
  *
  * The two required names only add up the other jobs and run whatever became of those, so their failure in a run
- * cancelled while it waited says nothing.
+ * cancelled while it waited says nothing. Nor does a job of the night that only reports.
  *
  * @category predicates
  */
 export const stoppedAtWork = (jobs: ReadonlyArray<EndedJob>): boolean =>
   A.some(jobs, (job) => {
-    if (A.contains(requiredNames, bareJobName(job.name))) return false
+    if (addsUp(job) || reports(job)) return false
     return job.conclusion === "cancelled" ? A.isReadonlyArrayNonEmpty(job.steps) : jobStateOf(job) === "Red"
   })
 
 const verificationJob = "Domain verification"
 
-/** The jobs that say whether a run checked the domains: the check, and the plan it waits for. */
-const domainJobs = (jobs: ReadonlyArray<EndedJob>) =>
-  A.filter(jobs, (job) => A.contains([verificationJob, planningJob], bareJobName(job.name)))
+/**
+ * The laws every change runs, documents included, as the plan's table names them. When documents alone changed they are
+ * a step of the plan job under the same name, and no job of their own.
+ */
+const everyLaws = "The root laws"
+
+/** Whether a plan job ran the laws itself, as it does when documents alone changed. */
+const ranLaws = (job: EndedJob): boolean =>
+  A.some(job.steps, (step) => step.name === everyLaws && A.contains(["success", "failure"], step.conclusion))
+
+/** The checks a job that passed proves: those its name holds, or, for a plan job, the laws it ran, if it ran any. */
+const provedBy = (job: EndedJob): ReadonlyArray<string> => {
+  if (job.conclusion !== "success") return []
+  if (bareJobName(job.name) !== planningJob) return checksInJob(job.name)
+  return ranLaws(job) ? [everyLaws] : []
+}
 
 /**
- * Whether a run left out the job that checks every domain, as a push of documents alone does. A run that has no such
- * job is not said to have left it out, and neither is one whose plan is red: GitHub skips the check there because the
- * plan it waits for never passed.
- *
- * @category predicates
+ * The checks that must pass in a later run before a red job stops counting: those its name holds. A plan that failed
+ * at its laws waits for those laws; one that failed before them started no other job, so it waits for the domains.
  */
-export const domainsLeftOut = (jobs: ReadonlyArray<EndedJob>): boolean => {
-  const asked = domainJobs(jobs)
-  return (
-    A.some(asked, (job) => bareJobName(job.name) === verificationJob && job.conclusion === "skipped") &&
-    !A.some(asked, (job) => jobStateOf(job) === "Red")
-  )
+const owedBy = (job: EndedJob): ReadonlyArray<string> => {
+  if (bareJobName(job.name) !== planningJob) return checksInJob(job.name)
+  return [ranLaws(job) ? everyLaws : verificationJob]
 }
 
 /** An attempt that speaks for `main`, with its jobs. */
@@ -208,14 +221,46 @@ interface SpokenAttempt {
   readonly jobs: ReadonlyArray<EndedJob>
 }
 
+/** A run's jobs that no later run has cleared: red, not only adding up, and with a check the later ones never passed. */
+const stillRed = (input: {
+  readonly jobs: ReadonlyArray<EndedJob>
+  readonly since: ReadonlyArray<SpokenAttempt>
+}): ReadonlyArray<EndedJob> => {
+  const proved = A.flatMap(input.since, ({ jobs }) => A.flatMap(jobs, provedBy))
+  return A.filter(
+    input.jobs,
+    (job) => jobStateOf(job) === "Red" && !addsUp(job) && !A.every(owedBy(job), (check) => A.contains(proved, check))
+  )
+}
+
 /**
- * How `main` stands from its push runs, newest first, read back to the newest that checked the domains: the newest
- * run, or, when that one is green and left the domains out, the older run's red check of them, or its red plan.
+ * The runs whose jobs say how `main` stands, of its push runs newest first: back to the oldest that ended red, or the
+ * newest alone when none did.
+ *
+ * @category getters
+ */
+export const runsToRead = (attempts: ReadonlyArray<RunAttempt>): ReadonlyArray<RunAttempt> =>
+  A.findLastIndex(
+    attempts,
+    (attempt) => attempt.cutOff || !O.exists(attempt.conclusion, (conclusion) => A.contains(PASSING, conclusion))
+  ).pipe(
+    O.getOrElse(() => 0),
+    (oldest) => A.take(attempts, oldest + 1)
+  )
+
+/**
+ * How `main` stands from its push runs, newest first: the newest run, or, when that one is green, the newest older run
+ * with a red job whose checks have not all passed since, holding those jobs alone.
  *
  * **Details**
  *
- * A push of documents alone passes without the domains, so by itself it would say `main` is green while the last check
- * of the domains is red.
+ * A push starts only the jobs its change reaches, and one of documents alone starts next to none, so a green run does
+ * not say that what failed before it was mended. A check counts as passed since when a later run passed it, in whichever
+ * job the plan packed it.
+ *
+ * **Gotchas**
+ *
+ * A check renamed while it is red is never seen to pass. Rerun the red run, or name its job in the line `Mends main:`.
  *
  * @category getters
  */
@@ -224,18 +269,23 @@ export const mainRunOf = (spoken: ReadonlyArray<SpokenAttempt>): MainRun => {
     MainRun.cases.Found.make({
       runId: attempt.runId,
       head: attempt.head,
-      jobs: A.map(jobs, (job) => CiJob.make({ name: job.name, state: jobStateOf(job) }))
+      jobs: A.flatMap(jobs, (job) =>
+        reports(job) ? A.empty<CiJob>() : [CiJob.make({ name: job.name, state: jobStateOf(job) })]
+      )
     })
-  const redDomains = A.findFirst(spoken, ({ jobs }) => !domainsLeftOut(jobs)).pipe(
-    O.map(({ attempt, jobs }) => read({ attempt, jobs: domainJobs(jobs) })),
-    O.filter((older) => A.isReadonlyArrayNonEmpty(inState("Red")(older.jobs)))
-  )
+  const older = A.map(spoken, ({ attempt, jobs }, index) => ({
+    attempt,
+    jobs: stillRed({ jobs, since: A.take(spoken, index) })
+  }))
+  const unmended = A.findFirst(older, ({ jobs }) => A.isReadonlyArrayNonEmpty(jobs))
   return A.head(spoken).pipe(
     O.map(read),
     O.match({
       onNone: () => MainRun.cases.None.make({}),
       onSome: (newest) =>
-        A.isReadonlyArrayNonEmpty(inState("Red")(newest.jobs)) ? newest : O.getOrElse(redDomains, () => newest)
+        A.isReadonlyArrayNonEmpty(inState("Red")(newest.jobs))
+          ? newest
+          : O.match(unmended, { onNone: () => newest, onSome: read })
     })
   )
 }

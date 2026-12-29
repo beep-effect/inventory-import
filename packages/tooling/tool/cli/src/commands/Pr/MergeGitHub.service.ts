@@ -41,12 +41,12 @@ import { Repo } from "../../Repo.service.ts"
 import { collapsedLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import {
-  domainsLeftOut,
   earlierAttempts,
   isCompleted,
   jobStateOf,
   mainRunOf,
   requiredStateOf,
+  runsToRead,
   settled,
   speakingAttempt,
   stoppedAtWork,
@@ -68,8 +68,8 @@ export interface MergeGitHubShape {
   readonly prRun: (head: string) => Effect.Effect<PrRun, RepoError>
   /**
    * `main`'s push run of `ci.yml` that speaks for it (`speakingAttempt`), read at the attempt that settled: a rerun
-   * still running, or cancelled before its jobs began, speaks through the attempt before it. When that run is green and
-   * left the domains out, the newest run that checked them speaks for them (`mainRunOf`).
+   * still running, or cancelled before its jobs began, speaks through the attempt before it. When that run is green, an
+   * older one speaks while a check that failed in it has not passed since (`mainRunOf`), as far back as `RUNS_PAGE` runs.
    */
   readonly mainRun: Effect.Effect<MainRun, RepoError>
   /**
@@ -300,11 +300,12 @@ class MergeRunsPageOnWire extends S.Opaque<MergeRunsPageOnWire, { readonly brand
   }).pipe($I.annotate("MergeRunsPageOnWire", { description: "One page of a workflow's runs" }))
 ) {}
 
-/** A step of a job, by name. */
+/** A step of a job, by name, and how it ended. */
 class StepOnWire extends S.Opaque<StepOnWire, { readonly brand: unique symbol }>()(
-  S.Struct({ name: S.String.pipe(S.annotateKey({ description: "The step's name, as the run shows it" })) }).pipe(
-    $I.annotate("StepOnWire", { description: "A step of a job as gh views it" })
-  )
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The step's name, as the run shows it" })),
+    conclusion: S.String.pipe(S.annotateKey({ description: "How it ended, empty while it runs" }))
+  }).pipe($I.annotate("StepOnWire", { description: "A step of a job as gh views it" }))
 ) {}
 
 /** A job as `gh run view --json jobs` gives it. */
@@ -505,10 +506,9 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
     const withJobs = (attempt: RunAttempt) => Effect.map(jobsAt(attempt), (jobs) => ({ attempt, jobs }))
 
     const mainRun: MergeGitHubShape["mainRun"] = spokenOn("push").pipe(
-      Stream.mapEffect(withJobs),
-      Stream.takeUntil(({ jobs }) => !domainsLeftOut(jobs)),
       Stream.take(RUNS_PAGE),
       Stream.runCollect,
+      Effect.flatMap((attempts) => Effect.forEach(runsToRead(attempts), withJobs, { concurrency: 4 })),
       Effect.map(mainRunOf),
       Effect.withSpan("MergeGitHub.mainRun")
     )
