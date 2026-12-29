@@ -7,8 +7,11 @@
 import * as Net from "node:net"
 
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
 import * as Num from "effect/Number"
@@ -35,6 +38,7 @@ import { TypeCheck } from "./TypeCheck.service.ts"
 import { typeSocket } from "./TypeSocket.task.ts"
 
 const unknownFile = TypeCheckAnswer.cases.Unanswered.make({ reason: "UnknownFile" })
+const timedOut = TypeCheckAnswer.cases.Unanswered.make({ reason: "TimedOut" })
 const changed = TypeCheckAnswer.cases.ContentChanged.make({})
 
 interface ProjectFile {
@@ -124,11 +128,28 @@ export interface CompilerMemory {
   readonly keepAtMost: number
 }
 
-// The client starts its process at its first request, so a replacement uses no memory while the old one closes.
-const openCompiler = Effect.acquireRelease(
-  Effect.sync(() => new API()),
-  (client) => Effect.promise(() => client.close()).pipe(Effect.ignoreCause({ log: true }))
-)
+/**
+ * A type checker that says when its compiler no longer answers.
+ *
+ * @category models
+ */
+export interface Checker extends TypeCheckShape {
+  /**
+   * Fails once the compiler has kept a question waiting too long. The checker cannot be used after that.
+   */
+  readonly silent: Effect.Effect<never, RepoError>
+}
+
+// The slowest of 731 trial answers took 0.8 seconds, a new compiler's first answer less than 0.6 seconds and the
+// slowest of 1,502 recorded edits 2.3 seconds. An edit stops waiting after 3.5 seconds, so this limit only decides
+// how long a silent compiler can hold up the questions behind it.
+const compilerLimit = Duration.seconds(10)
+
+const silence = () =>
+  RepoError.make({
+    path: "check type-server",
+    message: `The compiler gave no answer within ${Duration.format(compilerLimit)}, so the server stops.`
+  })
 
 /**
  * Keep only the latest physical project. A different checkout or configuration replaces it.
@@ -137,15 +158,32 @@ const openCompiler = Effect.acquireRelease(
  *
  * The compiler keeps memory from every project it has answered for. When an answer leaves more in use than
  * `memory` allows, a new compiler replaces it before the next question starts. A question asked meanwhile waits.
+ * A compiler that failed during a question is replaced the same way.
+ *
+ * The question, the release of its project and the replacement share one time limit. When it passes, the question
+ * is unanswered and `silent` fails.
  *
  * @category constructors
  */
 export const makeChecker = Effect.fn("TypeCheck.makeChecker")(function* (
   memory: CompilerMemory
-): Effect.fn.Return<TypeCheckShape, never, Path.Path | FileSystem.FileSystem | Digest.Digest | Scope.Scope> {
+): Effect.fn.Return<Checker, never, Path.Path | FileSystem.FileSystem | Digest.Digest | Scope.Scope> {
   const path = yield* Path.Path
   const fs = yield* FileSystem.FileSystem
   const digest = yield* Digest.Digest
+  const silent = yield* Deferred.make<never, RepoError>()
+  // The client starts its process at its first request, so a replacement uses no memory while the old one closes.
+  const openCompiler = Effect.acquireRelease(
+    Effect.sync(() => new API()),
+    Effect.fnUntraced(function* (client): Effect.fn.Return<void> {
+      const closing = yield* Effect.promise(() => client.close()).pipe(
+        Effect.ignoreCause({ log: true }),
+        Effect.forkDetach
+      )
+      // Closing asks the compiler to release its projects, which a silent one never does.
+      if (!(yield* Deferred.isDone(silent))) yield* Fiber.join(closing)
+    })
+  )
   const compiler = yield* ScopedRef.fromAcquire(openCompiler)
   const lock = yield* Semaphore.make(1)
   let previous: string | undefined
@@ -193,27 +231,36 @@ export const makeChecker = Effect.fn("TypeCheck.makeChecker")(function* (
     if (P.isUndefined(config)) return unknownFile
     return yield* inspectProject({ config, file, bytes, hash })
   })
-  const replaceHeavyCompiler = Effect.fnUntraced(
-    function* (): Effect.fn.Return<void, RepoError> {
+  const replaceSpentCompiler = Effect.fnUntraced(
+    function* (answered: Exit.Exit<TypeCheckAnswer, PlatformError.PlatformError>): Effect.fn.Return<void, RepoError> {
+      // A compiler whose process ended refuses every later question.
+      const failed = Exit.hasDies(answered)
       const used = yield* memory.used
-      if (used <= memory.keepAtMost) return
+      if (!failed && used <= memory.keepAtMost) return
       previous = undefined
       yield* ScopedRef.set(compiler, openCompiler)
-      yield* Effect.logInfo(`Replaced the compiler at ${used} bytes in use.`)
+      yield* Effect.logInfo(`Replaced the compiler ${failed ? "after it failed" : `at ${used} bytes in use`}.`)
     },
     // The question already has its answer, which a failure here must not take away.
     Effect.ignoreCause({ log: true })
   )
-  const ask = Effect.fn("TypeCheck.ask")((question: TypeCheckQuestion) =>
+  const answer = (question: TypeCheckQuestion) =>
     check(question).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.scoped,
-      Effect.catchCause(() => Effect.succeed(unknownFile)),
-      Effect.tap(() => replaceHeavyCompiler()),
-      lock.withPermits(1)
+      Effect.exit,
+      Effect.tap(replaceSpentCompiler),
+      Effect.map((answered) => (Exit.isSuccess(answered) ? answered.value : unknownFile))
     )
-  )
-  return TypeCheck.of({ ask })
+  const ask = Effect.fn("TypeCheck.ask")(function* (question: TypeCheckQuestion): Effect.fn.Return<TypeCheckAnswer> {
+    // The release of a project cannot be interrupted, so the limit stops waiting for it instead.
+    const answering = yield* Effect.forkDetach(answer(question))
+    const answered = yield* Fiber.join(answering).pipe(Effect.timeoutOption(compilerLimit))
+    if (O.isSome(answered)) return answered.value
+    yield* Deferred.fail(silent, silence())
+    return timedOut
+  }, lock.withPermits(1))
+  return { ...TypeCheck.of({ ask }), silent: Deferred.await(silent) }
 })
 
 const failure = () =>
@@ -286,7 +333,8 @@ const runServer = Effect.fn("TypeCheck.runServer")(function* (): Effect.fn.Retur
   // An unreadable count would leave the compiler growing to the limit, so it refuses the start.
   yield* used
   const checker = yield* makeChecker({ used, keepAtMost: keptMemory })
-  return yield* serve(checker)
+  // The process ends with this failure, and its service starts a new one.
+  return yield* Effect.raceFirst(serve(checker), checker.silent)
 })
 
 /**
