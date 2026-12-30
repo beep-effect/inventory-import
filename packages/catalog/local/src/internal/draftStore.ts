@@ -20,7 +20,7 @@ import { Database, DatabaseFailure } from "@beep/pglite/Database"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { chosen, isInImport, undone } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
-import type { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
+import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 
@@ -89,12 +89,14 @@ const deliveryOf = ({ rows, id }: { readonly rows: SharedRows; readonly id: Uuid
     ({ delivery }) => delivery
   )
 
-/** True when the last press has already reached the import, whose own review then holds its Undo. */
-const isPastUndo = ({ draft, shared }: Pick<Pressed, "draft" | "shared">): boolean =>
-  O.exists(A.last(draft.pending), ({ id }) =>
-    shared.pipe(
-      O.flatMap((rows) => deliveryOf({ rows, id })),
-      O.exists(isInImport)
+/** Why the last press can no longer be undone here, once the import has it. */
+const pastUndo = ({ draft, shared }: Pick<Pressed, "draft" | "shared">): O.Option<KeptBecause> =>
+  A.last(draft.pending).pipe(
+    O.flatMap(({ id }) => O.flatMap(shared, (rows) => deliveryOf({ rows, id }))),
+    O.filter(isInImport),
+    O.map((delivery) =>
+      // The import recorded nothing for it, so the shared review has no step to undo either.
+      ChoiceDelivery.guards.Accepted(delivery) && delivery.change === 0 ? "AlreadySo" : "AlreadyShared"
     )
   )
 
@@ -165,7 +167,8 @@ const revise = Effect.fn("PrivateDraft.revise")(function* (input: {
   const { tx, draft } = pressed
   const { id, revision } = command
   if (draft.source.id !== id || revision !== draft.revision) return yield* refused()
-  if (Command.guards.Undo(command) && isPastUndo(pressed)) return O.some("AlreadyShared")
+  const past = Command.guards.Undo(command) ? pastUndo(pressed) : O.none<KeptBecause>()
+  if (O.isSome(past)) return past
   const next = position({ draft, command })
   if (O.isNone(next)) return yield* refused()
   yield* tx

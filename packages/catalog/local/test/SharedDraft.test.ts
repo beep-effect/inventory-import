@@ -210,6 +210,23 @@ describe("Undo", () => {
       })
     )
   )
+
+  // Breaks when the person is sent to the shared review for an Undo that it does not have.
+  it.effect("says that the import read that way already when it recorded nothing", () =>
+    onDevice(
+      Effect.gen(function* () {
+        yield* shared
+        yield* colleagueTypes({ field: "name", value: "Walnut" })
+        yield* types({ field: "name", value: "Walnut" })
+        yield* sends([]).pipe(Effect.map(reads(settled)))
+        const before = yield* device
+        const { kept, ...after } = yield* undoes()
+        assertSome(kept, "AlreadySo")
+        expect(after).toEqual({ draft: before.draft, sharing: before.sharing })
+        yield* inImport.pipe(Effect.map(reads([{ [row]: { name: "Walnut" } }])))
+      })
+    )
+  )
 })
 
 describe("a pause", () => {

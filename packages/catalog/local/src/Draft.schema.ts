@@ -372,16 +372,17 @@ export declare namespace SharingCommand {
 }
 
 /**
- * AlreadyShared: the import has the choice, so its Undo is in the shared review. Uncertain: a choice's outcome is not
- * known yet. NotShared: only this device has the file
+ * AlreadyShared: the import has the choice, so its Undo is in the shared review. AlreadySo: the import read that way
+ * before, so it recorded nothing for the choice and has no Undo for it. Uncertain: a choice's outcome is not known yet.
+ * NotShared: only this device has the file
  *
  * @see {@link KeptBecause.Encoded} for the input alternatives including `"AlreadyShared"` and `"Uncertain"`
  * @category models
  */
-export const KeptBecause = LiteralKit(["AlreadyShared", "Uncertain", "NotShared"]).pipe(
+export const KeptBecause = LiteralKit(["AlreadyShared", "AlreadySo", "Uncertain", "NotShared"]).pipe(
   $I.annotate("KeptBecause", {
     description:
-      "AlreadyShared: the import has the choice, so its Undo is in the shared review. Uncertain: a choice's outcome is not known yet. NotShared: only this device has the file"
+      "AlreadyShared: the import has the choice, so its Undo is in the shared review. AlreadySo: the import read that way before, so it recorded nothing for the choice and has no Undo for it. Uncertain: a choice's outcome is not known yet. NotShared: only this device has the file"
   })
 )
 export type KeptBecause = typeof KeptBecause.Type
@@ -392,7 +393,7 @@ export declare namespace KeptBecause {
    * @see {@link KeptBecause} for the schema that distinguishes cases such as `"AlreadyShared"` and `"Uncertain"`
    * @category models
    */
-  export type Encoded = "AlreadyShared" | "Uncertain" | "NotShared"
+  export type Encoded = "AlreadyShared" | "AlreadySo" | "Uncertain" | "NotShared"
 }
 
 /**
