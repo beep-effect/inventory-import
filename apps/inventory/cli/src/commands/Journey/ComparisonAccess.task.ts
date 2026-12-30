@@ -17,7 +17,7 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import type { Page, Route } from "playwright-core"
+import type { Page, Request, Route } from "playwright-core"
 
 import { offlineScopeHeader } from "@inventory/access-host/OfflineMember"
 import { RelayOutcome } from "@inventory/catalog-domain/Comparison/values/RelayOutcome.value"
@@ -248,6 +248,33 @@ export const sessionEnded = ({
     return { status }
   })
 
+const isLiveRead = (address: string): boolean => {
+  const { pathname, searchParams } = new URL(address)
+  return pathname === feedPaths.shape && searchParams.get("live") === "true"
+}
+
+/**
+ * The next live read of the page, once the page has also checked the answer before it. Electric holds a live read for
+ * about 20 seconds, so this one has just begun. The page asks for the next read first and for the log's place after
+ * it. A member removed between the two is refused the log's place, and the page then drops the read by itself.
+ */
+const nextHeldRead = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<Request, Failure> {
+  let ended = false
+  const { held } = yield* Effect.all(
+    {
+      held: step(() => page.waitForRequest((request) => ended && isLiveRead(request.url()))),
+      checked: step(() =>
+        page.waitForResponse((response) => {
+          if (isLiveRead(response.url())) ended = true
+          return ended && response.ok() && new URL(response.url()).pathname === feedPaths.head
+        })
+      )
+    },
+    { concurrency: "unbounded" }
+  )
+  return held
+})
+
 /**
  * A member is removed while the site holds an answer to them. The change that ends the wait is refused, the open page
  * never shows it, and opening the page again removes what the browser kept.
@@ -277,13 +304,7 @@ export const removedWhileHeld = ({
     yield* screen(run)(page)("14-member-review")
     yield* step(() => admin.goto(run.origin + "/people"))
     yield* step(() => admin.getByRole("button", { name: "Remove " + marcus, exact: true }).waitFor())
-    // Electric holds a live read for about 20 seconds. Start from one that has just begun.
-    const held = yield* step(() =>
-      page.waitForRequest((request) => {
-        const url = new URL(request.url())
-        return url.pathname === feedPaths.shape && url.searchParams.get("live") === "true"
-      })
-    )
+    const held = yield* nextHeldRead(page)
     let answered = false
     page.on("response", (response) => {
       if (response.request() === held) answered = true

@@ -17,7 +17,7 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { count as countRows, desc, eq } from "drizzle-orm"
+import { count as countRows, desc, eq, sql } from "drizzle-orm"
 
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import * as English from "@beep/locale/English"
@@ -135,7 +135,8 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
             .select()
             .from(activity)
             .where(eq(activity.organizationId, organization))
-            .orderBy(desc(activity.createdAt))
+            // Lines written together share their time: the later written first, by SQLite's rowid.
+            .orderBy(desc(activity.createdAt), sql`${activity}.rowid DESC`)
             .limit(most)
         )
     })
