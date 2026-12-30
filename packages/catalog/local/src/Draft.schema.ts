@@ -330,7 +330,8 @@ const answerToHold = {
  * **Details**
  *
  * Each is saved before it is answered. The worker sends what the saved record says, and only when it was started for
- * a member. `LetGo` removes one shared draft from the device: its file, its choices and how each was delivered.
+ * a member. `LetGo` removes one shared draft from the device: its file, its choices and how each was delivered. It names
+ * the revision the import's Result was shown for, and a draft with a newer press stays.
  *
  * `Opened` says how often the import has been confirmed, as an online review read it. The next choice is made under
  * that opening. A choice that waits keeps the older one it was made under, and a delivery drops it by name.
@@ -348,7 +349,10 @@ export const SharingCommand = S.Union([
     ...shared,
     opening: S.Natural.annotateKey({ description: "How often the import had been confirmed when it was read" })
   }),
-  S.TaggedStruct("LetGo", shared)
+  S.TaggedStruct("LetGo", {
+    ...shared,
+    revision: S.Natural.annotateKey({ description: "The revision of the draft the import's Result was shown for" })
+  })
 ]).pipe(
   S.toTaggedUnion("_tag"),
   $I.annotate("SharingCommand", { description: "What the person decides about sharing a draft" })
@@ -368,21 +372,21 @@ export declare namespace SharingCommand {
     | { readonly _tag: "UseMine"; readonly id: string; readonly choice: string; readonly hold: ChoiceHold.Encoded }
     | { readonly _tag: "UseTheirs"; readonly id: string; readonly choice: string; readonly hold: ChoiceHold.Encoded }
     | { readonly _tag: "Opened"; readonly id: string; readonly opening: number }
-    | { readonly _tag: "LetGo"; readonly id: string }
+    | { readonly _tag: "LetGo"; readonly id: string; readonly revision: number }
 }
 
 /**
  * AlreadyShared: the import has the choice, so its Undo is in the shared review. AlreadySo: the import read that way
  * before, so it recorded nothing for the choice and has no Undo for it. Uncertain: a choice's outcome is not known yet.
- * NotShared: only this device has the file
+ * NotShared: only this device has the file. Changed: a press was saved after the revision the command names
  *
  * @see {@link KeptBecause.Encoded} for the input alternatives including `"AlreadyShared"` and `"Uncertain"`
  * @category models
  */
-export const KeptBecause = LiteralKit(["AlreadyShared", "AlreadySo", "Uncertain", "NotShared"]).pipe(
+export const KeptBecause = LiteralKit(["AlreadyShared", "AlreadySo", "Uncertain", "NotShared", "Changed"]).pipe(
   $I.annotate("KeptBecause", {
     description:
-      "AlreadyShared: the import has the choice, so its Undo is in the shared review. AlreadySo: the import read that way before, so it recorded nothing for the choice and has no Undo for it. Uncertain: a choice's outcome is not known yet. NotShared: only this device has the file"
+      "AlreadyShared: the import has the choice, so its Undo is in the shared review. AlreadySo: the import read that way before, so it recorded nothing for the choice and has no Undo for it. Uncertain: a choice's outcome is not known yet. NotShared: only this device has the file. Changed: a press was saved after the revision the command names"
   })
 )
 export type KeptBecause = typeof KeptBecause.Type
@@ -393,7 +397,7 @@ export declare namespace KeptBecause {
    * @see {@link KeptBecause} for the schema that distinguishes cases such as `"AlreadyShared"` and `"Uncertain"`
    * @category models
    */
-  export type Encoded = "AlreadyShared" | "AlreadySo" | "Uncertain" | "NotShared"
+  export type Encoded = "AlreadyShared" | "AlreadySo" | "Uncertain" | "NotShared" | "Changed"
 }
 
 /**

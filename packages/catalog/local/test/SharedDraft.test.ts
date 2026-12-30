@@ -414,6 +414,22 @@ describe("letting go", () => {
     )
   )
 
+  // Breaks when the transaction that deletes does not compare the revision: the choice typed last goes with the draft.
+  it.effect("is refused once a press was saved after the revision that was read", () =>
+    onDevice(
+      Effect.gen(function* () {
+        yield* shared
+        const read = yield* draftNow
+        yield* types({ field: "name", value: "Walnut" })
+        const old = SharingCommand.cases.LetGo.make({ id: draftId, revision: read.revision })
+        const { draft, kept, sharing } = yield* runDraft(old)
+        assertSome(kept, "Changed")
+        expect(O.map(draft, ({ pending }) => pending.length)).toEqual(O.some(read.pending.length + 1))
+        expect(O.map(sharing, ({ choices }) => choices.length)).toEqual(O.some(read.pending.length + 1))
+      })
+    )
+  )
+
   // Breaks when a part of the draft stays behind, or letting go again touches the next file.
   it.effect("removes the draft once, and leaves room for a second file", () =>
     onDevice(
@@ -426,7 +442,7 @@ describe("letting go", () => {
         expect([choices, draft, pieces, presses]).toEqual([[], [], [], []])
         assertNone((yield* letsGo).kept)
         yield* stages()
-        const gone = SharingCommand.cases.LetGo.make({ id: SecureRandom.uuidV4Unsafe() })
+        const gone = SharingCommand.cases.LetGo.make({ id: SecureRandom.uuidV4Unsafe(), revision: 0 })
         const { draft: next, sharing } = yield* runDraft(gone)
         assertNone(sharing)
         assertSome(

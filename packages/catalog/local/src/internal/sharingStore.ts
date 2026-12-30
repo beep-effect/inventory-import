@@ -120,11 +120,14 @@ const staysBecause = (shared: O.Option<SharedRows>): O.Option<KeptBecause> => {
   return O.exists(confirmBlock(draft), ({ uncertain }) => uncertain > 0) ? O.some("Uncertain") : O.none()
 }
 
-const letGo = Effect.fnUntraced(function* ({
-  tx,
-  draft,
-  shared
-}: Decided): Effect.fn.Return<O.Option<KeptBecause>, DatabaseFailure | S.SchemaError> {
+// The page checks the revision too, but another tab can save a press after that and before this transaction.
+const letGo = Effect.fnUntraced(function* (input: {
+  readonly decided: Decided
+  readonly revision: number
+}): Effect.fn.Return<O.Option<KeptBecause>, DatabaseFailure | S.SchemaError> {
+  const { decided, revision } = input
+  const { draft, shared, tx } = decided
+  if (draft.revision !== revision) return O.some("Changed")
   const stays = staysBecause(shared)
   if (O.isSome(stays)) return stays
   yield* tx.delete(privateDraft).where(eq(privateDraft.id, draft.source.id)).pipe(query)
@@ -159,6 +162,6 @@ export const decide = Effect.fn("PrivateDraft.decide")(function* (input: {
       step({ decided, to: (held) => minePassed({ draft: held, id, hold: ChoiceHold.make(hold) }) }),
     UseTheirs: (theirs) => keepTheirs({ decided, command: theirs }),
     Opened: ({ opening }) => step({ decided, to: (held) => reopened({ draft: held, opening }) }),
-    LetGo: () => letGo(decided)
+    LetGo: ({ revision }) => letGo({ decided, revision })
   })
 })

@@ -19,7 +19,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import { SharingCommand } from "@inventory/catalog-local/Draft"
+import { Draft, SharingCommand } from "@inventory/catalog-local/Draft"
 
 import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { confirmedImport } from "../support/confirmedImport.ts"
@@ -65,6 +65,21 @@ const isGone = (device: Device) =>
 const isRemoved = (device: Device) =>
   O.exists(device.row(), ({ handover }) => O.exists(handover, ({ removed }) => removed))
 const letGoes = (device: Device) => A.countBy(device.commands, SharingCommand.guards.LetGo)
+const isLeaving = (device: Device) => O.exists(device.row(), ({ leaving }) => leaving)
+/** Another tab types a value: the worker has it, and no page has heard of it. */
+const savesElsewhere = (device: Device) => {
+  const { id } = typed(device)
+  const { draft, shared } = device
+  MutableRef.update(
+    draft,
+    O.map((now) => Draft.make(Struct.assign(now, { revision: now.revision + 1 })))
+  )
+  const choice = SharedChoice.make({ id, opening: 0, delivery: ChoiceDelivery.cases.Unsent.make({}) })
+  MutableRef.update(
+    shared,
+    O.map((now) => SharedDraft.make(Struct.assign(now, { choices: A.append(now.choices, choice) })))
+  )
+}
 const lastWorker = (device: Device) => O.getOrThrow(A.last(device.workers))
 const outcomeOn = ({ runtime }: Tab) => runtime.localRegistry.get(runtime.outcome)
 const pageOf = ({ runtime }: Tab) => {
@@ -269,6 +284,35 @@ describe("the copy of a draft whose import was confirmed", () => {
       first.look()
       yield* rest
       expect([isKept(device), letGoes(device)]).toEqual([true, 0])
+    })
+  )
+
+  // Breaks when the worker deletes whatever draft it has: the other tab's choice goes, and the Result never named it.
+  it.live(
+    "stays when another tab saved a choice after the mark, and goes once that choice is named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      const frame = device.holdFrame()
+      const tab = yield* openTab({ online: true })
+      yield* frame.reached
+      yield* tab.opened
+      yield* rest
+      const asked = device.holdRequest()
+      yield* frame.release
+      yield* asked.reached
+      expect(isLeaving(device)).toBe(true)
+      savesElsewhere(device)
+      // The page draws nothing more, so the choice cannot be read.
+      MutableRef.set(device.draws, false)
+      yield* asked.release
+      yield* until(() => !isLeaving(device))
+      yield* rest
+      expect([pageOf(tab), isKept(device), device.erased]).toEqual(["Draft", true, []])
+      expect(O.map(outcomeOn(tab), ({ omitted }) => omitted.length)).toEqual(O.some(1))
+      MutableRef.set(device.draws, true)
+      tab.look()
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+      expect(O.map(outcomeOn(tab), ({ omitted }) => omitted.length)).toEqual(O.some(1))
     })
   )
 

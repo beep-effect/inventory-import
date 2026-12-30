@@ -328,7 +328,11 @@ const carryOut = (input: {
       O.map((now) => Struct.assign(now, { sharing: Struct.assign(now.sharing, { paused: false }) }))
     )
   if (!SharingCommand.guards.LetGo(command)) return O.none()
-  const stays = shared.pipe(MutableRef.get, staysBecause)
+  const isNewer = draft.pipe(
+    MutableRef.get,
+    O.exists(({ revision }) => revision !== command.revision)
+  )
+  const stays = isNewer ? O.some<KeptBecause>("Changed") : shared.pipe(MutableRef.get, staysBecause)
   O.match(stays, {
     onNone: () => {
       MutableRef.set(draft, O.none())
