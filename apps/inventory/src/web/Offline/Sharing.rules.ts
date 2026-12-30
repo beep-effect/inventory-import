@@ -8,8 +8,10 @@ import * as O from "effect/Option"
 
 import { confirmBlock } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 
 import type { Access } from "./Permission.browser.ts"
+import type { Prepared } from "./values/Prepared.value.ts"
 
 /**
  * How many choices the shared import may still lack or hold back: the ones that wait, those with an unknown outcome and
@@ -22,6 +24,14 @@ export const unsettled = (shared: SharedDraft): number =>
     onNone: () => 0,
     onSome: ({ waiting, held, uncertain, refused }) => waiting + held + uncertain + refused
   })
+
+/**
+ * The draft's file once it is a shared import, and none while this device may hold the only copy.
+ *
+ * @category getters
+ */
+export const fileOnServer = ({ draftId, sharing }: SharedDraft): Prepared["sharedFile"] =>
+  SharingState.guards.Shared(sharing.state) ? O.some(draftId) : O.none()
 
 /**
  * The access of a membership whose sending is paused. The draft stays readable, and editable only where nothing can be

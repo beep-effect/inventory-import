@@ -19,7 +19,7 @@ import type { SessionView } from "@inventory/access-web/Session/values/SessionVi
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import type { MemberKey } from "@inventory/kernel/Member"
 
-import { choose, lock, pausedAfter, refusal, selected } from "./Access.rules.ts"
+import { choose, lock, pausedAfter, pausesLate, refusal, selected } from "./Access.rules.ts"
 import { cleanupOwner, disable, resumeCleanup } from "./Cleanup.browser.ts"
 import type { IndexChange } from "./Index.browser.ts"
 import { readIndex, sessionMarker, withIndex } from "./Index.browser.ts"
@@ -54,7 +54,8 @@ const eligible = Effect.fn("Offline.eligible")(function* (row: Prepared): Effect
   if (O.isSome(issue)) return yield* issue.value
 })
 
-// No other tab can display a draft until the nonce survives close and reopen.
+// No other tab can display a draft until the nonce survives close and reopen. The stored row is unlocked, not the one in
+// hand, for a late answer in another tab may have added a pause meanwhile.
 const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect.fn.Return<Access, OfflineRefusal> {
   const { enrollment } = row
   const permission = Effect.gen(function* () {
@@ -68,7 +69,8 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
   yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
       yield* permission
-      yield* put(choose({ index, row }))
+      const saved = yield* Effect.fromOption(selected(index)).pipe(Effect.mapError(changed))
+      yield* put(choose({ index, row: Prepared.make(Struct.assign(saved, { locked: false })) }))
     })
   )
   return yield* authorize({ expected: O.some(enrollment), write: false })
@@ -117,6 +119,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
         file: O.flatMap(stored, (entry) => entry.file),
         revision: O.flatMap(stored, (entry) => entry.revision),
         pending: O.match(stored, { onNone: () => 0, onSome: (entry) => entry.pending }),
+        sharedFile: O.flatMap(stored, (entry) => entry.sharedFile),
         paused: O.exists(stored, (entry) => entry.paused),
         clearing: false,
         locked: false
@@ -129,13 +132,26 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
   return { access: yield* activate(row), persistent }
 })
 
-// The answer is saved while the row is still locked. A tab closed during the storage check keeps a viewer's pause.
-const saveAnswer = (row: Prepared) =>
+// The answer is saved while the row is still locked. A tab closed during the storage check keeps a viewer's pause. When
+// another tab checked meanwhile, the answer is refused, and only its pause is kept on the row that tab saved.
+const saveAnswer = (input: {
+  readonly row: Prepared
+  readonly claim: OfflineClaim.Granted
+  readonly resume: boolean
+}) =>
   withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
-      if (!O.exists(selected(index), (saved) => saved.enrollment.grant === row.enrollment.grant && !saved.clearing))
-        return yield* changed()
-      yield* put(choose({ index, row: lock(row) }))
+      const { claim, resume, row } = input
+      const found = O.filter(selected(index), (entry) => !entry.clearing)
+      if (O.isNone(found)) return yield* changed()
+      const saved = found.value
+      if (saved.enrollment.grant === row.enrollment.grant) {
+        const paused = pausedAfter({ row: saved, claim, resume })
+        return yield* put(choose({ index, row: lock(Prepared.make(Struct.assign(row, { paused }))) }))
+      }
+      if (pausesLate({ saved, row, claim }))
+        yield* put(choose({ index, row: Prepared.make(Struct.assign(saved, { paused: true })) }))
+      return yield* changed()
     })
   )
 
@@ -186,10 +202,9 @@ export const recheck = Effect.fn("Offline.recheck")(function* ({
       session,
       proof,
       observed: claim.checkedAt,
-      paused: pausedAfter({ row: previous, claim, resume }),
       locked: false
     })
   )
-  yield* saveAnswer(row)
+  yield* saveAnswer({ row, claim, resume })
   return yield* activate(row)
 })

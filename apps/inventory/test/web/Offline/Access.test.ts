@@ -9,7 +9,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -26,6 +26,7 @@ import {
   lock,
   mayEdit,
   pausedAfter,
+  pausesLate,
   refusal,
   selected,
   senderOf
@@ -214,6 +215,31 @@ it("ends a pause only where the person asked and the server says editor", () => 
   expect(after({ claim: viewer, resume: false })).toEqual([true, true])
   expect(after({ claim: viewer, resume: true })).toEqual([true, true])
 })
+
+// Breaks when a late answer pauses another membership or account, or a draft the person resumed meanwhile.
+it("lets a viewer's late answer pause only the membership it was asked for, unless the person resumed", () => {
+  const late = (input: Partial<Parameters<typeof pausesLate>[0]>) =>
+    pausesLate({ saved: row, row, claim: viewer, ...input })
+  const elsewhere = Enrollment.make({ scope: account, grant: enrollment.grant })
+  expect(late({})).toBe(true)
+  expect(late({ claim })).toBe(false)
+  expect(late({ row: pausedRow })).toBe(false)
+  expect(late({ row: pausedRow, saved: pausedRow })).toBe(true)
+  expect(late({ saved: Prepared.make(Struct.assign(row, { account: scope })) })).toBe(false)
+  expect(late({ saved: Prepared.make(Struct.assign(row, { enrollment: elsewhere })) })).toBe(false)
+})
+
+// Breaks when a record from before sharing cannot be read, reads as paused, or says that the server has its file.
+it.effect(
+  "reads an older record as not paused, with a file that only this browser has",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const written = yield* S.encodeEffect(Prepared)(row)
+    const older = Struct.omit(written, ["paused", "sharedFile"])
+    const read = yield* S.decodeEffect(Prepared)(older)
+    expect(read).toEqual(row)
+    expect({ paused: read.paused, sharedFile: read.sharedFile }).toEqual({ paused: false, sharedFile: O.none() })
+  })
+)
 
 // Breaks when any one of the three reasons to send nothing is dropped.
 it("names a member to send for only after a recheck, where sharing is offered and the draft may be edited", () => {

@@ -44,6 +44,13 @@ export class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol
     pending: S.Natural.annotateKey({
       description: "Pending actions of a private draft, or the choices of a shared one that are not settled"
     }),
+    sharedFile: S.OptionFromNullOr(Uuid).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.withDecodingDefaultTypeKey(Effect.succeedNone),
+      S.annotateKey({
+        description: "The saved file the server has too. Absent while this browser may hold the only copy"
+      })
+    ),
     paused: S.Boolean.pipe(
       S.withConstructorDefault(Effect.succeed(false)),
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
@@ -72,6 +79,7 @@ export declare namespace Prepared {
     readonly file: string | null
     readonly revision: number | null
     readonly pending: number
+    readonly sharedFile?: string | null
     readonly paused?: boolean
     readonly locked: boolean
     readonly clearing: boolean

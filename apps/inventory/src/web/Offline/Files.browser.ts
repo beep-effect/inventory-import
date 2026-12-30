@@ -30,7 +30,7 @@ import type { Owner, Saved } from "./Owner.browser.ts"
 import { operation } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
 import { authorize } from "./Permission.browser.ts"
-import { unsettled } from "./Sharing.rules.ts"
+import { fileOnServer, unsettled } from "./Sharing.rules.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import { Prepared } from "./values/Prepared.value.ts"
 
@@ -83,7 +83,7 @@ export const record = (input: {
   })
 
 /**
- * Keep the sign-out count to the choices that are not settled, and a pause the server's refusal caused.
+ * Keep the sign-out count to what the server lacks, the file and the unsettled choices, and a pause its refusal caused.
  *
  * **Details**
  *
@@ -99,7 +99,9 @@ export const recordSharing = (input: { readonly expected: Enrollment; readonly l
       const latest = input.latest()
       if (O.isNone(latest)) return row
       const paused = row.paused || latest.value.sharing.paused
-      const next = Prepared.make(Struct.assign(row, { pending: unsettled(latest.value), paused }))
+      const next = Prepared.make(
+        Struct.assign(row, { pending: unsettled(latest.value), sharedFile: fileOnServer(latest.value), paused })
+      )
       if (!Eq.equals(next, row)) yield* keep(next)
       return next
     })

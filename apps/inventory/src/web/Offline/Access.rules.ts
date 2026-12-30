@@ -103,6 +103,27 @@ export const pausedAfter = (input: {
 }): boolean => input.claim.role === "viewer" || (input.row.paused && !input.resume)
 
 /**
+ * Whether an answer that came after another tab's check took over still pauses the membership it was asked for.
+ *
+ * **Details**
+ *
+ * `row` is the membership as this check began, `saved` as it is stored now. Only {@link pausedAfter} with a resume ends a
+ * pause, so one that was there when the check began and is gone was ended by the person, and stays ended.
+ *
+ * @category predicates
+ */
+export const pausesLate = (input: {
+  readonly saved: Prepared
+  readonly row: Prepared
+  readonly claim: OfflineClaim.Granted
+}): boolean => {
+  const { claim, row, saved } = input
+  const resumed = row.paused && !saved.paused
+  const same = saved.account === row.account && saved.enrollment.scope === row.enrollment.scope
+  return claim.role === "viewer" && same && !resumed
+}
+
+/**
  * Whom the worker sends a shared draft for, or none where it must send nothing.
  *
  * **Details**

@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
@@ -15,17 +16,20 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { afterEach, vi } from "vitest"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
-import { SharingCommand } from "@inventory/catalog-local/Draft"
+import { Command, SharingCommand } from "@inventory/catalog-local/Draft"
 import { RequestId } from "@inventory/kernel/Ids"
 
+import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
+import { operation } from "../../../src/web/Offline/Owner.browser.ts"
 import type { SiteAnswer } from "../support/device.ts"
-import { draftOwner, openDevice, openTab } from "../support/device.ts"
+import { draftAccount, draftOwner, openDevice, openTab } from "../support/device.ts"
 import { until } from "../support/root.ts"
 
 afterEach(() => {
@@ -78,6 +82,18 @@ const checkAgain = Effect.fnUntraced(function* (tab: Tab): Effect.fn.Return<void
   tab.runtime.openWorkspace("Recheck")
   yield* tab.opened
 })
+
+/** Asks the server again, and holds the answer it has given. */
+const checkSlowly = Effect.fnUntraced(function* (input: {
+  readonly device: Device
+  readonly tab: Tab
+}): Effect.fn.Return<ReturnType<Device["holdAnswer"]>> {
+  const answer = input.device.holdAnswer()
+  input.tab.runtime.openWorkspace("Recheck")
+  yield* answer.reached
+  return answer
+})
+const isPaused = (device: Device) => O.exists(device.row(), ({ paused }) => paused)
 
 const importId = ImportId.make(SecureRandom.uuidV4Unsafe())
 /** A choice that went out once, as the device keeps it. */
@@ -291,6 +307,211 @@ describe("a sender in another tab", () => {
       second.hearIndex()
       expect(seen(second)).toBe("Changed")
       expect(senders(device)).toEqual([])
+    })
+  )
+})
+
+describe("a viewer's answer that comes after another tab has checked again", () => {
+  // Breaks when the late answer is dropped whole, so that the other tab goes on sending for a viewer.
+  it.live(
+    "still pauses the draft for every tab, and the late tab shows nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const late = yield* openTab({ online: true })
+      const other = yield* openTab({ online: false })
+      MutableRef.set(device.site, viewer)
+      const answer = yield* checkSlowly({ device, tab: late })
+      MutableRef.set(device.site, editor)
+      yield* checkAgain(other)
+      expect(seen(other)).toEqual(editing)
+      yield* answer.release
+      yield* late.opened
+      expect(seen(late)).toBe("Changed")
+      expect(saved(device)).toEqual(O.some({ clearing: false, locked: false, paused: true, pending: 0 }))
+      const writes = yield* lastWorker(device).mayWrite
+      expect(writes).toBe(false)
+      other.hearIndex()
+      expect(seen(other)).toEqual(readOnly)
+    })
+  )
+
+  // Breaks when the other tab saves its own answer over the pause that was added while it waited.
+  it.live(
+    "is not lost when the other tab still waits for its own answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const late = yield* openTab({ online: true })
+      const other = yield* openTab({ online: false })
+      MutableRef.set(device.site, viewer)
+      const answer = yield* checkSlowly({ device, tab: late })
+      MutableRef.set(device.site, editor)
+      const otherAnswer = yield* checkSlowly({ device, tab: other })
+      yield* answer.release
+      yield* late.opened
+      yield* otherAnswer.release
+      yield* other.opened
+      expect(seen(other)).toEqual(readOnly)
+      expect(senders(device)).toEqual([nobody])
+    })
+  )
+
+  // Breaks when the other tab unlocks the row it had in hand, not the stored one, after its storage check.
+  it.live(
+    "is not lost when the other tab still checks the storage",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const late = yield* openTab({ online: true })
+      const other = yield* openTab({ online: false })
+      MutableRef.set(device.site, viewer)
+      const answer = yield* checkSlowly({ device, tab: late })
+      MutableRef.set(device.site, editor)
+      const storage = device.holdProof()
+      const otherAnswer = yield* checkSlowly({ device, tab: other })
+      yield* otherAnswer.release
+      yield* storage.reached
+      yield* answer.release
+      yield* late.opened
+      expect(isPaused(device)).toBe(true)
+      yield* storage.release
+      yield* other.opened
+      expect(seen(other)).toEqual(readOnly)
+      expect(senders(device)).toEqual([nobody])
+    })
+  )
+
+  // Breaks when the late answer pauses a draft the person resumed after it was given.
+  it.live(
+    "leaves a pause ended that the person ended in the other tab meanwhile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.site, viewer)
+      const late = yield* openTab({ online: true })
+      const other = yield* openTab({ online: false })
+      const answer = yield* checkSlowly({ device, tab: late })
+      MutableRef.set(device.site, editor)
+      other.runtime.resumeSharing()
+      yield* other.opened
+      yield* answer.release
+      yield* late.opened
+      expect(seen(late)).toBe("Changed")
+      expect(isPaused(device)).toBe(false)
+      other.hearIndex()
+      expect(seen(other)).toEqual(editing)
+      expect(senders(device)).toEqual([dana])
+    })
+  )
+})
+
+describe("a press that could not be saved", () => {
+  const typed = (device: Device) => operation(Command.cases.Continue.make({ id: device.draftId, revision: 0 }))
+  const retry = ({ runtime }: Tab) =>
+    O.some(runtime.localRegistry.get(runtime.view)).pipe(
+      O.filter(runtime.View.$is("Workspace")),
+      O.flatMap((state) => state.retry)
+    )
+  const notSaved = Effect.fnUntraced(function* (input: {
+    readonly device: Device
+    readonly tab: Tab
+  }): Effect.fn.Return<void> {
+    const { device, tab } = input
+    const press = typed(device)
+    MutableRef.set(device.room, false)
+    tab.runtime.send(press)
+    yield* tab.opened
+    MutableRef.set(device.room, true)
+    assertSome(retry(tab), press)
+  })
+
+  // Breaks when "Reopen last save" starts the worker without a member although this page was checked, or asks once more.
+  it.live(
+    "leaves the draft sent on after the last save is reopened, without another check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      yield* notSaved({ device, tab })
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      expect(seen(tab)).toEqual(editing)
+      assertNone(retry(tab))
+      expect(senders(device)).toEqual([dana])
+      expect(device.asked).toHaveLength(1)
+    })
+  )
+
+  // Breaks when reopening the last save counts as a check.
+  it.live(
+    "sends nothing after the last save is reopened in a page that was never checked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      yield* notSaved({ device, tab })
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      expect(seen(tab)).toEqual(editing)
+      expect(senders(device)).toEqual([nobody])
+      expect(device.asked).toEqual([])
+    })
+  )
+
+  // Breaks when a check outlives the opening of the page it was made in.
+  it.live(
+    "sends nothing from a page the person came back to without the server",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      tab.close()
+      tab.comeBack({ online: false })
+      yield* tab.opened
+      expect(seen(tab)).toEqual(editing)
+      expect(senders(device)).toEqual([nobody])
+      expect(device.asked).toHaveLength(1)
+    })
+  )
+
+  // Breaks when the reason of an earlier press stays beside one that failed.
+  it.live(
+    "does not show why the press before it changed nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      const why = () => tab.runtime.localRegistry.get(tab.runtime.kept)
+      MutableRef.set(device.kept, O.some("AlreadyShared"))
+      tab.runtime.send(typed(device))
+      yield* tab.opened
+      expect(why()).toEqual(O.some("AlreadyShared"))
+      yield* notSaved({ device, tab })
+      expect(why()).toEqual(O.none())
+    })
+  )
+})
+
+describe("signing out", () => {
+  const lost = privateProgress(draftAccount).pipe(Effect.orDie)
+
+  // Breaks when a file the server has still counts, or one that is only on its way does not.
+  it.live(
+    "counts the file until the server has it, also after another check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      const before = yield* lost
+      expect(before).toEqual({ files: 1, decisions: 0 })
+      const unsent = ChoiceDelivery.cases.Unsent.make({})
+      const choices = [SharedChoice.make({ id: SecureRandom.uuidV4Unsafe(), opening: 0, delivery: unsent })]
+      const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
+      const state = SharingState.cases.Uploading.make({ key, uploadId: O.some(importId) })
+      const sharing = Sharing.make({ state, paused: false })
+      lastWorker(device).tell(SharedDraft.make({ draftId: device.draftId, sharing, choices }))
+      yield* until(() => O.exists(device.row(), ({ pending }) => pending === 1))
+      const underWay = yield* lost
+      expect(underWay).toEqual({ files: 1, decisions: 1 })
+      lastWorker(device).tell(sharedWith({ device, paused: false, deliveries: [] }))
+      yield* until(() => O.exists(device.row(), ({ pending }) => pending === 0))
+      const settled = yield* lost
+      expect(settled).toEqual({ files: 0, decisions: 0 })
+      yield* checkAgain(tab)
+      const later = yield* lost
+      expect(later).toEqual({ files: 0, decisions: 0 })
     })
   )
 })

@@ -12,6 +12,7 @@
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
@@ -29,13 +30,16 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import { vi } from "vitest"
 
 import { OfflineAnswer, OfflineClaim, OfflineRequest } from "@inventory/access-contract/Session/OfflineAccess.payload"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import type { KeptBecause } from "@inventory/catalog-local/Draft"
 import { Draft, Enrollment, Reply, Request, SharingCommand, Start } from "@inventory/catalog-local/Draft"
 import type { LockAsked } from "@inventory/client/Locks.browser"
 import { MemberKey } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
+import { cleanupOwner } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import { OfflineIndex, cutoff } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
@@ -45,6 +49,9 @@ const origin = "http://127.0.0.1:3124"
 
 /** Whose draft the browser holds. */
 export const draftOwner = MemberKey.make("mem_dana/org_prairie")
+
+/** Who signs out of the browser. */
+export const draftAccount = { email: AccountEmail.decodeOption("dana@example.com") }
 
 /** What the server says when the page asks for access again. */
 export type SiteAnswer =
@@ -67,9 +74,36 @@ interface Sender {
   readonly tell: (sharing: SharedDraft) => void
 }
 
+/** One thing the browser waits for: when it has come so far, and what lets it go on. */
+interface Gate {
+  readonly reached: Effect.Effect<void>
+  readonly release: Effect.Effect<unknown>
+}
+
+/** Lets everything through until it holds the next one to come. */
+const turnstile = () => {
+  const next = MutableRef.make(Effect.void)
+  const pass = Effect.suspend(() => MutableRef.getAndSet(next, Effect.void))
+  const hold = (): Gate => {
+    const reached = Deferred.makeUnsafe<void>()
+    const released = Deferred.makeUnsafe<void>()
+    MutableRef.set(next, Deferred.succeed(reached, undefined).pipe(Effect.andThen(Deferred.await(released))))
+    return { reached: Deferred.await(reached), release: Deferred.succeed(released, undefined) }
+  }
+  return { hold, pass }
+}
+
 interface Device {
   readonly site: MutableRef.MutableRef<SiteAnswer>
   readonly asked: ReadonlyArray<{ readonly member: string | null; readonly path: string }>
+  /** Holds the server's next answer once it is given. */
+  readonly holdAnswer: () => Gate
+  /** Holds the next check of the browser's storage. */
+  readonly holdProof: () => Gate
+  /** Whether the browser has room left to save anything. */
+  readonly room: MutableRef.MutableRef<boolean>
+  /** Why the worker says that a press changed nothing. */
+  readonly kept: MutableRef.MutableRef<O.Option<KeptBecause>>
   readonly workers: ReadonlyArray<Sender>
   readonly commands: ReadonlyArray<Request["command"]>
   /** The worker's own record of the shared draft. */
@@ -90,6 +124,8 @@ interface Tab {
   readonly hearIndex: () => void
   /** The person closes the tab, or leaves the page to load it again. */
   readonly close: () => void
+  /** The person goes back to the closed page, which the browser had kept as it was. */
+  readonly comeBack: (input: { readonly online: boolean }) => void
 }
 
 const device = MutableRef.make<
@@ -199,11 +235,12 @@ const serving = (input: {
   readonly start: Extract<Start, { readonly _tag: "Serve" }>
   readonly draft: Draft
   readonly shared: Device["shared"]
+  readonly kept: Device["kept"]
   readonly workers: Device["workers"]
   readonly hear: (command: Request["command"]) => void
   readonly post: (message: Parameters<Listener>[0]) => void
 }) => {
-  const { draft, hear, post, shared, start, workers } = input
+  const { draft, hear, kept, post, shared, start, workers } = input
   const { enrollment } = start
   const owner = SecureRandom.uuidV4Unsafe()
   const running = MutableRef.make(true)
@@ -225,7 +262,17 @@ const serving = (input: {
         shared,
         O.map((now) => Struct.assign(now, { sharing: Struct.assign(now.sharing, { paused: false }) }))
       )
-    say(Reply.cases.Saved.make({ enrollment, owner, id, tab, draft: O.some(draft), sharing: MutableRef.get(shared) }))
+    say(
+      Reply.cases.Saved.make({
+        enrollment,
+        owner,
+        id,
+        tab,
+        draft: O.some(draft),
+        sharing: MutableRef.get(shared),
+        kept: MutableRef.get(kept)
+      })
+    )
   }
   channel.onmessage = (event: MessageEvent<unknown>) => {
     if (!serves()) return
@@ -278,7 +325,7 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
   const row = Prepared.make({
     enrollment,
     account,
-    cleanupOwner: Str.repeat("c", 64),
+    cleanupOwner: yield* cleanupOwner({ ...draftAccount, account }).pipe(Effect.orDie),
     member: draftOwner,
     proof,
     pin: publicKey,
@@ -301,6 +348,13 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
   }
   const deleted: Array<string> = []
   const shared = MutableRef.make(O.none<SharedDraft>())
+  const kept = MutableRef.make(O.none<KeptBecause>())
+  const room = MutableRef.make(true)
+  const services = yield* Effect.context()
+  const fork = Effect.runForkWith(services)
+  const promise = Effect.runPromiseWith(services)
+  const answers = turnstile()
+  const proofs = turnstile()
   const bytes = yield* Effect.promise(() => sample.arrayBuffer())
   const hash = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes))
   const meta = { content: sample.size + "-" + Hex.encode(new Uint8Array(hash)) }
@@ -314,8 +368,11 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
     postMessage(message: unknown) {
       const start = O.getOrThrow(Start.decodeUnknownOption(structuredClone(message)))
       const post = (message: Parameters<Listener>[0]) => queueMicrotask(() => MutableRef.get(this.#listener)(message))
-      if (!Start.guards.Serve(start)) return post({ data: "Verified", ports: [] })
-      const { stop, worker } = serving({ start, draft, shared, workers, hear, post })
+      if (!Start.guards.Serve(start)) {
+        fork(proofs.pass.pipe(Effect.map(() => post({ data: "Verified", ports: [] }))))
+        return
+      }
+      const { stop, worker } = serving({ start, draft, shared, kept, workers, hear, post })
       workers.push(worker)
       MutableRef.set(this.#stop, stop)
     }
@@ -334,9 +391,10 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
     const request = new globalThis.Request(to, init)
     asked.push({ member: request.headers.get("x-page-member"), path: new URL(request.url).pathname })
     const reach = MutableRef.get(site).kind === "NoAnswer" ? unreachable : serve
-    return reach(request)
+    const answer = reach(request)
+    return promise(Effect.promise(() => answer).pipe(Effect.tap(answers.pass)))
   }
-  const estimate = vi.fn<StorageManager["estimate"]>().mockResolvedValue({ quota: 2, usage: 1 })
+  const estimate = () => Promise.resolve({ quota: 2, usage: MutableRef.get(room) ? 1 : 2 })
   const navigator = { onLine: true, locks: {}, storage: { estimate } }
   const document = { querySelectorAll: () => [meta], visibilityState: "visible" }
   vi.stubEnv("MODE", "offline-rehearsal")
@@ -361,6 +419,10 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
   const opened: Device = {
     site,
     asked,
+    holdAnswer: answers.hold,
+    holdProof: proofs.hold,
+    room,
+    kept,
     workers,
     commands,
     shared,
@@ -384,9 +446,15 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
   const { fetch, storage } = device.pipe(MutableRef.get, O.getOrThrow)
   vi.stubGlobal("fetch", fetch)
   const document = Object.assign(new EventTarget(), { visibilityState: "visible" })
+  const online = MutableRef.make(input.online)
+  const navigator = {
+    get onLine() {
+      return MutableRef.get(online)
+    }
+  }
   const page = Object.assign(new EventTarget(), {
     document,
-    navigator: { onLine: input.online },
+    navigator,
     setInterval: () => 0
   })
   // Only this tab's start sees its own window. Everything after it shares the device's.
@@ -407,6 +475,10 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
     opened,
     hearIndex: () =>
       page.dispatchEvent(Object.assign(new Event("storage"), { key: indexKey, newValue: storage.getItem(indexKey) })),
-    close: () => page.dispatchEvent(new Event("pagehide"))
+    close: () => page.dispatchEvent(new Event("pagehide")),
+    comeBack: (input) => {
+      MutableRef.set(online, input.online)
+      page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
+    }
   }
 })

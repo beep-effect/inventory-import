@@ -84,7 +84,7 @@ export const comparison = Atom.make<O.Option<Comparison>>(O.none()).pipe(Atom.ke
 export const sharing = Atom.make<O.Option<SharedDraft>>(O.none()).pipe(Atom.keepAlive)
 
 /**
- * Why the last press changed nothing. None once a press did change something.
+ * Why the last press changed nothing. None from the next press on, whether that one is saved or not.
  *
  * @category constants
  */
@@ -106,6 +106,8 @@ let live = O.none<Owner>()
 let watching = O.none<Enrollment>()
 // Never put an unsaved command in the locked view or persistent storage.
 let waiting = O.none<{ readonly scope: string; readonly action: Operation }>()
+// The grant the server answered for since this page was opened. Another one may show the draft, and sends nothing.
+let checked = O.none<string>()
 let notified = O.none<number>()
 let takeover = false
 let generation = 0
@@ -346,6 +348,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     const access = yield* reach(mode)
     if (token !== generation) return
     const { enrollment } = access.row
+    if (mode !== "Local") checked = O.some(enrollment.grant)
     watching = O.some(enrollment)
     // The last answer outlives a reconnect of the same membership, and nothing else.
     if (!access.feed || !O.contains(comparedScope, enrollment.scope)) forgetComparison()
@@ -355,7 +358,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
       start: {
         enrollment,
         feed: access.feed,
-        sharesAs: senderOf({ access, rechecked: mode !== "Local" }),
+        sharesAs: senderOf({ access, rechecked: O.contains(checked, enrollment.grant) }),
         denied,
         sharing: (report) => {
           if (token === generation) heard({ expected: enrollment, report })
@@ -496,6 +499,7 @@ const pressable = (): O.Option<Press> =>
   )
 
 const begin = (retry: O.Option<Operation>) => {
+  localRegistry.set(kept, O.none())
   O.map(workspace(), (state) => show(View.Workspace({ ...state, busy: true, message: O.none(), retry })))
 }
 
@@ -632,6 +636,7 @@ export const startPage = (page: Window) => {
   })
   page.addEventListener("pagehide", () => {
     retire()
+    checked = O.none()
     forgetComparison()
     show(View.Opening())
   })
