@@ -502,7 +502,7 @@ read at `6b557a82a2` on December 29.
 
 | Waits for | What it gives this goal | Where it stands |
 | --- | --- | --- |
-| [inventory-comparison-feed](../inventory-comparison-feed/PLAN.md) | The offline review's copy of the stored items, finished. Nothing half moved at the commit under review | active. Steps 5 and 8 are `todo` |
+| [inventory-comparison-feed](../inventory-comparison-feed/PLAN.md) | The offline review's copy of the stored items, finished. Nothing half moved at the commit under review | done, 2026-12-30 |
 | [offline-import-sharing](../offline-import-sharing/PLAN.md) | A draft made offline becomes one shared import. Nothing half moved at the commit under review | active. Step 1 is done, 2 to 8 are `todo` |
 | [offline-import-readiness](../offline-import-readiness/PLAN.md) | A real file opened offline, and the limits measured. Nothing half moved at the commit under review | active. Steps 1 and 2 are done, 3 to 9 are `todo` |
 | [check-relevance](../check-relevance/PLAN.md) | Settled rules for which checks a change starts, and the reading that judges them | active. Step 6, the reading after, is `todo` |
@@ -519,9 +519,9 @@ on December 29 without a recorded session, so this goal no longer waits for it.
 
 ## Current blocker
 
-The five active goals at the top of [What waits on other goals](#what-waits-on-other-goals): inventory-comparison-feed,
-offline-import-sharing, offline-import-readiness, check-relevance and five-minute-jobs. The re-rating starts when all
-five are done, whenever that is.
+The four active goals at the top of [What waits on other goals](#what-waits-on-other-goals): offline-import-sharing,
+offline-import-readiness, check-relevance and five-minute-jobs. The re-rating starts when all four are done, whenever that
+is.
 
 One test is owed before it too: a take-back of one item replaced more than ten times. The test of twelve was removed on
 December 26 (`89c389c33e`), and Step 9 row 6 has [what is left](history/2026-12-29-step-9-rows-on-main.md#row-6-the-twelve-replacement-test-is-gone).
@@ -571,7 +571,7 @@ Two things on that page need care. Its mutant counts are from December 24: on De
 catalog domain 351 and the catalog contract 38, and the other packages are unchanged. Its command to count them prints
 the number of the file's sections. Use `jq '.mutants | length' packages/catalog/domain/mutants/mutants.json`.
 
-When the five goals under [Current blocker](#current-blocker) are done and the test owed there is on `main`, pin the reference commit and its passing push.
+When the four goals under [Current blocker](#current-blocker) are done and the test owed there is on `main`, pin the reference commit and its passing push.
 First judge whether the model and mutant changes since the twenty runs call for the proofs to run again.
 Give independent reviewers in separate sessions the
 [same ten measures](SPEC.md#objective), the baseline and this plan. Exclude authors of this goal.
