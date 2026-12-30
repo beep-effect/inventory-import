@@ -748,18 +748,24 @@ layer(NodeServices.layer)("a read rule that lists the operations it allows", (it
       { concurrency: 1 }
     )
   )
-  it.effect("passes a further page of a review's stored items, after a cursor and with the receipts it waits for", () =>
-    Effect.forEach(
-      ownTargets,
-      (file) =>
-        Effect.map(member(file), (send) => {
-          const page = memberLine(
-            '{"_tag":"Request","id":4,"tag":"ImportReviewItems","payload":{"input":{"importId":"i"},"atLeast":[{"stream":"s","version":2}],"after":"NUT-0008"},"headers":[]}'
-          )
-          expect([file, send(page, signInBrowser), send(page, recording)]).toEqual([file, "Pass", "Pass"])
-        }),
-      { concurrency: 1 }
-    )
+  it.effect(
+    "passes a page of a review's stored items and one of a result's rows, with a cursor, a size and signed receipts",
+    () =>
+      Effect.forEach(
+        ownTargets,
+        (file) =>
+          Effect.map(member(file), (send) => {
+            const page = memberLine(
+              '{"_tag":"Request","id":4,"tag":"ImportReviewItems","payload":{"input":{"importId":"i"},"atLeast":[{"stream":"s","version":2,"sig":"signed"}],"after":"NUT-0008"},"headers":[]}'
+            )
+            const rows = memberLine(
+              '{"_tag":"Request","id":5,"tag":"ImportOutcomes","payload":{"input":{"importId":"i"},"atLeast":[],"take":100},"headers":[]}'
+            )
+            const sent = A.flatMap([page, rows], (line) => [send(line, signInBrowser), send(line, recording)])
+            expect([file, ...sent]).toEqual([file, "Pass", "Pass", "Pass", "Pass"])
+          }),
+        { concurrency: 1 }
+      )
   )
   it.effect("refuses a command tag sent with only listed fields, naming the path and the value", () =>
     Effect.forEach(
