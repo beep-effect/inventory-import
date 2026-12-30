@@ -244,10 +244,9 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
       decodeEffect: S.decodeEffect(schema),
       decodeOption: S.decodeOption(schema),
       encodeEffect: S.encodeEffect(schema)
-    }))
+    })),
+    withStatics((schema) => ({ encodeOption: S.encodeOption(schema) }))
   )
-  /** The item's fields as JSON text, for a caller that measures it; none for fields that cannot be written so. */
-  static readonly encodeJsonOption = S.encodeOption(this.FromJson)
 
   /** The item's fields as written to storage, with at most one preferred vendor. */
   static readonly WriteFromJson = S.fromJsonString(this.toWrite).pipe(

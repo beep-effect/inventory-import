@@ -5,6 +5,8 @@
  * not to break: every cell counts, whatever column it is in, since a person can choose another column for the SKU
  * before the server is asked again.
  *
+ * **Details**
+ *
  * The whole items can be more than one answer carries, so they are handed out in pieces (`storedPieceOf`), each measured
  * in the bytes it takes as JSON.
  *
@@ -63,7 +65,11 @@ export const storedUnderFile = (input: {
   return { storedItems, takenKeys }
 }
 
-/** Some of an import's stored items, in the order of their SKU keys, and where the rest go on. */
+/**
+ * Some of an import's stored items, in the order of their SKU keys, and where the rest go on.
+ *
+ * @category models
+ */
 export type StoredPiece = {
   readonly items: ReadonlyArray<ItemFields>
   /** The SKU key after which the items left out go on; none when this piece ends the list. */
@@ -75,7 +81,7 @@ const beforeAll = ""
 
 /** The bytes one item takes in an answer: its fields as JSON text and the comma after them. */
 const bytesOf = (item: ItemFields): number =>
-  Num.sumAll([1, ...ItemFields.encodeJsonOption(item).pipe(O.map(Utf8.byteLength), O.toArray)])
+  Num.sumAll([1, ...ItemFields.FromJson.encodeOption(item).pipe(O.map(Utf8.byteLength), O.toArray)])
 
 /**
  * The next of an import's stored items that fit `bytes`, `take` at most, going on after a SKU key.

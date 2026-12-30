@@ -73,7 +73,7 @@ const items = A.map(skus, (sku) =>
 
 /** A page of stored items as the model's server sends it, `cursor` as JSON text. */
 const pageJson = (page: { readonly entries: ReadonlyArray<ItemFields>; readonly cursor: string }): string =>
-  `{"entries":[${A.join(A.getSomes(A.map(page.entries, (item) => ItemFields.encodeJsonOption(item))), ",")}],"cursor":${page.cursor}}`
+  `{"entries":[${A.join(A.getSomes(A.map(page.entries, (item) => ItemFields.FromJson.encodeOption(item))), ",")}],"cursor":${page.cursor}}`
 
 /** A page whose model client is Effect's own over HTTP, each request answered by the next of `fetch`'s answers. */
 const overHttp = Effect.gen(function* () {

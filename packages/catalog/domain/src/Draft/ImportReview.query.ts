@@ -10,11 +10,11 @@
  * includes. The rows are read once, with their place. The app's slow tests measure the bytes of this answer for a file
  * of 50,000 decided rows, and what the read costs, on the local D1 and not on a stage.
  *
+ * **Details**
+ *
  * An answer over 16 MiB never reaches a client, so it holds the stored items that fit `answerBytes` beside the rest and
  * says where they go on (`itemsAfter`); `ImportReviewItems` hands out the others. Only the stored items are cut: what
  * grows with the decisions is always whole here.
- *
- * **Details**
  *
  * The handler runs the one `review`, over the staged table `DraftStore.compared` gives, the rows' decisions carried as
  * every review carries them (`carryDecisions`) and the choices `choicesAt` reads from the columns, so "N rows need a
@@ -47,6 +47,7 @@ import * as Domain from "@alchemy.run/domain"
 import * as Utf8 from "@beep/text/Utf8"
 
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -166,7 +167,11 @@ export const ImportReviewLive = ImportReview.toLayer(
         createdIds: compared.createdIds,
         suggestions: compared.suggestions
       })
-      const text = yield* Effect.orDie(ImportReviewRead.encodeJsonEffect(withoutItems))
+      const text = yield* ImportReviewRead.encodeJsonEffect(withoutItems).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: "an import's review does not encode as its own answer" }))
+        )
+      )
       const { items, itemsAfter } = storedPieceOf({
         storedItems: under.storedItems,
         after: O.none(),
