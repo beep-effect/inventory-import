@@ -549,7 +549,7 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo | FileSystem.
     ): Effect.fn.Return<ReadonlyArray<RunAttempt>, RepoError> {
       const back = runsToRead(attempts)
       if (back.length < 2) return back
-      const night = yield* speakingNight
+      const night = yield* Effect.flatMap(speakingNight, (found) => found.pipe(O.map(withJobs), Effect.transposeOption))
       return runsToRead(sinceNight({ attempts: back, night }))
     })
 

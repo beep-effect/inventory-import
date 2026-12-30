@@ -1241,13 +1241,19 @@ describe("how main stands, from its push runs newest first", () => {
 
   it("asks nothing of a push before a green night, which ran every check since", () => {
     const pushes = A.map([9, 7, 3], (runId) => night({ runId, attempt: 1, state: "failure" }))
-    const kept = (last: O.Option<RunAttempt>) =>
+    const kept = (last: Parameters<typeof sinceNight>[0]["night"]) =>
       A.map(sinceNight({ attempts: pushes, night: last }), (run) => run.runId)
-    expect(kept(O.some(night({ runId: 5, attempt: 1, state: "success" })))).toEqual([9, 7])
+    expect(kept(O.some(spoken(5)(code)))).toEqual([9, 7])
     // The newest push speaks for itself, and a red night clears nothing.
-    expect(kept(O.some(night({ runId: 12, attempt: 1, state: "success" })))).toEqual([9])
-    expect(kept(O.some(night({ runId: 5, attempt: 1, state: "failure" })))).toEqual([9, 7, 3])
+    expect(kept(O.some(spoken(12)(code)))).toEqual([9])
+    expect(kept(O.some(spoken(5)([...code, ended("The model's proofs")("failure")])))).toEqual([9, 7, 3])
     expect(kept(O.none())).toEqual([9, 7, 3])
+    // One that failed only where it reports is as good as green, as it is where the gate reads the night itself.
+    const report = ended("Fallow similar code, part 4 of 8")("failure")
+    expect(kept(O.some(spoken(5)([...code, report])))).toEqual([9, 7])
+    // A cancelled one shows the jobs it never came to as skipped, which says nothing.
+    const cut = { attempt: night({ runId: 5, attempt: 1, state: "cancelled" }), jobs: [ended("The laws")("skipped")] }
+    expect(kept(O.some(cut))).toEqual([9, 7, 3])
   })
 
   it("reads back to the oldest red run, and the newest alone when none is", () => {
@@ -1408,6 +1414,9 @@ describe("a red job at its turbo work, and the later green jobs of its checks", 
     const cancelled = spoken(1)([stopped("cancelled")(["cancelled", "skipped"])])
     expect(stands({ spoken: [spoken(3)([verified]), cancelled], kept: [] })).toEqual(untold)
     // A lost runner leaves the step it was at with no end, and every step after it.
+    const ends = (conclusion: string) => spoken(1)([stopped(conclusion)(["skipped", "skipped"])])
+    // One cancelled between two steps shows none as cancelled: those it never came to read as skipped.
+    expect(stands({ spoken: [spoken(3)([verified]), ends("cancelled")], kept: [] })).toEqual(untold)
     const lost = spoken(1)([stopped("failure")(["", ""])])
     expect(stands({ spoken: [spoken(3)([verified]), lost], kept: [] })).toEqual(untold)
   })
@@ -1451,8 +1460,10 @@ describe("a red job at its turbo work, and the later green jobs of its checks", 
     expect(older).toContain("if it was a flake, `gh run rerun 1 --failed` does")
     expect(older).not.toContain("cannot be told")
     expect(refusal({ unread: [DRIVERS], older: true })).toContain(`What "${DRIVERS}" still owes cannot be told`)
-    // The newest run's own red is mended by a merge, and by nothing else.
-    expect(refusal({ unread: [], older: false })).not.toContain("green night")
+    // The newest run speaks for itself, so no night clears it: a merge mends it, or a rerun when it was a flake.
+    const newest = refusal({ unread: [], older: false })
+    expect(newest).not.toContain("green night")
+    expect(newest).toContain("If it was a flake, `gh run rerun 1 --failed` clears it")
     const spokenRed = spoken(1)([redAtWork(DRIVERS)])
     const olderOf = (given: Given["spoken"]) =>
       MainRun.match(mainRunOf({ spoken: given, kept: HashMap.empty() }), {
@@ -1672,7 +1683,7 @@ describe("what the service reads of main, one call at a time", () => {
       ])
       const main = yield* read
       expect(main).toEqual({ runId: 5, red: [] })
-      expect(A.filter(MutableRef.get(asked), Str.startsWith("jobs"))).toEqual(["jobs 5"])
+      expect(A.filter(MutableRef.get(asked), Str.startsWith("jobs"))).toEqual(["jobs 4", "jobs 5"])
     })
   )
 

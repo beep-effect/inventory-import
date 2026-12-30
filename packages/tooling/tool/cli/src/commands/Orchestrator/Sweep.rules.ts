@@ -7,8 +7,9 @@
  *
  * Must not break: a run on a head speaks only while it is the newest of its workflow there, so a hold run cancelled by
  * a later label or edit is superseded, never red. A red job is inherited only when `main`'s
- * last push run shows every check it holds red, in jobs that held no other check; a red run whose jobs were not read is
- * counted introduced, since nothing shows it is `main`'s.
+ * last push run shows every check it holds red, in jobs that held no check beside those; a red run whose jobs were not
+ * read is counted introduced, since nothing shows it is `main`'s. Where both runs packed the same checks into one job,
+ * neither says which failed: it is counted inherited, and shows itself introduced once `main` is mended.
  *
  * @packageDocumentation
  */

@@ -364,9 +364,10 @@ const owed = (input: { readonly at: AttemptJob; readonly kept: KeptReadings }): 
     onNone: () => byName,
     onSome: (end) => {
       const steps = failedSteps(job)
-      const tasks = A.some(job.steps, isStopped)
-        ? O.none<ReadonlyArray<string>>()
-        : failedTasks({ end, reading: readingOf(input) })
+      const tasks =
+        job.conclusion === "cancelled" || A.some(job.steps, isStopped)
+          ? O.none<ReadonlyArray<string>>()
+          : failedTasks({ end, reading: readingOf(input) })
       const nothing = A.isReadonlyArrayEmpty(steps) && O.exists(tasks, A.isReadonlyArrayEmpty)
       return nothing ? byName : { checks: [], steps, tasks }
     }
@@ -494,21 +495,33 @@ export const runsToRead = (attempts: ReadonlyArray<RunAttempt>): ReadonlyArray<R
   )
 
 /**
+ * Whether every check passed in a night that ended. A cancelled one never says so: the jobs it did not come to are shown
+ * as those the plan left out are.
+ */
+const passedEveryCheck = (night: SpokenAttempt): boolean =>
+  O.exists(
+    night.attempt.conclusion,
+    (conclusion) => conclusion === "success" || (conclusion === "failure" && !holdsRed(night))
+  )
+
+/**
  * `main`'s push runs that still say something once its last night is known, newest first: the newest, and those made
- * after the night when that ended green. A night runs every check on the `main` of its start, so a green one says that
- * whatever failed in a push before it passes since.
+ * after the night when every check passed in it. A night runs every check on the `main` of its start, so such a one says
+ * that whatever failed in a push before it passes since. One that failed only in a job that reports and refuses nothing
+ * is such a night, as it is for the gate that reads the night itself.
  *
  * @category getters
  */
 export const sinceNight = (input: {
   readonly attempts: ReadonlyArray<RunAttempt>
-  readonly night: O.Option<RunAttempt>
+  readonly night: O.Option<SpokenAttempt>
 }): ReadonlyArray<RunAttempt> =>
   input.night.pipe(
-    O.filter((night) => O.contains(night.conclusion, "success")),
+    O.filter(passedEveryCheck),
     O.match({
       onNone: () => input.attempts,
-      onSome: (green) => A.filter(input.attempts, (attempt, index) => index === 0 || attempt.runId > green.runId)
+      onSome: (green) =>
+        A.filter(input.attempts, (attempt, index) => index === 0 || attempt.runId > green.attempt.runId)
     })
   )
 
@@ -633,16 +646,16 @@ const unreadWords = (names: ReadonlyArray<string>): string =>
     ? ` What ${A.join(
         A.map(names, (name) => `"${name}"`),
         ", "
-      )} still owes cannot be told: it was stopped, or the times turbo kept of it or of a later run could not be read.`
+      )} still owes cannot be told in full: it was stopped, or it or a later run of its check kept no times of turbo's to read.`
     : ""
 
-/** How an older red run is cleared once what failed in it is mended, or was a flake; empty for the newest run. */
-const olderWords = (run: MainRun.Found): string =>
+/** How a red run is cleared when what failed in it was a flake, and an older one when its mend has landed already. */
+const clearedWords = (run: MainRun.Found): string =>
   run.older
     ? " A newer run is green, but what failed in this one has not been seen to pass since: a push runs only what its " +
       "change reaches. If its mend has landed, a green night clears it, and `gh workflow run ci.yml --ref main` asks " +
       `for one now; if it was a flake, \`gh run rerun ${run.runId} --failed\` does.`
-    : ""
+    : ` If it was a flake, \`gh run rerun ${run.runId} --failed\` clears it.`
 
 /**
  * The refusal one run of `main` gives, the run called by `words` (its push run is "main"): none when it is green, or
@@ -664,7 +677,7 @@ const redOn = (input: {
             `${input.words} is red on ${named(red)} (run ${main.runId}, on ${short(main.head)}): a merge now lands on a red main. ` +
               `Merge the pull request that mends it first; if #${input.number} is that one, add a line ` +
               `"Mends main: <the job's name>" to its body, then run this again.` +
-              olderWords(main) +
+              clearedWords(main) +
               unreadWords(main.unread)
           )
         : O.none()
