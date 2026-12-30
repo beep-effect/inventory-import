@@ -20,6 +20,7 @@ import type { DatabaseShape } from "@beep/pglite/Database"
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
 
 import { indexedDbTwin } from "./support/IndexedDb.twin.ts"
+import { webLocksTwin } from "./support/WebLocks.twin.ts"
 
 const name = "private-full"
 const dataDir = `idb://${name}`
@@ -48,12 +49,14 @@ const notes = (db: DatabaseShape) =>
     .transaction((tx) => tx.select({ value: note.value }).from(note).orderBy(note.value))
     .pipe(Effect.map(A.map((row) => row.value)))
 
+/** The locks go last, after every database of the test let its own go. */
+const browserTwin = webLocksTwin.pipe(Effect.andThen(indexedDbTwin))
 const full = DatabaseFailure.make({ during: "Transaction", because: "Full" })
 
 it.live(
   "keeps a refused edit out of the last save, also after room was made",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
-    const disk = yield* indexedDbTwin
+    const disk = yield* browserTwin
     yield* Effect.gen(function* () {
       const db = yield* opened([first])
       yield* write({ db: db, value: "saved" })
@@ -77,7 +80,7 @@ it.live(
 it.live(
   "opens the last save again under the same lock and saves the next edit",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
-    const disk = yield* indexedDbTwin
+    const disk = yield* browserTwin
     yield* Effect.gen(function* () {
       const db = yield* opened([first])
       yield* write({ db: db, value: "saved" })
@@ -103,7 +106,7 @@ it.live(
 it.live(
   "says that the disk filled between two statements, and saves the whole file once there is room",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
-    const disk = yield* indexedDbTwin
+    const disk = yield* browserTwin
     const db = yield* opened([first])
     yield* write({ db: db, value: "saved" })
     disk.leave(500_000)
@@ -124,7 +127,7 @@ it.live(
 it.live(
   "opens again in little room after a large save, once the log was shortened",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
-    const disk = yield* indexedDbTwin
+    const disk = yield* browserTwin
     const db = yield* opened([first])
     yield* writeAll(db)
     yield* db.shortenLog
@@ -144,7 +147,7 @@ it.live(
 it.live(
   "opens for reading only on a full disk, and says so when a change is tried",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
-    const disk = yield* indexedDbTwin
+    const disk = yield* browserTwin
     yield* opened([first]).pipe(
       Effect.flatMap((db) => write({ db: db, value: "saved" })),
       Effect.scoped
@@ -171,7 +174,7 @@ it.live(
 it.live(
   "tells a full disk from any other refusal",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
-    const disk = yield* indexedDbTwin
+    const disk = yield* browserTwin
     const db = yield* opened([first])
     yield* write({ db: db, value: "saved" })
     const twice = yield* write({ db: db, value: "saved" }).pipe(Effect.flip, Effect.orDie)
@@ -191,7 +194,7 @@ it.live(
 it.live(
   "keeps one reserve beside the database and gives it up, and a tab closed after that opens the last save",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
-    const disk = yield* indexedDbTwin
+    const disk = yield* browserTwin
     yield* Effect.gen(function* () {
       const db = yield* opened([first])
       yield* write({ db: db, value: "saved" })
@@ -216,7 +219,7 @@ it.live(
 it.live(
   "says that a reserve did not fit",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
-    const disk = yield* indexedDbTwin
+    const disk = yield* browserTwin
     const db = yield* opened([first])
     disk.leave(1000)
     const refusal = yield* db.keepReserve.pipe(Effect.flip, Effect.orDie)
