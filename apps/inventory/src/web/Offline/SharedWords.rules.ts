@@ -292,6 +292,15 @@ export const staysOnline = ({ state, removed }: { readonly state: SharingState; 
 export const staysPrivate = ({ state, told }: { readonly state: SharingState; readonly told: boolean }): boolean =>
   !told && SharingState.guards.Private(state)
 
+/** Where the draft is while the setting is off. */
+const offSentence = ({ state, told }: { readonly state: SharingState; readonly told: boolean }): string =>
+  SharingState.match(state, {
+    Private: () => (told ? sharedOnceOn : "This device only · Never shared"),
+    Uploading: () => "Sharing is off now, so nothing more is sent.",
+    Shared: () => "Shared with colleagues. Sharing is off now, so nothing more is sent.",
+    Refused: () => "Sharing is off now, so nothing more is sent."
+  })
+
 /**
  * Where the draft is and who can see it.
  *
@@ -307,12 +316,7 @@ export const sharingSentence = (input: {
   readonly told: boolean
 }): string => {
   const { offered, paused, sending, state, told } = input
-  const isShared = SharingState.guards.Shared(state)
-  if (!offered) {
-    if (isShared) return "Shared with colleagues. Sharing is off now, so nothing more is sent."
-    if (!SharingState.guards.Private(state)) return "Sharing is off now, so nothing more is sent."
-    return told ? sharedOnceOn : "This device only · Never shared"
-  }
+  if (!offered) return offSentence({ state, told })
   if (staysPrivate({ state, told })) return `${chosenUnshared}${paused ? changesPaused : ""}`
   if (paused) return pausedSentence(state)
   return SharingState.match(state, {
