@@ -102,10 +102,13 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   )
   // papaparse reported a closing quote followed by text ("InvalidQuotes"); a quote inside an unquoted field it never
   // reported, so that finding gets no Note yet.
-  const stray = A.filterMap(CsvRead.warnings(read), (warning) =>
-    CsvWarningFinding.guards.TextAfterClosingQuote(warning.finding)
-      ? Result.succeed(warning.finding.record + 1)
-      : Result.failVoid
+  // One finding a quote, and the note names a row once.
+  const stray = A.dedupe(
+    A.filterMap(CsvRead.warnings(read), (warning) =>
+      CsvWarningFinding.guards.TextAfterClosingQuote(warning.finding)
+        ? Result.succeed(warning.finding.record + 1)
+        : Result.failVoid
+    )
   )
   const strayNote = O.map(O.liftPredicate(stray, A.isReadonlyArrayNonEmpty), (stray) =>
     Note.make({

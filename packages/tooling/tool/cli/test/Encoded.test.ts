@@ -15,7 +15,13 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { EncodedFinding, EncodedRun, encodedTestFile, encodedTests } from "../src/commands/Laws/Encoded.check.ts"
+import {
+  EncodedFinding,
+  EncodedRun,
+  driftTest,
+  encodedTestFile,
+  encodedTests
+} from "../src/commands/Laws/Encoded.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 /** A package whose one schema writes its Encoded out. */
@@ -51,6 +57,21 @@ const writing = Effect.fnUntraced(function* (
 })
 
 describe("laws encoded --package", () => {
+  it.effect(
+    "writes the drift test as generated and starts no formatter, since git ignores the file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const text = yield* inTree(
+        { ...written("a"), "node_modules/.bin/oxfmt": "a formatter that cannot run" },
+        Effect.gen(function* () {
+          yield* writing(O.some("packages/a"))
+          const repo = yield* Repo
+          return yield* repo.text(repo.join(repo.root, "packages/a", encodedTestFile))
+        })
+      )
+      expect(O.some(text)).toEqual(driftTest([{ file: "src/Sku.ts", from: "../src/Sku.ts", names: ["Sku"] }]))
+    })
+  )
+
   it.effect(
     "writes an import-free module when a configured package has no test runner",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

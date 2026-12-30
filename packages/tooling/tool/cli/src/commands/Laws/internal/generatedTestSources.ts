@@ -7,8 +7,10 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -61,11 +63,21 @@ export const generatedTestSources = Effect.fn("GeneratedTests.sources")(function
     Order.String
   )
   const ownerOf = (file: string) => A.findLast(everyPackage, (folder) => Str.startsWith(`${folder}/`)(file))
-  const sourcesFor = (folder: string) =>
-    A.filter(
-      tracked,
-      (file) => Str.startsWith(`${folder}/src/`)(file) && isSource(file) && O.contains(ownerOf(file), folder)
-    )
+  // Every source under its owner's src folder, asked once a file: a run over all packages lists them once.
+  const byOwner = A.groupBy(
+    A.filterMap(
+      A.filter(tracked, isSource),
+      Filter.fromPredicateOption((file) =>
+        ownerOf(file).pipe(
+          O.filter((folder) => Str.startsWith(`${folder}/src/`)(file)),
+          O.map((folder) => ({ file, folder }))
+        )
+      )
+    ),
+    (source) => source.folder
+  )
+  const sourcesFor = (folder: string): ReadonlyArray<string> =>
+    O.match(R.get(byOwner, folder), { onNone: A.empty<string>, onSome: A.map((source) => source.file) })
   return Result.succeed({ tracked, everyPackage, sourcesFor })
 })
 
@@ -93,7 +105,7 @@ export const askedSources = Effect.fnUntraced(function* <Refused>(asked: {
   return Result.succeed({ sources, packages: O.match(only, { onNone: () => sources.everyPackage, onSome: A.of }) })
 })
 
-/** How many packages are read side by side: each may wait for a formatter of its own. */
+/** How many packages are read side by side. */
 const packagesAtOnce = 4
 
 /**

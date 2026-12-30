@@ -572,7 +572,7 @@ export const rootSettings: ReadonlyArray<RootSetting> = [
   setting({
     path: ".oxfmtrc.json",
     kinds: ["Format", "Types", "Test", "Build", "Laws"],
-    why: "formatter config read by format:check, generated:write (check, test, build) and root laws"
+    why: "formatter config read by format:check, the CLI's tests and root laws, and still an input of generated:write (check, test, build)"
   }),
   setting({
     path: "oxfmt.scratchpad.config.ts",

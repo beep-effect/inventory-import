@@ -117,6 +117,7 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
@@ -317,6 +318,49 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
           { rows: 17, cells: 20 },
           { rows: 17, cells: 20 }
         ])
+      })
+    )
+  }
+)
+
+layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId.make("test/model")) }))(
+  "the clean sample moved to column B, with two inch marks in one cell, over the twins",
+  (it) => {
+    it.effect(
+      "is uploaded and confirmed whole, with the file's own letters and one row in the note",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof upload>>
+        | ImportNotFound
+        | AlreadyImported
+        | DraftBusy
+        | DraftMoved
+        | InternalServerErrorProblem
+        | SchemaError,
+        TestApiNeeds<"imports"> | Models | Scope.Scope
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["imports"])
+        const inches = Str.replace("Oak foam insert for general use.", '"2" x 4" stud"')(clean)
+        const lines = A.filter(Str.split(/\r?\n/)(inches), Str.isNonEmpty)
+        const moved = A.join(
+          A.map(lines, (line) => `,${line}`),
+          "\n"
+        )
+        const table = yield* stage(new File([moved], "items_moved.csv"))
+        const staged = yield* upload({ client, table })
+        const params = { id: staged.id }
+        const stored = yield* client.imports.table({ params })
+        expect(A.map(A.take(stored.columns, 2), ({ index, letter, label }) => [index, letter, label])).toEqual([
+          [0, "B", "sku"],
+          [1, "C", "name"]
+        ])
+        const stray = A.filter(stored.notes, (note) => note.kind === "StrayQuote")
+        expect(A.map(stray, (note) => note.rows)).toEqual([[2]])
+        const shown = yield* client.imports.get({ params, query: { row: [] } })
+        yield* client.imports.commit({ params, payload: ConfirmRequest.make(pressed(shown)) })
+        yield* itemsWritten({ importId: staged.id, memberId: marcus.id })
+        const written = yield* client.imports.get({ params, query: { row: [] } })
+        expect(O.map(written.result, ({ created, notImported }) => [created, notImported])).toEqual(O.some([25, 0]))
       })
     )
   }

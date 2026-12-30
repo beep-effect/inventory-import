@@ -1191,6 +1191,19 @@ export const parsedAs = ({ file, source }: { readonly file: string; readonly sou
 }
 
 /**
+ * One module's comments, without the cost of its syntax tree.
+ *
+ * @category converting
+ */
+export const commentsOf = ({
+  file,
+  source
+}: {
+  readonly file: string
+  readonly source: string
+}): ReadonlyArray<unknown> => parseSync(file, source).comments
+
+/**
  * One module parsed within the source budget: its tree, if the parser gave one, and its comments, or the first
  * source-budget or parser failure.
  *

@@ -2,7 +2,7 @@
 type: Decision
 title: "The relevance report counts generated:write as needed when a source it reads changed"
 date: 2026-12-29
-state: answered
+state: superseded
 chose: orchestrator
 asked: delegated
 decides: goals/check-relevance
@@ -12,6 +12,8 @@ options:
   - "Leave the count as it is"
 recommended: "Needed when a source it reads changed"
 answer: "Needed when a source it reads changed"
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-29-the-relevance-line-is-judged-by-declared-inputs-alone"
 ---
 
 # The relevance report counts generated:write as needed when a source it reads changed
