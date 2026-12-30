@@ -26,6 +26,7 @@ import { noBrowser } from "./GridKeys.rules.ts"
 import type { BrowserMissing } from "./Journey.errors.ts"
 import { StepThrew } from "./Journey.errors.ts"
 import { Journey } from "./Journey.service.ts"
+import { itemSaved, step } from "./Sample.task.ts"
 
 const sku = "SHH-9574"
 const name = "Oak Foam Insert"
@@ -35,9 +36,6 @@ const refusedWords = "Unit cost was not accepted. Check it and try again."
 const refused = HttpApiError.BadRequestProblem.make({
   errors: [{ path: ["payload", "unitCost"], message: "Refused for this test" }]
 })
-
-const step = <A>(run: Parameters<typeof Effect.promise<A>>[0]): Effect.Effect<A, StepThrew> =>
-  Effect.tryPromise({ try: run, catch: (thrown) => StepThrew.make({ thrown }) })
 
 const check = ({ holds, words }: { readonly holds: boolean; readonly words: string }): Effect.Effect<void, StepThrew> =>
   holds ? Effect.void : Effect.fail(StepThrew.make({ thrown: words }))
@@ -106,7 +104,7 @@ const play = Effect.fnUntraced(function* ({
   yield* step(() => cost.fill(goodCost))
   yield* step(() => dialog.getByText(refusedWords, { exact: true }).waitFor({ state: "hidden" }))
   yield* step(() => dialog.getByRole("button", { name: "Save", exact: true }).click())
-  yield* step(() => page.getByText(`Saved ${sku}`, { exact: true }).waitFor())
+  yield* itemSaved(page)(sku)
   yield* step(() => saving.waitFor({ state: "hidden" }))
   yield* step(() => edit.click())
   const firstCost = yield* step(() => cost.inputValue())

@@ -25,7 +25,7 @@ import type { Profile, Session } from "./OfflineBrowser.task.ts"
 import { ensure, observe } from "./OfflineProbe.task.ts"
 import type { Rehearsal } from "./OfflineScreens.task.ts"
 import { press, visible } from "./OfflineScreens.task.ts"
-import { step, stepLimit } from "./Sample.task.ts"
+import { itemSaved, step, stepLimit } from "./Sample.task.ts"
 
 type Failure = JourneyFailed | StepThrew
 
@@ -132,7 +132,7 @@ export const changeCost = (run: Rehearsal) => (page: Page) =>
     const dialog = page.getByRole("dialog")
     yield* step(() => dialog.getByRole("textbox", { name: "Unit cost ($)", exact: true }).fill(cost))
     yield* step(() => dialog.getByRole("button", { name: "Save", exact: true }).click())
-    yield* step(() => page.getByText("Saved " + insert.sku, { exact: true }).waitFor())
+    yield* itemSaved(page)(insert.sku)
     yield* run.mark(`Stored ${insert.sku} at ${cost}`)
   })
 
