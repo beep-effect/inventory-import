@@ -24,10 +24,12 @@ import { Database, DatabaseFailure } from "@beep/pglite/Database"
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 
+import type { Source } from "../Draft.schema.ts"
 import { DeliveryRun, deliverDraft } from "./deliverDraft.ts"
 import type { DraftDeliveryShape } from "./draftDelivery.ts"
 import { DeliveryStopped, DraftDelivery } from "./draftDelivery.ts"
 import { DraftRecord } from "./draftRecord.ts"
+import type { RunInput } from "./draftRecordDatabase.ts"
 import { openRecord } from "./draftRecordDatabase.ts"
 import { pause } from "./pause.ts"
 import { sharedDraft } from "./sharedDraft.ts"
@@ -83,6 +85,22 @@ const sharedNow = Effect.fnUntraced(function* (
   return O.map(A.head(rows), ({ draft }) => draft)
 })
 
+/** One run, with the file an earlier run of the same worker may have read. */
+const sendWith = Effect.fnUntraced(function* (
+  input: Omit<SenderInput, "wake"> & Pick<RunInput, "file">
+): Effect.fn.Return<DeliveryRun, DatabaseFailure | S.SchemaError, Database | DraftDelivery> {
+  const { check, saved, file } = input
+  const found = yield* sharedNow({ check })
+  if (O.isNone(found)) return DeliveryRun.cases.Gone.make({})
+  const draftId = found.value
+  const server = yield* DraftDelivery
+  const record = yield* openRecord({ draftId, guard: check(false), saved, file })
+  return yield* deliverDraft(draftId).pipe(
+    Effect.provideService(DraftRecord, record),
+    Effect.provideService(DraftDelivery, whileAllowed({ server, check }))
+  )
+})
+
 /**
  * Sends what the shared draft has to send, once. Without a shared draft it asks the server nothing.
  *
@@ -91,16 +109,8 @@ const sharedNow = Effect.fnUntraced(function* (
 export const sendOnce = Effect.fn("DraftSender.once")(function* (
   input: Omit<SenderInput, "wake">
 ): Effect.fn.Return<DeliveryRun, DatabaseFailure | S.SchemaError, Database | DraftDelivery> {
-  const { check, saved } = input
-  const found = yield* sharedNow({ check })
-  if (O.isNone(found)) return DeliveryRun.cases.Gone.make({})
-  const draftId = found.value
-  const server = yield* DraftDelivery
-  const record = yield* openRecord({ draftId, guard: check(false), saved })
-  return yield* deliverDraft(draftId).pipe(
-    Effect.provideService(DraftRecord, record),
-    Effect.provideService(DraftDelivery, whileAllowed({ server, check }))
-  )
+  const file = yield* Ref.make(O.none<Source>())
+  return yield* sendWith({ ...input, file })
 })
 
 // A colleague can settle what a choice waits for, and nothing tells this worker.
@@ -112,7 +122,8 @@ const heldFor = "1 minute"
  * **Details**
  *
  * With nothing to send it waits for the person. After a request without an answer, or a save that failed, it tries
- * again after a pause that doubles up to a minute, or as soon as the person changes the draft.
+ * again after a pause that doubles up to a minute, or as soon as the person changes the draft. It keeps the draft's
+ * file in memory from run to run, and lets it go once the draft is gone.
  *
  * @category programs
  */
@@ -121,6 +132,7 @@ export const keepSending = Effect.fn("DraftSender.keepSending")(function* (
 ): Effect.fn.Return<never, never, Database | DraftDelivery> {
   const { wake } = input
   const failures = yield* Ref.make(0)
+  const file = yield* Ref.make(O.none<Source>())
   const changed = Queue.take(wake)
   const again = Effect.gen(function* (): Effect.fn.Return<void> {
     const before = yield* Ref.getAndUpdate(failures, Num.increment)
@@ -129,7 +141,7 @@ export const keepSending = Effect.fn("DraftSender.keepSending")(function* (
   })
   const settled = <A>(wait: Effect.Effect<A>) => Effect.andThen(Ref.set(failures, 0), Effect.asVoid(wait))
   for (;;) {
-    const run = yield* sendOnce(input).pipe(
+    const run = yield* sendWith({ ...input, file }).pipe(
       Effect.asSome,
       Effect.catchCause(() => Effect.succeedNone)
     )
@@ -137,7 +149,7 @@ export const keepSending = Effect.fn("DraftSender.keepSending")(function* (
       onNone: () => again,
       onSome: DeliveryRun.match({
         Rested: () => settled(changed),
-        Gone: () => settled(changed),
+        Gone: () => Effect.andThen(Ref.set(file, O.none()), settled(changed)),
         Held: () => changed.pipe(Effect.timeoutOption(heldFor), settled),
         Stopped: () => again,
         Unsettled: () => again

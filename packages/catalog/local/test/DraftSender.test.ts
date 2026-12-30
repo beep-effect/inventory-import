@@ -16,6 +16,7 @@ import * as HashMap from "effect/HashMap"
 import * as Num from "effect/Number"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
+import * as Tracer from "effect/Tracer"
 import * as TestClock from "effect/testing/TestClock"
 
 import { DatabaseFailure } from "@beep/pglite/Database"
@@ -268,6 +269,46 @@ describe("the sender that keeps going", () => {
         yield* asksAfter({ seconds: 1, count: 2 })
         yield* asksAfter({ seconds: 1, count: 2 })
         yield* asksAfter({ seconds: 1, count: 3 })
+      }).pipe(Effect.scoped)
+    )
+  )
+
+  // Breaks when each press makes the sender read the whole file again, which can be tens of thousands of rows.
+  it.effect("reads the file once for all its runs", () =>
+    onDevice(
+      Effect.gen(function* () {
+        yield* stages()
+        yield* shares
+        const wake = yield* Queue.sliding<void>(1)
+        const opened = yield* Ref.make<ReadonlyArray<string>>([])
+        const services = yield* Effect.context<never>()
+        const tracer = Tracer.make({
+          span: (options) => {
+            opened.pipe(Ref.update(A.append(options.name)), Effect.runSyncWith(services))
+            return new Tracer.NativeSpan(options)
+          }
+        })
+        yield* keepSending({ ...allowed, wake }).pipe(Effect.withTracer(tracer), Effect.forkScoped)
+        const server = yield* DeliveryServer
+        const sendsOne = Effect.fnUntraced(function* (input: {
+          readonly value: string
+          readonly count: number
+        }): Effect.fn.Return<void, Failure, Device> {
+          yield* types({ field: "name", value: input.value })
+          yield* Queue.offer(wake, undefined)
+          const accepted = turns.pipe(
+            Effect.andThen(server.state),
+            Effect.map((state) => state.accepted.length)
+          )
+          yield* until({ look: accepted, wanted: (count) => count === input.count })
+          yield* turns
+        })
+        yield* sendsOne({ value: "Walnut", count: 1 })
+        yield* sendsOne({ value: "Birch", count: 2 })
+        const names = yield* Ref.get(opened)
+        const timesOf = (name: string) => A.length(A.filter(names, (one) => one === name))
+        expect(timesOf("DraftRecord.open"), "each press began a run").toBeGreaterThan(1)
+        expect(timesOf("PrivateDraft.readSource")).toBe(1)
       }).pipe(Effect.scoped)
     )
   )

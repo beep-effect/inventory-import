@@ -39,6 +39,8 @@ export interface RunInput {
   readonly guard: Effect.Effect<void, DatabaseFailure>
   /** Told what a step of the delivery saved. */
   readonly saved: (draft: SharedDraft) => Effect.Effect<void>
+  /** The draft's file once a step has read it. It never changes, so the runs of one worker share it. */
+  readonly file: Ref.Ref<O.Option<Source>>
 }
 
 /**
@@ -49,11 +51,9 @@ export interface RunInput {
 export const openRecord = Effect.fn("DraftRecord.open")(function* (
   input: RunInput
 ): Effect.fn.Return<DraftRecordShape, DatabaseFailure, Database> {
-  const { guard, saved } = input
+  const { guard, saved, file } = input
   const db = yield* Database
   const run = SecureRandom.uuidV4Unsafe()
-  // The file never changes, and a step should not read all of it again.
-  const file = yield* Ref.make(O.none<Source>())
   yield* db.transaction((tx) => Effect.andThen(guard, claimShared({ tx, draftId: input.draftId, run })))
 
   const held = Effect.fnUntraced(function* (of: {
