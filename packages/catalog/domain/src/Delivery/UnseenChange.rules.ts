@@ -172,7 +172,8 @@ interface Unseen {
  *
  * **Details**
  *
- * Whatever came before a change of this draft was seen, for the choice would have been held behind it.
+ * Whatever came before a change of this draft was seen, for the choice would have been held behind it. That is why no
+ * command goes out without a hold where it could record a colleague's decision again.
  *
  * @category getters
  */

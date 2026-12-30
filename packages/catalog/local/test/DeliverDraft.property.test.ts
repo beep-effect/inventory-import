@@ -107,6 +107,12 @@ const Press = S.Union([
     // literal-case: These are texts a person types in a cell.
     value: S.Literals(["12", "40"])
   }),
+  // Two values on one row meet a colleague's decision that agrees with the first, and then a match elsewhere.
+  S.TaggedStruct("EqualBeforeAnother", {
+    // literal-case: These are texts a person types in a cell.
+    value: S.Literals(["12", "40"]),
+    column: S.OptionFromNullOr(S.Int.check(S.isBetween({ minimum: 0, maximum: 5 })))
+  }),
   // The person's value goes over a colleague's, is recorded with its answer lost, and is undone.
   S.TaggedStruct("UndoOverTheirs", {
     // literal-case: These are texts a person types in a cell.
@@ -206,6 +212,19 @@ const act = Press.match({
     yield* colleagueTypes({ field: "name", value: "7" }).pipe(Effect.orDie)
     yield* delivers(["Behind"])
   }),
+  EqualBeforeAnother: Effect.fnUntraced(function* ({
+    value,
+    column
+  }): Effect.fn.Return<void, DatabaseFailure | S.SchemaError, Case> {
+    yield* resume
+    yield* delivers([])
+    yield* types({ field: "quantityOnHand", value })
+    yield* types({ field: "name", value })
+    yield* colleagueTypes({ field: "name", value: "Oak" }).pipe(Effect.orDie)
+    yield* colleagueTypes({ field: "quantityOnHand", value }).pipe(Effect.orDie)
+    yield* colleaguePicks({ field: "description", column })
+    yield* delivers([])
+  }),
   UndoOverTheirs: Effect.fnUntraced(function* ({
     value
   }): Effect.fn.Return<void, DatabaseFailure | S.SchemaError, Case> {
@@ -233,6 +252,7 @@ const isColleagues = Press.isAnyOf([
   "ConfirmAndReopen",
   "CutHistory",
   "SameValueOnAnOldRead",
+  "EqualBeforeAnother",
   "UndoOverTheirs"
 ])
 const sameCommand = S.toEquivalence(FrozenCommand)
@@ -260,11 +280,20 @@ const byChange = Order.mapInput(Order.Number, ({ change }: { readonly change: nu
 interface Recorded {
   readonly change: number
   readonly flags: O.Option<string>
+  /** Whether it holds a colleague's decision that the person was not shown. */
+  readonly isNews: boolean
 }
 
 /** True for a decision that leaves the row as the one before it did. */
 const isSame = ({ before, after }: { readonly before: Recorded; readonly after: Recorded }): boolean =>
   O.exists(before.flags, (flags) => O.contains(after.flags, flags))
+
+/** The changes with their news carried on: a decision recorded again as it was is still nothing the person has seen. */
+const stillNews = (changes: ReadonlyArray<Recorded>): ReadonlyArray<Recorded> =>
+  A.reduce(changes, A.empty<Recorded>(), (told, after) => {
+    const isAgain = O.exists(A.last(told), (before) => before.isNews && isSame({ before, after }))
+    return A.append(told, { ...after, isNews: after.isNews || isAgain })
+  })
 
 /**
  * The changes this device recorded straight over one of a colleague's: a later match, or a later value of the row.
@@ -304,7 +333,7 @@ const passedOver =
         byChange
       )
     )
-    return A.flatMap([matchings, ...decisions], (changes) =>
+    return A.flatMap([matchings, ...A.map(decisions, stillNews)], (changes) =>
       A.map(
         A.filter(
           A.zip(changes, A.drop(changes, 1)),

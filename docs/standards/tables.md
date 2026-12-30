@@ -415,12 +415,11 @@ before Drizzle.
 
 Used by access's stores since step 13: `PeopleStore`, `MemberDirectory`, `AuditTrailStore` and `ReaderPreferences`
 in `access-host` read through `Drizzle.query` (bound once where each store's Layer is built, `internal/reads.ts`) and
-build every write with `Drizzle.statement`, each in the batch it was in before: a membership and its audit line, a
-role change and its lines (one `INSERT … SELECT` of a `UNION ALL`, one select per role the member may hold), a removal
-and its line, a language change. Each store provides `Drizzle.layer` itself, so a Worker gives it the `D1Client` it
+build every write with `Drizzle.statement`, such as a language change. `PeopleStore` only reads: a membership, a role
+change and a removal are written by `MemberRowStore`, each in one batch with its audit line. Each store provides `Drizzle.layer` itself, so a Worker gives it the `D1Client` it
 already has, and its requirement names `D1Client` in place of `SqlClient`. Nothing of them stays hand-written.
-`packages/access/host/test/AccessD1.slow.test.ts` runs their reads and writes on local workerd unchanged (last-admin
-races, repeated role changes, removals); `StorageRefused.test.ts` refuses every read and batch as `StorageUnavailable`
+`packages/access/host/test/AccessD1.slow.test.ts` runs their reads and writes on local workerd (the list, the
+account names, the audit lines, a language change); `StorageRefused.test.ts` refuses every read and batch as `StorageUnavailable`
 over a binding that fails.
 
 Check: `bun run test`

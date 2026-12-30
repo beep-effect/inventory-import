@@ -26,6 +26,7 @@
     "./SessionLookup": "./src/SessionLookup.adapter.ts",
     "./DemoInvitations.adapter": "./src/DemoInvitations.adapter.ts",
     "./WorkspaceLinks": "./src/WorkspaceLinks.config.ts",
+    "./OfflineMember": "./src/OfflineMember.host.ts",
     "./MemberDirectoryD1": "./src/MemberDirectory.adapter.ts",
     "./PeopleStoreD1": "./src/PeopleStore.adapter.ts",
     "./NoticeRecipientsD1": "./src/NoticeRecipients.adapter.ts",

@@ -1,5 +1,5 @@
 /**
- * A cell past the named columns, kept so nothing in the file is lost.
+ * A cell past the named columns, kept with its row so a note can say it is not imported.
  *
  * @packageDocumentation
  */
@@ -10,7 +10,7 @@ import { $I } from "../../internal/identity.ts"
 import { Cell } from "./Cell.value.ts"
 
 /**
- * A non-empty cell to the right of the named columns, kept so nothing in the file is lost.
+ * A non-empty cell to the right of the named columns, kept with its row so a note can say it is not imported.
  *
  * **Details**
  *
@@ -27,7 +27,8 @@ export class ExtraCell extends S.Opaque<ExtraCell, { readonly brand: unique symb
     cell: Cell
   }).pipe(
     $I.annotate("ExtraCell", {
-      description: "A non-empty cell to the right of the named columns, kept so nothing in the file is lost."
+      description:
+        "A non-empty cell to the right of the named columns, kept with its row so a note can say it is not imported."
     })
   )
 ) {}

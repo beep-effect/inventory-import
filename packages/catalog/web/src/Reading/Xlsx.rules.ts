@@ -37,6 +37,7 @@ import { dateText, describeSheets, numberText } from "@inventory/catalog-domain/
 import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import type { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
 import { plural } from "@inventory/catalog-domain/Words.rules"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -145,7 +146,8 @@ const unreadableNote: {
 )
 
 /**
- * Reads a workbook the person chose into a table from one sheet (`sheet`, or the one with the most data).
+ * Reads a workbook the person chose into a table from one sheet (`sheet`, or the one with the most data). Once its
+ * sheets are listed, a refusal carries the list (`RefusedFile`).
  *
  * @category programs
  */
@@ -155,7 +157,7 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
   readonly sheet: O.Option<string>
   readonly notes: ReadonlyArray<Note>
   readonly onProgress: (progress: ReadProgress) => void
-}): Effect.fn.Return<SpreadsheetTable, FileProblem> {
+}): Effect.fn.Return<SpreadsheetTable, FileProblem | RefusedFile> {
   const { fileName, bytes } = input
   const failed = (error: XlsxParseError): FileProblem => problemOf(error, fileName, bytes.length)
   const outline = yield* Effect.mapError(Xlsx.outline(bytes, options), failed)

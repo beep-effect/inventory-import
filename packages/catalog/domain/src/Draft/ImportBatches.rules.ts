@@ -547,10 +547,20 @@ export const confirmWrote = (input: {
   return { outcomes, changes, counts: countsOf(outcomes, done) }
 }
 
+/** The part of a walk that says what became of its rows. */
+type WalkedRows = Pick<TakeBackWalk, "keptRows" | "undoneRows">
+
+/** Whether the row's stored outcome is a write of the last confirm: created or replaced, with no reason beside it. */
+const readsWritten = (row: BatchOutcome): boolean =>
+  (OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome))
+  && typeof row.reason === "string"
+  && Str.isEmpty(row.reason)
+
 /**
- * What a take-back's walk makes of one stored outcome of the import it reversed: a row the walk kept keeps the outcome
- * its confirm wrote, with `keptChangedSince` as its reason; a row created or updated with no reason is taken back; any
- * other row, a row an earlier take-back kept among them, stays as it is.
+ * What a take-back's walk makes of the stored outcomes of the import it reversed. A row the walk kept keeps its
+ * outcome, with `KeptChangedSince` as its reason. A row the walk names as undone is taken back, whatever a later
+ * confirm said of it, and so is a row created or updated with no reason. Any other row, a row an earlier take-back
+ * kept among them, stays as it is.
  *
  * @category combinators
  */
@@ -558,54 +568,62 @@ export const afterWalk: {
   /**
    * Data-last. Set the other arguments before supplying the input.
    *
-   * **Example** (Mark a created row taken back once removed)
+   * **Example** (Mark a row taken back that a later confirm found there)
    *
    * ```ts
-   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-   * import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
    * import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
    * import { afterWalk } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   * import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
    *
    * const row = BatchOutcome.make({
    *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), rowNumber: 8, part: 0, sku: "BOLT-8", name: "Steel bolt",
-   *   outcome: "Created", reason: "", decidedBy: DecidedBy.cases.Nobody.make({})
+   *   outcome: "Already", reason: "", decidedBy: DecidedBy.cases.Nobody.make({})
    * })
-   * const after = afterWalk({ keptRows: [] })(row)
+   * const after = afterWalk({ keptRows: [], undoneRows: [RowId.make("row-8")] })([row])
    *
-   * after.outcome // => "TakenBack"
+   * after[0]?.outcome // => "TakenBack"
    * ```
    */
-  (walk: Pick<TakeBackWalk, "keptRows">): (row: BatchOutcome) => BatchOutcome
+  (walk: WalkedRows): (rows: ReadonlyArray<BatchOutcome>) => ReadonlyArray<BatchOutcome>
   /**
    * Data-first. Pass the input before the other arguments.
    *
-   * **Example** (Mark a created row taken back once removed)
+   * **Example** (Mark a row taken back that a later confirm found there)
    *
    * ```ts
-   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-   * import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
    * import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
    * import { afterWalk } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+   * import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
    *
    * const row = BatchOutcome.make({
    *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), rowNumber: 8, part: 0, sku: "BOLT-8", name: "Steel bolt",
-   *   outcome: "Created", reason: "", decidedBy: DecidedBy.cases.Nobody.make({})
+   *   outcome: "Already", reason: "", decidedBy: DecidedBy.cases.Nobody.make({})
    * })
-   * const after = afterWalk(row, { keptRows: [] })
+   * const after = afterWalk([row], { keptRows: [], undoneRows: [RowId.make("row-8")] })
    *
-   * after.outcome // => "TakenBack"
+   * after[0]?.outcome // => "TakenBack"
    * ```
    */
-  (row: BatchOutcome, walk: Pick<TakeBackWalk, "keptRows">): BatchOutcome
-} = dual(2, (row: BatchOutcome, walk: Pick<TakeBackWalk, "keptRows">): BatchOutcome => {
+  (rows: ReadonlyArray<BatchOutcome>, walk: WalkedRows): ReadonlyArray<BatchOutcome>
+} = dual(2, (rows: ReadonlyArray<BatchOutcome>, walk: WalkedRows): ReadonlyArray<BatchOutcome> => {
   const kept = HashSet.fromIterable(A.map(walk.keptRows, (one) => one.row))
-  return HashSet.has(kept, skipKeyOf(row))
-    ? BatchOutcome.make(Struct.assign(row, { reason: OutcomeReason.cases.KeptChangedSince.make({ sku: row.sku }) }))
-    : (OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome))
-        && typeof row.reason === "string"
-        && Str.isEmpty(row.reason)
+  const undone = HashSet.fromIterable(walk.undoneRows)
+  return A.map(rows, (row) => {
+    const key = skipKeyOf(row)
+    // Kept comes first: a row that wrote in two confirms can have one write undone and the other kept.
+    if (HashSet.has(kept, key)) {
+      return BatchOutcome.make(
+        Struct.assign(row, { reason: OutcomeReason.cases.KeptChangedSince.make({ sku: row.sku }) })
+      )
+    }
+    return HashSet.has(undone, key) || readsWritten(row)
       ? BatchOutcome.make(
           Struct.assign(row, { outcome: "TakenBack", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) } as const)
         )
       : row
+  })
 })

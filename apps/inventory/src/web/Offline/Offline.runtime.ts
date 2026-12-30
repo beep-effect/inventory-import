@@ -94,6 +94,7 @@ let takeover = false
 let generation = 0
 let comparing = false
 let comparedScope = O.none<string>()
+let keyed = O.none<{ readonly id: string; readonly revision: number; readonly keys: ReadonlyArray<string> }>()
 const retire = () => {
   generation++
   comparing = false
@@ -106,6 +107,7 @@ const retire = () => {
 // Stored costs and vendors leave the page with the access that showed them.
 const forgetComparison = () => {
   comparedScope = O.none()
+  keyed = O.none()
   localRegistry.set(comparison, O.none())
 }
 const remember = () => {
@@ -134,21 +136,31 @@ interface Comparable {
   readonly keys: ReadonlyArray<string>
 }
 
-/** The review on screen and whom to ask about it. None where the server offers no feed. */
+/** The keys of one revision, worked out once: a long file takes a whole review to read. */
+const keysOf = (draft: Draft): ReadonlyArray<string> => {
+  const { revision, source } = draft
+  const known = O.filter(keyed, (last) => last.id === source.id && last.revision === revision)
+  if (O.isSome(known)) return known.value.keys
+  const keys = comparedKeys(Draft.inputs(draft))
+  keyed = O.some({ id: source.id, revision, keys })
+  return keys
+}
+
+/** The review on screen and whom to ask about it. None during a round, and where the server offers no feed. */
 const comparable = (): O.Option<Comparable> => {
+  if (comparing) return O.none()
   const held = workspace()
   if (O.isNone(held) || O.isNone(live) || !held.value.access.feed) return O.none()
   const owner = live.value
   return held.value.draft.pipe(
     O.filter((draft) => draft.reviewing),
-    O.map((draft) => ({ owner, keys: comparedKeys(Draft.inputs(draft)) }))
+    O.map((draft) => ({ owner, keys: keysOf(draft) }))
   )
 }
 
 // One round at a time, beside the page's own work. Its answer may belong to an older draft, so the keys are looked at
 // once more when it ends.
 const compare = ({ keys, owner }: Comparable): void => {
-  if (comparing) return
   comparing = true
   const token = generation
   run(

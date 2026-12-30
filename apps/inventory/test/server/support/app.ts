@@ -34,8 +34,8 @@ import type * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as Cookies from "effect/http/Cookies"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
-import type * as HttpClientRequest from "effect/http/HttpClientRequest"
-import type * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import type * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServer from "effect/http/HttpServer"
 import type * as SqlClient from "effect/sql/SqlClient"
@@ -56,8 +56,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
-import { PeopleFoundingLive } from "@inventory/access-domain/People/PeopleFounding.rules"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
 import { withAuthReference } from "@inventory/access-host/AuthReference"
 import { AccessLive, accessServices } from "@inventory/access-host/Host"
@@ -103,12 +102,8 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable, storageInBackground } from "@inventory/kernel/Storage"
-import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
-import { AccessStoresD1 } from "@inventory/model-app/AccessHost"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
-import { modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import worker from "../../../cloudflare.config.ts"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
@@ -123,7 +118,8 @@ import {
   MemberCommandsOverAccess,
   ModelAllowanceOverUsage,
   Models,
-  UploadCommandsOverCatalog
+  UploadCommandsOverCatalog,
+  modelsOnD1
 } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
@@ -236,26 +232,15 @@ const clockedPlatform = Layer.unwrap(
 )
 
 /** The site's models on the fixture's D1, using the same projection adapters as the Worker. */
-export const ModelsInMemory = Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogStoresD1 })
+export const ModelsInMemory = modelsOnD1({ platform: clockedPlatform })
 
 /** `ModelsInMemory` with the rows `DraftRows` writes kept by `draftStore`, a store of a test's own on the fixture's D1. */
 export const modelsDrafting = <E, R>(draftStore: Layer.Layer<DraftStore, E, R>) =>
-  Models.inMemoryOn({ platform: clockedPlatform, catalogStores: Layer.merge(CatalogStoresD1, draftStore) })
-
-/** Use the app's own session and the model Worker's D1 membership projection for seed and sign-in checks. */
-export const modelsWithMemberRows = (platform: typeof clockedPlatform) =>
-  Models.overHosted().pipe(
-    Layer.provide(
-      modelsOn({
-        platform,
-        sessions: SessionLookup.pipe(Layer.effect(SessionLookup)),
-        catalogStores: CatalogStoresD1,
-        accessStores: AccessStoresD1.pipe(Layer.provide(OrganizationMirror.none)),
-        knowledgeStores: KnowledgeModelStoresMemory,
-        receipts: processReceiptKey
-      })
-    )
-  )
+  Models.inMemoryOn({
+    platform: clockedPlatform,
+    catalogStores: Layer.merge(CatalogStoresD1, draftStore),
+    accessStores: AccessModelStoresMemory
+  })
 
 /** The whole app on a fresh test database, as the Worker composes it, with the header identity naming the actor. */
 export const TestApp = makeApp({
@@ -315,7 +300,9 @@ const InMemoryAccess = (member: Member) =>
  * lookup in front, over the in-memory access context's directory.
  */
 const InMemoryModels = ModelAllowanceOverUsage.pipe(
-  Layer.provideMerge(Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogTwins })),
+  Layer.provideMerge(
+    Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogTwins, accessStores: AccessModelStoresMemory })
+  ),
   Layer.provideMerge(HeaderSessions),
   // The models build their stores in a memo map of their own, which only reuses what stands outside it: built here
   // first, the twins the models write are the ones `ImportCommandsOverCatalog` reads and stages a confirm's plan in.
@@ -350,7 +337,6 @@ const InMemoryStorage = Layer.mergeAll(
     return TeamChannelWriter.of({ setChannel, clearChannel })
   }),
   InMemoryStores,
-  PeopleFoundingLive.pipe(Layer.provide(MemberCommandsOverAccess)),
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   KnowledgeOverModel,
   ImportCommandsOverTwins.pipe(
@@ -362,6 +348,7 @@ const InMemoryStorage = Layer.mergeAll(
   StageUploadOverTwins.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins))),
   UploadCommandsOverCatalog,
   TakeBackPreviewStoreMemory.pipe(Layer.provide(InMemoryStores)),
+  MemberCommandsOverAccess,
   HostedViewReader,
   ModelAllowanceViaUsage
 )
@@ -697,7 +684,7 @@ export const heldStores = () => {
   const failDraftAfter = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(lostAnswers, n))
   const draftWrites: Effect.Effect<number> = Effect.sync(() => MutableRef.get(asked))
   return {
-    models: Models.inMemoryOn({ platform: clockedPlatform, catalogStores }),
+    models: Models.inMemoryOn({ platform: clockedPlatform, catalogStores, accessStores: AccessModelStoresMemory }),
     catalogStores,
     draftRows,
     groupRows,
@@ -758,7 +745,12 @@ export const losingAnItemsAnswer = ({ nth, times }: { readonly nth: number; read
   const countedPlans = plansReadAfter(countRead).pipe(Layer.provide(CatalogStoresD1))
   const planReads: Effect.Effect<number> = Effect.sync(() => MutableRef.get(reads))
   const catalogStores = Layer.merge(CatalogStoresD1, countedPlans)
-  return { models: Models.inMemoryOn({ platform, catalogStores }), sent, resent, planReads }
+  return {
+    models: Models.inMemoryOn({ platform, catalogStores, accessStores: AccessModelStoresMemory }),
+    sent,
+    resent,
+    planReads
+  }
 }
 
 /** The members provided by `TestFetch`. */
@@ -949,7 +941,10 @@ export const signInApp = (options: {
           docs: options.docs,
           http: noNetwork,
           limit: options.limit,
-          models: O.match(options.memberRowsD1, { onNone: () => ModelsInMemory, onSome: modelsWithMemberRows }),
+          models: O.match(options.memberRowsD1, {
+            onNone: () => ModelsInMemory,
+            onSome: (platform) => modelsOnD1({ platform })
+          }),
           sessions: SessionLookupLive
         }).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...options.settings })))
       )
@@ -1052,6 +1047,16 @@ export const browser = (address: string) => {
       })
   }
 }
+
+/** An HTTP client whose requests the test's own app answers, for a typed client of an Api the app serves. */
+export const siteClient = (site: TestFetch["Service"]) =>
+  HttpClient.make((request) =>
+    HttpClientRequest.toWeb(request).pipe(
+      Effect.orDie,
+      Effect.flatMap(site.handle),
+      Effect.map((response) => HttpClientResponse.fromWeb(request, response))
+    )
+  )
 
 /** Signs in a seeded test account over `BetterAuth.handle` and returns request headers carrying its session cookie. */
 export const signInHeaders = Effect.fn("test.signInHeaders")(function* (

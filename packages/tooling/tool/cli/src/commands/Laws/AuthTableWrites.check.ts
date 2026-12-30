@@ -6,8 +6,7 @@
  *
  * **Details**
  *
- * Seven files hold named exceptions with exact place counts. `PeopleStore.remove` preserves foreign keys on
- * unlink. `GroupStore.grant` and `revoke` set the custom `member.definedRole`. `AccountRecovery.reset` clears
+ * Six files hold named exceptions with exact place counts. `GroupStore.grant` and `revoke` set the custom `member.definedRole`. `AccountRecovery.reset` clears
  * the second factor in a single PostgreSQL statement. `MemberRowStore.write` projects organization events to
  * member rows and their anchor. The first demo claim inserts one verified account in the same batch that
  * spends the invitation proof. Each departure adapter deletes only scoped keys, the roster and the organization.
@@ -58,12 +57,6 @@ export const authTableWritesSpec: ListedSpec = {
       places: 3,
       reason:
         "The locked trial transaction deletes apikey, member and organization once each after operator confirmation (decision 2026-12-24-only-departure-deletes-the-organizations-auth-rows)."
-    },
-    {
-      file: "packages/access/host/src/PeopleStore.adapter.ts",
-      places: 1,
-      reason:
-        'PeopleStore.remove keeps the member row with userId cleared and removedAt stamped because activity and imports reference member.id, whereas Better Auth\'s removeMember deletes the row (decision "2026-12-09-removing-a-member-stays-our-own-write")'
     },
     {
       file: "packages/access/host/src/GroupStore.adapter.ts",

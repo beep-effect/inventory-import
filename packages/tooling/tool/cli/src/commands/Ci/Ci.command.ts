@@ -126,7 +126,7 @@ export const ciLedgerBaseCommand = Command.make("ledger-base", {}, () => ledgerB
     "On a push: an earlier passing push that holds every ledger, or where it and HEAD meet, as the step's `ledger_base`"
   ),
   Command.withDescription(
-    "`ci.yml`, job `laws`, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. On main, try recent passing pushes and then the push's `BEFORE`. On release branches, try the last passing push. Take the first candidate that holds every ledger and is an ancestor of HEAD, or an earlier merge base that holds them. HEAD itself cannot be the base. If no candidate works, the laws take their own base. A failed `gh` lookup emits a warning."
+    "`ci.yml`, job `laws`, or `plan` when documents alone changed, on a push: the base the bans' ledgers are compared with, as the step's `ledger_base`. On main, try recent passing pushes and then the push's `BEFORE`. On release branches, try the last passing push. Take the first candidate that holds every ledger and is an ancestor of HEAD, or an earlier merge base that holds them. HEAD itself cannot be the base. If no candidate works, the laws take their own base. A failed `gh` lookup emits a warning."
   ),
   example({ does: "Writes the step's ledger_base from an earlier push that holds every ledger" })
 )
@@ -403,7 +403,7 @@ export const ciSimilarCodeVectorsCommand = Command.make(
     "fallow's vectors of every function of the repository, past its limit of 10,000 functions a run too"
   ),
   Command.withDescription(
-    "`fallow.yml`, job `similar-code-vectors`, on every push to main: runs of `fallow similar-code --file` over tracked source files, into <dir>, which nothing reviews. fallow reads at most 10,000 functions a run, those of the files it is asked about first and then the rest in path order. The first run asks about the last 48 files, in halves when it reaches the comparison limit, so every function it reads gets a vector, and it says how many files it did not read. The others ask about that many files before them and 48 more, 160 at once, few enough that each function is compared and gets its vector. Main saves the vectors, so neither a pull request's scan nor the night's scan of the whole repository makes them again. A run is made again while functions lack a vector, as `similar-code-scan` is."
+    "`fallow.yml`, job `similar-code-vectors`, on a push to main that changed more than documents: runs of `fallow similar-code --file` over tracked source files, into <dir>, which nothing reviews. fallow reads at most 10,000 functions a run, those of the files it is asked about first and then the rest in path order. The first run asks about the last 48 files, in halves when it reaches the comparison limit, so every function it reads gets a vector, and it says how many files it did not read. The others ask about that many files before them and 48 more, 160 at once, few enough that each function is compared and gets its vector. Main saves the vectors, so neither a pull request's scan nor the night's scan of the whole repository makes them again. A run is made again while functions lack a vector, as `similar-code-scan` is."
   ),
   example({
     words: '"$RUNNER_TEMP/similar-code"',

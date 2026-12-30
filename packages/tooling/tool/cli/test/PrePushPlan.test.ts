@@ -257,6 +257,8 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=@inventory/patches",
               "--filter=@inventory/review",
               "--filter=@beep/github-actions",
+              "--filter=@inventory/access-web",
+              "--filter=@beep/infra",
               ...packageOptions
             ),
             env: R.singleton("VITEST_MAX_WORKERS", "1")
@@ -352,6 +354,8 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@inventory/patches",
               "--filter=!@inventory/review",
               "--filter=!@beep/github-actions",
+              "--filter=!@inventory/access-web",
+              "--filter=!@beep/infra",
               "--filter=!@beep/agent-record",
               "--filter=!@beep/app-map",
               "--filter=!@beep/file-processing",

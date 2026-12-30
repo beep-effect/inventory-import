@@ -62,7 +62,8 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
 - **A skip is replayed before it is enforced.** Each new rule that leaves a check out is run over merged pull
   requests with `bun run beep check replay` and finds no job it would have skipped that was red.
 - **A law is per file by proof.** It is run both ways over history; one whose verdicts differ runs whole.
-- **A merge group's base is `main`**, never the group ahead of it: shown on ci-plan's plan before step 1 closes.
+- **A merge group's base is the group ahead of it**, or `main` when none is ahead. Until 2026-12-29 this said `main`
+  alone ([decision](../../explorations/check-selection/decisions/2026-12-29-a-merge-group-is-compared-with-the-group-ahead-of-it.md)).
 - **A step that changes a run's cost merges only after a reading from before it is recorded.**
 - Schema first, then the command, then the workflows. Commands only, never a script.
 
@@ -72,7 +73,8 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
       gates by class (median and p90), billed job-minutes and runs started for each merged pull request.
 - [x] The nightly run forces every task on `main`. A night made red on purpose shows the gate refusing
       `bun run beep pr merge` and the issue naming the check and the merges since the last green night.
-- [x] A merge group stacked on another plans against `main`: held by a test of the plan command.
+- [x] A merge group stacked on another plans against `main`: held by a test of the plan command. Met as written, and
+      replaced on 2026-12-29: the base is the group ahead.
 - [x] A pull request's run starts one job; the heavy jobs start only after its laws pass, and a push superseded
       during it shows one runner used, read from the run.
 - [x] A pull request whose planned job never reports is red on its gate; one whose unplanned job is absent is green.

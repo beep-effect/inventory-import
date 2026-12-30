@@ -27,11 +27,11 @@ export const lastColumnIndex = MAX_COLUMN
 export class StagedColumn extends S.Opaque<StagedColumn, { readonly brand: unique symbol }>()(
   S.Struct({
     index: S.Int.check(S.isBetween({ minimum: 0, maximum: lastColumnIndex })).annotateKey({
-      description: "The column's position in the file, from 0; never past Excel's last column, XFD",
+      description: "The column's place in the table's rows, from 0; never past Excel's last column, XFD",
       examples: [3]
     }),
     letter: S.String.check(S.isPattern(/^[A-Z]{1,3}$/)).annotateKey({
-      description: "The column's letter in Excel: A, B, AA, one to three capitals",
+      description: "The column's letter in the file, as Excel shows it: A, B, AA, one to three capitals",
       examples: ["D"]
     }),
     label: S.String.check(S.isMaxLength(32767)).annotateKey({

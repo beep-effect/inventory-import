@@ -32,11 +32,14 @@ import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHea
 import { ReadMessage, isLast, throttleProgress } from "@inventory/catalog-web/Reading/Reader.rules"
 import type { ReadRequest } from "@inventory/catalog-web/Reading/values/ReadRequest.value"
 import { ReaderCause } from "@inventory/catalog-web/Reading/values/ReaderCause.value"
+import { ReaderReply } from "@inventory/catalog-web/Reading/values/ReaderReply.value"
 import { StagedRows } from "@inventory/catalog-web/Reading/values/StagedRows.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
 
+import { readBytes } from "../support/fixture.ts"
 import { ModuleNotLoaded, notLoaded } from "../support/promised.ts"
+import { built, text, workbookStart, worksheet } from "../xlsxCorpus.ts"
 
 // The worker's global scope: what it posts is what the page would receive, and each handler its module sets is kept.
 const scope = vi.hoisted(() => {
@@ -230,7 +233,49 @@ describe("the reader worker", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {
       const said = yield* readIn({ csv: "Built", file: new File(["SKU,Item\n"], "headers.csv") })
       const { kind, fileName, problem, todo } = fileProblem.noRows({ fileName: "headers.csv" })
-      expect(onlyOne({ said, tag: "Refused" }).problem).toEqual({ kind, fileName, problem, todo })
+      const refused = onlyOne({ said, tag: "Refused" })
+      expect(refused.problem).toEqual({ kind, fileName, problem, todo })
+      // A CSV has no sheets to list.
+      expect(refused).not.toHaveProperty("sheets")
+    })
+  )
+
+  it.effect.each([
+    {
+      name: "a sheet with no values",
+      file: Effect.succeed(
+        new File([readBytes(new URL("../fixtures/spreadsheet/sheets.xlsx", import.meta.url))], "sheets.xlsx")
+      ),
+      sheet: "Empty",
+      problem: '"sheets.xlsx" has no values in the sheet "Empty".',
+      sheets: ["Read me 2", "Empty 0", "Items 7", "Lookup 8", "Old prices 2", "Bay 2 3"]
+    },
+    {
+      name: "a sheet staging refuses",
+      file: Effect.map(
+        built({ ...workbookStart, sheet: worksheet(`<row r="1">${text("A1", "SKU")}${text("B1", "Item")}</row>`, "") }),
+        (bytes) => new File([new Uint8Array(bytes)], "headings.xlsx")
+      ),
+      sheet: null,
+      problem: '"headings.xlsx" has column names but no rows under them.',
+      sheets: ["Items 1"]
+    }
+  ])(
+    "refuses $name with the workbook's sheets, which the page reads after the copy between threads",
+    Effect.fnUntraced(function* ({ file, sheet, problem, sheets }): Effect.fn.Return<void, ModuleNotLoaded> {
+      const chosen = yield* file
+      const said = yield* readIn({ csv: "Built", file: chosen, request: { file: chosen, sheet } })
+      const refused = onlyOne({ said, tag: "Refused" })
+      expect(refused.problem.problem).toBe(problem)
+      const reply = ReaderReply.decodeUnknownOption(structuredClone(refused))
+      const listed = reply.pipe(
+        O.filter(ReadMessage.$is("Refused")),
+        O.flatMap((message) => O.fromUndefinedOr(message.sheets))
+      )
+      assertSome(
+        O.map(listed, (list) => A.map(list, ({ name, rowCount }) => `${name} ${rowCount}`)),
+        sheets
+      )
     })
   )
 

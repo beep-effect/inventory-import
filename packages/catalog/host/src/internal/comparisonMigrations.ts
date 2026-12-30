@@ -36,5 +36,20 @@ export const comparisonMigrations: ReadonlyArray<ReadonlyArray<string>> = [
     body text not null,
     constraint "comparisonRow_pk" primary key ("organizationId", generation, key)
   )`
+  ],
+  // The rows take the form a browser reads. A copy in the earlier form is dropped, and the next relay builds it again.
+  [
+    `drop table "comparisonRow"`,
+    `delete from "comparisonBuild"`,
+    `create table "comparisonRow" (
+    "organizationId" text collate "C" not null,
+    generation uuid not null,
+    kind text not null constraint "comparisonRow_kind_known" check (kind in ('Item', 'Coverage')),
+    item text collate "C" not null,
+    position bigint not null constraint "comparisonRow_position_natural" check (position >= 0),
+    format integer not null default 1 constraint "comparisonRow_format_known" check (format = 1),
+    body text not null,
+    constraint "comparisonRow_pk" primary key ("organizationId", generation, item)
+  )`
   ]
 ]

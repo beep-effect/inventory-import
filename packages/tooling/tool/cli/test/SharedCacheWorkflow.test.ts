@@ -28,6 +28,7 @@ import { parse } from "yaml"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { requiredNames } from "../src/commands/Ci/Census.rules.ts"
 import { workflowsFolder } from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
@@ -43,6 +44,8 @@ class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
 
 class Job extends S.Opaque<Job, { readonly brand: unique symbol }>()(
   S.Struct({
+    name: S.optionalKey(S.String),
+    if: S.optionalKey(S.String),
     environment: S.optionalKey(S.String),
     steps: S.Array(Step).pipe(S.optionalKey)
   })
@@ -69,8 +72,8 @@ const ciWorkflow = () => workflowSource("fleet-ci.yml").pipe(Effect.flatMap(S.de
 const shared = ["laws", "parts", "model"] as const
 
 /**
- * The jobs that run cached turbo tasks on pull requests alone and never write: each takes the shared cache read-only,
- * with no write environment and no `--force`.
+ * The jobs that run cached turbo tasks and never write: each takes the shared cache read-only, with no write
+ * environment. The plan runs the laws of a change of documents alone, and forces them in a merge group.
  */
 // literal-case: job names of the CI workflow
 const readOnlyShared = ["plan"] as const
@@ -94,6 +97,9 @@ const forced = ["laws", "parts", "model"] as const
  * package's `turbo.json`), and no run forces it, so a write there could keep a workstation's result.
  */
 const localOnly = ["reason"] as const
+
+/** The expression that adds `--force` to the plan's laws: a merge group's alone, as the plan runs none at night. */
+const planForce = "${{ github.event_name == 'merge_group' && '--force' || '' }}"
 
 /**
  * The turbo steps of a forcing job that do not force: the ledgers' laws, run again against the last passing push,
@@ -330,6 +336,28 @@ const expectedOn = (run: Run) => (name: string) => {
 
 const byName = Str.Order
 
+layer(here)("the two required names of fleet-ci.yml", (it) => {
+  it.effect(
+    "start on every run but a push to main, where nothing waits for them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const { jobs } = yield* ciWorkflow()
+      for (const required of requiredNames) {
+        const job = yield* Effect.fromOption(A.findFirst(R.values(jobs), (one) => one.name === required)).pipe(
+          Effect.orDie
+        )
+        // Without `always()` GitHub skips the job when one it waits for is red, and a skipped required job counts as passed.
+        expect(job.if, required).toMatch(/^\$\{\{ always\(\) && /)
+        const condition = Str.replace("always()", "always")(job.if ?? "")
+        for (const { run, github } of runs) {
+          const starts = evaluate({ github, always: true })(condition)
+          const toMain = github.event_name === "push" && github.ref === "refs/heads/main"
+          expect(O.map(starts, truthy), `${required}, ${run}`).toEqual(O.some(!toMain))
+        }
+      }
+    })
+  )
+})
+
 layer(here)("the shared cache in prepare-release.yml", (it) => {
   it.effect(
     "starts fresh by default and offers read-only replay before the same release cut",
@@ -393,7 +421,7 @@ layer(here)("the shared cache in ci.yml", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* ciWorkflow()
       const forcing = R.keys(R.filter(jobs, (job) => O.isSome(forceOf(job))))
-      expect(A.sort(forcing, byName)).toEqual(A.sort([...forced], byName))
+      expect(A.sort(forcing, byName)).toEqual(A.sort([...forced, ...readOnlyShared], byName))
       for (const name of forced) {
         // Every turbo step of a forcing job but the ledgers' replay forces, each by the same expression: a step that
         // lost its expression is named here, though the job's other steps still force.
@@ -409,6 +437,28 @@ layer(here)("the shared cache in ci.yml", (it) => {
           name
         ).toEqual(O.some(true))
       }
+    })
+  )
+
+  it.effect(
+    "the plan forces its laws in a merge group alone, and compares the ledgers as the laws job does",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const { jobs } = yield* ciWorkflow()
+      const stepsOf = (name: string) =>
+        R.get(jobs, name).pipe(
+          O.flatMap((job) => O.fromUndefinedOr(job.steps)),
+          O.getOrElse(A.empty<Step>)
+        )
+      const laws = A.filter(stepsOf("plan"), (step) => Str.includes("beep check laws")(step.run ?? ""))
+      expect(A.map(laws, (step) => step.name)).toEqual(["The root laws", "The documentation laws"])
+      for (const step of laws) expect(expressionsIn(step.run ?? ""), step.name ?? "").toContain(planForce)
+      const comparison = (name: string) =>
+        A.map(
+          A.filter(stepsOf(name), (step) => A.contains(unforcedSteps, step.name ?? "")),
+          (step) => ({ run: step.run, env: step.env })
+        )
+      expect(comparison("plan")).toHaveLength(1)
+      expect(comparison("plan")).toEqual(comparison("laws"))
     })
   )
 

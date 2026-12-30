@@ -7,9 +7,11 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
@@ -77,7 +79,9 @@ export declare namespace ItemKept {
  * **Details**
  *
  * `removed` and `kept` are the items the import's confirms created; `restored` and `keptReplaced` the replacements
- * they made. `keptRows` names each kept one, of either kind.
+ * they made. `keptRows` names each kept one, of either kind. `undoneRows` names the rows whose item was removed or
+ * put back and whose stored outcome may be a later confirm's. It is left out of the stored record when there are none,
+ * as in a record made before it was kept.
  *
  * @see {@link TakeBackWalk.Encoded} for fields such as `removed` and `restored`
  * @category models
@@ -88,7 +92,13 @@ export class TakeBackWalk extends S.Opaque<TakeBackWalk, { readonly brand: uniqu
     restored: S.Natural.annotateKey({ description: "Replacements the walk put back as they were" }),
     kept: S.Natural.annotateKey({ description: "Items the import created that the walk kept, changed since" }),
     keptReplaced: S.Natural.annotateKey({ description: "Replacements the walk kept, the item changed since" }),
-    keptRows: S.Array(ItemKept).annotateKey({ description: "The row of each item the walk kept, and why" })
+    keptRows: S.Array(ItemKept).annotateKey({ description: "The row of each item the walk kept, and why" }),
+    undoneRows: S.Array(RowKey).pipe(
+      S.annotateKey({
+        description: "The rows whose write the walk undid and that a later confirm may have given another outcome"
+      }),
+      emptyWhenLeftOut({ empty: A.empty<RowKey>(), isEmpty: A.isReadonlyArrayEmpty })
+    )
   }).pipe($I.annotate("TakeBackWalk", { description: "What a take-back's walk of the items did" }))
 ) {}
 export declare namespace TakeBackWalk {
@@ -104,5 +114,6 @@ export declare namespace TakeBackWalk {
     readonly kept: number
     readonly keptReplaced: number
     readonly keptRows: ReadonlyArray<ItemKept.Encoded>
+    readonly undoneRows?: ReadonlyArray<RowKey.Encoded>
   }
 }

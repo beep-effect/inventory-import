@@ -175,7 +175,8 @@ const serverCases: R.ReadonlyRecord<string, (client: Server) => Effect.Effect<un
         restored: 0,
         kept: 0,
         keptReplaced: 0,
-        keptRows: []
+        keptRows: [],
+        undoneRows: []
       })
     ),
   RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 }))
@@ -592,7 +593,16 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       yield* server.ConfirmImport(confirmInput)
       yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId, created: 0, updated: 0, skipped: [] })
       yield* server.TakeBackImport({ importId, seen: 1, kept: 0, keptReplaced: 0 })
-      const walk = { importId, takeBack: 2, removed: 0, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] }
+      const walk = {
+        importId,
+        takeBack: 2,
+        removed: 0,
+        restored: 0,
+        kept: 0,
+        keptReplaced: 0,
+        keptRows: [],
+        undoneRows: []
+      }
       const before = control.commits.length
       // A take-back the import never had records nothing.
       yield* server.MarkItemsTakenBack({ ...walk, takeBack: 9 })

@@ -166,7 +166,10 @@ export const recordXlsx = Effect.fn("parity.recordXlsx")(function* (): Effect.fn
           bytes,
           sheet: item.sheet,
           notes: []
-        }).pipe(Effect.result)
+        }).pipe(
+          Effect.catchTag("RefusedFile", ({ problem }) => Effect.fail(problem)),
+          Effect.result
+        )
         yield* written({ result, file: path.join(folder, "xlsx-expected", `${item.name}.json`) })
       }),
       { concurrency: 1, discard: true }

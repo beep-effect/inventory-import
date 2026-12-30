@@ -24,7 +24,7 @@ import { fenceModule, fencesAmong, testName } from "../src/commands/Docs/Example
 import { ExamplesRun } from "../src/commands/Docs/Examples.schema.ts"
 import { docsExamples, examplesSentence } from "../src/commands/Docs/Examples.task.ts"
 import { linesOf } from "../src/commands/Laws/internal/lines.ts"
-import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
+import { commentsOf } from "../src/commands/Laws/internal/tryCode.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 /** A source whose doc block holds one example, its fence opened with `info` and its code `code`. */
@@ -46,7 +46,7 @@ const example = (input: { readonly info: string; readonly code: ReadonlyArray<st
     "\n"
   )
 
-const fences = (source: string) => fencesAmong(parsedAs({ file: "a.ts", source }).comments, linesOf(source))
+const fences = (source: string) => fencesAmong(commentsOf({ file: "a.ts", source }), linesOf(source))
 
 const module = (code: string) =>
   Result.map(

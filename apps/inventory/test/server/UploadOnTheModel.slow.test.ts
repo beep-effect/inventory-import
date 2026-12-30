@@ -53,11 +53,10 @@ import { UploadAttemptsD1 } from "@inventory/catalog-host/UploadAttemptsD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import { Models } from "../../src/server/Models.service.ts"
+import { modelsOnD1 } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
@@ -73,7 +72,7 @@ const modelsWatched = Layer.unwrap(
     Effect.sync(() => {
       const memory = InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() })
       MutableRef.set(hostHeld, O.some(memory.control))
-      return Models.inMemoryOn({ platform: memory.layer, catalogStores: CatalogStoresD1 })
+      return modelsOnD1({ platform: memory.layer })
     })
   )
 )

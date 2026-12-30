@@ -47,13 +47,14 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
+import type { AccessModelPorts } from "@inventory/access-domain/Access.model"
 import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
-import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
 import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
 import type { MemberCommandsShape } from "@inventory/access-domain/People/MemberCommands.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
+import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
@@ -147,6 +148,7 @@ import { statedCallerHeader } from "@inventory/knowledge-contract/values/StatedC
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
 import { KnowledgeServer } from "@inventory/knowledge-domain/KnowledgeServer.api"
+import { AccessStoresD1 } from "@inventory/model-app/AccessHost"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import {
@@ -362,8 +364,8 @@ const answeredOver =
       )
     )
 
-/** A memory host `platform` and the catalog's `catalogStores`, which the models in this Worker's memory are hosted on. */
-type MemoryHost<A, E, R, E2, R2> = {
+/** A memory host `platform` and the stores of the catalog and access models, which this Worker's memory hosts them on. */
+type MemoryHost<A, E, R, E2, R2, E3, R3> = {
   readonly departure?: Effect.Success<ReturnType<typeof departureOn>>
   readonly platform: Layer.Layer<A | Platform, E, R>
   readonly catalogStores: Layer.Layer<
@@ -387,6 +389,7 @@ type MemoryHost<A, E, R, E2, R2> = {
     E2,
     R2
   >
+  readonly accessStores: Layer.Layer<AccessModelPorts, E3, R3>
 }
 
 /**
@@ -509,23 +512,22 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
   }
 
   /**
-   * In this Worker's memory, on a memory host `platform` and the catalog's `catalogStores`: the model Worker's own
-   * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
-   * holds, so a call is
-   * judged here as it is there. Built once for the Worker's life, so the day's count lasts until the dev server
+   * In this Worker's memory, on the platform and stores of its `host`: the model Worker's own composition (`modelsOn`),
+   * behind the model Worker's own sessions over the one session lookup this Worker already holds, so a call is judged
+   * here as it is there. Built once for the Worker's life, so the day's count lasts until the dev server
    * restarts. A live read needs a request that can be upgraded, which Effect's web adapter does not give: the Worker
    * lays `liveReadsOn` over these, and without it a live read is answered 400.
    */
-  static readonly inMemoryOn = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
+  static readonly inMemoryOn = <A, E, R, E2, R2, E3, R3>(host: MemoryHost<A, E, R, E2, R2, E3, R3>) =>
     Models.overHosted().pipe(Layer.provide(Models.hostedInMemory(host)))
 
   /**
-   * The models `inMemoryOn` hosts, on a memory host `platform` and the catalog's `catalogStores`: the model Worker's own
+   * The models `inMemoryOn` hosts, on the platform and stores of its `host`: the model Worker's own
    * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
    * holds. A test that sends what the model Worker itself sends builds these once and gives them to `overHosted` as
-   * well. The access and knowledge models are hosted on their stores' twins in memory.
+   * well. The knowledge model is hosted on its stores' twins in memory.
    */
-  static readonly hostedInMemory = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
+  static readonly hostedInMemory = <A, E, R, E2, R2, E3, R3>(host: MemoryHost<A, E, R, E2, R2, E3, R3>) =>
     modelsOn({
       ...R.getSomes({ departure: O.fromUndefinedOr(host.departure) }),
       platform: host.platform,
@@ -540,7 +542,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         })
       ),
       catalogStores: host.catalogStores,
-      accessStores: AccessModelStoresMemory,
+      accessStores: host.accessStores,
       knowledgeStores: KnowledgeModelStoresMemory,
       // Every Api here runs in this one process, so a key of its own signs and checks every receipt.
       receipts: processReceiptKey
@@ -692,10 +694,25 @@ const settleLimit = Duration.seconds(30)
 const settleTick = Duration.millis(5)
 
 /**
+ * The app's models on `host.platform`, their catalog and access stores on this Worker's own D1 database. The people
+ * and the activity a model lists are then the rows sign-in and the seed wrote there.
+ *
+ * @category constructors
+ */
+export const modelsOnD1 = <A, E, R>(
+  host: Pick<MemoryHost<A, E, R, never, never, never, never>, "platform" | "departure">
+) =>
+  Models.inMemoryOn({
+    ...host,
+    catalogStores: CatalogStoresD1,
+    accessStores: AccessStoresD1.pipe(Layer.provide(OrganizationMirror.none))
+  })
+
+/**
  * The app's models in this Worker's memory on `Domain.InMemory`'s platform, which stamps commands with the wall clock
  * (`bun run dev`), and `settled`: done once the platform has no delivery queued or running, or after `settleLimit`.
- * The catalog's projections and queries write and read its two stores on this Worker's own D1 database, the one the
- * model's Worker is bound to when it runs.
+ * The projections and queries of the catalog and of the people write and read this Worker's own D1 database, the one
+ * the model's Worker is bound to when it runs ({@link modelsOnD1}).
  *
  * **Details**
  *
@@ -715,7 +732,7 @@ export const inMemoryHost = () => {
   }).pipe(Effect.timeoutOption(settleLimit), Effect.asVoid)
   const models = Layer.unwrap(
     departureOn({ trial: () => O.none(), history: O.none() }).pipe(
-      Effect.map((departure) => Models.inMemoryOn({ platform: made.layer, catalogStores: CatalogStoresD1, departure }))
+      Effect.map((departure) => modelsOnD1({ platform: made.layer, departure }))
     )
   )
   return { models, settled }
@@ -1542,17 +1559,17 @@ const memberActSent = Effect.fnUntraced(function* (act: {
 })
 
 /**
- * Sends an organization's people acts to the access model as the person making the request, once the model holds the
- * organization as founded: whether it does from `OrganizationRecord` on the server Api, the add on the server Api,
+ * Sends an organization's people acts to the access model as the person making the request: whether an operator
+ * has founded the organization from `OrganizationRecord` on the server Api, the add on the server Api,
  * the change of a role, the removal and the people on the member Api, each carrying the request's session cookie and
  * page member header, so the model judges the sender itself. A refusal the model declares comes back typed; anything
  * else (a model that cannot be reached, a session the model refuses) is `StorageUnavailable`, as a records store that
- * cannot be reached is today. Each act answers where the model committed it, signed, so the people read waits for
+ * cannot be reached is. Each act answers where the model committed it, signed, so the people read waits for
  * those commits (`atLeast`), as the catalog's import commands do.
  *
  * **Details**
  *
- * decision: 2026-12-16-an-organizations-people-writes-move-to-the-model-at-its-founding
+ * decision: 2026-12-29-people-are-changed-only-after-an-organization-is-set-up
  *
  * @category layers
  */

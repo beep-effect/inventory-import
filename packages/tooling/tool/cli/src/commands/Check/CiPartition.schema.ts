@@ -1002,8 +1002,9 @@ export declare namespace Partition {
  * **Details**
  *
  * The census's three events, and the nightly forced run of everything on `main`: `schedule` when the night starts
- * it, `workflow_dispatch` when a person asks for it again (`gh workflow run ci.yml --ref main`). Every event but a pull
- * request allocates every partition, but those that start on a pull request alone.
+ * it, `workflow_dispatch` when a person asks for it again (`gh workflow run ci.yml --ref main`). A pull
+ * request, a merge group and the merge queue's push to `main` allocate what the change reaches; any other push and the
+ * night allocate every partition, but those that start on a pull request alone.
  *
  * @see {@link PlanEvent.Encoded} for the input alternatives including `"pull_request"` and `"merge_group"`
  * @category models

@@ -29,7 +29,7 @@ import {
   lawsOf
 } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { changedSince, gitBlob, lockAt, packagesAt, workspacePackages } from "./CheckChange.task.ts"
+import { gitBlob, lockAt, packagesAt, touchedSince, workspacePackages } from "./CheckChange.task.ts"
 import type { ChangeProfile, ProfileJob } from "./CheckProfile.schema.ts"
 import {
   ChangeRead,
@@ -293,7 +293,8 @@ export const readChange = Effect.fn("Check.profile.readChange")(function* (
   const line = yield* merge.pipe(O.map(readLine), Effect.transposeOption)
   const from = O.filter(line, Str.isNonEmpty)
   if (O.isNone(from)) return ChangeRead.cases.Unread.make({ why: `HEAD has no merge base with ${base}` })
-  const changed = yield* changedSince(from.value).pipe(Effect.option)
+  // Both names of a moved file: one that left a package for a documents folder is a change to that package.
+  const changed = yield* touchedSince(from.value).pipe(Effect.option)
   if (O.isNone(changed)) return ChangeRead.cases.Unread.make({ why: "git could not list the changed files" })
   const facts = yield* profileFacts().pipe(Effect.result)
   if (Result.isFailure(facts))

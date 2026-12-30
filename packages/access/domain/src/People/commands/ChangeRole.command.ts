@@ -22,6 +22,7 @@ import {
   LastAdmin,
   NotPermitted,
   OperatorNotPermitted,
+  OrganizationNotFounded,
   PersonNotFound,
   openMembership
 } from "../Membership.rejection.ts"
@@ -43,7 +44,7 @@ export class Command extends Domain.Command(
     middleware: [Session],
     input: { organizationId: OrganizationId, memberId: MemberId, by: MemberId, role: Role },
     events: [RoleChanged.Event, RoleChangeCounted.Event],
-    rejects: [NotPermitted, OperatorNotPermitted, PersonNotFound, LastAdmin]
+    rejects: [NotPermitted, OperatorNotPermitted, OrganizationNotFounded, PersonNotFound, LastAdmin]
   },
   $I.named("ChangeRole", { description: "Change a member's role, as an admin of their organization" })
 ) {}

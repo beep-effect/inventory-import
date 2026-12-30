@@ -221,6 +221,26 @@ describe("orchestrator sweep", () => {
     expect(A.map(report.rows, (row) => row.introduced)).toStrictEqual([[], ["Lint"]])
   })
 
+  it("leaves a red required name out beside the red job it adds up, since a push to main has no such job", () => {
+    const summary = jobOf({ name: "Fleet / Check, test and build", conclusion: "failure" })
+    const cause = jobOf({ name: "Fleet / Types", conclusion: "failure" })
+    const rowOf = (jobs: ReadonlyArray<WorkflowJob>) =>
+      onlyRow(
+        swept({
+          heads: [SweepHead.make({ pull: pullOf({ number: 13 }), runs: [runOf({ id: 131, conclusion: "failure" })] })],
+          jobs: [[131, jobs]]
+        }).rows
+      )
+    const inherited = rowOf([cause, summary])
+    expect([inherited.standing, inherited.inherited, inherited.introduced]).toStrictEqual([
+      "RedInherited",
+      ["Fleet / Types"],
+      []
+    ])
+    // Red by itself, it is the only thing that says so.
+    expect(rowOf([summary]).introduced).toStrictEqual(["Fleet / Check, test and build"])
+  })
+
   it("matches Fleet-prefixed and unprefixed job names when attributing inherited reds", () => {
     const fleetMain = mainWith([["Fleet / The root laws", "Red"]])
     expect(A.fromIterable(mainRedJobs(fleetMain))).toStrictEqual(["The root laws"])
