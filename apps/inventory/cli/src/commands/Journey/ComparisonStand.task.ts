@@ -13,7 +13,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as FileSystem from "effect/FileSystem"
-import { identity } from "effect/Function"
+import { flow, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
@@ -26,7 +26,9 @@ import type * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as HttpClient from "effect/http/HttpClient"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { LogPosition } from "@inventory/catalog-contract/Comparison/values/LogPosition.value"
 import { ChangeLog } from "@inventory/catalog-domain/Comparison/ChangeLog.port"
+import type { LogPage } from "@inventory/catalog-domain/Comparison/values/LogPage.value"
 import { RelayOutcome } from "@inventory/catalog-domain/Comparison/values/RelayOutcome.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -39,6 +41,7 @@ import { locked } from "../Feed/FeedLock.task.ts"
 import { relayed } from "../Feed/FeedRelay.task.ts"
 import { offeringFeed, runningFeed } from "../Feed/FeedSite.task.ts"
 import { electricAnswers } from "../Feed/FeedStart.task.ts"
+import { databaseFaults } from "./ComparisonFaults.task.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import type { Journey } from "./Journey.service.ts"
@@ -74,8 +77,8 @@ const becomes =
     )
 
 /**
- * Start this checkout's feed for the length of the scope. Refuse one that is already there: the journey removes the
- * copy when it ends, and a first sync needs an empty one.
+ * Start this checkout's feed for the length of the scope. One that is already there is refused and left alone: the
+ * journey removes the copy when it ends, and a first sync needs an empty one.
  *
  * @category programs
  */
@@ -84,12 +87,9 @@ export const feedForJourney = Effect.fn("journey.feed.start")(function* (): Effe
   JourneyFailed,
   FeedServices | Scope.Scope
 > {
-  const project = yield* feedProject.pipe(feedStep)
-  const there = yield* project.secrets.pipe(feedStep)
-  yield* ensure("This checkout already has an inventory feed. Remove it with bun run beep app feed down.")(
-    O.isNone(there)
-  )
-  yield* Effect.addFinalizer(() =>
+  // Whether a feed is there is asked under the lock that starts one. Asked before it, a feed that somebody else is
+  // just starting would be taken for the journey's own and removed. A start that failed left nothing to remove.
+  yield* Effect.acquireRelease(locked("fresh").pipe(feedStep), () =>
     locked("down").pipe(
       feedStep,
       Effect.catch(({ message }) =>
@@ -97,7 +97,6 @@ export const feedForJourney = Effect.fn("journey.feed.start")(function* (): Effe
       )
     )
   )
-  yield* locked("up").pipe(feedStep)
 })
 
 /** How one pass of the relay ended for every organization. */
@@ -124,22 +123,29 @@ export interface Stand {
   readonly origin: string
   /** Changes of the inventory that the relay has still to take or to prune. */
   readonly outbox: Effect.Effect<number, StepThrew>
-  /** Injected fault: the inventory's log takes a new name, as in a replaced database. */
-  readonly renewSource: Effect.Effect<number, StepThrew>
+  /** Injected faults: a replaced database, sessions that ended, and an entry of the change log that is spoiled or gone. */
+  readonly database: ReturnType<typeof databaseFaults>
+  /** One pass of the relay, however it ends for each organization. */
+  readonly pass: Effect.Effect<ReadonlyArray<RelayOutcome>, JourneyFailed, FeedServices>
   /** One pass of the relay, which must leave every organization current. */
   readonly relay: Effect.Effect<Pass, JourneyFailed, FeedServices>
   /** One pass that breaks after PostgreSQL committed an organization's new changes, before D1 is told. */
   readonly crash: (before: Pass) => Effect.Effect<void, JourneyFailed, FeedServices>
-  /** How many rows of the copy hold this item at this cost. */
-  readonly copied: (row: CopiedCost) => Effect.Effect<number, JourneyFailed, FeedServices>
+  /** One pass that is handed the changes after `before` a second time. It must leave every organization current. */
+  readonly replay: (before: Pass) => Effect.Effect<void, JourneyFailed, FeedServices>
+  /** The PostgreSQL transaction that wrote each row of the copy with this item at this cost. */
+  readonly copied: (row: CopiedCost) => Effect.Effect<ReadonlyArray<string>, JourneyFailed, FeedServices>
   /** Injected fault: one row of the copy gets an older cost, as if its last update had been missed. */
   readonly missUpdate: (
     row: CopiedCost & { readonly older: string }
   ) => Effect.Effect<void, JourneyFailed, FeedServices>
-  readonly restartElectric: Effect.Effect<void, JourneyFailed, FeedServices>
-  /** Electric comes back to a database that no longer has its replication slot. */
-  readonly loseSlot: Effect.Effect<void, JourneyFailed, FeedServices>
+  /** Electric stops, `meanwhile` runs, and Electric comes back. */
+  readonly restartElectric: Outage
+  /** As a restart, but the replication slot is dropped before `meanwhile` runs. */
+  readonly loseSlot: Outage
 }
+
+type Outage = <E, R>(meanwhile: Effect.Effect<void, E, R>) => Effect.Effect<void, E | JourneyFailed, R | FeedServices>
 
 interface CopiedCost {
   readonly sku: string
@@ -147,10 +153,10 @@ interface CopiedCost {
 }
 
 const relayOnce = Effect.fn("journey.feed.relay")(function* (
-  origin: string
+  asked: Parameters<typeof relayed>[0]
 ): Effect.fn.Return<Pass, JourneyFailed, FeedServices> {
   const start = yield* Clock.currentTimeMillis
-  const outcomes = yield* relayed({ origin: new URL(origin), logged: identity }).pipe(feedStep)
+  const outcomes = yield* relayed(asked).pipe(feedStep)
   const ms = (yield* Clock.currentTimeMillis) - start
   yield* ensure(`The relay left an organization behind. ${relayText(outcomes)}`)(
     A.isReadonlyArrayNonEmpty(outcomes) && A.every(outcomes, RelayOutcome.guards.Current)
@@ -178,6 +184,28 @@ const crashed = (origin: string) =>
     yield* ensure("The relay did not break between the copy's commit and its acknowledgment.")(
       Exit.isFailure(ended) && refused === 1
     )
+  })
+
+const replayed = (origin: string) =>
+  Effect.fnUntraced(function* (before: Pass): Effect.fn.Return<void, JourneyFailed, FeedServices> {
+    let handed = 0
+    yield* relayOnce({
+      origin: new URL(origin),
+      logged: (log) =>
+        ChangeLog.of({
+          ...log,
+          read: Effect.fnUntraced(function* (asked): Effect.fn.Return<O.Option<LogPage>, StorageUnavailable> {
+            const held = HashMap.get(before.heads, asked.organizationId).pipe(
+              O.filter((position) => handed === 0 && asked.after > position)
+            )
+            if (O.isNone(held)) return yield* log.read(asked)
+            const page = yield* log.read({ ...asked, after: LogPosition.make(held.value) })
+            handed += O.match(page, { onNone: () => 0, onSome: ({ entries }) => entries.length })
+            return page
+          })
+        })
+    })
+    yield* ensure("The change that the copy already held was not handed to the relay again.")(handed === 1)
   })
 
 /** One statement run as the copy's owner. It gives the rows alone, and the statement holds no secret. */
@@ -222,10 +250,9 @@ const electricDrills = ({ known, port }: { readonly known: FeedSecrets; readonly
     const left = yield* ask("SELECT count(*) FROM pg_replication_slots")
     yield* ensure("The replication slot was not dropped.")(left === "0")
   })
-  return {
-    restartElectric: stop.pipe(Effect.andThen(start)),
-    loseSlot: stop.pipe(Effect.andThen(dropSlot), Effect.andThen(start))
-  }
+  const restartElectric: Outage = (meanwhile) => stop.pipe(Effect.andThen(meanwhile), Effect.andThen(start))
+  const loseSlot: Outage = (meanwhile) => restartElectric(dropSlot.pipe(Effect.andThen(meanwhile)))
+  return { restartElectric, loseSlot }
 }
 
 /**
@@ -243,18 +270,24 @@ export const comparisonStand = Effect.fn("journey.feed.stand")(function* (): Eff
   const { known, electric } = running.value
   const offering = yield* offeringFeed().pipe(feedStep)
   const rehearsal = yield* builtOffline.pipe(JourneyFailed.mapError())
-  const { origin, outbox, renewSource } = yield* offlineApp.pipe(
+  const { origin, outbox, write } = yield* offlineApp.pipe(
     Effect.provideContext(rehearsal),
     Effect.provideService(ConfigProvider.ConfigProvider, offering)
   )
   const ask = psql(known)
+  const plain = { origin: new URL(origin), logged: identity }
   return {
     origin,
     outbox,
-    renewSource,
-    relay: relayOnce(origin),
+    database: databaseFaults(write),
+    pass: relayed(plain).pipe(feedStep),
+    relay: relayOnce(plain),
     crash: crashed(origin),
-    copied: (row) => ask(`SELECT count(*) FROM "comparisonRow" WHERE ${itemAt(row)}`).pipe(Effect.map(Number)),
+    replay: replayed(origin),
+    copied: (row) =>
+      ask(`SELECT xmin FROM "comparisonRow" WHERE ${itemAt(row)}`).pipe(
+        Effect.map(flow(Str.split("\n"), A.filter(Str.isNonEmpty)))
+      ),
     missUpdate: Effect.fnUntraced(function* (row): Effect.fn.Return<void, JourneyFailed, FeedServices> {
       const changed = yield* ask(
         `UPDATE "comparisonRow" SET body = replace(body, '"unitCost":"${row.cost}"', '"unitCost":"${row.older}"') WHERE ${itemAt(row)} RETURNING 1`

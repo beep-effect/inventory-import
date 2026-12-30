@@ -1,14 +1,17 @@
 /**
- * Who may read the inventory's copy: two organizations that store the same SKU, a member removed while an answer is
- * held, and what the Prepare page says before it knows whether a copy would be kept.
+ * Who may read the inventory's copy: two organizations that store the same SKU, also while the relay cannot read the
+ * changes of one, a member removed while an answer is held, a session that ended, and what the Prepare page says before
+ * it knows whether a copy would be kept.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -16,8 +19,11 @@ import * as Struct from "effect/Struct"
 import type { Page, Route } from "playwright-core"
 
 import { offlineScopeHeader } from "@inventory/access-host/OfflineMember"
+import { RelayOutcome } from "@inventory/catalog-domain/Comparison/values/RelayOutcome.value"
 
 import { feedPaths } from "../../../../src/server/ComparisonFeed.data.ts"
+import { relayText } from "../Feed/Feed.rules.ts"
+import type { EntryFault } from "./ComparisonFaults.task.ts"
 import { changeCost, compared, connected, importOne, insert, verifiedAfter } from "./ComparisonScreens.task.ts"
 import type { FeedServices, Stand } from "./ComparisonStand.task.ts"
 import type { StepThrew } from "./Journey.errors.ts"
@@ -96,6 +102,12 @@ const copyRead = (page: Page) =>
     return Struct.assign(answer, { text })
   })
 
+/** The marks of one member's two memberships: Example Works is `here`, Sample Supply is `there`. */
+interface Marks {
+  readonly here: string
+  readonly there: string
+}
+
 /** The answer holds the item at `own` cost and never at `other`. */
 const holdsOnly = (answer: { readonly status: number; readonly text: string }) =>
   Effect.fnUntraced(function* (cost: {
@@ -126,7 +138,7 @@ export const twoOrganizations = ({
   Effect.fnUntraced(function* (input: {
     readonly cost: string
     readonly owner: Profile
-  }): Effect.fn.Return<void, Failure, FeedServices | FileSystem.FileSystem | Scope.Scope> {
+  }): Effect.fn.Return<Marks, Failure, FeedServices | FileSystem.FileSystem | Scope.Scope> {
     const other = "21.07"
     const session = yield* connected(run)(input.owner)
     yield* signIn(run)({ page: session.page, member: elena })
@@ -154,6 +166,82 @@ export const twoOrganizations = ({
     yield* holdsOnly(again)({ own: other, other: input.cost })
     yield* switchTo(admin)("Example Works")
     yield* run.mark("Two organizations read their own copy at one address")
+    return { here, there }
+  })
+
+/**
+ * The relay cannot read one organization's change, or finds it gone. That organization's copy stays as it was last
+ * published, and the other takes its own change in the same pass. Once the entry is back, so is the organization.
+ *
+ * @category programs
+ */
+export const stopsAlone = ({
+  run,
+  stand,
+  admin
+}: {
+  readonly run: Rehearsal
+  readonly stand: Stand
+  readonly admin: Page
+}) =>
+  Effect.fnUntraced(function* (input: {
+    readonly fault: EntryFault
+    readonly marks: Marks
+    /** What Example Works published last, what it stores next, and what Sample Supply stores beside it. */
+    readonly costs: { readonly before: string; readonly here: string; readonly there: string }
+  }): Effect.fn.Return<void, Failure, FeedServices> {
+    const { fault, marks, costs } = input
+    const read = copyRead(admin)
+    yield* changeCost(run)(admin)(costs.here)
+    const { mend } = yield* stand.database.harmEntry({ cost: costs.here, fault })
+    yield* switchTo(admin)("Sample Supply")
+    yield* changeCost(run)(admin)(costs.there)
+    const outcomes = yield* stand.pass
+    const [stopped, others] = A.partition(outcomes, (outcome) =>
+      RelayOutcome.guards.Stopped(outcome) ? Result.succeed(outcome.reason) : Result.fail(outcome.kind)
+    )
+    yield* ensure(`One organization alone was to stop (${fault}). ${relayText(outcomes)}`)(
+      Eq.equals(stopped, [fault]) && Eq.equals(others, ["Current"])
+    )
+    const second = yield* read(marks.there)
+    yield* holdsOnly(second)({ own: costs.there, other: costs.here })
+    yield* switchTo(admin)("Example Works")
+    const first = yield* read(marks.here)
+    yield* holdsOnly(first)({ own: costs.before, other: costs.here })
+    yield* mend
+    yield* stand.relay
+    const mended = yield* read(marks.here)
+    yield* holdsOnly(mended)({ own: costs.here, other: costs.there })
+    yield* run.mark(`One organization stopped alone (${fault})`)
+  })
+
+/**
+ * The browser of a member whose session has ended still holds its cookie, and gets nothing of the copy it could read a
+ * moment before.
+ *
+ * @category programs
+ */
+export const sessionEnded = ({
+  run,
+  stand,
+  admin
+}: {
+  readonly run: Rehearsal
+  readonly stand: Stand
+  readonly admin: Page
+}) =>
+  Effect.fnUntraced(function* (input: {
+    readonly mark: string
+    readonly cost: { readonly own: string; readonly other: string }
+  }): Effect.fn.Return<{ readonly status: number }, Failure> {
+    const read = copyRead(admin)(input.mark)
+    const before = yield* read
+    yield* holdsOnly(before)(input.cost)
+    yield* stand.database.endSessions
+    const { status, text } = yield* read
+    yield* ensure("The copy was given to a session that had ended.")(status === 401 && Str.isEmpty(text))
+    yield* run.mark("A session that ended reads nothing")
+    return { status }
   })
 
 /**
