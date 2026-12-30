@@ -27,7 +27,30 @@ the supplied Drizzle statements on a single Effect SQL connection. The caller he
 | `Upgrade` | A migration failed and was rolled back, the list of versions has a hole or could not be read, or the service could not be made |
 | `Transaction` | The database is open, and a statement or a commit failed |
 
-The versions are read before any migration runs. A full disk has no cause of its own.
+The versions are read before any migration runs.
+
+`because` says what the browser answered when it refused to store the files: `Full` when it had no room left, `Refused`
+for every other reason. The browser's own estimate of free space is not asked, because it can be wrong by gigabytes.
+
+## A save the browser refused
+
+PGlite runs a statement in memory and copies the changed files to IndexedDB afterwards. A refused copy does not undo the
+statement. From that refusal on, the driver copies nothing more and every transaction fails with the same reason, so
+the last saved state stays the last.
+
+| Call | What it does |
+| --- | --- |
+| `access` | `Writing`, `Reading`, or none after a refusal or a discard |
+| `discard` | Closes the engine and keeps the Web Lock |
+| `open("Writing")` | Opens the last saved state again under the same lock. It is refused while the disk is full |
+| `keepReserve` | Stores the `reserve` named to the layer unless it is there: random bytes in a database of their own |
+| `giveUpReserve` | Deletes the reserve. A full disk then has room for `open("Writing")` |
+| `open("Reading")` | Opens the last saved state without storing anything, so it needs no room. A change is refused |
+
+When the first opening for writing finds the disk full, the service opens for reading instead.
+
+Give up the reserve only after `discard`. Do not store it again straight after a rescue, because the next change may need
+that room.
 
 ## Boundaries
 
@@ -38,7 +61,8 @@ Bundle append-only migration steps from trusted source code. The driver supplies
 ## Verify
 
 Run `bun run test` here for the competing writer, duplicate key, upgrade rollback, corrected migration and
-stale writer cases, and for each cause of a database that did not open. The disk tests use temporary directories. Browser storage and policy need a built app check.
+stale writer cases, and for each cause of a database that did not open. Those tests use temporary directories. The full disk tests use
+an IndexedDB in memory with a limit a test sets. Browser storage and policy need a built app check.
 
 ## Related docs
 

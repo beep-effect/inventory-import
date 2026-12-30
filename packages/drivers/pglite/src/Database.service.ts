@@ -1,6 +1,7 @@
 /**
  * A worker holds the Web Lock until the last statement has finished and PGlite has closed.
- * A single scoped Effect client runs both the bundled migrations and every Drizzle transaction.
+ * One Effect client at a time runs both the bundled migrations and every Drizzle transaction. After the browser refused
+ * to store the files, the owner replaces the engine under the same lock.
  *
  * @packageDocumentation
  */
@@ -10,10 +11,13 @@ import * as PgliteMigrator from "@effect/sql-pglite/PgliteMigrator"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 
@@ -24,6 +28,9 @@ import { requestLock } from "@beep/browser/Locks"
 import { browserLocks } from "@beep/browser/Window"
 
 import { $I } from "./internal/identity.ts"
+import type { Reserve } from "./internal/reserve.ts"
+import { giveUp, keep } from "./internal/reserve.ts"
+import { SavedFiles } from "./internal/savedFiles.ts"
 
 /**
  * A private browser database operation did not finish
@@ -38,6 +45,9 @@ import { $I } from "./internal/identity.ts"
  *
  * Retrying does not help with `Newer`. Only a build that knows the later migrations opens the database.
  *
+ * `because` is what the browser said when it refused to store the files. Its own estimate of free space is not asked:
+ * it can report gigabytes while a save is refused.
+ *
  * @see {@link DatabaseFailure.Encoded} for the shape copied between runtimes.
  * @category errors
  */
@@ -48,7 +58,12 @@ export class DatabaseFailure extends S.TaggedError<DatabaseFailure, { readonly b
   {
     during: S.Literals(["Open", "Newer", "Upgrade", "Transaction"]).annotateKey({
       description: "The operation to retry, or Newer when a later version of the app saved the database"
-    })
+    }),
+    because: S.Literals(["Full", "Refused"])
+      .annotateKey({
+        description: "Full when the browser had no room left to store the files, Refused for every other reason"
+      })
+      .pipe(S.withConstructorDefault(Effect.succeed("Refused" as const)))
   },
   { description: "A private browser database operation did not finish" }
 ) {}
@@ -62,6 +77,7 @@ export declare namespace DatabaseFailure {
   export interface Encoded {
     readonly _tag: "DatabaseFailure"
     readonly during: "Open" | "Newer" | "Upgrade" | "Transaction"
+    readonly because: "Full" | "Refused"
   }
 }
 
@@ -73,13 +89,55 @@ export declare namespace DatabaseFailure {
 export interface Builders extends Pick<Pg.EffectPgDatabase, "select" | "insert" | "update" | "delete"> {}
 
 /**
+ * Whether the database stores changes or only shows its last saved state
+ *
+ * @see {@link Access.Encoded} for the words as they are written.
+ * @category models
+ */
+export const Access = S.Literals(["Writing", "Reading"]).pipe(
+  $I.annotate("Access", { description: "Whether the database stores changes or only shows its last saved state" })
+)
+export type Access = typeof Access.Type
+export declare namespace Access {
+  /**
+   * The word itself, as it is written.
+   *
+   * @see {@link Access} for what each word means
+   * @category models
+   */
+  export type Encoded = "Writing" | "Reading"
+}
+
+/**
  * A scoped connection after all migrations have committed.
+ *
+ * **Details**
+ *
+ * Once the browser refused to store the files, the engine holds changes that were never saved. Every later
+ * transaction then fails with the reason of that refusal until {@link DatabaseShape.open} has opened the last saved
+ * state again.
  *
  * @category services
  */
 export interface DatabaseShape {
-  /** The number of migrations applied on this open. */
+  /** The number of migrations applied when the database was first opened. */
   readonly applied: number
+  /** None after a refused copy or a discard, until the database is opened again. */
+  readonly access: Effect.Effect<O.Option<Access>>
+  /** Closes the engine. What the browser refused to store is gone with it. The lock stays held, so no other owner can open the database. */
+  readonly discard: Effect.Effect<void>
+  /**
+   * Opens the last saved state again, without anything a refused copy left in memory. For `Reading` nothing is copied
+   * back, so it needs no room, and a migration that is still missing runs in memory only.
+   */
+  readonly open: (access: Access) => Effect.Effect<void, DatabaseFailure>
+  /**
+   * Stores the reserve unless it is there. Call it when there is room, never straight after a rescue: the next change
+   * may need that room.
+   */
+  readonly keepReserve: Effect.Effect<void, DatabaseFailure>
+  /** Deletes the reserve, so that a full disk has room to open the database for writing once more. */
+  readonly giveUpReserve: Effect.Effect<void, DatabaseFailure>
   /** A result is delivered only after commit. Any failure rolls back the whole callback. */
   readonly transaction: <T, E, Env>(
     run: (tx: Builders) => Effect.Effect<T, E, Env>
@@ -88,6 +146,9 @@ export interface DatabaseShape {
 
 const unavailable = () => DatabaseFailure.make({ during: "Open" })
 const upgradeFailed = () => DatabaseFailure.make({ during: "Upgrade" })
+
+const saved = "idb://"
+const isSaved = Str.startsWith(saved)
 
 // Acquire the lock first. Scope finalizers close the engine before the browser can admit its successor.
 const own = (name: string) =>
@@ -99,29 +160,40 @@ const own = (name: string) =>
       )
   })
 
-const connection = ({
-  dataDir,
-  beforeOpen
-}: {
-  readonly dataDir: string
-  readonly beforeOpen: Effect.Effect<void, DatabaseFailure>
-}) =>
+// An engine that never became ready refuses to close, and its connection to IndexedDB would stay open.
+const letGo = (files: O.Option<SavedFiles>) =>
+  files.pipe(
+    O.map((held) => Effect.promise(() => held.closeFs())),
+    Effect.transposeOption,
+    Effect.ignoreCause({ log: "Debug", message: "An engine that did not open could not close its files" })
+  )
+
+const engine = (input: { readonly dataDir: string; readonly files: O.Option<SavedFiles> }) =>
+  Effect.acquireRelease(
+    Effect.tryPromise({
+      try: () =>
+        PGlite.create({
+          relaxedDurability: false,
+          ...O.match(input.files, { onNone: () => ({ dataDir: input.dataDir }), onSome: (fs) => ({ fs }) })
+        }),
+      catch: unavailable
+    }).pipe(Effect.tapError(() => letGo(input.files))),
+    (opened) => Effect.promise(() => opened.close())
+  )
+
+const connection = (input: { readonly dataDir: string; readonly files: O.Option<SavedFiles> }) =>
   Layer.unwrap(
-    Effect.gen(function* () {
-      if (Str.startsWith(dataDir, "idb://")) yield* own(dataDir)
-      yield* beforeOpen
-      const liveClient = yield* Effect.acquireRelease(
-        Effect.tryPromise({ try: () => PGlite.create({ dataDir, relaxedDurability: false }), catch: unavailable }),
-        (engine) => Effect.promise(() => engine.close())
-      )
-      return PgliteClient.layer({ liveClient }).pipe(
-        Layer.catch(() =>
-          Layer.effectContext<PgliteClient.PgliteClient | SqlClient.SqlClient, DatabaseFailure, never>(
-            unavailable().pipe(Effect.fail)
+    engine(input).pipe(
+      Effect.map((liveClient) =>
+        PgliteClient.layer({ liveClient }).pipe(
+          Layer.catch(() =>
+            Layer.effectContext<PgliteClient.PgliteClient | SqlClient.SqlClient, DatabaseFailure, never>(
+              unavailable().pipe(Effect.fail)
+            )
           )
         )
       )
-    })
+    )
   )
 
 const migrate = (steps: ReadonlyArray<ReadonlyArray<string>>) =>
@@ -156,45 +228,210 @@ const admit = Effect.fn("Database.admit")(function* (
   if (versions.length > known) return yield* DatabaseFailure.make({ during: "Newer" })
 })
 
+interface Location {
+  readonly dataDir: string
+  readonly migrations: ReadonlyArray<ReadonlyArray<string>>
+}
+
+/** One engine over the saved files. An owner replaces it without letting go of the lock. */
+interface Session {
+  readonly access: Access
+  readonly applied: number
+  readonly db: Pg.EffectPgDatabase
+  readonly scope: Scope.Closeable
+  /** None for a database that is not kept in IndexedDB. */
+  readonly files: O.Option<SavedFiles>
+}
+
+const failed = (input: {
+  readonly during: DatabaseFailure["during"]
+  readonly because: O.Option<DatabaseFailure["because"]>
+}) => {
+  const { during } = input
+  return O.match(input.because, {
+    onNone: () => DatabaseFailure.make({ during }),
+    onSome: (because) => DatabaseFailure.make({ during, because })
+  })
+}
+
+const reasonFor = (isFull: boolean): DatabaseFailure["because"] => (isFull ? "Full" : "Refused")
+const refusalOf = (files: O.Option<SavedFiles>) =>
+  files.pipe(
+    O.flatMap((held) => held.refusedAsFull),
+    O.map(reasonFor)
+  )
+
+const upgraded = Effect.fn("Database.upgraded")(
+  function* (
+    input: Pick<Location, "migrations"> & Pick<Session, "access">
+  ): Effect.fn.Return<Pick<Session, "applied" | "db">, unknown, PgliteClient.PgliteClient | SqlClient.SqlClient> {
+    const { access, migrations } = input
+    const changes = yield* PgliteMigrator.run({ loader: migrate(migrations) })
+    const sql = yield* SqlClient.SqlClient
+    // PostgreSQL refuses every change from here on. Nothing is copied, so a change would only seem to be saved.
+    if (access === "Reading") yield* sql`SET default_transaction_read_only = on`
+    const db = yield* Pg.makeWithDefaults({ jit: false, paramsInErrors: false })
+    return { db, applied: changes.length }
+  },
+  Effect.catchCause(() => Effect.fail(upgradeFailed()))
+)
+
+const begin = Effect.fn("Database.begin")(function* (input: {
+  readonly location: Location
+  readonly access: Access
+  readonly within: Scope.Scope
+}): Effect.fn.Return<Session, DatabaseFailure> {
+  const { access, location, within } = input
+  const { dataDir, migrations } = location
+  const scope = yield* Scope.fork(within)
+  const files = isSaved(dataDir)
+    ? O.some(new SavedFiles({ name: Str.slice(saved.length)(dataDir), copies: access === "Writing" }))
+    : O.none()
+  const opened = yield* Layer.buildWithScope(connection({ dataDir, files }), scope).pipe(
+    Effect.flatMap((client) =>
+      admit(migrations.length).pipe(Effect.andThen(upgraded({ access, migrations })), Effect.provideContext(client))
+    ),
+    Effect.mapError(({ during }) => failed({ during, because: refusalOf(files) })),
+    Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause)))
+  )
+  return { ...opened, access, scope, files }
+})
+
+interface Held {
+  readonly session: O.Option<Session>
+  /** The reason of the last refusal, kept while the database is closed or only read. */
+  readonly because: O.Option<DatabaseFailure["because"]>
+}
+
+// A copy the browser refused leaves changes in memory that were never saved.
+const usable = (held: Held) => O.filter(held.session, ({ files }) => files.pipe(refusalOf, O.isNone))
+
+const reasonOf = ({ because, session }: Held) =>
+  session.pipe(
+    O.flatMap(({ files }) => refusalOf(files)),
+    O.orElse(() => because)
+  )
+
+const buildersOf = (input: { readonly tx: Builders; readonly changes: () => void }): Builders => {
+  const { changes, tx } = input
+  return {
+    select: tx.select.bind(tx),
+    get insert() {
+      changes()
+      return tx.insert.bind(tx)
+    },
+    get update() {
+      changes()
+      return tx.update.bind(tx)
+    },
+    get delete() {
+      changes()
+      return tx.delete.bind(tx)
+    }
+  }
+}
+
+const transactionOn = (current: Ref.Ref<Held>): DatabaseShape["transaction"] =>
+  Effect.fnUntraced(function* <T, E, Env>(
+    run: (tx: Builders) => Effect.Effect<T, E, Env>
+  ): Effect.fn.Return<T, DatabaseFailure, Env> {
+    const held = yield* Ref.get(current)
+    const session = usable(held)
+    if (O.isNone(session)) return yield* failed({ during: "Transaction", because: reasonOf(held) })
+    const { access, db, files } = session.value
+    let isRefusedChange = false
+    const changes = () => {
+      isRefusedChange = access === "Reading"
+    }
+    const done = db.transaction((tx) => run(buildersOf({ tx, changes })))
+    return yield* done.pipe(
+      Effect.mapError(() => {
+        const because = isRefusedChange ? held.because : refusalOf(files)
+        return failed({ during: "Transaction", because })
+      })
+    )
+  })
+
+const noReserve = { keep: Effect.void, giveUp: Effect.void }
+
+const reserveCalls = (reserve: Reserve) => {
+  const refused = ({ isFull }: { readonly isFull: boolean }) =>
+    DatabaseFailure.make({ during: "Transaction", because: reasonFor(isFull) })
+  return {
+    keep: keep(reserve).pipe(Effect.mapError(refused)),
+    // Another tab may hold the reserve open while it writes it. The rescue does not wait for that tab.
+    giveUp: giveUp(reserve).pipe(
+      Effect.timeoutOrElse({ duration: "5 seconds", orElse: () => Effect.fail({ isFull: false }) }),
+      Effect.mapError(refused)
+    )
+  }
+}
+
+// A full disk refuses to open the database for writing. The last save can still be read.
+const beginFirst = (input: { readonly location: Location; readonly within: Scope.Scope }) =>
+  begin({ ...input, access: "Writing" }).pipe(
+    Effect.catchIf(
+      ({ because }) => because === "Full",
+      () => begin({ ...input, access: "Reading" })
+    )
+  )
+
 /**
  * The worker's transaction service. Supply append-only migration steps bundled into the worker, never user input.
  *
  * @category services
  */
 export class Database extends Context.Service<Database, DatabaseShape>()($I.id("Database")) {
-  /** Open once per owner. IndexedDB locations wait for the previous worker to close before starting PGlite. */
+  /**
+   * Open once per owner. IndexedDB locations wait for the previous worker to close before starting PGlite. When the
+   * browser has no room to open one for writing, it is opened for reading only.
+   */
   static readonly layer = ({
     dataDir,
     beforeOpen,
-    migrations
-  }: {
-    readonly dataDir: string
+    migrations,
+    reserve
+  }: Location & {
+    /** The database deleted first when the disk is full. Without one, `keepReserve` and `giveUpReserve` do nothing. */
+    readonly reserve?: { readonly name: string; readonly bytes: number }
     /** Recheck authorization after the wait for any prior owner, before opening a file. */
     readonly beforeOpen: Effect.Effect<void, DatabaseFailure>
-    readonly migrations: ReadonlyArray<ReadonlyArray<string>>
   }): Layer.Layer<Database, DatabaseFailure> =>
     Layer.effect(
       Database,
-      admit(migrations.length).pipe(
-        Effect.andThen(
-          Effect.gen(function* () {
-            const changes = yield* PgliteMigrator.run({ loader: migrate(migrations) })
-            const db = yield* Pg.makeWithDefaults({ jit: false, paramsInErrors: false })
-            const applied: DatabaseShape["applied"] = changes.length
-            const transaction: DatabaseShape["transaction"] = (run) =>
-              db
-                .transaction((tx) =>
-                  run({
-                    select: tx.select.bind(tx),
-                    insert: tx.insert.bind(tx),
-                    update: tx.update.bind(tx),
-                    delete: tx.delete.bind(tx)
-                  })
-                )
-                .pipe(Effect.mapError(() => DatabaseFailure.make({ during: "Transaction" })))
-            return Database.of({ applied, transaction })
-          }).pipe(Effect.catchCause(() => Effect.fail(upgradeFailed())))
+      Effect.gen(function* () {
+        const location = { dataDir, migrations }
+        const within = yield* Effect.scope
+        if (isSaved(dataDir)) yield* own(dataDir)
+        yield* beforeOpen
+        const first = yield* beginFirst({ location, within })
+        const current = yield* Ref.make<Held>({
+          session: O.some(first),
+          because: first.access === "Reading" ? O.some("Full") : O.none()
+        })
+        const applied: DatabaseShape["applied"] = first.applied
+        const access: DatabaseShape["access"] = Ref.get(current).pipe(
+          Effect.map((held) => O.map(usable(held), (session) => session.access))
         )
-      )
-    ).pipe(Layer.provide(connection({ dataDir, beforeOpen })))
+        const discard: DatabaseShape["discard"] = Effect.gen(function* () {
+          const held = yield* Ref.get(current)
+          yield* Ref.set(current, { session: O.none(), because: reasonOf(held) })
+          if (O.isSome(held.session)) yield* Scope.close(held.session.value.scope, Exit.void)
+        }).pipe(Effect.uninterruptible)
+        const open: DatabaseShape["open"] = Effect.fn("Database.open")(function* (
+          wanted
+        ): Effect.fn.Return<void, DatabaseFailure> {
+          yield* discard
+          const session = yield* begin({ location, within, access: wanted }).pipe(
+            Effect.tapError(({ because }) => Ref.update(current, (held) => ({ ...held, because: O.some(because) })))
+          )
+          yield* Ref.update(current, (held) => ({ ...held, session: O.some(session) }))
+        }, Effect.uninterruptible)
+        const transaction: DatabaseShape["transaction"] = transactionOn(current)
+        const calls = O.match(O.fromUndefinedOr(reserve), { onNone: () => noReserve, onSome: reserveCalls })
+        const keepReserve: DatabaseShape["keepReserve"] = calls.keep
+        const giveUpReserve: DatabaseShape["giveUpReserve"] = calls.giveUp
+        return Database.of({ applied, access, discard, giveUpReserve, keepReserve, open, transaction })
+      })
+    )
 }
