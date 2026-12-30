@@ -59,6 +59,7 @@ import { importTableOf, importViewOf } from "@inventory/catalog-web/Import/Impor
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { pressKey } from "@inventory/catalog-web/Import/PressBefore.rules"
 import { KeptPress } from "@inventory/catalog-web/Import/values/KeptPress.value"
+import { deviceChoices, deviceWaitingOf } from "@inventory/catalog-web/Review/DeviceChoices.atoms"
 import { liveReviewPressOf, liveReviewWaitingOf } from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { commitReview, importBlocked } from "@inventory/catalog-web/Review/ReviewBody.runtime"
 import {
@@ -908,6 +909,39 @@ describe("Import pressed while this tab still has a decision to save", () => {
         ["Nothing was imported", { description: "A decision is still being saved. Press Import again in a moment." }]
       ])
       expect(t.page.confirms.length).toBe(0)
+    })
+  )
+
+  // Breaks when `importBlocked` or `commitReview` no longer asks what this device's offline workspace still holds.
+  it.effect(
+    "sends nothing while this device has offline choices the import lacks, and confirms once it has them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const id = importNo(77)
+      const t = yield* pressing(id)
+      t.queue(ReviewActEntry.Collection.empty)
+      const { registry } = t.page
+      registry.set(deviceChoices, O.some({ importId: id, left: 2, omitted: 2 }))
+      expect(t.pressImport()).toBe(true)
+      t.commit()
+      yield* settle
+      expect(page.refused).toEqual([
+        [
+          "Nothing was imported",
+          {
+            description:
+              "2 choices you made on this device are not in this import yet. Settle them in the offline workspace, then press Import again."
+          }
+        ]
+      ])
+      expect(t.page.confirms.length).toBe(0)
+      expect(t.lookedFor).toEqual([`[data-device-choices="${id}"]`])
+      // Another import on this device, and choices that came too late, hold nothing back.
+      registry.set(deviceChoices, O.some({ importId: importNo(78), left: 2, omitted: 2 }))
+      expect(registry.get(deviceWaitingOf(id))).toBe(0)
+      registry.set(deviceChoices, O.some({ importId: id, left: 0, omitted: 1 }))
+      expect(t.pressImport()).toBe(false)
+      yield* settle
+      expect(t.page.confirms.length).toBe(1)
     })
   )
 

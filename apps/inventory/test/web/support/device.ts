@@ -149,7 +149,7 @@ const hold = (asked: LockAsked) =>
     const lock = names.pipe(MutableHashMap.get(asked.name), O.getOrThrow)
     return Effect.acquireRelease(Effect.as(lock.take(1), true), () => lock.release(1))
   })
-vi.mock("@inventory/client/Locks.browser", () => ({ holdLock: hold }))
+vi.mock("@inventory/client/Locks.browser", () => ({ holdLock: (asked: LockAsked) => hold(asked) }))
 
 const sample = new File(["sku\nSHH-9574\n"], "items_clean.csv")
 vi.mock("@inventory/review/SavedProgress/SavedFile.browser", () => ({

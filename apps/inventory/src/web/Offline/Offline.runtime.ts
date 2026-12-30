@@ -12,6 +12,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as HashSet from "effect/HashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -42,6 +43,7 @@ import { authorize } from "./Permission.browser.ts"
 import { heldBack, withPause } from "./Sharing.rules.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
+import type { Prepared } from "./values/Prepared.value.ts"
 
 export type View = Data.TaggedEnum<{
   readonly Opening: {}
@@ -124,6 +126,9 @@ let takeover = false
 let generation = 0
 // Once for each connection: a share that could not be saved waits for the next one.
 let askedToShare = false
+// What this browser's pages know of the shared import, and the last opening of it this page reported to the worker.
+let handover: Prepared["handover"] = O.none()
+let askedOpening = 0
 let comparing = false
 let comparedScope = O.none<string>()
 let keyed = O.none<{ readonly id: string; readonly revision: number; readonly keys: ReadonlyArray<string> }>()
@@ -135,6 +140,8 @@ const retire = () => {
   pausedElsewhere = false
   takeover = false
   askedToShare = false
+  handover = O.none()
+  askedOpening = 0
   O.map(live, (owner) => owner.close())
   live = O.none()
   localRegistry.set(sending, false)
@@ -237,9 +244,7 @@ const publish = (input: {
   readonly message: O.Option<string>
 }) => {
   show(View.Workspace({ ...input, access: accessNow(input.access), busy: false, retry: O.none() }))
-  refresh()
-  compareNew()
-  shareNew()
+  goOn()
 }
 
 /**
@@ -285,9 +290,7 @@ const read = (input: {
         keepReport({ expected: access.row.enrollment, read: true })
         const message = O.map(retry, () => "Not saved. Your last change is still in this tab.")
         show(View.Workspace({ access: accessNow(access), draft, message, busy: false, retry }))
-        refresh()
-        compareNew()
-        shareNew()
+        goOn()
       }
     })
   )
@@ -375,6 +378,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     const { enrollment } = access.row
     if (mode !== "Local") checked = O.some(enrollment.grant)
     watching = O.some(enrollment)
+    handover = access.row.handover
     // The last answer outlives a reconnect of the same membership, and nothing else.
     if (!access.feed || !O.contains(comparedScope, enrollment.scope)) forgetComparison()
     comparedScope = O.some(enrollment.scope)
@@ -591,6 +595,38 @@ const shareNew = () => {
   )
 }
 
+/** The import's id and how often it was confirmed, where the worker's record has not heard of that confirm yet. */
+const unheardOpening = (): O.Option<number> => {
+  const record = shared()
+  if (O.isNone(record) || O.isNone(handover)) return O.none()
+  const { state } = record.value.sharing
+  const { importId, opening } = handover.value
+  if (!SharingState.guards.Shared(state) || state.importId !== importId) return O.none()
+  return opening > Num.max(record.value.opening, askedOpening) ? O.some(opening) : O.none()
+}
+
+// A choice made after a confirm must count from it, also while another one still waits. The online Review told this
+// browser of the confirm, so no connection is needed.
+const reportOpening = () => {
+  const opening = unheardOpening()
+  if (O.isNone(opening)) return
+  pressable().pipe(
+    O.filter(({ access }) => access.sharing && !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
+    O.map(({ draft }) => {
+      askedOpening = opening.value
+      share(SharingCommand.cases.Opened.make({ id: draft.source.id, opening: opening.value }))
+    })
+  )
+}
+
+/** What the page does by itself once the draft on screen rests. Each step finds the page busy if one before it began. */
+const goOn = () => {
+  refresh()
+  compareNew()
+  shareNew()
+  reportOpening()
+}
+
 /**
  * Revoke the displayed grant only after the operator has accepted the warning.
  *
@@ -640,10 +676,12 @@ const observeIndex = (value: O.Option<string>) => {
     pausedElsewhere = true
     O.map(workspace(), (state) => show(View.Workspace({ ...state, access: accessNow(state.access) })))
   }
+  handover = O.flatMap(same, (row) => row.handover)
   same.pipe(
     O.flatMap((row) => row.revision),
     O.map(notice)
   )
+  reportOpening()
 }
 
 /**

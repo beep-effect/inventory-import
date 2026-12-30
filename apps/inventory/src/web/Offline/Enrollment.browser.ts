@@ -121,6 +121,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
         pending: O.match(stored, { onNone: () => 0, onSome: (entry) => entry.pending }),
         sharedFile: O.flatMap(stored, (entry) => entry.sharedFile),
         pressing: O.exists(stored, (entry) => entry.pressing),
+        handover: O.flatMap(stored, (entry) => entry.handover),
         paused: O.exists(stored, (entry) => entry.paused),
         clearing: false,
         locked: false
@@ -134,7 +135,8 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
 })
 
 // The answer is saved while the row is still locked. A tab closed during the storage check keeps a viewer's pause. When
-// another tab checked meanwhile, the answer is refused, and only its pause is kept on the row that tab saved.
+// another tab checked meanwhile, the answer is refused, and only its pause is kept on the row that tab saved. The stored
+// row keeps what other tabs wrote while the server was asked.
 const saveAnswer = (input: {
   readonly row: Prepared
   readonly claim: OfflineClaim.Granted
@@ -147,8 +149,9 @@ const saveAnswer = (input: {
       if (O.isNone(found)) return yield* changed()
       const saved = found.value
       if (saved.enrollment.grant === row.enrollment.grant) {
+        const answered = Struct.pick(row, ["session", "proof", "observed"])
         const paused = pausedAfter({ row: saved, claim, resume })
-        return yield* put(choose({ index, row: lock(Prepared.make(Struct.assign(row, { paused }))) }))
+        return yield* put(choose({ index, row: lock(Prepared.make(Struct.assign(saved, { ...answered, paused }))) }))
       }
       if (pausesLate({ saved, row, claim }))
         yield* put(choose({ index, row: Prepared.make(Struct.assign(saved, { paused: true })) }))

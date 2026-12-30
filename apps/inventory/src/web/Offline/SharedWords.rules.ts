@@ -290,3 +290,28 @@ export const savedSentence = (input: { readonly draft: Draft; readonly shared: O
     ? "Saved on this device · Every choice has its answer"
     : `Saved on this device · ${plural(left, "choice", "choices")} without an answer from the import`
 }
+
+/**
+ * What the online import says about the choices of this device it does not have.
+ *
+ * **Details**
+ *
+ * `left` choices can still get in, so they hold Import back. Once none is left, the rest came too late for a confirm.
+ *
+ * @category formatting
+ */
+export const deviceDraftSentence = (input: {
+  readonly left: number
+  readonly omitted: number
+}): { readonly title: string; readonly text: string } => {
+  const { left, omitted } = input
+  return left > 0
+    ? {
+        title: `This import still lacks ${plural(left, "choice", "choices")} made on this device`,
+        text: "Colleagues do not see them. The offline workspace names each one and what it waits for."
+      }
+    : {
+        title: `${plural(omitted, "choice or undo", "choices or undos")} made on this device came too late for this import's confirm`,
+        text: "The offline workspace names each one."
+      }
+}

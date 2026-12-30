@@ -19,6 +19,7 @@ import { toast } from "@inventory/ui/components/toast"
 import { catalogRuntime } from "../Catalog.runtime.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
+import { deviceWaitingOf } from "./DeviceChoices.atoms.ts"
 import { actOnItsWayOf, liveReviewReadyOf, liveReviewWaitingOf } from "./LiveReview.atoms.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
@@ -46,16 +47,18 @@ export const importBlocked = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly id: ImportId
 }): boolean => {
-  if (input.registry.get(liveReviewWaitingOf(input.id)) === 0) return false
-  const words = input.registry.get(readerWording)
+  const { registry, id } = input
+  const count = registry.get(deviceWaitingOf(id))
+  const undecided = registry.get(liveReviewWaitingOf(id)) > 0
+  if (!undecided && count === 0) return false
+  const words = registry.get(readerWording)
   const c = ReviewScreen.cases
+  const own = () => (registry.get(actOnItsWayOf(id)) ? c.ImportWaitsForSaving : c.ImportWaitsForUnsaved).make({})
   void toast.error(words.say(ReviewNotice.cases.NoneImported.make({}), reviewNotices), {
-    description: words.say(
-      (input.registry.get(actOnItsWayOf(input.id)) ? c.ImportWaitsForSaving : c.ImportWaitsForUnsaved).make({}),
-      reviewScreen
-    )
+    description: words.say(undecided ? own() : c.ImportWaitsForDevice.make({ count }), reviewScreen)
   })
-  goThere(O.fromNullOr(document.querySelector<HTMLElement>(`[data-review-waiting="${CSS.escape(input.id)}"]`)))
+  const line = undecided ? "data-review-waiting" : "data-device-choices"
+  goThere(O.fromNullOr(document.querySelector<HTMLElement>(`[${line}="${CSS.escape(id)}"]`)))
   return true
 }
 
@@ -72,6 +75,7 @@ export const commitReview = (input: {
 }): void => {
   const { registry, id } = input
   if (!registry.get(liveReviewReadyOf(id)) || registry.get(liveReviewWaitingOf(id)) > 0) return
+  if (registry.get(deviceWaitingOf(id)) > 0) return
   // The confirm names the read's own press. It goes only once the import's view has reached the read's place, so all the
   // page shows is of one change; the view's press is read here for nothing else.
   const aligned = O.all({

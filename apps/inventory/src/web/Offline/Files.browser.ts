@@ -30,7 +30,7 @@ import type { Owner, Saved } from "./Owner.browser.ts"
 import { operation } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
 import { authorize } from "./Permission.browser.ts"
-import { fileOnServer, unsettled } from "./Sharing.rules.ts"
+import { fileOnServer, handoverOf, unsettled } from "./Sharing.rules.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import { Prepared } from "./values/Prepared.value.ts"
 
@@ -106,7 +106,9 @@ export const recordSharing = (input: {
       const paused = row.paused || latest.value.sharing.paused
       const pressing = row.pressing && !input.read
       const sharedFile = pressing ? O.none() : fileOnServer(latest.value)
-      const next = Prepared.make(Struct.assign(row, { pending: unsettled(latest.value), sharedFile, paused, pressing }))
+      const handover = handoverOf({ stored: row.handover, shared: latest.value })
+      const pending = unsettled(latest.value)
+      const next = Prepared.make(Struct.assign(row, { pending, sharedFile, paused, pressing, handover }))
       if (!Eq.equals(next, row)) yield* keep(next)
       return next
     })

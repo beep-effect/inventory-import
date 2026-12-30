@@ -4,13 +4,17 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
 import { confirmBlock } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
+import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 
 import type { Access } from "./Permission.browser.ts"
+import { Handover } from "./values/Handover.value.ts"
 import type { Prepared } from "./values/Prepared.value.ts"
 
 /**
@@ -32,6 +36,38 @@ export const unsettled = (shared: SharedDraft): number =>
  */
 export const fileOnServer = ({ draftId, sharing }: SharedDraft): Prepared["sharedFile"] =>
   SharingState.guards.Shared(sharing.state) ? O.some(draftId) : O.none()
+
+const isSettled = ChoiceDelivery.isAnyOf(["Accepted", "TakenBack", "Cancelled"])
+
+/**
+ * What the browser's other pages may know of a shared draft, or none while it is private.
+ *
+ * **Details**
+ *
+ * The number of confirmations never goes back, for the online Review may have read a newer one. That the Result was read
+ * holds only while no choice is left to name.
+ *
+ * @category converting
+ */
+export const handoverOf = (input: {
+  readonly stored: O.Option<Handover>
+  readonly shared: SharedDraft
+}): O.Option<Handover> => {
+  const { choices, opening, sharing } = input.shared
+  const { state } = sharing
+  if (!SharingState.guards.Shared(state)) return O.none()
+  const { importId } = state
+  const stored = O.filter(input.stored, (known) => known.importId === importId)
+  const omitted = A.countBy(choices, ({ delivery }) => !isSettled(delivery))
+  return O.some(
+    Handover.make({
+      importId,
+      omitted,
+      opening: O.match(stored, { onNone: () => opening, onSome: (known) => Num.max(known.opening, opening) }),
+      resultRead: omitted === 0 && O.exists(stored, (known) => known.resultRead)
+    })
+  )
+}
 
 /**
  * The access of a membership whose sending is paused. The draft stays readable, and editable only where nothing can be

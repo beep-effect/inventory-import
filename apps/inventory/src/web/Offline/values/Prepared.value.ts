@@ -14,6 +14,7 @@ import { Enrollment } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
 
 import { $I } from "../../../internal/identity.ts"
+import { Handover } from "./Handover.value.ts"
 
 /**
  * One explicitly prepared membership on this browser
@@ -58,6 +59,11 @@ export class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol
         description: "A press on the shared draft went to the worker, and the draft was not read since"
       })
     ),
+    handover: S.OptionFromNullOr(Handover).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.withDecodingDefaultTypeKey(Effect.succeedNone),
+      S.annotateKey({ description: "How the shared draft stands with its import. Absent for a private draft" })
+    ),
     paused: S.Boolean.pipe(
       S.withConstructorDefault(Effect.succeed(false)),
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
@@ -88,6 +94,7 @@ export declare namespace Prepared {
     readonly pending: number
     readonly sharedFile?: string | null
     readonly pressing?: boolean
+    readonly handover?: Handover.Encoded | null
     readonly paused?: boolean
     readonly locked: boolean
     readonly clearing: boolean

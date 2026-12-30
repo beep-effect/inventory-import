@@ -140,6 +140,7 @@ export const ReviewScreen = S.TaggedUnion({
   RowsOfFileLoading: {},
   ImportWaitsForUnsaved: {},
   ImportWaitsForSaving: {},
+  ImportWaitsForDevice: { count: S.Natural },
   UnsavedCount: { count: S.Natural },
   UnsavedNote: { count: S.Natural },
   CheckWarnings: { count: S.Natural },
@@ -362,6 +363,7 @@ export declare namespace ReviewScreen {
     | { readonly _tag: "RowsOfFileLoading" }
     | { readonly _tag: "ImportWaitsForUnsaved" }
     | { readonly _tag: "ImportWaitsForSaving" }
+    | { readonly _tag: "ImportWaitsForDevice"; readonly count: number }
     | { readonly _tag: "UnsavedCount"; readonly count: number }
     | { readonly _tag: "UnsavedNote"; readonly count: number }
     | { readonly _tag: "CheckWarnings"; readonly count: number }
@@ -597,6 +599,8 @@ export const reviewScreen = {
     RowsOfFileLoading: "Rows of the file, loading",
     ImportWaitsForUnsaved: "A decision above the review is not saved. Settle it there, then press Import again.",
     ImportWaitsForSaving: "A decision is still being saved. Press Import again in a moment.",
+    ImportWaitsForDevice:
+      ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 choice you made on this device is not in this import yet. Settle it in the offline workspace, then press Import again.}}\n* {{{$count} choices you made on this device are not in this import yet. Settle them in the offline workspace, then press Import again.}}",
     UnsavedCount:
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 decision is not saved yet}}\n* {{{$count} decisions are not saved yet}}",
     UnsavedNote:
@@ -2065,6 +2069,13 @@ export const reviewScreen = {
       sourceHash: "60b229633c5b93e7607258981cc195d36827a4849b312bf9b4b16f2ef79225f6",
       model: "anthropic/claude-opus-5.6",
       on: "2026-12-28",
+      reviewed: false
+    }),
+    ImportWaitsForDevice: modelEntry({
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 decisión que tomó en este dispositivo todavía no está en esta importación. Resuélvala en el espacio sin conexión y vuelva a pulsar Importar.}}\n* {{{$count} decisiones que tomó en este dispositivo todavía no están en esta importación. Resuélvalas en el espacio sin conexión y vuelva a pulsar Importar.}}",
+      sourceHash: "07b148666ebbb5b24c8b3ff63f92d2f704e3e60184221828eb1492bd37d97219",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-30",
       reviewed: false
     }),
     UnsavedCount: modelEntry({
