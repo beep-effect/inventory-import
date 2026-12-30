@@ -28,6 +28,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import type { PressStanding } from "@inventory/catalog-contract/Import/values/PressStanding.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
+import { ImportNotFound as ModelImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import { State } from "@inventory/catalog-domain/Import/Import.state"
 import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
 import {
@@ -136,9 +137,12 @@ const pageWith = Effect.fnUntraced(function* ({
   return { registry, server, press }
 })
 
-// A legacy import has no model record. A refused watch must leave its stored result alone.
+// A legacy import has no model record. A refused watch must leave its stored result alone. Its review stays unanswered
+// here: an answer that there is no such import reads the view once more (`reviewWorld` has those tests).
 const world = (first: Effect.Effect<ImportView, Refusal>) =>
-  Effect.flatMap(noModelRecord, ({ client }) => pageWith({ first, client }))
+  Effect.flatMap(noModelRecord, ({ client }) =>
+    pageWith({ first, client: { ...client, ImportReview: () => Effect.never } })
+  )
 
 type ReviewAnswer = ReturnType<ResultModel["client"]["ImportReview"]>
 
@@ -146,6 +150,9 @@ type ReviewAnswer = ReturnType<ResultModel["client"]["ImportReview"]>
 const unread = RpcClientError.RpcClientError.make({
   reason: RpcClientError.RpcClientDefect.make({ message: "Error decoding HTTP response", cause: undefined })
 })
+
+/** The model's answer to a person it holds no import for: one removed, or of an organization they left. */
+const noSuchImport = ModelImportNotFound.make({ reason: ReviewFailure.cases.MissingImport.make({}) })
 
 /** A page whose import opens and whose review the model answers as the test says, given the answer it would send. */
 const reviewWorld = Effect.gen(function* () {
@@ -579,6 +586,67 @@ describe("the import page", () => {
       expect(cut).toEqual({ said: ["THE REVIEW"], asked: 2 })
       yield* TestClock.adjust("5 minutes")
       expect(t.asked.current).toBe(2)
+    })
+  )
+
+  it.effect(
+    "says that an import is not here any more when the review finds none and the import's own read agrees",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* reviewWorld
+      t.answers.current = () => Effect.fail(noSuchImport)
+      yield* readsAnswer
+      const before = t.server.current.reads
+      t.server.current = { ...t.server.current, answer: notFound }
+      yield* reviewDrawn(t)
+      yield* readsAnswer
+      const said = yield* saidAndAsked(t)
+      expect([said, t.server.current.reads - before]).toEqual([{ said: [gone], asked: 1 }, 1])
+    })
+  )
+
+  it.effect(
+    "says that the review could not be opened when it finds no import and the import's own read still does",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* reviewWorld
+      t.answers.current = () => Effect.fail(noSuchImport)
+      yield* readsAnswer
+      const before = t.server.current.reads
+      t.registry.mount(importReviewSaidOf(id))
+      yield* settle
+      // Asked for, and not answered yet: the skeleton stays.
+      const asking = yield* saidAndAsked(t)
+      expect(asking).toEqual({ said: ["THE REVIEW"], asked: 1 })
+      yield* readsAnswer
+      const said = yield* saidAndAsked(t)
+      expect([said, t.server.current.reads - before]).toEqual([{ said: [couldNot], asked: 1 }, 1])
+      // Once for each such answer, and never by itself.
+      yield* TestClock.adjust("5 minutes")
+      expect([t.asked.current, t.server.current.reads - before]).toEqual([1, 1])
+      t.registry.set(readAgain, id)
+      yield* settle
+      yield* readsAnswer
+      const pressed = yield* saidAndAsked(t)
+      expect([pressed, t.server.current.reads - before]).toEqual([{ said: [couldNot], asked: 2 }, 2])
+    })
+  )
+
+  it.effect(
+    "says only that the import could not be read again while the read made for a review that finds none fails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* reviewWorld
+      t.answers.current = () => Effect.fail(noSuchImport)
+      t.registry.mount(readAgainWhenBackOf(id))
+      yield* readsAnswer
+      t.server.current = { ...t.server.current, answer: unreachable }
+      yield* reviewDrawn(t)
+      yield* readsAnswer
+      const failed = yield* saidAndAsked(t)
+      expect(failed).toEqual({ said: [line, "THE REVIEW"], asked: 1 })
+      t.server.current = { ...t.server.current, answer: notFound }
+      yield* TestClock.adjust("31 seconds")
+      yield* readsAnswer
+      const said = yield* saidAndAsked(t)
+      expect(said).toEqual({ said: [gone], asked: 1 })
     })
   )
 

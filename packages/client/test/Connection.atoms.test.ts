@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined } from "@effect/vitest/utils"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -19,10 +19,13 @@ import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -36,15 +39,16 @@ import { afterEach, beforeEach, vi } from "vitest"
 import { heldReadMembers, makeApiAtoms } from "@inventory/client/Api.runtime"
 import { askedAgainWhenBack } from "@inventory/client/Connection.atoms"
 import { serverAnswered } from "@inventory/client/Connection.browser"
-import { request } from "@inventory/client/Http.browser"
+import { modelHttpClient, request } from "@inventory/client/Http.browser"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { makeModelAtoms } from "@inventory/client/Model.runtime"
-import { isTransient } from "@inventory/client/SayError.rules"
+import { isTransient, isUnreadable } from "@inventory/client/SayError.rules"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { CounterIds, CountingApi } from "./Counting.fixture"
 import { heldFetch, libraryClockFaked, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 import { makeFetch } from "./support/Fetch.fixture"
@@ -439,6 +443,47 @@ const watchedWorld = Effect.fnUntraced(function* (
 /** The stub's state once it answers: the key's total, and the read kept open. */
 const answers = (total: number) => Stream.concat(Stream.make(total), Stream.never)
 
+/** A 200 whose body ends in the connection's own error after its first bytes. */
+const cutOffBody = () => {
+  const parts = MutableRef.make(0)
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        if (MutableRef.getAndUpdate(parts, Num.increment) === 0)
+          controller.enqueue(new TextEncoder().encode('{"_tag":'))
+        else controller.error(new TypeError("network error"))
+      }
+    })
+  )
+}
+
+/** The whole answer to the client's second request, a message a line, as the RPC server writes it: the total is 4. */
+const wholeAnswer = '{"_tag":"Exit","requestId":1,"exit":{"_tag":"Success","value":4}}\n'
+
+/** A counter's row over Effect's own RPC client, whose first answer is cut off and whose second comes whole. */
+const cutOffOnce = Effect.gen(function* () {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(cutOffBody())
+    .mockResolvedValueOnce(new Response(wholeAnswer))
+  const live = CountingApi.layerClientHttp("http://localhost:5173").pipe(
+    Layer.provide(modelHttpClient),
+    Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch))
+  )
+  const row = makeModelAtoms(CountingApi.Client, { liveClient: () => live }).queried(
+    (api) => api.CounterRow({ counterId: CounterIds.asked }, { atLeast: [] }),
+    { reactivityKeys: [], keep: "Page" }
+  )
+  const registry = yield* registryOnTestClock({
+    api: live,
+    initialValues: [provideMember(Atom.make<O.Option<Member>>(O.none()))],
+    idleTTL: O.none()
+  })
+  registry.mount(row)
+  registry.mount(row.back)
+  return { registry, row, asked: () => fetch.mock.calls.length }
+})
+
 describe("a watched read whose connection was lost", () => {
   it.effect(
     "shows the failure once, is opened again when online and after half a minute, and not once it answers",
@@ -486,7 +531,7 @@ describe("a watched read whose connection was lost", () => {
   )
 
   it.effect(
-    "whose answer cannot be read is asked for twice more, and then only when somebody asks",
+    "whose answer cannot be read is asked for twice more, and then only when the browser is online again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* watchedWorld(neverRead)
       const tick = (by: Duration.Input) => TestClock.adjust(by)
@@ -497,11 +542,41 @@ describe("a watched read whose connection was lost", () => {
       expect(t.server.current.times).toBe(1)
       yield* tick("4 seconds")
       expect(t.server.current.times).toBe(3)
-      window.dispatchEvent(new Event("online"))
       serverAnswered(200)
       yield* tick("5 minutes")
       expect([t.server.current.times, t.failures()]).toEqual([3, 3])
+      // The connection was lost and is back: asked for once more each time, and never in a loop.
+      window.dispatchEvent(new Event("online"))
+      yield* settle
+      expect(t.server.current.times).toBe(4)
+      serverAnswered(200)
+      yield* tick("5 minutes")
+      expect(t.server.current.times).toBe(4)
+      t.server.current = { ...t.server.current, answer: answers(7) }
+      window.dispatchEvent(new Event("online"))
+      yield* settle
+      expect([t.server.current.times, AsyncResult.value(t.read())]).toEqual([5, O.some(7)])
       t.stop()
+    })
+  )
+
+  it.effect(
+    "cut off part way through its body is asked for once more before anything is said",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* cutOffOnce
+      const failure = yield* AtomRegistry.getResult(t.registry, t.row, { suspendOnWaiting: true }).pipe(Effect.flip)
+      // As Effect's own client says it: the 200 came, and its body did not.
+      assertTrue(S.is(RpcClientError.RpcClientError)(failure))
+      assertTrue(S.is(HttpClientError.HttpClientErrorSchema)(failure.reason))
+      assertTrue(failure.reason.cause instanceof HttpClientError.DecodeError)
+      expect(failure.reason.cause.response.status).toBe(200)
+      expect([isUnreadable(failure), isTransient(failure)]).toEqual([true, false])
+      expect([t.registry.get(t.row.back), t.asked()]).toEqual([true, 1])
+      yield* TestClock.adjust("2 seconds")
+      const total = yield* AtomRegistry.getResult(t.registry, t.row, { suspendOnWaiting: true })
+      expect([total, t.registry.get(t.row.back), t.asked()]).toEqual([4, false, 2])
+      yield* TestClock.adjust("5 minutes")
+      expect(t.asked()).toBe(2)
     })
   )
 
