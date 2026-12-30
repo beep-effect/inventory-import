@@ -245,7 +245,9 @@ describe("Command texts through the in-process Api", () => {
     {
       field: "MatchColumn.columns",
       send: ({ member }: Staged) =>
-        member.MatchColumn({ importId, columns: "{}", saw: 0, opening: 0 }, { consistency: "strong" }).pipe(Effect.exit)
+        member
+          .MatchColumn({ importId, columns: "{}", saw: 0, opening: 0, step: O.none() }, { consistency: "strong" })
+          .pipe(Effect.exit)
     },
     {
       field: "DecideRow.flags",

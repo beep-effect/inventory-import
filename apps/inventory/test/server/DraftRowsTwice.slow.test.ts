@@ -294,7 +294,9 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
   )
   // The match's batch is written either way; with its answer lost the host hands it again with row 3's.
   yield* host.failDraftAfter(input.lost ? 1 : 0)
-  yield* member.MatchColumn({ importId: staged.id, columns, saw: 0, opening: 0 }, { headers }).pipe(Effect.orDie)
+  yield* member
+    .MatchColumn({ importId: staged.id, columns, saw: 0, opening: 0, step: O.none() }, { headers })
+    .pipe(Effect.orDie)
   const decided = yield* decide({
     row: 3,
     flags: yield* FlagsText.encodeEffect(RowDecision.fromFlags({ out: true })),

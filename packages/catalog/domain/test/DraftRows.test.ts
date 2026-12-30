@@ -57,7 +57,7 @@ import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.va
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
-import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ConfirmedSince, WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -1029,6 +1029,7 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
       | ConsistencyTimeout
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | ReviewMovedOn
       | GroupedSince

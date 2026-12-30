@@ -17,9 +17,17 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
 import { Import } from "../../Import/Import.aggregate.ts"
-import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen, NotPermitted } from "../../Import/Import.rejection.ts"
+import {
+  ConfirmedSince,
+  ImportNotFound,
+  MatchedSince,
+  NotOpen,
+  NotPermitted,
+  WithdrawnSince
+} from "../../Import/Import.rejection.ts"
 import type * as ImportState from "../../Import/Import.state.ts"
 import * as ActCounted from "../../Import/events/ActCounted.event.ts"
+import { isWithdrawn } from "../../Import/values/WithdrawnActs.value.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
 import * as RowDecided from "../../Row/events/RowDecided.event.ts"
@@ -33,7 +41,7 @@ import { Label } from "../../values/Label.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
 import type { RowReviewRefusal } from "../Review.rejection.ts"
-import { GroupedSince, UndoneSince, openRowReview, whose } from "../Review.rejection.ts"
+import { GroupedSince, UndoneSince, openReview, openRowReview, whose } from "../Review.rejection.ts"
 import { replyToRow } from "../ReviewReply.rules.ts"
 import { ActionNoticeText, actionNoticeField } from "../values/ActionNotice.value.ts"
 
@@ -131,6 +139,7 @@ export class Command extends Domain.Command(
       NotPermitted,
       ImportNotFound,
       NotOpen,
+      WithdrawnSince,
       ConfirmedSince,
       GroupedSince,
       DecidedSince,
@@ -255,7 +264,7 @@ export type Decided = ReadonlyArray<
  *
  * @category errors
  */
-export type Refusal = RowReviewRefusal | DecidedSince | NoLongerThere | PutBackSince
+export type Refusal = RowReviewRefusal | WithdrawnSince | DecidedSince | NoLongerThere | PutBackSince
 
 /** What one act on a row is checked against: the row as it is, the command, its sender and the open import. */
 type Act = {
@@ -442,13 +451,18 @@ export const decide: {
     { life: read, row }: Reads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
+    const review = yield* openReview(read)
+    // Asked before every other check: after one, a withdrawn choice could be answered "no change", which reads as taken.
+    if (isWithdrawn({ withdrawn: review.life.state.withdrawn, act: { by: review.actor.memberId, step: cmd.step } })) {
+      return yield* WithdrawnSince.make({})
+    }
     // The same press sent again: the row holds this very act already, and it is written once. Its sender is answered as
     // the first time, with nothing new, whatever landed on the import between the two sendings: a confirm and a
     // reopening, or an act on a group, which the copy cannot have seen. `openRowReview` asks it inside each refusal, so
     // that its comparisons are not taken on every way through this `decide` by the prover.
     const sentAgain = (by: string) =>
       RowState.holdsThisAct({ row: row.state, step: cmd.step, by, flags: cmd.flags, madeOn: cmd.madeOn })
-    const opened = yield* openRowReview({ read, row, cmd }, sentAgain)
+    const opened = yield* openRowReview({ opened: review, row, cmd }, sentAgain)
     if (O.isNone(opened)) return []
     const { actor, life } = opened.value
     // `covered` is asked once, and each side makes its own checks: the prover takes both sides of every question it

@@ -83,7 +83,9 @@ import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memo
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import { WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as ActWithdrawn from "@inventory/catalog-domain/Import/events/ActWithdrawn.event"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
@@ -618,6 +620,103 @@ test(
   { timeout: 180_000 }
 )
 
+/** The member's client of the catalog's model, over HTTP. */
+type CatalogMember = Effect.Success<ReturnType<typeof CatalogMemberApi.clientHttp>>
+
+/** What the race can end with besides its answer: a refusal it does not expect, or a copy that was taken. */
+type RaceError =
+  | S.SchemaError
+  | Effect.Error<ReturnType<CatalogMember["WithdrawAct"]>>
+  | Effect.Success<ReturnType<CatalogMember["DecideRow"]>>
+  | Effect.Error<ReturnType<CatalogMember["ImportStatus"]["get"]>>
+  | Effect.Error<ReturnType<CatalogMember["ImportStatus"]["list"]>>
+
+/**
+ * Sends choices and their own withdrawals at once to one import on its Durable Object, and holds what an Undo rests on.
+ *
+ * **Details**
+ *
+ * Whichever of a pair the runtime takes first, the import's history has the choice before its withdrawal or never, the
+ * choice's own answer agrees with that history, and a copy sent afterwards is refused. A choice reads more records than
+ * a withdrawal, so two sent together end the same way each time: some withdrawals leave a few reads later. Every row
+ * chosen is ready as written, so the accepted cost changes no row's outcome. Answers what a later read has to wait for.
+ */
+const withdrawalsRaced = Effect.fnUntraced(function* ({
+  member,
+  headers,
+  importId
+}: {
+  readonly member: CatalogMember
+  readonly headers: Record<string, string>
+  readonly importId: ImportId
+}): Effect.fn.Return<ReadonlyArray<{ readonly stream: string; readonly version: number }>, RaceError> {
+  const flags = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ accepted: ["unitCost"] }))
+  const pairs = A.map(A.range(2, 13), (row) => ({
+    choice: {
+      importId,
+      row: RowId.make(`row-${row}`),
+      step: `5b2f8a40-6c1d-4e7a-8f33-1a9c0d2e4b${row + 10}`,
+      sawGroup: 0,
+      covered: false,
+      asItReads: false,
+      opening: 0,
+      saw: 0,
+      sawUndone: 0,
+      flags,
+      madeOn: 0,
+      label: "Accept",
+      redoes: O.none(),
+      notice: ""
+    },
+    // How many reads the withdrawal lets pass before it leaves: none for a third of the pairs.
+    readsBefore: row % 3
+  }))
+  const answers = yield* Effect.forEach(
+    pairs,
+    ({ choice, readsBefore }) =>
+      Effect.all(
+        {
+          step: Effect.succeed(choice.step),
+          chosen: Effect.result(member.DecideRow(choice, { headers })),
+          withdrawal: member.ImportStatus.get(importId, { headers }).pipe(
+            Effect.repeat({ times: readsBefore }),
+            Effect.when(Effect.succeed(readsBefore > 0)),
+            Effect.andThen(member.WithdrawAct({ importId, step: choice.step }, { headers }))
+          )
+        },
+        { concurrency: "unbounded" }
+      ),
+    { concurrency: "unbounded" }
+  )
+  const copies = yield* Effect.forEach(pairs, ({ choice }) => Effect.flip(member.DecideRow(choice, { headers })), {
+    concurrency: "unbounded"
+  })
+  assertTrue(A.every(copies, WithdrawnSince.is), "a copy sent after its withdrawal is refused as withdrawn")
+  const atLeast = A.flatMap(answers, ({ withdrawal }) => withdrawal.commits)
+  const { entries } = yield* member.ImportStatus.list(importId, { headers, atLeast })
+  const events = A.map(entries, (entry) => entry.event)
+  const recorded = A.map(answers, ({ step, chosen }) => ({
+    step,
+    told: Result.isSuccess(chosen),
+    // The kinds this step was recorded as, in the import's own order.
+    kinds: A.map(
+      A.filter(events, (event) => (ActCounted.Event.is(event) || ActWithdrawn.Event.is(event)) && event.step === step),
+      (event) => event._tag
+    )
+  }))
+  deepStrictEqual(
+    recorded,
+    A.map(recorded, ({ step, told }) => ({
+      step,
+      told,
+      kinds: told ? ["ActCounted", "ActWithdrawn"] : ["ActWithdrawn"]
+    }))
+  )
+  const refused = A.getFailures(A.map(answers, ({ chosen }) => chosen))
+  assertTrue(A.every(refused, WithdrawnSince.is), "a choice that lost the race is refused as withdrawn")
+  return atLeast
+})
+
 test(
   "Usage answers one list of calls the same in memory and on Durable Objects, and the site forwards a page's reads to it",
   Effect.gen(function* () {
@@ -1044,7 +1143,8 @@ describe.concurrent("beside each other", () => {
         O.map(A.last(acts), (act) => act.change),
         O.some(last.reply.change)
       )
-      yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: last.commits })
+      const raced = yield* withdrawalsRaced({ member, headers, importId: staged.id })
+      yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: raced })
       const reviewed = yield* client.imports.get({ params, query: { row: [] } })
       const press = pressed(reviewed)
       yield* client.imports.commit({

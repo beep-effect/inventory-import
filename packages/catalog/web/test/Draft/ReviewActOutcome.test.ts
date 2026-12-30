@@ -58,6 +58,7 @@ it.effect(
       "NotSaved",
       "NamedAndDropped",
       "NamedAndDropped",
+      "NamedAndDropped",
       "ByTheGroupsRows",
       "Held",
       "Held",

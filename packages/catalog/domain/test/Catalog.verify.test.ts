@@ -47,7 +47,9 @@ import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import * as WithdrawAct from "@inventory/catalog-domain/Import/commands/WithdrawAct.command"
 import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as ActWithdrawn from "@inventory/catalog-domain/Import/events/ActWithdrawn.event"
 import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
@@ -134,11 +136,13 @@ const INSTANCES = { full: 2, short: 1 }[inject("propertyRuns")]
 const story = Story.make(Catalog, { layer: CatalogHandlersSearched, stub: catalogStubs })
 const unmatched = fieldColumnsOf([])
 
-// The solver models these fields as bounded strings. Give each distinct witness a distinct encoding when replaying
-// its story, on both the command and the events it predicts. The no-decision literal still means no decision.
-const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
+/** What a story expects of one event: the event, or a check of it. */
+type ThenEvent = Extract<Step, { readonly _tag: "Then" }>["events"][number]
+
+/** A reader that gives each distinct text its own number, the same one each time it is asked. */
+const witnessIndexes = (): ((text: string) => number) => {
   const witnesses = MutableHashMap.empty<string, number>()
-  const indexOf = (text: string): number =>
+  return (text) =>
     witnesses.pipe(
       MutableHashMap.get(text),
       O.match({
@@ -150,6 +154,29 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
         }
       })
     )
+}
+
+// The solver models these fields as bounded strings. Give each distinct witness a distinct encoding when replaying
+// its story, on both the command and the events it predicts. The no-decision literal still means no decision.
+const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
+  const indexOf = witnessIndexes()
+  // A withdrawal names a choice by its step and takes only a UUID, so one witness is one UUID wherever it stands. An
+  // act on a group keeps the step it was given: nothing withdraws it, and the group's own key is made of it.
+  const stepIndexOf = witnessIndexes()
+  const uuidOf = (step: string): string => `5b2f8a40-6c1d-4e7a-8f33-${Str.padStart(12, "0")(`${stepIndexOf(step)}`)}`
+  const commandWithUuid = (command: { readonly _tag: string }): { readonly _tag: string } => {
+    if (DecideRow.Command.is(command)) return DecideRow.Command.make({ ...command, step: uuidOf(command.step) })
+    if (UndoRowStep.Command.is(command)) return UndoRowStep.Command.make({ ...command, step: uuidOf(command.step) })
+    if (WithdrawAct.Command.is(command)) return WithdrawAct.Command.make({ ...command, step: uuidOf(command.step) })
+    return command
+  }
+  const eventWithUuid = (event: ThenEvent): ThenEvent => {
+    if (RowDecided.Event.is(event)) return RowDecided.Event.make({ ...event, step: uuidOf(event.step) })
+    if (StepUndone.Event.is(event)) return StepUndone.Event.make({ ...event, step: uuidOf(event.step) })
+    if (ActCounted.Event.is(event)) return ActCounted.Event.make({ ...event, step: uuidOf(event.step) })
+    if (ActWithdrawn.Event.is(event)) return ActWithdrawn.Event.make({ ...event, step: uuidOf(event.step) })
+    return event
+  }
   const columnsOf = (text: string): string =>
     O.getOrThrow(ColumnsText.encodeOption({ ...unmatched, sku: ColumnAt.make({ index: indexOf(text) }) }))
   const flagsOf = (text: string): string =>
@@ -174,7 +201,15 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
   const nextOf = (level: Level): Level => {
     if (level.change <= 0) return level
     const flags = flagsOf(level.flags)
-    return Level.make(Struct.assign(level, { flags, flagsSize: level.flagsSize - level.flags.length + flags.length }))
+    const step = uuidOf(level.step)
+    return Level.make(
+      Struct.assign(level, {
+        flags,
+        flagsSize: level.flagsSize - level.flags.length + flags.length,
+        step,
+        stepSize: level.stepSize - level.step.length + step.length
+      })
+    )
   }
 
   const commandOf = (command: { readonly _tag: string }): { readonly _tag: string } => {
@@ -193,7 +228,11 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
       return StageImport.Command.make({ ...command, columns: columnsOf(command.columns) })
     }
     if (MatchColumn.Command.is(command)) {
-      return MatchColumn.Command.make({ ...command, columns: columnsOf(command.columns) })
+      return MatchColumn.Command.make({
+        ...command,
+        columns: columnsOf(command.columns),
+        step: O.map(command.step, uuidOf)
+      })
     }
     if (DecideRow.Command.is(command)) {
       return DecideRow.Command.make({ ...command, flags: flagsOf(command.flags), notice: noticeOf(command.notice) })
@@ -212,7 +251,7 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
     return command
   }
 
-  const eventWithTexts = (event: Extract<Step, { readonly _tag: "Then" }>["events"][number]) => {
+  const eventWithTexts = (event: ThenEvent) => {
     if (ImportStaged.Event.is(event)) {
       return ImportStaged.Event.make({ ...event, columns: columnsOf(event.columns) })
     }
@@ -250,8 +289,11 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
 
   const stepWithTexts = Match.type<Step>().pipe(
     Match.tags({
-      When: (step): Step => ({ ...step, command: commandOf(step.command) }),
-      Then: (step): Step => ({ ...step, events: A.map(step.events, eventWithTexts) })
+      When: (step): Step => ({ ...step, command: commandWithUuid(commandOf(step.command)) }),
+      Then: (step): Step => ({
+        ...step,
+        events: A.map(step.events, (event) => eventWithUuid(eventWithTexts(event)))
+      })
     }),
     Match.orElse((step): Step => step)
   )
@@ -270,7 +312,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
       const proved = yield* lockedProved()
       // The number the verification guide states for the rules that must stay proved. It is read from the lock as it
       // stood before this run: a rule added or taken out on purpose changes it here and there, with the lock.
-      expect(proved.length).toBe(173)
+      expect(proved.length).toBe(177)
       const report = yield* Verify.replayed(Catalog, {
         apis: [CatalogApi],
         opaque: [canMergeItemValues, mergeItemValues, sameItemValues],

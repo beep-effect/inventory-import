@@ -300,7 +300,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
+        "Review: a removed import takes nothing more: no suggestion, no match, no withdrawal, no take-back, no reopen, no second staging",
         "Review: a viewer may not stage a file; an editor stages it, once",
         "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
         "Upload: a staging finishes the upload and stages its import together, once"
@@ -362,7 +362,7 @@
         "Import.TheMatchingMovesOnlyOnAnOpenImport"
       ],
       "trialStories": [
-        "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
+        "Review: a removed import takes nothing more: no suggestion, no match, no withdrawal, no take-back, no reopen, no second staging",
         "Review: a viewer may not stage a file; an editor stages it, once",
         "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
         "Upload: a staging finishes the upload and stages its import together, once"
@@ -416,7 +416,7 @@
       "expect": "Rule",
       "trialRules": ["EveryChangeHasItsOwnNumber"],
       "trialStories": [
-        "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
+        "Review: a removed import takes nothing more: no suggestion, no match, no withdrawal, no take-back, no reopen, no second staging",
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
       "seconds": 15.1
@@ -434,7 +434,7 @@
       "trialRules": ["AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 12.6
     },
@@ -451,7 +451,7 @@
       "trialRules": ["AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 11.8
     },
@@ -485,7 +485,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: a viewer neither takes back nor reopens a confirmed import",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken",
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
@@ -528,6 +528,38 @@
         "Review: a match, a group and an undo made before a confirm are not taken after the import is opened again either"
       ],
       "seconds": 13
+    },
+    {
+      "key": "match-withdrawn",
+      "target": "import",
+      "kind": "Check",
+      "file": "src/Import/commands/MatchColumn.command.ts",
+      "anchors": ["Effect.fn(\"Import.MatchColumn\")"],
+      "old": "    if (\n      O.isSome(cmd.step) &&\n      isWithdrawn({ withdrawn: s.withdrawn, act: { by: actor.memberId, step: cmd.step.value } })\n    ) {\n      return yield* WithdrawnSince.make({})\n    }\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["AWithdrawnStepIsNeverMatched"],
+      "trialStories": [
+        "Review: a match withdrawn before it arrives is never recorded, and one sent without a step is taken as before"
+      ],
+      "seconds": 10.5
+    },
+    {
+      "key": "match-withdrawn-by",
+      "target": "import",
+      "kind": "Check",
+      "file": "src/Import/commands/MatchColumn.command.ts",
+      "anchors": ["Effect.fn(\"Import.MatchColumn\")"],
+      "old": "act: { by: actor.memberId, step: cmd.step.value }",
+      "new": "act: { by: actor.organizationId, step: cmd.step.value }",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["AWithdrawnStepIsNeverMatched"],
+      "trialStories": [
+        "Review: a match withdrawn before it arrives is never recorded, and one sent without a step is taken as before"
+      ],
+      "seconds": 10.6
     },
     {
       "key": "match-saw",
@@ -599,7 +631,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
+        "Review: a removed import takes nothing more: no suggestion, no match, no withdrawal, no take-back, no reopen, no second staging",
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
       "seconds": 11.1
@@ -618,7 +650,7 @@
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a suggestion is recorded as its asker's and changes no number; a viewer's is refused",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 16.9
     },
@@ -653,7 +685,7 @@
       "trialRules": [],
       "trialStories": [
         "Review: a suggestion is recorded as its asker's and changes no number; a viewer's is refused",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: an agent held at viewer asks for no suggestion, though the person it acts for is an editor",
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role"
@@ -734,7 +766,7 @@
       "trialRules": ["AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 18.5
     },
@@ -751,7 +783,7 @@
       "trialRules": ["AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 18.1
     },
@@ -785,7 +817,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: a viewer neither takes back nor reopens a confirmed import",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken",
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
@@ -938,7 +970,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging"
+        "Review: a removed import takes nothing more: no suggestion, no match, no withdrawal, no take-back, no reopen, no second staging"
       ],
       "seconds": 11.3
     },
@@ -1006,7 +1038,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: a viewer neither takes back nor reopens a confirmed import",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken",
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
@@ -1117,7 +1149,7 @@
       "expect": "Rule",
       "trialRules": ["EveryChangeHasItsOwnNumber"],
       "trialStories": [
-        "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
+        "Review: a removed import takes nothing more: no suggestion, no match, no withdrawal, no take-back, no reopen, no second staging",
         "Review: an import never confirmed is not taken back, and an open one is not opened again"
       ],
       "seconds": 13
@@ -1186,7 +1218,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: a viewer neither takes back nor reopens a confirmed import",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken",
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
@@ -1282,7 +1314,7 @@
       "trialRules": ["AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 12
     },
@@ -1299,7 +1331,7 @@
       "trialRules": ["AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 12.9
     },
@@ -1333,7 +1365,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: a viewer neither takes back nor reopens a confirmed import",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken",
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
@@ -1437,7 +1469,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
+        "Review: a removed import takes nothing more: no suggestion, no match, no withdrawal, no take-back, no reopen, no second staging",
         "Review: a take-back takes back everything in force: the second round's items and the first's",
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
         "Review: an import whose confirm only updated items is not removed until it is taken back",
@@ -1637,6 +1669,206 @@
         "Review: a suggestion is recorded as its asker's and changes no number; a viewer's is refused"
       ],
       "seconds": 13.4
+    },
+    {
+      "key": "withdraw-open",
+      "target": "import",
+      "kind": "Check",
+      "file": "src/Import/Import.rejection.ts",
+      "anchors": ["Effect.fn(\"Import.requireOpenImport\")"],
+      "old": "  if (!ImportState.guards.Open(state)) return yield* NotOpen.make({})\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["EveryChangeHasItsOwnNumber"],
+      "trialStories": [
+        "Review: a removed import takes nothing more: no suggestion, no match, no withdrawal, no take-back, no reopen, no second staging",
+        "Review: after a confirm nothing is withdrawn, and after a reopening the withdrawn choice is of an earlier opening",
+        "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened",
+        "Review: two presses of Confirm on the same picture, each with its own plan: the first is taken, the second refused"
+      ],
+      "seconds": 13.1
+    },
+    {
+      "key": "withdraw-permitted",
+      "target": "import",
+      "kind": "Check",
+      "file": "src/Import/Import.rejection.ts",
+      "anchors": ["Effect.fn(\"Import.requireOwnedImport\")"],
+      "old": "  if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["AViewerChangesNothing"],
+      "trialStories": [
+        "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
+        "CatalogApi.api: a viewer's DecideRow published over HTTP answers 403 with the refusal it declares, and nothing is committed",
+        "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role",
+        "Review: an editor's agent held at viewer decides no row and matches no column",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer neither takes back nor reopens a confirmed import",
+        "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
+      ],
+      "seconds": 11.8
+    },
+    {
+      "key": "withdraw-guard-call",
+      "target": "import",
+      "kind": "Check",
+      "file": "src/Import/Import.rejection.ts",
+      "anchors": ["Effect.fn(\"Import.openImport\")"],
+      "old": "requireOpenImport({ state, actor })",
+      "new": "requireOpenImport({ state, actor: { role: \"editor\", organizationId: actor.organizationId } })",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["AViewerChangesNothing"],
+      "trialStories": [
+        "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
+        "CatalogApi.api: a viewer's DecideRow published over HTTP answers 403 with the refusal it declares, and nothing is committed",
+        "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role",
+        "Review: an editor's agent held at viewer decides no row and matches no column",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
+      ],
+      "seconds": 11.9
+    },
+    {
+      "key": "withdraw-notfound",
+      "target": "import",
+      "kind": "Check",
+      "file": "src/Import/Import.rejection.ts",
+      "anchors": ["Effect.fn(\"Import.requireOwnedImport\")"],
+      "old": "  if (ImportState.guards.Unstaged(state) || actor.organizationId !== state.organizationId) {\n    return yield* ImportNotFound.make({ reason: NoImportThere })\n  }\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["OnlyItsOwnOrganizationChangesAnImport"],
+      "trialStories": [
+        "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
+        "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist",
+        "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
+        "Review: an admin of another organization neither takes back nor reopens this one's confirmed import",
+        "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
+      ],
+      "seconds": 11.7
+    },
+    {
+      "key": "withdraw-notpermitted-required",
+      "target": "import",
+      "kind": "Field",
+      "file": "src/Import/Import.rejection.ts",
+      "anchors": ["Effect.fn(\"Import.requireOwnedImport\")"],
+      "old": "NotPermitted.make({ required: \"editor\" })",
+      "new": "NotPermitted.make({ required: \"admin\" })",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
+        "CatalogApi.api: a viewer's DecideRow published over HTTP answers 403 with the refusal it declares, and nothing is committed",
+        "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role",
+        "Review: an editor's agent held at viewer decides no row and matches no column",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer neither takes back nor reopens a confirmed import",
+        "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
+      ],
+      "seconds": 13.1
+    },
+    {
+      "key": "withdraw-importnotfound-reason",
+      "target": "import",
+      "kind": "Field",
+      "file": "src/Import/Import.rejection.ts",
+      "anchors": ["Effect.fn(\"Import.requireOwnedImport\")"],
+      "old": "ImportNotFound.make({ reason: NoImportThere })",
+      "new": "ImportNotFound.make({ reason: \"No import with that id.\" })",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
+        "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist",
+        "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
+        "Review: an admin of another organization neither takes back nor reopens this one's confirmed import",
+        "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
+      ],
+      "seconds": 13.5
+    },
+    {
+      "key": "withdraw-same",
+      "target": "import",
+      "kind": "Check",
+      "file": "src/Import/commands/WithdrawAct.command.ts",
+      "anchors": ["Effect.fn(\"Import.WithdrawAct\")"],
+      "old": "    if (isWithdrawn({ withdrawn: s.withdrawn, act: { by: actor.memberId, step: cmd.step } })) return []\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Review: a choice withdrawn twice is recorded once, and nobody's open review is stale after it"],
+      "seconds": 13.7
+    },
+    {
+      "key": "withdraw-nothing",
+      "target": "import",
+      "kind": "Nothing",
+      "file": "src/Import/commands/WithdrawAct.command.ts",
+      "anchors": ["Effect.fn(\"Import.WithdrawAct\")"],
+      "old": "    return [ActWithdrawn",
+      "new": "    return []\n    return [ActWithdrawn",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a choice withdrawn before it arrives is never recorded: the late copy is refused, and the undo stands",
+        "Review: a choice withdrawn after it was recorded stays until its undo, and its copy is refused, not 'no change'",
+        "Review: a match withdrawn before it arrives is never recorded, and one sent without a step is taken as before",
+        "Review: a withdrawal is of one member's one step: a colleague's same step and the member's other steps are taken",
+        "Review: a choice withdrawn twice is recorded once, and nobody's open review is stale after it"
+      ],
+      "seconds": 12.9
+    },
+    {
+      "key": "withdraw-f-step",
+      "target": "import",
+      "kind": "Field",
+      "file": "src/Import/commands/WithdrawAct.command.ts",
+      "anchors": ["Effect.fn(\"Import.WithdrawAct\")", "ActWithdrawn.Event.make({"],
+      "until": "})",
+      "old": "step: cmd.step",
+      "new": "step: actor.memberId",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["AWithdrawnStepStaysWithdrawn"],
+      "trialStories": [
+        "Review: a choice withdrawn before it arrives is never recorded: the late copy is refused, and the undo stands",
+        "Review: a choice withdrawn after it was recorded stays until its undo, and its copy is refused, not 'no change'",
+        "Review: a match withdrawn before it arrives is never recorded, and one sent without a step is taken as before",
+        "Review: a withdrawal is of one member's one step: a colleague's same step and the member's other steps are taken",
+        "Review: a choice withdrawn twice is recorded once, and nobody's open review is stale after it"
+      ],
+      "seconds": 10.1
+    },
+    {
+      "key": "withdraw-f-by",
+      "target": "import",
+      "kind": "Field",
+      "file": "src/Import/commands/WithdrawAct.command.ts",
+      "anchors": ["Effect.fn(\"Import.WithdrawAct\")", "ActWithdrawn.Event.make({"],
+      "until": "})",
+      "old": "by: actor.memberId",
+      "new": "by: actor.organizationId",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["EveryEventSaysWhose", "AWithdrawnStepStaysWithdrawn"],
+      "trialStories": [
+        "Review: a choice withdrawn before it arrives is never recorded: the late copy is refused, and the undo stands",
+        "Review: a choice withdrawn after it was recorded stays until its undo, and its copy is refused, not 'no change'",
+        "Review: a match withdrawn before it arrives is never recorded, and one sent without a step is taken as before",
+        "Review: a withdrawal is of one member's one step: a colleague's same step and the member's other steps are taken",
+        "Review: a choice withdrawn twice is recorded once, and nobody's open review is stale after it"
+      ],
+      "seconds": 10.7
     },
     {
       "key": "suggestion-f-by",
@@ -1997,7 +2229,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
+        "Review: a removed import takes nothing more: no suggestion, no match, no withdrawal, no take-back, no reopen, no second staging",
         "Review: a take-back takes back everything in force: the second round's items and the first's",
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
         "Review: an import whose confirm only updated items is not removed until it is taken back",
@@ -2018,7 +2250,7 @@
       "expect": "Rule",
       "trialRules": ["EveryEventSaysWhose"],
       "trialStories": [
-        "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
+        "Review: a removed import takes nothing more: no suggestion, no match, no withdrawal, no take-back, no reopen, no second staging",
         "Review: a take-back takes back everything in force: the second round's items and the first's",
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
         "Review: an import whose confirm only updated items is not removed until it is taken back"
@@ -2060,7 +2292,7 @@
       "trialRules": ["Violated AViewerChangesNoRow", "Violated Import.AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
       ],
       "seconds": 24.8
@@ -2078,7 +2310,7 @@
       "trialRules": ["Violated AViewerChangesNoRow", "Violated Import.AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
       ],
       "seconds": 24.6
@@ -2116,7 +2348,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: a viewer neither takes back nor reopens a confirmed import",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken",
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
@@ -2213,6 +2445,42 @@
       "trialRules": ["Violated AnActIsOfThisOpening"],
       "trialStories": ["Review: an act made before a confirm is not taken after the import is opened again"],
       "seconds": 25.3
+    },
+    {
+      "key": "row-withdrawn",
+      "target": "DecideRow",
+      "kind": "Check",
+      "file": "src/Review/commands/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")"],
+      "old": "    if (isWithdrawn({ withdrawn: review.life.state.withdrawn, act: { by: review.actor.memberId, step: cmd.step } })) {\n      return yield* WithdrawnSince.make({})\n    }\n",
+      "new": "",
+      "proof": "test/Deciding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["Violated AWithdrawnStepIsNeverDecided"],
+      "trialStories": [
+        "Review: a choice withdrawn before it arrives is never recorded: the late copy is refused, and the undo stands",
+        "Review: a choice withdrawn after it was recorded stays until its undo, and its copy is refused, not 'no change'",
+        "Review: a withdrawal is of one member's one step: a colleague's same step and the member's other steps are taken"
+      ],
+      "seconds": 11.8
+    },
+    {
+      "key": "row-withdrawn-by",
+      "target": "DecideRow",
+      "kind": "Check",
+      "file": "src/Review/commands/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")"],
+      "old": "act: { by: review.actor.memberId, step: cmd.step }",
+      "new": "act: { by: review.actor.organizationId, step: cmd.step }",
+      "proof": "test/Deciding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["Violated AWithdrawnStepIsNeverDecided"],
+      "trialStories": [
+        "Review: a choice withdrawn before it arrives is never recorded: the late copy is refused, and the undo stands",
+        "Review: a choice withdrawn after it was recorded stays until its undo, and its copy is refused, not 'no change'",
+        "Review: a withdrawal is of one member's one step: a colleague's same step and the member's other steps are taken"
+      ],
+      "seconds": 10.4
     },
     {
       "key": "row-sawgroup",
@@ -2866,7 +3134,7 @@
       "trialRules": ["Violated AViewerChangesNoRow", "Violated Import.AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 10.6
     },
@@ -2883,7 +3151,7 @@
       "trialRules": ["Violated AViewerChangesNoRow", "Violated Import.AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 10.5
     },
@@ -2920,7 +3188,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: a viewer neither takes back nor reopens a confirmed import",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken",
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
@@ -3329,7 +3597,7 @@
       "trialRules": ["Violated AViewerChangesNoGroup", "Violated Import.AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 8.7
     },
@@ -3346,7 +3614,7 @@
       "trialRules": ["Violated AViewerChangesNoGroup", "Violated Import.AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 8.8
     },
@@ -3380,7 +3648,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: a viewer neither takes back nor reopens a confirmed import",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken",
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
@@ -3555,7 +3823,7 @@
       "trialRules": ["Violated AViewerChangesNoGroup", "Violated Import.AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 6.9
     },
@@ -3572,7 +3840,7 @@
       "trialRules": ["Violated AViewerChangesNoGroup", "Violated Import.AViewerChangesNothing"],
       "trialStories": [
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
       "seconds": 6.8
     },
@@ -3609,7 +3877,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
+        "Review: a viewer changes nothing: no match, withdrawal, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: a viewer neither takes back nor reopens a confirmed import",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken",
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",

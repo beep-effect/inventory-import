@@ -55,6 +55,7 @@ const ActFailureText = S.TaggedUnion({
   ReviewChangedSince: {},
   NotOpen: {},
   ConfirmedSince: {},
+  WithdrawnSince: {},
   GroupedSince: {},
   DecidedSince: {},
   PutBackSince: {},
@@ -100,6 +101,8 @@ export const actFailureText = {
     NotOpen: "This import is no longer open for review.",
     ConfirmedSince:
       "This import was confirmed while you were reviewing it. Open the import again to see what was saved.",
+    WithdrawnSince:
+      "You undid this decision before it was saved, so it was not saved. Decide again if you still want it.",
     GroupedSince: "A group decision arrived since you last saw the review. Check the current group decision.",
     DecidedSince: "Someone decided this row while you were reviewing it. Look at their decision before choosing again.",
     PutBackSince: "An earlier decision was restored for this row. Check its current decision.",
@@ -190,6 +193,13 @@ export const actFailureText = {
       sourceHash: "733399668c4f397e4af6e93a5bea0a49a088d19844d635818b61094e07d76b28",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    WithdrawnSince: modelEntry({
+      text: "Usted deshizo esta decisión antes de que se guardara, así que no se guardó. Decida de nuevo si todavía quiere hacerlo.",
+      sourceHash: "ef676c5a70fd4c24fed39f6639615050fd88769b319d4feefc2b6a4dcc6e76b4",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-29",
       reviewed: false
     }),
     GroupedSince: modelEntry({
@@ -381,6 +391,7 @@ const sentences = ({ member, reader }: ActReader): RefusalSentences<Rejection> =
     NotUploading: () => words(reader.say(ReviewFailure.cases.MissingUpload.make({}), reviewFailures)),
     NotOpen: () => words(say(text.NotOpen.make({}))),
     ConfirmedSince: () => words(say(text.ConfirmedSince.make({}))),
+    WithdrawnSince: () => words(say(text.WithdrawnSince.make({}))),
     GroupedSince: () => words(say(text.GroupedSince.make({}))),
     DecidedSince: () => words(say(text.DecidedSince.make({}))),
     PutBackSince: () => words(say(text.PutBackSince.make({}))),

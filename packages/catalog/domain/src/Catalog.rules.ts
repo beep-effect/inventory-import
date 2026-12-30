@@ -348,6 +348,13 @@ export const AnImportCanBeStaged: Sometimes = (all) => recorded(all.Import, Impo
 export const AColumnCanBeMatched: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.ColumnMatched)
 
 /**
+ * A member can withdraw a choice.
+ *
+ * @category properties
+ */
+export const AnActCanBeWithdrawn: Sometimes = (all) => recorded(all.Import, ImportEvent.guards.ActWithdrawn)
+
+/**
  * A suggestion can be recorded.
  *
  * @category properties

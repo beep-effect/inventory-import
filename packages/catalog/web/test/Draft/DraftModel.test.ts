@@ -817,7 +817,9 @@ it.effect(
     const columns = (index: number) =>
       ColumnsText.encodeEffect({ ...fieldColumnsOf([]), sku: ColumnAt.make({ index }) }).pipe(Effect.orDie)
     const firstMapping = yield* columns(0)
-    yield* sender.MatchColumn({ importId, columns: firstMapping, saw: 0, opening: 0 }).pipe(Effect.orDie)
+    yield* sender
+      .MatchColumn({ importId, columns: firstMapping, saw: 0, opening: 0, step: O.none() })
+      .pipe(Effect.orDie)
     yield* world.drain
 
     const recorded = yield* Deferred.make<void>()
@@ -864,7 +866,7 @@ it.effect(
     toggle({ step: "first-accept", checked: true })
     yield* Deferred.await(recorded)
     const remapped = yield* columns(1)
-    yield* colleague.MatchColumn({ importId, columns: remapped, saw: 1, opening: 0 }).pipe(Effect.orDie)
+    yield* colleague.MatchColumn({ importId, columns: remapped, saw: 1, opening: 0, step: O.none() }).pipe(Effect.orDie)
     yield* world.drain
     // The new matching reaches Review before the earlier request gets its reply.
     const fresh = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
@@ -1152,7 +1154,7 @@ it.effect.each(["rematch", "put-back"] as const)(
         sku: ColumnAt.make({ index })
       }).pipe(Effect.orDie)
     const first = yield* columns(0)
-    yield* sender.MatchColumn({ importId, columns: first, saw: 0, opening: 0 }).pipe(Effect.orDie)
+    yield* sender.MatchColumn({ importId, columns: first, saw: 0, opening: 0, step: O.none() }).pipe(Effect.orDie)
     if (change === "put-back") {
       yield* sender.DecideRow({ ...press, madeOn: 1 }, { commandId: firstId }).pipe(Effect.orDie)
     }
@@ -1192,7 +1194,7 @@ it.effect.each(["rematch", "put-back"] as const)(
 
     if (change === "rematch") {
       const second = yield* columns(1)
-      yield* colleague.MatchColumn({ importId, columns: second, saw: 1, opening: 0 }).pipe(Effect.orDie)
+      yield* colleague.MatchColumn({ importId, columns: second, saw: 1, opening: 0, step: O.none() }).pipe(Effect.orDie)
     } else {
       const putBack = yield* queuePressOnReview({
         importId,
