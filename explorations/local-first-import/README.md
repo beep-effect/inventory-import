@@ -4,7 +4,7 @@ title: Local-first inventory import
 description: How an operator can work on a file without a connection and reconcile it with the organization’s inventory when back online.
 status: graduated
 stage: graduated
-next: The local CSV rehearsal passed. Three goals follow in order, all local. goals/inventory-comparison-feed is open and first. goals/offline-import-sharing is open beside it. goals/offline-import-readiness is planned, and its first three steps can start now.
+next: The local CSV rehearsal passed. Three goals follow in order, all local. goals/inventory-comparison-feed is done. goals/offline-import-sharing is open and next. goals/offline-import-readiness is planned, and its first three steps can start now.
 ---
 
 # Local-first inventory import

@@ -7,7 +7,7 @@ description: "Import time, rows written to D1, outbox size and the time of a fir
 # What the feed costs an import
 
 Before is `536f4d85af`, the last commit of `main` before the change log's triggers. After is `e757994ccb`, the revision of the
-[20 runs](2026-12-29-twenty-runs-of-the-feed-journey.md).
+[20 runs of the earlier drills](2026-12-29-twenty-runs-of-the-feed-journey.md#the-20-runs-of-the-earlier-drills).
 
 | Measure | Before | After |
 | --- | ---: | ---: |
@@ -52,8 +52,9 @@ entries and goes on until a part is short, so one pass also empties the outbox o
 
 The journey takes the time from choosing the file to the first verified comparison on screen. The copy held one item.
 
-Over the 20 runs it took 720 to 6,798 ms, with a median of 5,718 ms. Eight runs took 1.7 s or less and twelve took 4.7 s or
-more.
+Over the 20 runs of the earlier drills it took 720 to 6,798 ms, with a median of 5,718 ms. Eight runs took 1.7 s or less and
+twelve took 4.7 s or more. Over [the 20 runs that count](2026-12-29-twenty-runs-of-the-feed-journey.md#the-20-runs) it took 645 to
+7,781 ms. Eleven took 1.1 s or less and nine took 6.2 s or more, so their median of 1,018 ms says little.
 
 The two groups come from the page, not from the feed. In three diagnostic runs at `1cebe67cf2` every read answered 200, and the
 browser read the source's position 0.3 to 0.5 s after its first request. When that was before the file was chosen, the

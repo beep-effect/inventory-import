@@ -20,7 +20,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 5 | [Local services and the Shape proxy](#step-5-local-services-and-the-proxy) | Route tests through the whole app, then one edit seen in the right Shape | done |
 | 6 | [The copy in the browser](#step-6-the-copy-in-the-browser) | Browser tests against a fake Shape server | done |
 | 7 | [Review reads the copy](#step-7-the-review-screen) | Component tests, then the counts of acceptance 8 on screen | done |
-| 8 | [The journey and the close](#step-8-the-journey-and-the-close) | 20 runs back to back and `bun run beep goals done inventory-comparison-feed` | todo [what step 5 leaves](history/2026-12-29-what-step-5-leaves-for-step-8.md) |
+| 8 | [The journey and the close](#step-8-the-journey-and-the-close) | 20 runs back to back and `bun run beep goals done inventory-comparison-feed` | done |
 
 ## Order
 
@@ -243,7 +243,20 @@ Pinned images, read from the registries on 2026-12-29:
 - The traffic monitor counts any request that is neither a static file nor the permission check as unexpected. Count Shape requests for the new journey only, so that `offline-import-draft` still reports one as unexpected.
 - A journey that CI does not run must be named in `localOnlyJourneys` with its reason.
 
+## Closing note
+
+All nine steps are done. [The 20 runs](history/2026-12-29-twenty-runs-of-the-feed-journey.md#the-20-runs) passed back to back on
+`0302eebbf6`, and [the costs](history/2026-12-29-what-the-feed-costs-an-import.md) are recorded. What step 5 left open has [an
+answer for each case](history/2026-12-29-what-step-5-leaves-for-step-8.md#how-each-ended).
+
+What nobody has shown is in the journey's [limits](history/2026-12-29-twenty-runs-of-the-feed-journey.md#limits). The first
+matters most to the next goals: Electric was never made late on purpose.
+
 ## What the design leaves unproved
+
+This list was written before step 1. The runs have since shown publishing by hand, the refetch after a lost slot, the headers
+behind the proxy, the relay route, the coverage marker and the scope-head read. The cost of the triggers is measured. The last
+line is still true.
 
 - Electric's behaviour here rests on its documentation and [one trial](../../explorations/local-first-import/research/03-inventory-feed.md). Publishing by hand, the refetch after a lost slot and the headers behind a proxy are for step 5 to show.
 - The time and write cost of three more triggers on every import is unmeasured.

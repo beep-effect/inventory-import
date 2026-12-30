@@ -19,3 +19,14 @@ proxy ([#2563](https://github.com/beep-effect/inventory-import/pull/2563)). Its 
 
 `bun run beep app feed site` serves the rehearsal with the feed. The journey can build with the same `builtOffline`
 of `OfflineBuild.task.ts`.
+
+## How each ended
+
+Written at the close, on December 30.
+
+- The client and the route ran together in every run of [the journey](2026-12-29-twenty-runs-of-the-feed-journey.md).
+- Two relays at once can still end one as "Stopped (Superseded)". The journey runs one at a time. Tests cover two relays on
+  one copy.
+- A place in a replaced copy was refused with 409 through the proxy, once in each run.
+- The Prepare screen was [seen in both states](2026-12-29-twenty-runs-of-the-feed-journey.md#what-was-read-on-screen).
+- `offline-import-draft` runs the offline stack without the feed's setting and passed. It counts a feed request as unexpected.

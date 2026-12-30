@@ -1,16 +1,80 @@
 ---
 type: History
 title: "Twenty runs of the feed journey"
-description: "Twenty runs of the earlier drills and what they did not show, the series before that ended at a failed run, what each drill does now and what was read on screen."
+description: "The 20 runs that passed on one unchanged revision, the three earlier series and why they do not count, what each drill does and what was read on screen."
 ---
 
 # Twenty runs of the feed journey
 
 The [SPEC](../SPEC.md#acceptance) asks for at least 20 runs of the crash, race and refetch drills, back to back on one
-unchanged revision. Runs 1 to 20 below did that on `e757994ccb`. All 20 passed and none failed.
+unchanged revision. [The 20 runs](#the-20-runs) did that on `0302eebbf6`. All 20 passed.
 
-**They ran the drills as they were then.** A review of the journey found that some drills proved less than this page said, and
-the drills were made stronger afterwards. The 20 runs did not show these things:
+Three earlier series are kept below, with their failures. [One](#the-20-runs-of-the-earlier-drills) also passed 20 times, with
+weaker drills. [Two](#the-first-series-which-does-not-count) ended at a [failed run](#the-series-that-ended-at-its-third-run-which-does-not-count).
+
+## The 20 runs
+
+Each run is one whole `bun run beep app journey inventory-comparison-feed` at `0302eebbf60105d710e28da4a4caffc2cb9c9fd8`, on the
+shared workstation with a local D1, PostgreSQL 18, Electric and Chromium 159. A run starts its own services and removes them at
+its end. All 20 passed and none failed. No run was repeated or left out.
+
+| # | Started (UTC) | Ended | Seconds | Result | First sync | Relay passes | Load at start |
+| ---: | --- | --- | ---: | --- | ---: | ---: | --- |
+| 1 | 10:55:17 | 10:59:10 | 233 | passed | 788 ms | 214 and 157 ms | 22 (46 GiB free) |
+| 2 | 10:59:10 | 11:03:16 | 246 | passed | 7,268 ms | 272 and 240 ms | 14 (66 GiB free) |
+| 3 | 11:03:16 | 11:07:08 | 232 | passed | 1,056 ms | 294 and 185 ms | 20 (47 GiB free) |
+| 4 | 11:07:09 | 11:11:05 | 236 | passed | 877 ms | 295 and 152 ms | 20 (49 GiB free) |
+| 5 | 11:11:05 | 11:15:25 | 260 | passed | 6,782 ms | 290 and 246 ms | 18 (50 GiB free) |
+| 6 | 11:15:25 | 11:19:29 | 244 | passed | 7,287 ms | 223 and 200 ms | 25 (14 GiB free) |
+| 7 | 11:19:29 | 11:24:02 | 273 | passed | 7,251 ms | 296 and 148 ms | 21 (40 GiB free) |
+| 8 | 11:24:02 | 11:27:51 | 229 | passed | 979 ms | 310 and 163 ms | 29 (40 GiB free) |
+| 9 | 11:27:51 | 11:32:09 | 258 | passed | 865 ms | 233 and 160 ms | 16 (44 GiB free) |
+| 10 | 11:32:09 | 11:36:13 | 244 | passed | 826 ms | 282 and 181 ms | 25 (63 GiB free) |
+| 11 | 11:36:13 | 11:40:03 | 230 | passed | 7,262 ms | 209 and 169 ms | 19 (39 GiB free) |
+| 12 | 11:41:03 | 11:45:27 | 264 | passed | 6,226 ms | 276 and 187 ms | 17 (19 GiB free) |
+| 13 | 11:45:27 | 11:49:31 | 244 | passed | 7,256 ms | 279 and 154 ms | 19 (25 GiB free) |
+| 14 | 11:50:02 | 11:54:15 | 253 | passed | 645 ms | 202 and 131 ms | 13 (23 GiB free) |
+| 15 | 11:54:16 | 11:58:24 | 248 | passed | 6,314 ms | 554 and 168 ms | 18 (28 GiB free) |
+| 16 | 11:58:24 | 12:02:19 | 235 | passed | 802 ms | 318 and 148 ms | 17 (29 GiB free) |
+| 17 | 12:02:19 | 12:06:33 | 254 | passed | 660 ms | 252 and 170 ms | 7 (29 GiB free) |
+| 18 | 12:06:33 | 12:10:59 | 266 | passed | 683 ms | 239 and 258 ms | 18 (27 GiB free) |
+| 19 | 12:10:59 | 12:15:28 | 269 | passed | 842 ms | 482 and 145 ms | 16 (25 GiB free) |
+| 20 | 12:15:28 | 12:19:14 | 226 | passed | 7,781 ms | 184 and 120 ms | 7 (26 GiB free) |
+
+The runs went from 10:55:17 to 12:19:14 on December 30. A run took 226 to 273 seconds, with a median of 245. The load is
+the one-minute average on 48 threads. Other work ran on the machine at the same time.
+
+**The time between the runs.** The loop starts a run only when enough memory is free. It waited 60 seconds before run 12, 31
+before run 14 and about one second before runs 4 and 15. Between the others nothing happened. At 12:05, during run 17, the
+session that waited for the loop was stopped and took its wait up again. That cut the wait once. The loop was a separate process
+and was not cut.
+
+**What every run read.** These were the same in all 20:
+
+- Control: Ready 24, Already there 1. Relay held: the same, with SHH-9574 waiting and the verified time unchanged. Relayed: Ready 23,
+  Needs a decision 1, Already there 1, with "$13.45" in Items and "$12.33" in this file.
+- After Electric's restart the browser read from the start 0 times and no place was refused. After the lost slot it read from
+  the start once and one place was refused.
+- The place in the replaced copy was refused once. The removed member's held read answered 403, and the ended session 401.
+- Change log entries: 1 after an import, 0 after its relay pass, 0 at the end. No request that the journey did not expect.
+
+The browser read the copy with the wrong digest again 5 times in 17 runs and 6 times in runs 5, 7 and 12.
+
+**One thing was added from outside.** Playwright's own debug log was switched on through the environment, to keep a
+list of each run's requests with time, path and status. A failure could then be read instead of guessed. The checkout was the
+same clean revision at the start and end of the series. The list was not needed.
+
+**What was left afterwards.** No container, volume or process of the feed, no temporary folder and no secret. Only the empty
+lock file stayed.
+
+**The rest of the revision.** CI's push run on `main` at this revision passed. `offline-import-draft` and `import-sample` each
+passed once on it, just before the series, at 10:50:01 and 10:54:06. `import-sample` confirmed 155 items. Its counts are Ready 155, Needs
+a decision 24 and Cannot import 21, which add up to the 200 rows read, and Items went from 2,325 to 2,480.
+
+## The 20 runs of the earlier drills
+
+**These runs do not count for the SPEC.** All 20 passed, but a review of the journey then found that some drills proved less than
+this page said. The drills were made stronger afterwards. These runs did not show:
 
 - **A change made while Electric was down.** The cost was stored after Electric had come back. A copy that skipped the
   changes of the gap would have passed.
@@ -20,10 +84,6 @@ the drills were made stronger afterwards. The 20 runs did not show these things:
 - **An organization that stops alone,** at an unreadable or a missed change, and **a session that ended.** Neither was in the journey.
 - **A feed of somebody else.** The journey asked whether one was there before it held the lock that starts one. A feed started in
   that moment could have been taken for its own and removed. None of the runs met one.
-
-[What the drills do](#what-the-drills-do) describes them as they are now. The 20 runs of those are still to be made and are not on this page yet.
-
-## The 20 runs of the earlier drills
 
 Each run is one whole `bun run beep app journey inventory-comparison-feed` at `e757994ccb`, on the shared workstation
 with a local D1, PostgreSQL 18, Electric and Chromium 159. A run starts its own services and removes them at its end.
@@ -191,6 +251,22 @@ rows in view read "Inventory check pending".
 In the run of `bb44f37227` I looked at the pictures after the lost slot and after the replaced log. SHH-9574 reads "$16.75" and
 then "$18.95" in Items. Both show Ready 23, Needs a decision 1, Already there 1, and the 3846 with one pending action.
 
+In the 20 runs I looked at fourteen pictures of run 1 and the same fourteen of run 20, from the prepared browser to the first
+organization prepared again. The two runs show the same thing at each step:
+
+- **Control.** Ready 24, Already there 1, and the Inventory column is empty.
+- **Relay held.** The same counts. SHH-9574 and the other Ready rows in view read "Inventory check pending", and GZN-1338 does not.
+- **Relayed.** Ready 23, Needs a decision 1, Already there 1. Unit cost is "$13.45" in Items, "$12.33" in this file.
+- **Crash, restart, lost slot, reopened offline.** Items reads "$14.55", "$15.65", "$16.75" and "$16.75". The typed 3846 stays,
+  with one pending action.
+- **Refused digest.** Items still reads "$16.75" and the Ready rows in view read "Inventory check pending". After the
+  rebuild it reads "$17.85" and nothing is pending.
+- **Replaced log.** Items reads "$18.95", with the 3846 still there.
+- **The second member** reads the same counts with "$18.95" and the file's own 3845. After the removal the page reads "This membership
+  ended. Its local files and unsent changes were removed."
+
+The pictures of runs 2 to 19 were not looked at. The journey checked their counts and costs itself.
+
 ## Faults the journey found
 
 The first run that waited for a live change found that the proxy refused it. Electric's client sends an empty cursor
@@ -207,4 +283,8 @@ an empty cursor, and a route test fails without that. The fix is part of the rev
 - **A journey that is killed while it starts the feed can leave the feed behind.** Its containers and secrets stay, and the
   next start is refused with the command that removes them, `bun run beep app feed down`. After Ctrl-C in those seconds the
   started command still cleans up, but no longer holds the lock.
+- **Electric was never made late on purpose.** It was stopped and it lost its slot, but no drill delays its answers while it runs.
+- **No command starts one organization's copy again after it stopped for good.** The journey puts the spoiled or missing
+  entry back by hand. If the entry could not be put back, the copy would have to be built again, and only the tests do that.
+- **No automated test holds the order in which the removal drill waits.** The journey does, each time it runs.
 - All data is synthetic and all services are local. Nothing hosted was tried.
