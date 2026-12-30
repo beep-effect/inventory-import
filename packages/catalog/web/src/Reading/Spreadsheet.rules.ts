@@ -45,4 +45,4 @@ export const readSpreadsheet = (
   Effect.flatMap(
     loadChunk(() => import("./SpreadsheetReader.rules.ts")),
     (reader) => reader.readSpreadsheet(input)
-  )
+  ).pipe(Effect.catchTag("RefusedFile", ({ problem }) => Effect.fail(problem)))

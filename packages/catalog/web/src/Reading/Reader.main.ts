@@ -18,6 +18,8 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
+import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import { stageTable, stagingProblem, stagingTextProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
@@ -46,11 +48,12 @@ const crash = ({ cause, message }: { readonly message: string; readonly cause: C
     })
   )
 
-/** The file cannot be staged: its problem goes to the page as plain fields. */
-const refuse = (problem: FileProblem) =>
+/** The file cannot be staged: its problem goes to the page as plain fields, with its workbook's sheets when known. */
+const refuse = ({ problem: { kind, fileName, problem, todo }, sheets }: RefusedFile) =>
   post(
     ReadMessage.Refused({
-      problem: { kind: problem.kind, fileName: problem.fileName, problem: problem.problem, todo: problem.todo }
+      problem: { kind, fileName, problem, todo },
+      ...O.match(sheets, { onNone: () => ({}), onSome: (sheets) => ({ sheets }) })
     })
   )
 
@@ -84,14 +87,19 @@ const encodingDefect = ({
 
 /** The table read: refused, or its head and chunks posted to the page, in its schema's encoded form. */
 const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.Return<void> {
+  const sheets = SpreadsheetTable.Format.match({
+    Xlsx: (format) => O.some(format.sheets),
+    Csv: () => O.none<ReadonlyArray<SheetSummary>>()
+  })(table.format)
+  const refused = (problem: FileProblem) => refuse(RefusedFile.make({ problem, sheets }))
   const problem = stagingProblem({
     fileName: table.fileName,
     rowCount: table.rows.length,
     columnCount: table.columns.length
   })
-  if (O.isSome(problem)) return refuse(problem.value)
+  if (O.isSome(problem)) return refused(problem.value)
   const tooLong = stagingTextProblem(table)
-  if (O.isSome(tooLong)) return refuse(tooLong.value)
+  if (O.isSome(tooLong)) return refused(tooLong.value)
   const { rows, ...stagedHead } = stageTable({ table })
   // Keep the staging refusals above ahead of encoding, as for chunks below.
   // The complete head crosses in its schema's encoded form, just as the chunks do. Rows the reader made always encode:
@@ -107,10 +115,10 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
   )
   // The server refuses a chunk or a head over this size with the same words; saying it here sends nothing.
   if (stringify(head).length > maxChunkChars) {
-    return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "Headings" }))
+    return refused(fileProblem.tooLong({ fileName: head.fileName, part: "Headings" }))
   }
   if (A.some(chunks, (chunk) => stringify(chunk).length > maxChunkChars)) {
-    return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
+    return refused(fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
   }
   post(
     ReadMessage.Head({
@@ -139,7 +147,8 @@ const read = Effect.fnUntraced(function* ({ file, sheet }: ReadRequest): Effect.
   }).pipe(
     Effect.flatMap(staged),
     Effect.catchTags({
-      FileProblem: (problem) => Effect.sync(() => refuse(problem)),
+      FileProblem: (problem) => Effect.sync(() => refuse(RefusedFile.make({ problem, sheets: O.none() }))),
+      RefusedFile: (refused) => Effect.sync(() => refuse(refused)),
       FileMoved: (moved) =>
         Effect.sync(() =>
           moved.pipe(

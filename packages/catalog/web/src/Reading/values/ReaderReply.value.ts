@@ -12,6 +12,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
 
@@ -51,7 +52,8 @@ export const ReaderReply = S.Union([
       fileName,
       problem,
       todo
-    }))
+    })),
+    sheets: SheetSummary.pipe(S.toEncoded, S.Array, S.optionalKey)
   }),
   S.TaggedStruct("Moved", { error: S.toEncoded(FileMoved) }),
   S.TaggedStruct("Outdated", { error: S.toEncoded(ChunkNotLoaded) }),
@@ -86,8 +88,12 @@ export declare namespace ReaderReply {
     /** The rows in the form the wire carries them: a cell's `shown` is an `Option`, which does not survive the copy. */
     readonly Chunk: { readonly seq: number; readonly rows: StagedRows.Encoded }
     readonly Done: {}
-    /** The file's problem as its plain fields: a class does not survive the copy between threads. */
-    readonly Refused: { readonly problem: Pick<FileProblem, "kind" | "fileName" | "problem" | "todo"> }
+    readonly Refused: {
+      /** The file's problem as its plain fields: a class does not survive the copy between threads. */
+      readonly problem: Pick<FileProblem, "kind" | "fileName" | "problem" | "todo">
+      /** Every sheet of the refused workbook, so the person can pick another; absent when they are not known. */
+      readonly sheets?: ReadonlyArray<SheetSummary.Encoded>
+    }
     /** The chosen file could not be read any more, in its schema's encoded form. */
     readonly Moved: { readonly error: FileMoved.Encoded }
     /** A chunk of the reader's code did not load, in its schema's encoded form. */

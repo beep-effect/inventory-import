@@ -47,8 +47,8 @@
       {
         "kind": "StrayQuote",
         "level": "Warning",
-        "message": "Rows 4 and 4 have a quote (\") in an odd place; check how they were split into columns.",
-        "rows": [4, 4]
+        "message": "Row 4 has a quote (\") in an odd place; check how it was split into columns.",
+        "rows": [4]
       },
       { "kind": "BlankRows", "level": "Info", "message": "Skipped 2 blank rows: rows 5 and 6.", "rows": [5, 6] },
       {

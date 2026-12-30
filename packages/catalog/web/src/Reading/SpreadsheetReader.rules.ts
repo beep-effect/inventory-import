@@ -21,6 +21,7 @@ import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/va
 import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
+import type { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { FileKind } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -336,15 +337,15 @@ const textAsTable = ({
 
 /**
  * Reads a chosen .csv or .xlsx into one table the rest of the app imports from. Fails with a `FileProblem` that
- * says what is wrong with the file and what to do, `FileMoved` when the file changed on disk after it was chosen, or
- * `ChunkNotLoaded` when the reader for its format could not be fetched (a newer version is out). Format comes from the
- * bytes; a misleading extension gets a Note.
+ * says what is wrong with the file and what to do (in a `RefusedFile` once a workbook's sheets are listed), `FileMoved`
+ * when the file changed on disk after it was chosen, or `ChunkNotLoaded` when the reader for its format could not be
+ * fetched (a newer version is out). Format comes from the bytes; a misleading extension gets a Note.
  *
  * @category programs
  */
 export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   input: ReadSpreadsheetInput
-): Effect.fn.Return<SpreadsheetTable, FileProblem | FileMoved | ChunkNotLoaded> {
+): Effect.fn.Return<SpreadsheetTable, FileProblem | RefusedFile | FileMoved | ChunkNotLoaded> {
   const { file } = input
   const metadata = { name: file.name, size: file.size }
   const { name: fileName, size } = yield* FileMetadata.decodeEffect(metadata).pipe(
