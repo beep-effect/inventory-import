@@ -87,7 +87,6 @@
     "RootDeclaration:Value:@inventory/catalog-host/internal/confirmPlanPieces.PieceKind": "9e58e01734efbfbb107eada6548f88a0a2d78ec59e30b54d78e27c3252bef453:0841a71b47a70c0c49af68f42d6a8c74ca046ab08ceffd941c9337b14c173058",
     "RootDeclaration:Value:@inventory/catalog-host/internal/confirmPlanPieces.piecePayloads": "6079afc9f1a7d1b9f4466608be04ef4236cf18b5a436480adf5a26deaa7e0ead:0bdfa2f8b3b239da575c2e6c6f55ddd45405db4d50bd12643f2f847b4bca06db",
     "RootDeclaration:Value:@inventory/catalog-host/internal/confirmPlanPieces.pieceSchemas": "9134aa21def168d422f29814a72df68522fae83f5fde3b3f7808208314654c2c:ade0213ee1f998dc24c5d1cc32b0e42f5a8f377300eea6182e80c8655fd4742f",
-    "RootDeclaration:Value:@inventory/catalog-host/internal/createdColumns.createdColumns": "7d5a403cce11a3e386d89407f9d8a1de61e091bde69f9a3c97854acc8e7ff7c1:870881eff4aebd9a13c406be1902fd0db03606ca1e3f09366f778f334747f8f4",
     "RootDeclaration:Value:@inventory/catalog-host/internal/draftJournal.JournalEntry": "5b7b9bb9855c145ce475ce8e22cd9b011ed200248c9ee8b47c2a09e3fc5827ba:16bda58ffd07d87c2c7f02776d0a724163d2a43909012ea630a8e0beeee3fb02",
     "RootDeclaration:Value:@inventory/catalog-host/internal/draftJournal.JournalKind": "4105f4bdbe4195a2dd99698cd29926027124b989528addafe9b9be9e8c4565d5:fc35a507a092c7a988013256b4f546b4b44d60f88afe8562796d0397ad1ff8d3",
     "RootDeclaration:Value:@inventory/catalog-host/internal/draftLinks.draftLinks": "f0cb54461c0c7cd8f0a91dfa035c78feb04aa2a85f83cd06036a61c5540dff41:f34f6c6fcb40715997691864231d0ae59e2cb4a8a88672f5c437efbc8d1040b9",

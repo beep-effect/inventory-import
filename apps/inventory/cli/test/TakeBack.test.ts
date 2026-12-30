@@ -21,7 +21,6 @@ import { CommandFailed } from "../src/Cli.errors.ts"
 import { countsOf } from "../src/commands/Journey/ImportSample.rules.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
-import { Journey } from "../src/commands/Journey/Journey.service.ts"
 import { isolatedSample } from "../src/commands/Journey/Sample.task.ts"
 import type { TookBackSeen } from "../src/commands/Journey/TakeBack.rules.ts"
 import {
@@ -31,7 +30,7 @@ import {
   safeToRecover,
   takeBackDifferences
 } from "../src/commands/Journey/TakeBack.rules.ts"
-import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
+import { built, cliOf, journeyServices, noTools, ranIn } from "./support/folder.ts"
 
 /** What the journey reads on the messy sample against a fresh Dev stack, imported and taken back. */
 const seen: TookBackSeen = {
@@ -218,7 +217,7 @@ describe("take-back, run through its command line", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const ran = yield* ranIn({
         tree: {},
-        run: journey(["journey", "take-back", "--origin", "http://localhost:1337"]).pipe(built(Journey.layer)),
+        run: journey(["journey", "take-back", "--origin", "http://localhost:1337"]).pipe(built(journeyServices)),
         tools: noTools,
         env: R.singleton("CHROME_PATH", "/nope")
       })

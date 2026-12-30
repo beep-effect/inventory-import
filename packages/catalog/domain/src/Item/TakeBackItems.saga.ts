@@ -7,7 +7,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Bool from "effect/Boolean"
+import * as Cache from "effect/Cache"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -23,9 +27,10 @@ import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
 import type { StagedConfirmPlan } from "../Confirm/values/StagedConfirmPlan.value.ts"
@@ -35,7 +40,7 @@ import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.comma
 import * as ItemsTakenBack from "../Import/events/ItemsTakenBack.event.ts"
 import { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
-import { TakeBackStep, Walked } from "../internal/catalogueSteps.ts"
+import { TakeBackLine, TakeBackStep, Walked } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
 import { itemSagaServices } from "../internal/itemSagaServices.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
@@ -46,17 +51,18 @@ import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
 import { takenBackEntry } from "./CatalogueCapture.rules.ts"
+import type { ReplaceOf } from "./HeldItems.port.ts"
 import { HeldItems } from "./HeldItems.port.ts"
-import type { ItemNotFound } from "./Item.rejection.ts"
 import { pieceCaughtUp } from "./ItemRows.projection.ts"
 import { itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
 import { CreateVersion } from "./values/CreateVersion.value.ts"
+import type { HeldCreate } from "./values/HeldCreate.value.ts"
+import type { HeldReplace } from "./values/HeldReplace.value.ts"
 import { ItemInstanceId } from "./values/ItemInstance.value.ts"
-import type { ItemRow } from "./values/ItemRow.value.ts"
 
-const steps = S.Array(TakeBackStep)
+const listPart = S.Array(TakeBackLine)
 const pieceResult = S.Array(Walked)
 
 /** What a run answers whose import went, with its organization, before the run had finished. */
@@ -77,6 +83,26 @@ const undoneRowsOf = (walk: {
     R.values
   )
 
+/** What the list needs of a confirm's plan: the change its screen had seen, and the row that replaced each item. */
+type Planned = { readonly seen: Change; readonly rowOf: HashMap.HashMap<string, RowId> }
+
+const plannedIn =
+  (organizationId: string) =>
+  ({ seen, plan }: StagedConfirmPlan): Planned => ({
+    seen,
+    // The first row of an item is its row, so the rows are taken last to first.
+    rowOf: HashMap.fromIterable(
+      A.map(
+        A.reverse(A.filter(plan.rows, PlannedRow.guards.Update)),
+        ({ item, rowNumber, part }) =>
+          [itemKeyOf({ organizationId, sku: skuKey(item) }), rowId({ rowNumber, part: O.some(part) })] as const
+      )
+    )
+  })
+
+// How many records a part of the list reads. A step holds five texts of at most 385 characters together, so at the
+// longest, each character escaped in six bytes, a part is under 5 MB, and the store of a run takes 8 MiB in one value.
+const partSize = 2_000
 const pieceSize = 64
 // How many items of a piece are sent side by side. Each item is its own instance, so their sends and their rows'
 // writes do not wait on one another; a waited-for row costs one round of the projection, not one round an item.
@@ -119,14 +145,17 @@ export class TakeBackItems extends Domain.Saga(
  *
  * **Details**
  *
- * The first step reads the items through `HeldItems` (the import's stored creates and its replacements not put back)
- * and each one's confirm plan through `ConfirmPlanStore`: the plan dates the confirm, by the change its screen had
- * seen, and names the row of each replacement. A create and a replacement are walked when their confirm came after the
- * take-back before (`since`) and before this one. An import opens again only once the walk of its last take-back is
- * recorded, so an item that an earlier confirm created and that is still stored was kept by that walk, and stays. A
- * create whose confirm has no plan stored any more is walked. Replacements go first, latest first, so an item the
- * import created and then replaced is back on its create's version when its removal is sent. A take-back that is no
- * longer the import's last, or whose walk is already recorded, walks nothing.
+ * The first steps list the items through `HeldItems` (the import's replacements not put back, then its stored creates)
+ * and each one's confirm plan through `ConfirmPlanStore`. The list is saved in parts of 2,000 records, each reading on
+ * after the last record of the part before, and no item is touched until the last part is saved: a whole list saved at
+ * once can pass what a run's store takes in one value. The record a replacement put aside is read when its restore is
+ * sent. The plan dates the confirm, by the change its screen had seen, and names the row of each replacement. A create
+ * and a replacement are walked when their confirm came after the take-back before (`since`) and before this one. An
+ * import opens again only once the walk of its last take-back is recorded, so an item that an earlier confirm
+ * created and that is still stored was kept by that walk, and stays. A create whose confirm has no plan stored any
+ * more is walked. Replacements go first, latest first, so an item the import created and then replaced is back on
+ * its create's version when its removal is sent. A take-back that is no longer the import's last, or whose walk is
+ * already recorded, walks nothing.
  *
  * Every confirm gives each row of the file its outcome again, so a row an earlier confirm wrote may read as already
  * there or not imported. The walk names such rows in `undoneRows` once it undid them. After a single confirm with
@@ -185,100 +214,99 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         )
 
       // The version the create gave an item the import created: `CreateVersion`, as `CreateItems` wrote it.
-      const versionOf = (row: ItemRow): Effect.Effect<string> =>
+      const versionOf = (row: HeldCreate): Effect.Effect<string> =>
         CreateVersion.encodeUnknownEffect({ confirm: row.confirm, row: row.row, part: row.part }).pipe(
           Effect.catchTag("SchemaError", () =>
             Effect.die(Invariant.make({ message: "An item the import created has no confirm, row and part" }))
           )
         )
 
-      const read = Effect.fn("TakeBackItems.read")(function* (): Effect.fn.Return<
-        ReadonlyArray<TakeBackStep>,
-        StorageUnavailable
-      > {
-        const state = yield* imports.get(Import.ref(importId))
-        if (
-          ImportState.guards.Unstaged(state) ||
-          ImportState.guards.Removed(state) ||
-          state.organizationId !== organizationId ||
-          state.tookBackAt !== change ||
-          state.walkedAt === change
-        ) {
-          return []
+      // A confirm's plan as the list needs it: the change its screen had seen, and the row that replaced each item. A
+      // plan never changes, so it is read once for all the parts this run reads; one that could not be read is asked
+      // for again.
+      const plannedOf = yield* Cache.makeWith(
+        (confirm: string): Effect.Effect<O.Option<Planned>, StorageUnavailable> =>
+          O.match(ConfirmId.decodeOption(confirm), {
+            onNone: () => Effect.succeedNone,
+            onSome: (commandId) =>
+              plans.get({ organizationId, commandId }).pipe(Effect.map(O.map(plannedIn(organizationId))))
+          }),
+        {
+          capacity: Number.POSITIVE_INFINITY,
+          timeToLive: Exit.match({ onFailure: () => Duration.zero, onSuccess: () => Duration.infinity })
         }
-        const reached = yield* held.ofImport({ organizationId, importId })
-        const confirms = A.dedupe([
-          ...A.map(reached.created, ({ confirm }) => confirm),
-          ...A.map(reached.replaced, ({ confirm }) => confirm)
-        ])
-        const staged = yield* Effect.forEach(
-          confirms,
-          (confirm) =>
-            O.match(ConfirmId.decodeOption(confirm), {
-              onNone: () => Effect.succeed([confirm, O.none<StagedConfirmPlan>()] as const),
-              onSome: (commandId) =>
-                plans.get({ organizationId, commandId }).pipe(Effect.map((plan) => [confirm, plan] as const))
-            }),
-          { concurrency: 1 }
+      )
+      // The confirm pressed just before the take-back gave every row its outcome. A row any other confirm wrote is
+      // named, as is one whose confirm has no plan stored any more.
+      const isNamed = (planned: O.Option<Planned>): boolean => !O.exists(planned, ({ seen }) => seen + 2 === change)
+
+      const restoreOf = Effect.fn("TakeBackItems.restoreOf")(function* (
+        replace: HeldReplace
+      ): Effect.fn.Return<O.Option<TakeBackLine>, StorageUnavailable> {
+        const planned = yield* Cache.get(plannedOf, replace.confirm)
+        if (!O.exists(planned, ({ seen }) => seen >= since && seen < change)) return O.none()
+        const row = yield* O.flatMap(planned, ({ rowOf }) => HashMap.get(rowOf, replace.item)).pipe(
+          Effect.fromOption,
+          Effect.catchTag("NoSuchElementError", () =>
+            Effect.die(Invariant.make({ message: "A replacement of the import has no row in its confirm's plan" }))
+          )
         )
-        const planOf = HashMap.fromIterable(staged)
-        const stagedOf = (confirm: string): O.Option<StagedConfirmPlan> => planOf.pipe(HashMap.get(confirm), O.flatten)
-        // The confirm pressed just before the take-back gave every row its outcome. A row any other confirm wrote is
-        // named, as is one whose confirm has no plan stored any more.
-        const named = (confirm: string): boolean => !O.exists(stagedOf(confirm), ({ seen }) => seen + 2 === change)
-        const restores = yield* Effect.forEach(
-          A.reverse(
-            A.filter(reached.replaced, (copy) =>
-              O.exists(stagedOf(copy.confirm), ({ seen }) => seen >= since && seen < change)
-            )
-          ),
-          (copy) => {
-            const row = O.flatMap(stagedOf(copy.confirm), ({ plan }) =>
-              A.findFirst(
-                plan.rows,
-                (planned) =>
-                  PlannedRow.guards.Update(planned) &&
-                  itemKeyOf({ organizationId, sku: skuKey(planned.item) }) === copy.item
-              )
-            )
-            return O.match(row, {
-              onNone: () =>
-                Effect.die(Invariant.make({ message: "A replacement of the import has no row in its confirm's plan" })),
-              onSome: (planned) =>
-                Effect.map(skuOf(copy.item), (sku) =>
-                  TakeBackStep.cases.Restore.make({
-                    item: copy.item,
-                    sku,
-                    after: copy.replacedBy,
-                    fields: copy.fields,
-                    version: copy.version,
-                    row: rowId({ rowNumber: planned.rowNumber, part: O.some(planned.part) }),
-                    named: named(copy.confirm)
-                  })
-                )
-            })
-          },
-          { concurrency: 1 }
-        )
-        const removals = yield* Effect.forEach(
-          A.filter(
-            reached.created,
-            (row) => !O.exists(stagedOf(row.confirm), ({ seen }) => seen < since || seen >= change)
-          ),
-          (row) =>
-            Effect.zipWith(skuOf(row.item), versionOf(row), (sku, after) =>
-              TakeBackStep.cases.Remove.make({
-                item: row.item,
-                sku,
-                after,
-                row: rowId({ rowNumber: row.row, part: O.some(row.part) }),
-                named: named(row.confirm)
-              })
-            ),
-          { concurrency: 1 }
-        )
-        return [...restores, ...removals]
+        const { item, version } = replace
+        const sku = yield* skuOf(item)
+        const step = { item, sku, after: replace.replacedBy, version, row, named: isNamed(planned) }
+        return O.some(TakeBackLine.cases.Restore.make(step))
       })
+      const removeOf = Effect.fn("TakeBackItems.removeOf")(function* (
+        create: HeldCreate
+      ): Effect.fn.Return<O.Option<TakeBackLine>, StorageUnavailable> {
+        const planned = yield* Cache.get(plannedOf, create.confirm)
+        if (O.exists(planned, ({ seen }) => seen < since || seen >= change)) return O.none()
+        const { item } = create
+        const sku = yield* skuOf(item)
+        const after = yield* versionOf(create)
+        const row = rowId({ rowNumber: create.row, part: O.some(create.part) })
+        return O.some(TakeBackLine.cases.Remove.make({ item, sku, after, row, named: isNamed(planned) }))
+      })
+
+      const isLast = Effect.map(
+        imports.get(Import.ref(importId)),
+        (state) =>
+          !ImportState.guards.Unstaged(state) &&
+          !ImportState.guards.Removed(state) &&
+          state.organizationId === organizationId &&
+          state.tookBackAt === change &&
+          state.walkedAt !== change
+      )
+      // The part of the created items that follows `after`, ending with the place of the last item read.
+      const createdPart = Effect.fn("TakeBackItems.createdPart")(function* (
+        after: O.Option<string>
+      ): Effect.fn.Return<ReadonlyArray<TakeBackLine>, StorageUnavailable> {
+        const page = yield* held.created({ organizationId, importId, after, take: partSize })
+        const removals = yield* Effect.forEach(page, removeOf, { concurrency: 1 })
+        const place = O.map(A.last(page), ({ item }) => TakeBackLine.cases.ReadCreated.make({ item }))
+        return [...A.getSomes(removals), ...O.toArray(place)]
+      })
+      // The part of the replaces that follows `before`; when none is left, the first part of the created items.
+      const replacedPart = Effect.fn("TakeBackItems.replacedPart")(function* (
+        before: O.Option<ReplaceOf>
+      ): Effect.fn.Return<ReadonlyArray<TakeBackLine>, StorageUnavailable> {
+        const page = yield* held.replaced({ organizationId, importId, before, take: partSize })
+        const last = A.last(page)
+        if (O.isNone(last)) return yield* createdPart(O.none())
+        const restores = yield* Effect.forEach(page, restoreOf, { concurrency: 1 })
+        const { item, replacedBy } = last.value
+        return [...A.getSomes(restores), TakeBackLine.cases.ReadReplaced.make({ item, replacedBy })]
+      })
+      const firstPart = Effect.flatMap(
+        isLast,
+        Bool.match({ onFalse: () => Effect.succeed([]), onTrue: () => replacedPart(O.none()) })
+      )
+      // The part that reads on from a part's last line; none after a list that ends with a step.
+      const partAfter = (line: TakeBackLine): O.Option<ReturnType<typeof replacedPart>> => {
+        if (TakeBackLine.guards.ReadReplaced(line)) return O.some(line).pipe(replacedPart, O.some)
+        if (TakeBackLine.guards.ReadCreated(line)) return O.some(line.item).pipe(createdPart, O.some)
+        return O.none()
+      }
 
       type WalkError =
         | Domain.CommandIdReused
@@ -293,27 +321,40 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         readonly did: (receipt: R) => boolean
         readonly walked: Walked
         readonly kept: ItemKept
-      }): Effect.Effect<Sent, Exclude<WalkError, ItemNotFound>, CurrentActor> =>
+      }): Effect.Effect<Sent, never, CurrentActor> =>
         step.sending.pipe(
           Effect.asSome,
           Effect.catchTag("ItemNotFound", () => Effect.succeedNone),
           Effect.map((receipt) => ({
             walked: O.exists(receipt, step.did) ? step.walked : Walked.cases.Kept.make({ detail: step.kept }),
             receipt
-          }))
+          })),
+          stepDefect({ step: "TakeBackItems.sendStep", why: "the Item refused a step of the recorded walk" })
         )
+      // The record a restore puts back: the step's own in a list saved with them, else the replace's copy.
+      const putAside = ({ item, after, fields }: TakeBackStep.Restore): Effect.Effect<string, StorageUnavailable> =>
+        O.match(fields, {
+          onSome: Effect.succeed,
+          onNone: () =>
+            held.putAside({ organizationId, importId, item, replacedBy: after }).pipe(
+              Effect.flatMap(Effect.fromOption),
+              // Copies go only with their organization: the try fails, and the import is found gone.
+              Effect.catchTag("NoSuchElementError", () => Effect.fail(StorageUnavailable.make({ during: "Read" })))
+            )
+        })
       // One step sent to its item; the wait for its stored row is the piece's, once every step of it is sent.
       const send = Effect.fn("TakeBackItems.sendStep")(
-        function* (step: TakeBackStep): Effect.fn.Return<Sent, WalkError, CurrentActor> {
+        function* (step: TakeBackStep): Effect.fn.Return<Sent, StorageUnavailable, CurrentActor> {
           const commandId = `takeback:${importId}:${change}:${step.item}:${step.after}`
           if (TakeBackStep.guards.Restore(step)) {
+            const fields = yield* putAside(step)
             return yield* answered({
               sending: items.send(
                 RestoreItem.Command.make({
                   organizationId,
                   sku: step.sku,
                   after: step.after,
-                  fields: step.fields,
+                  fields,
                   version: step.version,
                   importId
                 }),
@@ -336,7 +377,6 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
             kept: ItemKept.make({ row: step.row, why: "CreatedChangedSince" })
           })
         },
-        stepDefect({ step: "TakeBackItems.sendStep", why: "the Item refused a step of the recorded walk" }),
         Effect.provideService(CurrentActor, actor)
       )
       // A piece: its items sent side by side, the steps of one item one after another in the walk's order (a removal
@@ -383,27 +423,38 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           why: "the import taken back could not be read",
           schedule: stepSchedule,
           gone,
-          execute: imports
-            .get(Import.ref(importId))
-            .pipe(
-              Effect.map(
-                (state) =>
-                  !ImportState.guards.Unstaged(state) &&
-                  !ImportState.guards.Removed(state) &&
-                  state.organizationId === organizationId &&
-                  state.tookBackAt === change &&
-                  state.walkedAt !== change
-              )
-            )
+          execute: isLast
         }))
-      const toWalk = yield* retriedStep({
-        name: "TakeBackItems.read",
-        success: steps,
-        execute: read(),
-        why: "the take-back's items could not be read",
-        schedule: stepSchedule,
-        gone
+      // Every part is saved before the first item is touched. The first keeps the name of the one list of old, so a run
+      // that saved its whole list then goes on from it.
+      const listFrom = Effect.fnUntraced(function* (part: {
+        readonly index: number
+        readonly execute: Effect.Effect<ReadonlyArray<TakeBackLine>, StorageUnavailable>
+      }): Effect.fn.Return<
+        ReadonlyArray<TakeBackStep>,
+        ImportGone,
+        RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+      > {
+        const lines = yield* retriedStep({
+          name: part.index === 0 ? "TakeBackItems.read" : `TakeBackItems.readPart/${part.index}`,
+          success: listPart,
+          execute: part.execute,
+          why: "the take-back's items could not be read",
+          schedule: stepSchedule,
+          gone
+        })
+        const steps = A.filter(lines, TakeBackLine.isAnyOf(["Remove", "Restore"]))
+        return yield* pipe(
+          A.last(lines),
+          O.flatMap(partAfter),
+          O.match({
+            onNone: () => Effect.succeed(steps),
+            onSome: (execute) =>
+              Effect.map(listFrom({ index: part.index + 1, execute }), (rest) => A.appendAll(steps, rest))
+          })
+        )
       })
+      const toWalk = yield* listFrom({ index: 0, execute: firstPart })
       const pieces = yield* Effect.forEach(
         A.chunksOf(toWalk, pieceSize),
         (piece, index) =>

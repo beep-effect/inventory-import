@@ -140,6 +140,8 @@ export const RelevanceTimesLive: Layer.Layer<RelevanceTimes, never, Repo | FileS
         const jobs = A.flatMap(ask.jobs, ({ job, artifact }) =>
           A.findFirst(uploaded, (one) => one.job === job).pipe(
             O.flatMap((own) => A.findFirst(held, (one) => one.artifact === own.artifact)),
+            // Where the one check that ran died before turbo wrote anything, nothing was read of the job.
+            O.filter(({ summaries: facts, partial }) => !partial || A.isReadonlyArrayNonEmpty(facts)),
             O.map(({ summaries: facts }) => JobTimes.make({ artifact, tasks: A.flatten(facts) })),
             O.toArray
           )

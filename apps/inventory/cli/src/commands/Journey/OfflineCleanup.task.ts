@@ -35,7 +35,12 @@ declare global {
   }
 }
 
-const switchTo = (page: Page) =>
+/**
+ * Choose another of the signed-in member's organizations from the site's own menu.
+ *
+ * @category programs
+ */
+export const switchTo = (page: Page) =>
   Effect.fnUntraced(function* (name: string): Effect.fn.Return<void, StepThrew> {
     yield* step(() => page.getByRole("button", { name: /Choose an organization$/ }).click())
     yield* step(() => page.getByRole("menuitem", { name: new RegExp("^" + name) }).click())
@@ -126,7 +131,7 @@ export const cleanupCases = (run: Rehearsal) =>
     yield* setRole(page)({ member: dana, role: "Editor" })
     yield* prepare(run)({ page, member: elena, name: "40-unrelated", signedIn: true })
     const other = yield* step(() => context.newPage())
-    yield* captureFailure({ page: other, folder: run.folder, otherTab: true })
+    yield* captureFailure({ page: other, folder: run.folder, picture: "failure-other-tab" })
     yield* choose(run)(other)("3850")
     const unrelated = yield* stateOf(other)
     // An online reload must not trust an unexpired local grant after the login disappeared.

@@ -8,6 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import { ComparisonFeedSettings } from "../../../../src/server/ComparisonFeed.config.ts"
 import { App } from "../../App.service.ts"
@@ -80,12 +81,16 @@ export const feedProject = Effect.gen(function* () {
 
   const compose = Effect.fn("feed.compose")(function* ({
     known,
-    words
+    words,
+    electric = O.none()
   }: {
     readonly known: FeedSecrets
     readonly words: ReadonlyArray<string>
+    /** The port Electric is published on. Docker chooses one unless it is given. */
+    readonly electric?: O.Option<number>
   }): Effect.fn.Return<string, CommandFailed | ToolUnstarted> {
-    const answer = yield* app.capture({ command: "docker", args: [...base, ...words], env: composeEnv(known) })
+    const env = { ...composeEnv(known), ...R.getSomes({ FEED_ELECTRIC_PORT: O.map(electric, String) }) }
+    const answer = yield* app.capture({ command: "docker", args: [...base, ...words], env })
     if (answer.code === 0) return answer.stdout
     return yield* CommandFailed.make({
       message: `Docker Compose failed for ${project}. ${withoutSecrets({ said: answer.stderr, secrets: known })}`

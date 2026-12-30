@@ -20,7 +20,6 @@ import * as Command from "effect/cli/Command"
 import type { Page } from "playwright-core"
 
 import { App } from "../../App.service.ts"
-import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { readReferences } from "./ApiReference.command.ts"
 import { importSample, runEvidence, shot } from "./ImportSample.command.ts"
@@ -72,22 +71,16 @@ const evidenceFolder = Effect.fn("journey.series.evidenceFolder")(function* (
   return `${directory}/${run.value}`
 })
 
-const uploadName = Effect.fn("journey.series.uploadName")(function* (
+/** Fails unless an import left its one run, with the file it uploaded and both records. */
+const uploadEvidence = Effect.fn("journey.series.uploadEvidence")(function* (
   directory: string
-): Effect.fn.Return<string, JourneyFailed, FileSystem.FileSystem> {
+): Effect.fn.Return<void, JourneyFailed, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const folder = yield* evidenceFolder(directory)
   const files = yield* fs.readDirectory(folder).pipe(JourneyFailed.mapError())
   const uploads = A.filter(files, (file) => Str.endsWith(".csv")(file))
-  const name = A.head(uploads)
-  if (
-    O.isNone(name) ||
-    A.length(uploads) !== 1 ||
-    !A.contains(files, "record.json") ||
-    !A.contains(files, "record.txt")
-  )
+  if (A.length(uploads) !== 1 || !A.contains(files, "record.json") || !A.contains(files, "record.txt"))
     return yield* JourneyFailed.make({ message: `Incomplete upload evidence in ${directory}` })
-  return name.value
 })
 
 const run = Effect.gen(function* () {
@@ -113,28 +106,19 @@ const run = Effect.gen(function* () {
   yield* inventory({ ...observer, name: "01-original", expected: 155 })
   yield* evidenceFolder(`${folder}/original`)
   const id = yield* originalItem(observer)
-  const names = yield* Effect.forEach(
-    [310, 465],
-    Effect.fnUntraced(function* (
-      expected: number
-    ): Effect.fn.Return<string, CommandFailed | JourneyFailed | StepThrew, App | Journey | FileSystem.FileSystem> {
-      const evidence = `${folder}/repeat-${expected}`
-      yield* importSample({ ...site, evidence, repeatable: true })
-      yield* inventory({ ...observer, name: `repeat-${expected}`, expected })
-      return yield* uploadName(evidence)
-    }),
-    { concurrency: 1 }
-  )
+  const repeat = `${folder}/repeat`
+  yield* importSample({ ...site, evidence: repeat, repeatable: true })
+  yield* inventory({ ...observer, name: "02-repeat", expected: 310 })
+  yield* uploadEvidence(repeat)
+  // The take-back imports a copy of its own first, which is the second repeat.
   const evidence = `${folder}/take-back`
   yield* takeBack({ ...site, evidence, cutOff: false })
-  const last = yield* uploadName(evidence)
-  const uploads = A.append(names, last)
-  if (A.length(A.dedupe(uploads)) !== 3) return yield* JourneyFailed.make({ message: "An upload filename was reused" })
-  yield* inventory({ ...observer, name: "04-after-take-back", expected: 465 })
+  yield* uploadEvidence(evidence)
+  yield* inventory({ ...observer, name: "03-after-take-back", expected: 310 })
   const surviving = yield* originalItem(observer)
   if (surviving !== id) return yield* JourneyFailed.make({ message: "The original TJF-4602 changed identity" })
   yield* references
-  yield* Console.log(`import-series PASS  0 → 155 → 310 → 465 → 620 → 465, TJF-4602 preserved. Evidence in ${folder}`)
+  yield* Console.log(`import-series PASS  0 → 155 → 310 → 465 → 310, TJF-4602 preserved. Evidence in ${folder}`)
 })
 
 /**

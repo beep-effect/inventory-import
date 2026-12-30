@@ -39,6 +39,25 @@ export const step = <A>(run: Parameters<typeof Effect.promise<A>>[0]): Effect.Ef
   Effect.tryPromise({ try: run, catch: StepThrew.fromCause })
 
 /**
+ * Wait for the message that an item was saved.
+ *
+ * **Gotchas**
+ *
+ * The page holds the words twice from about 0.2 seconds after the message appears, because it also announces them to
+ * a screen reader. A lookup by the words alone passes or throws by when it looks. This one reads the message a person sees.
+ *
+ * @category programs
+ */
+export const itemSaved = (page: Page) => (sku: string) =>
+  step(() =>
+    page
+      .getByRole("region", { name: "Notifications" })
+      .getByText(`Saved ${sku}`, { exact: true })
+      .first()
+      .waitFor({ timeout: stepLimit })
+  )
+
+/**
  * Give valid SKUs a fresh range while preserving repeated keys, invalid cells, spaces and case.
  *
  * @category programs

@@ -209,24 +209,36 @@ const verificationJob = "Domain verification"
  */
 const everyLaws = "The root laws"
 
-/** Whether a plan job ran the laws itself, as it does when documents alone changed. */
-const ranLaws = (job: EndedJob): boolean =>
-  A.some(job.steps, (step) => step.name === everyLaws && A.contains(["success", "failure"], step.conclusion))
+/** The laws of the documentation, which the plan job has a step for, under the name of their check. No plan asks for that step today. */
+const documentationLaws = "The documentation laws"
+
+/** The checks of laws a plan job ran itself and that ended so, as it runs them when documents alone changed. */
+const lawsEnded = (input: {
+  readonly job: EndedJob
+  readonly conclusions: ReadonlyArray<string>
+}): ReadonlyArray<string> =>
+  A.filter([everyLaws, documentationLaws], (laws) =>
+    A.some(input.job.steps, (step) => step.name === laws && A.contains(input.conclusions, step.conclusion))
+  )
 
 /** The checks a job that passed proves: those its name holds, or, for a plan job, the laws it ran, if it ran any. */
 const provedBy = (job: EndedJob): ReadonlyArray<string> => {
   if (job.conclusion !== "success") return []
   if (bareJobName(job.name) !== planningJob) return checksInJob(job.name)
-  return ranLaws(job) ? [everyLaws] : []
+  return lawsEnded({ job, conclusions: ["success"] })
 }
 
 /**
  * The checks that must pass in a later run before a red job stops counting: those its name holds. A plan that failed
- * at its laws waits for those laws; one that failed before them started no other job, so it waits for the domains.
+ * at its laws waits for the laws that failed; one that failed before them started no other job, so it waits for the
+ * domains. One that failed at a step after its laws, which passed, waits for all it ran.
  */
 const owedBy = (job: EndedJob): ReadonlyArray<string> => {
   if (bareJobName(job.name) !== planningJob) return checksInJob(job.name)
-  return [ranLaws(job) ? everyLaws : verificationJob]
+  const failed = lawsEnded({ job, conclusions: ["failure"] })
+  const passed = lawsEnded({ job, conclusions: ["success"] })
+  const owing = A.isReadonlyArrayNonEmpty(failed) ? failed : passed
+  return A.isReadonlyArrayNonEmpty(owing) ? owing : [verificationJob]
 }
 
 /** An attempt that speaks for `main`, with its jobs. */
@@ -561,8 +573,8 @@ export const sinceNight = (input: {
  *   Nobody can tell what it would have checked, so no later push mends it: a green night does, or its own rerun.
  * - A job that failed before its work ran none of its tasks, so nothing is known of them: one that would have failed is
  *   not seen until a push or a night runs it.
- * - Where a job held several checks and turbo ended one of them with no summary while a task of another failed, only the
- *   task is owed: the times do not say that a summary is missing.
+ * - Where a job held several checks and one of them failed with no summary of turbo's, `ci work` left a file that says so,
+ *   and the job's times count as ones nobody could read.
  *
  * @category getters
  */

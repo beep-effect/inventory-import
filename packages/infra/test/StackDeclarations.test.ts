@@ -848,6 +848,26 @@ layer(
   )
 
   it.effect(
+    "leaves the feed's settings out of an offline preview that offers no feed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof localInventory> | Alchemy.Stack | State
+    > {
+      yield* localInventory.pipe(
+        Effect.provideService(ServeProductionBuild, true),
+        Effect.provideService(OfflinePreview, O.some({ root: "/synthetic", port: 4456 })),
+        Effect.provideService(GivenLocalSettings, offlineSettings({ origin: "http://127.0.0.1:4456", feed: O.none() }))
+      )
+      const stack = yield* Alchemy.Stack
+      const operators = yield* readSecret(websiteEnv(stack).AUTH_OPERATOR_EMAILS)
+      expect(operators).toBe("priya@example-works.test")
+      expect(websiteEnv(stack)).not.toHaveProperty("INVENTORY_FEED")
+      expect(modelEnv(stack)).not.toHaveProperty("INVENTORY_FEED")
+    })
+  )
+
+  it.effect(
     "gives both local Workers the AI settings, and each one alone the secrets only it uses",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,

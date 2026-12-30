@@ -18,11 +18,11 @@ import { JourneyFailed } from "./Journey.errors.ts"
 const buildRoot = Effect.gen(function* () {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
+  const scratch = app.file("../../.scratch")
+  // Git ignores the folder, so a fresh checkout has none.
+  yield* fs.makeDirectory(scratch, { recursive: true }).pipe(JourneyFailed.mapError())
   const root = yield* fs
-    .makeTempDirectoryScoped({
-      directory: app.file("../../.scratch"),
-      prefix: "offline-build-"
-    })
+    .makeTempDirectoryScoped({ directory: scratch, prefix: "offline-build-" })
     .pipe(JourneyFailed.mapError())
   // The preview bundler follows every project reference, including test and CLI configs.
   const projects = yield* fs.glob("tsconfig*.json", { root: app.dir }).pipe(JourneyFailed.mapError())

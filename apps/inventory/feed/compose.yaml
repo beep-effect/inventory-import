@@ -50,7 +50,8 @@ services:
     volumes:
       - electric:/var/lib/electric
     ports:
-      - "127.0.0.1::3000"
+      # A site keeps the address it started with, so Electric is made again on the port that site knows.
+      - "127.0.0.1:${FEED_ELECTRIC_PORT:-}:3000"
     mem_limit: 1g
 volumes:
   postgres:
