@@ -17,7 +17,7 @@ import { Change, Command, Draft, Enrollment, Reply, Request } from "@inventory/c
 
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
-import { step } from "./Sample.task.ts"
+import { step, stepLimit } from "./Sample.task.ts"
 
 declare global {
   interface Window {
@@ -35,6 +35,14 @@ declare global {
     }
   }
 }
+
+/**
+ * How long a change may take to reach a reader of the feed, in milliseconds. A browser learns of it at the end of its
+ * long poll, and may wait a round more to compare.
+ *
+ * @category constants
+ */
+export const feedLimit = 2 * stepLimit
 
 /**
  * A failing browser check must leave a specific, safe reason.
@@ -129,7 +137,9 @@ export const observe = (context: BrowserContext) =>
 export const askedAgain = (page: Page) =>
   step(() => page.evaluate(() => window.csvObservations.asked)).pipe(
     Effect.flatMap((before) =>
-      step(() => page.waitForFunction((before) => window.csvObservations.shown > before, before))
+      step(() =>
+        page.waitForFunction((before) => window.csvObservations.shown > before, before, { timeout: feedLimit })
+      )
     ),
     Effect.asVoid
   )

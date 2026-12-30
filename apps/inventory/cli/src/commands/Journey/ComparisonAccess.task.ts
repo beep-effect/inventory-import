@@ -12,6 +12,7 @@ import * as Eq from "effect/Equal"
 import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Schedule from "effect/Schedule"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -31,7 +32,7 @@ import { JourneyFailed } from "./Journey.errors.ts"
 import { hidden, privateCounts, privateIndex, removeMember, setRole } from "./OfflineAccess.task.ts"
 import type { Profile } from "./OfflineBrowser.task.ts"
 import { switchTo } from "./OfflineCleanup.task.ts"
-import { ensure } from "./OfflineProbe.task.ts"
+import { ensure, feedLimit } from "./OfflineProbe.task.ts"
 import type { Rehearsal } from "./OfflineScreens.task.ts"
 import { prepare, press, screen, selectFile, signIn, visible } from "./OfflineScreens.task.ts"
 import { step } from "./Sample.task.ts"
@@ -108,16 +109,26 @@ interface Marks {
   readonly there: string
 }
 
-/** The answer holds the item at `own` cost and never at `other`. */
-const holdsOnly = (answer: { readonly status: number; readonly text: string }) =>
+/**
+ * The copy comes to hold the item at `own` cost, and no answer on the way holds `other`. Electric hears of a relayed
+ * change a moment after PostgreSQL has stored it, so an answer without `own` is asked for again.
+ */
+const holdsOnly = (read: Effect.Effect<Answer, Failure>) =>
   Effect.fnUntraced(function* (cost: {
     readonly own: string
     readonly other: string
-  }): Effect.fn.Return<void, JourneyFailed> {
-    const has = (text: string) => Str.includes(text)(answer.text)
-    yield* ensure("An organization's copy held another organization's cost, or lacked its own.")(
-      answer.status === 200 && has(insert.sku) && has(cost.own) && !has(cost.other)
+  }): Effect.fn.Return<void, Failure> {
+    const held = yield* read.pipe(
+      Effect.tap(({ status, text }) =>
+        ensure("An organization's copy was refused, or held another organization's cost.")(
+          status === 200 && !Str.includes(cost.other)(text)
+        )
+      ),
+      Effect.map(({ text }) => Str.includes(insert.sku)(text) && Str.includes(cost.own)(text)),
+      Effect.repeat({ schedule: Schedule.spaced("500 millis"), until: (own) => own }),
+      Effect.timeoutOption(feedLimit)
     )
+    yield* ensure("An organization's copy did not come to hold its own cost.")(O.isSome(held))
   })
 
 /**
@@ -151,19 +162,16 @@ export const twoOrganizations = ({
     yield* stand.relay
     const read = copyRead(admin)
     const there = yield* preparedMark(run)(admin)("16-second-organization")
-    const second = yield* read(there)
-    yield* holdsOnly(second)({ own: other, other: input.cost })
+    yield* holdsOnly(read(there))({ own: other, other: input.cost })
     yield* switchTo(admin)("Example Works")
     const here = yield* preparedMark(run)(admin)("17-first-organization")
-    const first = yield* read(here)
-    yield* holdsOnly(first)({ own: input.cost, other })
+    yield* holdsOnly(read(here))({ own: input.cost, other })
     const foreign = yield* read(there)
     yield* ensure("The other organization's copy was given while this one was open.")(
       foreign.status === 403 && Str.isEmpty(foreign.text)
     )
     yield* switchTo(admin)("Sample Supply")
-    const again = yield* read(there)
-    yield* holdsOnly(again)({ own: other, other: input.cost })
+    yield* holdsOnly(read(there))({ own: other, other: input.cost })
     yield* switchTo(admin)("Example Works")
     yield* run.mark("Two organizations read their own copy at one address")
     return { here, there }
@@ -203,15 +211,12 @@ export const stopsAlone = ({
     yield* ensure(`One organization alone was to stop (${fault}). ${relayText(outcomes)}`)(
       Eq.equals(stopped, [fault]) && Eq.equals(others, ["Current"])
     )
-    const second = yield* read(marks.there)
-    yield* holdsOnly(second)({ own: costs.there, other: costs.here })
+    yield* holdsOnly(read(marks.there))({ own: costs.there, other: costs.here })
     yield* switchTo(admin)("Example Works")
-    const first = yield* read(marks.here)
-    yield* holdsOnly(first)({ own: costs.before, other: costs.here })
+    yield* holdsOnly(read(marks.here))({ own: costs.before, other: costs.here })
     yield* mend
     yield* stand.relay
-    const mended = yield* read(marks.here)
-    yield* holdsOnly(mended)({ own: costs.here, other: costs.there })
+    yield* holdsOnly(read(marks.here))({ own: costs.here, other: costs.there })
     yield* run.mark(`One organization stopped alone (${fault})`)
   })
 
@@ -235,8 +240,7 @@ export const sessionEnded = ({
     readonly cost: { readonly own: string; readonly other: string }
   }): Effect.fn.Return<{ readonly status: number }, Failure> {
     const read = copyRead(admin)(input.mark)
-    const before = yield* read
-    yield* holdsOnly(before)(input.cost)
+    yield* holdsOnly(read)(input.cost)
     yield* stand.database.endSessions
     const { status, text } = yield* read
     yield* ensure("The copy was given to a session that had ended.")(status === 401 && Str.isEmpty(text))

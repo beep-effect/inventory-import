@@ -88,7 +88,9 @@ export const feedForJourney = Effect.fn("journey.feed.start")(function* (): Effe
   FeedServices | Scope.Scope
 > {
   // Whether a feed is there is asked under the lock that starts one. Asked before it, a feed that somebody else is
-  // just starting would be taken for the journey's own and removed. A start that failed left nothing to remove.
+  // just starting would be taken for the journey's own and removed. A start that fails removes what it made itself. One
+  // that is killed cannot, and the next start is refused with the command that does. Nothing is removed for it here: a
+  // start that ended while it waited for the lock looks the same, and the feed then there is somebody else's.
   yield* Effect.acquireRelease(locked("fresh").pipe(feedStep), () =>
     locked("down").pipe(
       feedStep,

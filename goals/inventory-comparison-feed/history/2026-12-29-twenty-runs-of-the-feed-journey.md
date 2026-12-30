@@ -175,4 +175,7 @@ an empty cursor, and a route test fails without that. The fix is part of the rev
 - **A review can show a finished check up to ten seconds late.** The page asks for its comparison every ten seconds.
 - **A terminal that is closed during `bun run beep app` can leave services running.** The journey cleans up after a
   failure, not after a hangup.
+- **A journey that is killed while it starts the feed can leave the feed behind.** Its containers and secrets stay, and the
+  next start is refused with the command that removes them, `bun run beep app feed down`. After Ctrl-C in those seconds the
+  started command still cleans up, but no longer holds the lock.
 - All data is synthetic and all services are local. Nothing hosted was tried.
