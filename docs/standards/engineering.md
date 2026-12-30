@@ -109,6 +109,10 @@ CI keeps its checks and the orchestrator sends red job lines to the
   decision: `vitest.shared.ts` at the root (30 s for a test, 60 s for a hook, 120 s for a `*.slow.test.ts`), which
   every package's `vitest.config.ts` spreads in. A test never asserts how long something took on the clock; a budget
   is held in processor time (`packages/tooling/tool/cli/test/Startup.test.ts`).
+- **Test files share loaded modules only where their order does not matter.** Vitest loads every module again for each
+  file. `sharedModules` in `vitest.shared.ts` turns that off for a project; the fast tests of the catalog's, access and
+  usage domains, the CLI and six modeling packages take it. Packages with screens do not, since their modules keep state. Check before giving it to
+  a project: `vitest run --no-isolate --sequence.shuffle.files` passes for several values of `--sequence.seed`.
 - **A pull request runs what its change can fail** (`goals/change-classification`). CI's plan job allocates each
   partition by its profile rule (`bun run beep check profile <job>`'s) and leaves out, with a stated skip, one whose
   change is documents only or reaches nothing it runs; the jobs of their own a pull request starts beside the check
