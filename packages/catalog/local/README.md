@@ -45,7 +45,9 @@ Web Lock is held throughout, and nothing the person saved is deleted to make roo
 - After a rescue that saved, the feed and the sender start again by themselves. The feed goes on from its last stored
   place, and a request that may have gone out is sent again under its own id.
 - After one that did not, both wait until a change is saved. Questions are answered from the last save, opened for
-  reading only. Every later change is tried again.
+  reading only. Every later change is tried again, whatever the browser gave as its reason.
+- After each saved change and each stored answer of the feed, the worker has the database's log shortened when it is
+  long. The room of the reserve would otherwise not do for opening the last save.
 - The reserve is not made again until the next start, because the next change may need its room.
 
 To remove a membership's data from the browser, delete `Enrollment.reserve(scope)` too.

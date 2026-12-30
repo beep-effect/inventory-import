@@ -16,6 +16,8 @@ import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
 import * as TestClock from "effect/testing/TestClock"
 
+import type { DatabaseFailure } from "@beep/pglite/Database"
+
 import { Command, Reply, SharingCommand } from "@inventory/catalog-local/Draft"
 
 import type { Asked, FeedServer } from "./feedServer.ts"
@@ -28,6 +30,8 @@ import { draftId, draftSource, typesQuantity } from "./savedDraft.ts"
 
 const read = Command.cases.Read.make({})
 const rescued = ["discard", "giveUpReserve", "open Writing"]
+/** What the worker does when the browser did not say that the disk was full: the reserve stays. */
+const reopened = ["discard", "open Writing"]
 
 interface Begun extends Running {
   readonly disk: DiskShape
@@ -229,6 +233,90 @@ it.layer(open(onDisk("Writing")))("The feed after a rescue that failed", (it) =>
       expect(Reply.guards.Saved(retried)).toBe(true)
       const { url } = yield* server.next
       expect(url.searchParams.get("offset")).toBe("2_0")
+    })
+  )
+})
+
+/** Saves an edit, and sees the feed go on from its place and the sender send the share again. */
+const savesAndGoesOn = Effect.fnUntraced(function* ({
+  discover,
+  first,
+  server
+}: Begun): Effect.fn.Return<void, Failure, Services> {
+  const saved = yield* first.ask(typesQuantity({ revision: 0, value: "3999" }))
+  expect(Reply.guards.Saved(saved)).toBe(true)
+  const access = yield* discover
+  expect(access).toBe("Writing")
+  const both = [yield* server.next, yield* server.next]
+  expect(A.map(both, ({ request }) => request.method)).toEqual(expect.arrayContaining(["GET", "POST"]))
+})
+
+/** A shared draft whose feed and sender both have a request out, on a disk that refuses the next save. */
+const refusing = Effect.fnUntraced(function* (
+  because: DatabaseFailure["because"]
+): Effect.fn.Return<Begun, Failure, Services | Disk> {
+  const tabs = yield* begun({ feed: true, sharesAs: O.some("ana/org_prairie") })
+  yield* tabs.server.next
+  yield* tabs.first.ask(SharingCommand.cases.Share.make({ id: draftId }))
+  yield* tabs.server.next
+  MutableRef.set(tabs.disk.because, because)
+  MutableRef.set(tabs.disk.full, true)
+  return tabs
+})
+
+it.layer(open(onDisk("Writing")))("A refusal that does not name the storage limit", (it) => {
+  // Breaks when a database opened for reading refuses every later change with the reason it was closed for.
+  it.effect(
+    "is tried again with the next change, also after a question opened the last save",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services | Disk> {
+      const tabs = yield* refusing("Refused")
+      const { disk, first, second } = tabs
+      const answer = yield* first.ask(typesQuantity({ revision: 0, value: "3999" }))
+      expect(reasonOf(answer)).toEqual(O.some("Refused"))
+      const last = yield* draftIn(second)
+      expect(last).toEqual(O.some({ revision: 0, choices: 0 }))
+      const before = disk.steps.current
+      MutableRef.set(disk.full, false)
+      yield* savesAndGoesOn(tabs)
+      expect(disk.steps.current).toEqual([...before, ...reopened])
+      expect(disk.reserve.current).toBe(true)
+    })
+  )
+})
+
+it.layer(open(onDisk("Writing")))("A rescue whose opening fails for another reason", (it) => {
+  // Breaks when the reason of the opening takes the place of the full disk and the change is no longer tried.
+  it.effect(
+    "is tried again with the next change",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services | Disk> {
+      const tabs = yield* refusing("Full")
+      const { disk, first, second } = tabs
+      MutableRef.set(disk.reserve, false)
+      MutableRef.set(disk.seen, () => MutableRef.set(disk.because, "Refused"))
+      const answer = yield* first.ask(typesQuantity({ revision: 0, value: "3999" }))
+      expect(reasonOf(answer)).toEqual(O.some("Refused"))
+      const last = yield* draftIn(second)
+      expect(last).toEqual(O.some({ revision: 0, choices: 0 }))
+      MutableRef.set(disk.full, false)
+      yield* savesAndGoesOn(tabs)
+    })
+  )
+})
+
+it.layer(open(onDisk("Writing")))("The log of a large save", (it) => {
+  // Breaks when the next opening has to repeat the file, or the copy of the inventory, in the room of the reserve.
+  it.effect(
+    "is shortened after a change of the person and after the feed's, and not after a question",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services | Disk> {
+      const { disk, ...tabs } = yield* begun({ feed: true })
+      const { first, server } = tabs
+      const request = yield* server.next
+      yield* first.ask(read)
+      expect(disk.shortened.current).toBe(1)
+      yield* copied({ request, tabs, cost: "12.5", position: 2 })
+      yield* until({ look: first.ask(compare), wanted: isVerified })
+      // Once for the items the feed brought and once for the verified copy.
+      expect(disk.shortened.current).toBe(3)
     })
   )
 })

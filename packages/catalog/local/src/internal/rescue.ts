@@ -20,6 +20,10 @@ import type { Refusal } from "./refusal.ts"
 
 const isFull = (failure: Refusal): boolean => DatabaseFailure.is(failure) && failure.because === "Full"
 
+/** Whether the last save has to be opened for writing before the change can be tried again. */
+const needsWriting = (failure: Refusal): boolean =>
+  isFull(failure) || (DatabaseFailure.is(failure) && failure.during === "ReadOnly")
+
 /** Opens the last save for writing, with the room of the reserve when the disk was full. */
 const makeRoom = Effect.fn("PrivateDraft.makeRoom")(function* (
   failure: Refusal
@@ -39,7 +43,8 @@ const makeRoom = Effect.fn("PrivateDraft.makeRoom")(function* (
  * **Details**
  *
  * A question on a closed database opens the last save for reading only, which needs no room and leaves the reserve
- * alone. Every other failure is answered as it is.
+ * alone. A change on a database that is open for reading only opens it for writing first, whatever the browser said when
+ * it refused. Every other failure is answered as it is.
  *
  * **Gotchas**
  *
@@ -60,7 +65,7 @@ export const withRescue = Effect.fn("PrivateDraft.withRescue")(function* <A, Env
   const first = yield* Effect.result(attempt)
   if (Result.isSuccess(first)) return first.success
   const access = yield* db.access
-  if (O.isSome(access) && !isFull(first.failure)) return yield* first.failure
+  if (O.isSome(access) && !needsWriting(first.failure)) return yield* first.failure
   yield* guard
   yield* pause
   yield* changes ? makeRoom(first.failure) : db.open("Reading")

@@ -39,7 +39,8 @@ const wordFor = {
   Upgrade: "NotUpgraded",
   Open: "NotOpened",
   // The page's own refusal, before the database is opened, arrives as this one.
-  Transaction: "NotOpened"
+  Transaction: "NotOpened",
+  ReadOnly: "NotOpened"
 } satisfies Record<DatabaseFailure["during"], UnopenedBecause>
 
 /**

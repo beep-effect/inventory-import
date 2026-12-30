@@ -31,6 +31,7 @@ import { InventoryReplica } from "./inventoryReplica.ts"
 import type { Refusal } from "./refusal.ts"
 import { refusedBecause } from "./refusal.ts"
 import { withRescue } from "./rescue.ts"
+import { shortenLog } from "./shortenLog.ts"
 
 type Guard = Effect.Effect<void, DatabaseFailure>
 
@@ -189,6 +190,9 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
     MutableRef.set(ready, now)
     const wire = yield* Reply.encodeEffect(result)
     channel.postMessage(wire)
-    if (changes && Reply.guards.Saved(result)) yield* beside.resume
+    if (changes && Reply.guards.Saved(result)) {
+      yield* shortenLog(db)
+      yield* beside.resume
+    }
   }
 })

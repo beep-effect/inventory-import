@@ -10,6 +10,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
 import { sql } from "drizzle-orm"
@@ -29,15 +30,17 @@ export interface DiskShape {
   /** Whether there is a reserve, whose room is enough for the save that follows. */
   readonly reserve: MutableRef.MutableRef<boolean>
   readonly access: MutableRef.MutableRef<O.Option<OwnerAccess>>
-  /** What the worker asked of the database besides transactions, in order. */
+  /** The reason a save or an opening is refused with. */
+  readonly because: MutableRef.MutableRef<DatabaseFailure["because"]>
+  /** How often the worker asked for a shorter log. */
+  readonly shortened: MutableRef.MutableRef<number>
+  /** What the worker asked of the database for a rescue and its reserve, in order. */
   readonly steps: MutableRef.MutableRef<ReadonlyArray<string>>
   /** Runs before each step takes effect. */
   readonly seen: MutableRef.MutableRef<() => void>
 }
 
 export class Disk extends Context.Service<Disk, DiskShape>()($I.id("Disk")) {}
-
-const refusedAsFull = () => DatabaseFailure.make({ during: "Transaction", because: "Full" })
 
 /** Whether the transaction changed a row: PostgreSQL numbers a transaction only when it first writes. */
 const hasChanged = Effect.fnUntraced(function* (tx: Builders): Effect.fn.Return<boolean, DatabaseFailure> {
@@ -52,6 +55,13 @@ const hasChanged = Effect.fnUntraced(function* (tx: Builders): Effect.fn.Return<
 const database = Effect.gen(function* (): Effect.fn.Return<DatabaseShape, never, Database | Disk> {
   const real = yield* Database
   const disk = yield* Disk
+  // Kept from the last refusal, as the driver does.
+  const last = MutableRef.make<DatabaseFailure["because"]>("Full")
+  const refuse = (during: DatabaseFailure["during"]) => DatabaseFailure.make({ during, because: MutableRef.get(last) })
+  const refuseNow = () => {
+    MutableRef.set(last, MutableRef.get(disk.because))
+    return refuse("Transaction")
+  }
   const step = (input: { readonly name: string; readonly takesEffect: () => void }) =>
     Effect.sync(() => {
       disk.seen.current()
@@ -66,7 +76,7 @@ const database = Effect.gen(function* (): Effect.fn.Return<DatabaseShape, never,
   })
   const open: DatabaseShape["open"] = Effect.fnUntraced(function* (wanted): Effect.fn.Return<void, DatabaseFailure> {
     yield* step({ name: `open ${wanted}`, takesEffect: () => MutableRef.set(disk.access, O.none()) })
-    if (wanted === "Writing" && disk.full.current) return yield* refusedAsFull()
+    if (wanted === "Writing" && disk.full.current) return yield* refuseNow()
     MutableRef.set(disk.access, O.some(wanted))
   })
   const keepReserve: DatabaseShape["keepReserve"] = step({
@@ -80,25 +90,29 @@ const database = Effect.gen(function* (): Effect.fn.Return<DatabaseShape, never,
       MutableRef.set(disk.reserve, false)
     }
   })
+  const shortenLog: DatabaseShape["shortenLog"] = Effect.sync(() => MutableRef.update(disk.shortened, Num.increment))
   const transaction: DatabaseShape["transaction"] = Effect.fnUntraced(function* <T, E, Env>(
     run: (tx: Builders) => Effect.Effect<T, E, Env>
   ): Effect.fn.Return<T, DatabaseFailure, Env> {
-    const opened = yield* MutableRef.get(disk.access).pipe(Effect.fromOption, Effect.mapError(refusedAsFull))
+    const opened = yield* MutableRef.get(disk.access).pipe(
+      Effect.fromOption,
+      Effect.mapError(() => refuse("Transaction"))
+    )
     const refused = MutableRef.make(false)
     const store = Effect.fnUntraced(function* (tx: Builders): Effect.fn.Return<void, DatabaseFailure> {
       const changed = yield* hasChanged(tx)
       MutableRef.set(refused, changed && (disk.full.current || opened === "Reading"))
-      if (refused.current) return yield* refusedAsFull()
+      if (refused.current) return yield* opened === "Reading" ? refuse("ReadOnly") : refuseNow()
     })
     const done = real.transaction((tx) => run(tx).pipe(Effect.tap(() => store(tx))))
     return yield* done.pipe(
       Effect.mapError((failure) => {
         if (refused.current && opened === "Writing") MutableRef.set(disk.access, O.none())
-        return refused.current ? refusedAsFull() : failure
+        return refused.current ? refuse(opened === "Reading" ? "ReadOnly" : "Transaction") : failure
       })
     )
   })
-  return { applied, access, discard, open, keepReserve, giveUpReserve, transaction }
+  return { applied, access, discard, open, keepReserve, giveUpReserve, shortenLog, transaction }
 })
 
 /** The worker's database on a disk with room, or on a full one that let it open for reading only. */
@@ -110,9 +124,11 @@ export const onDisk = (opened: OwnerAccess): Layer.Layer<Database | Disk, Databa
         const full: DiskShape["full"] = MutableRef.make(opened === "Reading")
         const reserve: DiskShape["reserve"] = MutableRef.make(false)
         const access: DiskShape["access"] = MutableRef.make(O.some(opened))
+        const because: DiskShape["because"] = MutableRef.make<DatabaseFailure["because"]>("Full")
+        const shortened: DiskShape["shortened"] = MutableRef.make(0)
         const steps: DiskShape["steps"] = MutableRef.make<ReadonlyArray<string>>([])
         const seen: DiskShape["seen"] = MutableRef.make(() => {})
-        return Disk.of({ full, reserve, access, steps, seen })
+        return Disk.of({ full, because, reserve, access, shortened, steps, seen })
       })
     )
   )
