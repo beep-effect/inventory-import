@@ -14,7 +14,7 @@ import { inventoryCopy } from "@inventory/catalog-web/Review/OfflineComparison.r
 import { OfflineReview } from "@inventory/catalog-web/Review/OfflineReview.screen"
 import { Button } from "@inventory/ui/components/button"
 
-import { comparison, send, sharing } from "./Offline.runtime.ts"
+import { comparison, leaveCell, send, sharing, typeInCell } from "./Offline.runtime.ts"
 import type { Operation } from "./Owner.browser.ts"
 import { operation } from "./Owner.browser.ts"
 import { mayUndo } from "./SharedWords.rules.ts"
@@ -94,6 +94,8 @@ export function LocalDraft({ draft, busy, retry, editable, feed }: LocalDraftPro
       editable={editable}
       history={history}
       edit={(change) => apply(Change.cases.Edit.make(change))}
+      onType={typeInCell}
+      onLeave={leaveCell}
     />
   )
 }

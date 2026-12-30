@@ -11,6 +11,7 @@ import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -32,6 +33,7 @@ import type { Enrollment, KeptBecause } from "@inventory/catalog-local/Draft"
 import { Command, Draft, SharingCommand } from "@inventory/catalog-local/Draft"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 import { comparedKeys } from "@inventory/catalog-web/Review/OfflineComparison.rules"
+import type { TypedCell } from "@inventory/catalog-web/Review/OfflineReview.screen"
 
 import { enrollmentRefusal, selected, senderOf } from "./Access.rules.ts"
 import { disable, resumeCleanup } from "./Cleanup.browser.ts"
@@ -172,8 +174,10 @@ let looking = false
 let lookedAgain = false
 // The stored Result, with every choice it lacks, was drawn on this page.
 let shownResult = false
-// The record under which the copy could not go. Only another one is worth a new attempt.
-let staying = O.none<SharedDraft>()
+// The record and the revision under which the copy could not go. Only a change of either is worth a new attempt.
+let staying = O.none<{ readonly record: SharedDraft; readonly revision: number }>()
+// The review cells a person typed into and has not left. What they hold is saved nowhere yet.
+let typed = HashMap.empty<TypedCell["row"], TypedCell["holds"]>()
 let wasShared = false
 let comparing = false
 let comparedScope = O.none<string>()
@@ -194,6 +198,7 @@ const retire = () => {
   lookedAgain = false
   shownResult = false
   staying = O.none()
+  typed = HashMap.empty()
   wasShared = false
   O.map(live, (owner) => owner.close())
   live = O.none()
@@ -680,6 +685,9 @@ const shareNew = () => {
   )
 }
 
+// A step of the page's own disables every cell, and one that lets the copy go would take the typed text with it.
+const isTyping = () => HashMap.some(typed, (holds) => holds())
+
 /** The import's id and how often it was confirmed, where the worker's record has not heard of that confirm yet. */
 const unheardOpening = (): O.Option<number> => {
   const record = shared()
@@ -694,7 +702,7 @@ const unheardOpening = (): O.Option<number> => {
 // browser of the confirm, so no connection is needed.
 const reportOpening = () => {
   const opening = unheardOpening()
-  if (O.isNone(opening)) return
+  if (O.isNone(opening) || isTyping()) return
   pressable().pipe(
     O.filter(({ access }) => access.sharing && !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
     O.map(({ draft }) => {
@@ -791,8 +799,7 @@ const isOpenOnline = () => O.isNone(localRegistry.get(outcome)) && !localRegistr
 
 /** Read the shared import once: whoever confirmed it, its stored Result is shown here. */
 const lookAtImport = () => {
-  // While the import is open the next round asks anyway. Afterwards nothing but a look does.
-  if (looking && !isOpenOnline()) lookedAgain = true
+  if (looking) lookedAgain = true
   if (!reachable || looking) return
   O.map(sharedImport(), (which) => {
     looking = true
@@ -819,8 +826,9 @@ const lookAtImport = () => {
           // The copy may have gone while the server was asked, and another file may be an import of its own by now.
           const isSame = O.exists(sharedImport(), ({ importId }) => importId === which.importId)
           if (isSame) showImport(found)
-          // The answer may be older than the look that came meanwhile.
-          if (!isSame || lookedAgain) lookAtImport()
+          // The answer may be older than the look that came meanwhile. While the import is open the next round asks
+          // anyway. Afterwards nothing but a look does.
+          if (!isSame || (lookedAgain && !isOpenOnline())) lookAtImport()
         })
       )
     )
@@ -848,26 +856,28 @@ const wasShownHere = (record: SharedDraft) =>
   O.exists(localRegistry.get(outcome), ({ gone, view }) => !gone && O.contains(importOf(record), view.id))
 
 /**
- * The record of a draft whose Result was read here or in the online Review, unless its copy could not go before. None
- * once the import was removed online, for the copy is all that is left of the work.
+ * The record of a draft whose Result was read here or in the online Review and that has no uncertain request. None once
+ * the import was removed online, for the copy is all that is left of the work.
  */
 const mayGo = () =>
   shared().pipe(
     O.filter(() => !localRegistry.get(removedOnline) && !O.exists(handover, ({ removed }) => removed)),
     O.filter((record) => {
       const wasRead = wasShownHere(record) || O.exists(handover, ({ resultRead }) => resultRead)
-      return wasRead && !hasUncertain(record) && !O.exists(staying, Eq.equals(record))
+      return wasRead && !hasUncertain(record)
     })
   )
 
 // The import holds the work now. A copy that cannot go yet stays readable, and the next report of the worker tries again.
 const letCopyGo = () => {
   const record = mayGo()
-  if (O.isNone(record)) return
+  if (O.isNone(record) || isTyping()) return
+  const attempt = (draft: Draft) => ({ record: record.value, revision: draft.revision })
   pressable().pipe(
     O.filter(({ access }) => access.sharing && !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
+    O.filter(({ draft }) => !O.exists(staying, Eq.equals(attempt(draft)))),
     O.map(({ access, draft, owner }) => {
-      staying = record
+      staying = O.some(attempt(draft))
       begin(O.none())
       const token = generation
       run(
@@ -891,6 +901,26 @@ const goOn = () => {
   shareNew()
   reportOpening()
   letCopyGo()
+}
+
+/**
+ * Keeps the draft on screen while a person types into a cell of its review, whatever the page reads of the import
+ * meanwhile. {@link leaveCell} ends that.
+ *
+ * @category programs
+ */
+export const typeInCell = ({ holds, row }: TypedCell) => {
+  typed = HashMap.set(typed, row, holds)
+}
+
+/**
+ * Goes on with what waited while the person typed. A value to save is sent before this, so that it is saved first.
+ *
+ * @category programs
+ */
+export const leaveCell = (row: TypedCell["row"]) => {
+  typed = HashMap.remove(typed, row)
+  goOn()
 }
 
 /**
