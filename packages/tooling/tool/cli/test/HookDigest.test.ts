@@ -11,7 +11,6 @@ import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -23,6 +22,7 @@ import { RepoError } from "../src/Cli.errors.ts"
 import type { RepoShape } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { hookDigest, hookSources, loadedBy } from "../src/commands/Hook/HookDigest.task.ts"
+import { loadedAtOnce } from "./support/moduleLoads.ts"
 
 const cli = "packages/tooling/tool/cli/src"
 const hookFolder = `${import.meta.dirname}/../src/commands/Hook`
@@ -44,14 +44,8 @@ const reading = (input: { readonly file: string; readonly as: (text: string) => 
 /** The modules of this repository the parser says a file loads while it runs, in no order. */
 const parsed = (source: string): ReadonlyArray<string> => {
   const { module } = parseSync("a.ts", source)
-  const imported = A.filter(
-    module.staticImports,
-    ({ entries }) => !A.isReadonlyArrayNonEmpty(entries) || A.some(entries, ({ isType }) => !isType)
-  )
-  const exported = A.flatMap(module.staticExports, ({ entries }) => A.filter(entries, ({ isType }) => !isType))
   const all = A.flatten([
-    A.map(imported, ({ moduleRequest }) => moduleRequest.value),
-    A.map(A.getSomes(A.map(exported, ({ moduleRequest }) => O.fromNullOr(moduleRequest))), ({ value }) => value),
+    loadedAtOnce(module),
     A.map(module.dynamicImports, ({ moduleRequest }) =>
       Str.replaceAll(Str.slice(source, moduleRequest.start, moduleRequest.end), '"', "")
     )

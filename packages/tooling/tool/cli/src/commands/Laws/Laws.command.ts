@@ -125,7 +125,6 @@ import { TypedLintFinding, typedLint } from "./TypedLint.check.ts"
 import { UncheckedFinding, unchecked } from "./Unchecked.check.ts"
 import { UnionsFinding, unions } from "./Unions.check.ts"
 import { unrunExamples } from "./UnrunExamples.check.ts"
-import { utf8ByteSize } from "./Utf8ByteSize.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { WordsFinding, words } from "./Words.check.ts"
 import { WorkflowFingerprintsFinding, workflowFingerprints } from "./WorkflowFingerprints.check.ts"
@@ -1737,8 +1736,12 @@ export const tryCommand = Command.make("try", {}, () =>
  */
 export const utf8ByteSizeCommand = Command.make("utf8-byte-size", {}, () =>
   Effect.flatMap(
-    utf8ByteSize(),
-    emit((line) => line)
+    Effect.promise(() => import("./Utf8ByteSize.check.ts")),
+    ({ utf8ByteSize }) =>
+      Effect.flatMap(
+        utf8ByteSize(),
+        emit((line: Line) => line)
+      )
   )
 ).pipe(
   Command.withDescription(
