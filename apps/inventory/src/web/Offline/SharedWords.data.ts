@@ -18,7 +18,7 @@ export const deliveryWords: Record<ChoiceDelivery["kind"], { readonly tone: Tone
   Unsent: { tone: "Neutral", word: "Waiting to send" },
   Sent: { tone: "Warning", word: "Sent, not confirmed yet" },
   Cancelling: { tone: "Warning", word: "Undo not confirmed yet" },
-  Accepted: { tone: "Success", word: "In the import" },
+  Accepted: { tone: "Success", word: "Reached the import" },
   TakeBackOwed: { tone: "Neutral", word: "Undo waiting to send" },
   TakeBackSent: { tone: "Warning", word: "Undo sent, not confirmed yet" },
   TakenBack: { tone: "Neutral", word: "Taken back" },
@@ -37,6 +37,18 @@ export const closedWords: Record<DraftStanding, string> = {
   Imported: "The import was confirmed before this choice arrived.",
   TakenBack: "The import was confirmed and taken back before this choice arrived.",
   Removed: "The import was discarded before this choice arrived."
+}
+
+/**
+ * Why an import that is no longer open could not take an undo. The choice under it had reached the import.
+ *
+ * @category constants
+ */
+export const closedUndoWords: Record<DraftStanding, string> = {
+  Open: "Your choice reached the import. The import could not take your undo.",
+  Imported: "Your choice reached the import. It was confirmed before your undo arrived.",
+  TakenBack: "Your choice reached the import. It was confirmed and taken back before your undo arrived.",
+  Removed: "Your choice reached the import. It was discarded before your undo arrived."
 }
 
 /**

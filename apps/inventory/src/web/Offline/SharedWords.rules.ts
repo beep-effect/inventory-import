@@ -28,7 +28,14 @@ import type { Draft } from "@inventory/catalog-local/Draft"
 import { Change } from "@inventory/catalog-local/Draft"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 
-import { changesPaused, chosenUnshared, closedWords, deliveryWords, uploadKeyReused } from "./SharedWords.data.ts"
+import {
+  changesPaused,
+  chosenUnshared,
+  closedUndoWords,
+  closedWords,
+  deliveryWords,
+  uploadKeyReused
+} from "./SharedWords.data.ts"
 import { unsettled } from "./Sharing.rules.ts"
 
 /** The value as the person reads it: an empty cell has words of its own. */
@@ -103,6 +110,8 @@ export const holdSentence = (input: {
   const { draft, hold, undoing } = input
   const own = (value: string) =>
     undoing ? `Your undo puts back ${read(value)}, as before your choice.` : `Yours reads ${read(value)}.`
+  const puts = ({ field, mine }: { readonly field: Field; readonly mine: O.Option<number> }) =>
+    `Your undo puts ${fieldLabels[field]} back to ${columnName({ draft, position: mine })}, as before your choice.`
   return HoldReason.match(hold.why, {
     CellChanged: ({ mine, reads, by }) =>
       `${done("changed this cell in the import")(by)}. ${importReads(reads)} ${own(mine)}`,
@@ -116,16 +125,18 @@ export const holdSentence = (input: {
             (entry) =>
               `${done(`matched ${fieldLabels[entry.field]} to ${columnName({ draft, position: entry.shared })} in the import`)(entry.by)}.`
           ),
-          `Yours matches ${fieldLabels[field]} to ${columnName({ draft, position: mine })}.`
+          undoing
+            ? puts({ field, mine })
+            : `Yours matches ${fieldLabels[field]} to ${columnName({ draft, position: mine })}.`
         ),
         " "
       ),
     DecisionsLost: ({ field, mine, rows }) =>
-      `Matching ${fieldLabels[field]} to ${columnName({ draft, position: mine })} would take back ${plural(rows.length, "decision", "decisions")} in the import: ${A.join(
+      `${undoing ? `${puts({ field, mine })} That` : `Matching ${fieldLabels[field]} to ${columnName({ draft, position: mine })}`} would take back ${plural(rows.length, "decision", "decisions")} in the import: ${A.join(
         A.map(rows, (lost) => done(`decided ${fieldLabels[lost.field]} on ${rowName(lost.row)}`)(lost.by)),
         "; "
       )}.`,
-    ImportClosed: ({ standing }) => closedWords[standing],
+    ImportClosed: ({ standing }) => (undoing ? closedUndoWords : closedWords)[standing],
     TakeBackRefused: ({ reason }) => `The import refused your undo. ${refusalSentence(reason)}`,
     ValueNotPutBack: ({ mine, reads }) =>
       `The import cannot tell what this cell read before your choice. ${importReads(reads)} Your undo would make it read ${read(mine)}.`
@@ -218,12 +229,14 @@ export const choiceLines = (input: {
   A.sort(
     A.map(input.shared.choices, (choice): ChoiceLine => {
       const hold = holdOf(choice.delivery)
+      const label = choiceLabel({ draft: input.draft, choice })
       const words = O.isSome(hold)
         ? ({ tone: "Warning", word: "Needs a decision" } as const)
         : deliveryWords[choice.delivery.kind]
       return {
         id: choice.id,
-        label: choiceLabel({ draft: input.draft, choice }),
+        // What waits is the undo. The press alone would name the value it takes away.
+        label: ChoiceDelivery.guards.TakeBackOwed(choice.delivery) ? `Undo of ${label}` : label,
         ...words,
         reason: reasonOf({ draft: input.draft, delivery: choice.delivery }),
         hold,
@@ -239,6 +252,26 @@ const fileRefused = (reason: SharingRefusal): string =>
 /** Added to a sentence that promises something, while nothing is being sent. */
 const onceOnline = (sending: boolean): string =>
   sending ? "" : " Nothing is sent until you are online and your access is confirmed."
+
+/** The answer to the last piece of a file can be lost, so a paused upload may be an import that colleagues see. */
+const pausedSentence = SharingState.match({
+  Private: () => "On this device only. Sending is paused because your access changed.",
+  Uploading: () => "Sending is paused because your access changed. Colleagues may already see the file.",
+  Shared: () => "Shared with colleagues. Sending is paused because your access changed.",
+  Refused: () => "On this device only. Sending is paused because your access changed."
+})
+
+/**
+ * What the removal of this device's work leaves online, or nothing where the file never left the device.
+ *
+ * @category formatting
+ */
+export const staysOnline = SharingState.match({
+  Private: () => "",
+  Uploading: () => " Colleagues may already see the file. If they do, it stays online.",
+  Shared: () => " The shared import stays online.",
+  Refused: () => ""
+})
 
 /**
  * Whether a draft stays on this device although sharing is offered: its file was chosen while sharing was off.
@@ -271,10 +304,7 @@ export const sharingSentence = (input: {
       : "Sharing is off now, so nothing more is sent."
   }
   if (staysPrivate({ state, told })) return `${chosenUnshared}${paused ? changesPaused : ""}`
-  if (paused)
-    return isShared
-      ? "Shared with colleagues. Sending is paused because your access changed."
-      : "On this device only. Sending is paused because your access changed."
+  if (paused) return pausedSentence(state)
   return SharingState.match(state, {
     Private: () =>
       `On this device for now. It will be shared with colleagues who can see imports.${onceOnline(sending)}`,
@@ -291,12 +321,16 @@ const undoReaches = ({ shared, id }: { readonly shared: SharedDraft; readonly id
     (choice) => choice.id === id && ChoiceDelivery.isAnyOf(["Accepted", "Dropped"])(choice.delivery)
   )
 
+const wasRefused = ({ shared, id }: { readonly shared: SharedDraft; readonly id: string }): boolean =>
+  A.some(shared.choices, (choice) => choice.id === id && ChoiceDelivery.guards.Refused(choice.delivery))
+
 /**
  * Whether Undo is offered: there is a press, the import does not have it yet, and Redo could bring it back from here.
  *
  * **Details**
  *
- * An edit undone while the draft waits on Match could not be redone there, so it keeps its place until Review.
+ * An edit undone while the draft waits on Match could not be redone there, so it keeps its place until Review. One that
+ * the import refused can be undone there too, for nothing else settles it and the later choices wait for it.
  *
  * @category predicates
  */
@@ -307,11 +341,13 @@ export const mayUndo = ({
   readonly draft: Draft
   readonly shared: O.Option<SharedDraft>
 }): boolean =>
-  O.exists(
-    A.last(draft.pending),
-    ({ id, change }) =>
-      (O.isNone(shared) || draft.reviewing || Change.guards.Match(change)) &&
-      O.match(shared, { onNone: () => true, onSome: (record) => undoReaches({ shared: record, id }) })
+  O.exists(A.last(draft.pending), ({ id, change }) =>
+    O.match(shared, {
+      onNone: () => true,
+      onSome: (record) =>
+        (draft.reviewing || Change.guards.Match(change) || wasRefused({ shared: record, id })) &&
+        undoReaches({ shared: record, id })
+    })
   )
 
 /**
@@ -345,8 +381,8 @@ export const deviceDraftSentence = (input: {
   const { left, omitted } = input
   return left > 0
     ? {
-        title: `This import still lacks ${plural(left, "choice", "choices")} made on this device`,
-        text: "Colleagues do not see them. The offline workspace names each one and what it waits for."
+        title: `This import may still lack ${plural(left, "choice or undo", "choices or undos")} made on this device`,
+        text: "Colleagues may not see your work as you left it. The offline workspace names each one and what it waits for."
       }
     : {
         title: `${plural(omitted, "choice or undo", "choices or undos")} made on this device came too late for this import's confirm`,

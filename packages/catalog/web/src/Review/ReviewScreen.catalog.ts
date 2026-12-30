@@ -600,7 +600,7 @@ export const reviewScreen = {
     ImportWaitsForUnsaved: "A decision above the review is not saved. Settle it there, then press Import again.",
     ImportWaitsForSaving: "A decision is still being saved. Press Import again in a moment.",
     ImportWaitsForDevice:
-      ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 choice you made on this device is not in this import yet. Settle it in the offline workspace, then press Import again.}}\n* {{{$count} choices you made on this device are not in this import yet. Settle them in the offline workspace, then press Import again.}}",
+      ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 choice or undo you made on this device may not be in this import yet. Settle it in the offline workspace, then press Import again.}}\n* {{{$count} choices or undos you made on this device may not be in this import yet. Settle them in the offline workspace, then press Import again.}}",
     UnsavedCount:
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 decision is not saved yet}}\n* {{{$count} decisions are not saved yet}}",
     UnsavedNote:
@@ -2072,8 +2072,8 @@ export const reviewScreen = {
       reviewed: false
     }),
     ImportWaitsForDevice: modelEntry({
-      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 decisión que tomó en este dispositivo todavía no está en esta importación. Resuélvala en el espacio sin conexión y vuelva a pulsar Importar.}}\n* {{{$count} decisiones que tomó en este dispositivo todavía no están en esta importación. Resuélvalas en el espacio sin conexión y vuelva a pulsar Importar.}}",
-      sourceHash: "07b148666ebbb5b24c8b3ff63f92d2f704e3e60184221828eb1492bd37d97219",
+      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{Puede que 1 decisión o anulación hecha en este dispositivo todavía no esté en esta importación. Resuélvala en el espacio sin conexión y vuelva a pulsar Importar.}}\n* {{Puede que {$count} decisiones o anulaciones hechas en este dispositivo todavía no estén en esta importación. Resuélvalas en el espacio sin conexión y vuelva a pulsar Importar.}}",
+      sourceHash: "e2739e84232a8c00d03e459218edb5cbe941905416257f46e90fe22455c73dc2",
       model: "anthropic/claude-opus-5.6",
       on: "2026-12-30",
       reviewed: false

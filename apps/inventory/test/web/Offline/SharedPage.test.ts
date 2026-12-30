@@ -96,9 +96,10 @@ const off = "Turn off offline access"
 const unsent = ChoiceDelivery.cases.Unsent.make({})
 const changedBy = (shown: ChoiceHold["shown"]) => {
   const why = HoldReason.cases.CellChanged.make({ mine: "3846", reads: O.some("3900"), by: O.some("Dana") })
-  return ChoiceDelivery.cases.Unsent.make({ held: O.some(ChoiceHold.make({ shown, why })) })
+  return O.some(ChoiceHold.make({ shown, why }))
 }
-const answerable = changedBy(O.some(ShownImport.make({ matching: 0 })))
+const held = changedBy(O.some(ShownImport.make({ matching: 0 })))
+const answerable = ChoiceDelivery.cases.Unsent.make({ held })
 
 describe("a choice held against a colleague's", () => {
   // Breaks when one of the two answers is missing, or one of the two values.
@@ -115,8 +116,29 @@ describe("a choice held against a colleague's", () => {
   it.effect(
     "offers only theirs where the import takes no choice",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const html = yield* drawn({ delivery: changedBy(O.none()) })
+      const html = yield* drawn({ delivery: ChoiceDelivery.cases.Unsent.make({ held: changedBy(O.none()) }) })
       expect(buttons(html)).toEqual([off, "Use theirs", "Undo"])
+    })
+  )
+
+  // Breaks when an answer can be pressed that the page would ignore, because sharing is off again.
+  it.effect(
+    "cannot be answered while sharing is off",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* drawn({ delivery: answerable, access: { sharing: false } })
+      expect(html).toContain("Sharing is off now, so nothing more is sent.")
+      expect(buttons(html)).toEqual([off, "Undo"])
+    })
+  )
+
+  // Breaks when the buttons of a held undo name the value it takes away as the one they write.
+  it.effect(
+    "names an undo as one on both answers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const owed = ChoiceDelivery.cases.TakeBackOwed.make({ sent: yield* frozen(), change: 4, held })
+      const html = yield* drawn({ delivery: owed })
+      expect(html).toContain('aria-label="Use mine for Undo of Quantity on hand, row 2: 3846"')
+      expect(html).toContain('aria-label="Use theirs for Undo of Quantity on hand, row 2: 3846"')
     })
   )
 

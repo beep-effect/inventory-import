@@ -41,7 +41,7 @@ import {
 import { SharedChoices } from "./SharedChoices.component.tsx"
 import { SharedOutcome } from "./SharedOutcome.component.tsx"
 import { fileChoiceNote, keptWords, nextFileNote } from "./SharedWords.data.ts"
-import { savedSentence, sharingSentence, staysPrivate } from "./SharedWords.rules.ts"
+import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
 function saveMessage({ message, busy, draft, shared }: Workspace & { readonly shared: O.Option<SharedDraft> }) {
@@ -116,7 +116,7 @@ function SharingStatus({ state }: { readonly state: Workspace }) {
 
 /** The way to remove this organization's offline work, once the person has read what goes and what stays. */
 function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
-  const isShared = O.exists(useAtomValue(sharing), (record) => SharingState.guards.Shared(record.sharing.state))
+  const now = stateOf(useAtomValue(sharing))
   return (
     <AlertDialog
       onOpenChange={(open, details) => {
@@ -131,7 +131,7 @@ function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
           <AlertDialogTitle>Remove this organization’s offline work?</AlertDialogTitle>
           <AlertDialogDescription>
             This deletes the local file and all unsent changes for this organization. Other organizations keep their
-            work.{isShared ? " The shared import stays online." : null}
+            work.{staysOnline(now)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -197,7 +197,7 @@ export function WorkspacePage({ state }: WorkspacePageProps) {
       <SaveStatus state={state} />
       <SharedOutcome editable={access.editable} />
       {O.isSome(draft) ? (
-        <SharedChoices draft={draft.value} disabled={busy || O.isSome(retry) || !access.editable} />
+        <SharedChoices draft={draft.value} disabled={busy || O.isSome(retry) || !access.editable || !access.sharing} />
       ) : null}
       <div className="min-h-0 flex-1">
         <DraftOrUpload state={state} />

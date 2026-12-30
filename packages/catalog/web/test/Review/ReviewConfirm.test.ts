@@ -929,7 +929,7 @@ describe("Import pressed while this tab still has a decision to save", () => {
           "Nothing was imported",
           {
             description:
-              "2 choices you made on this device are not in this import yet. Settle them in the offline workspace, then press Import again."
+              "2 choices or undos you made on this device may not be in this import yet. Settle them in the offline workspace, then press Import again."
           }
         ]
       ])

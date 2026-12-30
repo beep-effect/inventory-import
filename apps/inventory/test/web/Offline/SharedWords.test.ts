@@ -12,6 +12,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import type { HoldReason } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
@@ -24,7 +25,13 @@ import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.
 import { WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 
-import { choiceLines, mayUndo, sharingSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
+import {
+  choiceLines,
+  deviceDraftSentence,
+  mayUndo,
+  sharingSentence,
+  staysOnline
+} from "../../../src/web/Offline/SharedWords.rules.ts"
 import { draftWith, frozen, matchSku, recordOf, sharedImport, typeQuantity } from "../support/offlineDraft.ts"
 
 const shown = O.some(ShownImport.make({ matching: 0 }))
@@ -43,6 +50,7 @@ const reads = Effect.fnUntraced(function* (input: {
   expect(read).toEqual(input.says)
 })
 const press = "Quantity on hand, row 2: 3846"
+const undo = `Undo of ${press}`
 
 describe("where the draft is", () => {
   const says = (input: {
@@ -90,8 +98,25 @@ describe("where the draft is", () => {
     expect(says({ state: uploading })).toContain("once all of it has arrived")
     expect(says({ state: sharedNow, paused: true })).toContain("paused because your access changed")
     expect(says({ state: own, paused: true })).toContain("On this device only")
+    // The import may be there already: its answer to the last piece can be lost.
+    expect(says({ state: uploading, paused: true })).toBe(
+      "Sending is paused because your access changed. Colleagues may already see the file."
+    )
     const refused = SharingState.cases.Refused.make({ reason: UploadKeyReused.make({}) })
     expect(says({ state: refused })).toContain("nothing was shared")
+  })
+})
+
+describe("what the removal of the offline work leaves online", () => {
+  // Breaks when the person is not told that a file may be with colleagues, or is told so of one that never left.
+  it("names the import, or that there may be one", () => {
+    const uploading = SharingState.cases.Uploading.make({
+      key: UploadKey.make(SecureRandom.uuidV4Unsafe()),
+      uploadId: O.none()
+    })
+    expect(staysOnline(uploading)).toContain("Colleagues may already see the file.")
+    expect(staysOnline(SharingState.cases.Shared.make({ importId: sharedImport }))).toContain("stays online")
+    expect(staysOnline(SharingState.cases.Private.make({}))).toBe("")
   })
 })
 
@@ -105,11 +130,11 @@ describe("how a choice stands", () => {
       yield* reads({ delivery: ChoiceDelivery.cases.Sent.make({ sent }), says: [press, "Sent, not confirmed yet"] })
       yield* reads({
         delivery: ChoiceDelivery.cases.Accepted.make({ sent, change: 4 }),
-        says: [press, "In the import"]
+        says: [press, "Reached the import"]
       })
       yield* reads({
         delivery: ChoiceDelivery.cases.Accepted.make({ sent, change: 0 }),
-        says: [press, "In the import", "The import already read that way."]
+        says: [press, "Reached the import", "The import already read that way."]
       })
     })
   )
@@ -131,7 +156,7 @@ describe("how a choice stands", () => {
       yield* reads({
         delivery: ChoiceDelivery.cases.TakeBackOwed.make({ sent, change: 4, held: heldFor(back) }),
         says: [
-          press,
+          undo,
           "Needs a decision",
           "Someone changed this cell in the import. The import reads 3900. Your undo puts back 3845, as before your choice."
         ]
@@ -205,9 +230,69 @@ describe("how a choice stands", () => {
       yield* reads({
         delivery: ChoiceDelivery.cases.TakeBackOwed.make({ sent: yield* frozen(), change: 4, held: heldFor(refused) }),
         says: [
-          press,
+          undo,
           "Needs a decision",
           "The import refused your undo. The newest decision on this row is someone else’s."
+        ]
+      })
+    })
+  )
+
+  // Breaks when an undo that came too late is said to be a choice that never arrived, although the import has it.
+  it.effect(
+    "says that the choice reached a closed import when only its undo came too late",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sent = yield* frozen()
+      const says = [
+        ["Imported", "Your choice reached the import. It was confirmed before your undo arrived."],
+        ["TakenBack", "Your choice reached the import. It was confirmed and taken back before your undo arrived."],
+        ["Removed", "Your choice reached the import. It was discarded before your undo arrived."]
+      ] as const
+      for (const [standing, reason] of says) {
+        const held = heldFor(Reason.cases.ImportClosed.make({ standing }))
+        yield* reads({
+          delivery: ChoiceDelivery.cases.TakeBackOwed.make({ sent, change: 4, held }),
+          says: [undo, "Needs a decision", reason]
+        })
+      }
+      yield* reads({
+        delivery: ChoiceDelivery.cases.Unsent.make({
+          held: heldFor(Reason.cases.ImportClosed.make({ standing: "Imported" }))
+        }),
+        says: [press, "Needs a decision", "The import was confirmed before this choice arrived."]
+      })
+    })
+  )
+
+  // Breaks when the undo of a match reads as the match itself, so that "Use mine" says the opposite of what it does.
+  it.effect(
+    "says what the undo of a match puts back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sent = yield* frozen()
+      const matched = Reason.cases.ColumnsChanged.make({
+        field: "sku",
+        mine: O.none(),
+        fields: [{ field: "sku", device: O.some(0), shared: O.none(), by: O.some("Dana") }]
+      })
+      yield* reads({
+        delivery: ChoiceDelivery.cases.TakeBackOwed.make({ sent, change: 4, held: heldFor(matched) }),
+        says: [
+          undo,
+          "Needs a decision",
+          "Dana matched SKU to no column in the import. Your undo puts SKU back to no column, as before your choice."
+        ]
+      })
+      const lost = Reason.cases.DecisionsLost.make({
+        field: "sku",
+        mine: O.some(0),
+        rows: [{ row: RowId.make("row-2"), field: "quantityOnHand", part: "Accept", by: O.some("Dana") }]
+      })
+      yield* reads({
+        delivery: ChoiceDelivery.cases.TakeBackOwed.make({ sent, change: 4, held: heldFor(lost) }),
+        says: [
+          undo,
+          "Needs a decision",
+          "Your undo puts SKU back to column Bin X7, as before your choice. That would take back 1 decision in the import: Dana decided Quantity on hand on row 2."
         ]
       })
     })
@@ -234,6 +319,17 @@ describe("how a choice stands", () => {
   )
 })
 
+describe("what the online Review says of this device's choices", () => {
+  // Breaks when a choice is said to be missing while only its undo or its answer is.
+  it("claims no more than this device knows", () => {
+    expect(deviceDraftSentence({ left: 1, omitted: 1 })).toEqual({
+      title: "This import may still lack 1 choice or undo made on this device",
+      text: "Colleagues may not see your work as you left it. The offline workspace names each one and what it waits for."
+    })
+    expect(deviceDraftSentence({ left: 2, omitted: 2 }).title).toContain("2 choices or undos")
+  })
+})
+
 describe("Undo", () => {
   const offers = Effect.fnUntraced(function* (input: {
     readonly reviewing: boolean
@@ -257,6 +353,15 @@ describe("Undo", () => {
         delivery: ChoiceDelivery.cases.Dropped.make({ recorded: O.none() }),
         undo: false
       })
+    })
+  )
+
+  // Breaks when a refused edit blocks Import for good, because the draft fell back to Match.
+  it.effect(
+    "reaches a refused edit on Match too, as its reason tells the person to undo it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const refused = ChoiceDelivery.cases.Refused.make({ sent: yield* frozen(), reason: WithdrawnSince.make({}) })
+      yield* offers({ reviewing: false, delivery: refused, undo: true })
     })
   )
 
