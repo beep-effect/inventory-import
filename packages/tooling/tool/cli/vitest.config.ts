@@ -1,6 +1,6 @@
 import { configDefaults, defineConfig } from "vitest/config"
 
-import { limits, slowTests } from "../../../../vitest.shared.ts"
+import { limits, sharedModules, slowTests } from "../../../../vitest.shared.ts"
 
 /** The tests of the documentation's laws and commands: about two fifths of the fast tests' time, kept in one set. */
 const documentation = "test/Doc*.test.ts"
@@ -56,6 +56,8 @@ const project = (name: keyof typeof testSets) => ({
     exclude: [...configDefaults.exclude, ...slowTests, ...testSets[name].exclude],
     // Vitest runs the projects of a later group once those of an earlier one have ended.
     sequence: { groupOrder: name === "startup" ? 1 : 0 },
+    // The three sets share their modules between files. The start-up test is one file, with nothing to share.
+    ...(name === "startup" ? {} : sharedModules),
     fsModuleCachePath: `node_modules/.vitest-cache/${name}`
   }
 })
