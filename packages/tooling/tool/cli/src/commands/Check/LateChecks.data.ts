@@ -185,7 +185,6 @@ const steps = [
   ["Switch and sign out two accounts on one browser", "ci"],
   ["Change a sign-in username and verify both sign-in methods", "ci"],
   ["Redeem a browser handoff and refuse its reuse", "ci"],
-  ["Send a read from each development API reference document", "ci"],
   ["Read the API reference, repeat sample imports and take back the final upload", "ci"],
   ["Check affected domains", "ci"],
   ["Check every domain", "ci"],

@@ -964,6 +964,43 @@ layer(here)("the deploy workflow", (it) => {
   )
 
   it.effect(
+    "an upload kept for a later reader only warns when it fails, and is given up after a minute",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const source = yield* text("fleet-ci.yml")
+      const ci = yield* S.decodeUnknownEffect(
+        S.Struct({
+          jobs: S.Record(
+            S.String,
+            S.Struct({
+              steps: S.Array(
+                S.Struct({
+                  name: S.optionalKey(S.String),
+                  uses: S.optionalKey(S.String),
+                  "continue-on-error": S.optionalKey(S.Boolean),
+                  "timeout-minutes": S.optionalKey(S.Finite)
+                })
+              ).pipe(S.optionalKey)
+            })
+          )
+        })
+      )(parse(source))
+      const uploads = A.flatMap(R.values(ci.jobs), ({ steps = [] }) =>
+        A.filter(steps, (step) => Str.startsWith("actions/upload-artifact@")(step.uses ?? ""))
+      )
+      const kept = A.filter(uploads, (step) => Str.startsWith("Keep ")(step.name ?? ""))
+      expect(A.map(kept, (step) => step.name)).toEqual([
+        "Keep turbo's times",
+        "Keep turbo's times",
+        "Keep the static reference screenshots",
+        "Keep the disposable import evidence",
+        "Keep turbo's times",
+        "Keep turbo's times"
+      ])
+      expect(A.every(kept, (step) => step["continue-on-error"] === true && step["timeout-minutes"] === 1)).toBe(true)
+    })
+  )
+
+  it.effect(
     "the night scans the repository in every part the CLI deals, and is green only when each job it waits for passed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const steps = S.Array(
