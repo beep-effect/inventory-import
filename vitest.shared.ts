@@ -122,6 +122,23 @@ export const slowLimits = {
   provide: { propertyRuns }
 } as const
 
+/**
+ * Lets the test files a worker runs share the modules it has loaded, where Vitest would load every module again for each
+ * file. A project spreads it in beside its limits.
+ *
+ * **When to use**
+ *
+ * Use for a project whose tests pass in any order of their files. In a package of many short files, loading the modules
+ * again takes a third to a half of the time.
+ *
+ * **Gotchas**
+ *
+ * What a module keeps in memory lasts from one file to the next. A project stays without this when one of its files needs
+ * a module nobody has used yet, such as the screens' bindings before the app sets them. Check a project with
+ * `vitest run --no-isolate --sequence.shuffle.files` before giving it this.
+ */
+export const sharedModules = { isolate: false } as const
+
 /** The files a package's slow project runs: a real database, sign-in, workerd or 50,000 rows. */
 export const slowTests = ["test/**/*.slow.test.ts"] as const
 
@@ -159,7 +176,8 @@ export const fastAndSlow: ReadonlyArray<TestProjectInlineConfiguration> = [
  *
  * Each project keeps its own module cache: turbo starts the fast tests, the proofs and the search side by side, and a
  * shared cache would let one project empty another's folder. The configuration that holds them keeps only what Vitest
- * knows of the lockfile, in the install's own Vitest cache folder.
+ * knows of the lockfile, in the install's own Vitest cache folder. The fast files share their modules
+ * ({@link sharedModules}): a model holds no state of its own. The proofs and the search keep Vitest's default.
  */
 export const modelProjects = (kinds: ReadonlyArray<string>): ReadonlyArray<TestProjectInlineConfiguration> => {
   const files = (kind: string) => [`test/**/*.${kind}.test.ts`]
@@ -171,6 +189,7 @@ export const modelProjects = (kinds: ReadonlyArray<string>): ReadonlyArray<TestP
         name: "fast",
         include: ["test/**/*.test.ts"],
         exclude: [...configDefaults.exclude, ...A.flatMap(kinds, files)],
+        ...sharedModules,
         ...cache("fast")
       }
     },
