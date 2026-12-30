@@ -12,6 +12,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -153,7 +154,9 @@ describe("ciWorkStep", () => {
     const words = A.filter(args, P.isString)
     const width = A.findFirst(words, Str.startsWith("--concurrency="))
     const what = A.get(words, A.contains(words, "--part") ? 5 : 1)
-    const { VITEST_MAX_WORKERS: workers = "unset", SLOW_SET: set = "none" } = options.env ?? {}
+    const given = (name: string) => O.filter(R.get(options.env ?? {}, name), P.isString)
+    const workers = O.getOrElse(given("VITEST_MAX_WORKERS"), () => "unset")
+    const set = O.getOrElse(given("SLOW_SET"), () => "none")
     return A.join([...A.getSomes([what, width]), `workers ${workers}`, `set ${set}`], " ")
   }
 

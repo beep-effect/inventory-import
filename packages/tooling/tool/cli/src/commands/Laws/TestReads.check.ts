@@ -1,7 +1,7 @@
 /**
  * A test's task names what its tests read outside their own workspace, or a change to such a file leaves the task out
- * of a pull request's plan and turbo replays an old pass. For every workspace's `test`, `test:slow`, `prove` and
- * `verify` tasks (and their further sets, `test:second`), this starts from the tests each one runs, walks their
+ * of a pull request's plan and turbo replays an old pass. For every workspace's `test`, `test:slow`, `prove`, `verify`
+ * and `fold` tasks (and their further sets, `test:second`), this starts from the tests each one runs, walks their
  * relative imports, and refuses every file git tracks that those files import or name outside the workspace and that
  * neither the task nor a task it waits for reads (`readsFile`, by the rules the plan itself chooses by).
  *
@@ -21,7 +21,8 @@
  * It does not follow a path written from the repository's root or put together in another way, a folder that holds the
  * workspace itself (the root, named to start a process there), a folder that source code names (a stack names the app's
  * to build it there), what a started command reads (`bun run beep`), what a file imports by a package's name, or what a
- * vitest or vite config names.
+ * vitest or vite config names. Which tests a task runs it reads from their endings, not from the vitest configuration.
+ * It asks for turbo's global inputs too, though every task's hash holds them: to name one again costs nothing.
  *
  * @packageDocumentation
  */
@@ -189,19 +190,36 @@ export declare namespace TestReadsFinding {
 
 const testFile = /\.test\.tsx?$/u
 
-/** The endings that give a test to a task of its own: every other test is `test`'s. */
-const apart = /\.(slow|prove|verify|hosted|live)\.test\.tsx?$/u
+const scriptIn = (pattern: RegExp) => (script: string) => pattern.test(script)
 
-/** Each kind of test task: the tests it runs, by their ending, and the scripts that run them. */
-const kinds: ReadonlyArray<{
+/**
+ * The endings a workspace may give to scripts of their own, and those scripts. Where it has none of them, such a test
+ * is run with every other, as the drivers' live tests are.
+ */
+const apart: ReadonlyArray<{
   readonly runs: (file: string) => boolean
   readonly scripts: (script: string) => boolean
 }> = [
-  { runs: (file) => !apart.test(file), scripts: (script) => /^test(?::(?:second|third))?$/u.test(script) },
-  { runs: Str.includes(".slow.test."), scripts: (script) => /^test:slow(?::|$)/u.test(script) },
-  { runs: Str.includes(".prove.test."), scripts: (script) => script === "prove" },
-  { runs: Str.includes(".verify.test."), scripts: (script) => script === "verify" }
+  { runs: (file) => /\.(?:slow|int)\.test\./u.test(file), scripts: scriptIn(/^test:slow(?::|$)/u) },
+  { runs: Str.includes(".prove.test."), scripts: scriptIn(/^prove$/u) },
+  { runs: Str.includes(".verify.test."), scripts: scriptIn(/^verify$/u) },
+  { runs: Str.includes(".fold.test."), scripts: scriptIn(/^fold(?::|$)/u) },
+  { runs: Str.includes(".live.test."), scripts: scriptIn(/^test:live$/u) },
+  { runs: Str.includes(".hosted.test."), scripts: scriptIn(/^test:reference$/u) }
 ]
+
+/** The scripts that run every other test. */
+const isFast = scriptIn(/^test(?::(?:second|third))?$/u)
+
+/** The scripts of a workspace that run one of its tests. */
+const runnersOf =
+  (scripts: ReadonlyArray<string>) =>
+  (file: string): ReadonlyArray<string> =>
+    A.findFirst(apart, ({ runs }) => runs(file)).pipe(
+      O.map((kind) => A.filter(scripts, kind.scripts)),
+      O.filter((own) => A.isReadonlyArrayNonEmpty(own)),
+      O.getOrElse(() => A.filter(scripts, isFast))
+    )
 
 /** The files and folders an export map names, from the package's folder: a pattern stands for the folder before it. */
 const exportedPaths = (target: unknown): ReadonlyArray<string> => {
@@ -336,18 +354,21 @@ export const testReads = Effect.fn("TestReads.testReads")(function* (): Effect.f
     tests,
     Filter.fromPredicateOption((file) => O.map(ownerOf(file), ({ name }) => ({ file, name })))
   )
-  const held = A.flatMap(packages, (pkg) =>
-    A.flatMap(kinds, ({ runs, scripts }) => {
-      const files = A.flatMap(owned, ({ file, name }) => (name === pkg.name && runs(file) ? [file] : []))
-      const tasks = A.filter(pkg.scripts, scripts)
-      // Another workspace's place, and none that holds this one.
-      const counts = (path: string) =>
-        path !== pkg.dir && !isUnder({ dir: pkg.dir, path }) && !isUnder({ dir: path, path: pkg.dir })
-      return A.isReadonlyArrayNonEmpty(files) && A.isReadonlyArrayNonEmpty(tasks)
-        ? [{ pkg, files, tasks, counts, places: A.empty<Place>() }]
+  const held = A.flatMap(packages, (pkg) => {
+    const runners = runnersOf(pkg.scripts)
+    const files = A.flatMap(owned, ({ file, name }) => (name === pkg.name ? [{ file, tasks: runners(file) }] : []))
+    // Another workspace's place, and none that holds this one.
+    const counts = (path: string) =>
+      path !== pkg.dir && !isUnder({ dir: pkg.dir, path }) && !isUnder({ dir: path, path: pkg.dir })
+    // The files the same scripts run are walked once.
+    const together = R.values(A.groupBy(files, ({ tasks }) => A.join(tasks, " ")))
+    return A.flatMap(together, (group) => {
+      const { tasks } = A.headNonEmpty(group)
+      return A.isReadonlyArrayNonEmpty(tasks)
+        ? [{ pkg, files: A.map(group, ({ file }) => file), tasks, counts, places: A.empty<Place>() }]
         : []
     })
-  )
+  })
   const workspaces = yield* repo.workspaces
   const exporting = A.flatMap(workspaces, ({ dir: at, manifest }) => {
     const dir = repo.relative(at, repo.root)

@@ -1168,25 +1168,6 @@
       ],
       "outputs": []
     },
-    // Every file a workspace's tests import or name in another workspace is read by the task that runs them, and every
-    // file a package exports from outside its source by that package's `transit` (`beep laws test-reads`). It reads the
-    // code, the manifests and what the tasks declare; which files lie in a folder it reads from git, so of the folders
-    // tests name whole, the app's are inputs here.
-    "test-reads:check": {
-      "inputs": [
-        "$TURBO_ROOT$/package.json",
-        "$TURBO_ROOT$/turbo.json",
-        "$TURBO_ROOT$/{apps,packages}/**/{package,turbo}.json",
-        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx}",
-        "$TURBO_ROOT$/apps/inventory/{migrations,seeds,public}/**",
-        "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
-        "!$TURBO_ROOT$/packages/**/{dist,.alchemy,.turbo}/**",
-        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
-        "src/**"
-      ],
-      "outputs": []
-    },
     // Every file of a package with module folders sits in a module its package.json lists, and every test in
     // test/<Module>/ (`beep laws module-folders`). It reads paths and package.json files alone, never a file's text.
     "module-folders:check": {
@@ -2056,6 +2037,10 @@
         "$TURBO_ROOT$/packages/catalog/web/src/Upload/Upload.atoms.ts",
         "$TURBO_ROOT$/packages/catalog/web/src/Upload/UploadStep.screen.tsx",
         "$TURBO_ROOT$/packages/catalog/web/src/Items/ItemEditor.atoms.ts",
+        "$TURBO_ROOT$/packages/client/src/{Api,Model,Tab}.atoms.ts",
+        "$TURBO_ROOT$/packages/review/src/Region/{RegionTable,ReviewRegion}.atoms.ts",
+        "$TURBO_ROOT$/packages/review/src/Grid/ReviewGrid.atoms.ts",
+        "$TURBO_ROOT$/explorations/ideal-architecture/decisions/2026-12-03-an-unsafe-assert-approval-names-its-decision.md",
         "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**",
         "$TURBO_ROOT$/.agents/skills/effect-first-development/references/module-index/**"
       ]
@@ -2096,6 +2081,23 @@
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "$TURBO_ROOT$/**/ledgers/test-bodies.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
+    // Every file a workspace's tests import or name in another workspace is read by the task that runs them, and every
+    // file a package exports from outside its source by that package's `transit` (`beep laws test-reads`). It reads the
+    // code, the manifests, what the tasks declare and which files git lists in a folder a test names, so every file of
+    // a workspace is an input.
+    "test-reads:check": {
+      "inputs": [
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json",
+        "$TURBO_ROOT$/{apps,packages}/**",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.alchemy,.turbo}/**",
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "src/**"
       ],
       "outputs": []
@@ -2165,15 +2167,21 @@
         "$TURBO_ROOT$/packages/catalog/web/src/Upload/Upload.atoms.ts",
         "$TURBO_ROOT$/packages/catalog/web/src/Upload/UploadStep.screen.tsx",
         "$TURBO_ROOT$/packages/catalog/web/src/Items/ItemEditor.atoms.ts",
+        "$TURBO_ROOT$/packages/review/src/Region/ReviewWords.data.ts",
+        "$TURBO_ROOT$/packages/catalog/web/src/Import/ImportWords.data.ts",
         "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**"
       ]
     },
-    // The slow companion tests read the access project and both navigation examples.
+    // The slow companion tests read the access project and both navigation examples. Those that make a package or an
+    // experiment in a temporary repository copy the root's lint profiles into it, and check what they made against the
+    // kit, which this package does not depend on.
     "test:slow": {
+      "dependsOn": ["transit", "@inventory/ui#transit"],
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/.oxfmtrc.json",
+        "$TURBO_ROOT$/.oxlintrc.*.jsonc",
         "$TURBO_ROOT$/packages/access/domain/tsconfig.json",
         "$TURBO_ROOT$/packages/access/domain/src/AccessState.memory.ts",
         "$TURBO_ROOT$/packages/access/domain/src/internal/groupsAudit.ts"

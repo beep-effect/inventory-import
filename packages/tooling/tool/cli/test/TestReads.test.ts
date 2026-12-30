@@ -7,9 +7,11 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -151,6 +153,29 @@ describe("laws test-reads", () => {
           glob: place === seed ? seed : `${place}/**`
         })
       ])
+    })
+  )
+
+  // A driver runs its live tests with every other, git its integration tests with the slow ones, the catalog its folds.
+  it.effect.each([
+    { ending: "live", scripts: ["test"], task: "test" },
+    { ending: "live", scripts: ["test", "test:live"], task: "test:live" },
+    { ending: "int", scripts: ["test"], task: "test" },
+    { ending: "int", scripts: ["test", "test:slow"], task: "test:slow" },
+    { ending: "fold", scripts: ["test", "fold", "fold:second"], task: "fold" },
+    { ending: "prove", scripts: ["test", "prove"], task: "prove" }
+  ])(
+    "holds a .$ending.test.ts of a workspace with $scripts to $task",
+    Effect.fnUntraced(function* ({ ending, scripts, task }): Effect.fn.Return<void, RepoError, Scope.Scope> {
+      const file = `packages/host/test/Store.${ending}.test.ts`
+      const own = { name: "@shop/host", scripts: R.fromIterableWith(scripts, (script) => [script, "vitest run"]) }
+      const found = yield* said({
+        ...shop({ name: "@shop/host", tests: { [file]: migrations }, turbo: turbo() }),
+        "packages/host/package.json": json(own)
+      })
+      const words = Str.includes(`${file} names apps/shop/migrations, but @shop/host#${task} does not read`)
+      expect(A.some(found.lines, words)).toBe(true)
+      expect(A.some(found.lines, Str.includes("but @shop/host#test does not read"))).toBe(task === "test")
     })
   )
 

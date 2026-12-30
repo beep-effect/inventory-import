@@ -22,6 +22,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
@@ -119,7 +120,7 @@ describe("the partitions asked about", () => {
   it("are asked for the tasks the plan kept, where it kept some", () => {
     const [entry] = A.filter(queuePush.allocated, ({ partition }) => partition === "web")
     if (entry === undefined) return expect.fail("the plan holds no `web`")
-    const plan = { ...queuePush, allocated: [{ ...entry, tasks: O.some(["lint"]) }] }
+    const plan = Struct.assign(queuePush, { allocated: [Struct.assign(entry, { tasks: O.some(["lint"]) })] })
     const questions = replayQuestions({ plan, table: partitions, queuePush: true })
     expect(A.map(questions, ({ run }) => A.take(run.args, 2))).toEqual([["run", "lint"]])
   })
@@ -128,7 +129,7 @@ describe("the partitions asked about", () => {
     const [entry] = A.filter(queuePush.allocated, ({ partition }) => partition === "rest-short")
     if (entry === undefined) return expect.fail("the plan holds no `rest-short`")
     const asked = (workspaces: ReadonlyArray<string>) => {
-      const plan = { ...queuePush, allocated: [{ ...entry, workspaces: O.some(workspaces) }] }
+      const plan = Struct.assign(queuePush, { allocated: [Struct.assign(entry, { workspaces: O.some(workspaces) })] })
       const questions = replayQuestions({ plan, table: partitions, queuePush: true })
       return A.map(questions, ({ run }) => A.filter(run.args, Str.startsWith("--filter=")))
     }

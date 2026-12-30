@@ -223,7 +223,7 @@ copied tests included, with no override.
 - **A test's task reads every file its tests read in another workspace** (`test-reads:check`,
   `bun run beep laws test-reads`; [check-relevance](../goals/check-relevance/SPEC.md)): the plan of a pull request and
   turbo's cache both go by what a task declares, so a test that reads an undeclared file is left out, or replayed, when
-  that file changes. From the tests each `test`, `test:slow`, `prove` and `verify` task runs, the law follows the
+  that file changes. From the tests each `test`, `test:slow`, `prove`, `verify` and `fold` task runs, the law follows the
   relative imports and takes every tracked file they import or name outside the workspace: `new URL("../a",
   import.meta.url)`, `import.meta.glob("../a/*")`, or a path given with `import.meta.dirname`. Each must be read by the
   task or by one it waits for. A folder named stands for every file under it. It also holds each file a package exports
