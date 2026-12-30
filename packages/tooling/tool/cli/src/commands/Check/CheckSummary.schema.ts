@@ -156,6 +156,7 @@ export class TurboRun extends S.Class<TurboRun, { readonly brand: unique symbol 
 ) {
   static readonly FromJson = S.fromJsonString(TurboRun).pipe(
     withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
       encodeResult: S.encodeResult(codec)
     }))
   )
