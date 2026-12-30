@@ -14,13 +14,19 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as Struct from "effect/Struct"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
 import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
-import { stageTable, stagingProblem, stagingTextProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
+import {
+  stageTable,
+  stagingProblem,
+  stagingTextProblem,
+  withoutRowLists
+} from "@inventory/catalog-domain/Staging/Staging.rules"
 import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -85,6 +91,19 @@ const encodingDefect = ({
   return Effect.die(Invariant.make({ message: `Could not encode staged ${stage} (${detail})` }))
 }
 
+/** True when the value fits one stored piece: the server refuses a longer one with the same words. */
+const fits = (value: object): boolean => stringify(value).length <= maxChunkChars
+
+const encodedHead = (head: StagedHead): Effect.Effect<StagedHead.Encoded> =>
+  StagedHead.encodeEffect(head).pipe(Effect.catch((error) => encodingDefect({ stage: "head", error })))
+
+/** The head as it is sent: whole when it fits, else without the rows its notes name, which can be a whole sheet's. */
+const sentHead = Effect.fnUntraced(function* (head: StagedHead): Effect.fn.Return<StagedHead.Encoded> {
+  const whole = yield* encodedHead(head)
+  if (fits(whole)) return whole
+  return yield* encodedHead(StagedHead.make(Struct.assign(head, { notes: withoutRowLists(head.notes) })))
+})
+
 /** The table read: refused, or its head and chunks posted to the page, in its schema's encoded form. */
 const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.Return<void> {
   const sheets = SpreadsheetTable.Format.match({
@@ -104,9 +123,7 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
   // Keep the staging refusals above ahead of encoding, as for chunks below.
   // The complete head crosses in its schema's encoded form, just as the chunks do. Rows the reader made always encode:
   // a head or a chunk that does not is the reader's own failure, not the file's, and crashes with its stack.
-  const head = yield* StagedHead.encodeEffect(StagedHead.make(stagedHead)).pipe(
-    Effect.catch((error) => encodingDefect({ stage: "head", error }))
-  )
+  const head = yield* sentHead(StagedHead.make(stagedHead))
   const chunks = yield* Effect.forEach(
     uploadChunks({ rows }),
     (chunk, index) =>
@@ -114,10 +131,10 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
     { concurrency: 1 }
   )
   // The server refuses a chunk or a head over this size with the same words; saying it here sends nothing.
-  if (stringify(head).length > maxChunkChars) {
+  if (!fits(head)) {
     return refused(fileProblem.tooLong({ fileName: head.fileName, part: "Headings" }))
   }
-  if (A.some(chunks, (chunk) => stringify(chunk).length > maxChunkChars)) {
+  if (!A.every(chunks, fits)) {
     return refused(fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
   }
   post(

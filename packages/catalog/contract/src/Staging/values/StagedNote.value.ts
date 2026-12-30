@@ -37,7 +37,7 @@ export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique sy
     // named once, so the list is never longer than a file can number rows, however few of them are data.
     rows: S.Array(RowNumber).check(S.isMaxLength(maxRowNumber)).annotateKey({
       description:
-        "The rows of the file it is about, each once, as Excel numbers them, data or not; empty when it is about the whole file"
+        "The rows of the file it is about, each once, as Excel numbers them, data or not; empty when it is about the whole file, or when the file's notes name more rows than can be stored and the sentence alone counts them"
     })
   }).pipe(
     $I.annotate("StagedNote", {
