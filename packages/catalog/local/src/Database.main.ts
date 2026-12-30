@@ -14,6 +14,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
 
+import type { UnopenedBecause } from "./Draft.schema.ts"
 import { Enrollment, Start, Unopened } from "./Draft.schema.ts"
 import { InventoryReplica } from "./internal/inventoryReplica.ts"
 import { migrations } from "./internal/migrations.ts"
@@ -63,38 +64,43 @@ const probe = Effect.fn("PrivateDraft.probe")(function* (
     )
 })
 
+const refuse = (because: UnopenedBecause) => {
+  self.postMessage(Unopened.make({ because }))
+  self.postMessage("Unavailable")
+}
+
+const open = (start: Start) => {
+  const { enrollment } = start
+  const database = Database.layer({
+    dataDir: `idb://private-csv-${enrollment.scope}`,
+    migrations,
+    beforeOpen: check(false),
+    reserve: { name: Enrollment.reserve(enrollment.scope), bytes: reserveBytes }
+  })
+  const layer = InventoryReplica.layer.pipe(
+    Layer.provide(Digest.layerWebCrypto),
+    Layer.provideMerge(database),
+    Layer.merge(FetchHttpClient.layer)
+  )
+  const operation = Start.guards.Serve(start)
+    ? serve({ start, origin: self.location.origin, check, announce: (ready) => self.postMessage(ready) })
+    : probe(start)
+  Effect.runFork(
+    operation.pipe(
+      Layer.effectDiscard,
+      Layer.provide(layer),
+      Layer.build,
+      Effect.scoped,
+      Effect.matchCause({
+        onFailure: (cause) => cause.pipe(unopenedBecause, refuse),
+        onSuccess: () => self.postMessage("Verified")
+      })
+    )
+  )
+}
+
 self.onmessage = (event: MessageEvent<unknown>) => {
   self.onmessage = null
-  O.map(Start.decodeUnknownOption(event.data), (start) => {
-    const { enrollment } = start
-    const database = Database.layer({
-      dataDir: `idb://private-csv-${enrollment.scope}`,
-      migrations,
-      beforeOpen: check(false),
-      reserve: { name: Enrollment.reserve(enrollment.scope), bytes: reserveBytes }
-    })
-    const layer = InventoryReplica.layer.pipe(
-      Layer.provide(Digest.layerWebCrypto),
-      Layer.provideMerge(database),
-      Layer.merge(FetchHttpClient.layer)
-    )
-    const operation = Start.guards.Serve(start)
-      ? serve({ start, origin: self.location.origin, check, announce: (ready) => self.postMessage(ready) })
-      : probe(start)
-    Effect.runFork(
-      operation.pipe(
-        Layer.effectDiscard,
-        Layer.provide(layer),
-        Layer.build,
-        Effect.scoped,
-        Effect.matchCause({
-          onFailure: (cause) => {
-            self.postMessage(Unopened.make({ because: unopenedBecause(cause) }))
-            self.postMessage("Unavailable")
-          },
-          onSuccess: () => self.postMessage("Verified")
-        })
-      )
-    )
-  })
+  // Without an answer the page would wait for an owner until its time runs out.
+  O.match(Start.decodeUnknownOption(event.data), { onNone: () => refuse("NotOpened"), onSome: open })
 }
