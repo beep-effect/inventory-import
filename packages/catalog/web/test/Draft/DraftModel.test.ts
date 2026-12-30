@@ -32,6 +32,7 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { wholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
@@ -869,7 +870,7 @@ it.effect(
     yield* colleague.MatchColumn({ importId, columns: remapped, saw: 1, opening: 0, step: O.none() }).pipe(Effect.orDie)
     yield* world.drain
     // The new matching reaches Review before the earlier request gets its reply.
-    const fresh = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    const fresh = yield* wholeReview({ client: sender, importId, atLeast: [] }).pipe(Effect.orDie)
     registry.set(read, fresh)
     expect(registry.get(modelMatchNoticesOf(importId))).toMatchObject([
       {

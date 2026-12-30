@@ -77,6 +77,7 @@ import { ImportOutcomes, ImportOutcomesLive } from "./Draft/ImportOutcomes.query
 import { ImportResultCounts, ImportResultCountsLive } from "./Draft/ImportResultCounts.query.ts"
 import type { ImportResultStore } from "./Draft/ImportResultStore.port.ts"
 import { ImportReview, ImportReviewLive } from "./Draft/ImportReview.query.ts"
+import { ImportReviewItems, ImportReviewItemsLive } from "./Draft/ImportReviewItems.query.ts"
 import { MyStepUnder, MyStepUnderLive } from "./Draft/MyStepUnder.query.ts"
 import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
 import { ForgetGroup } from "./Group/ForgetGroup.rewrite.ts"
@@ -171,6 +172,7 @@ export class Catalog extends Domain.Model(
     ],
     queries: [
       ImportReview,
+      ImportReviewItems,
       MySteps,
       MyStepUnder,
       ImportResultCounts,
@@ -320,6 +322,7 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     ImportBatchesLive,
     ImportHistoryWriterLive,
     ImportReviewLive,
+    ImportReviewItemsLive,
     MyStepsLive,
     MyStepUnderLive,
     ImportResultCountsLive,

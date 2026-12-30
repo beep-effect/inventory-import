@@ -47,7 +47,7 @@ import { ChoiceHold } from "@inventory/catalog-domain/Delivery/values/ChoiceHold
 import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import type { NextDeliveryKind } from "@inventory/catalog-domain/Delivery/values/NextDelivery.value"
 import { NextDelivery, RestReason } from "@inventory/catalog-domain/Delivery/values/NextDelivery.value"
-import type { ImportReviewRead } from "@inventory/catalog-domain/Draft/values/ImportReviewRead.value"
+import type { WholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
 import type { FieldColumns } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 
 import { Change, Intent, Source } from "../Draft.schema.ts"
@@ -228,7 +228,7 @@ interface ReadAgainst {
   readonly against: {
     readonly draft: KeptDraft["draft"]
     readonly id: Uuid
-    readonly read: ImportReviewRead
+    readonly read: WholeReview
     readonly importId: NextOf<"Build">["importId"]
     readonly table: ReturnType<typeof Source.table>
   }

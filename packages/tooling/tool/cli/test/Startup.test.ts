@@ -36,7 +36,9 @@ const budgetCpu = Duration.millis(700)
 // `laws` command loads the laws and the repository and no other group. Measured with five starts on an idle machine: 224 to 232 ms of processor time, about 145 ms on the clock (the whole tree, as every call loaded it
 // before, took 290 to 307 ms there). The budget is the same 3.6 times the slowest of those, rounded up to ten, so it
 // holds what the first one holds, a start grown well past what it was, and not a few milliseconds' drift: the whole
-// tree is within it too.
+// tree is within it too. The laws added since have used part of that room: measured again, 457 to 528 ms beside a
+// bare start of 173 to 184 on the same machine. A law that loaded the TypeScript compiler at the start took it to 740
+// there and past the budget on a slow runner, so `LawsStart.test.ts` refuses that load by the imports themselves.
 // decision: 2026-12-01-a-second-start-up-budget-on-laws-help
 const lawsBudgetCpu = Duration.millis(840)
 

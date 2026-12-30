@@ -34,6 +34,8 @@ import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowD
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import type { WholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
+import { wholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as Fold from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
@@ -107,8 +109,7 @@ import { askedOnce, askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
 
-type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
-type ReviewRead = Effect.Success<ReturnType<Client["ImportReview"]>>
+type ReviewRead = WholeReview
 type Registry = AtomRegistry.AtomRegistry
 type ModelClient = Context.Service.Identifier<typeof CatalogMemberApi.Client>
 type QueueFailure =
@@ -1084,9 +1085,10 @@ const runQueue = apiRuntime.fn<Input>()(
         .ask((client) =>
           attemptQueuedReviewAct({ client, act }).pipe(
             Effect.flatMap((receipt) =>
-              client
-                .ImportReview({ importId: id }, { atLeast: receipt.commits })
-                .pipe(Effect.map((read) => ({ read, change: receipt.reply.change })))
+              Effect.map(wholeReview({ client, importId: id, atLeast: receipt.commits }), (read) => ({
+                read,
+                change: receipt.reply.change
+              }))
             )
           )
         )

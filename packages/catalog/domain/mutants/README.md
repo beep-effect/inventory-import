@@ -202,6 +202,16 @@ sender (`match-withdrawn-by`, `row-withdrawn-by`). Ten are `WithdrawAct`'s own: 
 other commands, the step withdrawn already (`withdraw-same`), the withdrawal that records nothing
 (`withdraw-nothing`) and the two fields of its event (`withdraw-f-step`, `withdraw-f-by`).
 
+One was written again because of that check (2026-12-30): `row-open`. `DecideRow` now asks whether the choice was
+withdrawn as soon as the import is known to be open, and only an open import has `withdrawn`. With the open check simply
+removed, the solver still found a confirmed import that breaks the five rules, but the prover runs what it finds
+through the code, the code threw on the missing `withdrawn`, and all five came back "not proved". `row-open` now takes a
+confirmed or taken-back import as an open one with nothing withdrawn, and still refuses a removed one, which has no
+counts to open with. The same five rules are violated, each with a case the code runs to its end. `match-open` and
+`withdraw-open` keep the plain removal: they are judged on the import's whole proof, where `ConfirmImport` and
+`RemoveImport` never ask for `withdrawn`, nor does a match sent without a step, and each breaks
+`EveryChangeHasItsOwnNumber`. `WithdrawAct` itself stays proved under both.
+
 ## Where they run
 
 The sample is the turbo task `mutants:sample` (`bun run --cwd packages/catalog/domain mutants:sample`), part of

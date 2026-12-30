@@ -31,6 +31,7 @@ import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-cont
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { wholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { Open } from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
@@ -304,13 +305,13 @@ export const atLeastShown = (input: {
 }
 
 /**
- * The review projected from the model, waiting for any match receipt from this page.
+ * The review projected from the model, with every stored item it compares, waiting for any match receipt from this page.
  *
  * @category constructors
  */
 export const importReviewOf = perKey((id: ImportId) =>
   catalogModel.queried(
-    (client, get, atLeast) => client.ImportReview({ importId: id }, { atLeast: atLeastShown({ id, get, atLeast }) }),
+    (client, get, atLeast) => wholeReview({ client, importId: id, atLeast: atLeastShown({ id, get, atLeast }) }),
     {
       reactivityKeys: catalogKeys.import(id),
       keep: "Page"

@@ -25,7 +25,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { removedHere } from "../Draft/Draft.runtime.ts"
 import { importPageViewOf, importTableOf, importViewOf, removalOf } from "./ImportView.atoms.ts"
 import { followStatus, importReviewOf } from "./Imports.atoms.ts"
-import { readAgainByItself } from "./ReadAgain.rules.ts"
+import { viewReadAgain } from "./ReadAgain.rules.ts"
 
 /**
  * What the page follows while the address names no import: nothing.
@@ -75,7 +75,8 @@ export const followRemovalOf = perKey(
 
 /**
  * Mounted by the page while the address names an import: a read of it that could not be made (the network, the server's
- * own failure) is made again by itself every half minute, and at once when the connection is back.
+ * own failure, an answer the connection broke off) is made again by itself every half minute, and at once when the
+ * connection is back.
  *
  * @category constructors
  */
@@ -83,14 +84,14 @@ export const readAgainWhenBackOf = perKey((id: ImportId) =>
   Atom.readable((get): void => {
     get.mount(
       askedAgainWhenBack({
-        mayPass: readAgainByItself,
+        mayPass: viewReadAgain,
         read: importPageViewOf(id),
         askAgain: (registry) => importViewOf(id).askAgain(registry, O.none())
       })
     )
     get.mount(
       askedAgainWhenBack({
-        mayPass: readAgainByItself,
+        mayPass: viewReadAgain,
         read: importTableOf(id),
         askAgain: (registry) => importTableOf(id).askAgain(registry, O.none())
       })
@@ -106,9 +107,9 @@ export const readAgainWhenBackOf = perKey((id: ImportId) =>
  * **Details**
  *
  * An answer that there is no such import has the import's own view asked again, once for each such answer: the import
- * was removed, or the person left its organization, and no status tells them that. It reads as being asked until the
- * view has answered. Then the page says what the view says, or this failure when the view still has the import. A view
- * that could not be read then is read again as ever (`readAgainWhenBackOf`), and answers later.
+ * may have been removed, with nothing having told this page so yet. It reads as being asked until the view has
+ * answered. Then the page says what the view says, or this failure when the view still has the import. A view that
+ * could not be read then is read again as ever (`readAgainWhenBackOf`), and answers later.
  *
  * @category constructors
  */
@@ -129,6 +130,8 @@ export const importReviewSaidOf = perKey((id: ImportId) => {
     get.subscribe(
       read,
       (now) => {
+        // A second answer that there is none equals the first, and is checked for itself.
+        registry.set(checked, O.none())
         if (findsNone(now)) view.askAgain(registry, O.none())
       },
       { immediate: true }

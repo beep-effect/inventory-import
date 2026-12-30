@@ -19,7 +19,6 @@ import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -42,14 +41,14 @@ import { serverAnswered } from "@inventory/client/Connection.browser"
 import { modelHttpClient, request } from "@inventory/client/Http.browser"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { makeModelAtoms } from "@inventory/client/Model.runtime"
-import { isTransient, isUnreadable } from "@inventory/client/SayError.rules"
+import { isBrokenOff, isTransient, isUnreadable } from "@inventory/client/SayError.rules"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { CounterIds, CountingApi } from "./Counting.fixture"
-import { heldFetch, libraryClockFaked, registryOnTestClock, settle } from "./TestWorld.fixture"
+import { answered, cutOffBody, heldFetch, libraryClockFaked, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 import { makeFetch } from "./support/Fetch.fixture"
 
@@ -443,37 +442,42 @@ const watchedWorld = Effect.fnUntraced(function* (
 /** The stub's state once it answers: the key's total, and the read kept open. */
 const answers = (total: number) => Stream.concat(Stream.make(total), Stream.never)
 
-/** A 200 whose body ends in the connection's own error after its first bytes. */
-const cutOffBody = () => {
-  const parts = MutableRef.make(0)
-  return new Response(
-    new ReadableStream<Uint8Array>({
-      pull: (controller) => {
-        if (MutableRef.getAndUpdate(parts, Num.increment) === 0)
-          controller.enqueue(new TextEncoder().encode('{"_tag":'))
-        else controller.error(new TypeError("network error"))
-      }
-    })
-  )
-}
-
-/** The whole answer to the client's second request, a message a line, as the RPC server writes it: the total is 4. */
-const wholeAnswer = '{"_tag":"Exit","requestId":1,"exit":{"_tag":"Success","value":4}}\n'
-
-/** A counter's row over Effect's own RPC client, whose first answer is cut off and whose second comes whole. */
-const cutOffOnce = Effect.gen(function* () {
-  const fetch = vi
-    .fn<typeof globalThis.fetch>()
-    .mockResolvedValueOnce(cutOffBody())
-    .mockResolvedValueOnce(new Response(wholeAnswer))
-  const live = CountingApi.layerClientHttp("http://localhost:5173").pipe(
+/** The model's client over Effect's own RPC client, its requests answered by `fetch`. */
+const countingOver = (fetch: typeof globalThis.fetch) =>
+  CountingApi.layerClientHttp("http://localhost:5173").pipe(
     Layer.provide(modelHttpClient),
     Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch))
   )
-  const row = makeModelAtoms(CountingApi.Client, { liveClient: () => live }).queried(
+
+/** A counter's row, asked for over `live`. */
+const countedRow = (live: ReturnType<typeof countingOver>) =>
+  makeModelAtoms(CountingApi.Client, { liveClient: () => live }).queried(
     (api) => api.CounterRow({ counterId: CounterIds.asked }, { atLeast: [] }),
     { reactivityKeys: [], keep: "Page" }
   )
+
+/** A counter's row over Effect's own RPC client, whose first `times` answers have `body` and whose next comes whole. */
+const cutOff = Effect.fnUntraced(function* ({
+  body,
+  times
+}: {
+  readonly body: () => Response
+  readonly times: number
+}): Effect.fn.Return<
+  {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly row: ReturnType<typeof countedRow>
+    readonly asked: () => number
+  },
+  never,
+  Scope.Scope
+> {
+  const fetch = vi.fn<typeof globalThis.fetch>()
+  for (const _ of A.range(1, times)) fetch.mockResolvedValueOnce(body())
+  // The counter's total.
+  fetch.mockResolvedValueOnce(answered(fetch, "4"))
+  const live = countingOver(fetch)
+  const row = countedRow(live)
   const registry = yield* registryOnTestClock({
     api: live,
     initialValues: [provideMember(Atom.make<O.Option<Member>>(O.none()))],
@@ -563,20 +567,66 @@ describe("a watched read whose connection was lost", () => {
   it.effect(
     "cut off part way through its body is asked for once more before anything is said",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const t = yield* cutOffOnce
+      const t = yield* cutOff({ body: cutOffBody, times: 1 })
       const failure = yield* AtomRegistry.getResult(t.registry, t.row, { suspendOnWaiting: true }).pipe(Effect.flip)
       // As Effect's own client says it: the 200 came, and its body did not.
       assertTrue(S.is(RpcClientError.RpcClientError)(failure))
       assertTrue(S.is(HttpClientError.HttpClientErrorSchema)(failure.reason))
       assertTrue(failure.reason.cause instanceof HttpClientError.DecodeError)
       expect(failure.reason.cause.response.status).toBe(200)
-      expect([isUnreadable(failure), isTransient(failure)]).toEqual([true, false])
+      expect([isUnreadable(failure), isBrokenOff(failure), isTransient(failure)]).toEqual([true, true, false])
       expect([t.registry.get(t.row.back), t.asked()]).toEqual([true, 1])
       yield* TestClock.adjust("2 seconds")
       const total = yield* AtomRegistry.getResult(t.registry, t.row, { suspendOnWaiting: true })
       expect([total, t.registry.get(t.row.back), t.asked()]).toEqual([4, false, 2])
       yield* TestClock.adjust("5 minutes")
       expect(t.asked()).toBe(2)
+    })
+  )
+
+  it.effect(
+    "cut off time after time is said after the two quick tries, and asked for every half minute until it comes whole",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* cutOff({ body: cutOffBody, times: 4 })
+      const tick = (by: Duration.Input) => TestClock.adjust(by).pipe(Effect.andThen(settle))
+      yield* settle
+      yield* tick("2 seconds")
+      yield* tick("2 seconds")
+      expect([t.asked(), t.registry.get(t.row.back), AsyncResult.isFailure(t.registry.get(t.row))]).toEqual([
+        3,
+        false,
+        true
+      ])
+      // Other answers of the server do not hurry it, nor does the browser say anything.
+      serverAnswered(200)
+      yield* tick("29 seconds")
+      expect(t.asked()).toBe(3)
+      yield* tick("1 second")
+      expect(t.asked()).toBe(4)
+      yield* tick("30 seconds")
+      const total = yield* AtomRegistry.getResult(t.registry, t.row, { suspendOnWaiting: true })
+      expect([t.asked(), total]).toEqual([5, 4])
+      yield* tick("5 minutes")
+      expect(t.asked()).toBe(5)
+    })
+  )
+
+  it.effect.each<readonly [string, string, boolean]>([
+    ["that ends before its first byte", "", true],
+    ["that ends part way, with no error", '{"_tag":"Exit","requestId":', true],
+    ["that is no answer of the model", "<html>\n", false]
+  ])(
+    "%s is asked for every half minute after the quick tries only where another try can bring it whole",
+    Effect.fnUntraced(function* ([, text, comesAgain]): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* cutOff({ body: () => new Response(text), times: 3 })
+      const failure = yield* AtomRegistry.getResult(t.registry, t.row, { suspendOnWaiting: true }).pipe(Effect.flip)
+      expect([isUnreadable(failure), isBrokenOff(failure), isTransient(failure)]).toEqual([true, comesAgain, false])
+      const tick = (by: Duration.Input) => TestClock.adjust(by).pipe(Effect.andThen(settle))
+      yield* tick("2 seconds")
+      yield* tick("2 seconds")
+      expect(t.asked()).toBe(3)
+      yield* tick("30 seconds")
+      expect([t.asked(), AsyncResult.isSuccess(t.registry.get(t.row))]).toEqual([comesAgain ? 4 : 3, comesAgain])
     })
   )
 

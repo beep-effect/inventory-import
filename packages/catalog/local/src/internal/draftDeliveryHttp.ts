@@ -40,6 +40,7 @@ import { ChoiceRefusal } from "@inventory/catalog-domain/Delivery/values/ChoiceR
 import type { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { ChoiceCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { SendAnswer } from "@inventory/catalog-domain/Delivery/values/SendAnswer.value"
+import { wholeReviewBy } from "@inventory/catalog-domain/Draft/WholeReview.rules"
 import type { ImportReviewRead } from "@inventory/catalog-domain/Draft/values/ImportReviewRead.value"
 import {
   ImportNotFound,
@@ -149,7 +150,7 @@ const sameColumns = S.toEquivalence(FieldColumns)
  */
 const changeOfMatch = Effect.fnUntraced(function* (input: {
   readonly command: Pick<MatchColumn.Command, "columns" | "saw">
-  readonly read: ImportReviewRead
+  readonly read: Pick<ImportReviewRead, "columnsAt">
 }): Effect.fn.Return<number, S.SchemaError | Cause.NoSuchElementError> {
   const { command, read } = input
   const columns = yield* ColumnsText.decodeEffect(command.columns)
@@ -184,6 +185,12 @@ const modelAnswer = <A, E, R>(asked: Effect.Effect<A, E, R>): Effect.Effect<A, D
     Effect.mapError(stoppedBy),
     Effect.catchDefect(() => Effect.fail(noAnswer()))
   )
+
+/**
+ * A review with every stored item. A match is held where it would take a colleague's Replace or Keep stored back, which
+ * no part of the items can tell. The longest wait is each answer's own: a large import has several, one after another.
+ */
+const readWhole = wholeReviewBy(modelAnswer)
 
 /** Every request goes to the page's own origin and no answer is kept by the browser. */
 const onOwnOrigin = Effect.map(
@@ -270,6 +277,7 @@ const choices = Effect.fnUntraced(function* (): Effect.fn.Return<
         }))
     })
 
+  // Of what the read after a match holds, only the columns are looked at, which its first answer has whole.
   const reviewAt = ({ commits, importId }: Pick<Committed, "commits"> & { readonly importId: ImportId }) =>
     model.ImportReview({ importId }, { atLeast: commits })
 
@@ -283,13 +291,16 @@ const choices = Effect.fnUntraced(function* (): Effect.fn.Return<
       ? Effect.flatMap(reviewAt({ commits, importId: command.importId }), (read) => changeOfMatch({ command, read }))
       : Effect.fromOption(change)
 
+  const receiptOf = (sent: FrozenCommand) =>
+    commit(sent).pipe(
+      Effect.map(({ commits }) => commits),
+      modelAnswer
+    )
+
   const read: DraftDeliveryShape["read"] = ({ after, importId }) =>
     after.pipe(
-      O.match({
-        onNone: () => model.ImportReview({ importId }),
-        onSome: (sent) => Effect.flatMap(commit(sent), ({ commits }) => reviewAt({ commits, importId }))
-      }),
-      modelAnswer,
+      O.match({ onNone: () => Effect.succeed<Committed["commits"]>([]), onSome: receiptOf }),
+      Effect.flatMap((atLeast) => readWhole({ client: model, importId, atLeast })),
       Effect.withSpan("DraftDelivery.read")
     )
 

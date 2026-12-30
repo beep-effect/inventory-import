@@ -3,7 +3,7 @@
  * and what it may read: one import's status and place (`ImportStatus`), the
  * organization's count of finished imports and take-backs (`ItemsSettled`), which its open Items pages follow, an import's recorded acts (`ImportActs`), the history of its
  * confirms and take-backs (`ImportHistory`), the review
- * its Review step opens on (`ImportReview`), its steps (`MySteps`, `MyStepUnder`), and its Result step's numbers and
+ * its Review step opens on (`ImportReview`, and `ImportReviewItems` for the stored items it had no room for), its steps (`MySteps`, `MyStepUnder`), and its Result step's numbers and
  * rows (`ImportResultCounts`, `ImportOutcomes`) and what a take-back would do now (`TakeBackPreview`), which the Result
  * step does not read yet, and the Items page's table, its filters' values and every item by SKU (`ItemsPage`,
  * `ItemFacets`, `ItemsBySku`), and the organization's confirmed imports and the values its imports wrote (`PastImports`,
@@ -52,6 +52,7 @@ export class CatalogMemberApi extends Domain.Api(
     streams: ["ImportActs", "ImportHistory"],
     queries: [
       "ImportReview",
+      "ImportReviewItems",
       "MySteps",
       "MyStepUnder",
       "ImportResultCounts",
