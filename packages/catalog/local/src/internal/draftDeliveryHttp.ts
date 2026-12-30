@@ -152,10 +152,10 @@ const [notSignedIn] = Session.error.members
 
 /** What a failure of the model's client says. One that names no cause here may have lost the answer. */
 const stoppedBy = Match.type<unknown>().pipe(
-  Match.when(S.is(DeliveryStopped), (stopped) => stopped),
+  Match.when(DeliveryStopped.is, (stopped) => stopped),
   Match.when(S.is(notSignedIn), () => stop("SessionEnded")),
-  Match.when(S.is(NotPermitted), () => stop("NotPermitted")),
-  Match.when(S.is(ImportNotFound), () => stop("NotFound")),
+  Match.when(NotPermitted.is, () => stop("NotPermitted")),
+  Match.when(ImportNotFound.is, () => stop("NotFound")),
   Match.orElse(noAnswer)
 )
 
