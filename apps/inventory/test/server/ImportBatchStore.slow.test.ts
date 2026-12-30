@@ -435,6 +435,39 @@ const cases: ReadonlyArray<Case> = [
     }
   },
   {
+    name: "one walk of two confirms takes back the rows the first wrote and the second found there, but for one it kept",
+    writes: ({ ours, again, plan }) => {
+      const first = writesOf({ ...ours, fileName: "items_messy.csv", after: 0 })
+      const second = writesOf({ ...again, fileName: "items_messy.csv", after: 5 })
+      const ready = A.map(A.filter(plan.plan.rows, PlannedRow.guards.Ready), skipKeyOf)
+      const kept = skipKeyOf(readyAt({ plan, n: 0 }))
+      const skipped = A.map(ready, (row) => ItemWriteSkip.make({ row, why: "AlreadyThere" }))
+      return [
+        first.staged,
+        first.confirmed,
+        first.written(allWritten(plan)),
+        second.confirmed,
+        second.written(ItemWriteTotals.make({ created: 0, updated: 0, skipped })),
+        second.tookBack,
+        second.walked(
+          TakeBackWalk.make({
+            removed: 154,
+            restored: 0,
+            kept: 1,
+            keptReplaced: 0,
+            keptRows: [ItemKept.make({ row: kept, why: "CreatedChangedSince" })],
+            undoneRows: ready
+          })
+        )
+      ]
+    },
+    holds: (held) => {
+      const count = (kind: OutcomeKind) => A.countBy(held.prairie.outcomes, ({ outcome }) => outcome === kind)
+      expect([count("TakenBack"), count("Already"), count("NotImported")]).toEqual([154, 1, 45])
+      expect(held.prairie.outcomes.length).toBe(held.rows)
+    }
+  },
+  {
     name: "another organization's import of the same file, taken back, leaves ours as written",
     writes: ({ ours, theirs, plan }) => {
       const a = writesOf({ ...ours, fileName: "items_messy.csv", after: 0 })
