@@ -2264,7 +2264,7 @@
       "file": "src/Import/Import.rejection.ts",
       "anchors": ["Effect.fn(\"Import.requireOpenImport\")"],
       "old": "  if (!ImportState.guards.Open(state)) return yield* NotOpen.make({})\n",
-      "new": "",
+      "new": "  if (ImportState.guards.Removed(state)) return yield* NotOpen.make({})\n  if (!ImportState.guards.Open(state)) return ImportState.Open.make({ ...state, status: \"Open\" })\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "Rule",
       "trialRules": [
@@ -2277,7 +2277,7 @@
       "trialStories": [
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
-      "seconds": 34.2
+      "seconds": 10.3
     },
     {
       "key": "row-permitted",
