@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
@@ -123,6 +124,31 @@ describe("how a choice stands", () => {
           "Someone changed this cell in the import. The import reads 3900. Your undo puts back 3845, as before your choice."
         ]
       })
+    })
+  )
+
+  // Breaks when "Use mine" reads as if it brought a row back that a colleague keeps out of the import.
+  it.effect(
+    "says that a row stays out of the import whatever value is typed on it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const decided = (decision: RowDecision) =>
+        Reason.cases.RowDecided.make({
+          mine: "3846",
+          reads: O.some("3900"),
+          by: O.some("Dana"),
+          decision: O.some(decision)
+        })
+      const values = "Dana decided this row in the import. The import reads 3900. Yours reads 3846."
+      const says = [
+        [{ out: true }, `${values} The row is left out of the import. Your value does not change that.`],
+        [{ stored: "Keep" }, `${values} The import keeps the item as Items has it. Your value does not change that.`],
+        [{ stored: "Replace" }, values]
+      ] as const
+      for (const [flags, reason] of says)
+        yield* reads({
+          delivery: ChoiceDelivery.cases.Unsent.make({ held: heldFor(decided(RowDecision.fromFlags(flags))) }),
+          says: [press, "Needs a decision", reason]
+        })
     })
   )
 

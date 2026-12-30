@@ -10,6 +10,9 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowPlace } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
@@ -72,6 +75,21 @@ const importReads = O.match({
 })
 
 /**
+ * What a colleague's decision does with the whole row. A typed value changes neither, so the person who takes their own
+ * value reads that the row is still not imported.
+ */
+const rowStands = ({ decision, undoing }: { readonly decision: O.Option<RowDecision>; readonly undoing: boolean }) => {
+  const unchanged = undoing ? "" : " Your value does not change that."
+  return O.match(decision, {
+    onNone: () => "",
+    onSome: ({ place, stored }) => {
+      if (RowPlace.guards.LeftOut(place)) return ` The row is left out of the import.${unchanged}`
+      return StoredChoice.guards.Keep(stored) ? ` The import keeps the item as Items has it.${unchanged}` : ""
+    }
+  })
+}
+
+/**
  * Why a choice waits for the person, with the import's value and theirs. For an undo that waits, theirs is what the
  * cell read before the choice was typed.
  *
@@ -88,8 +106,8 @@ export const holdSentence = (input: {
   return HoldReason.match(hold.why, {
     CellChanged: ({ mine, reads, by }) =>
       `${done("changed this cell in the import")(by)}. ${importReads(reads)} ${own(mine)}`,
-    RowDecided: ({ mine, reads, by }) =>
-      `${done("decided this row in the import")(by)}. ${importReads(reads)} ${own(mine)}`,
+    RowDecided: ({ mine, reads, by, decision }) =>
+      `${done("decided this row in the import")(by)}. ${importReads(reads)} ${own(mine)}${rowStands({ decision, undoing })}`,
     ColumnsChanged: ({ field, mine, fields }) =>
       A.join(
         A.append(
