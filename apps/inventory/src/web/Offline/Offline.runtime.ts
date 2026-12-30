@@ -296,7 +296,14 @@ const heard = (input: { readonly expected: Enrollment; readonly report: O.Option
   localRegistry.set(sharing, report)
   if (O.isNone(live) || O.isNone(report)) return
   O.map(workspace(), (state) => show(View.Workspace({ ...state, access: accessNow(state.access) })))
-  run(recordSharing({ expected, latest: shared }).pipe(Effect.ignore))
+  run(
+    recordSharing({ expected, latest: shared }).pipe(
+      Effect.ignore({
+        log: "Debug",
+        message: "The page did not save the worker's pause. The next read copies it again."
+      })
+    )
+  )
 }
 
 // A press on Resume ended the page's own pause in the recheck before this. The worker's ends here, before any read
@@ -305,6 +312,15 @@ const resumeWorker = Effect.fnUntraced(function* (owner: Owner): Effect.fn.Retur
   const { draft, sharing } = yield* owner.send(operation(Command.cases.Read.make({})))
   if (O.isNone(draft) || !O.exists(sharing, (found) => found.sharing.paused)) return
   yield* owner.share(SharingCommand.cases.Resume.make({ id: draft.value.source.id }))
+})
+
+const connected = Effect.fnUntraced(function* (input: {
+  readonly start: Parameters<typeof connect>[0]
+  readonly resume: () => boolean
+}): Effect.fn.Return<Owner, OfflineRefusal> {
+  const owner = yield* connect(input.start)
+  if (input.resume()) yield* resumeWorker(owner).pipe(Effect.onError(() => Effect.sync(owner.close)))
+  return owner
 })
 
 const reach = Effect.fnUntraced(function* (
@@ -334,27 +350,27 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     // The last answer outlives a reconnect of the same membership, and nothing else.
     if (!access.feed || !O.contains(comparedScope, enrollment.scope)) forgetComparison()
     comparedScope = O.some(enrollment.scope)
-    const owner = yield* connect({
-      enrollment,
-      feed: access.feed,
-      sharesAs: senderOf({ access, rechecked: mode !== "Local" }),
-      denied,
-      sharing: (report) => {
-        if (token === generation) heard({ expected: enrollment, report })
-      },
-      takeover: () => {
-        if (token !== generation) return
-        takeover = true
-        refresh()
-      },
-      changed: (draft) => {
-        if (token !== generation || O.isNone(draft)) return
-        notice(draft.value.revision)
+    const owner = yield* connected({
+      resume: () => mode === "Resume" && access.editable && token === generation,
+      start: {
+        enrollment,
+        feed: access.feed,
+        sharesAs: senderOf({ access, rechecked: mode !== "Local" }),
+        denied,
+        sharing: (report) => {
+          if (token === generation) heard({ expected: enrollment, report })
+        },
+        takeover: () => {
+          if (token !== generation) return
+          takeover = true
+          refresh()
+        },
+        changed: (draft) => {
+          if (token !== generation || O.isNone(draft)) return
+          notice(draft.value.revision)
+        }
       }
     })
-    if (token !== generation) return owner.close()
-    if (mode === "Resume" && access.editable)
-      yield* resumeWorker(owner).pipe(Effect.onError(() => Effect.sync(owner.close)))
     if (token !== generation) return owner.close()
     live = O.some(owner)
     const retry = waiting.pipe(

@@ -110,9 +110,7 @@ const hold = (asked: LockAsked) =>
   })
 vi.mock("@inventory/client/Locks.browser", () => ({ holdLock: hold }))
 
-const labels = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand"]
-const cells = A.map(["SHH-9574", "Oak", "packaging", "EA", "12.33", "3845"], (text) => ({ text }))
-const sample = new File(["sku,name\n"], "items_clean.csv")
+const sample = new File(["sku\nSHH-9574\n"], "items_clean.csv")
 vi.mock("@inventory/review/SavedProgress/SavedFile.browser", () => ({
   loadFile: () => Effect.succeedSome(sample),
   saveFile: () => Effect.void,
@@ -130,13 +128,13 @@ const draftOf = (id: string) =>
           kind: "Csv",
           sheet: null,
           headerRowNumber: 1,
-          columns: A.map(labels, (label, index) => ({ index, label, letter: String.fromCharCode(65 + index) })),
+          columns: [{ index: 0, label: "sku", letter: "A" }],
           notes: []
         },
         rowCount: 1,
         chunkCount: 1
       },
-      chunks: [{ seq: 0, rows: [{ rowNumber: 2, cells }] }]
+      chunks: [{ seq: 0, rows: [{ rowNumber: 2, cells: [{ text: "SHH-9574" }] }] }]
     },
     reviewing: true,
     revision: 0,
