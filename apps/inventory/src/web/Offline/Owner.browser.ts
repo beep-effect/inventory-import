@@ -56,9 +56,9 @@ export const proveStorage = (input: {
   readonly enrollment: Enrollment
   readonly permission: Effect.Effect<void, OfflineRefusal>
 }) => {
-  const run = (start: Start.Encoded) =>
+  const run = (start: Start) =>
     Effect.callback<void, OfflineRefusal>((resume) => {
-      const opened = O.liftThrowable(() => candidate(start))()
+      const opened = candidate(start)
       if (O.isNone(opened)) return resume(Effect.fail(unavailable()))
       const worker = opened.value
       const refuse = () => {
@@ -153,17 +153,16 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
   const check = (write: boolean) =>
     Effect.suspend(() => (closed ? Effect.fail(lost()) : authorize({ expected, write }).pipe(Effect.asVoid)))
   yield* check(false)
-  const start = yield* Start.encodeEffect(Start.cases.Serve.make({ enrollment, feed, sharesAs })).pipe(
-    Effect.mapError(unavailable)
-  )
   const channel = yield* Effect.try({
     try: () => new BroadcastChannel(Enrollment.channel(enrollment)),
     catch: unavailable
   })
-  const worker = yield* Effect.try({
-    try: () => candidate(start),
-    catch: unavailable
-  }).pipe(Effect.tapError(() => Effect.sync(() => channel.close())))
+  const worker = yield* Effect.suspend(() =>
+    Effect.fromOption(candidate(Start.cases.Serve.make({ enrollment, feed, sharesAs })))
+  ).pipe(
+    Effect.mapError(unavailable),
+    Effect.tapError(() => Effect.sync(() => channel.close()))
+  )
   const close = () => {
     closed = true
     channel.close()

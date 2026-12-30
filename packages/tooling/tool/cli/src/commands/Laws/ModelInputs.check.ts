@@ -539,8 +539,20 @@ const startsOf: R.ReadonlyRecord<Side, (file: string) => boolean> = {
 
 /** A TypeScript file of the package a task's inputs may name, so a walk starts from it: a test, a helper, a mutant. */
 
-/** The paths a relative import may mean, in the order the bundler tries them. */
-const candidatesOf = (base: string): ReadonlyArray<string> =>
+/**
+ * The paths a relative import may mean, in the order the bundler tries them.
+ *
+ * **Example** (Reading the files an import with no ending may name)
+ *
+ * ```ts
+ * import { candidatesOf } from "./ModelInputs.check.ts"
+ *
+ * candidatesOf("src/a") // => ["src/a", "src/a.ts", "src/a.tsx", "src/a/index.ts", "src/a/index.tsx"]
+ * ```
+ *
+ * @category getters
+ */
+export const candidatesOf = (base: string): ReadonlyArray<string> =>
   A.appendAll(
     A.map(
       A.filter(

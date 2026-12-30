@@ -1225,7 +1225,8 @@ describe("the check an allocated job runs on its plan", () => {
         PlanGap.match({
           NotHeld: ({ partition }) => `NotHeld ${partition}`,
           LeftOutWithWork: ({ partition }) => `LeftOutWithWork ${partition}`,
-          LeftOutTask: ({ partition, task }) => `LeftOutTask ${partition}:${task}`
+          LeftOutTask: ({ partition, task }) => `LeftOutTask ${partition}:${task}`,
+          LeftOutWorkspace: ({ partition }) => `LeftOutWorkspace ${partition}`
         })
       )
     ).toEqual(["LeftOutTask rest-longest:lint"])

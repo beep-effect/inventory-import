@@ -609,8 +609,8 @@ export const Start = S.TaggedUnion({
 }).pipe(
   $I.annotate("Start", { description: "Open a private workspace or verify that the browser can reopen it" }),
   withStatics((schema) => ({
-    encodeEffect: S.encodeEffect(schema),
-    decodeUnknownOption: S.decodeUnknownOption(schema)
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeOption: S.encodeOption(schema)
   }))
 )
 export type Start = typeof Start.Type

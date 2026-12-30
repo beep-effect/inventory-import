@@ -9,9 +9,9 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import { ToolRun } from "../../Tool.schema.ts"
-import type { Partition } from "../Check/CiPartition.schema.ts"
+import type { PackageSelection, Partition } from "../Check/CiPartition.schema.ts"
 import { PartitionWork } from "../Check/CiPartition.schema.ts"
-import { packageFilters } from "../Check/CiPlan.rules.ts"
+import { packageFilters, workspaceFilters } from "../Check/CiPlan.rules.ts"
 
 /** Turbo's options for a partition's run, its width among them. */
 const optionsOf = (input: { readonly partition: Partition; readonly force: boolean }): ReadonlyArray<string> => [
@@ -40,7 +40,8 @@ const variablesOf = (input: { readonly partition: Partition; readonly shortPrope
  *
  * **Details**
  *
- * `tasks` are the turbo tasks the plan gives the partition. A package partition reads them from `PLAN` itself, through
+ * `tasks` are the turbo tasks the plan gives the partition, and `workspaces` those they run for: none for each the table
+ * gives it. A package partition reads them from `PLAN` itself, through
  * `check packages --part`. None for the laws, the browser journeys and a job of its own: other steps run those.
  *
  * @category getters
@@ -48,10 +49,13 @@ const variablesOf = (input: { readonly partition: Partition; readonly shortPrope
 export const workRun = (input: {
   readonly partition: Partition
   readonly tasks: ReadonlyArray<string>
+  readonly workspaces: O.Option<ReadonlyArray<string>>
   readonly force: boolean
   readonly shortProperties: boolean
 }): O.Option<ToolRun> => {
   const { partition, tasks, force } = input
+  const filtersOf = (selection: PackageSelection) =>
+    O.match(input.workspaces, { onNone: () => packageFilters(selection), onSome: workspaceFilters })
   const options = optionsOf({ partition, force })
   const env = variablesOf(input)
   return PartitionWork.match({
@@ -61,7 +65,7 @@ export const workRun = (input: {
           tool: "bun",
           args: [
             ...["run", "beep", "check", "packages", "--part", partition.id, "--"],
-            ...packageFilters(selection),
+            ...filtersOf(selection),
             ...options
           ],
           folder: ".",
@@ -72,7 +76,7 @@ export const workRun = (input: {
       O.some(
         ToolRun.make({
           tool: "turbo",
-          args: ["run", ...tasks, ...packageFilters(selection), ...options],
+          args: ["run", ...tasks, ...filtersOf(selection), ...options],
           folder: ".",
           env
         })

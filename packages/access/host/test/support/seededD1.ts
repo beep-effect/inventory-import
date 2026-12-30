@@ -21,8 +21,6 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { signIn } from "@inventory/access-host/SignIn"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
-const app = new URL("../../../../../apps/inventory/", import.meta.url)
-
 /**
  * Uses {@link D1Test.layer} to apply the application's migrations to a fresh D1 and seed its organizations and
  * accounts.
@@ -31,11 +29,11 @@ const app = new URL("../../../../../apps/inventory/", import.meta.url)
  */
 export const database = D1Test.layer(
   D1TestOptions.make({
-    migrations: new URL("migrations/", app),
+    migrations: new URL("../../../../../apps/inventory/migrations/", import.meta.url),
     seeds: [
-      new URL("seeds/organizations.sql", app),
-      new URL("seeds/accounts.sql", app),
-      new URL("seeds/local-memberships.sql", app)
+      new URL("../../../../../apps/inventory/seeds/organizations.sql", import.meta.url),
+      new URL("../../../../../apps/inventory/seeds/accounts.sql", import.meta.url),
+      new URL("../../../../../apps/inventory/seeds/local-memberships.sql", import.meta.url)
     ]
   })
 )

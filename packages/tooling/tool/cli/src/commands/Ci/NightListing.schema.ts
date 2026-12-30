@@ -64,8 +64,8 @@ export declare namespace NightAsk {
  *
  * **Details**
  *
- * The window the first step fixed, the pull requests updated since it began and the runs listed for them. `printed` is
- * true once a step printed the report, so the steps after it end at once.
+ * The window the first step fixed, the pull requests updated since shortly before it began and the runs listed for
+ * them. `printed` is true once a step printed the report, so the steps after it end at once.
  *
  * @see {@link NightListing.Encoded} for fields such as `ask` and `span`
  * @see {@link NightAsk} for the night and window it is kept for
@@ -76,9 +76,12 @@ export class NightListing extends S.Opaque<NightListing, { readonly brand: uniqu
     ask: NightAsk,
     span: CensusSpan,
     pulls: S.Array(PullRequestRead).pipe(
-      S.annotateKey({ description: "The pull requests updated since the window began" })
+      S.annotateKey({ description: "The pull requests updated since shortly before the window began" })
     ),
     runs: S.Array(WorkflowRun).pipe(S.annotateKey({ description: "Every run the listing gave" })),
+    pushed: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The commit of every push run on main, those not ended when it was listed too" })
+    ),
     printed: S.Boolean.pipe(
       S.annotateKey({ description: "Whether a step of the night printed the report" }),
       S.withConstructorDefault(Effect.succeed(false))
@@ -102,6 +105,7 @@ export declare namespace NightListing {
     readonly span: CensusSpan.Encoded
     readonly pulls: ReadonlyArray<PullRequestRead.Encoded>
     readonly runs: ReadonlyArray<WorkflowRun.Encoded>
+    readonly pushed: ReadonlyArray<string>
     readonly printed: boolean
   }
 }

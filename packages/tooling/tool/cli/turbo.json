@@ -2037,6 +2037,9 @@
         "$TURBO_ROOT$/packages/catalog/web/src/Upload/Upload.atoms.ts",
         "$TURBO_ROOT$/packages/catalog/web/src/Upload/UploadStep.screen.tsx",
         "$TURBO_ROOT$/packages/catalog/web/src/Items/ItemEditor.atoms.ts",
+        "$TURBO_ROOT$/packages/client/src/{Api,Model,Tab}.atoms.ts",
+        "$TURBO_ROOT$/packages/review/src/Region/{RegionTable,ReviewRegion}.atoms.ts",
+        "$TURBO_ROOT$/packages/review/src/Grid/ReviewGrid.atoms.ts",
         "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**",
         "$TURBO_ROOT$/.agents/skills/effect-first-development/references/module-index/**"
       ]
@@ -2077,6 +2080,27 @@
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "$TURBO_ROOT$/**/ledgers/test-bodies.json",
+        "src/**"
+      ],
+      "outputs": []
+    },
+    // Every file a workspace's tests import or name in another workspace is read by the task that runs them, and every
+    // file a package exports from outside its source by that package's `transit` (`beep laws test-reads`). It reads the
+    // code, the manifests, what the tasks declare and which files git lists in a folder a test names, so every file of
+    // a workspace that git would commit is an input: what a build, a run or a stack leaves behind is left out by name.
+    "test-reads:check": {
+      "inputs": [
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json",
+        "$TURBO_ROOT$/{apps,packages}/**",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
+        "!$TURBO_ROOT$/**/{dist,dist-ssr,.cloudflare,.wrangler,.alchemy,.turbo,.scratch,.data,.mutants,__pycache__}/**",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
+        "!$TURBO_ROOT$/**/*.{log,local,pyc,tsbuildinfo}",
+        "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "src/**"
       ],
       "outputs": []
@@ -2146,14 +2170,27 @@
         "$TURBO_ROOT$/packages/catalog/web/src/Upload/Upload.atoms.ts",
         "$TURBO_ROOT$/packages/catalog/web/src/Upload/UploadStep.screen.tsx",
         "$TURBO_ROOT$/packages/catalog/web/src/Items/ItemEditor.atoms.ts",
+        "$TURBO_ROOT$/packages/review/src/Region/ReviewWords.data.ts",
+        "$TURBO_ROOT$/packages/catalog/web/src/Import/ImportWords.data.ts",
         "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**"
       ]
     },
-    // The slow companion tests read the access project and both navigation examples.
+    // The slow companion tests read the access project and both navigation examples. Those that make a package or an
+    // experiment in a temporary repository copy the root's profiles and a few files of others into it, and check what they made against the
+    // packages its templates import (the kit, the languages and the roles), which this package does not depend on. The
+    // templates are text, so no law on imports sees those.
     "test:slow": {
+      "dependsOn": ["transit", "@beep/locale#transit", "@inventory/kernel#transit", "@inventory/ui#transit"],
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/.oxfmtrc.json",
+        "$TURBO_ROOT$/.oxlintrc.*.jsonc",
+        "$TURBO_ROOT$/tsconfig.config.json",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/apps/inventory/tsconfig.public.json",
+        "$TURBO_ROOT$/apps/inventory/public/theme-init.js",
+        "$TURBO_ROOT$/packages/foundation/typing/unsafe-assert/{package.json,tsconfig.json,src/**}",
         "$TURBO_ROOT$/packages/access/domain/tsconfig.json",
         "$TURBO_ROOT$/packages/access/domain/src/AccessState.memory.ts",
         "$TURBO_ROOT$/packages/access/domain/src/internal/groupsAudit.ts"

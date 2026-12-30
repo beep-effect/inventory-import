@@ -334,7 +334,8 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
   const answerFetch: typeof fetch = (to, init) => {
     const request = new globalThis.Request(to, init)
     asked.push({ member: request.headers.get("x-page-member"), path: new URL(request.url).pathname })
-    return MutableRef.get(site).kind === "NoAnswer" ? unreachable(to, init) : serve(request)
+    const reach = MutableRef.get(site).kind === "NoAnswer" ? unreachable : serve
+    return reach(request)
   }
   const estimate = vi.fn<StorageManager["estimate"]>().mockResolvedValue({ quota: 2, usage: 1 })
   const navigator = { onLine: true, locks: {}, storage: { estimate } }

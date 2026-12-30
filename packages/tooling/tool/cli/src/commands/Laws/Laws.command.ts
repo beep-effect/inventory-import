@@ -872,6 +872,24 @@ export const metricsCommand = Command.make("metrics", { files }, (flags) =>
 )
 
 /**
+ * `laws test-reads`: every file the tests read outside their workspace is read by the task that runs them.
+ *
+ * @category programs
+ */
+export const testReadsCommand = Command.make("test-reads", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./TestReads.check.ts")),
+    ({ testReads, TestReadsFinding }) => Effect.flatMap(testReads(), emit(TestReadsFinding.testReadsSentence))
+  )
+).pipe(
+  Command.withShortDescription("Every file the tests read outside their workspace is an input of their task"),
+  Command.withDescription(
+    "Every tracked file the tests of a workspace import or name by a relative path outside it (`new URL`, `import.meta.glob`, `import.meta.dirname`) is read by the task that runs them, or by one it waits for"
+  ),
+  example({ does: "Checks that every file the tests read outside their workspace is an input of their task" })
+)
+
+/**
  * `laws model-inputs`: every file a model imports is in the inputs of its package's `verify` task.
  *
  * @category programs
@@ -2103,6 +2121,7 @@ export const lawsCommand = Command.make("laws").pipe(
     tagsCommand.pipe(withReach("offered to beep-effect")),
     testAssertsCommand.pipe(withReach("offered to beep-effect")),
     testBodiesCommand.pipe(withReach("offered to beep-effect")),
+    testReadsCommand.pipe(withReach("own")),
     throwCommand.pipe(withReach("offered to beep-effect")),
     trackedIgnoredCommand.pipe(withReach("offered to the kit")),
     tryCommand.pipe(withReach("offered to beep-effect")),

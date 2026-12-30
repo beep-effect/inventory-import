@@ -27,7 +27,7 @@ import {
   PlanGap,
   StartedJob
 } from "../Check/CiPartition.schema.ts"
-import { packingCeilings, partitions } from "../Check/CiPartitions.data.ts"
+import { packingCeilings, partitions, replayCeiling } from "../Check/CiPartitions.data.ts"
 import {
   allocatedFor,
   firstStage,
@@ -48,6 +48,8 @@ import {
 } from "../Check/CiPlan.rules.ts"
 import { RunnerLine } from "./Ci.schema.ts"
 import { CiGitHub, IssueRef, LabelChange, LabelRemoval } from "./CiGitHub.service.ts"
+import { replayQuestions } from "./CiReplays.rules.ts"
+import { partitionsStored } from "./CiReplays.task.ts"
 import { Runner } from "./Runner.service.ts"
 import { fleetRevision, uncoveredPartitions } from "./WorkflowCoverage.rules.ts"
 
@@ -111,11 +113,34 @@ const changeOf = Effect.fn("Ci.plan.change")(function* (input: {
 const matrixOutput = Effect.fn("Ci.plan.matrix")(function* (input: {
   readonly plan: CiPlan
   readonly job: MatrixJob
+  readonly stored: ReadonlyArray<PartitionId>
 }): Effect.fn.Return<RunnerLine, RepoError> {
+  const { plan, job, stored } = input
   const rows = yield* MatrixRow.Collection.FromJson.encodeEffect(
-    matrixFor({ plan: input.plan, table: partitions, job: input.job, ceiling: packingCeilings[input.job] })
+    matrixFor({
+      plan,
+      table: partitions,
+      job,
+      ceiling: packingCeilings[job],
+      stored: { held: stored, ceiling: replayCeiling }
+    })
   ).pipe(Effect.mapError(unwritten))
-  return RunnerLine.cases.Plain.make({ name: input.job, value: `{"include":${rows}}` })
+  return RunnerLine.cases.Plain.make({ name: job, value: `{"include":${rows}}` })
+})
+
+/**
+ * Each job's matrix, as the plan's step writes it out. On the merge queue's push (`queuePush`) the shared cache is asked
+ * first, and the partitions whose every result it holds share runners.
+ *
+ * @category programs
+ */
+export const matrixOutputs = Effect.fn("Ci.plan.matrices")(function* (input: {
+  readonly plan: CiPlan
+  readonly queuePush: boolean
+}): Effect.fn.Return<ReadonlyArray<RunnerLine>, RepoError, Repo> {
+  const { plan, queuePush } = input
+  const stored = yield* partitionsStored(replayQuestions({ plan, table: partitions, queuePush }))
+  return yield* Effect.forEach(MatrixJob.literals, (job) => matrixOutput({ plan, job, stored }), { concurrency: 1 })
 })
 
 /**
@@ -126,14 +151,15 @@ const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (input: {
   readonly plan: CiPlan
   readonly change: ChangeRead
   readonly lawsInPlan: boolean
-}): Effect.fn.Return<void, RepoError, Runner> {
-  const { plan, lawsInPlan } = input
+  readonly queuePush: boolean
+}): Effect.fn.Return<void, RepoError, Runner | Repo> {
+  const { plan, lawsInPlan, queuePush } = input
   const verification = verificationSelection(input)
   const runner = yield* Runner
   const jobs = yield* MatrixJob.Collection.FromJson.encodeEffect(jobsFor({ plan, table: partitions, lawsInPlan })).pipe(
     Effect.mapError(unwritten)
   )
-  const matrices = yield* Effect.forEach(MatrixJob.literals, (job) => matrixOutput({ plan, job }), { concurrency: 1 })
+  const matrices = yield* matrixOutputs({ plan, queuePush })
   const check = yield* PartitionId.Collection.FromJson.encodeEffect(
     allocatedFor({ plan, table: partitions, required: "Check" })
   ).pipe(Effect.mapError(unwritten))
@@ -262,7 +288,8 @@ const verifyPlan = Effect.fn("Ci.plan.verify")(function* (input: {
 /**
  * `ci plan <base>`: the plan of this run's event (`GITHUB_EVENT_NAME`, a pull request where none is named) and its
  * change since `base`, printed; with `github`, the jobs it gives work, each job's matrix, the partitions each required
- * name waits for, what it left out of each and the plan written to the step's outputs; with `verify`, the plan given
+ * name waits for, what it left out of each and the plan written to the step's outputs, the matrices of the merge queue's
+ * push packed by what the shared cache holds; with `verify`, the plan given
  * in `PLAN` (or the plan derived here, where none is) checked for each named partition, failing with a sentence for
  * each gap.
  *
@@ -287,7 +314,8 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
     yield* writeOutputs({
       plan,
       change,
-      lawsInPlan: runsLawsInPlan({ plan, change }) && (event === "pull_request" || taken)
+      lawsInPlan: runsLawsInPlan({ plan, change }) && (event === "pull_request" || taken),
+      queuePush: selectPush
     })
     if (event === "pull_request" && O.isSome(options.pr)) {
       yield* syncMarks({ plan, pr: options.pr.value })

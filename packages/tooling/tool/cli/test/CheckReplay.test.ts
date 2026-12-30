@@ -23,8 +23,10 @@ import { ChangeRead, ProfileJob, ProfilePackage } from "../src/commands/Check/Ch
 import {
   CheckRun,
   CheckRunsPage,
+  FailedTasks,
   ReplayRow,
   commitReplayRows,
+  failedTasksOf,
   jobCheckNames,
   lastConclusion,
   passesSameTarget,
@@ -35,12 +37,13 @@ import {
 import { Allocation, CiPlan, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { planFor } from "../src/commands/Check/CiPlan.rules.ts"
+import { TaskDep, TaskSpec } from "../src/commands/Check/TaskInputs.schema.ts"
 
 const run: {
   (conclusion: O.Option<string>, completed_at: O.Option<string>): (name: string) => CheckRun
   (name: string, conclusion: O.Option<string>, completed_at: O.Option<string>): CheckRun
 } = dual(3, (name: string, conclusion: O.Option<string>, completed_at: O.Option<string>): CheckRun =>
-  CheckRun.make({ name, conclusion, completed_at: O.map(completed_at, DateTime.makeUnsafe) })
+  CheckRun.make({ id: 1, name, conclusion, completed_at: O.map(completed_at, DateTime.makeUnsafe) })
 )
 const row: {
   (pull: number, skips: boolean, conclusion: O.Option<string>): (job: ProfileJob) => ReplayRow
@@ -67,7 +70,7 @@ describe("a job's check on a commit", () => {
     "is decoded from a page of GitHub's answer, a check still running among them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const page = yield* CheckRunsPage.FromJson.decodeEffect(
-        '{"total_count":2,"check_runs":[{"name":"Preview","conclusion":"failure","completed_at":"2026-11-29T10:00:00Z","id":1},{"name":"Fallow audit","conclusion":null,"completed_at":null}]}'
+        '{"total_count":2,"check_runs":[{"name":"Preview","conclusion":"failure","completed_at":"2026-11-29T10:00:00Z","id":1},{"id":2,"name":"Fallow audit","conclusion":null,"completed_at":null}]}'
       )
       expect(A.map(page.check_runs, (each) => each.conclusion)).toEqual([O.some("failure"), O.none()])
     })
@@ -206,6 +209,151 @@ describe("a job's check on a commit", () => {
     const runs = [run(oldMutants, O.some("failure"), O.some("2026-11-29T10:00:00Z"))]
     const rows = commitReplayRows({ pull: 11, commit: "11abcdef01234567", plan: catalogOnly, runs })
     expect(A.map(rows, (entry) => [entry.check, entry.skips])).toEqual([[O.some(oldMutants), false]])
+  })
+})
+
+describe("a red check the plan runs a part of", () => {
+  const oldMutants = "A sample of the models' mutants"
+  const planOf = (kept: { readonly tasks?: ReadonlyArray<string>; readonly workspaces?: ReadonlyArray<string> }) =>
+    CiPlan.make({
+      event: "pull_request",
+      allocated: [
+        Allocation.make({
+          partition: "mutants-catalog",
+          why: "the catalog's model changed",
+          tasks: O.fromUndefinedOr(kept.tasks),
+          workspaces: O.fromUndefinedOr(kept.workspaces)
+        })
+      ],
+      leftOut: []
+    })
+  const rowsOf = (input: { readonly plan: CiPlan; readonly conclusion: string }) =>
+    commitReplayRows({
+      pull: 12,
+      commit: "12abcdef01234567",
+      plan: input.plan,
+      runs: [run(oldMutants, O.some(input.conclusion), O.some("2026-11-29T10:00:00Z"))]
+    })
+  const red = A.join(
+    [
+      "2026-12-29T14:30:04.1365844Z @inventory/catalog-domain:test: Failed:    @inventory/other#test",
+      "2026-12-29T14:30:04.1365844Z  Failed:    @inventory/catalog-domain#mutants:sample, @beep/schema#test"
+    ],
+    "\n"
+  )
+  const packages = A.map(["@inventory/catalog-domain", "@inventory/catalog-web"], (name) =>
+    ProfilePackage.make({ name, dir: `packages/${name}`, dependencies: [], scripts: ["mutants:sample", "test"] })
+  )
+  // `test` waits for the generated tests, as in the root's `turbo.json`.
+  const specs = [
+    TaskSpec.make({
+      owner: O.none(),
+      task: "test",
+      inputs: [],
+      dependsOn: [TaskDep.cases.Package.make({ workspace: "@inventory/catalog-web", task: "generated:write" })],
+      hasExplicitInputs: true,
+      hasExplicitDeps: true,
+      extendsParent: false
+    })
+  ]
+  const read = (plan: CiPlan) => failedTasksOf({ log: red, plan, packages, specs })
+
+  it("asks for the job's log only when it was red and the plan leaves out some of what it held", () => {
+    const narrowed = planOf({ workspaces: ["@inventory/catalog-domain"] })
+    const asked = (input: { readonly plan: CiPlan; readonly conclusion: string }) =>
+      A.map(rowsOf(input), (entry) => entry.narrowedJob)
+    expect(asked({ plan: narrowed, conclusion: "failure" })).toEqual([O.some(1)])
+    expect(asked({ plan: planOf({ tasks: ["test"] }), conclusion: "failure" })).toEqual([O.some(1)])
+    expect(asked({ plan: narrowed, conclusion: "success" })).toEqual([O.none()])
+    // The earlier job held the access model's mutants too, which this plan leaves out; the check of today holds none.
+    expect(asked({ plan: planOf({}), conclusion: "failure" })).toEqual([O.some(1)])
+    const today = run("A sample of the catalog model's mutants", O.some("failure"), O.some("2026-12-29T10:00:00Z"))
+    const whole = commitReplayRows({ pull: 12, commit: "12abcdef01234567", plan: planOf({}), runs: [today] })
+    expect(A.map(whole, (entry) => entry.narrowedJob)).toEqual([O.none()])
+  })
+  it("names each failed task whose workspace or task the part leaves out, from turbo's own line alone", () => {
+    const both = planOf({
+      tasks: ["mutants:sample", "test"],
+      workspaces: ["@inventory/catalog-domain", "@beep/schema"]
+    })
+    expect(read(both)).toEqual(FailedTasks.cases.Read.make({ leftOut: [] }))
+    expect(read(planOf({ workspaces: ["@inventory/catalog-domain"] }))).toEqual(
+      FailedTasks.cases.Read.make({ leftOut: ["@beep/schema#test"] })
+    )
+    expect(read(planOf({ tasks: ["test"], workspaces: ["@inventory/catalog-domain", "@beep/schema"] }))).toEqual(
+      FailedTasks.cases.Read.make({ leftOut: ["@inventory/catalog-domain#mutants:sample"] })
+    )
+    expect(read(planOf({ workspaces: [] }))).toEqual(
+      FailedTasks.cases.Read.make({ leftOut: ["@inventory/catalog-domain#mutants:sample", "@beep/schema#test"] })
+    )
+  })
+  it("asks where the plan keeps one partition of an earlier check whole and leaves out another, and finds the miss", () => {
+    const plan = CiPlan.make({
+      event: "pull_request",
+      allocated: [Allocation.make({ partition: "verify-access", why: "the access model changed" })],
+      leftOut: []
+    })
+    const rows = commitReplayRows({
+      pull: 13,
+      commit: "13abcdef01234567",
+      plan,
+      runs: [run("The search of the model", O.some("failure"), O.some("2026-12-23T10:00:00Z"))]
+    })
+    expect(A.map(rows, (entry) => [entry.skips, entry.narrowedJob])).toEqual([[false, O.some(1)]])
+    const log = "2026-12-23T10:00:00.0000000Z  Failed:    @inventory/catalog-domain#verify"
+    expect(failedTasksOf({ log, plan, packages, specs })).toEqual(
+      FailedTasks.cases.Read.make({ leftOut: ["@inventory/catalog-domain#verify"] })
+    )
+  })
+  it("counts a failure of another check on the same runner as run where the plan runs that check whole", () => {
+    const kept = planOf({ workspaces: ["@inventory/catalog-domain"] })
+    const plan = CiPlan.make({
+      event: "pull_request",
+      allocated: [...kept.allocated, Allocation.make({ partition: "web", why: "the screens changed" })],
+      leftOut: []
+    })
+    const log = "2026-12-29T14:30:04.1365844Z  Failed:    @inventory/catalog-web#test"
+    expect(failedTasksOf({ log, plan, packages, specs })).toEqual(FailedTasks.cases.Read.make({ leftOut: [] }))
+    expect(failedTasksOf({ log, plan: kept, packages, specs })).toEqual(
+      FailedTasks.cases.Read.make({ leftOut: ["@inventory/catalog-web#test"] })
+    )
+  })
+  it("counts a failed task that another waits for as run where the plan runs that other", () => {
+    const log = "2026-12-29T14:30:04.1365844Z  Failed:    @inventory/catalog-web#generated:write"
+    const failedIn = (tasks: ReadonlyArray<string>) =>
+      failedTasksOf({ log, plan: planOf({ tasks, workspaces: ["@inventory/catalog-domain"] }), packages, specs })
+    expect(failedIn(["test"])).toEqual(FailedTasks.cases.Read.make({ leftOut: [] }))
+    expect(failedIn(["mutants:sample"])).toEqual(
+      FailedTasks.cases.Read.make({ leftOut: ["@inventory/catalog-web#generated:write"] })
+    )
+  })
+  it("says it could not read a log that names no failed task", () => {
+    expect(failedTasksOf({ log: "the setup step failed", plan: planOf({ tasks: ["test"] }), packages, specs })).toEqual(
+      FailedTasks.cases.Unread.make({})
+    )
+  })
+  it("shows a task left out and a log not read for a look, and counts the part that holds its failure", () => {
+    const failedRow = (failed: FailedTasks) =>
+      ReplayRow.make({
+        pull: 12,
+        commit: "12abcdef01234567",
+        job: "slow",
+        skips: false,
+        conclusion: O.some("failure"),
+        failed
+      })
+    const sentenceOf = (failed: FailedTasks) =>
+      A.findFirst(replayLines([failedRow(failed)]), (each) => each.job === "slow").pipe(O.map(replaySentence))
+    const base = "slow: 1 runs, 1 red; 0 would be skipped, 0 of them red"
+    expect(sentenceOf(FailedTasks.cases.Read.make({ leftOut: [] }))).toEqual(
+      O.some(`${base}; 1 red would run in part, with every task that failed`)
+    )
+    expect(sentenceOf(FailedTasks.cases.Read.make({ leftOut: ["@beep/schema#test"] }))).toEqual(
+      O.some(`${base}; 1 failed tasks left out of the part that would run (#12@12abcdef @beep/schema#test)`)
+    )
+    expect(sentenceOf(FailedTasks.cases.Unread.make({}))).toEqual(
+      O.some(`${base}; 1 red would run in part, their failed task not read (#12@12abcdef)`)
+    )
   })
 })
 

@@ -31,7 +31,7 @@ import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
 import {
   HistoryRun,
@@ -49,18 +49,18 @@ import type { WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
 import { CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import type { CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { AttemptRef, CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
-import type { PullRequestRead } from "../src/commands/Ci/CensusPulls.schema.ts"
+import type { PullRequestRead, PullsQuery } from "../src/commands/Ci/CensusPulls.schema.ts"
 import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
 import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import { IssueComment, OpenIssue, RunnerLine } from "../src/commands/Ci/Ci.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
 import { NightListingsLive } from "../src/commands/Ci/NightListings.service.ts"
-import type { TaskReach } from "../src/commands/Ci/Relevance.rules.ts"
+import type { PullChanges, TaskReach } from "../src/commands/Ci/Relevance.rules.ts"
 import {
-  allocatedForPull,
   billedShares,
   causesTotal,
+  changesOfPull,
   exceedsRelevanceLine,
   forcedJob,
   fromRoot,
@@ -68,9 +68,12 @@ import {
   isReportDayUtc,
   jobPart,
   jobVerdict,
+  judgedChangeOf,
   mergeGroupPull,
+  mergesBroughtWith,
   nearestRank,
   overlapShares,
+  pathsWhole,
   pullBilled,
   pullIrrelevant,
   pullRelevanceOf,
@@ -116,12 +119,13 @@ import {
   ownWork,
   summariesByRun
 } from "../src/commands/Ci/RelevanceLocal.rules.ts"
+import type { RelevanceTimesShape } from "../src/commands/Ci/RelevanceTimes.service.ts"
 import { RelevanceTimes, RelevanceTimesLive } from "../src/commands/Ci/RelevanceTimes.service.ts"
 import { Runner } from "../src/commands/Ci/Runner.service.ts"
 import { endedLine, note, at as recordAt, startedLine } from "./support/checkRecord.ts"
 import { at, ciGitHubStandIn, jobOf, mergedPullOf, pullOf, runOf } from "./support/ciGitHub.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
-import { inTree, json } from "./support/tree.ts"
+import { inTree, json, repoRunLayer } from "./support/tree.ts"
 
 /** A job that ran for the seconds given from ten o'clock. */
 const jobFor = (fields: { readonly name: string; readonly seconds: number }): WorkflowJob =>
@@ -133,6 +137,22 @@ const jobFor = (fields: { readonly name: string; readonly seconds: number }): Wo
 
 /** Nothing is reached but through the tasks' own facts. */
 const noReach: TaskReach = { unlisted: () => false, beyondInputs: () => false }
+
+/** What the plan reads of a checkout with no workspace. */
+const noWorkspaces = { packages: [], taskReads: [], taskSpecs: [], table: partitions }
+
+/** How many partitions the plan allocates for a change that was not all read. */
+const everyPartition = A.filter(partitions, ({ reach }) => !PartitionReach.guards.Night(reach)).length
+
+/** The changes of a pull request whose push brought it alone, with the partitions given allocated for it. */
+const aloneOf = (input: {
+  readonly pull: PullRequestRead
+  readonly allocated: ReadonlyArray<PartitionId>
+}): PullChanges => {
+  const { pull, allocated } = input
+  const own = { paths: pull.paths, whole: pathsWhole(pull), allocated, reach: noReach }
+  return { own, push: own, broughtWith: [] }
+}
 
 /** A timed task's facts, run from `start` to `end` milliseconds unless it never started. */
 const taskOf = (fields: {
@@ -208,6 +228,70 @@ describe("the runs of a merged pull request", () => {
         A.map((run) => run.id)
       )
     expect(A.map(pulls, (pull) => idsOf(pull.number))).toStrictEqual([[], [2], [3]])
+  })
+
+  describe("the merges one push brought", () => {
+    const push = { event: "push", branch: "main" }
+    const broughtBy = (input: {
+      readonly pulls: ReadonlyArray<PullRequestRead>
+      readonly runs: ReadonlyArray<WorkflowRun>
+      readonly pushed?: ReadonlyArray<string>
+    }) =>
+      mergesBroughtWith({ pushed: [], ...input }).pipe(
+        HashMap.toEntries,
+        A.map(([last, others]) => [last, A.map(others, (pull) => pull.number)])
+      )
+
+    it("gives a merge with no push run of its own to the next push run on main, whatever order GitHub merged them in", () => {
+      const pulls = [
+        mergedPullOf({ number: 6, paths: ["z.md"], merged: "2026-12-01T11:59:50Z" }),
+        mergedPullOf({ number: 7, paths: ["a.ts"], merged: "2026-12-01T12:00:05Z" }),
+        mergedPullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:00:04Z" }),
+        mergedPullOf({ number: 9, paths: ["c.md"], merged: "2026-12-01T12:01:02Z" })
+      ]
+      const runs = [
+        runOf({ ...push, id: 3, made: "2026-12-01T12:01:03Z", commit: "merge-9" }),
+        runOf({ ...push, id: 2, made: "2026-12-01T12:00:06Z", commit: "merge-8" }),
+        runOf({ ...push, id: 4, made: "2026-12-01T12:00:05Z", branch: "release/1", commit: "merge-9" }),
+        runOf({ ...push, id: 1, made: "2026-12-01T11:59:52Z", commit: "merge-6" })
+      ]
+      expect(broughtBy({ pulls, runs })).toStrictEqual([[8, [7]]])
+    })
+
+    it("joins no merge whose own push run has not ended, and none into another branch", () => {
+      const pulls = [
+        mergedPullOf({ number: 7, paths: ["a.ts"], merged: "2026-12-01T12:00:00Z" }),
+        mergedPullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:00:30Z" }),
+        mergedPullOf({ number: 9, paths: ["c.ts"], merged: "2026-12-01T12:00:10Z", into: "topic-8" })
+      ]
+      const runs = [runOf({ ...push, id: 2, made: "2026-12-01T12:00:32Z", commit: "merge-8" })]
+      expect(broughtBy({ pulls, runs, pushed: ["merge-8", "merge-7"] })).toStrictEqual([])
+      expect(broughtBy({ pulls, runs, pushed: ["merge-8"] })).toStrictEqual([[8, [7]]])
+    })
+
+    it("joins no merge to a later push while the one that may have brought it has not ended", () => {
+      const pulls = [
+        mergedPullOf({ number: 7, paths: ["a.ts"], merged: "2026-12-01T12:00:00Z" }),
+        mergedPullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:00:05Z" }),
+        mergedPullOf({ number: 9, paths: ["c.md"], merged: "2026-12-01T12:04:00Z" })
+      ]
+      const pushed = ["merge-9", "merge-8"]
+      const nine = runOf({ ...push, id: 3, made: "2026-12-01T12:04:02Z", commit: "merge-9" })
+      const eight = runOf({ ...push, id: 2, made: "2026-12-01T12:00:07Z", commit: "merge-8" })
+      expect(broughtBy({ pulls, runs: [nine], pushed })).toStrictEqual([])
+      expect(broughtBy({ pulls, runs: [nine, eight], pushed })).toStrictEqual([[8, [7]]])
+    })
+
+    it("joins no merge that landed long before the push, was never merged or whose push is not read", () => {
+      const pulls = [
+        mergedPullOf({ number: 5, paths: ["a.ts"], merged: "2026-12-01T11:49:00Z" }),
+        pullOf({ number: 6, branch: "topic-6", opened: "2026-12-01T10:00:00Z", closed: "2026-12-01T11:59:59Z" }),
+        mergedPullOf({ number: 7, paths: ["b.md"] }),
+        mergedPullOf({ number: 8, paths: ["c.md"], merged: "2026-12-01T12:30:00Z" })
+      ]
+      const runs = [runOf({ ...push, id: 1, made: "2026-12-01T12:00:02Z", commit: "merge-7" })]
+      expect(broughtBy({ pulls, runs })).toStrictEqual([])
+    })
   })
 
   it("indexes the same runs as the per-pull rule across attempts, branch reuse and queued merges", () => {
@@ -373,13 +457,13 @@ describe("what a job is to a change", () => {
   })
 
   it("allocates `laws-root` alone for documents, and everything when the paths were not all read", () => {
-    const facts = { packages: [], taskReads: [], table: partitions }
-    expect(allocatedForPull({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"] }), ...facts })).toStrictEqual([
-      "laws-root"
-    ])
-    expect(
-      allocatedForPull({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"], fileCount: 200 }), ...facts })
-    ).toHaveLength(A.filter(partitions, ({ reach }) => !PartitionReach.guards.Night(reach)).length)
+    const docs = judgedChangeOf({ pulls: [mergedPullOf({ number: 1, paths: ["docs/a.md"] })], ...noWorkspaces })
+    expect(docs.allocated).toStrictEqual(["laws-root"])
+    const cut = judgedChangeOf({
+      pulls: [mergedPullOf({ number: 1, paths: ["docs/a.md"], fileCount: 200 })],
+      ...noWorkspaces
+    })
+    expect(cut.allocated).toHaveLength(everyPartition)
   })
 })
 
@@ -650,9 +734,7 @@ describe("the sharing of a job's billed minutes", () => {
     const times = JobTimes.make({ artifact: "turbo-runs-laws", tasks: [taskOf({ id: "a#check", span: [0, 1000] })] })
     const pull = pullRelevanceOf({
       pull: cut,
-      packages: [],
-      taskSpecs: [],
-      allocated: ["laws-root"],
+      changes: aloneOf({ pull: cut, allocated: ["laws-root"] }),
       table: partitions,
       runs: [
         {
@@ -705,9 +787,7 @@ describe("a pull request's relevance and the window's totals", () => {
   })
   const relevance = pullRelevanceOf({
     pull: docs,
-    packages: [],
-    taskSpecs: [],
-    allocated: allocatedForPull({ pull: docs, packages: [], taskReads: [], table: partitions }),
+    changes: changesOfPull({ pull: docs, broughtWith: [], ...noWorkspaces }),
     table: partitions,
     runs: [
       {
@@ -754,9 +834,7 @@ describe("a pull request's relevance and the window's totals", () => {
     const code = mergedPullOf({ number: 9, paths: ["packages/a/src/a.ts"] })
     const codeRelevance = pullRelevanceOf({
       pull: code,
-      packages: [],
-      taskSpecs: [],
-      allocated: ["laws-root"],
+      changes: aloneOf({ pull: code, allocated: ["laws-root"] }),
       table: partitions,
       runs: [
         {
@@ -791,9 +869,7 @@ describe("a pull request's relevance and the window's totals", () => {
     const unmapped = mergedPullOf({ number: 12, paths: [".new-root-tool.json", "docs/ci.md", "tools/extra.ts"] })
     const item = pullRelevanceOf({
       pull: unmapped,
-      packages: [],
-      taskSpecs: [],
-      allocated: ["laws-root"],
+      changes: aloneOf({ pull: unmapped, allocated: ["laws-root"] }),
       table: partitions,
       runs: []
     })
@@ -819,6 +895,79 @@ describe("a pull request's relevance and the window's totals", () => {
     expect(nearestRank({ values: [5, 1, 3, 2, 4], at: 50 })).toStrictEqual(O.some(3))
     expect(nearestRank({ values: [5, 1, 3, 2, 4], at: 90 })).toStrictEqual(O.some(5))
     expect(nearestRank({ values: [], at: 50 })).toStrictEqual(O.none())
+  })
+})
+
+describe("the run of a push that brought a code merge and then a documents merge", () => {
+  const code = mergedPullOf({ number: 7, paths: ["packages/a/src/a.ts"], merged: "2026-12-04T12:00:00Z" })
+  const docs = mergedPullOf({ number: 8, paths: ["docs/a.md"], merged: "2026-12-04T12:00:00Z" })
+  const push = runOf({
+    id: 21,
+    made: "2026-12-04T12:00:02Z",
+    event: "push",
+    branch: "main",
+    commit: O.getOrThrow(docs.mergeCommit)
+  })
+  const own = runOf({ id: 20, made: "2026-12-04T09:00:00Z", branch: "topic-8" })
+  const jobs = [
+    jobFor({ name: "The root laws", seconds: 120 }),
+    jobFor({ name: "Check, test and build of the app", seconds: 600 })
+  ]
+  const relevanceOf = (input: { readonly pull: PullRequestRead; readonly brought: ReadonlyArray<PullRequestRead> }) => {
+    const { pull, brought } = input
+    const index = runsByPull({ runs: [push, own], pulls: [code, docs] })
+    const runs = index.pipe(
+      HashMap.get(pull.number),
+      O.getOrElse(() => A.empty<WorkflowRun>()),
+      A.map((run) => ({ read: RunRead.make({ run, jobs }), times: O.none() }))
+    )
+    const changes = changesOfPull({ pull, broughtWith: brought, ...noWorkspaces })
+    return pullRelevanceOf({ pull, changes, table: partitions, runs })
+  }
+  const notReached = (pull: ReturnType<typeof relevanceOf>) =>
+    A.map(pull.events, (event) => [event.event, event.billedMinutes, event.causes.jobNotReached])
+
+  it("judges the push by the paths of both, its own run by its own, and counts the push's minutes once", () => {
+    const last = relevanceOf({ pull: docs, brought: [code] })
+    expect(notReached(last)).toStrictEqual([
+      ["pull_request", 12, 10],
+      ["merge_group", 0, 0],
+      ["push", 12, 0]
+    ])
+    expect(last.changeClass).toBe("Documents")
+    expect(last.pathsWhole).toBe(true)
+    expect(last.broughtWith).toStrictEqual([{ number: 7, pathsWhole: true }])
+    // The run is the last merge's alone, and a job it now reaches says that its times were not found.
+    expect(last.timesUnread).toBe(3)
+    expect(pullBilled(relevanceOf({ pull: code, brought: [] }))).toBe(0)
+  })
+
+  it("leaves a push that brought one merge judged by that merge's paths", () => {
+    const alone = relevanceOf({ pull: docs, brought: [] })
+    expect(notReached(alone)).toStrictEqual([
+      ["pull_request", 12, 10],
+      ["merge_group", 0, 0],
+      ["push", 12, 10]
+    ])
+    expect(alone.broughtWith).toStrictEqual([])
+  })
+
+  it("counts every job of the push as reached, and says so, when the paths of one merge were cut short", () => {
+    const cut = mergedPullOf({ number: 7, paths: ["docs/b.md"], fileCount: 200 })
+    const changes = changesOfPull({ pull: docs, broughtWith: [cut], ...noWorkspaces })
+    expect([changes.own.whole, changes.push.whole]).toStrictEqual([true, false])
+    expect(changes.push.allocated).toHaveLength(everyPartition)
+    const last = relevanceOf({ pull: docs, brought: [cut] })
+    expect(notReached(last)).toStrictEqual([
+      ["pull_request", 12, 10],
+      ["merge_group", 0, 0],
+      ["push", 12, 0]
+    ])
+    const local = localRelevanceOf({ file: "/h/test.ndjson", runs: [], finished: 0, pushes: 0, notEnded: 0 })
+    const lines = A.join(relevanceLines(relevanceReportOf({ span, pulls: [last], local })), "\n")
+    expect(lines).toContain(
+      "its push also brought #7; paths of #7 not all read: every job of the push counted reached; 1 reached jobs without kept times"
+    )
   })
 })
 
@@ -1196,9 +1345,7 @@ describe("job and task attribution and weekly line rules", () => {
     })
     const pull = pullRelevanceOf({
       pull: docs,
-      packages: [],
-      taskSpecs: [],
-      allocated: ["laws-root"],
+      changes: aloneOf({ pull: docs, allocated: ["laws-root"] }),
       table: partitions,
       runs: [
         {
@@ -1260,6 +1407,8 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
   readonly options: Partial<typeof defaultWeeklyOptions>
   /** What the stand-in GitHub answers in place of the case's own runs, jobs and issues. */
   readonly github?: Partial<CiGitHubShape>
+  /** What answers a read of kept times that is not in `timesByRun`; such a read fails the test when not given. */
+  readonly readTimes?: RelevanceTimesShape["read"]
   /** The jobs kept before the case; none kept, and none kept by it, when not given. */
   readonly cache?: CensusCacheShape
 }): Effect.fn.Return<
@@ -1293,14 +1442,23 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
   const silentContext = yield* Layer.build(CheckRecorder.layerNone)
   const recorder = Context.get(silentContext, CheckRecorder)
   const pullsService = CensusPullsGitHub.of({
-    pullRequestsSince: Effect.fn("CensusPullsGitHub.pullRequestsSince")(() => Effect.succeed(input.pulls))
+    pullRequestsSince: Effect.fn("CensusPullsGitHub.pullRequestsSince")((query: PullsQuery) =>
+      Effect.succeed(
+        A.filter(
+          input.pulls,
+          (pull) => O.isNone(pull.closedAt) || DateTime.isGreaterThanOrEqualTo(pull.closedAt.value, query.since)
+        )
+      )
+    )
   })
   const timesService = RelevanceTimes.of({
     kept: Effect.fn("RelevanceTimes.kept")((attempt: AttemptRef) =>
       Effect.succeed(R.get(input.timesByRun, `${attempt.id}`))
     ),
-    read: Effect.fn("RelevanceTimes.read")(() =>
-      Effect.die(RepoError.make({ path: "read", message: "unexpected times read" }))
+    read: O.getOrElse(O.fromUndefinedOr(input.readTimes), () =>
+      Effect.fn("RelevanceTimes.read")(() =>
+        Effect.die(RepoError.make({ path: "read", message: "unexpected times read" }))
+      )
     ),
     summaries: Effect.fn("RelevanceTimes.summaries")(() => Effect.succeed([])),
     local: Effect.fn("RelevanceTimes.local")(() => Effect.succeedNone)
@@ -1439,6 +1597,50 @@ describe("ci relevance-weekly", () => {
           expect(rehearsed.writes[0]).toContain("`rehearse_relevance=true`")
         })
       )
+  )
+
+  it.effect("asks for the times of every job a push's merges reach, with the paths of them all", () =>
+    inTree(
+      { "package.json": json({ name: "root", workspaces: [] }) },
+      Effect.gen(function* () {
+        const asked = yield* Ref.make<ReadonlyArray<Parameters<RelevanceTimesShape["read"]>[0]>>(A.empty())
+        // The code merge landed a second before the window, so only the read before the window's start finds it.
+        const code = mergedPullOf({ number: 7, paths: ["packages/a/src/a.ts"], merged: "2026-12-04T11:59:59Z" })
+        const docs = mergedPullOf({ number: 8, paths: ["docs/a.md"], merged: "2026-12-04T12:00:00Z" })
+        const push = runOf({ id: 21, made: "2026-12-04T12:00:02Z", event: "push", branch: "main", commit: "merge-8" })
+        const reported = (pushed: ReadonlyArray<string>) =>
+          runWeeklyCase({
+            github: { pushedCommits: () => Effect.succeed(pushed) },
+            now: "2026-12-05T03:17:00Z",
+            vars: {},
+            runs: [push],
+            pulls: [docs, code],
+            jobsByRun: { "21": [jobFor({ name: "Check, test and build of the app", seconds: 600 })] },
+            timesByRun: {},
+            openIssues: [],
+            options: { since: O.some(at("2026-12-04T12:00:00Z")) },
+            readTimes: Effect.fn("RelevanceTimes.read")((ask: Parameters<RelevanceTimesShape["read"]>[0]) =>
+              Ref.update(asked, A.append(ask)).pipe(
+                Effect.as(RunTimes.make({ jobs: [], missing: A.map(ask.jobs, (one) => one.artifact) }))
+              )
+            )
+          }).pipe(Effect.map(({ out }) => A.join(A.map(out, String), "\n")))
+        const printed = yield* reported(["merge-8"])
+        const asks = yield* Ref.get(asked)
+        const app = { job: "Check, test and build of the app", artifact: "turbo-runs-rest-app" }
+        expect(A.map(asks, (ask) => [ask.attempt.id, ask.jobs, ask.changed])).toStrictEqual([
+          [21, [app], ["docs/a.md", "packages/a/src/a.ts"]]
+        ])
+        expect(printed).toContain("its push also brought #7; 1 reached jobs without kept times")
+        expect(printed).not.toContain("| #7 ")
+        // The code merge's own push run has not ended, so nothing of it is listed yet, and no other push brought it.
+        yield* Ref.set(asked, A.empty())
+        const early = yield* reported(["merge-8", "merge-7"])
+        expect(early).not.toContain("also brought")
+        const askedEarly = yield* Ref.get(asked)
+        expect(askedEarly).toStrictEqual([])
+      })
+    )
   )
 
   const secondPull = mergedPullOf({ number: 8, paths: ["docs/b.md"], merged: "2026-12-04T13:00:00Z" })
@@ -1632,5 +1834,46 @@ describe("the facts kept of a run's turbo times", () => {
           assertSome(own, RunTimes.make({ version: runTimesVersion, jobs: [], missing: ["a"] }))
         })
       )
+  )
+
+  it.effect("are read from the artifact a rerun's own attempt uploaded, and kept under the job's usual name", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const asked = yield* Ref.make(A.empty<string>())
+        const artifact = "turbo-runs-web"
+        const job = "Fleet / Check and test the catalog's screens"
+        const said = (stdout: string) =>
+          toolAnswer({ code: 0, stdout, stderr: "", bytes: new TextEncoder().encode(stdout) })
+        const minute = (at: number) => `2026-12-29T10:${at}:00Z`
+        const gh = repoRunLayer((_, args) => {
+          const line = A.join(args, " ")
+          const answer = Str.includes("/jobs?")(line)
+            ? json({ name: job, started_at: minute(20), completed_at: minute(30) })
+            : Str.includes("/artifacts?")(line)
+              ? json({ name: `${artifact}-attempt-2`, created_at: minute(29) })
+              : ""
+          return Ref.update(asked, A.append(line)).pipe(Effect.as(said(answer)))
+        })
+        const built = yield* Layer.build(RelevanceTimesLive.pipe(Layer.provide(gh))).pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ XDG_CACHE_HOME: repo.join(repo.root, "cache") })
+          )
+        )
+        const read = yield* Context.get(built, RelevanceTimes).read({
+          attempt: AttemptRef.make({ repository: "o/r", id: 9, attempt: 2 }),
+          jobs: [{ job, artifact }],
+          changed: []
+        })
+        const lines = yield* Ref.get(asked)
+        expect(A.filter(lines, Str.startsWith("run download 9"))).toEqual([
+          expect.stringMatching(new RegExp(`--name ${artifact}-attempt-2$`, "u"))
+        ])
+        expect(lines[0]).toContain("repos/o/r/actions/runs/9/attempts/2/jobs")
+        expect(read).toEqual(RunTimes.make({ jobs: [JobTimes.make({ artifact, tasks: [] })], missing: [] }))
+      })
+    )
   )
 })

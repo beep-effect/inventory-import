@@ -32,7 +32,8 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { editor, editsOf, importedItems, stores } from "./support/database.ts"
+import { editsOf, importedItems, stores } from "./support/database.ts"
+import { editor } from "./support/editor.ts"
 import { startDraft } from "./support/imports.ts"
 
 const item = ItemFields.make({
