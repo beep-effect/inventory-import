@@ -371,9 +371,14 @@ const undoneBy = (input: {
   const { held, by, row, step } = input
   const at = rowOf({ held, row })
   if (!RowState.guards.Decided(at.state)) return held
-  if (O.isSome(keptRefusal({ held, state: at.state, covered: false }))) return held
+  const decidedAt = at.state.change
+  const covered = A.some(
+    held.groups,
+    (group) => group.change > decidedAt && A.some(group.parts, (part) => A.contains(part.rows, row))
+  )
+  if (O.isSome(keptRefusal({ held, state: at.state, covered }))) return held
   const change = held.changes + 1
-  const event = StepUndone.Event.make({ ...levelOf(at), undo: at.state.change, step, by })
+  const event = StepUndone.Event.make({ ...levelOf(at), undo: decidedAt, step, by })
   const next: ServerRow = { state: StepUndone.evolve(at.state, event), under: A.dropRight(at.under, 1) }
   return {
     ...held,

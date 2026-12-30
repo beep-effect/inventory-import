@@ -73,9 +73,9 @@ interface TakeBackOf {
  * @category constructors
  */
 export const matchTakeBack = Effect.fnUntraced(function* (
-  input: TakeBackOf & { readonly choice: Pick<MappingChoice, "field" | "column"> }
+  input: TakeBackOf & { readonly choice: Pick<MappingChoice, "field" | "column">; readonly step: Uuid }
 ): Effect.fn.Return<ChoiceBuild, S.SchemaError> {
-  const { draft, read, importId, table, change } = input
+  const { draft, read, importId, table, change, step } = input
   const { field } = input.choice
   const notTaken = notTakenBuild(input)
   if (O.isSome(notTaken)) return notTaken.value
@@ -92,7 +92,8 @@ export const matchTakeBack = Effect.fnUntraced(function* (
     : O.orElse(columnsHold({ ...against, device, columnCount }), () => lostHold({ ...against, table, columns }))
   if (O.isSome(hold)) return held(hold.value)
   const text = yield* ColumnsText.encodeEffect(columns)
-  const command = MatchColumn.Command.make({ importId, columns: text, saw: at.matching, opening: read.opening })
+  const { opening } = read
+  const command = MatchColumn.Command.make({ importId, columns: text, saw: at.matching, opening, step: O.some(step) })
   return ChoiceBuild.cases.Ready.make({ command })
 })
 

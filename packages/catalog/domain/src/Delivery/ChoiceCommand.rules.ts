@@ -94,21 +94,22 @@ export const notTakenBuild = (input: {
  * **Details**
  *
  * `device` is what every field read on the device just before the pick. The match sends every field's column, so a
- * colleague's match of any other field holds it too. A pick the import already reads changes none, so it is sent
+ * colleague's match of any other field holds it too. The match carries the choice's id as its step, by which it can be
+ * withdrawn. A pick the import already reads changes none, so it is sent
  * without a hold, and the import checks it and records nothing.
  *
  * @category constructors
  */
 export const matchBuild = Effect.fnUntraced(function* (input: {
   readonly draft: SharedDraft
-  readonly id: string
+  readonly id: Uuid
   readonly read: ImportReviewRead
   readonly importId: ImportId
   readonly table: StagedTable
   readonly choice: Pick<MappingChoice, "field" | "column">
   readonly device: FieldColumns
 }): Effect.fn.Return<ChoiceBuild, S.SchemaError> {
-  const { draft, read, importId, table, device } = input
+  const { draft, id, read, importId, table, device } = input
   const { field, column } = input.choice
   const notTaken = notTakenBuild(input)
   if (O.isSome(notTaken)) return notTaken.value
@@ -122,7 +123,7 @@ export const matchBuild = Effect.fnUntraced(function* (input: {
         lostHold({ ...against, table, columns })
       )
   if (O.isSome(hold)) return held(hold.value)
-  const command = yield* columnPick({ importId, opening: read.opening, at, head, field, column })
+  const command = yield* columnPick({ importId, opening: read.opening, at, head, field, column, step: O.some(id) })
   return ChoiceBuild.cases.Ready.make({ command })
 })
 

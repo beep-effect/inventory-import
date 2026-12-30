@@ -23,7 +23,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { editBuild, matchBuild } from "@inventory/catalog-domain/Delivery/ChoiceCommand.rules"
 import {
@@ -145,7 +145,6 @@ type NextOf<Kind extends NextDeliveryKind> = Extract<NextDelivery, { readonly ki
 
 const sameNext = S.toEquivalence(NextDelivery)
 
-const newKey = () => UploadKey.make(SecureRandom.uuidV4Unsafe())
 const newId = () => FrozenCommand.fields.id.make(SecureRandom.uuidV4Unsafe())
 
 /** The draft as it is saved now, or none when the person has paused it or let it go since the run read it. */
@@ -168,8 +167,7 @@ const upload = Effect.fnUntraced(function* (input: {
   const delivery = yield* DraftDelivery
   const record = yield* DraftRecord
   const answer = yield* delivery.begin(UploadStart.make(Struct.assign(start, { key })))
-  const nextKey = newKey()
-  yield* record.change({ draftId, step: (draft) => begun({ draft, key, answer, nextKey }) })
+  yield* record.change({ draftId, step: (draft) => begun({ draft, key, answer }) })
   if (!UploadStanding.is.Bound(answer.stands) && !UploadStanding.is.Uploading(answer.stands)) return O.none()
   yield* Effect.forEach(chunks, (chunk) => delivery.put({ uploadId: answer.id, chunk }), {
     concurrency: 1,
@@ -293,7 +291,7 @@ const takeBack = Effect.fnUntraced(function* (input: {
   const commandId = newId()
   const built = yield* Change.match(found.value.made, {
     Match: ({ choice }): Effect.Effect<ChoiceBuild, DeliveryStopped | S.SchemaError> =>
-      matchTakeBack({ ...against, choice }),
+      matchTakeBack({ ...against, choice, step: takeBackStep(commandId) }),
     Edit: ({ row, patch, observed }): Effect.Effect<ChoiceBuild, DeliveryStopped | S.SchemaError> =>
       Effect.flatMap(delivery.under({ importId, change }), (under) =>
         editTakeBack({ ...against, row, patch, observed, step: takeBackStep(commandId), under })
