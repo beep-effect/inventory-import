@@ -41,6 +41,7 @@ const row = Match.type<Rejections["Row"]>().pipe(
     ImportNotFound: notSaved,
     NotOpen: namedAndDropped,
     ConfirmedSince: namedAndDropped,
+    WithdrawnSince: namedAndDropped,
     GroupedSince: byTheGroupsRows,
     DecidedSince: held,
     PutBackSince: held,

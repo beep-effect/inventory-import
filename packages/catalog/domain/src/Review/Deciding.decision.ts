@@ -30,6 +30,7 @@ import {
   ARowIsDecidedOnlyOnAnOpenImport,
   ARowsActSawTheLastGroupAct,
   AViewerChangesNoRow,
+  AWithdrawnStepIsNeverDecided,
   AnActIsMadeOnTheMatchingNow,
   AnActIsOfThisOpening,
   AnActKeepsWhichDecisionItReplaces,
@@ -74,6 +75,7 @@ export class Deciding extends Domain.Decision(
     transitions: {
       ARowIsDecidedOnlyOnAnOpenImport,
       AnActIsOfThisOpening,
+      AWithdrawnStepIsNeverDecided,
       ARowsActSawTheLastGroupAct,
       ADecisionIsReplacedOnlyByAnActThatSawIt,
       ADecisionIsMadeOnAScreenThatHasTheRowsLastUndo,

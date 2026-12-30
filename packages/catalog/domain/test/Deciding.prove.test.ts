@@ -1,6 +1,6 @@
 /**
  * Proves `Deciding`, the decision behind every act on one row, for every state of the import and the row and every
- * input: its own 26 rules, and every rule of the two aggregates it records on. A rule that is no longer proved fails
+ * input: its own 27 rules, and every rule of the two aggregates it records on. A rule that is no longer proved fails
  * here by name, with the state and the command the solver found. Seconds; it runs in `prove`, which turbo replays
  * until the model's files or the pinned library change.
  *
@@ -38,7 +38,8 @@ layer(NodeServices.layer)("Deciding", (it) => {
       expect(report.accepted, said).toBe(true)
       // Past 4,096 paths the prover proves nothing: a rule or a check that adds paths shows here first.
       // The notice and redo marker are forwarded as decoded values without branching on their wire fields.
-      expect(report.paths, said).toBe(410)
+      // The withdrawn step adds 12: it is asked once, after the import is known to be open.
+      expect(report.paths, said).toBe(422)
       // Every check of every schema is one the prover reads, so a broken rule comes back with its counterexample.
       expect(report.unread).toEqual([])
       expect(report.unkept).toEqual([])

@@ -149,6 +149,24 @@ export class MatchedSince extends Domain.Rejection(
 }
 
 /**
+ * The sender withdrew this choice before it arrived
+ *
+ * **Details**
+ *
+ * A `WithdrawAct` of the same member named the choice's step in this opening. A copy that arrives late is refused, so
+ * what the person undid is never recorded.
+ *
+ * @category errors
+ */
+export class WithdrawnSince extends Domain.Rejection(
+  "WithdrawnSince",
+  {},
+  $I.named("WithdrawnSince", { description: "The sender withdrew this choice before it arrived" })
+) {
+  static readonly is = S.is(this)
+}
+
+/**
  * This import is still being taken back. Try again in a moment.
  *
  * **Details**

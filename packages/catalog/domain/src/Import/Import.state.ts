@@ -17,11 +17,14 @@ import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
 import { ConfirmPlanHistory, unrecordedPlanHistory } from "./values/ConfirmPlanHistory.value.ts"
+import { WithdrawnActs } from "./values/WithdrawnActs.value.ts"
 
 /** Where every count of an open import starts. */
 const zero = Effect.succeed(0)
 /** No pass of this opening has ended yet. */
 const noPass = Effect.succeed("")
+/** No choice of this opening was withdrawn yet. */
+const noneWithdrawn = Effect.succeed("")
 const unrecorded = Effect.succeed(ConfirmPlanHistory.make({ accepted: unrecordedPlanHistory, fenced: "" }))
 const decodedPlanHistory = ConfirmPlanHistory.pipe(S.withDecodingDefaultTypeKey(unrecorded))
 const planHistory = decodedPlanHistory.pipe(S.withConstructorDefault(unrecorded))
@@ -165,6 +168,10 @@ export declare namespace Unstaged {
  * number of the suggestion whose pass is being worked out, and 0 when none is; `lastPass` is what the last pass of this
  * opening did, as the text `PassOutcome` reads.
  *
+ * `withdrawn` is every choice withdrawn in this opening (`WithdrawnActs`), and only of this opening: a reopen starts it
+ * empty, since a confirm raised `confirms` and a choice made before it is refused by its `opening` from then on. None
+ * is dropped while its choice could still arrive. Each takes about 80 characters, and no limit is set.
+ *
  * **Example** (Stage an import with its counts at zero)
  *
  * ```ts
@@ -228,6 +235,13 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
       }),
       S.withConstructorDefault(noPass),
       S.withDecodingDefaultTypeKey(noPass)
+    ),
+    withdrawn: WithdrawnActs.pipe(
+      S.annotateKey({
+        description: "The choices withdrawn in this opening, each member's own, as one text; empty before the first"
+      }),
+      S.withConstructorDefault(noneWithdrawn),
+      S.withDecodingDefaultTypeKey(noneWithdrawn)
     )
   }).pipe($I.annotate("Open", { description: "An import that is open for review" }))
 ) {
@@ -245,6 +259,7 @@ export declare namespace Open {
     readonly suggestions: number
     readonly passAt?: number
     readonly lastPass?: string
+    readonly withdrawn?: WithdrawnActs.Encoded
     readonly pendingCreates?: number
     readonly pendingUpdates?: number
   }

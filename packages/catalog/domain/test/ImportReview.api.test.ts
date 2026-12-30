@@ -57,7 +57,7 @@ import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.valu
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
 import { ReviewProgress } from "@inventory/catalog-domain/Draft/values/ImportReviewRead.value"
-import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ConfirmedSince, WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -482,6 +482,7 @@ describe("ImportReview, read right after the act it follows", () => {
       | AlreadyStaged
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | GroupedSince
       | DecidedSince
@@ -510,6 +511,7 @@ describe("ImportReview, read right after the act it follows", () => {
       | AlreadyStaged
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | ReviewMovedOn
       | GroupedSince
@@ -577,6 +579,7 @@ describe("ImportReview, read right after the act it follows", () => {
       | AlreadyStaged
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | S.SchemaError
       | QueryError<typeof ImportReview>
@@ -584,7 +587,7 @@ describe("ImportReview, read right after the act it follows", () => {
       Scope.Scope
     > {
       const { asAna } = yield* staged
-      const match = yield* asAna.member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })
+      const match = yield* asAna.member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0, step: O.none() })
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: match.commits })
       expect(read).toMatchObject({ namesByChange: { "1": "Ana at save" } })
       const byHeading = yield* ColumnsText.decodeUnknownEffect(columnsByHeading)
@@ -603,13 +606,25 @@ describe("ImportReview, the review it runs", () => {
     "a hand match: the choices read back from the columns, each with its matching, and the mapping",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | QueryError<typeof ImportReview> | CommandIdReused,
+      | AlreadyStaged
+      | NotOpen
+      | ConfirmedSince
+      | WithdrawnSince
+      | MatchedSince
+      | QueryError<typeof ImportReview>
+      | CommandIdReused,
       Scope.Scope
     > {
       const { asAna } = yield* staged
-      const first = yield* asAna.member.MatchColumn({ importId, columns: uomUnit, saw: 0, opening: 0 })
+      const first = yield* asAna.member.MatchColumn({ importId, columns: uomUnit, saw: 0, opening: 0, step: O.none() })
       yield* asAna.member.ImportReview({ importId }, { atLeast: first.commits })
-      const second = yield* asAna.member.MatchColumn({ importId, columns: uomUnitTagsNone, saw: 1, opening: 0 })
+      const second = yield* asAna.member.MatchColumn({
+        importId,
+        columns: uomUnitTagsNone,
+        saw: 1,
+        opening: 0,
+        step: O.none()
+      })
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: second.commits })
       // The unit from column G since the first matching, the tags none on purpose since the second; the fields whose
       // columns their headings give are no choice.
@@ -766,6 +781,7 @@ describe("ImportReview, before the rows of an act are written", () => {
       | AlreadyStaged
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | GroupedSince
       | DecidedSince

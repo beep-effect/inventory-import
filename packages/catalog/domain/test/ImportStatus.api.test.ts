@@ -40,7 +40,7 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
-import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ConfirmedSince, WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -213,7 +213,7 @@ const stagedAndMatched = Effect.gen(function* () {
     .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading }, { consistency: "strong" })
     .pipe(Effect.catchTag("NotUploading", Effect.die))
   const matched = yield* asAna.member.MatchColumn(
-    { importId, columns: skuInA, saw: 0, opening: 0 },
+    { importId, columns: skuInA, saw: 0, opening: 0, step: O.none() },
     { consistency: "strong" }
   )
   return { ...host, asAna, receipts: [staged, matched] as const }
@@ -235,7 +235,7 @@ describe("ImportStatus, before the view has applied an act", () => {
     "a read without the act's receipt answers as before the act, and one with it waits and answers the act",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | StatusReadError | CommandIdReused,
+      AlreadyStaged | NotOpen | ConfirmedSince | WithdrawnSince | MatchedSince | StatusReadError | CommandIdReused,
       Scope.Scope
     > {
       const host = yield* hostedOver(manualMemoryOnTestClock)
@@ -245,7 +245,7 @@ describe("ImportStatus, before the view has applied an act", () => {
         .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
         .pipe(Effect.catchTag("NotUploading", Effect.die))
       yield* host.drain
-      const act = yield* member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })
+      const act = yield* member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0, step: O.none() })
       const waiting = yield* member.ImportStatus.get(importId, { atLeast: act.commits }).pipe(
         Effect.forkChild({ startImmediately: true })
       )
@@ -273,6 +273,7 @@ describe("ImportActs, read in process through Session", () => {
       | ConsistencyTimeout
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | RpcClientError
       | CommandIdReused,
@@ -317,7 +318,9 @@ describe("ImportActs, read in process through Session", () => {
       yield* remove(priya)
       yield* assertRefused({ acts: viewer.ImportActs, key: importId })
 
-      yield* editor.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }).pipe(Effect.flatMap(draftsApplied))
+      yield* editor
+        .MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0, step: O.none() })
+        .pipe(Effect.flatMap(draftsApplied))
       yield* assertRefused({ acts: other.ImportActs, key: importId })
       yield* assertRefused({ acts: viewer.ImportActs, key: importId })
     }, Effect.scoped)
@@ -334,6 +337,7 @@ describe("ImportActs, read in process through Session", () => {
       | ConsistencyTimeout
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | RpcClientError
       | NoSuchElementError
@@ -350,7 +354,7 @@ describe("ImportActs, read in process through Session", () => {
       expect(ColumnMatched.Event.is(first.event)).toBe(true)
       expect(first).toMatchObject({ envelope: { seq: 1 }, event: { change: 1 } })
       yield* asAna.member
-        .MatchColumn({ importId, columns: skuInB, saw: 1, opening: 0 })
+        .MatchColumn({ importId, columns: skuInB, saw: 1, opening: 0, step: O.none() })
         .pipe(Effect.flatMap(draftsApplied))
       const page = yield* acts.list(importId)
       expect(A.map(page.entries, (entry) => entry.envelope.seq)).toEqual([1, 2])
@@ -381,7 +385,7 @@ describe("ImportActs, read in process through Session", () => {
       expect(watched).toMatchObject({ cursor: 2, state: { event: { change: 2 } } })
 
       yield* asAna.member
-        .MatchColumn({ importId, columns: skuInA, saw: 2, opening: 0 })
+        .MatchColumn({ importId, columns: skuInA, saw: 2, opening: 0, step: O.none() })
         .pipe(Effect.flatMap(draftsApplied))
       const live = yield* Queue.take(frames)
       const latest = yield* Queue.take(snapshots)
@@ -392,7 +396,7 @@ describe("ImportActs, read in process through Session", () => {
       expect(latest).toMatchObject({ cursor: 3, state: { event: { change: 3 } } })
       yield* remove(priya)
       yield* asAna.member
-        .MatchColumn({ importId, columns: skuInB, saw: 3, opening: 0 })
+        .MatchColumn({ importId, columns: skuInB, saw: 3, opening: 0, step: O.none() })
         .pipe(Effect.flatMap(draftsApplied))
       const refused = yield* Effect.result(NotPermitted.make({ required: "viewer" }))
       const endedFeed = yield* Fiber.join(following)
@@ -419,7 +423,14 @@ describe("ImportStatus, read in process through Session", () => {
     "a member reads the status and place the import's events imply, a viewer included",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | ConsistencyTimeout | NotOpen | ConfirmedSince | MatchedSince | StatusReadError | CommandIdReused,
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | NotOpen
+      | ConfirmedSince
+      | WithdrawnSince
+      | MatchedSince
+      | StatusReadError
+      | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, asAna, receipts } = yield* stagedAndMatched
@@ -442,6 +453,7 @@ describe("ImportStatus, read in process through Session", () => {
       | ConsistencyTimeout
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | ReviewMovedOn
       | StillBeingTakenBack
@@ -497,6 +509,7 @@ describe("ImportStatus, read in process through Session", () => {
       | ConsistencyTimeout
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | ReviewMovedOn
       | StillBeingTakenBack
@@ -593,6 +606,7 @@ describe("ImportStatus, read in process through Session", () => {
       | ConsistencyTimeout
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | RpcClientError
       | StorageUnavailable
@@ -624,6 +638,7 @@ describe("ImportStatus, read in process through Session", () => {
       | ConsistencyTimeout
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | RpcClientError
       | StorageUnavailable
@@ -667,7 +682,13 @@ describe("ImportStatus, read in process through Session", () => {
     "both history reads refuse another organization and a member removed after sign-in",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | QueryError<typeof MySteps> | CommandIdReused,
+      | AlreadyStaged
+      | NotOpen
+      | ConfirmedSince
+      | WithdrawnSince
+      | MatchedSince
+      | QueryError<typeof MySteps>
+      | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, remove, receipts } = yield* stagedAndMatched
@@ -693,7 +714,14 @@ describe("ImportStatus, read in process through Session", () => {
     "a member removed while watching receives nothing more: the watch ends at the next change as for an import that does not exist",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      AlreadyStaged | ConsistencyTimeout | NotOpen | ConfirmedSince | MatchedSince | StatusReadError | CommandIdReused,
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | NotOpen
+      | ConfirmedSince
+      | WithdrawnSince
+      | MatchedSince
+      | StatusReadError
+      | CommandIdReused,
       Scope.Scope
     > {
       const { clientsAs, remove, asAna, receipts } = yield* stagedAndMatched
@@ -708,7 +736,7 @@ describe("ImportStatus, read in process through Session", () => {
       const before = yield* Queue.take(delivered)
       expect(before).toMatchObject({ state: openAtOne })
       yield* remove(priya)
-      yield* asAna.member.MatchColumn({ importId, columns: skuInB, saw: 1, opening: 0 })
+      yield* asAna.member.MatchColumn({ importId, columns: skuInB, saw: 1, opening: 0, step: O.none() })
       const ended = yield* Fiber.join(watching)
       expect(ended).toEqual(notThere)
       // The change that ended it was never delivered, and a new read by the removed member is refused too.
