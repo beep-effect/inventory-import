@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -106,6 +107,20 @@ const shape = (input: {
     })
   )
 
+/** The answer to a reader of an inventory that is no longer served. It names the one to read instead. */
+const replaced = (handle: string) =>
+  HttpServerResponse.fromWeb(
+    Response.json([{ headers: { control: "must-refetch" } }], { status: 409, headers: { "electric-handle": handle } })
+  )
+
+/** What a request says of its reader: the inventory it reads, whether it starts and whether it waits for a change. */
+const askedOf = ({ searchParams }: URL) => ({
+  handle: O.fromNullishOr(searchParams.get("handle")),
+  cursor: searchParams.get("cursor") === "1" ? "2" : "1",
+  live: searchParams.has("live"),
+  starts: searchParams.get("offset") === "-1"
+})
+
 /**
  * The inventory as the site serves it.
  *
@@ -135,27 +150,22 @@ export const syntheticInventory = Effect.fn("OfflineMeasure.syntheticInventory")
   const empty = yield* answerOf({ items: [], generation: generations.empty, position: 2 })
   const released = yield* Deferred.make<void>()
   const upToDate = [{ headers: { control: "up-to-date" } }]
+  const now = Deferred.isDone(released).pipe(
+    Effect.map((gone) =>
+      gone ? { gone, handle: "second", messages: empty } : { gone, handle: "first", messages: full }
+    )
+  )
   const inventory: SyntheticInventory["shape"] = Effect.fnUntraced(
     function* (url): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
+      const { cursor, handle: asked, live, starts } = askedOf(url)
       // An open request waits for a change, as the real feed's does.
-      if (url.searchParams.has("live") && !(yield* Deferred.isDone(released)))
-        yield* Deferred.await(released).pipe(Effect.timeoutOption("20 seconds"))
-      const gone = yield* Deferred.isDone(released)
-      const handle = gone ? "second" : "first"
-      const cursor = url.searchParams.get("cursor") === "1" ? "2" : "1"
-      const asked = url.searchParams.get("handle")
-      if (asked !== null && asked !== handle)
-        return HttpServerResponse.fromWeb(
-          Response.json([{ headers: { control: "must-refetch" } }], {
-            status: 409,
-            headers: { "electric-handle": handle }
-          })
-        )
-      if (url.searchParams.get("offset") !== "-1") {
-        if (url.searchParams.has("live") && gone) yield* Effect.sleep("20 seconds")
-        return shape({ messages: upToDate, handle, cursor })
-      }
-      return shape({ messages: gone ? empty : full, handle, cursor })
+      if (live) yield* Deferred.await(released).pipe(Effect.timeoutOption("20 seconds"))
+      const { gone, handle, messages } = yield* now
+      if (O.exists(asked, (one) => one !== handle)) return replaced(handle)
+      if (starts) return shape({ messages, handle, cursor })
+      // Nothing changes after the release, so an open request then waits its full time.
+      if (live && gone) yield* Effect.sleep("20 seconds")
+      return shape({ messages: upToDate, handle, cursor })
     }
   )
   const head = Deferred.isDone(released).pipe(

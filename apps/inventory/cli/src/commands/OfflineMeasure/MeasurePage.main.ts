@@ -14,10 +14,7 @@ import * as Effect from "effect/Effect"
 import { constVoid } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
-import * as Queue from "effect/Queue"
 import * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -27,14 +24,11 @@ import { Coverage } from "@inventory/catalog-contract/Comparison/values/Coverage
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
-import { readLocalCsv } from "@inventory/catalog-web/Reading/LocalCsv.rules"
-import { ReadMessage, isLast } from "@inventory/catalog-web/Reading/Reader.rules"
-import { ReadRequest } from "@inventory/catalog-web/Reading/values/ReadRequest.value"
-import { ReaderReply } from "@inventory/catalog-web/Reading/values/ReaderReply.value"
-import { StagedRows } from "@inventory/catalog-web/Reading/values/StagedRows.value"
+import { readLocalFile } from "@inventory/catalog-web/Reading/LocalFile.rules"
+import type { LocalFile } from "@inventory/catalog-web/Reading/values/LocalFile.value"
 import { MemberKey } from "@inventory/kernel/Member"
 
 import { $I } from "../../../../src/internal/identity.ts"
@@ -163,72 +157,16 @@ const open = Effect.gen(function* () {
   return yield* look
 })
 
-// The reader worker the upload screen starts. The screen's own starter is private to its package.
-const reader = (request: ReadRequest) =>
-  Stream.callback<ReadMessage, NotReady | S.SchemaError>(
-    Effect.fnUntraced(function* (queue): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
-      const wire = yield* ReadRequest.encodeEffect(request)
-      const worker = yield* Effect.acquireRelease(
-        Effect.sync(
-          () =>
-            new Worker(new URL("../../../../../../packages/catalog/web/src/Reading/Reader.main.ts", import.meta.url), {
-              type: "module"
-            })
-        ),
-        (worker) => Effect.sync(() => worker.terminate())
-      )
-      yield* Effect.sync(() => {
-        const fail = (reason: string) => Queue.failCauseUnsafe(queue, Cause.fail(NotReady.make({ reason })))
-        worker.onmessage = ({ data }: MessageEvent<unknown>) =>
-          O.match(ReaderReply.decodeUnknownOption(data), {
-            onNone: () => fail("The reader sent an unreadable answer"),
-            onSome: (message) => {
-              Queue.offerUnsafe(queue, message)
-              if (isLast(message)) Queue.endUnsafe(queue)
-            }
-          })
-        worker.onerror = () => fail("The reader stopped")
-        worker.postMessage(wire)
-      })
-    })
-  )
-
-const readWorkbook = Effect.fnUntraced(function* (file: File): Effect.fn.Return<StagedTable, NotReady | S.SchemaError> {
-  let head = O.none<StagedHead>()
-  let rows = A.empty<StagedRows>()
-  const problem = (reason: string) => Effect.fail(NotReady.make({ reason }))
-  yield* reader(ReadRequest.make({ file, sheet: O.none() })).pipe(
-    Stream.runForEach(
-      ReadMessage.$match({
-        Progress: () => Effect.void,
-        Head: Effect.fnUntraced(function* (message): Effect.fn.Return<void, S.SchemaError> {
-          head = yield* S.decodeEffect(StagedHead)(message.head).pipe(Effect.asSome)
-        }),
-        Chunk: Effect.fnUntraced(function* (message): Effect.fn.Return<void, S.SchemaError> {
-          const part = yield* StagedRows.decodeEffect(message.rows)
-          rows = A.append(rows, part)
-        }),
-        Done: () => Effect.void,
-        Refused: (message) => problem(message.problem.problem),
-        Moved: () => problem("The file moved while it was read"),
-        Outdated: () => problem("The reader did not load"),
-        Crashed: ({ message }) => problem(message)
-      })
-    )
-  )
-  const found = yield* Effect.fromOption(head).pipe(Effect.mapError(NotReady.because("The reader sent no heading")))
-  return StagedTable.make(Struct.assign(found, { rows: A.flatten(rows) }))
-})
+const tableOf = ({ chunks, start }: Pick<LocalFile, "chunks" | "start">) =>
+  StagedTable.make(Struct.assign(start.head, { rows: A.flatMap(chunks, (part) => part.rows) }))
 
 const read = Effect.gen(function* () {
   const file = yield* chosenFile
-  if (Str.endsWith(".csv")(file.name)) {
-    const { start } = yield* readLocalCsv({ file, key: SecureRandom.uuidV4Unsafe(), onProgress: constVoid })
-    return Seen.make({ rows: O.some(start.rowCount) })
-  }
-  const found = yield* readWorkbook(file)
-  MutableRef.set(table, O.some(found))
-  return Seen.make({ rows: O.some(found.rows.length) })
+  const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
+  const found = yield* readLocalFile({ file, sheet: O.none(), key, onProgress: constVoid })
+  // Choosing a CSV gives the review its rows. Kept here too, they would count in the memory of every later phase.
+  if (O.isSome(found.workbook)) MutableRef.set(table, O.some(tableOf(found)))
+  return Seen.make({ rows: O.some(found.start.rowCount) })
 })
 
 // The one place that times the save alone, inside the app's own path from a chosen file to a draft.
@@ -251,11 +189,10 @@ const choose = Effect.gen(function* () {
   const draft = yield* restore({ access, owner: timed.owner, file: O.some(file), progress: constVoid })
   const found = yield* Effect.fromOption(draft).pipe(Effect.mapError(NotReady.because("No draft was saved")))
   const { source } = found
-  const rows = A.flatMap(source.chunks, (part) => part.rows)
-  MutableRef.set(table, O.some(StagedTable.make(Struct.assign(source.start.head, { rows }))))
+  MutableRef.set(table, O.some(tableOf(source)))
   return Seen.make(
     Struct.assign(keep(found), {
-      rows: O.some(rows.length),
+      rows: O.some(source.start.rowCount),
       saving: timed.saving.pipe(MutableRef.get, O.map(Duration.millis))
     })
   )

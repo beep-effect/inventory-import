@@ -40,6 +40,8 @@
     // Only the local CSV build gives Vite this service worker by path and resolves its migration fixture by path.
     "apps/inventory/src/web/Offline/Shell.main.ts",
     "packages/catalog/local/test/BrowserUpgrade.ts",
+    // `offline-measure` gives Vite this page by path.
+    "apps/inventory/cli/src/commands/OfflineMeasure/MeasurePage.main.ts",
     // Imports.slow.test.ts passes the confirmed read to this Bun entry point over stdin.
     "packages/ontology/src/catalog.main.ts",
     // `hook build` gives Bun this entry by path, in the shared hook checkout, and bundles it into one file.

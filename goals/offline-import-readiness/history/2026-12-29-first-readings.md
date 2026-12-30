@@ -6,7 +6,7 @@ description: Three runs of six file sizes through the reader, the database worke
 
 # The first offline readings
 
-Read on 2026-12-29 with the measuring command at commit `9c0451a9512bc4d13e63636cd93fd7b15c5c7222`. A 50,000-row file was read, saved, reviewed and reopened in every quiet run. Its first save took 15 to 26 seconds, and a tab gives up after 30. In one run beside another session's heavy job the save did not finish in time and was refused.
+Read on 2026-12-29 with the measuring command at commit `9c0451a9512bc4d13e63636cd93fd7b15c5c7222`. A 50,000-row file was read, saved, reviewed and reopened in every quiet run. Its first save took 15 to 26 seconds. A tab gives up after 30, but the two times do not cover the same work ([below](#time)). In one run beside another session's heavy job the save did not finish in time and was refused.
 
 When the disk is full, deleting the copied inventory does not free room for a save. No limit is set or proposed here.
 
@@ -45,10 +45,12 @@ Seconds, for runs 1, 2 and 3.
 | Workbook, 5,000 rows | 192,963 | 2.4, 2.3, 2.6 | | 2.0, 1.5, 1.5 | | | |
 | Workbook, 5,000 long rows | 3,125,403 | 2.1, 1.8, 1.8 | | 0.9, 0.9, 0.8 | | | |
 
-- Staging is the save alone, from the request to the committed answer. Choosing a file also reads it again and keeps a copy of it. All of that took 22 to 34 seconds for the two files of 50,000 rows.
+- Staging runs from the page's request to the committed answer. It includes the permission checks before and after, the storage estimate and the encoding of the whole source ([Owner.browser.ts](../../../apps/inventory/src/web/Offline/Owner.browser.ts)). The 30-second limit starts only when the encoded request is sent and ends with the worker's answer, so the room left under it is larger than these times suggest. How much larger was not measured. Choosing a file also reads it again and keeps a copy of it. All of that took 22 to 34 seconds for the two files of 50,000 rows.
+- One saved edit ends with the committed answer in the page. In the app a review of the whole file follows it, and that time is not included.
 - Reopening is a new browser on the same profile, from the permission check to the draft in the page. The review after it is not included.
 - The long rows bring the CSV just under the reader's 10 MiB and the workbook just under its 3 MiB.
 - A workbook stops after the review, because the local package cannot save one yet.
+- The readings at `9c0451a` read the CSV with `readLocalCsv` and the workbook with a copy of the reader's starter in the measuring page. The page now reads both with [`readLocalFile`](../../../packages/catalog/web/src/Reading/LocalFile.rules.ts), around the same worker. The readings were not repeated.
 
 ## Peak memory
 
@@ -109,9 +111,16 @@ The page gives up on a request after 30 seconds and says `Busy`. The record does
 
 What this says for step 4:
 
-- **A failed write looks like any other failed save.** The browser's reason is `QuotaExceededError`, but the driver keeps only `Transaction` and the page gets `Save`. Telling a full disk from another failure needs the driver to pass the reason on.
+- **A failed write looks like any other failed save.** The browser's reason is `QuotaExceededError`, but the page gets only `Save`. Telling a full disk from another failure needs the reason passed on at each place that drops it:
+  - [Database.service.ts](../../../packages/drivers/pglite/src/Database.service.ts) turns every failed transaction into `Transaction`.
+  - [draftStore.ts](../../../packages/catalog/local/src/internal/draftStore.ts), lines 27 and 28, and [inventoryReplica.ts](../../../packages/catalog/local/src/internal/inventoryReplica.ts), lines 68 and 69, do the same to every failed query.
+  - [owner.ts](../../../packages/catalog/local/src/internal/owner.ts), lines 96 to 98, answers any cause with `Failed`.
+  - [Owner.browser.ts](../../../apps/inventory/src/web/Offline/Owner.browser.ts) turns that answer into `Save` (line 245) or, for a comparison, `Busy` (line 255).
 - **After it, the database answers nothing until there is room.** Reading the draft failed too. Reading worked again with about 4 MB free, and not with 2 MB.
-- **The refused edit did not come back later.** With room again, and in a new browser, the draft was at the last saved revision.
+- **The refused edit did not come back in these runs, but the code allows it to.** With room again, and in a new browser, the draft was at the last saved revision. The runs do not show which statement failed, so this is no rule.
+  - PGlite runs a statement in memory and then copies its changed files to IndexedDB (`syncToFs`). A failed copy does not undo the statement, and after the next one PGlite again copies every file that differs. Effect's client sends `BEGIN` and `COMMIT` as ordinary statements, and `PgliteClient.ts` passes no `onCommitFailure`.
+  - If the edit's own `COMMIT` is the first write to meet the full disk, the edit is committed in memory while the page says it was not saved. The next statement that finds room stores it. The draft is then one revision further, and trying the edit again at the old revision is refused as out of date (`draftStore.ts`, line 171).
+  - These runs waited 35 seconds after lowering the limit with the feed live. The feed answers every 20 seconds and the worker then writes its place in the feed. That write probably failed first, and the edit then stopped at `BEGIN`. This was read in the code and not seen in a run.
 - **Dropping the copy did not free room.** While the disk was full the copy could not be dropped. With room, dropping 20,000 items raised the stored bytes by 0.6 MB. The next save at the first limit was refused.
 
 So releasing the copied inventory with today's delete and saving once more does not rescue a save. Whether another way of dropping it does is for step 4 to try: a smaller file, a table emptied with `TRUNCATE`, or the copy in a database of its own.

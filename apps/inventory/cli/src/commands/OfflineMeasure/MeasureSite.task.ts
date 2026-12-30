@@ -16,8 +16,6 @@ import * as HttpServer from "effect/http/HttpServer"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
-import { build } from "vite"
-
 import { App } from "../../App.service.ts"
 import { JourneyFailed } from "../Journey/Journey.errors.ts"
 import { Journey } from "../Journey/Journey.service.ts"
@@ -54,6 +52,10 @@ export const measureSite = Effect.fn("OfflineMeasure.site")(function* (input: {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
   const site = `${folder}/site`
+  // Loaded here, so that the app's other commands start without Vite.
+  const { build } = yield* step(() => import("vite")).pipe(
+    Effect.mapError(() => JourneyFailed.make({ message: "Vite did not load." }))
+  )
   yield* step(() =>
     build({
       configFile: false,
