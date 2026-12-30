@@ -331,10 +331,9 @@ it.effect("ImportActs records a row act and both parts of a group act once befor
     Story.view(CatalogRecords, `org_prairie|Import|${id}`, (count) => expect(count).toBe(1)),
     Story.view(ImportStatus, life, { status: "Open", changes: 0 }),
     Story.query(ImportReview, { importId: id }, (read) => expect(reviewed(read)).toEqual({ place: 0, rows: [] })),
-    // Nothing is stored under the file, so the items the review is compared with are one empty page, the last.
-    Story.query(ImportReviewItems, { importId: id }, (page) => {
-      expect([page.entries, page.cursor]).toEqual([[], null])
-    }),
+    // The story keeps no file for the import, so a page of its items is refused, never answered as an empty last one.
+    Story.query(ImportReviewItems, { importId: id }),
+    Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(act({ step: rowAct.step, saw: 0, sawGroup: 0, covered: false, flags: rowAct.flags })),
     Story.then(row12, decided(rowAct)),
     Story.then(life, counted(rowAct)),

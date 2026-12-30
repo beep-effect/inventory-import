@@ -368,6 +368,12 @@ describe("the stored items a review is compared against, when they are more than
       // Asked with no cursor, from the start; and as few as the caller says.
       const one = yield* asAna.member.ImportReviewItems({ importId }, { take: 1 })
       expect([A.map(one.entries, skuKey), one.cursor]).toEqual([["HBM-0008"], "HBM-0008"])
+      // Removed between two pieces: an empty last page would end the review as whole, with items missing.
+      const removed = yield* asAna.server.RemoveImport({ importId, seen: 0 })
+      const gone = yield* asAna.member
+        .ImportReviewItems({ importId }, { after: "NUT-0008", atLeast: removed.commits })
+        .pipe(Effect.flip)
+      expect(gone).toEqual(ImportNotFound.make({ reason: NoImportThere }))
     }, Effect.scoped)
   )
 })

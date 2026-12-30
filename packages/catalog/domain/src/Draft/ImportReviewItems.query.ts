@@ -29,7 +29,7 @@ import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
-import { requireReader } from "../Import/ImportReader.rules.ts"
+import { notThere, requireReader } from "../Import/ImportReader.rules.ts"
 import { ImportStatus } from "../Import/ImportStatus.view.ts"
 import { storedPieceOf, storedUnderFile } from "../Review/StoredUnderFile.rules.ts"
 import { $I } from "../internal/identity.ts"
@@ -87,6 +87,9 @@ export const ImportReviewItemsLive = ImportReviewItems.toLayer(
       yield* requireReader({ state: yield* imports.get(Import.ref(importId)), sessions })
       const staging = yield* Effect.asSome(stagingOf({ status, importId }))
       const compared = yield* store.compared({ importId, staging })
+      // No file: the import was removed since its review's first answer. An empty last page would end that review as
+      // whole with items missing, each of them shown as new.
+      if (O.isNone(compared.table)) return yield* notThere
       const { items, itemsAfter } = storedPieceOf({
         storedItems: storedUnderFile(compared).storedItems,
         after: O.orElseSome(O.fromUndefinedOr(after), () => ""),
