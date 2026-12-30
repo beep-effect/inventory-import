@@ -1168,6 +1168,25 @@
       ],
       "outputs": []
     },
+    // Every file a workspace's tests import or name in another workspace is read by the task that runs them, and every
+    // file a package exports from outside its source by that package's `transit` (`beep laws test-reads`). It reads the
+    // code, the manifests and what the tasks declare; which files lie in a folder it reads from git, so of the folders
+    // tests name whole, the app's are inputs here.
+    "test-reads:check": {
+      "inputs": [
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json",
+        "$TURBO_ROOT$/{apps,packages}/**/{package,turbo}.json",
+        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx}",
+        "$TURBO_ROOT$/apps/inventory/{migrations,seeds,public}/**",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.alchemy,.turbo}/**",
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "src/**"
+      ],
+      "outputs": []
+    },
     // Every file of a package with module folders sits in a module its package.json lists, and every test in
     // test/<Module>/ (`beep laws module-folders`). It reads paths and package.json files alone, never a file's text.
     "module-folders:check": {

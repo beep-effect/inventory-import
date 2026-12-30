@@ -597,6 +597,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([
       law("record-counts"),
       law("model-inputs"),
+      law("test-reads"),
       law("collections"),
       law("deprecated"),
       law("literal-case"),

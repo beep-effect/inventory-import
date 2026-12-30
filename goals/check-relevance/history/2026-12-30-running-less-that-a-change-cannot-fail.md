@@ -56,13 +56,14 @@ old reading had missed minutes and the narrower rule finds more that a change co
 
 ## The replay
 
-`bun run beep check replay --last 100` classified the last 100 merged pull requests (#2469 to #2572): 354 commits, 166 of
-them with checks. **It would have skipped 132 job runs, none of them red.** It would have run four red jobs in part, and
+These counts are from after the repairs named below. `bun run beep check replay --last 100` classified the last 100
+merged pull requests (#2470 to #2573): 331 commits, 166 of them with checks. **It would have skipped 132 job runs, none
+of them red.** It would have run four red jobs in part, and
 each part held every task that failed. The command could not see that second case before: it now reads the log of such a
 job and names a failed task the part leaves out.
 
-A wider run over the last 300 merged pull requests, with a throwaway script around the same rules, classified 1,757
-commits, 677 of them with checks. The plan was narrower on 387. It would have run 72 red jobs in part. Turbo's own line
+A wider run over the last 300 merged pull requests, with a throwaway script around the same rules, classified 1,767
+commits, 679 of them with checks. The plan was narrower on 393. It would have run 90 red jobs in part. Turbo's own line
 in each job's log names the tasks that failed, and every one was in the part.
 
 It would have skipped one red job: "Check, test and build (other workspaces)" on #2402, where `@beep/infra#test` failed.
@@ -82,16 +83,26 @@ No merged pull request, of 2,407, changed a lockfile entry and nothing else. The
 ## What a replay cannot show
 
 A replay finds a miss only where a check was red. A narrower plan trusts each task to name what it reads, and some did
-not. The slow tests of `@inventory/access-host`, `@inventory/catalog-host`, `@inventory/knowledge-host` and
-`@inventory/model-app` build the app's own database from its migrations and seeds, and none of the four names those
-files or depends on the app. With a migration that drops a trigger, two tests of the catalog's host failed, and the
-narrower plan had left them out. They used to run beside the data grid's own step, whatever they named.
+not. Two reviews of the branch and a new law found three kinds, each proved with a test that failed while the plan left
+it out. All are repaired.
 
-A scan of every workspace's tests for a file of another place found those four and four more: `@beep/infra` (the seeds),
-`@beep/agent-record` (the ingest driver's worker), `@beep/duckdb` (a command it starts) and `@inventory/ontology` (two
-decisions). All eight now name what they read. The scan looked for written paths, so one built while a test runs could
-be missed, and nothing refuses a new test that reads a file it does not name. The night runs everything and would find
-it, a day late.
+| What was read and not declared | By the tests of | What the plan now does |
+| --- | --- | --- |
+| The app's migrations and seeds | `@inventory/access-host`, `@inventory/catalog-host`, `@inventory/knowledge-host` and `@inventory/model-app` (slow tests), and `@beep/infra` (seeds) | Runs those tests |
+| The catalog screens' sample files, and two decisions | `@inventory/app`, `@inventory/ontology` | Runs those tests |
+| What a started command or worker is made of, and two files that register a server with an agent | `@beep/agent-record`, `@beep/duckdb` | Runs those tests |
+| Files that seven packages export from their `test` folder, such as `@inventory/client/TestWorld` | Every workspace that imports them | Runs every dependant's tasks, as for a file of `src` |
+
+One of them the narrower plan had made worse: a change to `TestWorld` used to run the app's tests and no longer did. The
+rest were missed before it too.
+
+`bun run beep laws test-reads` now refuses such a read. It follows each test's relative imports and holds every file
+that they import or name in another workspace, and every file a package exports from outside `src`, to what the tasks
+declare. With the declaration taken out of any one of the four workspaces that build the app's database, it fails and
+names the test, the folder and the line to add.
+
+It does not see a file that a started command reads (`bun run beep agents`), a path written from the root, or one built
+while the test runs. Those are declared by hand. The night runs everything and would find a miss there, a day late.
 
 ## A workflow that is no longer on the list
 

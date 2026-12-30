@@ -24,7 +24,8 @@ import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/St
 import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { editor, stores } from "./support/database.ts"
+import { stores } from "./support/database.ts"
+import { editor } from "./support/editor.ts"
 import { audit, head, startDraft } from "./support/imports.ts"
 
 layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it) => {

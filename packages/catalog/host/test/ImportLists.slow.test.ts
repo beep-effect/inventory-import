@@ -35,7 +35,8 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { catalogFixtures } from "./support/catalogTables.ts"
-import { databaseServices, editor } from "./support/database.ts"
+import { databaseServices } from "./support/database.ts"
+import { editor } from "./support/editor.ts"
 import { markHeld, startDraft } from "./support/imports.ts"
 
 /** The import store the fixtures stage through, and the list store read back, on one database. */

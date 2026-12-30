@@ -148,6 +148,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset | offered to beep-effect |
 | `misused-spread` | No class instance, iterable or string is spread, in any code file git would commit outside .agents | offered to beep-effect |
 | `model-inputs` | Every file a model reaches through its relative imports is an input of verify | own |
+| `test-reads` | Every file the tests read outside their workspace is an input of their task | own |
 | `module-folders` | Every file of a package with module folders sits in a listed module, every test in test/<Module>/ | offered to beep-effect |
 | `module-headers` | Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one | offered to beep-effect |
 | `native-arrays` | Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call | offered to beep-effect |

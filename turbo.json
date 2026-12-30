@@ -54,18 +54,39 @@
       ],
       "outputs": []
     },
-    // One of its tests starts `beep agents rebuild`, the agent record's command, which its workspace does not depend on.
+    // One of its tests starts `bun run beep agents rebuild`: the agent record's command, which its workspace does not
+    // depend on, and before it the repository's own entry, which hands the words on.
     "@beep/duckdb#test": {
       "dependsOn": ["transit", "@beep/agent-record#transit", "@inventory/patches#generated:write"],
       "env": ["PROPERTY_RUNS"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/{bin.main,Groups.command,Repo.service,Cli.errors}.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Forward/**"
+      ],
       "outputs": []
     },
-    // Its tests start the ingest driver's worker from its source, which its workspace does not depend on.
+    // Its tests start the ingest driver's worker and the briefings' server from their source, `bun run beep agents` and
+    // `bun run beep pr opener-claims` through the repository's own entry, and read the two files that register the
+    // briefings' server with an agent. Its workspace depends on none of them.
     "@beep/agent-record#test": {
-      "dependsOn": ["transit", "@beep/agent-record-ingest#transit", "@inventory/patches#generated:write"],
+      "dependsOn": [
+        "transit",
+        "@beep/agent-record-ingest#transit",
+        "@inventory/agent-briefings-host#transit",
+        "@inventory/patches#generated:write"
+      ],
       "env": ["PROPERTY_RUNS"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/.mcp.json",
+        "$TURBO_ROOT$/.codex/config.toml",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/{bin.main,Groups.command,Repo.service,Cli.errors}.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Forward/**",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Pr/{OpenerClaims.task,Pr.command,Provenance.rules}.ts"
+      ],
       "outputs": []
     },
     // The slow tests of four workspaces build the app's own database, with its migrations and its seeds, and none of
@@ -392,6 +413,37 @@
     "transit": {
       "dependsOn": ["^transit", "@inventory/patches#patches:installed"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!test/**"]
+    },
+    // Seven packages export a fixture, a twin or a corpus that lies in their `test` folder, and other workspaces' tests
+    // import it. Their `transit` leaves out the tests alone, or a change to such a file would reach none of those tests.
+    // `bun run beep laws test-reads` refuses an export its package's `transit` does not read.
+    "@beep/schema#transit": {
+      "dependsOn": ["^transit", "@inventory/patches#patches:installed"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!test/**/*.test.{ts,tsx}"]
+    },
+    "@beep/xlsx#transit": {
+      "dependsOn": ["^transit", "@inventory/patches#patches:installed"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!test/**/*.test.{ts,tsx}"]
+    },
+    "@inventory/catalog-web#transit": {
+      "dependsOn": ["^transit", "@inventory/patches#patches:installed"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!test/**/*.test.{ts,tsx}"]
+    },
+    "@inventory/client#transit": {
+      "dependsOn": ["^transit", "@inventory/patches#patches:installed"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!test/**/*.test.{ts,tsx}"]
+    },
+    "@inventory/model-app#transit": {
+      "dependsOn": ["^transit", "@inventory/patches#patches:installed"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!test/**/*.test.{ts,tsx}"]
+    },
+    "@inventory/review#transit": {
+      "dependsOn": ["^transit", "@inventory/patches#patches:installed"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!test/**/*.test.{ts,tsx}"]
+    },
+    "@inventory/ui#transit": {
+      "dependsOn": ["^transit", "@inventory/patches#patches:installed"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!test/**/*.test.{ts,tsx}"]
     },
     // The search of a whole model under Verify (`*.verify.test.ts`, the "verify" project): every proof again, then
     // every short sequence of commands and the longer walks. Longer than the proofs, so only `bun run check:full`

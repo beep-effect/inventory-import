@@ -76,8 +76,9 @@ import {
   VerificationRow
 } from "../src/internal/authRows.ts"
 
-const app = new URL("../../../../apps/inventory/", import.meta.url)
-const Database = D1Test.layer(D1TestOptions.make({ migrations: new URL("migrations/", app) }))
+const Database = D1Test.layer(
+  D1TestOptions.make({ migrations: new URL("../../../../apps/inventory/migrations/", import.meta.url) })
+)
 
 /** Every table access owns in the database, in the order a row of each can be written. */
 const accessTables: ReadonlyArray<SQLiteTable> = [
