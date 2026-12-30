@@ -6,7 +6,7 @@
 
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 
 import { DatabaseFailure } from "@beep/pglite/Database"
 

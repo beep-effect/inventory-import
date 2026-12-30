@@ -612,9 +612,9 @@ export const Reply = S.Union([
     owner: Uuid,
     applied: S.Natural,
     access: OwnerAccess.pipe(
+      S.annotateKey({ description: "Whether edits are saved when the worker announces itself" }),
       S.withConstructorDefault(Effect.succeed("Writing" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Writing" as const)),
-      S.annotateKey({ description: "Whether edits are saved when the worker announces itself" })
+      S.withDecodingDefaultTypeKey(Effect.succeed("Writing" as const))
     )
   }),
   S.TaggedStruct("Saved", {
@@ -638,9 +638,9 @@ export const Reply = S.Union([
   S.TaggedStruct("Failed", {
     ...envelope,
     because: RefusedBecause.pipe(
+      S.annotateKey({ description: "Why nothing was saved or read" }),
       S.withConstructorDefault(Effect.succeed("Refused" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Refused" as const)),
-      S.annotateKey({ description: "Why nothing was saved or read" })
+      S.withDecodingDefaultTypeKey(Effect.succeed("Refused" as const))
     )
   })
 ]).pipe(
