@@ -21,9 +21,11 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -34,6 +36,7 @@ import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
+import type { Mock } from "vitest"
 import { afterEach, beforeEach, vi } from "vitest"
 
 import { heldReadMembers, makeApiAtoms } from "@inventory/client/Api.runtime"
@@ -42,7 +45,7 @@ import { serverAnswered } from "@inventory/client/Connection.browser"
 import { modelHttpClient, request } from "@inventory/client/Http.browser"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { makeModelAtoms } from "@inventory/client/Model.runtime"
-import { isTransient, isUnreadable } from "@inventory/client/SayError.rules"
+import { isBrokenOff, isTransient, isUnreadable } from "@inventory/client/SayError.rules"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -457,15 +460,37 @@ const cutOffBody = () => {
   )
 }
 
-/** The whole answer to the client's second request, a message a line, as the RPC server writes it: the total is 4. */
-const wholeAnswer = '{"_tag":"Exit","requestId":1,"exit":{"_tag":"Success","value":4}}\n'
+/** The number the client gave the last request it sent, which its answer names. */
+const lastRequest = (fetch: Mock<typeof globalThis.fetch>): string =>
+  A.last(fetch.mock.calls).pipe(
+    O.map(([, init]) => init?.body),
+    O.filter(P.isUint8Array),
+    O.flatMap((body) => Str.match(/"id":(\d+)/)(new TextDecoder().decode(body))),
+    O.flatMap((found) => A.get(found, 1)),
+    O.getOrElse(() => "none")
+  )
 
-/** A counter's row over Effect's own RPC client, whose first answer is cut off and whose second comes whole. */
-const cutOffOnce = Effect.gen(function* () {
-  const fetch = vi
-    .fn<typeof globalThis.fetch>()
-    .mockResolvedValueOnce(cutOffBody())
-    .mockResolvedValueOnce(new Response(wholeAnswer))
+/** The whole answer to the last request, a message a line, as the RPC server writes it: the total is 4. */
+const wholeAnswer = (fetch: Mock<typeof globalThis.fetch>) =>
+  new Response(
+    new ReadableStream<Uint8Array>(
+      {
+        pull: (controller) => {
+          const said = `{"_tag":"Exit","requestId":${lastRequest(fetch)},"exit":{"_tag":"Success","value":4}}\n`
+          controller.enqueue(new TextEncoder().encode(said))
+          controller.close()
+        }
+      },
+      // Written when it is read: the number is not known before the request is sent.
+      { highWaterMark: 0 }
+    )
+  )
+
+/** A counter's row over Effect's own RPC client, whose first `times` answers are cut off and whose next comes whole. */
+const cutOff = Effect.fnUntraced(function* (times: number) {
+  const fetch = vi.fn<typeof globalThis.fetch>()
+  for (const _ of A.range(1, times)) fetch.mockResolvedValueOnce(cutOffBody())
+  fetch.mockResolvedValueOnce(wholeAnswer(fetch))
   const live = CountingApi.layerClientHttp("http://localhost:5173").pipe(
     Layer.provide(modelHttpClient),
     Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch))
@@ -563,20 +588,47 @@ describe("a watched read whose connection was lost", () => {
   it.effect(
     "cut off part way through its body is asked for once more before anything is said",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const t = yield* cutOffOnce
+      const t = yield* cutOff(1)
       const failure = yield* AtomRegistry.getResult(t.registry, t.row, { suspendOnWaiting: true }).pipe(Effect.flip)
       // As Effect's own client says it: the 200 came, and its body did not.
       assertTrue(S.is(RpcClientError.RpcClientError)(failure))
       assertTrue(S.is(HttpClientError.HttpClientErrorSchema)(failure.reason))
       assertTrue(failure.reason.cause instanceof HttpClientError.DecodeError)
       expect(failure.reason.cause.response.status).toBe(200)
-      expect([isUnreadable(failure), isTransient(failure)]).toEqual([true, false])
+      expect([isUnreadable(failure), isBrokenOff(failure), isTransient(failure)]).toEqual([true, true, false])
       expect([t.registry.get(t.row.back), t.asked()]).toEqual([true, 1])
       yield* TestClock.adjust("2 seconds")
       const total = yield* AtomRegistry.getResult(t.registry, t.row, { suspendOnWaiting: true })
       expect([total, t.registry.get(t.row.back), t.asked()]).toEqual([4, false, 2])
       yield* TestClock.adjust("5 minutes")
       expect(t.asked()).toBe(2)
+    })
+  )
+
+  it.effect(
+    "cut off time after time is said after the two quick tries, and asked for every half minute until it comes whole",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* cutOff(4)
+      const tick = (by: Duration.Input) => TestClock.adjust(by).pipe(Effect.andThen(settle))
+      yield* settle
+      yield* tick("2 seconds")
+      yield* tick("2 seconds")
+      expect([t.asked(), t.registry.get(t.row.back), AsyncResult.isFailure(t.registry.get(t.row))]).toEqual([
+        3,
+        false,
+        true
+      ])
+      // Other answers of the server do not hurry it, nor does the browser say anything.
+      serverAnswered(200)
+      yield* tick("29 seconds")
+      expect(t.asked()).toBe(3)
+      yield* tick("1 second")
+      expect(t.asked()).toBe(4)
+      yield* tick("30 seconds")
+      const total = yield* AtomRegistry.getResult(t.registry, t.row, { suspendOnWaiting: true })
+      expect([t.asked(), total]).toEqual([5, 4])
+      yield* tick("5 minutes")
+      expect(t.asked()).toBe(5)
     })
   )
 

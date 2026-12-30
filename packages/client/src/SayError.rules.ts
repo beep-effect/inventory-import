@@ -949,6 +949,15 @@ const metOf = (error: unknown): O.Option<Met> => {
 export const isUnreadable = (error: unknown): boolean => O.exists(metOf(error), Met.guards.Unreadable)
 
 /**
+ * Whether the connection broke an answer off after the server handled its request: of the answers that cannot be read
+ * (`isUnreadable`), the ones another try can bring whole. One over the client's limit is not among them: it is the RPC
+ * client's own defect, and never arrives.
+ *
+ * @category predicates
+ */
+export const isBrokenOff = (error: unknown): boolean => O.exists(httpReason(error), bodyUnread)
+
+/**
  * The one defect the model's server sends in place of any failure its Api does not declare (a defect, an undeclared
  * error). The client recognizes the exact message from `internalError`.
  */

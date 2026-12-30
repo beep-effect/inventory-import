@@ -20,9 +20,11 @@ import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
+import { vi } from "vitest"
 
 import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
@@ -115,6 +117,11 @@ const foundAgain = (row: { readonly rowNumber: number; readonly sku: string; rea
     name: row.name,
     reason: OutcomeReason.cases.AsWritten.make({ text: "Already stored." })
   })
+
+/** An answer the model sent that could not be read. */
+const unread = RpcClientError.RpcClientError.make({
+  reason: RpcClientError.RpcClientDefect.make({ message: "Error decoding HTTP response", cause: undefined })
+})
 
 /** One confirm in an import's history. Only that it is there matters here, not its numbers. */
 const confirmEvent = ImportEvent.cases.Confirmed.make({
@@ -450,6 +457,32 @@ describe("the Result step's read", () => {
       expect(registry.get(shownResultOf(importId))).toEqual(O.none())
       expect(registry.get(shownRowsOf(importId))).toEqual([])
       expect(MutableRef.get(model.asked)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "says nothing of a first answer cut off on its way: the step is still being asked for, and the next one is shown",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      // Only a page in a browser asks again.
+      vi.stubGlobal("window", new EventTarget())
+      yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()))
+      const asked = MutableRef.make(0)
+      const answered = createdAt({ at: importedAt, rows: [bolt] })
+      const model = yield* resultModelWith({
+        counts: Effect.suspend(() =>
+          MutableRef.updateAndGet(asked, Num.increment) === 1 ? Effect.fail(unread) : Effect.succeed(answered)
+        ),
+        pages: [[bolt]]
+      })
+      const registry = yield* resultPage({ model, result: O.some(stored) })
+      registry.mount(importViewOf(importId))
+      registry.mount(resultAnswerOf(importId))
+      yield* settle
+      expect([MutableRef.get(asked), registry.get(resultAnswerOf(importId))]).toEqual([1, AsyncResult.initial(true)])
+      yield* TestClock.adjust("2 seconds")
+      yield* settle
+      const shown = AsyncResult.value(registry.get(resultAnswerOf(importId)))
+      expect([MutableRef.get(asked), O.exists(shown, ResultAnswer.$is("Counted"))]).toEqual([2, true])
     })
   )
 

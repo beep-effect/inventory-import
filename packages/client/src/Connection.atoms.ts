@@ -2,8 +2,9 @@
  * The connection coming back, as the page can tell: the browser says it is online, or the server answers any request;
  * and, while nothing else does, every half minute. A read that could not be made is then asked again by itself, with
  * nothing for the person to press. The one thing not to break: only a failure that may pass is asked again here, and
- * never in a loop: at once only on something else's answer, otherwise not before `askAgainEvery` has passed, and an
- * answer that could not be read only a few times, then once each time the browser is online again.
+ * never in a loop: at once only on something else's answer, otherwise not before `askAgainEvery` has passed. An answer
+ * that could not be read is asked for a few times sooner, then every `askAgainEvery` when the connection broke it off,
+ * and once each time the browser is online again when nothing says that another try helps.
  *
  * @packageDocumentation
  */
@@ -19,7 +20,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { apiRuntime } from "./Api.runtime.ts"
 import { heardWhenBack } from "./Connection.browser.ts"
-import { failureOf, isUnreadable } from "./SayError.rules.ts"
+import { failureOf, isBrokenOff, isUnreadable } from "./SayError.rules.ts"
 
 /**
  * How long a read that could not be made waits, when nothing else is answered meanwhile, before it is asked again by
@@ -29,7 +30,7 @@ const askAgainEvery = Duration.seconds(30)
 
 /**
  * How many more times an answer that could not be read is asked for before that is said, and how long each waits. One
- * cut off on its way arrives the next time; one over the client's limit never does, and is not asked for without end.
+ * cut off on its way mostly arrives the next time; one over the client's limit never does.
  */
 const unreadableTries = 2
 const unreadableWait = Duration.seconds(2)
@@ -44,8 +45,9 @@ const unreadableWait = Duration.seconds(2)
  *
  * An answer that came and could not be read (`isUnreadable`) is asked for again after `unreadableWait`, and at most
  * `unreadableTries` times until one is read. It is true while such a try is ahead or under way, so a screen says
- * nothing of it yet; false otherwise. Then it is asked for once each time the browser says it is online, or when the
- * person asks.
+ * nothing of it yet; false otherwise. After them, one the connection broke off (`isBrokenOff`) is asked for every
+ * `askAgainEvery`; one that could not be decoded, or is over the client's limit, is not. Either is asked for once each
+ * time the browser says it is online, or when the person asks, and never on the server's other answers.
  *
  * @category constructors
  */
@@ -59,18 +61,22 @@ export const askedAgainWhenBack = <A, E>(input: {
   const unread = Atom.make(0)
   const failed = (now: AsyncResult.AsyncResult<A, E>) =>
     now.pipe(AsyncResult.cause, O.flatMap(failureOf), O.filter(mayPass))
-  const isCutOff = (now: AsyncResult.AsyncResult<A, E>): boolean => now.pipe(failed, O.exists(isUnreadable))
+  const isUnread = (now: AsyncResult.AsyncResult<A, E>): boolean => now.pipe(failed, O.exists(isUnreadable))
   /** Whether the read stands failed, with a failure that may pass, and nothing is asking it now. */
   const standsFailed = (now: AsyncResult.AsyncResult<A, E>): boolean =>
     !now.waiting && now.pipe(failed, O.exists(P.not(isUnreadable)))
+  /** Whether the connection broke the read's last answer off, and nothing is asking for it now. */
+  const isBroken = (now: AsyncResult.AsyncResult<A, E>): boolean =>
+    !now.waiting && now.pipe(failed, O.exists(isBrokenOff))
   /** Whether an answer that could not be read is to be asked for once more, by how many were not in a row. */
   const tryAhead = (last: { readonly now: AsyncResult.AsyncResult<A, E>; readonly tried: number }): boolean =>
-    isCutOff(last.now) && last.tried <= unreadableTries
+    isUnread(last.now) && last.tried <= unreadableTries
   // Started again each time the read changes: a new failure waits the whole time again, and an answer stops it.
   const timer = apiRuntime.atom((get) => {
     const now = get(read)
     const soon = !now.waiting && tryAhead({ now, tried: get(unread) })
-    return soon || standsFailed(now)
+    const later = standsFailed(now) || isBroken(now)
+    return soon || later
       ? Effect.sleep(soon ? unreadableWait : askAgainEvery).pipe(
           Effect.andThen(Effect.sync(() => input.askAgain(get.registry)))
         )
@@ -86,7 +92,7 @@ export const askedAgainWhenBack = <A, E>(input: {
       const now = registry.get(read)
       // Its tries used up on a connection that was down: worth one more. Never on the server's answers, since an
       // answer that cannot be read is one of them and would ask for itself without end.
-      const usedUp = !now.waiting && isCutOff(now) && !isAhead()
+      const usedUp = !now.waiting && isUnread(now) && !isAhead()
       if (usedUp || standsFailed(now)) input.askAgain(registry)
     }
     const heard = heardWhenBack({ online, answered })
@@ -98,7 +104,7 @@ export const askedAgainWhenBack = <A, E>(input: {
         read,
         (now) => {
           if (AsyncResult.isSuccess(now)) registry.set(unread, 0)
-          if (!now.waiting && isCutOff(now)) registry.update(unread, Num.increment)
+          if (!now.waiting && isUnread(now)) registry.update(unread, Num.increment)
           get.setSelf(isAhead())
         },
         { immediate: true }

@@ -106,9 +106,9 @@ export const readAgainWhenBackOf = perKey((id: ImportId) =>
  * **Details**
  *
  * An answer that there is no such import has the import's own view asked again, once for each such answer: the import
- * was removed, or the person left its organization, and no status tells them that. It reads as being asked until the
- * view has answered. Then the page says what the view says, or this failure when the view still has the import. A view
- * that could not be read then is read again as ever (`readAgainWhenBackOf`), and answers later.
+ * may have been removed, with nothing having told this page so yet. It reads as being asked until the view has
+ * answered. Then the page says what the view says, or this failure when the view still has the import. A view that
+ * could not be read then is read again as ever (`readAgainWhenBackOf`), and answers later.
  *
  * @category constructors
  */
@@ -129,6 +129,8 @@ export const importReviewSaidOf = perKey((id: ImportId) => {
     get.subscribe(
       read,
       (now) => {
+        // A second answer that there is none equals the first, and is checked for itself.
+        registry.set(checked, O.none())
         if (findsNone(now)) view.askAgain(registry, O.none())
       },
       { immediate: true }

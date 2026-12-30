@@ -456,12 +456,16 @@ export const resultAnswerOf = perKey((id: ImportId) =>
     // The import's status watch, kept open while the step is: its position is what the model's read waits for, so a
     // reload or a take-back is never answered from counts older than the status the page already holds.
     get.mount(importMatching.shown(id))
-    get.mount(read.back)
+    const tryAhead = get(read.back)
     get.mount(writingAskedAgainOf(id))
     get.mount(unwrittenAskedAgainOf(id))
     get.mount(takeBackAskedAgainOf(id))
     get.mount(viewAfterWrittenOf(id))
-    const model = get(read)
+    const asked = get(read)
+    // An answer that could not be read and is about to be asked for again reads as being asked: nothing is said of it
+    // yet. An answer held from before stays, with what follows it.
+    const isAskedYet = tryAhead && asked.pipe(AsyncResult.value, O.isNone)
+    const model: typeof asked = isAskedYet ? AsyncResult.initial(true) : asked
     const passed = get(confirmPassedOf(id))
     // The model holds its first answer back while it writes, so the person is told of the write and not shown a skeleton.
     if (timedOut(model) || (AsyncResult.isInitial(model) && readUnwritten(get(importViewOf(id))))) {

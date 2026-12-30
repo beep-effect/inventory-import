@@ -151,7 +151,7 @@ const unread = RpcClientError.RpcClientError.make({
   reason: RpcClientError.RpcClientDefect.make({ message: "Error decoding HTTP response", cause: undefined })
 })
 
-/** The model's answer to a person it holds no import for: one removed, or of an organization they left. */
+/** The model's answer when it holds no such import for the person's organization, as for one that was removed. */
 const noSuchImport = ModelImportNotFound.make({ reason: ReviewFailure.cases.MissingImport.make({}) })
 
 /** A page whose import opens and whose review the model answers as the test says, given the answer it would send. */
@@ -544,7 +544,7 @@ describe("the import page", () => {
   )
 
   it.effect(
-    "says that the review's answer could not be read after two more tries, and asks again only when the person does",
+    "says that the review's answer could not be read after two more tries, and asks again when the person does or the browser is online",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const t = yield* reviewWorld
       t.answers.current = () => Effect.fail(unread)
@@ -569,6 +569,9 @@ describe("the import page", () => {
       expect(pressed).toEqual({ said: [couldNot], asked: 4 })
       yield* TestClock.adjust("5 minutes")
       expect(t.asked.current).toBe(4)
+      window.dispatchEvent(new Event("online"))
+      yield* settle
+      expect(t.asked.current).toBe(5)
     })
   )
 
@@ -624,6 +627,9 @@ describe("the import page", () => {
       expect([t.asked.current, t.server.current.reads - before]).toEqual([1, 1])
       t.registry.set(readAgain, id)
       yield* settle
+      // The second answer is the same as the first, and is checked for itself: nothing is said until it was.
+      const askingAgain = yield* saidAndAsked(t)
+      expect(askingAgain).toEqual({ said: ["THE REVIEW"], asked: 2 })
       yield* readsAnswer
       const pressed = yield* saidAndAsked(t)
       expect([pressed, t.server.current.reads - before]).toEqual([{ said: [couldNot], asked: 2 }, 2])
