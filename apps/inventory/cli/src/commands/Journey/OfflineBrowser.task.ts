@@ -171,6 +171,8 @@ export const offlineProfile = Effect.fn("journey.offlineProfile")(function* ({
           executablePath,
           offline,
           headless: true,
+          // Playwright's own handler ends this process before the scope has deleted the run's folders.
+          handleSIGINT: false,
           viewport: { width: 1440, height: 900 },
           args: ["--no-sandbox", "--disable-features=StaticStorageQuota,kStaticStorageQuota"]
         })
