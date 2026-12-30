@@ -10,6 +10,7 @@ import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
@@ -20,6 +21,7 @@ import type { DatabaseFailure } from "@beep/pglite/Database"
 
 import { Command, Reply, SharingCommand } from "@inventory/catalog-local/Draft"
 
+import { DraftDeliveryMemory } from "../src/internal/draftDeliveryMemory.ts"
 import type { Asked, FeedServer } from "./feedServer.ts"
 import { headAt, itemMessage, markerMessage, stored, until, upToDate } from "./feedServer.ts"
 import type { DiskShape } from "./fullDisk.ts"
@@ -27,6 +29,8 @@ import { Disk, onDisk } from "./fullDisk.ts"
 import type { Failure, Running, Services, Tab } from "./ownedTabs.ts"
 import { compare, denied, isVerified, oak, open, running } from "./ownedTabs.ts"
 import { draftId, draftSource, typesQuantity } from "./savedDraft.ts"
+import type { Device } from "./sharedDevice.ts"
+import { sends, shares, stages, types } from "./sharedDevice.ts"
 
 const read = Command.cases.Read.make({})
 const rescued = ["discard", "giveUpReserve", "open Writing"]
@@ -237,13 +241,12 @@ it.layer(open(onDisk("Writing")))("The feed after a rescue that failed", (it) =>
   )
 })
 
-/** Saves an edit, and sees the feed go on from its place and the sender send the share again. */
-const savesAndGoesOn = Effect.fnUntraced(function* ({
-  discover,
-  first,
-  server
-}: Begun): Effect.fn.Return<void, Failure, Services> {
-  const saved = yield* first.ask(typesQuantity({ revision: 0, value: "3999" }))
+/** Saves an edit, and sees the feed read and the sender send. */
+const savesAndGoesOn = Effect.fnUntraced(function* (
+  input: Running & { readonly revision: number }
+): Effect.fn.Return<void, Failure, Services> {
+  const { discover, first, revision, server } = input
+  const saved = yield* first.ask(typesQuantity({ revision, value: "3999" }))
   expect(Reply.guards.Saved(saved)).toBe(true)
   const access = yield* discover
   expect(access).toBe("Writing")
@@ -277,7 +280,7 @@ it.layer(open(onDisk("Writing")))("A refusal that does not name the storage limi
       expect(last).toEqual(O.some({ revision: 0, choices: 0 }))
       const before = disk.steps.current
       MutableRef.set(disk.full, false)
-      yield* savesAndGoesOn(tabs)
+      yield* savesAndGoesOn({ ...tabs, revision: 0 })
       expect(disk.steps.current).toEqual([...before, ...reopened])
       expect(disk.reserve.current).toBe(true)
     })
@@ -298,7 +301,38 @@ it.layer(open(onDisk("Writing")))("A rescue whose opening fails for another reas
       const last = yield* draftIn(second)
       expect(last).toEqual(O.some({ revision: 0, choices: 0 }))
       MutableRef.set(disk.full, false)
-      yield* savesAndGoesOn(tabs)
+      yield* savesAndGoesOn({ ...tabs, revision: 0 })
+    })
+  )
+})
+
+it.layer(open(onDisk("Writing").pipe(Layer.merge(DraftDeliveryMemory))))("An Undo that changes nothing", (it) => {
+  // Breaks when its answer starts the feed or the sender on a database that is open for reading only.
+  it.effect(
+    "leaves the feed and the sender alone until a change is saved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services | Disk | Device> {
+      const disk = yield* Disk
+      yield* stages()
+      yield* shares
+      yield* types({ field: "name", value: "Walnut" })
+      yield* sends([])
+      MutableRef.set(disk.full, true)
+      MutableRef.set(disk.access, O.some("Reading"))
+      const tabs = yield* running({ feed: true, sharesAs: O.some("ana/org_prairie") })
+      const undone = yield* tabs.first.ask(Command.cases.Undo.make({ id: draftId, revision: 1 }))
+      expect(Reply.guards.Saved(undone)).toBe(true)
+      expect(undone).toMatchObject({ kept: { value: "AlreadyShared" } })
+      // The feed asks the server, and both ask the page first whether they still may.
+      const asked = MutableRef.make(0)
+      yield* Ref.set(
+        tabs.access,
+        Effect.sync(() => MutableRef.increment(asked))
+      )
+      yield* asksNothing(tabs.server)
+      expect(asked.current).toBe(0)
+      expect(disk.steps.current).toEqual([])
+      MutableRef.set(disk.full, false)
+      yield* savesAndGoesOn({ ...tabs, revision: 1 })
     })
   )
 })

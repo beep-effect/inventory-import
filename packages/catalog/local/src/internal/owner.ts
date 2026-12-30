@@ -101,8 +101,8 @@ const workBeside = Effect.fnUntraced(function* (input: {
  * **Details**
  *
  * The feed and the sender write to the same database as the person. They run only while it stores changes: both stop
- * before the engine is replaced, and start again once a change of the person was saved. The feed goes on from its last
- * stored place, and the sender from what the saved record says was sent.
+ * before the engine is replaced, and start again once a press of the person was answered and the database is open for
+ * writing. The feed goes on from its last stored place, and the sender from what the saved record says was sent.
  *
  * The reserve is made here when it is missing, and not again until the next start. Straight after a rescue the next
  * change needs its room.
@@ -192,7 +192,9 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
     channel.postMessage(wire)
     if (changes && Reply.guards.Saved(result)) {
       yield* shortenLog(db)
-      yield* beside.resume
+      // A press that changed nothing is answered as saved too, also from a database that is open for reading only.
+      const after = yield* db.access
+      if (O.contains(after, "Writing")) yield* beside.resume
     }
   }
 })
