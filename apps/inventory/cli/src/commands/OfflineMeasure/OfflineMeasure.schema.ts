@@ -308,7 +308,8 @@ export class Attempt extends S.Opaque<Attempt, { readonly brand: unique symbol }
     after: S.ByteSizeFromNumber.annotateKey({ description: "Stored bytes after it" }),
     outcome: Outcome,
     aborted: S.Array(S.String.annotateKey({ description: "The browser's name for the error" })).annotateKey({
-      description: "Why IndexedDB ended the worker's transactions meanwhile, each different reason once"
+      description:
+        "Why IndexedDB ended the worker's transactions since the attempt before, the feed's too, each reason once"
     })
   }).pipe($I.annotate("Attempt", { description: "One thing tried while the browser's storage was limited" }))
 ) {}

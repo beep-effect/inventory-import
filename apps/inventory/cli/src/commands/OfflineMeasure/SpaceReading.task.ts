@@ -143,7 +143,6 @@ const limited = Effect.fnUntraced(function* (input: {
     readonly run: Effect.Effect<Outcome, JourneyFailed>
   }): Effect.fn.Return<Outcome, JourneyFailed | StepThrew> {
     const before = yield* storedBytes(session)
-    yield* abortsSince(session)
     const outcome = yield* one.run
     const aborted = yield* abortsSince(session)
     const after = yield* storedBytes(session)
@@ -236,8 +235,8 @@ const play = Effect.fnUntraced(function* (
  * @category models
  */
 export type SpaceWalk = Data.TaggedEnum<{
-  Edits: { readonly items: number }
-  FirstFile: { readonly rows: number }
+  readonly Edits: { readonly items: number }
+  readonly FirstFile: { readonly rows: number }
 }>
 export const SpaceWalk = Data.taggedEnum<SpaceWalk>()
 
