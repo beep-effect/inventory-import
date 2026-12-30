@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -44,6 +45,7 @@ import { composeEnv, hasStopped, relayRefusal, relayText } from "../src/commands
 import { FeedSecrets } from "../src/commands/Feed/Feed.schema.ts"
 import { feedProject } from "../src/commands/Feed/Feed.service.ts"
 import { startFeed } from "../src/commands/Feed/FeedStart.task.ts"
+import { feedForJourney } from "../src/commands/Journey/ComparisonStand.task.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
 import { built, cliOf, journeyServices, noTools, ranIn } from "./support/folder.ts"
 
@@ -212,6 +214,96 @@ describe("the inventory feed's commands", () => {
       expect(ran.out).toEqual(["Inventory feed stopped and removed, with its copy."])
     })
   )
+
+  it.effect(
+    "refuses a fresh feed where one is there, and leaves that one alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { calls, tools } = dockerAnswering("")
+      const ran = yield* ranIn({
+        tree: {},
+        tools,
+        run: holdingLock(
+          Effect.gen(function* () {
+            const project = yield* feedProject
+            const known = yield* project.mint
+            MutableRef.set(calls, A.empty())
+            const refused = yield* feed(["feed", "up", "--fresh"]).pipe(Effect.flip)
+            expect(refused).toEqual(
+              CommandFailed.make({
+                message: "This checkout already has an inventory feed. Remove it with bun run beep app feed down."
+              })
+            )
+            const kept = yield* project.secrets
+            assertSome(O.map(kept, secretsOf), secretsOf(known))
+          })
+        )
+      })
+      assertSuccess(ran.result, undefined)
+      expect(MutableRef.get(calls)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "leaves nothing of a fresh feed that could not be started",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const calls = MutableRef.make(A.empty<string>())
+      const capture: AppShape["capture"] = ({ args }) =>
+        Effect.sync(() => {
+          const words = A.join(A.drop(args, 5), " ")
+          MutableRef.update(calls, A.append(words))
+          return { code: Str.startsWith("up")(words) ? 1 : 0, stdout: "", stderr: "no space left" }
+        })
+      const ran = yield* ranIn({
+        tree: {},
+        tools: () => Effect.succeed({ capture }),
+        run: holdingLock(
+          Effect.gen(function* () {
+            const refused = yield* feed(["feed", "up", "--fresh"]).pipe(Effect.flip)
+            expect(refused).toMatchObject({ message: expect.stringContaining("no space left") })
+            const project = yield* feedProject
+            const kept = yield* project.secrets
+            assertNone(kept)
+          })
+        )
+      })
+      assertSuccess(ran.result, undefined)
+      expect(MutableRef.get(calls)).toEqual(["down --volumes", "up --detach --wait postgres", "down --volumes"])
+    })
+  )
+
+  for (const { code, started, ends } of [
+    { code: 1, started: "refused", ends: [["up", "--fresh"]] },
+    { code: 0, started: "started", ends: [["up", "--fresh"], ["down"]] }
+  ])
+    it.effect(
+      `removes at a journey's end only a feed the journey started: ${started}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+        const verbs = MutableRef.make(A.empty<ReadonlyArray<string>>())
+        const attach: AppShape["attach"] = ({ command, args }) =>
+          Effect.sync(() => {
+            expect(command).toBe("flock")
+            MutableRef.update(verbs, A.append(A.drop(args, 5)))
+            return code
+          })
+        const ran = yield* ranIn({
+          tree: {},
+          tools: () => Effect.succeed({ attach }),
+          run: Effect.gen(function* () {
+            const app = yield* App
+            const environment = ConfigProvider.fromUnknown({ HOME: app.dir })
+            const ended = yield* feedForJourney().pipe(
+              Effect.scoped,
+              Effect.provideService(ConfigProvider.ConfigProvider, environment),
+              built(journeyServices),
+              Effect.exit
+            )
+            expect(Exit.isSuccess(ended)).toBe(code === 0)
+          })
+        })
+        assertSuccess(ran.result, undefined)
+        expect(MutableRef.get(verbs)).toEqual(ends)
+      })
+    )
 
   it.effect(
     "keeps its secrets in files of the owner's alone, out of every argument",

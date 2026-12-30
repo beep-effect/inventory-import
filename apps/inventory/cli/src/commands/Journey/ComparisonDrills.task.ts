@@ -7,6 +7,7 @@
 
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
@@ -34,7 +35,7 @@ import {
 import type { FeedServices, Stand } from "./ComparisonStand.task.ts"
 import type { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import type { Profile, Session } from "./OfflineBrowser.task.ts"
-import { ensure } from "./OfflineProbe.task.ts"
+import { askedAgain, ensure } from "./OfflineProbe.task.ts"
 import { disconnected } from "./OfflineRecovery.task.ts"
 import type { Rehearsal } from "./OfflineScreens.task.ts"
 import { cold, edit, prepare, screen, selectFile, visible } from "./OfflineScreens.task.ts"
@@ -140,7 +141,10 @@ export const comparisonCases = ({ run, stand, admin }: Drill) =>
     }
   })
 
-/** The relay breaks between PostgreSQL's commit and D1's acknowledgment, and the next pass repeats without effect. */
+/**
+ * The relay breaks between PostgreSQL's commit and D1's acknowledgment. The next pass is handed the change again, as a
+ * relay that had lost its place would be, and writes nothing to the item it already holds.
+ */
 const crash = ({ run, stand, admin }: Drill) =>
   Effect.fnUntraced(function* (input: {
     readonly page: Page
@@ -153,30 +157,36 @@ const crash = ({ run, stand, admin }: Drill) =>
     const waiting = yield* stand.outbox
     const committed = yield* stand.copied(changed)
     yield* ensure("The crash did not fall between the copy's commit and its acknowledgment.")(
-      waiting > 0 && committed === 1
+      waiting > 0 && committed.length === 1
     )
-    yield* stand.relay
+    yield* stand.replay(input.before)
     const left = yield* stand.outbox
     const copied = yield* stand.copied(changed)
-    yield* ensure("The change was not taken once and pruned after the crash.")(left === 0 && copied === 1)
+    yield* ensure("The replayed change was written a second time, or was not pruned.")(
+      left === 0 && Eq.equals(copied, committed)
+    )
     const time = yield* verifiedAt(input.page)({ since: input.since, cost: changed.cost })
+    yield* editKept(input.page)(typed)
     yield* screen(run)(input.page)("06-after-crash")
     return time
   })
 
-/** A fault of Electric, then a changed cost: the copy comes back and the unsent edit is still there. */
+/**
+ * A cost that is stored and relayed during a fault or right after it: the copy comes back with it, and the unsent edit
+ * is still there. `fault` is handed the change, to make it where it belongs.
+ */
 const recovers = ({ run, stand, admin }: Drill) =>
   Effect.fnUntraced(function* (input: {
     readonly page: Page
     readonly since: string
     readonly cost: string
     readonly name: string
-    readonly fault: Effect.Effect<unknown, Failure, FeedServices>
+    readonly fault: (change: Effect.Effect<void, Failure, FeedServices>) => Effect.Effect<void, Failure, FeedServices>
   }): Effect.fn.Return<string, Failure, FeedServices> {
-    yield* input.fault
-    yield* run.mark(input.name + "-injected")
-    yield* changeCost(run)(admin)(input.cost)
-    yield* stand.relay
+    const change = run
+      .mark(input.name + "-injected")
+      .pipe(Effect.andThen(changeCost(run)(admin)(input.cost)), Effect.andThen(stand.relay), Effect.asVoid)
+    yield* input.fault(change)
     const time = yield* verifiedAt(input.page)(input)
     yield* editKept(input.page)(typed)
     yield* screen(run)(input.page)(input.name)
@@ -214,7 +224,10 @@ const missedUpdate = ({ run, stand, admin }: Drill) =>
       enough: ({ fresh }) => fresh >= 2,
       message: "The browser did not read a copy with a wrong digest again from its start."
     })
+    // The copy has been refused by now. What the page shows may still be from before it.
+    yield* askedAgain(page)
     yield* stillVerifiedAt(page)(since)
+    yield* costsShown(page)(older)
     yield* editKept(page)(typed)
     yield* screen(run)(page)("10-digest-refused")
 
@@ -237,16 +250,22 @@ export const faultCases = (drill: Drill) =>
     readonly before: Relayed
     readonly verified: string
   }): Effect.fn.Return<
-    { readonly answers: ShapeAnswers; readonly traffic: Effect.Success<Profile["counts"]> },
+    {
+      readonly restarted: ShapeAnswers
+      readonly slotLost: ShapeAnswers
+      readonly answers: ShapeAnswers
+      readonly traffic: Effect.Success<Profile["counts"]>
+    },
     Failure,
     FeedServices | Scope.Scope
   > {
     const { reader, session, before, verified } = input
     const { page } = session
     const { stand } = drill
-    const afterCrash = yield* crash(drill)({ page, before, since: verified })
     yield* edit(page)(typed)
     yield* editKept(page)(typed)
+    const afterCrash = yield* crash(drill)({ page, before, since: verified })
+    const reads = yield* shapeAnswers(session.context)
     const afterRestart = yield* recovers(drill)({
       page,
       since: afterCrash,
@@ -254,6 +273,7 @@ export const faultCases = (drill: Drill) =>
       name: "07-electric-restarted",
       fault: stand.restartElectric
     })
+    const restarted = yield* reads
     yield* recovers(drill)({
       page,
       since: afterRestart,
@@ -261,6 +281,11 @@ export const faultCases = (drill: Drill) =>
       name: "08-slot-lost",
       fault: stand.loseSlot
     })
+    const slotLost = yield* reads
+    // A restart goes on from the browser's place. Without its slot Electric missed changes, so that place is refused.
+    yield* ensure("After the lost slot the browser did not read the copy again from the start.")(
+      slotLost.refetch > restarted.refetch && slotLost.fresh > restarted.fresh
+    )
     yield* session.close
     const rebuilt = yield* missedUpdate(drill)({ reader, older: "16.75" })
     // Unlike a copy with a wrong digest, which the browser drops with its place, this one is still being read.
@@ -270,7 +295,7 @@ export const faultCases = (drill: Drill) =>
       since: rebuilt.time,
       cost: "18.95",
       name: "12-inventory-replaced",
-      fault: stand.renewSource.pipe(Effect.flatMap((renewed) => ensure("No change log took a new name.")(renewed > 0)))
+      fault: (change) => Effect.andThen(stand.database.renewSource, change)
     })
     yield* answeredUntil(rebuilt.answers)({
       enough: ({ refetch }) => refetch > refetches,
@@ -278,5 +303,5 @@ export const faultCases = (drill: Drill) =>
     })
     const traffic = yield* onlyFeedTraffic(reader)
     yield* rebuilt.session.close
-    return { answers: yield* rebuilt.answers, traffic }
+    return { restarted, slotLost, answers: yield* rebuilt.answers, traffic }
   })

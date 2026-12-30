@@ -15,7 +15,7 @@ import * as Command from "effect/cli/Command"
 
 import { App } from "../../App.service.ts"
 import { example } from "../../Door.data.ts"
-import { prepareCases, removedWhileHeld, twoOrganizations } from "./ComparisonAccess.task.ts"
+import { prepareCases, removedWhileHeld, sessionEnded, stopsAlone, twoOrganizations } from "./ComparisonAccess.task.ts"
 import { comparisonCases, faultCases } from "./ComparisonDrills.task.ts"
 import { connected } from "./ComparisonScreens.task.ts"
 import { comparisonStand, feedForJourney } from "./ComparisonStand.task.ts"
@@ -55,8 +55,15 @@ const play = Effect.gen(function* () {
   const member = yield* freshProfile
   const removed = yield* removedWhileHeld({ run, stand, admin })(member)
   const owner = yield* freshProfile
-  yield* twoOrganizations({ run, stand, admin })({ cost: "19.15", owner })
+  const marks = yield* twoOrganizations({ run, stand, admin })({ cost: "19.15", owner })
+  const alone = stopsAlone({ run, stand, admin })
+  yield* alone({ fault: "Unreadable", marks, costs: { before: "19.15", here: "22.15", there: "23.25" } })
+  yield* alone({ fault: "Gap", marks, costs: { before: "22.15", here: "24.35", there: "25.45" } })
   const outboxAtEnd = yield* stand.outbox
+  const ended = yield* sessionEnded({ run, stand, admin })({
+    mark: marks.here,
+    cost: { own: "24.35", other: "25.45" }
+  })
 
   const seconds = Math.round(((yield* Clock.currentTimeMillis) - begun) / 1000)
   const { figures } = review
@@ -68,10 +75,14 @@ const play = Effect.gen(function* () {
     outboxAtEnd,
     faults,
     removed,
+    ended,
     injected: [
       "The relay was ended once after PostgreSQL had committed and before D1 was told.",
       "One row of the copy was given an older cost by hand, in PostgreSQL.",
-      "The change log was given a new source by hand, in the local D1 file."
+      "The change log was given a new source by hand, in the local D1 file.",
+      "The pass after the crash was handed the change once more by the drill. The relay itself starts after it.",
+      "One entry of the change log was spoiled and one removed by hand, in the local D1 file, and each was put back.",
+      "Every session was ended a moment after it began by hand, in the local D1 file."
     ]
   }
   const report = A.join(
@@ -80,9 +91,12 @@ const play = Effect.gen(function* () {
       "Control: Ready 24, Already there 1, no row waiting for the inventory check.",
       "Relay held back: Ready 24, Already there 1, SHH-9574 waiting and the verified time unchanged.",
       `Relayed: Ready 23, Needs a decision 1, Already there 1. The row read: ${figures.row}`,
-      "A crash before the acknowledgment, a restarted Electric, a lost slot, a missed update and a replaced log each ended verified, with the unsent quantity 3846 kept.",
+      "A crash before the acknowledgment, a cost stored while Electric was down, one stored while its slot was gone, a missed update and a replaced log each ended verified, with the unsent quantity 3846 kept.",
+      "The change handed to the relay again after the crash wrote nothing.",
+      `Reads from the start: ${faults.restarted.fresh} after the restart, ${faults.slotLost.fresh} after the lost slot. Refused places: ${faults.restarted.refetch} and ${faults.slotLost.refetch}.`,
       `The wrong digest was read again ${faults.answers.fresh} times and a gone Shape refused ${faults.answers.refetch} times.`,
-      `A removed member's held read answered ${removed.status}. Two organizations each read their own SHH-9574.`,
+      `A removed member's held read answered ${removed.status}. A session that had ended was answered ${ended.status}.`,
+      "Two organizations each read their own SHH-9574. A change that was unreadable, and one that was gone, each stopped its own organization alone.",
       `First sync ${figures.firstSyncMs} ms. Relay passes ${figures.relayMs.first} and ${figures.relayMs.second} ms.`,
       `Change log entries: ${figures.outbox.afterImport} after an import, ${figures.outbox.afterRelay} after its relay, ${outboxAtEnd} at the end.`
     ],

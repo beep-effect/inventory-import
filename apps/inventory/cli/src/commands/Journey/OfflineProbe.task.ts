@@ -17,18 +17,32 @@ import { Change, Command, Draft, Enrollment, Reply, Request } from "@inventory/c
 
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
-import { step } from "./Sample.task.ts"
+import { step, stepLimit } from "./Sample.task.ts"
 
 declare global {
   interface Window {
     csvObservations: {
       readonly messages: Array<unknown>
+      /** How many questions this page has asked its copy of the inventory, and the id of the last. */
+      asked: number
+      question: string
+      /** The number of the last question that was answered, and of the last whose answer is on screen. */
+      answered: number
+      shown: number
       stopAt: number
       writes: number
       stopped: boolean
     }
   }
 }
+
+/**
+ * How long a change may take to reach a reader of the feed, in milliseconds. A browser learns of it at the end of its
+ * long poll, and may wait a round more to compare.
+ *
+ * @category constants
+ */
+export const feedLimit = 2 * stepLimit
 
 /**
  * A failing browser check must leave a specific, safe reason.
@@ -68,17 +82,31 @@ export const observe = (context: BrowserContext) =>
   step(() =>
     context.addInitScript(() => {
       if (location.pathname !== "/offline-import/") return
-      window.csvObservations = { messages: [], stopAt: 0, writes: 0, stopped: false }
+      window.csvObservations = {
+        ...{ messages: [], stopAt: 0, writes: 0, stopped: false },
+        ...{ asked: 0, question: "", answered: 0, shown: 0 }
+      }
       const log = window.csvObservations
       window.BroadcastChannel = class extends BroadcastChannel {
         constructor(name: string) {
           super(name)
-          if (/^csv-v1-[0-9a-f]{64}-[0-9a-f-]{36}$/.test(name))
+          if (/^csv-v1-[0-9a-f]{64}-[0-9a-f-]{36}$/.test(name)) {
+            this.addEventListener("message", (event: MessageEvent<any>) => {
+              if (event.data?._tag === "Compared" && event.data.id === log.question) log.answered = log.asked
+            })
             this.addEventListener("message", (event: MessageEvent<unknown>) => {
               // Another channel in the same origin sees both the request and its later reply.
               const wire = event.data
               if (typeof wire === "object" && wire !== null && !("command" in wire)) log.messages.push(wire)
             })
+          }
+        }
+        override postMessage(message: any) {
+          super.postMessage(message)
+          if (message?.command?._tag !== "Compare") return
+          log.asked++
+          log.question = message.id
+          log.shown = log.answered
         }
       }
       window.Worker = class extends Worker {
@@ -94,6 +122,26 @@ export const observe = (context: BrowserContext) =>
         }
       }
     })
+  )
+
+/**
+ * Wait until the page has put on screen the answer to a question that it asked its copy of the inventory from now on.
+ *
+ * **Details**
+ *
+ * A question on its way may have been answered from what the copy held before. The page asks one at a time and shows
+ * an answer before it asks again, so an answer counts once the page has asked its next question.
+ *
+ * @category programs
+ */
+export const askedAgain = (page: Page) =>
+  step(() => page.evaluate(() => window.csvObservations.asked)).pipe(
+    Effect.flatMap((before) =>
+      step(() =>
+        page.waitForFunction((before) => window.csvObservations.shown > before, before, { timeout: feedLimit })
+      )
+    ),
+    Effect.asVoid
   )
 
 /**
