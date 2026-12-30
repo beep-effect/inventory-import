@@ -101,8 +101,11 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
     const saved = Effect.fnUntraced(function* (sharing: SharedDraft): Effect.fn.Return<void> {
       const id = Uuid.make(SecureRandom.uuidV4Unsafe())
       const delivered = Reply.cases.Delivered.make({ enrollment, owner, tab: owner, id, sharing })
-      const wire = yield* Reply.encodeEffect(delivered).pipe(Effect.orDie)
-      channel.postMessage(wire)
+      // The step is saved already. A tab that was not told of it reads it with its next request.
+      yield* Reply.encodeEffect(delivered).pipe(
+        Effect.map((wire) => channel.postMessage(wire)),
+        Effect.catchTag("SchemaError", () => Effect.logWarning("The tabs were not told how far the shared draft is"))
+      )
     })
     yield* keepSending({ check, wake, saved }).pipe(Effect.provideContext(server), Effect.forkScoped)
   }
