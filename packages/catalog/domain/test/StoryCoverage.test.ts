@@ -143,7 +143,7 @@ describe("every read of the model has a story step", () => {
   })
 
   it("names a read whose only step is taken out, and a read added with none", () => {
-    const without = A.map(stories, Str.replaceAll("Story.query(ImportReview", "Story.query(Elsewhere"))
+    const without = A.map(stories, Str.replaceAll("Story.query(ImportReview,", "Story.query(Elsewhere,"))
     expect(unread(readSteps(), without)).toEqual(["Story.query(ImportReview"])
     const added = [...readSteps(), { step: "query", name: "Import" }]
     expect(unread(added, stories)).toEqual(["Story.query(Import"])
