@@ -57,13 +57,13 @@ old reading had missed minutes and the narrower rule finds more that a change co
 ## The replay
 
 These counts are from after the repairs named below. `bun run beep check replay --last 100` classified the last 100
-merged pull requests (#2470 to #2573): 331 commits, 166 of them with checks. **It would have skipped 132 job runs, none
+merged pull requests (#2476 to #2577): 324 commits, 162 of them with checks. **It would have skipped 132 job runs, none
 of them red.** It would have run four red jobs in part, and
 each part held every task that failed. The command could not see that second case before: it now reads the log of such a
 job and names a failed task the part leaves out.
 
-A wider run over the last 300 merged pull requests, with a throwaway script around the same rules, classified 1,767
-commits, 679 of them with checks. The plan was narrower on 393. It would have run 90 red jobs in part. Turbo's own line
+A wider run over the last 300 merged pull requests, with a throwaway script around the same rules, classified 1,772
+commits, 680 of them with checks. The plan was narrower on 397. It would have run 90 red jobs in part. Turbo's own line
 in each job's log names the tasks that failed, and every one was in the part.
 
 It would have skipped one red job: "Check, test and build (other workspaces)" on #2402, where `@beep/infra#test` failed.
