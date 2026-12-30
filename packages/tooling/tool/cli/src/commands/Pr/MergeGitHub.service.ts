@@ -60,6 +60,7 @@ import {
   jobStateOf,
   keptTasksOf,
   mainRunOf,
+  passedEveryCheck,
   readingsWanted,
   requiredStateOf,
   runsToRead,
@@ -546,7 +547,10 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo | FileSystem.
       )
     )
 
-    /** The nights made after a push run, each with its jobs: those before it cannot say that what failed in it passes. */
+    /**
+     * The nights made after a push run, each with its jobs, back to the last in which every check passed: one before
+     * that push cannot say that what failed in it passes, and one before a green night adds nothing.
+     */
     const nightsAfter = (oldest: RunAttempt) =>
       Effect.forEach(
         NIGHT_EVENTS,
@@ -554,6 +558,7 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo | FileSystem.
           spokenOn(event).pipe(
             Stream.takeWhile((night) => night.runId > oldest.runId),
             Stream.mapEffect(withJobs),
+            Stream.takeUntil(passedEveryCheck),
             Stream.runCollect
           ),
         { concurrency: 1 }

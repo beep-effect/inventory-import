@@ -505,8 +505,10 @@ export const runsToRead = (attempts: ReadonlyArray<RunAttempt>): ReadonlyArray<R
 /**
  * Whether every check passed in a night that ended. A cancelled one never says so: the jobs it did not come to are shown
  * as those the plan left out are. Nor does one that failed and lists no red job, not even one that only reports.
+ *
+ * @category predicates
  */
-const passedEveryCheck = (night: SpokenAttempt): boolean =>
+export const passedEveryCheck = (night: SpokenAttempt): boolean =>
   O.exists(
     night.attempt.conclusion,
     (conclusion) => conclusion === "success" || (conclusion === "failure" && !holdsRed(night) && !isUnexplained(night))
@@ -555,7 +557,8 @@ export const sinceNight = (input: {
  *   to pass here, and nor is a flake whose task no later push reaches. A green night clears each, as it does an unread
  *   one (`sinceNight`). A rerun of the red run checks the same commit, so it clears a flake alone. The refusal names
  *   both, since the pull request that mends the job may have landed already (`older`).
- * - A newest run that ended red and lists no red job is red all the same, by a name of its own.
+ * - A run that ended red and lists no red job, as when GitHub cannot read the workflow, is red by a name of its own.
+ *   Nobody can tell what it would have checked, so no later push mends it: a green night does, or its own rerun.
  * - A job that failed before its work ran none of its tasks, so nothing is known of them: one that would have failed is
  *   not seen until a push or a night runs it.
  * - Where a job held several checks and turbo ended one of them with no summary while a task of another failed, only the
@@ -583,34 +586,27 @@ export const mainRunOf = (input: {
       unread,
       older: passed
     })
-  const older = A.map(spoken, (one, index) => {
+  /** Each run's red jobs that no later one mended, and a run that lists none though it ended red, whole. */
+  const standing = A.map(spoken, (one, index) => {
+    const isOlder = index > 0
+    if (isUnexplained(one)) {
+      const { head, runId } = one.attempt
+      return O.some(MainRun.cases.Found.make({ runId, head, jobs: [unexplainedJob], unread: [], older: isOlder }))
+    }
     const since = A.take(spoken, index)
     const left = A.flatMap(redJobs(one), (at) => O.toArray(unmendedBy({ at, since, kept })))
-    return {
-      attempt: one.attempt,
-      jobs: A.map(left, ({ job }) => job),
-      unread: A.map(
-        A.filter(left, ({ unread }) => unread),
-        ({ job }) => job.name
-      ),
-      older: true
-    }
+    if (!A.isReadonlyArrayNonEmpty(left)) return O.none()
+    const unread = A.map(
+      A.filter(left, (red) => red.unread),
+      ({ job }) => job.name
+    )
+    return O.some(read({ attempt: one.attempt, jobs: A.map(left, ({ job }) => job), unread, older: isOlder }))
   })
-  const unmended = A.findFirst(older, ({ jobs }) => A.isReadonlyArrayNonEmpty(jobs))
   return O.match(A.head(spoken), {
     onNone: () => MainRun.cases.None.make({}),
     onSome: (newest) => {
-      if (isUnexplained(newest)) {
-        return MainRun.cases.Found.make({
-          runId: newest.attempt.runId,
-          head: newest.attempt.head,
-          jobs: [unexplainedJob],
-          unread: [],
-          older: false
-        })
-      }
       const alone = read({ ...newest, unread: [], older: false })
-      return holdsRed(newest) ? alone : O.match(unmended, { onNone: () => alone, onSome: read })
+      return holdsRed(newest) ? alone : O.getOrElse(A.head(A.getSomes(standing)), () => alone)
     }
   })
 }

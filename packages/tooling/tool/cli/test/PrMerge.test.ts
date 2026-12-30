@@ -1268,8 +1268,8 @@ describe("how main stands, from its push runs newest first", () => {
     const red = ["the run itself, which lists no red job"]
     expect(redOf(standing([failed]))).toEqual({ runId: 4, red })
     expect(redOf(standing([{ ...failed, jobs: code }]))).toEqual({ runId: 4, red })
-    // The next run lists its jobs, so the workflow is read again.
-    expect(redOf(standing([spoken(5)(code), failed]))).toEqual({ runId: 5, red: [] })
+    // A later green push says nothing of what it would have checked.
+    expect(redOf(standing([spoken(5)(code), failed]))).toEqual({ runId: 4, red })
   })
 
   it("reads back to the oldest red run, and the newest alone when none is", () => {
@@ -1715,18 +1715,19 @@ describe("what the service reads of main, one call at a time", () => {
   )
 
   it.effect(
-    "keeps a red push cleared by a green night when the next night is red for another reason, and reads no night before it",
+    "keeps a red push cleared by a green night when the next night is red for another reason, and reads no night before that green one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const { read, asked } = mainWith([
         { id: 7, conclusion: "success", domains: "success" },
         { id: 6, event: "schedule", conclusion: "failure", domains: "success" },
+        { id: 5, event: "schedule", conclusion: "success", domains: "success" },
         { id: 4, event: "schedule", conclusion: "success", domains: "success" },
         { id: 3, conclusion: "failure", laws: "success", domains: "failure" },
         { id: 2, event: "schedule", conclusion: "success", domains: "success" }
       ])
       const main = yield* read
       expect(main).toEqual({ runId: 7, red: [] })
-      expect(A.filter(MutableRef.get(asked), Str.startsWith("jobs"))).toEqual(["jobs 6", "jobs 4", "jobs 7"])
+      expect(A.filter(MutableRef.get(asked), Str.startsWith("jobs"))).toEqual(["jobs 6", "jobs 5", "jobs 7"])
     })
   )
 
