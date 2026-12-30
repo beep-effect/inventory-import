@@ -830,7 +830,8 @@ const fetching =
 
 /**
  * The runners of one job: `packByWeight`'s, unless some partitions only fetch stored results and packing those by what
- * is left of their work takes fewer. A reason to run alone does not keep such a partition apart: a runner works its
+ * is left of their work takes fewer. A partition with work keeps the runner it has on any other run, less those that only
+ * fetch. A reason to run alone does not keep such a partition apart: a runner works its
  * partitions one after another, each at its own width.
  */
 const binsOf = (input: {
@@ -842,8 +843,14 @@ const binsOf = (input: {
   const usual = packByWeight({ partitions, ceiling })
   const fetched = fetching(stored.held)
   const working = A.filter(partitions, (partition) => O.isNone(fetched(partition)))
+  const usualLessFetched = A.flatMap(usual, (bin) => {
+    const [first, ...others] = A.flatMap(bin.partitions, (id) => A.filter(working, (partition) => partition.id === id))
+    return first === undefined
+      ? A.empty<PartitionBin>()
+      : [A.reduce(others, binOf(first), (kept, partition) => added(partition)(kept))]
+  })
   const shared = [
-    ...packByWeight({ partitions: working, ceiling }),
+    ...usualLessFetched,
     ...packByWeight({
       partitions: A.getSomes(A.map(partitions, fetched)),
       ceiling: stored.ceiling,

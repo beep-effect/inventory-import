@@ -23,7 +23,7 @@ import * as Str from "effect/String"
 
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
-import { bareJobName } from "../Check/CiPartition.schema.ts"
+import { bareJobName, checksInJob } from "../Check/CiPartition.schema.ts"
 import { requiredNames } from "../Ci/Census.rules.ts"
 import type { WorkflowJob } from "../Ci/Census.schema.ts"
 import { Conclusion } from "../Ci/Census.schema.ts"
@@ -224,10 +224,12 @@ export const sweepRowOf = (ask: {
       })
     )
   )
-  const normalizedMainRed = HashSet.map(ask.mainRed, bareJobName)
-  const inherited = A.filter(readJobs, (name) => HashSet.has(normalizedMainRed, bareJobName(name)))
+  // The plan packs checks onto runners as each run needs, so main's red job may hold this one beside others.
+  const redOnMain = HashSet.fromIterable(A.flatMap(A.fromIterable(ask.mainRed), checksInJob))
+  const isInherited = (name: string) => A.every(checksInJob(name), (check) => HashSet.has(redOnMain, check))
+  const inherited = A.filter(readJobs, isInherited)
   const introduced = A.appendAll(
-    A.filter(readJobs, (name) => !HashSet.has(normalizedMainRed, bareJobName(name))),
+    A.filter(readJobs, (name) => !isInherited(name)),
     A.map(unexplained, (run) => `${run.name} (run ${run.id})`)
   )
   const cancelled = workflowNames(A.filter(latest, inState("Cancelled")))

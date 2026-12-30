@@ -25,13 +25,16 @@ import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
+import type { Repo } from "../src/Repo.service.ts"
 import { toolAnswer } from "../src/Repo.service.ts"
-import { ChangeRead } from "../src/commands/Check/CheckProfile.schema.ts"
+import { ChangeRead, LockReach, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
 import { CheckRun, lastConclusion } from "../src/commands/Check/CheckReplay.schema.ts"
 import type { Partition, PlanEvent } from "../src/commands/Check/CiPartition.schema.ts"
 import { FLEET_JOB_PREFIX, MatrixJob, PartitionId, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
 import { packingCeilings, partitions, replayCeiling, replayedWork } from "../src/commands/Check/CiPartitions.data.ts"
 import { jobOf, journeysOf, matrixFor, partitionTasks, planFor } from "../src/commands/Check/CiPlan.rules.ts"
+import { RunnerLine } from "../src/commands/Ci/Ci.schema.ts"
+import { matrixOutputs } from "../src/commands/Ci/CiPlan.task.ts"
 import type { ReplayQuestion } from "../src/commands/Ci/CiReplays.rules.ts"
 import { fetchesAll, replayQuestions } from "../src/commands/Ci/CiReplays.rules.ts"
 import { DryRun, DryTask } from "../src/commands/Ci/CiReplays.schema.ts"
@@ -175,11 +178,11 @@ describe("asking the shared cache", () => {
   const allHeld = json(dryRun([task({ id: "@beep/schema#test" })]))
   const oneMissing = json(dryRun([task({ id: "@beep/schema#test", remote: false })]))
 
-  /** What the questions are answered and what is printed, with turbo stood in for by `reply`. */
-  const stored = (input: {
+  /** What a program that asks the shared cache answers and prints, with turbo stood in for by `reply`. */
+  const answersOf = <Held, E>(input: {
     readonly reply: (args: ReadonlyArray<string>) => Effect.Effect<ReturnType<typeof answered>, RepoError>
     readonly cache?: string
-    readonly asked?: ReadonlyArray<ReplayQuestion>
+    readonly program: Effect.Effect<Held, E, Repo>
   }) =>
     inTree(
       {},
@@ -189,7 +192,7 @@ describe("asking the shared cache", () => {
         const standIn = yield* Layer.build(
           repoRunLayer((_, args) => Ref.update(runs, A.append(args)).pipe(Effect.andThen(input.reply(args))))
         )
-        const held = yield* partitionsStored(input.asked ?? questions).pipe(
+        const held = yield* input.program.pipe(
           Effect.provideContext(standIn),
           Effect.provideService(
             ConfigProvider.ConfigProvider,
@@ -199,6 +202,47 @@ describe("asking the shared cache", () => {
         return { held, runs: yield* Ref.get(runs), said: yield* printedSince(mark) }
       })
     )
+  /** What some questions are answered and what is printed. */
+  const stored = (input: {
+    readonly reply: (args: ReadonlyArray<string>) => Effect.Effect<ReturnType<typeof answered>, RepoError>
+    readonly cache?: string
+    readonly asked?: ReadonlyArray<ReplayQuestion>
+  }) => answersOf({ ...input, program: partitionsStored(input.asked ?? questions) })
+
+  it.effect(
+    "packs the matrices the plan's step writes, on the queue's push alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
+      const written = (queue: boolean) =>
+        answersOf({
+          reply: () => Effect.succeed(answered({ stdout: allHeld })),
+          program: matrixOutputs({ plan: queuePush, queuePush: queue })
+        }).pipe(
+          Effect.map(({ held, runs }) => ({
+            asked: runs.length,
+            rows: A.map(A.filter(held, RunnerLine.guards.Plain), ({ name, value }) => [
+              name,
+              Str.split('"partitions":')(value).length - 1
+            ])
+          }))
+        )
+      const packed = yield* written(true)
+      expect(packed.rows).toEqual([
+        ["laws", 9],
+        ["parts", 8],
+        ["model", 2],
+        ["reason", 1]
+      ])
+      expect(packed.asked).toBe(fetched.length)
+      const usual = yield* written(false)
+      expect(usual.rows).toEqual([
+        ["laws", 9],
+        ["parts", 21],
+        ["model", 6],
+        ["reason", 1]
+      ])
+      expect(usual.asked).toBe(0)
+    })
+  )
 
   it.effect(
     "names every partition whose results are all held, and why another is not",
@@ -329,6 +373,38 @@ describe("the rows of the queue's push", () => {
       ["two-reviewers"],
       ["journeys-third"]
     ])
+  })
+
+  it("keep today's rows for the partitions with work, less those that only fetch, whichever two have work", () => {
+    const usual = partitionsOf([])
+    const pairs = A.flatMap(allFetched, (one, at) => A.map(A.drop(allFetched, at + 1), (other) => [one, other]))
+    for (const pair of pairs) {
+      const rows = partitionsOf(A.filter(allFetched, (id) => !A.contains(pair, id)))
+      const holding = A.filter(rows, (row) => A.some(pair, (id) => A.contains(row, id)))
+      const before = A.filter(usual, (row) => A.some(pair, (id) => A.contains(row, id)))
+      const kept = A.map(before, (row) => A.filter(row, (id) => A.contains(pair, id) || !A.contains(allFetched, id)))
+      expect(holding, A.join(pair, " and ")).toEqual(expect.arrayContaining(kept))
+      expect(holding).toHaveLength(kept.length)
+    }
+  })
+
+  it("never let one set of a package's slow tests speak for another: the plan gives a change every set or none", () => {
+    // The sets share turbo's name for their task, by which the merge gate clears a failed one.
+    const sets = A.filter(partitions, ({ work }) => PartitionWork.guards.Turbo(work) && O.isSome(work.slowSet))
+    expect(sets.length).toBeGreaterThan(1)
+    const change = ChangeRead.cases.Read.make({
+      base: "base",
+      packages: [
+        ProfilePackage.make({ name: "@inventory/app", dir: "apps/inventory", scripts: ["test:slow"], dependencies: [] })
+      ],
+      taskReads: [],
+      taskSpecs: [],
+      changedFiles: ["apps/inventory/test/server/Pwned.test.ts"],
+      lock: LockReach.cases.NotRead.make({})
+    })
+    const plan = planFor({ event: "push", change, table: partitions, selectPush: true })
+    const entries = A.filter(plan.allocated, ({ partition }) => A.contains(ids(sets), partition))
+    expect(A.map(entries, ({ partition }) => partition)).toEqual(ids(sets))
   })
 
   it("give a partition with one result missing the runner it has on any other run", () => {

@@ -50,8 +50,9 @@ import { $I } from "../../internal/identity.ts"
 import { TurboRun } from "../Check/CheckSummary.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import { timesArtifactOf } from "../Ci/Relevance.rules.ts"
-import { timesArtifacts } from "../Ci/TimesArtifacts.task.ts"
-import type { JobRef, KeptReadings } from "./PrMerge.rules.ts"
+import type { TimesOfJob } from "../Ci/TimesArtifacts.task.ts"
+import { timesArtifactNames, timesArtifacts } from "../Ci/TimesArtifacts.task.ts"
+import type { JobRef, KeptReadings, KeptTasks } from "./PrMerge.rules.ts"
 import {
   earlierAttempts,
   isCompleted,
@@ -565,22 +566,51 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo | FileSystem.
         Effect.provideContext(services)
       )
 
-    /** What was read of the kept times of the jobs named, all of one run, in one download. */
+    /** The artifacts the jobs named uploaded, in one attempt of a run; none for each when that cannot be read. */
+    const uploaded = (ask: {
+      readonly attempt: Pick<JobRef, "runId" | "attempt">
+      readonly jobs: ReadonlyArray<TimesOfJob>
+    }) =>
+      timesArtifactNames({ run: ask.attempt.runId, attempt: ask.attempt.attempt, jobs: ask.jobs }).pipe(
+        Effect.catch((cause) => Effect.as(Console.error(cause.message), A.empty<TimesOfJob>())),
+        Effect.provideContext(services)
+      )
+
+    /**
+     * What was read of the kept times of the jobs named, all of one attempt, in one download. A job that keeps no times,
+     * as one of browser journeys alone, passed no task that anyone could owe.
+     */
     const readRun = Effect.fnUntraced(function* (
       jobs: A.NonEmptyReadonlyArray<JobRef>
     ): Effect.fn.Return<KeptReadings> {
+      const [first] = jobs
       const named = A.map(jobs, (job) => ({
-        key: jobKey(job),
+        job,
         artifact: timesArtifactOf({ name: job.name, table: partitions })
       }))
-      const artifacts = A.dedupe(A.getSomes(A.map(named, ({ artifact }) => artifact)))
-      const held = A.isReadonlyArrayNonEmpty(artifacts)
-        ? yield* downloaded({ runId: A.headNonEmpty(jobs).runId, artifacts })
-        : []
+      const wanted = A.flatMap(named, ({ job, artifact }) =>
+        artifact.pipe(
+          O.map((name) => ({ job: job.name, artifact: name })),
+          O.toArray
+        )
+      )
+      const names = yield* uploaded({ attempt: first, jobs: wanted })
+      const artifacts = A.dedupe(A.map(names, ({ artifact }) => artifact))
+      const held = A.isReadonlyArrayNonEmpty(artifacts) ? yield* downloaded({ runId: first.runId, artifacts }) : []
+      const readingOf = (job: string) =>
+        A.findFirst(names, (one) => one.job === job).pipe(
+          O.flatMap(({ artifact }) => A.findFirst(held, (one) => one.artifact === artifact)),
+          O.flatMap(({ tasks }) => tasks)
+        )
       return HashMap.fromIterable(
-        A.map(named, ({ key, artifact }) => {
-          const found = A.findFirst(held, (one) => O.contains(artifact, one.artifact))
-          return [key, O.flatMap(found, ({ tasks }) => tasks)] as const
+        A.map(named, ({ job, artifact }) => {
+          const reading = artifact.pipe(
+            O.match({
+              onNone: () => O.some<KeptTasks>({ failed: [], passed: [] }),
+              onSome: () => readingOf(job.name)
+            })
+          )
+          return [jobKey(job), reading] as const
         })
       )
     })
@@ -595,7 +625,7 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo | FileSystem.
       let kept = yield* Ref.get(remembered)
       let wanted = readingsWanted({ spoken, kept })
       while (A.isReadonlyArrayNonEmpty(wanted)) {
-        const byRun = R.values(A.groupBy(wanted, ({ runId }) => `${runId}`))
+        const byRun = R.values(A.groupBy(wanted, ({ runId, attempt }) => `${runId}-${attempt}`))
         const readings = yield* Effect.forEach(byRun, readRun, { concurrency: 4 })
         kept = A.reduce(readings, kept, (all, some) => HashMap.union(all, some))
         wanted = readingsWanted({ spoken, kept })

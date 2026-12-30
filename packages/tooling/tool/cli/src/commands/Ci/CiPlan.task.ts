@@ -129,6 +129,21 @@ const matrixOutput = Effect.fn("Ci.plan.matrix")(function* (input: {
 })
 
 /**
+ * Each job's matrix, as the plan's step writes it out. On the merge queue's push (`queuePush`) the shared cache is asked
+ * first, and the partitions whose every result it holds share runners.
+ *
+ * @category programs
+ */
+export const matrixOutputs = Effect.fn("Ci.plan.matrices")(function* (input: {
+  readonly plan: CiPlan
+  readonly queuePush: boolean
+}): Effect.fn.Return<ReadonlyArray<RunnerLine>, RepoError, Repo> {
+  const { plan, queuePush } = input
+  const stored = yield* partitionsStored(replayQuestions({ plan, table: partitions, queuePush }))
+  return yield* Effect.forEach(MatrixJob.literals, (job) => matrixOutput({ plan, job, stored }), { concurrency: 1 })
+})
+
+/**
  * Writes the jobs the plan gives work, each job's matrix, the started jobs it allocates, the partitions each required
  * name waits for, what the plan left out of each in words, and the plan itself to the step's outputs.
  */
@@ -136,17 +151,15 @@ const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (input: {
   readonly plan: CiPlan
   readonly change: ChangeRead
   readonly lawsInPlan: boolean
-  readonly stored: ReadonlyArray<PartitionId>
-}): Effect.fn.Return<void, RepoError, Runner> {
-  const { plan, lawsInPlan, stored } = input
+  readonly queuePush: boolean
+}): Effect.fn.Return<void, RepoError, Runner | Repo> {
+  const { plan, lawsInPlan, queuePush } = input
   const verification = verificationSelection(input)
   const runner = yield* Runner
   const jobs = yield* MatrixJob.Collection.FromJson.encodeEffect(jobsFor({ plan, table: partitions, lawsInPlan })).pipe(
     Effect.mapError(unwritten)
   )
-  const matrices = yield* Effect.forEach(MatrixJob.literals, (job) => matrixOutput({ plan, job, stored }), {
-    concurrency: 1
-  })
+  const matrices = yield* matrixOutputs({ plan, queuePush })
   const check = yield* PartitionId.Collection.FromJson.encodeEffect(
     allocatedFor({ plan, table: partitions, required: "Check" })
   ).pipe(Effect.mapError(unwritten))
@@ -302,7 +315,7 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
       plan,
       change,
       lawsInPlan: runsLawsInPlan({ plan, change }) && (event === "pull_request" || taken),
-      stored: yield* partitionsStored(replayQuestions({ plan, table: partitions, queuePush: selectPush }))
+      queuePush: selectPush
     })
     if (event === "pull_request" && O.isSome(options.pr)) {
       yield* syncMarks({ plan, pr: options.pr.value })

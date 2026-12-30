@@ -343,7 +343,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.times }}
+          name: ${{ matrix.times }}${{ github.run_attempt != '1' && format('-attempt-{0}', github.run_attempt) || '' }}
           path: .turbo/runs/*.json
           include-hidden-files: true
           if-no-files-found: warn
@@ -505,7 +505,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.times }}
+          name: ${{ matrix.times }}${{ github.run_attempt != '1' && format('-attempt-{0}', github.run_attempt) || '' }}
           path: .turbo/runs/*.json
           include-hidden-files: true
           if-no-files-found: warn
@@ -647,7 +647,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.times }}
+          name: ${{ matrix.times }}${{ github.run_attempt != '1' && format('-attempt-{0}', github.run_attempt) || '' }}
           path: .turbo/runs/*.json
           include-hidden-files: true
           if-no-files-found: warn

@@ -221,6 +221,19 @@ describe("orchestrator sweep", () => {
     expect(A.map(report.rows, (row) => row.introduced)).toStrictEqual([[], ["Lint"]])
   })
 
+  it("reads a check main ran red in a runner it shared with others as inherited, and one main did not run as not", () => {
+    const rowOf = (name: string) =>
+      onlyRow(
+        swept({
+          heads: [SweepHead.make({ pull: pullOf({ number: 14 }), runs: [runOf({ id: 141, conclusion: "failure" })] })],
+          jobs: [[141, [jobOf({ name, conclusion: "failure" })]]],
+          mainPush: mainWith([["Fleet / Types + Lint", "Red"]])
+        }).rows
+      )
+    expect(rowOf("Fleet / Lint").inherited).toStrictEqual(["Fleet / Lint"])
+    expect(rowOf("Fleet / Lint + Tests").introduced).toStrictEqual(["Fleet / Lint + Tests"])
+  })
+
   it("leaves a red required name out beside the red job it adds up, since a push to main has no such job", () => {
     const summary = jobOf({ name: "Fleet / Check, test and build", conclusion: "failure" })
     const cause = jobOf({ name: "Fleet / Types", conclusion: "failure" })

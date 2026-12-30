@@ -606,13 +606,13 @@ const named = (jobs: ReadonlyArray<CiJob>) =>
   )
 const inState = (state: JobState) => (jobs: ReadonlyArray<CiJob>) => A.filter(jobs, (job) => job.state === state)
 
-/** What to do about red jobs whose kept times could not be read, which no later push is seen to mend; empty for none. */
+/** What to do about red jobs that kept times nobody could read may have mended; empty for none. */
 const unreadWords = (names: ReadonlyArray<string>): string =>
   A.isReadonlyArrayNonEmpty(names)
     ? ` The times turbo kept of ${A.join(
         A.map(names, (name) => `"${name}"`),
         ", "
-      )}, or of a later run of the same check, could not be read, so no later push is seen to mend it. ` +
+      )}, or of a later run of the same check, could not be read, so what they show does not count. ` +
       "A green night clears it, and `gh workflow run ci.yml --ref main` asks for one now."
     : ""
 

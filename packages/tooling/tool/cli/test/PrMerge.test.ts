@@ -1427,7 +1427,7 @@ describe("a red job at its turbo work, and the later green jobs of its checks", 
         mends: []
       }).pipe(O.getOrElse(() => ""))
     expect(refusal([DRIVERS])).toContain(
-      `The times turbo kept of "${DRIVERS}", or of a later run of the same check, could not be read, so no later push is seen to mend it. A green night clears it, and \`gh workflow run ci.yml --ref main\` asks for one now.`
+      `The times turbo kept of "${DRIVERS}", or of a later run of the same check, could not be read, so what they show does not count. A green night clears it, and \`gh workflow run ci.yml --ref main\` asks for one now.`
     )
     expect(refusal([])).not.toContain("could not be read")
   })
@@ -1668,25 +1668,30 @@ describe("the kept turbo times the service reads for main", () => {
       readonly id: number
       readonly conclusion: string
       readonly kept: O.Option<string>
+      /** The check its one job holds; the drivers' where none is named. */
+      readonly check?: string
+      /** The attempt that speaks, with the artifacts the run holds by the minute each was uploaded. */
+      readonly rerun?: { readonly attempt: number; readonly held: ReadonlyArray<readonly [string, number]> }
     }>
   ) => {
     const downloads = MutableRef.make(A.empty<string>())
     const page = {
-      workflow_runs: A.map(runs, ({ id, conclusion }) => ({
+      workflow_runs: A.map(runs, ({ id, conclusion, rerun }) => ({
         id,
         head_sha: MAIN_A,
-        run_attempt: 1,
+        run_attempt: rerun?.attempt ?? 1,
         status: "completed",
         conclusion
       }))
     }
-    const viewed = (conclusion: string) => ({
+    const nameOf = (run: { readonly check?: string }) => `Fleet / ${run.check ?? DRIVERS}`
+    const viewed = (run: { readonly conclusion: string; readonly check?: string }) => ({
       jobs: [
         {
-          name: `Fleet / ${DRIVERS}`,
+          name: nameOf(run),
           status: "completed",
-          conclusion,
-          steps: [{ name: WORK_STEP, conclusion }]
+          conclusion: run.conclusion,
+          steps: [{ name: WORK_STEP, conclusion: run.conclusion }]
         }
       ]
     })
@@ -1694,6 +1699,16 @@ describe("the kept turbo times the service reads for main", () => {
       toolAnswer({ ...fields, bytes: new TextEncoder().encode(fields.stdout) })
     const said = (value: unknown) => answered({ code: 0, stdout: json(value), stderr: "" })
     const runOf = (id: string) => O.getOrThrow(A.findFirst(runs, (run) => `${run.id}` === id))
+    const minute = (at: number) => `2026-12-29T10:${Str.padStart(2, "0")(`${at}`)}:00Z`
+    /** What a rerun's job and artifact listings say: the job of the attempt that speaks ran from 10:20 to 10:30. */
+    const listed = (asking: string) => {
+      const [, after = ""] = Str.split("/actions/runs/")(asking)
+      const run = runOf(A.headNonEmpty(Str.split("/")(after)))
+      const lines = Str.includes("/jobs?")(asking)
+        ? [json({ name: nameOf(run), started_at: minute(20), completed_at: minute(30) })]
+        : A.map(run.rerun?.held ?? [], ([name, at]) => json({ name, created_at: minute(at) }))
+      return answered({ code: 0, stdout: A.join(lines, "\n"), stderr: "" })
+    }
     const github = MergeGitHubLive.pipe(
       Layer.provide(
         Layer.unwrap(
@@ -1712,7 +1727,8 @@ describe("the kept turbo times the service reads for main", () => {
             return repoRunLayer((_, args) => {
               const [first = "", second = "", id = ""] = args
               if (second === "download") return downloaded(args)
-              if (first !== "api") return Effect.succeed(said(viewed(runOf(id).conclusion)))
+              if (first !== "api") return Effect.succeed(said(viewed(runOf(id))))
+              if (Str.includes("/actions/runs/")(second)) return Effect.succeed(listed(second))
               return Effect.succeed(
                 said(
                   Str.includes("event=push&")(second) && Str.endsWith("page=1")(second) ? page : { workflow_runs: [] }
@@ -1755,6 +1771,45 @@ describe("the kept turbo times the service reads for main", () => {
       const mended = yield* mending.read
       expect(mended).toEqual({ runId: 2, unread: [] })
       expect(MutableRef.get(mending.downloads)).toEqual([asked(1), asked(2)])
+    })
+  )
+
+  it.effect(
+    "are those of the attempt that speaks, and nobody's where the run holds two of one name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const rerunWith = (held: ReadonlyArray<readonly [string, number]>) =>
+        pushes([passedRun(2)(FAILED), { ...redRun, rerun: { attempt: 2, held } }])
+      const again = rerunWith([
+        [ARTIFACT, 5],
+        [`${ARTIFACT}-attempt-2`, 29]
+      ])
+      const mended = yield* again.read
+      expect(mended).toEqual({ runId: 2, unread: [] })
+      expect(MutableRef.get(again.downloads)).toEqual([`${asked(1)}-attempt-2`, asked(2)])
+      // A job the attempt did not run again keeps the times of the attempt it ran in.
+      const once = rerunWith([[ARTIFACT, 29]])
+      yield* once.read
+      expect(MutableRef.get(once.downloads)).toEqual([asked(1), asked(2)])
+      // Runs made before the names told attempts apart.
+      const twice = rerunWith([
+        [ARTIFACT, 5],
+        [ARTIFACT, 29]
+      ])
+      const untold = yield* twice.read
+      expect(untold).toEqual({ runId: 1, unread: [`Fleet / ${DRIVERS}`] })
+      expect(MutableRef.get(twice.downloads)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "are not missed of a later job that keeps none, one of browser journeys alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const journeys = "Browser accounts and handoff"
+      const third = "The CLI's tests, the third of three sets"
+      const packed = { ...redRun, check: `${journeys} + ${third}` }
+      const later = { ...passedRun(2)("none"), check: journeys }
+      const left = yield* pushes([later, packed]).read
+      expect(left).toEqual({ runId: 1, unread: [] })
     })
   )
 

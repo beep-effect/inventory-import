@@ -203,7 +203,7 @@ CI keeps its checks and the orchestrator sends red job lines to the
   holds only fetch them, so the plan packs those by the seconds that takes (`replay` in the table, under
   `replayCeiling`: 130 seconds of work), those with a reason to run alone among them
   ([decision](../../explorations/ci-sharding/decisions/2026-12-29-jobs-that-only-fetch-results-share-runners-on-main.md)).
-  A partition with one result missing keeps the runner it has on any other run. So do the laws and the browser journeys,
+  A partition with one result missing keeps the runner it has on any other run, less the partitions there that only fetch. So do the laws and the browser journeys,
   which the plan never asks about. `ci work` runs a runner's partitions one after another, each at its own width, and the job's time limit
   is the sum of theirs, so a result lost before it is fetched is made again there. `bun run beep ci census --ceiling 300` names each job of `ci.yml` that takes longer;
   `--workflow fallow.yml` (or `hold.yml`, `reference.yml`) reads another workflow's jobs instead. A fifth to a third of
