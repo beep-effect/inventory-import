@@ -7,6 +7,8 @@
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { HeldCreate } from "@inventory/catalog-domain/Item/values/HeldCreate.value"
+import { HeldReplace } from "@inventory/catalog-domain/Item/values/HeldReplace.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 
@@ -43,26 +45,25 @@ class CopyRow extends S.Opaque<CopyRow, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("CopyRow", { description: "A copy as itemRowCopy stores it, one not put back" }))
 ) {}
 
-const ItemRowFromCreated = CreatedRow.pipe(
-  S.decodeTo(S.toType(ItemRow), {
-    decode: SchemaGetter.transform(({ sourceRow, sourcePart, ...row }) =>
-      ItemRow.make({ ...row, row: sourceRow, part: sourcePart })
+class CreateRow extends S.Opaque<CreateRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    item: CreatedRow.fields.item,
+    confirm: CreatedRow.fields.confirm,
+    sourceRow: CreatedRow.fields.sourceRow,
+    sourcePart: CreatedRow.fields.sourcePart
+  }).pipe($I.annotate("CreateRow", { description: "The columns of an itemRow row that say which confirm created it" }))
+) {}
+
+const HeldCreateFromRow = CreateRow.pipe(
+  S.decodeTo(S.toType(HeldCreate), {
+    decode: SchemaGetter.transform(({ item, confirm, sourceRow, sourcePart }) =>
+      HeldCreate.make({ item, confirm, row: sourceRow, part: sourcePart })
     ),
     encode: SchemaGetter.forbidden(
       () => "An item row is written by the ItemRows projection, never back into a read row"
     )
   }),
-  $I.annotate("ItemRowFromCreated", { description: "An itemRow row read as the item row it holds" })
-)
-
-const ReplacedCopyFromRow = CopyRow.pipe(
-  S.decodeTo(S.toType(ReplacedCopy), {
-    decode: SchemaGetter.transform(({ replacedById, ...copy }) =>
-      ReplacedCopy.make({ ...copy, by: replacedById, restored: false })
-    ),
-    encode: SchemaGetter.forbidden(() => "A copy is written by the ItemRows projection, never back into a read row")
-  }),
-  $I.annotate("ReplacedCopyFromRow", { description: "An itemRowCopy row not put back, read as its copy" })
+  $I.annotate("HeldCreateFromRow", { description: "An itemRow row read as the item an import created" })
 )
 
 /**
@@ -84,4 +85,4 @@ export const copyFields = CopyRow.fields
  *
  * @category constants
  */
-export const heldItemRows = { created: ItemRowFromCreated, copy: ReplacedCopyFromRow }
+export const heldItemRows = { created: HeldCreateFromRow, copy: HeldReplace }

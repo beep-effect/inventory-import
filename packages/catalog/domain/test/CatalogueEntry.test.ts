@@ -173,8 +173,8 @@ it.effect(
       owner,
       key: next,
       steps: [
-        TakeBackStep.cases.Restore.make({ ...first, after: "second", version: "first", fields: "{}" }),
-        TakeBackStep.cases.Restore.make({ ...second, after: "third", version: "old", fields: "{}" }),
+        TakeBackStep.cases.Restore.make({ ...first, after: "second", version: "first" }),
+        TakeBackStep.cases.Restore.make({ ...second, after: "third", version: "old" }),
         TakeBackStep.cases.Remove.make({ ...first, after: "first" })
       ],
       outcomes: [Walked.cases.Restored.make({}), Walked.cases.Kept.make({ detail }), Walked.cases.Removed.make({})],

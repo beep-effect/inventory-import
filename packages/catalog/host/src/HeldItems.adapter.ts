@@ -11,33 +11,63 @@
  */
 
 import type * as D1Client from "@effect/sql-d1/D1Client"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, eq, sql } from "drizzle-orm"
+import { and, asc, eq, gt, sql } from "drizzle-orm"
 
 import type { D1Error } from "@beep/d1/D1Error"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import type { HeldItemsShape } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
-import { HeldByImport } from "@inventory/catalog-domain/Item/values/HeldByImport.value"
+import type { HeldCreate } from "@inventory/catalog-domain/Item/values/HeldCreate.value"
+import type { HeldReplace } from "@inventory/catalog-domain/Item/values/HeldReplace.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 
 import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"
-import { createdColumns } from "./internal/createdColumns.ts"
 import { heldItemRows } from "./internal/heldItemRows.ts"
 import { $I } from "./internal/identity.ts"
 import { storageRefused } from "./internal/storage.ts"
 
-class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: ItemRow.fields.organizationId, importId: ItemRow.fields.importId }).pipe(
-    $I.annotate("ImportAsked", {
-      description: "One organization and one of its imports, whose held items are read"
-    })
+const heldKey = { organizationId: ItemRow.fields.organizationId, importId: ItemRow.fields.importId }
+const take = S.Int.check(S.isGreaterThan(0)).annotateKey({ description: "How many records the page holds at most" })
+
+class ReplacedAsked extends S.Opaque<ReplacedAsked, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...heldKey,
+    before: S.Option(
+      S.Struct({ item: ReplacedCopy.fields.item, replacedBy: ReplacedCopy.fields.replacedBy })
+    ).annotateKey({ description: "The replace the page before ended on; none for the first page" }),
+    take
+  }).pipe($I.annotate("ReplacedAsked", { description: "One page of an import's replaces, latest first" }))
+) {}
+
+class CreatedAsked extends S.Opaque<CreatedAsked, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...heldKey,
+    after: S.Option(ItemRow.fields.item).annotateKey({
+      description: "The item the page before ended on; none for the first page"
+    }),
+    take
+  }).pipe($I.annotate("CreatedAsked", { description: "One page of the items an import created, by item" }))
+) {}
+
+class PutAsideAsked extends S.Opaque<PutAsideAsked, { readonly brand: unique symbol }>()(
+  S.Struct({ ...heldKey, item: ReplacedCopy.fields.item, replacedBy: ReplacedCopy.fields.replacedBy }).pipe(
+    $I.annotate("PutAsideAsked", { description: "One replace of an import, whose record put aside is read" })
+  )
+) {}
+
+class PutAside extends S.Opaque<PutAside, { readonly brand: unique symbol }>()(
+  S.Struct({ fields: ReplacedCopy.fields.fields }).pipe(
+    $I.annotate("PutAside", { description: "The record a replace put aside" })
   )
 ) {}
 
@@ -46,14 +76,15 @@ class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol 
  *
  * **Details**
  *
- * `created` is every `itemRow` the import's confirms created that is still stored, whoever changed it since; `replaced`
- * every `itemRowCopy` of the import with `restored = 0`, in the order the copies were written (`rowid`). A copy whose
+ * `created` is every `itemRow` the import's confirms created that is still stored, whoever changed it since, by item;
+ * `replaced` every `itemRowCopy` of the import with `restored = 0`, the latest written first (`rowid`). A copy whose
  * item is no longer stored is still read, and its restore answers `Kept`.
  *
  * **Gotchas**
  *
- * It never fails: a read that cannot be made dies, and the walk's step runs again. It reads what
- * `ItemRows` last wrote, so the walk waits for that projection where it must (`ItemRows.caughtUp`).
+ * It reads what `ItemRows` last wrote, so the walk waits for that projection where it must (`ItemRows.caughtUp`). A
+ * page of `replaced` finds its place by the copy it names, whose `rowid` is looked up again for each page: the number
+ * itself may change when the database is rebuilt, so it is never handed out.
  *
  * @category layers
  */
@@ -63,29 +94,42 @@ export const HeldItemsD1: Layer.Layer<HeldItems, never, D1Client.D1Client> = Lay
     const query = yield* drizzleReads
 
     const findCreated = SqlSchema.findAll({
-      Request: ImportAsked,
+      Request: S.toType(CreatedAsked),
       Result: heldItemRows.created,
-      execute: ({ organizationId, importId }) =>
+      execute: ({ organizationId, importId, after, take }) =>
         query((db) =>
           db
-            .select(createdColumns)
+            .select({
+              item: itemRow.item,
+              confirm: itemRow.confirm,
+              sourceRow: itemRow.sourceRow,
+              sourcePart: itemRow.sourcePart
+            })
             .from(itemRow)
-            .where(and(eq(itemRow.organizationId, organizationId), eq(itemRow.importId, importId)))
+            .where(
+              and(
+                eq(itemRow.organizationId, organizationId),
+                eq(itemRow.importId, importId),
+                ...after.pipe(
+                  O.toArray,
+                  A.map((item) => gt(itemRow.item, item))
+                )
+              )
+            )
+            .orderBy(asc(itemRow.item))
+            .limit(take)
         )
     })
 
-    const findCopies = SqlSchema.findAll({
-      Request: ImportAsked,
+    const findReplaced = SqlSchema.findAll({
+      Request: S.toType(ReplacedAsked),
       Result: heldItemRows.copy,
-      execute: ({ organizationId, importId }) =>
+      execute: ({ organizationId, importId, before, take }) =>
         query((db) =>
           db
             .select({
               item: itemRowCopy.item,
-              importId: itemRowCopy.importId,
               confirm: itemRowCopy.confirm,
-              replacedById: itemRowCopy.replacedById,
-              fields: itemRowCopy.fields,
               version: itemRowCopy.version,
               replacedBy: itemRowCopy.replacedBy
             })
@@ -94,26 +138,60 @@ export const HeldItemsD1: Layer.Layer<HeldItems, never, D1Client.D1Client> = Lay
               and(
                 eq(itemRowCopy.organizationId, organizationId),
                 eq(itemRowCopy.importId, importId),
-                eq(itemRowCopy.restored, 0)
+                eq(itemRowCopy.restored, 0),
+                // The order the copies were written in is SQLite's rowid, which no column declares.
+                ...before.pipe(
+                  O.toArray,
+                  A.map(
+                    ({ item, replacedBy }) =>
+                      sql`rowid < (SELECT min(rowid) FROM "itemRowCopy" WHERE "organizationId" = ${organizationId} AND "item" = ${item} AND "importId" = ${importId} AND "replacedBy" = ${replacedBy})`
+                  )
+                )
               )
             )
-            // The order the copies were written in: SQLite's rowid, which no column declares.
-            .orderBy(sql`rowid`)
+            .orderBy(sql`rowid DESC`)
+            .limit(take)
         )
     })
 
-    const ofImport: HeldItemsShape["ofImport"] = Effect.fn("HeldItems.ofImport")(
-      function* (
-        key: Parameters<HeldItemsShape["ofImport"]>[0]
-      ): Effect.fn.Return<HeldByImport, S.SchemaError | D1Error> {
-        const asked = ImportAsked.make(key)
-        const created = yield* findCreated(asked)
-        const replaced = yield* findCopies(asked)
-        return HeldByImport.make({ created, replaced })
-      },
-      storageRefused({ step: "HeldItems.ofImport", during: "Read" })
+    const findPutAside = SqlSchema.findOneOption({
+      Request: PutAsideAsked,
+      Result: PutAside,
+      execute: ({ organizationId, importId, item, replacedBy }) =>
+        query((db) =>
+          db
+            .select({ fields: itemRowCopy.fields })
+            .from(itemRowCopy)
+            .where(
+              and(
+                eq(itemRowCopy.organizationId, organizationId),
+                eq(itemRowCopy.item, item),
+                eq(itemRowCopy.importId, importId),
+                eq(itemRowCopy.replacedBy, replacedBy)
+              )
+            )
+            .limit(1)
+        )
+    })
+
+    const replaced: HeldItemsShape["replaced"] = Effect.fn("HeldItems.replaced")(
+      (
+        page: Parameters<HeldItemsShape["replaced"]>[0]
+      ): Effect.Effect<ReadonlyArray<HeldReplace>, S.SchemaError | D1Error> => findReplaced(ReplacedAsked.make(page)),
+      storageRefused({ step: "HeldItems.replaced", during: "Read" })
+    )
+    const created: HeldItemsShape["created"] = Effect.fn("HeldItems.created")(
+      (
+        page: Parameters<HeldItemsShape["created"]>[0]
+      ): Effect.Effect<ReadonlyArray<HeldCreate>, S.SchemaError | D1Error> => findCreated(CreatedAsked.make(page)),
+      storageRefused({ step: "HeldItems.created", during: "Read" })
+    )
+    const putAside: HeldItemsShape["putAside"] = Effect.fn("HeldItems.putAside")(
+      (replace: Parameters<HeldItemsShape["putAside"]>[0]): Effect.Effect<O.Option<string>, S.SchemaError | D1Error> =>
+        findPutAside(PutAsideAsked.make(replace)).pipe(Effect.map(O.map(({ fields }) => fields))),
+      storageRefused({ step: "HeldItems.putAside", during: "Read" })
     )
 
-    return HeldItems.of({ ofImport })
+    return HeldItems.of({ replaced, created, putAside })
   })
 ).pipe(Layer.provide(Drizzle.layer))

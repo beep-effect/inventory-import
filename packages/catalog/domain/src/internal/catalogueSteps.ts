@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { emptyWhenLeftOut } from "@beep/schema/Wire"
@@ -98,16 +99,32 @@ const named = S.Boolean.pipe(
   emptyWhenLeftOut({ empty: false, isEmpty: (named) => !named })
 )
 
+const removal = { item: ItemInstance, sku: SkuKey, after: Version, row: RowKey, named }
+const restoration = {
+  item: ItemInstance,
+  sku: SkuKey,
+  after: Version,
+  // A run's list once held every record it put back, and outgrew the one value its store takes. A list saved then
+  // still has them.
+  fields: Fields.pipe(
+    S.annotateKey({ description: "The record to put back; left out when the walk reads it from the replace's copy" }),
+    S.OptionFromOptionalKey,
+    S.withConstructorDefault(Effect.succeedNone)
+  ),
+  version: Version,
+  row: RowKey,
+  named
+}
+
 /**
  * The version to remove or restore for one row during a take-back
  *
  * @see {@link TakeBackStep.Encoded} for the journal representation
  * @category models
  */
-export const TakeBackStep = S.TaggedUnion({
-  Remove: { item: ItemInstance, sku: SkuKey, after: Version, row: RowKey, named },
-  Restore: { item: ItemInstance, sku: SkuKey, after: Version, fields: Fields, version: Version, row: RowKey, named }
-}).pipe($I.annotate("TakeBackStep", { description: "The version to remove or restore for one row during a take-back" }))
+export const TakeBackStep = S.TaggedUnion({ Remove: removal, Restore: restoration }).pipe(
+  $I.annotate("TakeBackStep", { description: "The version to remove or restore for one row during a take-back" })
+)
 export type TakeBackStep = typeof TakeBackStep.Type
 export declare namespace TakeBackStep {
   /** The Remove case of {@link TakeBackStep}.
@@ -152,7 +169,7 @@ export declare namespace TakeBackStep {
       readonly item: ItemInstance.Encoded
       readonly sku: SkuKey.Encoded
       readonly after: Version.Encoded
-      readonly fields: Fields.Encoded
+      readonly fields?: Fields.Encoded
       readonly version: Version.Encoded
       readonly row: RowKey.Encoded
       readonly named?: boolean
@@ -160,10 +177,82 @@ export declare namespace TakeBackStep {
   }
   /** The journal record for TakeBackStep.
    *
-   * @see {@link TakeBackStep} for how the tag selects the item version to remove or the fields and version to restore
+   * @see {@link TakeBackStep} for how the tag selects the item version to remove or the version to restore
    * @category models
    */
   export type Encoded = Remove.Encoded | Restore.Encoded
+}
+
+/**
+ * One line of a take-back's saved list: a step, or the place the next part reads on from
+ *
+ * **Details**
+ *
+ * The list is saved in parts, because the store of a run takes 8 MiB in one value. A part ends with the place of the
+ * last record it read: `ReadReplaced` names a replace, and the next part reads the replaces written before it, then the
+ * items created; `ReadCreated` names a created item, and the next part reads those after it. A part with no place is
+ * the last, and so is a whole list saved before there were parts.
+ *
+ * @see {@link TakeBackLine.Encoded} for the journal representation
+ * @category models
+ */
+export const TakeBackLine = S.TaggedUnion({
+  Remove: removal,
+  Restore: restoration,
+  ReadReplaced: { item: ItemInstance, replacedBy: Version },
+  ReadCreated: { item: ItemInstance }
+}).pipe(
+  $I.annotate("TakeBackLine", {
+    description: "One line of a take-back's saved list: a step, or the place the next part reads on from"
+  })
+)
+export type TakeBackLine = typeof TakeBackLine.Type
+export declare namespace TakeBackLine {
+  /** The place after a page of replaces.
+   *
+   * @category models
+   */
+  export type ReadReplaced = Extract<TakeBackLine, { readonly _tag: "ReadReplaced" }>
+  /** The journal format for ReadReplaced.
+   *
+   * @category models
+   */
+  export namespace ReadReplaced {
+    /** The ReadReplaced record as stored.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "ReadReplaced"
+      readonly item: ItemInstance.Encoded
+      readonly replacedBy: Version.Encoded
+    }
+  }
+  /** The place after a page of created items.
+   *
+   * @category models
+   */
+  export type ReadCreated = Extract<TakeBackLine, { readonly _tag: "ReadCreated" }>
+  /** The journal format for ReadCreated.
+   *
+   * @category models
+   */
+  export namespace ReadCreated {
+    /** The ReadCreated record as stored.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "ReadCreated"
+      readonly item: ItemInstance.Encoded
+    }
+  }
+  /** The journal record for TakeBackLine.
+   *
+   * @see {@link TakeBackLine} for how the tag tells a step from the place the next part reads on from
+   * @category models
+   */
+  export type Encoded = TakeBackStep.Encoded | ReadReplaced.Encoded | ReadCreated.Encoded
 }
 
 /**
