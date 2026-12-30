@@ -22,7 +22,7 @@ export const deliveryWords: Record<ChoiceDelivery["kind"], { readonly tone: Tone
   TakeBackOwed: { tone: "Neutral", word: "Undo waiting to send" },
   TakeBackSent: { tone: "Warning", word: "Undo sent, not confirmed yet" },
   TakenBack: { tone: "Neutral", word: "Taken back" },
-  Cancelled: { tone: "Neutral", word: "Undone before it arrived" },
+  Cancelled: { tone: "Neutral", word: "Undone, not in the import" },
   Refused: { tone: "Danger", word: "Refused" },
   Dropped: { tone: "Warning", word: "Came too late" }
 }

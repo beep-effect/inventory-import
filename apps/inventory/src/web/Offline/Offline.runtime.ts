@@ -611,7 +611,7 @@ export const send = (action: Operation) => {
  * **Details**
  *
  * `Pause` and `Resume` are absent, for {@link resumeSharing} alone ends a pause. `LetGo` is absent too, for the page
- * must also forget the file it keeps for the draft, which nothing here does.
+ * sends it itself once the stored Result was shown, and forgets the file it keeps for the draft with it.
  *
  * @category models
  */
