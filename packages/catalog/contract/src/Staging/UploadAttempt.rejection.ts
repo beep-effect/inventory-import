@@ -32,6 +32,8 @@ export class UploadKeyReused extends S.TaggedError<UploadKeyReused, { readonly b
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly is = S.is(this)
 }
 export declare namespace UploadKeyReused {
   /**

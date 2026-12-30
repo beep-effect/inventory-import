@@ -233,7 +233,7 @@ layer(App)("An upload's begin and cancel on the catalog model, on D1", (it) => {
       const mine = yield* beginNew({ client, table }).pipe(as("mem_marcus"))
       const key = O.some(mine.key)
       const refused = yield* beginUpload({ client, table: another, key }).pipe(as("mem_marcus"), Effect.flip)
-      assertTrue(S.is(UploadKeyReused)(refused))
+      assertTrue(UploadKeyReused.is(refused))
       const colleague = yield* beginUpload({ client, table, key }).pipe(as("mem_dana"))
       const elsewhere = yield* beginUpload({ client, table, key }).pipe(as("mem_tom"))
       expect(HashSet.size(HashSet.make(mine.id, colleague.id, elsewhere.id))).toBe(3)
