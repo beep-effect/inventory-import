@@ -22,15 +22,12 @@ import { sampleFile } from "./ImportSample.rules.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import type { Profile, Session } from "./OfflineBrowser.task.ts"
-import { ensure, observe } from "./OfflineProbe.task.ts"
+import { ensure, feedLimit, observe } from "./OfflineProbe.task.ts"
 import type { Rehearsal } from "./OfflineScreens.task.ts"
 import { press, visible } from "./OfflineScreens.task.ts"
 import { itemSaved, step, stepLimit } from "./Sample.task.ts"
 
 type Failure = JourneyFailed | StepThrew
-
-/** A browser learns of a change at the end of its long poll, and may wait a round more to compare. */
-const feedLimit = 2 * stepLimit
 
 /** An item of the clean sample as the site shows it. */
 interface SampleItem {

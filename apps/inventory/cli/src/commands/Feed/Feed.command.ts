@@ -65,6 +65,10 @@ const origin = Flag.String("origin").pipe(
   Flag.withDescription("The running offline rehearsal's address, http://127.0.0.1 and its port")
 )
 
+const fresh = Flag.Boolean("fresh").pipe(
+  Flag.withDescription("Refuse a feed that is already there, and remove one that could not be started")
+)
+
 /**
  * Start, fill, inspect or stop this checkout's inventory feed.
  *
@@ -74,7 +78,7 @@ export const feedCommand = Command.make("feed").pipe(
   Command.withDescription("The inventory feed's local services, in Docker"),
   example({ words: "--help", does: "Lists the inventory feed's commands" }),
   Command.withSubcommands([
-    Command.make("up", {}, () => locked("up")).pipe(
+    Command.make("up", { fresh }, ({ fresh }) => locked(fresh ? "fresh" : "up")).pipe(
       Command.withDescription("Start the feed's PostgreSQL and Electric and wait until they answer"),
       example({ does: "Starts the inventory feed in Docker and waits until it answers" })
     ),
