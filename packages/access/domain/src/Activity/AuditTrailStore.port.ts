@@ -60,8 +60,8 @@ export class AuditTrailStore extends Context.Service<AuditTrailStore, AuditTrail
       ): Effect.fn.Return<ReadonlyArray<Activity>> {
         const organization = typeof query === "string" ? query : query.organization
         const state = yield* Ref.get(ref)
-        // Newest first by the line's own time, as D1's `ORDER BY createdAt DESC LIMIT 500`: lines can be appended out of
-        // time order when requests overlap. D1 sets no order for a tie; the twin puts the later-appended line first.
+        // Newest first by the line's own time, as D1 reads them: lines can be appended out of time order when requests
+        // overlap. A tie puts the later-appended line first, as D1's `rowid` does.
         return A.take(A.sort(A.reverse(A.filter(state.lines, belongsTo(organization))), newestFirst), 500)
       })
       const count: AuditTrailStoreShape["count"] = Effect.fn("Activities.count")(function* (
