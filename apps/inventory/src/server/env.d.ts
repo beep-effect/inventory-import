@@ -12,6 +12,8 @@ interface Env {
   readonly OFFLINE_IMPORT_PREVIEW?: string
   /** The local inventory feed's services and secrets, as JSON. Read only by the ephemeral personal offline journey. */
   readonly INVENTORY_FEED?: string
+  /** `on` lets a draft prepared offline be shared. Read only by the ephemeral personal offline journey. */
+  readonly INVENTORY_SHARING?: string
   /** Uncached PostgreSQL connection for the dedicated authentication trial. */
   readonly AUTH_DATABASE?: Hyperdrive
   /** Bearer credential for the synthetic organization’s directory. */

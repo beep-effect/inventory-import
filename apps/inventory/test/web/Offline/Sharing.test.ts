@@ -1,0 +1,665 @@
+/**
+ * When a draft prepared offline may be sent, seen from the page: one test for each answer the server can give. The rule
+ * that would hurt if wrong: a member who may no longer edit, or somebody else, never has this draft sent.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { afterEach, vi } from "vitest"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
+import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
+import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
+import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { Command, SharingCommand } from "@inventory/catalog-local/Draft"
+import { RequestId } from "@inventory/kernel/Ids"
+
+import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
+import { operation } from "../../../src/web/Offline/Owner.browser.ts"
+import type { SiteAnswer } from "../support/device.ts"
+import { draftAccount, draftOwner, openDevice, openTab } from "../support/device.ts"
+import { until } from "../support/root.ts"
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+type Device = Effect.Success<ReturnType<typeof openDevice>>
+type Tab = Effect.Success<ReturnType<typeof openTab>>
+
+const editor = { kind: "Granted", role: "editor", sharing: true } as const
+const viewer = { kind: "Granted", role: "viewer", sharing: true } as const
+
+/** What the person has in this tab: why it is locked, or whether the draft may be edited and is paused. */
+const seen = ({ runtime }: Tab) => {
+  const read = runtime.View.$match({
+    Opening: () => "Opening",
+    Locked: ({ problem }) => problem.reason,
+    Workspace: ({ access: { editable, paused }, draft }) => ({ draft: O.isSome(draft), editable, paused })
+  })
+  return read(runtime.localRegistry.get(runtime.view))
+}
+const editing = { draft: true, editable: true, paused: false }
+const readOnly = { draft: true, editable: false, paused: true }
+
+/** Whose draft each running worker was told to send. */
+const senders = (device: Device) =>
+  A.map(
+    A.filter(device.workers, (worker) => worker.running()),
+    (worker) => worker.sharesAs
+  )
+const saved = (device: Device) =>
+  O.map(device.row(), ({ clearing, locked, paused, pending }) => ({ clearing, locked, paused, pending }))
+/** What a stopped sender must leave as it was. */
+const whose = (device: Device) =>
+  O.map(device.row(), ({ account, file, member, paused, pending, revision }) => ({
+    account,
+    file,
+    member,
+    paused,
+    pending,
+    revision
+  }))
+const lastWorker = (device: Device) => O.getOrThrow(A.last(device.workers))
+
+/** The page loaded again: only what the browser keeps is left. */
+const reload = (tab: Tab) => Effect.andThen(Effect.sync(tab.close), openTab({ online: true }))
+
+const checkAgain = Effect.fnUntraced(function* (tab: Tab): Effect.fn.Return<void> {
+  tab.runtime.openWorkspace("Recheck")
+  yield* tab.opened
+})
+
+/** Asks the server again, and holds the answer it has given. */
+const checkSlowly = Effect.fnUntraced(function* (input: {
+  readonly device: Device
+  readonly tab: Tab
+}): Effect.fn.Return<ReturnType<Device["holdAnswer"]>> {
+  const answer = input.device.holdAnswer()
+  input.tab.runtime.openWorkspace("Recheck")
+  yield* answer.reached
+  return answer
+})
+const isPaused = (device: Device) => O.exists(device.row(), ({ paused }) => paused)
+
+const importId = ImportId.make(SecureRandom.uuidV4Unsafe())
+/** A choice that went out once, as the device keeps it. */
+const frozen = Effect.fnUntraced(function* (): Effect.fn.Return<FrozenCommand> {
+  const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf([])).pipe(Effect.orDie)
+  const command = MatchColumn.Command.make({ importId, columns, saw: 0, opening: 0 })
+  return FrozenCommand.make({ id: RequestId.make(SecureRandom.uuidV4Unsafe()), command })
+})
+const sharedWith = (input: {
+  readonly device: Device
+  readonly paused: boolean
+  readonly deliveries: ReadonlyArray<ChoiceDelivery>
+}) =>
+  SharedDraft.make({
+    draftId: input.device.draftId,
+    sharing: Sharing.make({ state: SharingState.cases.Shared.make({ importId }), paused: input.paused }),
+    choices: A.map(input.deliveries, (delivery) =>
+      SharedChoice.make({ id: SecureRandom.uuidV4Unsafe(), opening: 0, delivery })
+    )
+  })
+
+const nobody = O.none<string>()
+const dana = O.some<string>(draftOwner)
+
+describe("a member who may edit", () => {
+  // Breaks when the worker is not told whom to send for, or the recheck does not name the member of the page.
+  it.live(
+    "has the draft sent once the server has answered this page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      expect(seen(tab)).toEqual(editing)
+      expect(senders(device)).toEqual([dana])
+      expect(device.asked).toEqual([{ member: draftOwner, path: "/api/auth/offline-import" }])
+    })
+  )
+
+  // Breaks when the server's setting is not asked before a member is named to the worker.
+  it.live(
+    "has nothing sent where the server does not offer sharing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.site, { ...editor, sharing: false })
+      const tab = yield* openTab({ online: true })
+      expect(seen(tab)).toEqual(editing)
+      expect(senders(device)).toEqual([nobody])
+    })
+  )
+
+  // Breaks when the saved grant alone starts the sender.
+  it.live(
+    "has nothing sent from a page opened without the server",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      expect(seen(tab)).toEqual(editing)
+      expect(senders(device)).toEqual([nobody])
+      expect(device.asked).toEqual([])
+    })
+  )
+})
+
+describe("a member who became a viewer", () => {
+  // Breaks when the answer is not saved as a pause, or the pause is lost with the tab or by an editor's grant.
+  it.live(
+    "reads the draft, and an editor's grant alone sends nothing after a reload or in a second tab",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.site, viewer)
+      const first = yield* openTab({ online: true })
+      expect(seen(first)).toEqual(readOnly)
+      expect(saved(device)).toEqual(O.some({ clearing: false, locked: false, paused: true, pending: 0 }))
+      MutableRef.set(device.site, editor)
+      const again = yield* reload(first)
+      expect(seen(again)).toEqual(readOnly)
+      const second = yield* openTab({ online: false })
+      expect(seen(second)).toEqual(readOnly)
+      expect(senders(device)).toEqual([nobody, nobody])
+    })
+  )
+
+  // Breaks when Resume clears only one of the two pauses, or names nobody to the worker.
+  it.live(
+    "may edit again and has the draft sent once they resume as an editor",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.shared, O.some(sharedWith({ device, paused: true, deliveries: [] })))
+      MutableRef.set(device.site, viewer)
+      const tab = yield* openTab({ online: true })
+      MutableRef.set(device.site, editor)
+      tab.runtime.resumeSharing()
+      yield* tab.opened
+      expect(seen(tab)).toEqual(editing)
+      expect(senders(device)).toEqual([dana])
+      expect(device.commands).toContainEqual(SharingCommand.cases.Resume.make({ id: device.draftId }))
+      expect(O.map(saved(device), ({ paused }) => paused)).toEqual(O.some(false))
+      const again = yield* reload(tab)
+      expect(seen(again)).toEqual(editing)
+    })
+  )
+
+  // Breaks when the press on Resume counts for more than the server's answer.
+  it.live(
+    "stays paused when they resume and are still a viewer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.site, viewer)
+      const tab = yield* openTab({ online: true })
+      tab.runtime.resumeSharing()
+      yield* tab.opened
+      expect(seen(tab)).toEqual(readOnly)
+      expect(senders(device)).toEqual([nobody])
+      expect(O.map(saved(device), ({ paused }) => paused)).toEqual(O.some(true))
+    })
+  )
+
+  // Breaks when the pause holds a draft that cannot be sent, or is forgotten while sharing is not offered.
+  it.live(
+    "may edit again at once where sharing is not offered, and is asked once it is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      MutableRef.set(device.site, { ...viewer, sharing: false })
+      yield* checkAgain(tab)
+      expect(seen(tab)).toMatchObject({ editable: false })
+      MutableRef.set(device.site, { ...editor, sharing: false })
+      yield* checkAgain(tab)
+      expect(seen(tab)).toMatchObject({ editable: true })
+      expect(senders(device)).toEqual([nobody])
+      MutableRef.set(device.site, editor)
+      yield* checkAgain(tab)
+      expect(seen(tab)).toEqual(readOnly)
+      expect(senders(device)).toEqual([nobody])
+    })
+  )
+
+  // Breaks when the pause that the worker saved on a refused request is not kept by the page too.
+  it.live(
+    "is paused by a refused request before any recheck",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      lastWorker(device).tell(sharedWith({ device, paused: true, deliveries: [] }))
+      yield* until(() => O.exists(device.row(), ({ paused }) => paused))
+      expect(seen(tab)).toEqual(readOnly)
+      const writes = yield* lastWorker(device).mayWrite
+      expect(writes).toBe(false)
+    })
+  )
+})
+
+describe("a check that names nobody who may send", () => {
+  const unanswered: ReadonlyArray<SiteAnswer> = [{ kind: "NoAnswer" }, { kind: "SessionExpired" }]
+  const others: ReadonlyArray<SiteAnswer> = [{ kind: "AnotherMember" }, { kind: "AnotherAccount" }]
+
+  // Breaks when a failed check leaves a sender running, drops the draft, or counts as a pause.
+  it.live.each([...unanswered, ...others])(
+    "$kind: stops the sender and keeps the draft under its own member",
+    Effect.fnUntraced(function* (answer): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      const sent = yield* frozen()
+      const uncertain = ChoiceDelivery.cases.Sent.make({ sent })
+      lastWorker(device).tell(sharedWith({ device, paused: false, deliveries: [uncertain] }))
+      yield* until(() => O.exists(device.row(), ({ pending }) => pending === 1))
+      const kept = whose(device)
+      MutableRef.set(device.site, answer)
+      yield* checkAgain(tab)
+      expect(["Locked", "Offline", "Changed"]).toContain(seen(tab))
+      expect(senders(device)).toEqual([])
+      expect(whose(device)).toEqual(kept)
+      expect(device.deleted).toEqual([])
+      MutableRef.set(device.site, editor)
+      yield* checkAgain(tab)
+      expect(seen(tab)).toEqual(editing)
+      expect(senders(device)).toEqual([dana])
+    })
+  )
+})
+
+describe("a sender in another tab", () => {
+  // Breaks when a recheck keeps the old grant, under which the older tab's sender would go on.
+  it.live(
+    "may not write once this tab has checked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      yield* openTab({ online: true })
+      const older = lastWorker(device)
+      const before = yield* older.mayWrite
+      yield* openTab({ online: true })
+      const after = yield* older.mayWrite
+      expect([before, after]).toEqual([true, false])
+    })
+  )
+
+  // Breaks when a removal clears the draft without the other tab's sender, or leaves the records of the delivery.
+  it.live(
+    "stops for good when the membership was removed, and the draft goes with its delivery",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      const second = yield* openTab({ online: false })
+      const older = lastWorker(device)
+      MutableRef.set(device.site, { kind: "Removed" })
+      yield* checkAgain(tab)
+      expect(seen(tab)).toBe("Removed")
+      expect(device.row()).toEqual(O.none())
+      expect(device.deleted).toEqual(["/pglite/private-csv-" + device.scope])
+      const writes = yield* older.mayWrite
+      expect(writes).toBe(false)
+      second.hearIndex()
+      expect(seen(second)).toBe("Changed")
+      expect(senders(device)).toEqual([])
+    })
+  )
+})
+
+describe("a viewer's answer that comes after another tab has checked again", () => {
+  // Breaks when the late answer is dropped whole, so that the other tab goes on sending for a viewer.
+  it.live(
+    "still pauses the draft for every tab, and the late tab shows nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const late = yield* openTab({ online: true })
+      const other = yield* openTab({ online: false })
+      MutableRef.set(device.site, viewer)
+      const answer = yield* checkSlowly({ device, tab: late })
+      MutableRef.set(device.site, editor)
+      yield* checkAgain(other)
+      expect(seen(other)).toEqual(editing)
+      yield* answer.release
+      yield* late.opened
+      expect(seen(late)).toBe("Changed")
+      expect(saved(device)).toEqual(O.some({ clearing: false, locked: false, paused: true, pending: 0 }))
+      const writes = yield* lastWorker(device).mayWrite
+      expect(writes).toBe(false)
+      other.hearIndex()
+      expect(seen(other)).toEqual(readOnly)
+    })
+  )
+
+  // Breaks when the other tab saves its own answer over the pause that was added while it waited.
+  it.live(
+    "is not lost when the other tab still waits for its own answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const late = yield* openTab({ online: true })
+      const other = yield* openTab({ online: false })
+      MutableRef.set(device.site, viewer)
+      const answer = yield* checkSlowly({ device, tab: late })
+      MutableRef.set(device.site, editor)
+      const otherAnswer = yield* checkSlowly({ device, tab: other })
+      yield* answer.release
+      yield* late.opened
+      yield* otherAnswer.release
+      yield* other.opened
+      expect(seen(other)).toEqual(readOnly)
+      expect(senders(device)).toEqual([nobody])
+    })
+  )
+
+  // Breaks when the other tab unlocks the row it had in hand, not the stored one, after its storage check.
+  it.live(
+    "is not lost when the other tab still checks the storage",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const late = yield* openTab({ online: true })
+      const other = yield* openTab({ online: false })
+      MutableRef.set(device.site, viewer)
+      const answer = yield* checkSlowly({ device, tab: late })
+      MutableRef.set(device.site, editor)
+      const storage = device.holdProof()
+      const otherAnswer = yield* checkSlowly({ device, tab: other })
+      yield* otherAnswer.release
+      yield* storage.reached
+      yield* answer.release
+      yield* late.opened
+      expect(isPaused(device)).toBe(true)
+      yield* storage.release
+      yield* other.opened
+      expect(seen(other)).toEqual(readOnly)
+      expect(senders(device)).toEqual([nobody])
+    })
+  )
+
+  // Breaks when the late answer pauses a draft the person resumed after it was given.
+  it.live(
+    "leaves a pause ended that the person ended in the other tab meanwhile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.site, viewer)
+      const late = yield* openTab({ online: true })
+      const other = yield* openTab({ online: false })
+      const answer = yield* checkSlowly({ device, tab: late })
+      MutableRef.set(device.site, editor)
+      other.runtime.resumeSharing()
+      yield* other.opened
+      yield* answer.release
+      yield* late.opened
+      expect(seen(late)).toBe("Changed")
+      expect(isPaused(device)).toBe(false)
+      other.hearIndex()
+      expect(seen(other)).toEqual(editing)
+      expect(senders(device)).toEqual([dana])
+    })
+  )
+})
+
+/** A viewer's answer held in one tab, while another one was granted an editor's. */
+const heldViewer = Effect.fnUntraced(function* (device: Device): Effect.fn.Return<{
+  readonly late: Tab
+  readonly other: Tab
+  readonly answer: ReturnType<Device["holdAnswer"]>
+}> {
+  const late = yield* openTab({ online: true })
+  const other = yield* openTab({ online: false })
+  MutableRef.set(device.site, viewer)
+  const answer = yield* checkSlowly({ device, tab: late })
+  MutableRef.set(device.site, editor)
+  return { late, other, answer }
+})
+const typed = (device: Device) => operation(Command.cases.Continue.make({ id: device.draftId, revision: 0 }))
+
+describe("a late pause that comes while the other tab is busy", () => {
+  // Breaks when a pause heard before the draft is on screen is forgotten.
+  it.live(
+    "shows in a tab that is still opening its worker",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const { answer, late, other } = yield* heldViewer(device)
+      const reply = device.holdReply()
+      other.runtime.openWorkspace("Recheck")
+      yield* reply.reached
+      yield* answer.release
+      yield* late.opened
+      expect(isPaused(device)).toBe(true)
+      other.hearIndex()
+      yield* reply.release
+      yield* other.opened
+      expect(seen(other)).toEqual(readOnly)
+    })
+  )
+
+  // Breaks when the end of a press draws with the access the press began with.
+  it.live(
+    "still shows when a press ends that was under way",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const { answer, late, other } = yield* heldViewer(device)
+      yield* checkAgain(other)
+      const reply = device.holdReply()
+      other.runtime.send(typed(device))
+      yield* reply.reached
+      yield* answer.release
+      yield* late.opened
+      other.hearIndex()
+      yield* reply.release
+      yield* other.opened
+      expect(seen(other)).toEqual(readOnly)
+      // The person's own Resume gives a new grant, and nothing of the old one is remembered.
+      other.runtime.resumeSharing()
+      yield* other.opened
+      expect(seen(other)).toEqual(editing)
+    })
+  )
+})
+
+describe("a press that could not be saved", () => {
+  const retry = ({ runtime }: Tab) =>
+    O.some(runtime.localRegistry.get(runtime.view)).pipe(
+      O.filter(runtime.View.$is("Workspace")),
+      O.flatMap((state) => state.retry)
+    )
+  const notSaved = Effect.fnUntraced(function* (input: {
+    readonly device: Device
+    readonly tab: Tab
+  }): Effect.fn.Return<void> {
+    const { device, tab } = input
+    const press = typed(device)
+    device.hasRoom(false)
+    tab.runtime.send(press)
+    yield* tab.opened
+    device.hasRoom(true)
+    assertSome(retry(tab), press)
+  })
+
+  // Breaks when "Reopen last save" starts the worker without a member although this page was checked, or asks once more.
+  it.live(
+    "leaves the draft sent on after the last save is reopened, without another check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      yield* notSaved({ device, tab })
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      expect(seen(tab)).toEqual(editing)
+      assertNone(retry(tab))
+      expect(senders(device)).toEqual([dana])
+      expect(device.asked).toHaveLength(1)
+    })
+  )
+
+  // Breaks when reopening the last save counts as a check.
+  it.live(
+    "sends nothing after the last save is reopened in a page that was never checked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      yield* notSaved({ device, tab })
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      expect(seen(tab)).toEqual(editing)
+      expect(senders(device)).toEqual([nobody])
+      expect(device.asked).toEqual([])
+    })
+  )
+
+  // Breaks when a check outlives the opening of the page it was made in.
+  it.live(
+    "sends nothing from a page the person came back to without the server",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      tab.close()
+      tab.comeBack({ online: false })
+      yield* tab.opened
+      expect(seen(tab)).toEqual(editing)
+      expect(senders(device)).toEqual([nobody])
+      expect(device.asked).toHaveLength(1)
+    })
+  )
+
+  // Breaks when the reason of an earlier press stays beside one that failed.
+  it.live(
+    "does not show why the press before it changed nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      const why = () => tab.runtime.localRegistry.get(tab.runtime.kept)
+      MutableRef.set(device.kept, O.some("AlreadyShared"))
+      tab.runtime.send(typed(device))
+      yield* tab.opened
+      expect(why()).toEqual(O.some("AlreadyShared"))
+      yield* notSaved({ device, tab })
+      expect(why()).toEqual(O.none())
+    })
+  )
+})
+
+describe("signing out", () => {
+  const lost = privateProgress(draftAccount).pipe(Effect.orDie)
+
+  // Breaks when a file the server has still counts, or one that is only on its way does not.
+  it.live(
+    "counts the file until the server has it, also after another check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      const before = yield* lost
+      expect(before).toEqual({ files: 1, decisions: 0 })
+      const unsent = ChoiceDelivery.cases.Unsent.make({})
+      const choices = [SharedChoice.make({ id: SecureRandom.uuidV4Unsafe(), opening: 0, delivery: unsent })]
+      const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
+      const state = SharingState.cases.Uploading.make({ key, uploadId: O.some(importId) })
+      const sharing = Sharing.make({ state, paused: false })
+      lastWorker(device).tell(SharedDraft.make({ draftId: device.draftId, sharing, choices }))
+      yield* until(() => O.exists(device.row(), ({ pending }) => pending === 1))
+      const underWay = yield* lost
+      expect(underWay).toEqual({ files: 1, decisions: 1 })
+      lastWorker(device).tell(sharedWith({ device, paused: false, deliveries: [] }))
+      yield* until(() => O.exists(device.row(), ({ pending }) => pending === 0))
+      const settled = yield* lost
+      expect(settled).toEqual({ files: 0, decisions: 0 })
+      yield* checkAgain(tab)
+      const later = yield* lost
+      expect(later).toEqual({ files: 0, decisions: 0 })
+    })
+  )
+
+  const sharedDevice = Effect.fnUntraced(function* (): Effect.fn.Return<{
+    readonly device: Device
+    readonly tab: Tab
+  }> {
+    const device = yield* openDevice()
+    MutableRef.set(device.shared, O.some(sharedWith({ device, paused: false, deliveries: [] })))
+    const tab = yield* openTab({ online: true })
+    yield* until(() => O.exists(device.row(), ({ sharedFile }) => O.isSome(sharedFile)))
+    return { device, tab }
+  })
+
+  // Breaks when the file is not counted before a press goes out: its choice is then erased without a question.
+  it.live(
+    "asks when the reply to a saved press was lost and the next check has no answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* sharedDevice()
+      const before = yield* lost
+      expect(before).toEqual({ files: 0, decisions: 0 })
+      const reply = device.holdReply()
+      tab.runtime.send(typed(device))
+      yield* reply.reached
+      MutableRef.set(device.site, { kind: "NoAnswer" })
+      yield* checkAgain(tab)
+      yield* reply.release
+      expect(["Locked", "Offline"]).toContain(seen(tab))
+      const after = yield* lost
+      expect(after).toEqual({ files: 1, decisions: 0 })
+    })
+  )
+
+  // Breaks when a report from before the press says again that the server has everything, or when none does after it.
+  it.live(
+    "counts the file until a press has ended, whatever the sender reports meanwhile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* sharedDevice()
+      const reply = device.holdReply()
+      tab.runtime.send(typed(device))
+      yield* reply.reached
+      const unsent = ChoiceDelivery.cases.Unsent.make({})
+      lastWorker(device).tell(sharedWith({ device, paused: false, deliveries: [unsent] }))
+      yield* until(() => O.exists(device.row(), ({ pending }) => pending === 1))
+      const during = yield* lost
+      expect(during).toEqual({ files: 1, decisions: 1 })
+      lastWorker(device).tell(sharedWith({ device, paused: false, deliveries: [] }))
+      yield* until(() => O.exists(device.row(), ({ pending }) => pending === 0))
+      const settled = yield* lost
+      expect(settled).toEqual({ files: 1, decisions: 0 })
+      yield* reply.release
+      yield* tab.opened
+      yield* until(() => O.exists(device.row(), ({ sharedFile }) => O.isSome(sharedFile)))
+      const after = yield* lost
+      expect(after).toEqual({ files: 0, decisions: 0 })
+    })
+  )
+
+  // Breaks when only the end of a press lets the file go: one interrupted press then asks at every sign-out.
+  it.live(
+    "stops counting the file once the draft was read again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* sharedDevice()
+      const reply = device.holdReply()
+      tab.runtime.send(typed(device))
+      yield* reply.reached
+      tab.runtime.openWorkspace("Local")
+      yield* reply.release
+      yield* tab.opened
+      yield* until(() => O.exists(device.row(), ({ sharedFile }) => O.isSome(sharedFile)))
+      const after = yield* lost
+      expect(after).toEqual({ files: 0, decisions: 0 })
+    })
+  )
+})
+
+// Breaks when a settled choice still counts as pending, or an uncertain one does not.
+it.live(
+  "counts only the choices that are not settled as pending",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const device = yield* openDevice()
+    yield* openTab({ online: true })
+    const sent = yield* frozen()
+    const deliveries = [
+      ChoiceDelivery.cases.Accepted.make({ sent, change: 1 }),
+      ChoiceDelivery.cases.Sent.make({ sent }),
+      ChoiceDelivery.cases.Unsent.make({})
+    ]
+    lastWorker(device).tell(sharedWith({ device, paused: false, deliveries }))
+    yield* until(() => O.exists(device.row(), ({ pending }) => pending === 2))
+    expect(O.map(saved(device), ({ pending }) => pending)).toEqual(O.some(2))
+  })
+)

@@ -405,7 +405,8 @@ const recorded = ({
 
 /**
  * The choice was stopped before it was recorded, and never will be. A device that has lost its own record of the
- * withdrawal shows the choice as refused, so that the ones after it are not held up.
+ * withdrawal shows the choice as refused, so that it is not sent again for ever. The ones after it wait until the person
+ * settles it.
  */
 const stopped = (delivery: ChoiceDelivery): ChoiceDelivery => {
   if (ChoiceDelivery.guards.Cancelling(delivery)) return Cancelled.make({})

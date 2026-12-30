@@ -14,6 +14,7 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as HashMap from "effect/HashMap"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
 import * as Tracer from "effect/Tracer"
@@ -23,6 +24,7 @@ import { DatabaseFailure } from "@beep/pglite/Database"
 
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
+import { Command, SharingCommand } from "@inventory/catalog-local/Draft"
 
 import type { DraftDeliveryShape } from "../src/internal/draftDelivery.ts"
 import { DeliveryStopped, DraftDelivery } from "../src/internal/draftDelivery.ts"
@@ -31,6 +33,7 @@ import { DeliveryServer } from "../src/internal/draftDeliveryMemory.ts"
 import { keepSending, sendOnce } from "../src/internal/draftSender.ts"
 import { row } from "./deliveredDraft.ts"
 import { until } from "./feedServer.ts"
+import { otherSource, runDraft } from "./savedDraft.ts"
 import type { Device, Failure } from "./sharedDevice.ts"
 import {
   allowed,
@@ -231,6 +234,39 @@ describe("a draft that is not to be sent", () => {
       })
     )
   )
+
+  // Breaks when an answer is saved for a page that no longer lets this member read, or when the choice is then taken
+  // for one that never went out.
+  it.effect("keeps a choice as sent when the role is lost while its request is under way", () =>
+    onDevice(
+      Effect.gen(function* () {
+        const ids = yield* sharesTwo()
+        const server = yield* DraftDelivery
+        const granted = yield* Ref.make(true)
+        const check = () =>
+          granted.pipe(
+            Ref.get,
+            Effect.flatMap((may) => (may ? Effect.void : Effect.fail(unsaved)))
+          )
+        const send: DraftDeliveryShape["send"] = (command) => Effect.tap(server.send(command), Ref.set(granted, false))
+        const ended = yield* sendOnce({ ...allowed, check }).pipe(
+          Effect.provideService(DraftDelivery, DraftDelivery.of({ ...server, send })),
+          Effect.result
+        )
+        assertFailure(ended, unsaved)
+        const kinds = Effect.map(
+          choicesNow,
+          A.map(([, kind]) => kind)
+        )
+        yield* kinds.pipe(Effect.map(reads(["Sent", "Unsent"])))
+        // The recheck answered viewer: this browser may read the draft, and not send it.
+        const viewer = (write: boolean) => (write ? Effect.fail(unsaved) : Effect.void)
+        yield* sendOnce({ ...allowed, check: viewer })
+        yield* kinds.pipe(Effect.map(reads(["Sent", "Unsent"])))
+        yield* settlesOnce(ids)
+      })
+    )
+  )
 })
 
 describe("the sender that keeps going", () => {
@@ -341,6 +377,38 @@ describe("the sender that keeps going", () => {
         const third = yield* types({ field: "quantityOnHand", value: "7" })
         yield* Queue.offer(wake, undefined)
         yield* hasAccepted([first, second, third])
+      }).pipe(Effect.scoped)
+    )
+  )
+
+  // Breaks when the file kept from run to run is used without asking whose it is: the second import gets the first file.
+  it.effect("reads the second file when one draft was let go for another without a run between", () =>
+    onDevice(
+      Effect.gen(function* () {
+        yield* stages()
+        yield* shares
+        const wake = yield* Queue.sliding<void>(1)
+        yield* keepSending({ ...allowed, wake }).pipe(Effect.forkScoped)
+        const server = yield* DeliveryServer
+        const names = Effect.map(server.state, ({ attempts }) =>
+          attempts.pipe(
+            HashMap.toValues,
+            A.flatMap(({ pieces }) => HashMap.toValues(pieces)),
+            A.flatMap(({ rows }) => rows),
+            A.map(({ cells }) => O.map(A.get(cells, 1), ({ text }) => text))
+          )
+        )
+        const rests = sharingNow.pipe(Effect.map(({ sharing }) => SharingState.guards.Shared(sharing.state)))
+        yield* until({ look: Effect.andThen(turns, rests), wanted: (shared: boolean) => shared })
+        yield* letsGo
+        const source = yield* otherSource
+        yield* runDraft(Command.cases.Stage.make({ source }))
+        yield* runDraft(SharingCommand.cases.Share.make({ id: source.id }))
+        yield* Queue.offer(wake, undefined)
+        yield* until({ look: Effect.andThen(turns, rests), wanted: (shared: boolean) => shared })
+        const sent = yield* names
+        expect(sent).toHaveLength(2)
+        expect(sent).toEqual(expect.arrayContaining([O.some("Oak"), O.some("Elm")]))
       }).pipe(Effect.scoped)
     )
   )

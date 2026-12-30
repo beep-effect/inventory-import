@@ -247,7 +247,11 @@ export const SignInRoute = BetterAuth.route({
  *
  * @category layers
  */
-export const offlineAccessRoute = (site: { readonly origin: string; readonly feed: boolean }) =>
+export const offlineAccessRoute = (site: {
+  readonly origin: string
+  readonly feed: boolean
+  readonly sharing: boolean
+}) =>
   HttpRouter.use(
     Effect.fnUntraced(function* (
       router: HttpRouter.HttpRouter

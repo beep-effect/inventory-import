@@ -188,7 +188,7 @@ const openSite = Effect.fnUntraced(function* (): Effect.fn.Return<Site, never, S
       Effect.succeedSome(ScopeHead.make({ organizationId, source, position: LogPosition.make(7) })),
     relay: Effect.succeed(HttpServerResponse.text("relayed"))
   })
-  const app = Layer.merge(feed, offlineAccessRoute({ origin, feed: true })).pipe(
+  const app = Layer.merge(feed, offlineAccessRoute({ origin, feed: true, sharing: false })).pipe(
     Layer.provide(http),
     Layer.provide(BetterAuth.sessionsOnly(() => Effect.sync(() => MutableRef.get(who)))),
     Layer.provide(Layer.mock(MemberDirectory)({ actorFor: () => Effect.sync(() => MutableRef.get(actor)) })),
@@ -492,7 +492,10 @@ describe("the inventory feed", () => {
         { mode: "offline-rehearsal", production: true, statuses: [204, 403, 403, 403] }
       ]) {
         vi.stubEnv("MODE", mode)
-        const app = feedRoutes({ production, offlinePreview: { origin: O.some(origin), feed: O.some(settings) } }).pipe(
+        const app = feedRoutes({
+          production,
+          offlinePreview: { origin: O.some(origin), feed: O.some(settings), sharing: false }
+        }).pipe(
           Layer.provide(FetchHttpClient.layer),
           Layer.provide(BetterAuthTest.signedOut),
           Layer.provide(Layer.mock(MemberDirectory)({})),

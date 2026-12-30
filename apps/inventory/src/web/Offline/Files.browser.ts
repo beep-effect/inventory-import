@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -25,10 +26,11 @@ import { choose, current, selected } from "./Access.rules.ts"
 import { fileScope } from "./Cleanup.browser.ts"
 import type { IndexChange } from "./Index.browser.ts"
 import { withIndex } from "./Index.browser.ts"
-import type { Owner } from "./Owner.browser.ts"
+import type { Owner, Saved } from "./Owner.browser.ts"
 import { operation } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
 import { authorize } from "./Permission.browser.ts"
+import { fileOnServer, unsettled } from "./Sharing.rules.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import { Prepared } from "./values/Prepared.value.ts"
 
@@ -52,21 +54,75 @@ const update = (input: {
   )
 
 /**
- * Keep the sign-out count and recovery marker in step with the last acknowledged revision.
+ * Keep the sign-out count and recovery marker in step with the last acknowledged revision. The count of a shared draft
+ * is {@link recordSharing}'s, for a delivery changes it without a new revision.
  *
  * @category programs
  */
-export const record = (input: { readonly expected: Enrollment; readonly draft: Draft }) =>
+export const record = (input: {
+  readonly expected: Enrollment
+  readonly draft: Draft
+  readonly sharing: Saved["sharing"]
+}) =>
   update({
     expected: input.expected,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
-      const { draft } = input
+      const { draft, sharing } = input
       if (!O.contains(row.file, draft.source.id)) return yield* storage()
       // A newer indexed commit already announced a refresh. Never move the marker backwards.
       if (O.exists(row.revision, (value) => value > draft.revision)) return row
       const next = Prepared.make(
-        Struct.assign(row, { pending: draft.pending.length, revision: O.some(draft.revision) })
+        Struct.assign(row, {
+          pending: O.isSome(sharing) ? row.pending : draft.pending.length,
+          revision: O.some(draft.revision)
+        })
       )
+      yield* keep(next)
+      return next
+    })
+  })
+
+/**
+ * Keep the sign-out count to what the server lacks, the file and the unsettled choices, and a pause its refusal caused.
+ *
+ * **Details**
+ *
+ * `latest` is read when the index is held, so that of two reports the newer one stays. A pause is only ever added
+ * here. Only a recheck the person asked for ends it.
+ *
+ * @category programs
+ */
+export const recordSharing = (input: {
+  readonly expected: Enrollment
+  readonly latest: () => Saved["sharing"]
+  /** Whether the draft was read since the last press began, so that `latest` names every choice of this browser. */
+  readonly read: boolean
+}) =>
+  update({
+    expected: input.expected,
+    run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
+      const latest = input.latest()
+      if (O.isNone(latest)) return row
+      const paused = row.paused || latest.value.sharing.paused
+      const pressing = row.pressing && !input.read
+      const sharedFile = pressing ? O.none() : fileOnServer(latest.value)
+      const next = Prepared.make(Struct.assign(row, { pending: unsettled(latest.value), sharedFile, paused, pressing }))
+      if (!Eq.equals(next, row)) yield* keep(next)
+      return next
+    })
+  })
+
+/**
+ * Count the file of a shared draft again before a press goes to the worker. Where its reply is lost, nothing else tells
+ * the sign-out of a choice that only this browser has. {@link recordSharing} ends it once the draft was read again.
+ *
+ * @category programs
+ */
+export const recordPress = (expected: Enrollment) =>
+  update({
+    expected,
+    run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
+      const next = Prepared.make(Struct.assign(row, { sharedFile: O.none<string>(), pressing: true }))
       yield* keep(next)
       return next
     })
@@ -151,7 +207,7 @@ const stageIncomplete = Effect.fnUntraced(function* ({
   readonly id: string
   readonly saved: O.Option<File>
   readonly editable: boolean
-  readonly owner: Owner
+  readonly owner: Pick<Owner, "send">
   readonly progress: (rows: number) => void
   readonly expected: Enrollment
 }): Effect.fn.Return<O.Option<Draft>, OfflineRefusal | FileProblem> {
@@ -170,9 +226,9 @@ const stageIncomplete = Effect.fnUntraced(function* ({
     Effect.mapError(storage)
   )
   const staged = yield* owner.send(operation(Command.cases.Stage.make({ source })))
-  if (O.isNone(staged)) return yield* storage()
-  yield* record({ expected, draft: staged.value })
-  return staged
+  if (O.isNone(staged.draft)) return yield* storage()
+  yield* record({ expected, draft: staged.draft.value, sharing: staged.sharing })
+  return staged.draft
 })
 
 /**
@@ -182,13 +238,13 @@ const stageIncomplete = Effect.fnUntraced(function* ({
  */
 export const restore = Effect.fn("Offline.restore")(function* (input: {
   readonly access: Access
-  readonly owner: Owner
+  readonly owner: Pick<Owner, "send">
   readonly file: O.Option<File>
   readonly progress: (rows: number) => void
 }): Effect.fn.Return<O.Option<Draft>, OfflineRefusal | FileProblem> {
   const { access, owner, file, progress } = input
   const expected = access.row.enrollment
-  const existing = yield* owner.send(operation(Command.cases.Read.make({})))
+  const { draft: existing, sharing } = yield* owner.send(operation(Command.cases.Read.make({})))
   const authorized = yield* authorize({ expected: O.some(expected), write: O.isSome(file) })
   const row = yield* selectFile({ file, existing, authorized, expected })
   if (O.isNone(row.file)) {
@@ -201,7 +257,7 @@ export const restore = Effect.fn("Offline.restore")(function* (input: {
   if (O.isSome(saved)) yield* checkSample(saved.value).pipe(Effect.mapError(storage))
   if (O.isSome(existing)) {
     if (O.isNone(saved) || saved.value.name !== existing.value.source.start.head.fileName) return yield* storage()
-    yield* record({ expected, draft: existing.value })
+    yield* record({ expected, draft: existing.value, sharing })
     return existing
   }
   return yield* stageIncomplete({ row, id, saved, editable: authorized.editable, owner, progress, expected })

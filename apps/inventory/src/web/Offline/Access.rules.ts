@@ -12,6 +12,7 @@ import * as Struct from "effect/Struct"
 
 import { OfflineClaim } from "@inventory/access-contract/Session/OfflineAccess.payload"
 import type { Enrollment } from "@inventory/catalog-local/Draft"
+import type { MemberKey } from "@inventory/kernel/Member"
 
 import { OfflineIndex, cutoff } from "./values/OfflineIndex.value.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
@@ -76,6 +77,70 @@ export const choose = ({ index, row }: { readonly index: OfflineIndex; readonly 
  */
 export const lock = (row: Prepared) => Prepared.make(Struct.assign(row, { locked: true }))
 
+/**
+ * A pause outlives the grant that caused it: only the person's own resume makes the draft editable again.
+ *
+ * **Details**
+ *
+ * Where the server does not offer sharing, nothing can be sent, so there is nothing to ask before. The pause stays
+ * saved and an editor may edit. It holds again as soon as sharing is offered.
+ *
+ * @category predicates
+ */
+export const mayEdit = ({ row, claim }: { readonly row: Prepared; readonly claim: OfflineClaim.Granted }): boolean =>
+  claim.role !== "viewer" && !(claim.sharing && row.paused)
+
+/**
+ * Whether the membership is paused after a check answered. A viewer's answer always pauses, and an editor's ends a
+ * pause only where the person asked to resume.
+ *
+ * @category predicates
+ */
+export const pausedAfter = (input: {
+  readonly row: Prepared
+  readonly claim: OfflineClaim.Granted
+  readonly resume: boolean
+}): boolean => input.claim.role === "viewer" || (input.row.paused && !input.resume)
+
+/**
+ * Whether an answer that came after another tab's check took over still pauses the membership it was asked for.
+ *
+ * **Details**
+ *
+ * `row` is the membership as this check began, `saved` as it is stored now. Only {@link pausedAfter} with a resume ends a
+ * pause, so one that was there when the check began and is gone was ended by the person, and stays ended.
+ *
+ * @category predicates
+ */
+export const pausesLate = (input: {
+  readonly saved: Prepared
+  readonly row: Prepared
+  readonly claim: OfflineClaim.Granted
+}): boolean => {
+  const { claim, row, saved } = input
+  const resumed = row.paused && !saved.paused
+  const same = saved.account === row.account && saved.enrollment.scope === row.enrollment.scope
+  return claim.role === "viewer" && same && !resumed
+}
+
+/**
+ * Whom the worker sends a shared draft for, or none where it must send nothing.
+ *
+ * **Details**
+ *
+ * `rechecked` is true only where the server answered a check in this opening of the page. A saved grant alone is no
+ * reason to send.
+ *
+ * @category getters
+ */
+export const senderOf = (input: {
+  readonly access: { readonly row: Prepared; readonly editable: boolean; readonly sharing: boolean }
+  readonly rechecked: boolean
+}): O.Option<MemberKey> => {
+  const { access, rechecked } = input
+  return rechecked && access.sharing && access.editable ? O.some(access.row.member) : O.none()
+}
+
 interface AccessCheck {
   readonly row: Prepared
   readonly claim: OfflineClaim
@@ -95,7 +160,7 @@ const grantRefusal = ({ row, claim, now, write }: AccessCheck & { readonly claim
   if (DateTime.isLessThan(now, row.observed) || DateTime.isLessThan(now, claim.checkedAt)) return fail("Clock")
   if (!DateTime.Equivalence(claim.deadline, cutoff(claim)) || !DateTime.isLessThan(now, claim.deadline))
     return fail("Expired")
-  if (write && claim.role === "viewer") return fail("Locked")
+  if (write && !mayEdit({ row, claim })) return fail("Locked")
   return O.none()
 }
 

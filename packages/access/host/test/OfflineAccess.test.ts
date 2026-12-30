@@ -108,7 +108,8 @@ it.effect(
       })
     ).pipe(Layer.provide(MemberDirectoryD1))
     let feed = true
-    const mounted = Layer.suspend(() => Layer.merge(SignInRoute, offlineAccessRoute({ origin, feed }))).pipe(
+    let sharing = true
+    const mounted = Layer.suspend(() => Layer.merge(SignInRoute, offlineAccessRoute({ origin, feed, sharing }))).pipe(
       Layer.provide(directory),
       Layer.provide(auth),
       Layer.provide(HttpServer.layerServices),
@@ -158,7 +159,7 @@ it.effect(
     current = session
     const first = yield* post({ body: prepare, extra: page }).pipe(Effect.flatMap(verified))
     const { account, scope } = first.claim
-    expect(first.claim).toMatchObject({ origin, role: "editor", version: 1, feed: true })
+    expect(first.claim).toMatchObject({ origin, role: "editor", version: 1, feed: true, sharing: true })
     if (OfflineClaim.guards.Granted(first.claim)) {
       expect(first.claim.deadline).toEqual(DateTime.addDuration(first.claim.checkedAt, "24 hours"))
       expect(first.claim.sessionEnds).toEqual(session.expiresAt)
@@ -175,17 +176,23 @@ it.effect(
       Struct.assign(session, { expiresAt: DateTime.addDuration(first.claim.checkedAt, "5 minutes") })
     )
     // Recreate the issuer before each role change. The original browser pin must still verify both answers.
-    // It no longer serves the inventory feed either, and a grant says so.
+    // It no longer serves the inventory feed or lets a draft be shared either, and a grant says so.
     feed = false
+    sharing = false
     server = yield* newServer
-    const second = yield* post({ body: recheck }).pipe(Effect.flatMap(verified))
+    // The page's member goes with the recheck, so a session that has become another member's is refused. Breaks when
+    // the recheck no longer compares the header with the session.
+    const elsewhere = { [pageMemberHeader]: "mem_dana_northline/org_northline" }
+    expect((yield* post({ body: recheck, extra: elsewhere })).status).toBe(403)
+    const second = yield* post({ body: recheck, extra: page }).pipe(Effect.flatMap(verified))
     expect(second.publicKey).toEqual(first.publicKey)
     expect(second.claim).toMatchObject({
       role: "viewer",
       deadline: current.expiresAt,
       account,
       scope,
-      feed: false
+      feed: false,
+      sharing: false
     })
     actor = O.none()
     expect((yield* post({ body: recheck })).status).toBe(403)
@@ -205,7 +212,7 @@ it.effect(
   "leaves the auth wildcard in charge on hosted origins or without the test account switch",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     for (const site of ["https://inventory.example.org", origin]) {
-      const mounted = Layer.merge(SignInRoute, offlineAccessRoute({ origin: site, feed: true })).pipe(
+      const mounted = Layer.merge(SignInRoute, offlineAccessRoute({ origin: site, feed: true, sharing: true })).pipe(
         Layer.provide(MemberDirectoryD1),
         Layer.provide(BetterAuthTest.signedIn(session)),
         Layer.provide(HttpServer.layerServices),
