@@ -369,6 +369,7 @@ describe("a confirm that came since", () => {
     const asked = ChoiceDelivery.cases.Sent.make({ sent })
     const refused = answered({ draft: start, id, asked, answer: SendAnswer.cases.Refused.make({ reason }) })
     const reopened = dropped({ draft: chosen({ draft: refused, id: early }), opening: 1 })
+    expect(A.map(reopened.choices, ({ delivery }) => delivery.kind)).toEqual(["Refused", "Dropped"])
     const draft = undone({ draft: chosen({ draft: reopened, id: late }), id, withdrawalId })
     const answer = SendAnswer.cases.Refused.make({ reason: ConfirmedSince.make({}) })
     const ended = answered({ draft, id, asked: deliveryIn(draft), answer })

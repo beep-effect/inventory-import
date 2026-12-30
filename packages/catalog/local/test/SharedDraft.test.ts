@@ -264,7 +264,9 @@ describe("an answer to a hold", () => {
         yield* colleagueTypes({ field: "name", value: "Cherry" })
         const newer = yield* holds()
         const mine = { id: draftId, choice }
+        const before = yield* sharingNow
         yield* runDraft(SharingCommand.cases.UseMine.make({ ...mine, hold }))
+        yield* sharingNow.pipe(Effect.map(reads(before)))
         expect((yield* holds()).hold).toEqual(newer.hold)
         yield* runDraft(SharingCommand.cases.UseMine.make({ ...mine, hold: newer.hold }))
         yield* sends([]).pipe(Effect.map(reads(settled)))

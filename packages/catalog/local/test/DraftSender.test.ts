@@ -122,9 +122,14 @@ describe("a worker that ends", () => {
         Effect.fnUntraced(function* (last): Effect.fn.Return<void, Failure, Device> {
           const ids = yield* sharesTwo()
           const saves = yield* Ref.make(0)
-          const saved = () =>
-            Ref.updateAndGet(saves, Num.increment).pipe(
-              Effect.flatMap((count) => (count === last ? Effect.interrupt : Effect.void))
+          const services = yield* Effect.context<Device>()
+          const saved: typeof allowed.saved = (told) =>
+            sharingNow.pipe(
+              Effect.map(reads(told)),
+              Effect.andThen(Ref.updateAndGet(saves, Num.increment)),
+              Effect.flatMap((count) => (count === last ? Effect.interrupt : Effect.void)),
+              Effect.provideContext(services),
+              Effect.orDie
             )
           const ended = yield* sendOnce({ ...allowed, saved }).pipe(Effect.exit)
           expect(Exit.hasInterrupts(ended), `it ended after save ${last}`).toBe(true)
@@ -154,7 +159,7 @@ describe("a worker that ends", () => {
         yield* settlesOnce(ids)
         const before = yield* sharingNow
         yield* Deferred.fail(answer, DeliveryStopped.make({ why: "NotPermitted" }))
-        yield* Fiber.join(older)
+        yield* Fiber.join(older).pipe(Effect.map(reads(gone)))
         yield* sharingNow.pipe(Effect.map(reads(before)))
       }).pipe(Effect.scoped)
     )
@@ -229,7 +234,8 @@ describe("a draft that is not to be sent", () => {
 
 describe("the sender that keeps going", () => {
   // Reading the database lets a request that is due go out, and the sender reach its next pause.
-  const turns = device.pipe(Effect.repeat({ times: 10 }), Effect.asVoid)
+  // Without the yield these reads keep the database to themselves, and the sender never gets its turn.
+  const turns = device.pipe(Effect.tap(Effect.yieldNow), Effect.repeat({ times: 10 }), Effect.asVoid)
 
   // Breaks when the sender asks before the person shares, asks again without a pause, or gives up.
   it.effect("waits for the person, and asks again after a pause that doubles", () =>
@@ -278,14 +284,22 @@ describe("the sender that keeps going", () => {
         yield* Queue.offer(wake, undefined)
         const second = yield* types({ field: "unitCost", value: "40" })
         yield* Queue.offer(wake, undefined)
-        const all = [first, second]
         const server = yield* DeliveryServer
         const states = turns.pipe(Effect.andThen(server.state))
-        const { accepted } = yield* until({
-          look: states,
-          wanted: (state) => A.length(state.accepted) === all.length
+        const hasAccepted = Effect.fnUntraced(function* (
+          ids: ReadonlyArray<Uuid>
+        ): Effect.fn.Return<void, Failure, Device> {
+          const { accepted } = yield* states.pipe(
+            Effect.repeat({ until: (state) => A.length(state.accepted) === ids.length, times: 50 })
+          )
+          expect(accepted).toEqual(ids)
         })
-        expect(accepted).toEqual(all)
+        yield* hasAccepted([first, second])
+        // The sender now rests, and only the next press can wake it.
+        yield* turns
+        const third = yield* types({ field: "quantityOnHand", value: "7" })
+        yield* Queue.offer(wake, undefined)
+        yield* hasAccepted([first, second, third])
       }).pipe(Effect.scoped)
     )
   )
