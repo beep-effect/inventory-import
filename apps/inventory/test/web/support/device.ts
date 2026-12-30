@@ -100,8 +100,8 @@ interface Device {
   readonly holdAnswer: () => Gate
   /** Holds the next check of the browser's storage. */
   readonly holdProof: () => Gate
-  /** Whether the browser has room left to save anything. */
-  readonly room: MutableRef.MutableRef<boolean>
+  /** Says whether the browser has room left to save anything. */
+  readonly hasRoom: (room: boolean) => void
   /** Why the worker says that a press changed nothing. */
   readonly kept: MutableRef.MutableRef<O.Option<KeptBecause>>
   readonly workers: ReadonlyArray<Sender>
@@ -349,10 +349,8 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
   const deleted: Array<string> = []
   const shared = MutableRef.make(O.none<SharedDraft>())
   const kept = MutableRef.make(O.none<KeptBecause>())
-  const room = MutableRef.make(true)
   const services = yield* Effect.context()
   const fork = Effect.runForkWith(services)
-  const promise = Effect.runPromiseWith(services)
   const answers = turnstile()
   const proofs = turnstile()
   const bytes = yield* Effect.promise(() => sample.arrayBuffer())
@@ -383,6 +381,7 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
   const serve = HttpServerRequest.HttpServerRequest.pipe(
     Effect.flatMap((request) => request.text),
     Effect.flatMap(respond),
+    Effect.tap(answers.pass),
     Effect.map(HttpServerResponse.fromWeb),
     HttpEffect.toWebHandler
   )
@@ -391,10 +390,12 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
     const request = new globalThis.Request(to, init)
     asked.push({ member: request.headers.get("x-page-member"), path: new URL(request.url).pathname })
     const reach = MutableRef.get(site).kind === "NoAnswer" ? unreachable : serve
-    const answer = reach(request)
-    return promise(Effect.promise(() => answer).pipe(Effect.tap(answers.pass)))
+    return reach(request)
   }
-  const estimate = () => Promise.resolve({ quota: 2, usage: MutableRef.get(room) ? 1 : 2 })
+  const estimate = vi.fn<StorageManager["estimate"]>().mockResolvedValue({ quota: 2, usage: 1 })
+  const hasRoom = (room: boolean) => {
+    estimate.mockResolvedValue({ quota: 2, usage: room ? 1 : 2 })
+  }
   const navigator = { onLine: true, locks: {}, storage: { estimate } }
   const document = { querySelectorAll: () => [meta], visibilityState: "visible" }
   vi.stubEnv("MODE", "offline-rehearsal")
@@ -421,7 +422,7 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
     asked,
     holdAnswer: answers.hold,
     holdProof: proofs.hold,
-    room,
+    hasRoom,
     kept,
     workers,
     commands,

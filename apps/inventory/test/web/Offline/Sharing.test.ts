@@ -415,10 +415,10 @@ describe("a press that could not be saved", () => {
   }): Effect.fn.Return<void> {
     const { device, tab } = input
     const press = typed(device)
-    MutableRef.set(device.room, false)
+    device.hasRoom(false)
     tab.runtime.send(press)
     yield* tab.opened
-    MutableRef.set(device.room, true)
+    device.hasRoom(true)
     assertSome(retry(tab), press)
   })
 
