@@ -43,7 +43,7 @@ interface TimesAsk {
   readonly attempt: AttemptRef
   /** The artifacts to read, one for each reached job that keeps times. */
   readonly artifacts: ReadonlyArray<string>
-  /** The paths the run's pull request changed, from the root. */
+  /** The paths the run is judged by, from the root: its pull request's, or those of every merge its push brought. */
   readonly changed: ReadonlyArray<string>
 }
 

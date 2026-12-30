@@ -15,6 +15,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { NightAsk, NightListing } from "../src/commands/Ci/NightListing.schema.ts"
 import { billedShares } from "../src/commands/Ci/Relevance.rules.ts"
 import {
+  BroughtMerge,
   Causes,
   DocumentsCost,
   EventRelevance,
@@ -59,6 +60,7 @@ describe("the relevance report's schemas", () => {
     new TestSchema.Asserts(Causes).arbitrary().verifyGeneration()
     new TestSchema.Asserts(EventRelevance).arbitrary().verifyGeneration()
     new TestSchema.Asserts(NamedMinutes).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(BroughtMerge).arbitrary().verifyGeneration()
     new TestSchema.Asserts(PullRelevance).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RelevanceTotals).arbitrary().verifyGeneration()
     new TestSchema.Asserts(DocumentsCost).arbitrary().verifyGeneration()
