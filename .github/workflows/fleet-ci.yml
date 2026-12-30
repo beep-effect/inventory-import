@@ -1132,8 +1132,7 @@ jobs:
     needs: plan
     if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
     runs-on: ubuntu-latest
-    # The two long steps stop first, and the job goes on after them: a job past its own limit is cancelled, and the merge
-    # gate passes a cancelled night over.
+    # The two long steps stop first, and the job goes on after them. The merge gate passes this job over however it ends.
     timeout-minutes: 15
     strategy:
       fail-fast: false

@@ -34,7 +34,7 @@ import { decodeJsonc } from "../../Text.schema.ts"
 import { ProjectFiles } from "../Laws/FallowProjects.check.ts"
 import { askedSources, eachPackage } from "../Laws/internal/generatedTestSources.ts"
 import { linesOf } from "../Laws/internal/lines.ts"
-import { parsedAs } from "../Laws/internal/tryCode.ts"
+import { commentsOf } from "../Laws/internal/tryCode.ts"
 import type { FenceAt } from "./Examples.rules.ts"
 import { assertionModule, collectorOf, fenceModule, fencesAmong, testName } from "./Examples.rules.ts"
 import type { ExamplesRun } from "./Examples.schema.ts"
@@ -122,7 +122,10 @@ const untestedWhy = Effect.fnUntraced(function* (input: {
   if (all.run + all.checked === 0) return O.none()
   const projects = A.filter(
     tracked,
-    (file) => repo.dirname(file) === folder && /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/.test(file)
+    (file) =>
+      Str.startsWith(`${folder}/`)(file) &&
+      repo.dirname(file) === folder &&
+      /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/.test(file)
   )
   const includes = yield* Effect.forEach(
     projects,
@@ -196,8 +199,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
           Effect.map(repo.text(repo.join(repo.root, file)), (source): Wanted => {
             // A source with no fence of any language has none to write, and is not parsed.
             if (!Str.includes("```")(source)) return noneWanted
-            const parsed = parsedAs({ file, source })
-            const fences: ReadonlyArray<FenceAt> = fencesAmong(parsed.comments, linesOf(source))
+            const fences: ReadonlyArray<FenceAt> = fencesAmong(commentsOf({ file, source }), linesOf(source))
             if (!A.isReadonlyArrayNonEmpty(fences)) return noneWanted
             const stem = Str.replace(/\.tsx?$/, "")(Str.slice(folder.length + "/src/".length)(file))
             const written = A.filter(fences, (found) => !FenceMode.is.Broken(found.fence.mode))

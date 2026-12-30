@@ -543,6 +543,10 @@ const irrelevantSetupApartField = minutes(
   "Minutes the change could not fail when a job's setup is waste only if none of its tasks was relevant"
 )
 
+const irrelevantBySourcesField = minutes(
+  "Minutes the change could not fail when `generated:write` is needed where a source it reads changed and a task that waits for it ran; for information only"
+)
+
 /**
  * One event's runs and billed minutes for a pull request, and what of them the change could not fail
  *
@@ -558,7 +562,8 @@ export class EventRelevance extends S.Opaque<EventRelevance, { readonly brand: u
     planningMinutes: minutes("The planning job's billed minutes, billed and never irrelevant"),
     wholeTree: minutes("Minutes in tasks listed by name as reading the whole tree, counted as reached"),
     causes: Causes,
-    irrelevantSetupApart: irrelevantSetupApartField
+    irrelevantSetupApart: irrelevantSetupApartField,
+    irrelevantBySources: irrelevantBySourcesField
   }).pipe(
     $I.annotate("EventRelevance", {
       description: "One event's runs and billed minutes for a pull request, and what of them the change could not fail"
@@ -582,6 +587,7 @@ export declare namespace EventRelevance {
     readonly wholeTree: number
     readonly causes: Causes.Encoded
     readonly irrelevantSetupApart: number
+    readonly irrelevantBySources: number
   }
 }
 
@@ -659,6 +665,10 @@ export class RelevanceTotals extends S.Opaque<RelevanceTotals, { readonly brand:
     irrelevantSetupApart: irrelevantSetupApartField,
     shareSetupApart: S.OptionFromNullOr(S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))).pipe(
       S.annotateKey({ description: "Those over billed; null when nothing was billed" })
+    ),
+    irrelevantBySources: irrelevantBySourcesField,
+    shareBySources: S.OptionFromNullOr(S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))).pipe(
+      S.annotateKey({ description: "Those over billed; null when nothing was billed" })
     )
   }).pipe(
     $I.annotate("RelevanceTotals", {
@@ -684,6 +694,8 @@ export declare namespace RelevanceTotals {
     readonly causes: Causes.Encoded
     readonly irrelevantSetupApart: number
     readonly shareSetupApart: number | null
+    readonly irrelevantBySources: number
+    readonly shareBySources: number | null
   }
 }
 
