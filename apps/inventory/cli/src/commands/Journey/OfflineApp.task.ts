@@ -77,6 +77,17 @@ const outboxIn = (file: string) =>
     Effect.catchTag("SchemaError", StepThrew.fromCause)
   )
 
+const readFrom =
+  (file: string) =>
+  <Out>(query: (db: DatabaseSync) => Out) =>
+    Effect.try({
+      try: () => {
+        using db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
+        return query(db)
+      },
+      catch: StepThrew.fromCause
+    })
+
 const writeTo =
   (file: string) =>
   <Out>(change: (db: DatabaseSync) => Out) =>
@@ -92,8 +103,8 @@ const writeTo =
  * Start the journey's local Worker and expose a repeatable read of its shared records. The local D1 provider
  * keeps one SQLite file per database beside its own metadata. Refuse an ambiguous or missing database.
  *
- * `outbox` counts the changes the inventory feed's relay has still to take. `write` changes the database file itself,
- * behind the app's back, and is for injected faults alone.
+ * `outbox` counts the changes the inventory feed's relay has still to take. `read` asks the database file for what a
+ * journey counts besides. `write` changes the file itself, behind the app's back, and is for injected faults alone.
  *
  * @category programs
  */
@@ -106,6 +117,7 @@ export const offlineApp = Effect.gen(function* () {
   const entry = app.file("../../packages/infra/src/internal/inventoryOffline.ts")
   const path = yield* Config.String("PATH").pipe(StepThrew.mapError())
   const feed = yield* Config.option(Config.String("INVENTORY_FEED")).pipe(StepThrew.mapError())
+  const sharing = yield* Config.option(Config.String("INVENTORY_SHARING")).pipe(StepThrew.mapError())
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner
     .spawn(
@@ -126,8 +138,8 @@ export const offlineApp = Effect.gen(function* () {
             INVENTORY_OFFLINE_ROOT: app.dir,
             INVENTORY_OFFLINE_PORT: `${port}`,
             NO_COLOR: "1",
-            // Absent, the preview offers no inventory feed.
-            ...R.getSomes({ INVENTORY_FEED: feed })
+            // Absent, the preview offers neither the inventory feed nor the sharing of an offline draft.
+            ...R.getSomes({ INVENTORY_FEED: feed, INVENTORY_SHARING: sharing })
           }
         }
       )
@@ -168,6 +180,7 @@ export const offlineApp = Effect.gen(function* () {
   })
   const counts = database.pipe(Effect.flatMap(countsIn))
   const outbox = database.pipe(Effect.flatMap(outboxIn))
+  const read = <Out>(query: (db: DatabaseSync) => Out) => Effect.flatMap(database, (file) => readFrom(file)(query))
   const write = <Out>(change: (db: DatabaseSync) => Out) => Effect.flatMap(database, (file) => writeTo(file)(change))
-  return { origin, counts, outbox, write, exited }
+  return { origin, counts, outbox, read, write, exited }
 }).pipe(Effect.withSpan("Journey.offlineApp"))

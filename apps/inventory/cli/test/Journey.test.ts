@@ -28,6 +28,8 @@ import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import type { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
 import { onlyRecheck, trafficOf } from "../src/commands/Journey/OfflineBrowser.task.ts"
+import type { SharingPurpose } from "../src/commands/Journey/SharingRequest.rules.ts"
+import { purposeOf } from "../src/commands/Journey/SharingRequest.rules.ts"
 import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
 import { built, cliOf, journeyServices, noTools, ranIn } from "./support/folder.ts"
 
@@ -49,11 +51,14 @@ describe("a request of the private page", () => {
   const head = read("/api/inventory-comparison/head")
 
   it("is unexpected when it reads the inventory feed where none is offered", () => {
-    expect(A.map([shape, head], trafficOf({ origin, feed: false }))).toEqual(["unexpected", "unexpected"])
+    expect(A.map([shape, head], trafficOf({ origin, feed: false, sharing: false }))).toEqual([
+      "unexpected",
+      "unexpected"
+    ])
   })
 
   it("is counted apart when it reads the inventory feed that the site offers", () => {
-    expect(A.map([shape, head], trafficOf({ origin, feed: true }))).toEqual(["feed", "feed"])
+    expect(A.map([shape, head], trafficOf({ origin, feed: true, sharing: false }))).toEqual(["feed", "feed"])
   })
 
   it("is unexpected when a read of the feed carries more than its place, or goes elsewhere", () => {
@@ -65,7 +70,61 @@ describe("a request of the private page", () => {
       { ...shape, url: new URL("http://127.0.0.1:4457/api/inventory-comparison/shape?offset=-1") },
       read("/api/catalog/items")
     ]
-    expect(A.dedupe(A.map(carrying, trafficOf({ origin, feed: true })))).toEqual(["unexpected"])
+    expect(A.dedupe(A.map(carrying, trafficOf({ origin, feed: true, sharing: false })))).toEqual(["unexpected"])
+  })
+})
+
+describe("a request that shares an offline draft", () => {
+  const origin = "http://127.0.0.1:4456"
+  const upload = "3f0b6b0e-6a1f-4c55-9d43-0d4f4f3b8a11"
+  const post = (address: string) => ({ method: "POST", url: new URL(address, origin), navigation: false, body: "{}" })
+  const act = (tag: string) => ({
+    ...post("/api/model/catalog/member/"),
+    body: `{"_tag":"Request","id":0,"tag":"${tag}"}`
+  })
+  const load = (address: string) => ({ ...post(address), method: "GET", body: null })
+  const shares = [
+    post("/api/v1/imports/uploads"),
+    { ...post(`/api/v1/imports/uploads/${upload}/chunks`), method: "PUT" },
+    post(`/api/v1/imports/uploads/${upload}/finish`),
+    ...[act("MatchColumn"), act("DecideRow"), act("WithdrawAct"), act("UndoRowStep")],
+    load(`/api/v1/imports/${upload}`)
+  ]
+  const confirm = post(`/api/v1/imports/${upload}/commit`)
+
+  // Breaks when a drill waits for the wrong request, and so proves a fault it never met.
+  it("is named by what it is for", () => {
+    const named = A.map([...shares, confirm, act("MySteps"), load("/api/catalog/items")], purposeOf)
+    const work: ReadonlyArray<SharingPurpose> = [
+      "Begin",
+      "Piece",
+      "Finish",
+      "Match",
+      "Edit",
+      "Withdraw",
+      "TakeBack",
+      "Read"
+    ]
+    expect(named).toEqual([...work, "Confirm", "Other", "Other"])
+  })
+
+  // Breaks when the journey of the private draft lets an upload or an edit pass.
+  it("is unexpected where the journey did not turn sharing on", () => {
+    expect(A.dedupe(A.map(shares, trafficOf({ origin, feed: false, sharing: false })))).toEqual(["unexpected"])
+  })
+
+  // Breaks when the sharing journey reports its own upload as a leak, or counts another site's as its own.
+  it("is counted apart where the journey turned sharing on, at this site alone", () => {
+    const counted = trafficOf({ origin, feed: false, sharing: true })
+    expect(A.dedupe(A.map(shares, counted))).toEqual(["sharing"])
+    const elsewhere = new URL("/api/v1/imports/uploads", "http://127.0.0.1:4457")
+    expect(counted({ ...post("/api/v1/imports/uploads"), url: elsewhere })).toBe("unexpected")
+  })
+
+  // Breaks when the private page may confirm an import by itself.
+  it("is unexpected when it confirms, or carries more than its address", () => {
+    const wrong = [confirm, act("MySteps"), post("/api/v1/imports/uploads?sku=SHH-9574")]
+    expect(A.dedupe(A.map(wrong, trafficOf({ origin, feed: false, sharing: true })))).toEqual(["unexpected"])
   })
 })
 
@@ -124,7 +183,7 @@ describe("journey, run through its command line", () => {
 
   for (const name of [
     ...["two-reviewers", "take-back-kept", "import-series", "ui-verification", "offline-import-draft"],
-    "inventory-comparison-feed"
+    ...["inventory-comparison-feed", "offline-import-sharing"]
   ]) {
     it.effect(
       `${name} refuses a missing browser before starting a stack`,
