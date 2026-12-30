@@ -44,7 +44,12 @@ import { NextDelivery } from "@inventory/catalog-domain/Delivery/values/NextDeli
 import { SendAnswer } from "@inventory/catalog-domain/Delivery/values/SendAnswer.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import { ConfirmedSince, MatchedSince, NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import {
+  ConfirmedSince,
+  MatchedSince,
+  NotOpen,
+  WithdrawnSince
+} from "@inventory/catalog-domain/Import/Import.rejection"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import { RequestId } from "@inventory/kernel/Ids"
 
@@ -398,6 +403,15 @@ describe("a confirm that came since", () => {
     expect(deliveryIn(takeBackAnswered({ draft, id, undo: sent.id, answer }))).toEqual(
       ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change: 4 }) })
     )
+  })
+
+  // Breaks when a choice that was withdrawn by a record this device has lost is sent for ever, with every later one.
+  it("is refused when the import says that it was withdrawn and the device does not know of it", () => {
+    const asked = ChoiceDelivery.cases.Sent.make({ sent })
+    const after = answered({ draft: start, id, asked, answer: SendAnswer.cases.Withdrawn.make({}) })
+    const delivery = ChoiceDelivery.cases.Refused.make({ sent, reason: WithdrawnSince.make({}) })
+    expect(deliveryIn(after)).toEqual(delivery)
+    expect(nextDelivery(after)).toMatchObject({ kind: "Rest" })
   })
 
   // Breaks when the next read may be older than a choice that is in the import although its take-back was dropped.

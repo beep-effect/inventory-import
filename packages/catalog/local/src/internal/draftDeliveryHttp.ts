@@ -31,15 +31,22 @@ import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.
 import { UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { AttemptAnswer } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
+import { FileProblem, FileProblemKind } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import type { CancelAnswer } from "@inventory/catalog-domain/Delivery/values/CancelAnswer.value"
 import { ChoiceRefusal } from "@inventory/catalog-domain/Delivery/values/ChoiceRefusal.value"
 import type { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { ChoiceCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { SendAnswer } from "@inventory/catalog-domain/Delivery/values/SendAnswer.value"
 import type { ImportReviewRead } from "@inventory/catalog-domain/Draft/values/ImportReviewRead.value"
-import { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import {
+  ImportNotFound,
+  NotOpen,
+  NotPermitted,
+  WithdrawnSince
+} from "@inventory/catalog-domain/Import/Import.rejection"
 import type * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import { ColumnsText, FieldColumns } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 
@@ -109,7 +116,11 @@ const outcomeOf = <A, I>(success: S.Codec<A, I>) => {
     const { status } = response
     if (status === 409) return yield* FileNotTaken.make({ reason: UploadKeyReused.make({}) })
     if (status !== 200) return yield* stopAt(status)
-    const answer = yield* HttpClientResponse.schemaBodyJson(outcome)(response).pipe(Effect.mapError(noAnswer))
+    // The headers can arrive long before the body, or without it.
+    const answer = yield* HttpClientResponse.schemaBodyJson(outcome)(response).pipe(
+      Effect.timeout(longestAnswer),
+      Effect.mapError(noAnswer)
+    )
     return yield* Result.match(answer, {
       onFailure: (reason) => Effect.fail(FileNotTaken.make({ reason })),
       onSuccess: (made) => Effect.succeed(made)
@@ -121,6 +132,10 @@ const begunOf = outcomeOf(AttemptAnswer)
 const storedOf = outcomeOf(S.Struct({ seq: S.Int }))
 // The answer is the whole import. The delivery needs its name only.
 const importOf = outcomeOf(S.Struct({ id: ImportId }))
+
+/** Whether the server lacks pieces of the file, which says how the upload stands and nothing of the file. */
+const lacksPieces = ({ reason }: FileNotTaken): boolean =>
+  FileProblem.is(reason) && FileProblemKind.is.Incomplete(reason.kind)
 
 const sameColumns = S.toEquivalence(FieldColumns)
 
@@ -212,7 +227,10 @@ const uploads = Effect.fnUntraced(function* (
     FileNotTaken | DeliveryStopped
   > {
     const response = yield* ask(HttpClientRequest.post(at(`/${uploadId}/finish`)))
-    const { id } = yield* importOf(response)
+    // An upload that ends while it is being finished loses its pieces. The next begin says that it has ended.
+    const { id } = yield* importOf(response).pipe(
+      Effect.catchTag("FileNotTaken", (refused) => Effect.fail(lacksPieces(refused) ? noAnswer() : refused))
+    )
     return id
   })
 
@@ -280,15 +298,22 @@ const choices = Effect.fnUntraced(function* (): Effect.fn.Return<
 
   const send: DraftDeliveryShape["send"] = ({ sent }) =>
     commit(sent).pipe(
-      Effect.flatMap((committed) => changeIn({ ...committed, command: sent.command })),
+      // The command is recorded by now, so nothing that this read says can be a refusal of it.
+      Effect.flatMap((committed) => changeIn({ ...committed, command: sent.command }).pipe(Effect.mapError(stoppedBy))),
       Effect.map((change) => SendAnswer.cases.Recorded.make({ change })),
+      Effect.catchIf(WithdrawnSince.is, () => Effect.succeed(SendAnswer.cases.Withdrawn.make({}))),
       Effect.catchIf(isRefusal, (reason) => Effect.succeed(SendAnswer.cases.Refused.make({ reason }))),
       modelAnswer,
       Effect.withSpan("DraftDelivery.send")
     )
 
-  // The model has no withdrawal yet. No answer keeps the choice uncertain, which is what it is.
-  const cancel: DraftDeliveryShape["cancel"] = () => Effect.fail(noAnswer())
+  const cancel: DraftDeliveryShape["cancel"] = ({ id: commandId, importId, step }) =>
+    model.WithdrawAct({ importId, step }, { commandId }).pipe(
+      Effect.map((): CancelAnswer => "Withdrawn"),
+      Effect.catchIf(NotOpen.is, (): Effect.Effect<CancelAnswer> => Effect.succeed("Closed")),
+      modelAnswer,
+      Effect.withSpan("DraftDelivery.cancel")
+    )
 
   return { read, under, send, cancel }
 })

@@ -22,6 +22,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import type { RequestId } from "@inventory/kernel/Ids"
 
+import { WithdrawnSince } from "../Import/Import.rejection.ts"
 import { ChoiceDelivery } from "./values/ChoiceDelivery.value.ts"
 import type { ShownImport } from "./values/ChoiceHold.value.ts"
 import { ChoiceHold, HoldReason } from "./values/ChoiceHold.value.ts"
@@ -402,9 +403,16 @@ const recorded = ({
     Refused: ({ sent }): ChoiceDelivery => accepted({ sent, change })
   })
 
-/** The choice was stopped before it was recorded. Only a choice being withdrawn can learn that. */
-const stopped = (delivery: ChoiceDelivery): ChoiceDelivery =>
-  ChoiceDelivery.guards.Cancelling(delivery) ? Cancelled.make({}) : delivery
+/**
+ * The choice was stopped before it was recorded, and never will be. A device that has lost its own record of the
+ * withdrawal shows the choice as refused, so that the ones after it are not held up.
+ */
+const stopped = (delivery: ChoiceDelivery): ChoiceDelivery => {
+  if (ChoiceDelivery.guards.Cancelling(delivery)) return Cancelled.make({})
+  return ChoiceDelivery.guards.Sent(delivery)
+    ? Refused.make({ sent: delivery.sent, reason: WithdrawnSince.make({}) })
+    : delivery
+}
 
 /** True when the refusal holds for every later copy of the command too: a confirm has closed what it was made on. */
 const isFinal = (reason: ChoiceRefusal): boolean =>

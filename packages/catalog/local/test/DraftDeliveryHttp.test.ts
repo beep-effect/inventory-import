@@ -8,8 +8,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
@@ -23,6 +25,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { DatabaseFailure } from "@beep/pglite/Database"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -40,7 +43,9 @@ import {
   ImportNotFound,
   MatchedSince,
   NoImportThere,
-  NotPermitted
+  NotOpen,
+  NotPermitted,
+  WithdrawnSince
 } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
@@ -139,7 +144,7 @@ declare namespace Ended {
   }
 }
 
-const Rejection = S.Union([NotPermitted, notSignedIn, MatchedSince, ImportNotFound])
+const Rejection = S.Union([NotPermitted, notSignedIn, MatchedSince, ImportNotFound, NotOpen, WithdrawnSince])
 
 /** The model's answer to a command or a read, in the wire's own shape. */
 const exits = <A, I>(success: S.Codec<A, I>) => {
@@ -217,6 +222,35 @@ describe("an upload", () => {
       const { delivery } = yield* talking(status(code))
       const begun = yield* delivery.begin(start).pipe(Effect.result)
       assertFailure(begun, stopped(why))
+    })
+  )
+
+  // Breaks when a body that stops after its headers holds up the delivery for ever.
+  it.effect(
+    "whose answer never ends stops when the longest wait is over",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Scope.Scope> {
+      const isRead = yield* Deferred.make<void>()
+      const pull = () => {
+        Deferred.doneUnsafe(isRead, Exit.void)
+      }
+      const endless = () => new Response(new ReadableStream<Uint8Array>({ pull }, { highWaterMark: 0 }))
+      const { delivery } = yield* talking(() => Effect.sync(endless))
+      const finishing = yield* delivery.finish(importId).pipe(Effect.result, Effect.forkScoped)
+      yield* Deferred.await(isRead)
+      yield* TestClock.adjust("30 seconds")
+      const finished = yield* Fiber.join(finishing)
+      assertFailure(finished, stopped("NoAnswer"))
+    })
+  )
+
+  // Breaks when an upload that ended under the finish is taken for a fault of the file, which is then never sent again.
+  it.effect(
+    "whose pieces are gone at the finish is asked about again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Scope.Scope> {
+      const reason = fileProblem.Incomplete({ fileName: "test.csv", how: "Missing" })
+      const { delivery } = yield* talking(() => importAs(Result.fail(reason)))
+      const finished = yield* delivery.finish(importId).pipe(Effect.result)
+      assertFailure(finished, stopped("NoAnswer"))
     })
   )
 
@@ -325,6 +359,27 @@ describe("a choice", () => {
   )
 })
 
+describe("a match that was recorded", () => {
+  const match = FrozenCommand.make({
+    id: newRequest(),
+    command: MatchColumn.Command.make({ importId, columns: "{}", saw: 0, opening: 0 })
+  })
+
+  // Breaks when what the read after it says is taken for the import's refusal of the match.
+  it.effect(
+    "stays unsettled when the import is gone from the read after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Scope.Scope> {
+      const matched = ends(Exit.succeed(committed(null)))
+      const gone = ends(Exit.fail(ImportNotFound.make({ reason: NoImportThere })))
+      const { delivery } = yield* talking((heard) =>
+        askedIn(heard.body).pipe(Effect.flatMap(({ tag }) => (tag === "ImportReview" ? gone(heard) : matched(heard))))
+      )
+      const answer = yield* delivery.send({ step, sent: match }).pipe(Effect.result)
+      assertFailure(answer, stopped("NotFound"))
+    })
+  )
+})
+
 describe("a read of the import", () => {
   // Breaks when an import the server does not show is taken for one that has no decisions.
   it.effect(
@@ -340,14 +395,54 @@ describe("a read of the import", () => {
 })
 
 describe("a withdrawal", () => {
-  // Breaks when a choice is said to be withdrawn although the server was never asked.
+  // Breaks when the model is not asked, or gets another id or step than the saved ones.
   it.effect(
-    "leaves the choice uncertain until the model has one",
+    "names the choice's step under its own saved id",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Scope.Scope> {
-      const { delivery, heard } = yield* talking(status(500))
+      const id = newRequest()
+      const taken = ends(Exit.succeed(committed(null)))
+      const { delivery, heard } = yield* talking(taken)
+      const answer = yield* delivery.cancel({ id, importId, step }).pipe(Effect.result)
+      assertSuccess(answer, "Withdrawn")
+      const asked = yield* Effect.forEach(heard.current, ({ body }) => askedIn(body), { concurrency: 1 })
+      expect(asked).toMatchObject([{ tag: "WithdrawAct", payload: { commandId: id, input: { importId, step } } }])
+    })
+  )
+
+  // Breaks when a confirmed import is taken for one that never answers, or for one that took the withdrawal.
+  it.effect(
+    "is answered as closed by an import that takes no choice",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Scope.Scope> {
+      const closed = ends(Exit.fail(NotOpen.make({})))
+      const { delivery } = yield* talking(closed)
       const answer = yield* delivery.cancel({ id: newRequest(), importId, step }).pipe(Effect.result)
-      assertFailure(answer, stopped("NoAnswer"))
-      expect(heard.current).toEqual([])
+      assertSuccess(answer, "Closed")
+    })
+  )
+
+  // Breaks when an import that is gone and a lost answer read alike: only the first one settles the choice.
+  it.effect.each<readonly [string, StopReason, Parameters<typeof ends>[0]]>([
+    ["an import that is gone", "NotFound", Exit.fail(ImportNotFound.make({ reason: NoImportThere }))],
+    ["a role that is too low", "NotPermitted", Exit.fail(NotPermitted.make({ required: "editor" }))],
+    ["a server that broke", "NoAnswer", Exit.die("broken")]
+  ])(
+    "stops at %s",
+    Effect.fnUntraced(function* ([, why, exit]): Effect.fn.Return<void, Failure, Scope.Scope> {
+      const ended = ends(exit)
+      const { delivery } = yield* talking(ended)
+      const answer = yield* delivery.cancel({ id: newRequest(), importId, step }).pipe(Effect.result)
+      assertFailure(answer, stopped(why))
+    })
+  )
+
+  // Breaks when a choice that was stopped is shown as refused instead of cancelled.
+  it.effect(
+    "is what a later copy of the choice is answered with",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Scope.Scope> {
+      const withdrawn = ends(Exit.fail(WithdrawnSince.make({})))
+      const { delivery } = yield* talking(withdrawn)
+      const answer = yield* delivery.send({ step, sent: decide }).pipe(Effect.result)
+      assertSuccess(answer, SendAnswer.cases.Withdrawn.make({}))
     })
   )
 })
