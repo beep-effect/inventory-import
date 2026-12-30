@@ -19,7 +19,7 @@ import type { SessionView } from "@inventory/access-web/Session/values/SessionVi
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import type { MemberKey } from "@inventory/kernel/Member"
 
-import { choose, lock, refusal, selected } from "./Access.rules.ts"
+import { choose, lock, pausedAfter, refusal, selected } from "./Access.rules.ts"
 import { cleanupOwner, disable, resumeCleanup } from "./Cleanup.browser.ts"
 import type { IndexChange } from "./Index.browser.ts"
 import { readIndex, sessionMarker, withIndex } from "./Index.browser.ts"
@@ -117,6 +117,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
         file: O.flatMap(stored, (entry) => entry.file),
         revision: O.flatMap(stored, (entry) => entry.revision),
         pending: O.match(stored, { onNone: () => 0, onSome: (entry) => entry.pending }),
+        paused: O.exists(stored, (entry) => entry.paused),
         clearing: false,
         locked: false
       })
@@ -128,13 +129,31 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
   return { access: yield* activate(row), persistent }
 })
 
+// The answer is saved while the row is still locked. A tab closed during the storage check keeps a viewer's pause.
+const saveAnswer = (row: Prepared) =>
+  withIndex(
+    Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
+      if (!O.exists(selected(index), (saved) => saved.enrollment.grant === row.enrollment.grant && !saved.clearing))
+        return yield* changed()
+      yield* put(choose({ index, row: lock(row) }))
+    })
+  )
+
 /**
  * Fence delayed requests, answers and other tabs before the network call. A refusal leaves the work locked.
  * Only a signed removal for this exact principal may erase it.
  *
+ * **Details**
+ *
+ * An answer for a viewer saves a pause. `resume` ends one, and only the person's own press may ask for it.
+ *
  * @category programs
  */
-export const recheck = Effect.gen(function* () {
+export const recheck = Effect.fn("Offline.recheck")(function* ({
+  resume
+}: {
+  readonly resume: boolean
+}): Effect.fn.Return<Access, OfflineRefusal> {
   yield* resumeCleanup(O.none())
   const session = yield* sessionMarker
   const previous = yield* withIndex(
@@ -162,14 +181,15 @@ export const recheck = Effect.gen(function* () {
     yield* disable(previous.enrollment)
     return yield* OfflineRefusal.make({ reason: "Removed" })
   }
-  return yield* activate(
-    Prepared.make(
-      Struct.assign(previous, {
-        session,
-        proof,
-        observed: claim.checkedAt,
-        locked: false
-      })
-    )
+  const row = Prepared.make(
+    Struct.assign(previous, {
+      session,
+      proof,
+      observed: claim.checkedAt,
+      paused: pausedAfter({ row: previous, claim, resume }),
+      locked: false
+    })
   )
-}).pipe(Effect.withSpan("Offline.recheck"))
+  yield* saveAnswer(row)
+  return yield* activate(row)
+})

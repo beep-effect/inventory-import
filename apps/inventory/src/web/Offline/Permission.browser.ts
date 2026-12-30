@@ -19,7 +19,7 @@ import type { Enrollment } from "@inventory/catalog-local/Draft"
 import { request } from "@inventory/client/Http.browser"
 import type { MemberKey } from "@inventory/kernel/Member"
 
-import { choose, current, lock, refusal, selected } from "./Access.rules.ts"
+import { choose, current, lock, mayEdit, refusal, selected } from "./Access.rules.ts"
 import type { IndexChange } from "./Index.browser.ts"
 import { sessionMarker, withIndex } from "./Index.browser.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
@@ -91,7 +91,11 @@ export const verifyProof = Effect.fn("Offline.verifyProof")(function* (input: {
 })
 
 /**
- * The rehearsal's sole network operation. It carries only the signed-in page key or two opaque handles.
+ * The rehearsal's sole network operation. It carries the page's member and, for a recheck, two opaque handles.
+ *
+ * **Details**
+ *
+ * The page's member goes with both, so the server refuses a session that has become another member's.
  *
  * @category programs
  */
@@ -101,7 +105,7 @@ export const ask = Effect.fn("Offline.ask")(
   ): Effect.fn.Return<OfflineAnswer, OfflineRefusal> {
     const origin = yield* rehearsalOrigin
     const headers = new Headers({ "content-type": "application/json" })
-    if ("member" in input) headers.set(pageMemberHeader, input.member)
+    headers.set(pageMemberHeader, "member" in input ? input.member : input.previous.member)
     const body = yield* OfflineRequest.encodeJson(
       "member" in input
         ? OfflineRequest.cases.Prepare.make({})
@@ -129,7 +133,8 @@ export const ask = Effect.fn("Offline.ask")(
  * **Details**
  *
  * `feed` is the one place that says whether the server offers the inventory feed. A grant that does not say so does
- * not offer it.
+ * not offer it. `sharing` says the same of sharing a draft. `paused` is why an editor may not change the draft: edit
+ * permission was lost once, and the person has not resumed since.
  *
  * @category models
  */
@@ -137,7 +142,9 @@ export interface Access {
   readonly row: Prepared
   readonly deadline: DateTime.Utc
   readonly editable: boolean
+  readonly paused: boolean
   readonly feed: boolean
+  readonly sharing: boolean
 }
 
 const eligibleRow = Effect.fnUntraced(function* ({
@@ -174,9 +181,12 @@ export const authorize = (input: { readonly expected: O.Option<Enrollment>; read
         yield* put(choose({ index, row: lock(row) }))
         return yield* issue.value
       }
-      if (!OfflineClaim.guards.Granted(claim) || (input.write && claim.role === "viewer")) return yield* locked()
+      if (!OfflineClaim.guards.Granted(claim)) return yield* locked()
+      const editable = mayEdit({ row, claim })
+      if (input.write && !editable) return yield* locked()
       const observed = Prepared.make(Struct.assign(row, { observed: now }))
       yield* put(choose({ index, row: observed }))
-      return { row: observed, deadline: claim.deadline, editable: claim.role !== "viewer", feed: claim.feed }
+      const { deadline, feed, sharing } = claim
+      return { row: observed, deadline, editable, paused: row.paused, feed, sharing }
     })
   )

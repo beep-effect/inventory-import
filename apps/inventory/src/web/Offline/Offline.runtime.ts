@@ -21,22 +21,24 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { changedKey } from "@inventory/access-web/Session/Session.data"
-import type { Enrollment } from "@inventory/catalog-local/Draft"
-import { Command, Draft } from "@inventory/catalog-local/Draft"
+import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import type { Enrollment, KeptBecause } from "@inventory/catalog-local/Draft"
+import { Command, Draft, SharingCommand } from "@inventory/catalog-local/Draft"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 import { comparedKeys } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 
-import { enrollmentRefusal, selected } from "./Access.rules.ts"
+import { enrollmentRefusal, selected, senderOf } from "./Access.rules.ts"
 import { disable, resumeCleanup } from "./Cleanup.browser.ts"
 import { comparisonPace } from "./Comparing.data.ts"
 import { compareRound } from "./Comparing.rules.ts"
 import { recheck } from "./Enrollment.browser.ts"
-import { record, restore } from "./Files.browser.ts"
+import { record, recordSharing, restore } from "./Files.browser.ts"
 import { indexKey } from "./Index.data.ts"
-import type { Operation, Owner } from "./Owner.browser.ts"
+import type { Operation, Owner, Saved } from "./Owner.browser.ts"
 import { connect, operation } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
 import { authorize } from "./Permission.browser.ts"
+import { heldBack, withPause } from "./Sharing.rules.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 
@@ -74,6 +76,21 @@ export const view = Atom.make<View>(View.Opening()).pipe(Atom.keepAlive)
 export const comparison = Atom.make<O.Option<Comparison>>(O.none()).pipe(Atom.keepAlive)
 
 /**
+ * How the draft on screen is shared, as the worker last saved it: how far its file is, whether sending is paused and how
+ * each choice stands. None for a private draft, and while no draft is open.
+ *
+ * @category constants
+ */
+export const sharing = Atom.make<O.Option<SharedDraft>>(O.none()).pipe(Atom.keepAlive)
+
+/**
+ * Why the last press changed nothing. None once a press did change something.
+ *
+ * @category constants
+ */
+export const kept = Atom.make<O.Option<KeptBecause>>(O.none()).pipe(Atom.keepAlive)
+
+/**
  * A single local registry with none of the online application's mounted reads.
  *
  * @category constants
@@ -103,7 +120,11 @@ const retire = () => {
   takeover = false
   O.map(live, (owner) => owner.close())
   live = O.none()
+  localRegistry.set(sharing, O.none())
+  localRegistry.set(kept, O.none())
 }
+const shared = () => localRegistry.get(sharing)
+const accessNow = (access: Access) => heldBack({ access, shared: shared() })
 // Stored costs and vendors leave the page with the access that showed them.
 const forgetComparison = () => {
   comparedScope = O.none()
@@ -197,7 +218,7 @@ const publish = (input: {
   readonly draft: O.Option<Draft>
   readonly message: O.Option<string>
 }) => {
-  show(View.Workspace({ ...input, busy: false, retry: O.none() }))
+  show(View.Workspace({ ...input, access: accessNow(input.access), busy: false, retry: O.none() }))
   refresh()
   compareNew()
 }
@@ -243,7 +264,7 @@ const read = (input: {
         )
         waiting = O.none()
         const message = O.map(retry, () => "Not saved. Your last change is still in this tab.")
-        show(View.Workspace({ access, draft, message, busy: false, retry }))
+        show(View.Workspace({ access: accessNow(access), draft, message, busy: false, retry }))
         refresh()
         compareNew()
       }
@@ -269,14 +290,34 @@ const notice = (revision: number) => {
   refresh()
 }
 
-/**
- * On a connected launch, verify the session before showing a previously eligible draft. A sticky lock
- * still needs an explicit check. A disconnected launch never tries the network.
- *
- * @category programs
- */
-export const openWorkspace = (mode: "Local" | "OnlineEntry" | "Recheck") => {
-  if (mode === "Recheck") remember()
+// The atom follows every report at once. The page's own record follows once the first read may have been drawn.
+const heard = (input: { readonly expected: Enrollment; readonly report: O.Option<SharedDraft> }) => {
+  const { expected, report } = input
+  localRegistry.set(sharing, report)
+  if (O.isNone(live) || O.isNone(report)) return
+  O.map(workspace(), (state) => show(View.Workspace({ ...state, access: accessNow(state.access) })))
+  run(recordSharing({ expected, latest: shared }).pipe(Effect.ignore))
+}
+
+// A press on Resume ended the page's own pause in the recheck before this. The worker's ends here, before any read
+// could save it again.
+const resumeWorker = Effect.fnUntraced(function* (owner: Owner): Effect.fn.Return<void, OfflineRefusal> {
+  const { draft, sharing } = yield* owner.send(operation(Command.cases.Read.make({})))
+  if (O.isNone(draft) || !O.exists(sharing, (found) => found.sharing.paused)) return
+  yield* owner.share(SharingCommand.cases.Resume.make({ id: draft.value.source.id }))
+})
+
+const reach = Effect.fnUntraced(function* (
+  mode: "Local" | "OnlineEntry" | "Recheck" | "Resume"
+): Effect.fn.Return<Access, OfflineRefusal> {
+  if (mode === "Recheck" || mode === "Resume") return yield* recheck({ resume: mode === "Resume" })
+  yield* resumeCleanup(O.none())
+  const access = yield* authorize({ expected: O.none(), write: false })
+  return mode === "Local" ? access : yield* recheck({ resume: false })
+})
+
+const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
+  if (mode === "Recheck" || mode === "Resume") remember()
   // Reopen last save is the explicit discard action on an unlocked workspace.
   if (mode === "Local" && O.isSome(workspace())) waiting = O.none()
   retire()
@@ -286,22 +327,21 @@ export const openWorkspace = (mode: "Local" | "OnlineEntry" | "Recheck") => {
     if (generation === token) hide(problem)
   }
   const opening = Effect.gen(function* () {
-    const local = resumeCleanup(O.none()).pipe(Effect.andThen(authorize({ expected: O.none(), write: false })))
-    const access = yield* mode === "Recheck"
-      ? recheck
-      : mode === "OnlineEntry"
-        ? local.pipe(Effect.andThen(recheck))
-        : local
+    const access = yield* reach(mode)
     if (token !== generation) return
-    watching = O.some(access.row.enrollment)
+    const { enrollment } = access.row
+    watching = O.some(enrollment)
     // The last answer outlives a reconnect of the same membership, and nothing else.
-    const { scope } = access.row.enrollment
-    if (!access.feed || !O.contains(comparedScope, scope)) forgetComparison()
-    comparedScope = O.some(scope)
+    if (!access.feed || !O.contains(comparedScope, enrollment.scope)) forgetComparison()
+    comparedScope = O.some(enrollment.scope)
     const owner = yield* connect({
-      enrollment: access.row.enrollment,
+      enrollment,
       feed: access.feed,
+      sharesAs: senderOf({ access, rechecked: mode !== "Local" }),
       denied,
+      sharing: (report) => {
+        if (token === generation) heard({ expected: enrollment, report })
+      },
       takeover: () => {
         if (token !== generation) return
         takeover = true
@@ -313,9 +353,12 @@ export const openWorkspace = (mode: "Local" | "OnlineEntry" | "Recheck") => {
       }
     })
     if (token !== generation) return owner.close()
+    if (mode === "Resume" && access.editable)
+      yield* resumeWorker(owner).pipe(Effect.onError(() => Effect.sync(owner.close)))
+    if (token !== generation) return owner.close()
     live = O.some(owner)
     const retry = waiting.pipe(
-      O.filter((prior) => prior.scope === access.row.enrollment.scope),
+      O.filter((prior) => prior.scope === enrollment.scope),
       O.map((prior) => prior.action)
     )
     yield* read({ owner, access, file: O.none(), retry })
@@ -333,6 +376,28 @@ export const openWorkspace = (mode: "Local" | "OnlineEntry" | "Recheck") => {
 }
 
 /**
+ * On a connected launch, verify the session before showing a previously eligible draft. A sticky lock
+ * still needs an explicit check. A disconnected launch never tries the network.
+ *
+ * @category programs
+ */
+export const openWorkspace = (mode: "Local" | "OnlineEntry" | "Recheck") => open(mode)
+
+/**
+ * Ends a pause, and nothing else does. Only the person's own press may call it.
+ *
+ * **Details**
+ *
+ * The server is asked first. Where the member may edit again, the draft can be changed once more, and a shared one is
+ * sent on. For a viewer, or without an answer, the pause stays.
+ *
+ * @category programs
+ */
+export const resumeSharing = () => {
+  if (O.exists(workspace(), ({ access, busy }) => access.paused && !busy)) open("Resume")
+}
+
+/**
  * Keep the file and start the same CSV reader used online.
  *
  * @category programs
@@ -345,53 +410,57 @@ export const chooseFile = (file: File) => {
   run(read({ owner: live.value, access: held.value.access, file: O.some(file), retry: O.none() }))
 }
 
-/**
- * A refusal keeps the editor mounted. Retry keeps its id and revision and cannot duplicate a committed press.
- *
- * @category programs
- */
-export const send = (action: Operation) => {
-  const held = workspace()
-  if (O.isNone(held) || O.isNone(live) || held.value.busy || !held.value.access.editable) return
-  const { access, draft } = held.value
-  if (O.isNone(draft)) return
-  const owner = live.value
+interface Press {
+  readonly owner: Owner
+  readonly access: Access
+  readonly draft: Draft
+}
+
+/** The press as it was saved, or the latest save where its answer was lost. Only a change of the draft can be retried. */
+const reconciled = Effect.fnUntraced(function* (
+  input: Pick<Press, "owner"> & {
+    readonly saving: Effect.Effect<Saved, OfflineRefusal>
+    readonly unsaved: (durable: Draft) => boolean
+  }
+): Effect.fn.Return<
+  { readonly saved: Saved; readonly message: O.Option<string>; readonly failed: boolean },
+  OfflineRefusal
+> {
+  const { owner, saving, unsaved } = input
+  const result = yield* Effect.result(saving)
+  if (Result.isSuccess(result)) return { saved: result.success, message: O.none(), failed: false }
+  const { failure } = result
+  if (failure.reason !== "Save" && failure.reason !== "Busy") return yield* failure
+  const saved = yield* owner.send(operation(Command.cases.Read.make({})))
+  const failed = O.exists(saved.draft, unsaved)
+  const message = failed ? OfflineRefusal.explain(failure) : "Reopened the latest save on this device."
+  return { saved, message: O.some(message), failed }
+})
+
+const press = (input: {
+  readonly held: Press
+  readonly saving: Effect.Effect<Saved, OfflineRefusal>
+  readonly retry: O.Option<Operation>
+}) => {
+  const { held, saving, retry } = input
+  const { access, draft, owner } = held
   const token = generation
-  show(View.Workspace({ ...held.value, busy: true, message: O.none(), retry: O.some(action) }))
-  const accept = Effect.fnUntraced(function* ({
-    saved,
-    message
-  }: {
-    readonly saved: O.Option<Draft>
-    readonly message: O.Option<string>
-  }): Effect.fn.Return<void, OfflineRefusal> {
-    if (O.isNone(saved)) return yield* OfflineRefusal.make({ reason: "Storage" })
-    yield* record({ expected: access.row.enrollment, draft: saved.value })
-    if (generation === token) publish({ access, draft: saved, message })
-  })
-  const recover = Effect.fnUntraced(function* (failure: OfflineRefusal): Effect.fn.Return<void, OfflineRefusal> {
-    if (failure.reason !== "Save" && failure.reason !== "Busy") return yield* failure
-    const durable = yield* owner.send(operation(Command.cases.Read.make({})))
+  const save = Effect.gen(function* () {
+    const { failed, message, saved } = yield* reconciled({
+      owner,
+      saving,
+      unsaved: ({ revision }) => O.isSome(retry) && revision === draft.revision
+    })
     if (token !== generation) return
-    if (O.exists(durable, (saved) => saved.revision === draft.value.revision)) {
-      show(
-        View.Workspace({
-          access,
-          draft,
-          busy: false,
-          message: failure.pipe(OfflineRefusal.explain, O.some),
-          retry: O.some(action)
-        })
-      )
+    if (failed) {
+      show(View.Workspace({ access: accessNow(access), draft: O.some(draft), busy: false, message, retry }))
       return
     }
-    yield* accept({ saved: durable, message: O.some("Reopened the latest save on this device.") })
-  })
-  const save = Effect.gen(function* () {
-    const result = yield* owner.send(action).pipe(Effect.result)
-    if (token !== generation) return
-    if (Result.isFailure(result)) return yield* recover(result.failure)
-    yield* accept({ saved: result.success, message: O.none() })
+    if (O.isNone(saved.draft)) return yield* OfflineRefusal.make({ reason: "Storage" })
+    yield* record({ expected: access.row.enrollment, draft: saved.draft.value, sharing: saved.sharing })
+    if (generation !== token) return
+    localRegistry.set(kept, saved.kept)
+    publish({ access, draft: saved.draft, message })
   })
   run(
     save.pipe(
@@ -401,6 +470,57 @@ export const send = (action: Operation) => {
         })
       )
     )
+  )
+}
+
+const pressable = (): O.Option<Press> =>
+  O.all({ owner: live, state: workspace() }).pipe(
+    O.filter(({ state }) => !state.busy && state.access.editable),
+    O.flatMap(({ owner, state }) => O.map(state.draft, (draft) => ({ owner, access: state.access, draft })))
+  )
+
+const begin = (retry: O.Option<Operation>) => {
+  O.map(workspace(), (state) => show(View.Workspace({ ...state, busy: true, message: O.none(), retry })))
+}
+
+/**
+ * A refusal keeps the editor mounted. Retry keeps its id and revision and cannot duplicate a committed press.
+ *
+ * @category programs
+ */
+export const send = (action: Operation) => {
+  O.map(pressable(), (held) => {
+    const retry = O.some(action)
+    begin(retry)
+    press({ held, saving: held.owner.send(action), retry })
+  })
+}
+
+/**
+ * The presses about sharing this page saves for the person.
+ *
+ * **Details**
+ *
+ * `Pause` and `Resume` are absent, for {@link resumeSharing} alone ends a pause. `LetGo` is absent too, for the page
+ * must also forget the file it keeps for the draft, which nothing here does.
+ *
+ * @category models
+ */
+export type SharingPress = Exclude<SharingCommand, { readonly _tag: "Pause" | "Resume" | "LetGo" }>
+
+/**
+ * Saves what the person decides about sharing the draft on screen, where the server offers sharing. {@link sharing}
+ * and {@link kept} tell what came of it.
+ *
+ * @category programs
+ */
+export const share = (command: SharingPress) => {
+  pressable().pipe(
+    O.filter(({ access }) => access.sharing),
+    O.map((held) => {
+      begin(O.none())
+      press({ held, saving: held.owner.share(command), retry: O.none() })
+    })
   )
 }
 
@@ -449,6 +569,8 @@ const observeIndex = (value: O.Option<string>) => {
   }
   const problem = enrollmentRefusal({ saved: same, expected: watching.value })
   if (O.isSome(problem)) return hide(problem.value)
+  if (O.exists(same, (row) => row.paused))
+    O.map(workspace(), (state) => show(View.Workspace({ ...state, access: withPause(state.access) })))
   same.pipe(
     O.flatMap((row) => row.revision),
     O.map(notice)
@@ -479,7 +601,7 @@ export const startPage = (page: Window) => {
         const result = yield* authorize({ expected: O.some(access.row.enrollment), write: false }).pipe(Effect.result)
         if (token !== generation) return
         if (Result.isFailure(result)) return hide(result.failure)
-        O.map(workspace(), (state) => show(View.Workspace({ ...state, access: result.success })))
+        O.map(workspace(), (state) => show(View.Workspace({ ...state, access: accessNow(result.success) })))
       })
     )
   }

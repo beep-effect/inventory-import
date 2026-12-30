@@ -13,9 +13,11 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
-import type { Draft } from "@inventory/catalog-local/Draft"
+import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import type { Draft, SharingCommand } from "@inventory/catalog-local/Draft"
 import { Command, Compare, Enrollment, Reply, Request, Start } from "@inventory/catalog-local/Draft"
 import { candidate } from "@inventory/catalog-local/Workspace"
+import type { MemberKey } from "@inventory/kernel/Member"
 
 import { authorize, availableStorage } from "./Permission.browser.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
@@ -54,7 +56,7 @@ export const proveStorage = (input: {
   readonly enrollment: Enrollment
   readonly permission: Effect.Effect<void, OfflineRefusal>
 }) => {
-  const run = (start: Start) =>
+  const run = (start: Start.Encoded) =>
     Effect.callback<void, OfflineRefusal>((resume) => {
       const opened = O.liftThrowable(() => candidate(start))()
       if (O.isNone(opened)) return resume(Effect.fail(unavailable()))
@@ -105,12 +107,21 @@ export const operation = (command: Command): Operation => ({ id: SecureRandom.uu
 export type Compared = Extract<Reply, { readonly _tag: "Compared" }>
 
 /**
+ * What the worker has saved: the draft, how it is shared, and why a press changed nothing.
+ *
+ * @category models
+ */
+export type Saved = Extract<Reply, { readonly _tag: "Saved" }>
+
+/**
  * A tab's live connection. Closing it destroys both the worker and any chance of showing a late answer.
  *
  * @category models
  */
 export interface Owner {
-  readonly send: (input: Operation) => Effect.Effect<O.Option<Draft>, OfflineRefusal>
+  readonly send: (input: Operation) => Effect.Effect<Saved, OfflineRefusal>
+  /** Saves what the person decides about sharing the draft. It is never repeated without a new press. */
+  readonly share: (command: SharingCommand) => Effect.Effect<Saved, OfflineRefusal>
   /** Asks the copy of the inventory. A worker from an older release never replies, so the caller sets the limit. */
   readonly compare: (skus: ReadonlyArray<string>) => Effect.Effect<Compared, OfflineRefusal>
   readonly close: () => void
@@ -119,28 +130,38 @@ export interface Owner {
 /**
  * A second tab can ask the current owner for work immediately. Its own candidate waits for the same lock.
  *
+ * **Details**
+ *
+ * The worker sends a shared draft only where `sharesAs` names the member. `sharing` hears how the draft is shared from
+ * every reply and every delivery, in the order the worker saved them.
+ *
  * @category programs
  */
 export const connect = Effect.fn("Offline.connect")(function* (input: {
   readonly enrollment: Enrollment
   readonly feed: boolean
+  readonly sharesAs: O.Option<MemberKey>
+  readonly sharing: (shared: O.Option<SharedDraft>) => void
   readonly changed: (draft: O.Option<Draft>) => void
   readonly takeover: () => void
   readonly denied: (error: OfflineRefusal) => void
 }): Effect.fn.Return<Owner, OfflineRefusal> {
-  const { enrollment, feed } = input
+  const { enrollment, feed, sharesAs } = input
   const tab = SecureRandom.uuidV4Unsafe()
   const expected = O.some(enrollment)
   let closed = false
   const check = (write: boolean) =>
     Effect.suspend(() => (closed ? Effect.fail(lost()) : authorize({ expected, write }).pipe(Effect.asVoid)))
   yield* check(false)
+  const start = yield* Start.encodeEffect(Start.cases.Serve.make({ enrollment, feed, sharesAs })).pipe(
+    Effect.mapError(unavailable)
+  )
   const channel = yield* Effect.try({
     try: () => new BroadcastChannel(Enrollment.channel(enrollment)),
     catch: unavailable
   })
   const worker = yield* Effect.try({
-    try: () => candidate(Start.cases.Serve.make({ enrollment, feed })),
+    try: () => candidate(start),
     catch: unavailable
   }).pipe(Effect.tapError(() => Effect.sync(() => channel.close())))
   const close = () => {
@@ -172,11 +193,12 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     const result = receive(event)
     if (O.isNone(result)) return
     const reply = result.value
-    if (Reply.guards.Owner(reply)) {
-      trackOwner(reply.owner)
-    } else if (Reply.guards.Saved(reply) && reply.tab !== tab && O.contains(generation, reply.owner)) {
-      input.changed(reply.draft)
-    }
+    if (Reply.guards.Owner(reply)) return trackOwner(reply.owner)
+    if (!O.contains(generation, reply.owner)) return
+    if (Reply.guards.Delivered(reply)) input.sharing(O.some(reply.sharing))
+    if (!Reply.guards.Saved(reply)) return
+    input.sharing(reply.sharing)
+    if (reply.tab !== tab) input.changed(reply.draft)
   }
   channel.onmessage = announce
   worker.onerror = () => input.denied(unavailable())
@@ -234,16 +256,17 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     if (closed || !O.contains(generation, owner)) return yield* lost()
     return accepted
   })
+  const saved = (reply: Reply) => (Reply.guards.Saved(reply) ? Effect.succeed(reply) : Effect.fail(save()))
   const send = Effect.fn("Offline.send")(function* ({
     command,
     id
-  }: Operation): Effect.fn.Return<O.Option<Draft>, OfflineRefusal> {
-    return yield* exchange({
-      id,
-      command,
-      write: !Command.guards.Read(command),
-      accept: (reply) => (Reply.guards.Saved(reply) ? Effect.succeed(reply.draft) : Effect.fail(save()))
-    })
+  }: Operation): Effect.fn.Return<Saved, OfflineRefusal> {
+    return yield* exchange({ id, command, write: !Command.guards.Read(command), accept: saved })
+  })
+  const share = Effect.fn("Offline.share")(function* (
+    command: SharingCommand
+  ): Effect.fn.Return<Saved, OfflineRefusal> {
+    return yield* exchange({ id: SecureRandom.uuidV4Unsafe(), command, write: true, accept: saved })
   })
   const compare = Effect.fn("Offline.compare")(function* (
     skus: ReadonlyArray<string>
@@ -255,5 +278,5 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
       accept: (reply) => (Reply.guards.Compared(reply) ? Effect.succeed(reply) : Effect.fail(lost()))
     })
   })
-  return { send, compare, close }
+  return { send, share, compare, close }
 })
