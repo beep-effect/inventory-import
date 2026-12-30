@@ -19,7 +19,7 @@ Written on 2026-12-30 for the sessions that build [step 5](../PLAN.md#step-5-the
 
 - The page still ignores `Unopened`, `Failed.because` and `Owner.access`. It goes on hearing `Unavailable` and a refused request as before.
 - `Unopened` is posted just before `Unavailable`, on the worker's own port and not on the channel.
-- Sign-out and turning offline access off must also delete the database that `Enrollment.reserve(scope)` names. Until then 8 MB of random bytes stay behind. They hold nothing of the person's.
+- Sign-out and turning offline access off must also delete the database that `Enrollment.reserve(scope)` names. Until then 8 MB of random bytes stay behind. They hold nothing of the person's. The journey's `privateCounts` leaves the reserve out of its count until then. Count it once the cleanup deletes it.
 - `Owner.access` says how things stood after the last request. It changes to `Writing` after the first change that is saved, not when room appears.
 - Do not hold a change back because `access` is `Reading`. Each change is tried, and that is how the worker finds out that there is room again.
 - Two waits can follow each other in one save: the refused try, the opening and the second try. The [readings](2026-12-30-full-disk.md#not-tried) put the first save of 50,000 rows near the 30 seconds after which the page gives up.
