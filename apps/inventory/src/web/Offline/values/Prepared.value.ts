@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { OfflineAnswer } from "@inventory/access-contract/Session/OfflineAccess.payload"
@@ -40,7 +41,28 @@ export class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol
     revision: S.OptionFromNullOr(S.Natural).annotateKey({
       description: "Absent until every numbered piece is durable"
     }),
-    pending: S.Natural.annotateKey({ description: "Last acknowledged pending action count" }),
+    pending: S.Natural.annotateKey({
+      description: "Pending actions of a private draft, or the choices of a shared one that are not settled"
+    }),
+    sharedFile: S.OptionFromNullOr(Uuid).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.withDecodingDefaultTypeKey(Effect.succeedNone),
+      S.annotateKey({
+        description: "The saved file the server has too. Absent while this browser may hold the only copy"
+      })
+    ),
+    pressing: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.annotateKey({
+        description: "A press on the shared draft went to the worker, and the draft was not read since"
+      })
+    ),
+    paused: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.annotateKey({ description: "Edit permission was lost once, so nothing is sent until the person resumes" })
+    ),
     locked: S.Boolean.annotateKey({ description: "Wait for an explicit successful online check" }),
     clearing: S.Boolean.annotateKey({ description: "Locked until database and file deletion both succeed" })
   }).pipe($I.annotate("Prepared", { description: "One explicitly prepared membership on this browser" }))
@@ -64,6 +86,9 @@ export declare namespace Prepared {
     readonly file: string | null
     readonly revision: number | null
     readonly pending: number
+    readonly sharedFile?: string | null
+    readonly pressing?: boolean
+    readonly paused?: boolean
     readonly locked: boolean
     readonly clearing: boolean
   }

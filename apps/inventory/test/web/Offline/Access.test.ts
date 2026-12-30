@@ -5,10 +5,11 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -18,7 +19,18 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
 
-import { choose, current, enrollmentRefusal, lock, refusal, selected } from "../../../src/web/Offline/Access.rules.ts"
+import {
+  choose,
+  current,
+  enrollmentRefusal,
+  lock,
+  mayEdit,
+  pausedAfter,
+  pausesLate,
+  refusal,
+  selected,
+  senderOf
+} from "../../../src/web/Offline/Access.rules.ts"
 import { cleanupOwner } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { verifyProof } from "../../../src/web/Offline/Permission.browser.ts"
 import { OfflineIndex, cutoff } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
@@ -163,19 +175,77 @@ it.effect(
   })
 )
 
-it.effect(
-  "offers the inventory feed only where the signed grant says so",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+it.effect.each(["feed", "sharing"] as const)(
+  "offers %s only where the signed grant says so",
+  Effect.fnUntraced(function* (offer): Effect.fn.Return<void, S.SchemaError> {
     const signed = yield* OfflineClaim.encodeJson(claim)
-    const older = Str.replace(signed, ',"feed":false', "")
-    expect(older).not.toContain("feed")
+    const older = Str.replace(signed, `,"${offer}":false`, "")
+    expect(older).not.toContain(offer)
     const offers = Effect.fnUntraced(function* (payload: string): Effect.fn.Return<boolean, S.SchemaError> {
       const read = yield* OfflineClaim.decodeJson(payload)
-      return OfflineClaim.guards.Granted(read) && read.feed
+      return OfflineClaim.guards.Granted(read) && read[offer]
     })
     const missing = yield* offers(older)
     const refused = yield* offers(signed)
-    const offered = yield* offers(Str.replace(signed, '"feed":false', '"feed":true'))
+    const offered = yield* offers(Str.replace(signed, `"${offer}":false`, `"${offer}":true`))
     expect([missing, refused, offered]).toEqual([false, false, true])
   })
 )
+
+const viewer = OfflineClaim.cases.Granted.make(Struct.assign(claim, { role: "viewer" as const }))
+const pausedRow = Prepared.make(Struct.assign(row, { paused: true }))
+
+// Breaks when a pause is forgotten once the server says editor again, or holds where nothing can be sent.
+it("keeps a paused draft readable and refuses its edits, also under an editor's grant, where sharing is offered", () => {
+  const offered = OfflineClaim.cases.Granted.make(Struct.assign(claim, { sharing: true }))
+  expect(reason({ row: pausedRow, claim: offered })).toEqual(O.some("Locked"))
+  expect(reason({ row: pausedRow, claim: offered, write: false })).toEqual(O.none())
+  expect(mayEdit({ row, claim: offered })).toBe(true)
+  expect(mayEdit({ row: pausedRow, claim: offered })).toBe(false)
+  expect(mayEdit({ row: pausedRow, claim })).toBe(true)
+  expect(mayEdit({ row, claim: viewer })).toBe(false)
+})
+
+// Breaks when an editor's answer alone ends a pause, or a viewer's own press does.
+it("ends a pause only where the person asked and the server says editor", () => {
+  const after = (input: Omit<Parameters<typeof pausedAfter>[0], "row">) =>
+    A.map([row, pausedRow], (saved) => pausedAfter({ ...input, row: saved }))
+  expect(after({ claim, resume: false })).toEqual([false, true])
+  expect(after({ claim, resume: true })).toEqual([false, false])
+  expect(after({ claim: viewer, resume: false })).toEqual([true, true])
+  expect(after({ claim: viewer, resume: true })).toEqual([true, true])
+})
+
+// Breaks when a late answer pauses another membership or account, or a draft the person resumed meanwhile.
+it("lets a viewer's late answer pause only the membership it was asked for, unless the person resumed", () => {
+  const late = (input: Partial<Parameters<typeof pausesLate>[0]>) =>
+    pausesLate({ saved: row, row, claim: viewer, ...input })
+  const elsewhere = Enrollment.make({ scope: account, grant: enrollment.grant })
+  expect(late({})).toBe(true)
+  expect(late({ claim })).toBe(false)
+  expect(late({ row: pausedRow })).toBe(false)
+  expect(late({ row: pausedRow, saved: pausedRow })).toBe(true)
+  expect(late({ saved: Prepared.make(Struct.assign(row, { account: scope })) })).toBe(false)
+  expect(late({ saved: Prepared.make(Struct.assign(row, { enrollment: elsewhere })) })).toBe(false)
+})
+
+// Breaks when a record from before sharing cannot be read, reads as paused, or says that the server has its file.
+it.effect(
+  "reads an older record as not paused, with a file that only this browser has",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const written = yield* S.encodeEffect(Prepared)(row)
+    const older = Struct.omit(written, ["paused", "sharedFile"])
+    const read = yield* S.decodeEffect(Prepared)(older)
+    expect(read).toEqual(row)
+    expect({ paused: read.paused, sharedFile: read.sharedFile }).toEqual({ paused: false, sharedFile: O.none() })
+  })
+)
+
+// Breaks when any one of the three reasons to send nothing is dropped.
+it("names a member to send for only after a recheck, where sharing is offered and the draft may be edited", () => {
+  const access = { row, editable: true, sharing: true }
+  expect(senderOf({ access, rechecked: true })).toEqual(O.some(row.member))
+  expect(senderOf({ access, rechecked: false })).toEqual(O.none())
+  expect(senderOf({ access: { ...access, sharing: false }, rechecked: true })).toEqual(O.none())
+  expect(senderOf({ access: { ...access, editable: false }, rechecked: true })).toEqual(O.none())
+})

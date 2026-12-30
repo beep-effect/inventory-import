@@ -30,7 +30,9 @@ description: What the withdrawal of a choice does and does not do, what was seen
   became of the choice. The resend does.
 - A choice made before a confirm is answered `ConfirmedSince` once the import is open again, also when it was withdrawn.
   It cannot be recorded either way.
-- A choice that was refused needs a withdrawal too before the device gives it up, because a refusal leaves no receipt.
+- A refused choice does not keep the draft on the device. Letting the draft go sends no withdrawal for it, because the
+  marks its command carries only fall further behind the import's. A withdrawal is sent only when the person undoes the
+  refused choice.
 
 ## How many an import keeps
 

@@ -9,6 +9,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -25,7 +26,7 @@ import type { Journey } from "../Journey/Journey.service.ts"
 import { journeyFailures } from "../Journey/Journey.service.ts"
 import { readingOf } from "./FileReading.task.ts"
 import { FileReading, SpaceReading } from "./OfflineMeasure.schema.ts"
-import { spaceReading } from "./SpaceReading.task.ts"
+import { SpaceWalk, spaceReading } from "./SpaceReading.task.ts"
 import { syntheticFile } from "./SyntheticFile.rules.ts"
 
 const name = "offline-measure"
@@ -74,7 +75,9 @@ const rowsFlag = Flag.Int("rows").pipe(
   Flag.filter(Num.between({ minimum: 1, maximum: maxStagedRows }), () => `Give a row count from 1 to ${maxStagedRows}.`)
 )
 const workbookFlag = Flag.Boolean("workbook").pipe(
-  Flag.withDescription("Write a workbook instead of a CSV. It is read and reviewed, and not saved"),
+  Flag.withDescription(
+    "Write a workbook instead of a CSV. It is saved with the worker alone, without the app's own file check"
+  ),
   Flag.withDefault(false)
 )
 const fullFlag = Flag.Boolean("full").pipe(
@@ -97,26 +100,41 @@ const fileCommand = Command.make(
   examples([
     { words: "--rows 50000", does: "Measures a CSV of 50,000 short rows" },
     { words: "--rows 50000 --full", does: "Measures a CSV of 50,000 rows just under the reader's 10 MiB" },
-    { words: "--rows 5000 --workbook", does: "Measures reading and reviewing a workbook of 5,000 rows" }
+    { words: "--rows 5000 --workbook", does: "Measures a workbook of 5,000 rows, saved and read back in a new browser" }
   ])
 )
 
 const itemsFlag = Flag.Int("items").pipe(
-  Flag.withDescription("How many items the copied inventory holds"),
-  Flag.filter(Num.between({ minimum: 1, maximum: 20_000 }), () => "Give 1 to 20,000 items."),
+  Flag.withDescription("How many items the copied inventory holds. With 0 there is no feed"),
+  Flag.filter(Num.between({ minimum: 0, maximum: 20_000 }), () => "Give 0 to 20,000 items."),
   Flag.withDefault(20_000)
+)
+
+const firstFileFlag = rowsFlag.pipe(
+  Flag.withDescription("Save a first CSV of so many rows on the full disk, instead of editing the sample. No feed"),
+  Flag.optional
 )
 
 const spaceCommand = Command.make(
   "space",
-  { items: itemsFlag },
-  Effect.fn("OfflineMeasure.space")(function* ({ items }): Effect.fn.Return<void, Failure, Services> {
-    const reading = yield* spaceReading(items)
+  { items: itemsFlag, rows: firstFileFlag },
+  Effect.fn("OfflineMeasure.space")(function* ({ items, rows }): Effect.fn.Return<void, Failure, Services> {
+    const walk = rows.pipe(
+      O.match({
+        onNone: () => SpaceWalk.Edits({ items }),
+        onSome: (count) => SpaceWalk.FirstFile({ rows: count })
+      })
+    )
+    const reading = yield* spaceReading(walk)
     yield* printed(SpaceReading.encodeJson(reading))
   }, Effect.catchTags(failures()))
 ).pipe(
-  Command.withDescription("Fill the browser's storage and print what saving and dropping the copied inventory do"),
-  example({ words: "", does: "Prints what a save does when full, before and after the copied inventory is dropped" })
+  Command.withDescription("Fill the browser's storage and print what saving, reading and reloading do then"),
+  examples([
+    { words: "", does: "Prints what a save does when full, with a copied inventory and its feed" },
+    { words: "--items 0", does: "Prints the same without a feed" },
+    { words: "--rows 5000", does: "Prints what the first save of a CSV of 5,000 rows does when full" }
+  ])
 )
 
 /**

@@ -52,10 +52,9 @@ plan says. This page holds what the later steps have to know.
   command, also with change 0.
 - An Undo pressed on a choice that was accepted a moment before must say that it is already shared.
 - A stored offline draft whose review lacks a required field under the new column rule should open on Match.
-- When a read shows a newer opening and no choice waits, save it with `dropped`. Otherwise the next choice made on the
-  reopened import is dropped once more. A sent or refused choice does not hinder this: it keeps its own opening and is
-  settled by its own answer. A choice or take-back that still waits is left to the delivery, which can tell from the
-  read whether the import took it back before the confirm.
+- A newer opening from an online review is saved at once with `reopened` (the `Opened` command), also while a choice
+  waits. Otherwise the next choice made on the reopened import is dropped once more. The waiting choice keeps its older
+  opening, and the next delivery drops it by name.
 - Keep the intent of an undone choice until its take-back is settled. Without it the take-back cannot be built, and
   every run ends Unsettled with nothing for the person to press.
 - A held choice takes "Use mine" or "Use theirs", each with the hold the screen showed.

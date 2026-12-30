@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 
 import { vi } from "vitest"
 
-import { Start } from "@inventory/catalog-local/Draft"
+import { Start, Unopened } from "@inventory/catalog-local/Draft"
 import { candidate } from "@inventory/catalog-local/Workspace"
 
 import { enrollment } from "./savedDraft.ts"
@@ -72,7 +72,7 @@ describe("the first message to the private worker", () => {
       const unreadable: unknown = structuredClone(Start.cases.Serve.make({ enrollment }))
       expect(Start.decodeUnknownOption(unreadable)).toStrictEqual(O.none())
       MutableRef.get(listener)({ data: unreadable })
-      expect(answers).toStrictEqual(["Unavailable"])
+      expect(structuredClone(answers)).toStrictEqual([Unopened.make({ because: "NotOpened" }), "Unavailable"])
     })
   )
 })

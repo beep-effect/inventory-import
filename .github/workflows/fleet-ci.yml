@@ -223,8 +223,13 @@ jobs:
         run: bunx turbo run @beep/repo-cli#promises:check @beep/repo-cli#diagnostics:check @beep/repo-cli#assertions:check @beep/repo-cli#atom-builds:check @beep/repo-cli#atom-names:check @beep/repo-cli#block-files:check @beep/repo-cli#component-names:check @beep/repo-cli#event-props:check @beep/repo-cli#readonly:check @beep/repo-cli#fast-refresh:check @beep/repo-cli#module-folders:check @beep/repo-cli#pattern-keys:check @beep/repo-cli#props-types:check @beep/repo-cli#defaults:check @beep/repo-cli#unchecked:check @beep/repo-cli#or-die:check @beep/repo-cli#silenced:check @beep/repo-cli#unions:check @beep/repo-cli#waits:check @beep/repo-cli#words:check @beep/repo-cli#provenance:check @beep/repo-cli#decision-pointers:check @beep/repo-cli#unrun-examples:check --continue --concurrency=4
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
+      # What a job keeps only for a later reader never turns a job red whose work passed, nor holds its runner: an upload
+      # takes a second or two, and one GitHub did not answer took 134 (run 52696989613). The merge gate reads a red job
+      # with no times as one whose tasks nobody knows, and takes no pass from a job without them.
       - name: Keep turbo's times
         if: ${{ !cancelled() && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
+        continue-on-error: true
+        timeout-minutes: 1
         uses: actions/upload-artifact@v7
         with:
           name: turbo-runs-plan-laws
@@ -341,6 +346,8 @@ jobs:
       # Turbo's own time for each law (the runner's `--summarize`), kept with the run (goals/ci-speed).
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.times }}${{ github.run_attempt != '1' && format('-attempt-{0}', github.run_attempt) || '' }}
@@ -455,6 +462,8 @@ jobs:
         run: bun run --cwd apps/docs test:reference
       - name: Keep the static reference screenshots
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.extras, 'StaticReference') }}
+        continue-on-error: true
+        timeout-minutes: 1
         uses: actions/upload-artifact@v7
         with:
           name: docs-reference-screenshots
@@ -472,11 +481,6 @@ jobs:
         run: |
           "$CHROME_PATH" --version
           bun run --cwd apps/inventory two-reviewers -- --expect chosen
-      # For a run whose table still names this journey: one made before the import series read the reference itself. Its
-      # plan is held against main's workflow, so the step goes once no such run is left.
-      - name: Send a read from each development API reference document
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'ApiReference') }}
-        run: bun run beep app journey api-reference
       - name: Switch and sign out two accounts on one browser
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'BrowserAccounts') }}
         run: bun run beep app journey browser-accounts
@@ -491,6 +495,8 @@ jobs:
         run: bun run beep app journey import-series
       - name: Keep the disposable import evidence
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.journeys, 'ImportSeries') }}
+        continue-on-error: true
+        timeout-minutes: 1
         uses: actions/upload-artifact@v7
         with:
           name: import-series-${{ github.run_attempt }}
@@ -503,6 +509,8 @@ jobs:
       # out unless told.
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.times }}${{ github.run_attempt != '1' && format('-attempt-{0}', github.run_attempt) || '' }}
@@ -645,6 +653,8 @@ jobs:
       # out unless told.
       - name: Keep turbo's times
         if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.times }}${{ github.run_attempt != '1' && format('-attempt-{0}', github.run_attempt) || '' }}
