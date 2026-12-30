@@ -134,6 +134,9 @@ The first compared two lists the wrong way round, after the right organization h
 before it began, which the table refuses. The third passed in 270 seconds. After the restart the browser went on from its place, with no
 read from the start. After the lost slot its place was refused once and it read from the start once.
 
+Two more runs were made on committed code, each after `main` was merged in. Both passed, in 257 and 260 seconds. The second is
+of revision `bb44f37227`. These are single runs and do not count towards the 20.
+
 ## What was read on screen
 
 I looked at the pictures of one full run of the earlier drills. The journey chose the 25-row sample as the file and typed 3846 in one
@@ -155,6 +158,9 @@ Quantity cell.
 In the first run of the stronger drills I looked at two more pictures. After the crash, SHH-9574 reads "$14.55" in Items and the
 3846 typed before it is there. After the refused digest it still reads "$16.75", and the Ready
 rows in view read "Inventory check pending".
+
+In the run of `bb44f37227` I looked at the pictures after the lost slot and after the replaced log. SHH-9574 reads "$16.75" and
+then "$18.95" in Items. Both show Ready 23, Needs a decision 1, Already there 1, and the 3846 with one pending action.
 
 ## Faults the journey found
 
