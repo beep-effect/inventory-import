@@ -19,7 +19,8 @@ import { $I } from "../../internal/identity.ts"
  * read (`read` false: the button waits for it) or has been read, with how many rows it decides otherwise (`apart`; a
  * match changes no row). The server's sentence (`said`) is there in two cases: the import had not changed but a stored
  * item the confirm compares with had, and the sentence names it (`samePlace`), or the import had changed and no newer
- * picture came in time.
+ * picture came in time. Where the rows on screen were the newest already (`ahead`), nothing changed under the person
+ * and neither is said: the import was still being read.
  *
  * @see {@link HeldBack.Encoded} for fields such as `read` and `apart`
  * @category models
@@ -47,6 +48,12 @@ export class HeldBack extends S.Opaque<HeldBack, { readonly brand: unique symbol
           "The import is still where the press named it, so what changed is a stored item: the screen lists what the confirm would replace"
       }),
       S.withConstructorDefault(Effect.succeed(false))
+    ),
+    ahead: S.Boolean.pipe(
+      S.annotateKey({
+        description: "The rows on screen are the newest already, and only the import's own view was behind them"
+      }),
+      S.withConstructorDefault(Effect.succeed(false))
     )
   }).pipe($I.annotate("HeldBack", { description: "A confirm held until its newer picture has been read" }))
 ) {}
@@ -62,5 +69,6 @@ export declare namespace HeldBack {
     readonly apart: number
     readonly said: O.Option<string>
     readonly samePlace: boolean
+    readonly ahead: boolean
   }
 }

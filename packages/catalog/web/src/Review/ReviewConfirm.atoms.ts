@@ -124,6 +124,13 @@ export const confirmHeldBackOf = perKey((id: ImportId) =>
 )
 
 /**
+ * True from the press of Import until the server has answered it: the import is being written.
+ *
+ * @category getters
+ */
+export const confirmOutOf = perKey((id: ImportId) => Atom.map(holdOf(id), (hold) => hold.out))
+
+/**
  * True from the press of Import until the server has answered it, and while a confirm that was not made waits for the
  * newer picture to be read: the button waits, for about ten seconds at most after the refusal.
  *
@@ -154,7 +161,14 @@ export const confirmOnScreenOf = perKey((id: ImportId) =>
       ConfirmHold.make(Struct.assign(now, { onScreen: true, owner: O.orElse(signedIn(registry), () => now.owner) }))
     )
     get.addFinalizer(() =>
-      registry.update(holdOf(id), (now) => ConfirmHold.make(Struct.assign(now, { onScreen: false })))
+      registry.update(holdOf(id), (now) => {
+        // Said while the step was drawn: a later visit does not open on it. One that still waits is kept.
+        const heldBack = O.filter(
+          now.heldBack,
+          (why) => !why.read && !newerHeld({ registry, id, until: now.heldUntil })
+        )
+        return ConfirmHold.make(Struct.assign(now, { onScreen: false, heldBack }))
+      })
     )
     get.subscribe(
       importViewShownOf(id),
@@ -198,7 +212,11 @@ const stillHeld = ({ registry, id, until }: Refused): boolean => {
 }
 
 /** Whether the page's reads, looked at without asking, hold the newer picture. */
-const newerHeld = ({ registry, id, until }: Refused): boolean =>
+const newerHeld = ({
+  registry,
+  id,
+  until
+}: Pick<Refused, "registry" | "id"> & { readonly until: ImportPlace.Encoded }): boolean =>
   pictureReached({
     until,
     viewed: importViewOf(id).peek(registry),
@@ -216,7 +234,11 @@ const release = (refused: Refused): void => {
   if (!stillHeld(refused)) return
   const said = newerHeld(refused) ? O.none<string>() : O.some(refused.reason)
   refused.registry.update(holdOf(refused.id), (now) =>
-    ConfirmHold.make(Struct.assign(now, { heldBack: O.some(HeldBack.make({ read: true, said })) }))
+    ConfirmHold.make(
+      Struct.assign(now, {
+        heldBack: O.map(now.heldBack, (why) => HeldBack.make(Struct.assign(why, { read: true, said })))
+      })
+    )
   )
 }
 
@@ -293,7 +315,9 @@ export const holdUntilRead = (input: { readonly registry: AtomRegistry.AtomRegis
     },
     onSome: ({ viewed, review }) => {
       const until = ImportPlace.make({ change: Num.max(viewed.seen, review.place.change) })
-      const heldBack = O.some(HeldBack.make({ read: false, said: O.none() }))
+      // A decision of the person's own is in the review first: nothing changed under them, and the words say so.
+      const ahead = review.place.change > viewed.seen
+      const heldBack = O.some(HeldBack.make({ read: false, said: O.none(), ahead }))
       registry.update(holdOf(id), (now) => ConfirmHold.make(Struct.assign(now, { heldUntil: until, heldBack })))
       catalogRuntime().runFork(followHeld({ registry, id, since, until, reason: tryAgainSoon }))
     }

@@ -26,6 +26,7 @@ const action = {
   ready: 3,
   held: 2,
   importing: false,
+  importHeld: false,
   narrow: false,
   waits: false,
   confirmOpen: false,
@@ -50,6 +51,13 @@ it("requires a person for a direct import and leaves a dialog opener available f
 it("disables the button and keeps the in-progress count visible while the import is being written", () => {
   const markup = draw(h(ReviewImportAction, { ...action, importing: true }))
   expect(markup).toContain("Importing 3")
+  expect(markup).toContain("disabled")
+})
+
+it("disables the button and keeps its own words while an import is held and nothing is written", () => {
+  const markup = draw(h(ReviewImportAction, { ...action, importHeld: true }))
+  expect(markup).toContain("Import 3, skip 2")
+  expect(markup).not.toContain("Importing")
   expect(markup).toContain("disabled")
 })
 

@@ -60,6 +60,8 @@ export type RegionMode = Data.TaggedEnum<{
     readonly totals?: ReadonlyArray<Total>
     /** True while the caller is writing the import. */
     readonly importing?: boolean
+    /** True while an import cannot be pressed for a moment: the button waits, and its words stay what a press would do. */
+    readonly importHeld?: boolean
   }
   readonly Embedded: {}
 }>
