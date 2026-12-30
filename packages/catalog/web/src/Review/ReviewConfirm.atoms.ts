@@ -152,47 +152,54 @@ const askedWhere = perKey((_id: ImportId) => Atom.make<O.Option<string>>(O.none(
  * was switched in another tab) asks who is signed in, once for that organization, and not while it is being asked
  * already: the page's live reads are refused there too, and ask it themselves (`askedWhenRefused`).
  *
+ * **Details**
+ *
+ * Let go as soon as the step is left, with no idle time: a refusal that comes just after is then kept for the return.
+ *
  * @category constructors
  */
 export const confirmOnScreenOf = perKey((id: ImportId) =>
-  Atom.readable((get) => {
-    const registry = get.registry
-    registry.update(holdOf(id), (now) =>
-      ConfirmHold.make(Struct.assign(now, { onScreen: true, owner: O.orElse(signedIn(registry), () => now.owner) }))
-    )
-    get.addFinalizer(() =>
-      registry.update(holdOf(id), (now) => {
-        // Said while the step was drawn: a later visit does not open on it. One that still waits is kept.
-        const heldBack = O.filter(
-          now.heldBack,
-          (why) => !why.read && !newerHeld({ registry, id, until: now.heldUntil })
-        )
-        return ConfirmHold.make(Struct.assign(now, { onScreen: false, heldBack }))
-      })
-    )
-    get.subscribe(
-      importViewShownOf(id),
-      (result) =>
-        AsyncResult.matchWithWaiting(result, {
-          onWaiting: () => undefined,
-          onSuccess: () => registry.set(askedWhere(id), O.none()),
-          onDefect: () => undefined,
-          onError: (error) => {
-            if (!ImportNotFound.is(error)) return
-            const where = error.organizationId
-            const of = O.orElse(registry.get(holdOf(id)).owner, () => signedIn(registry))
-            // Removed where the member's rows are: the import page says so (`followRemovalOf`).
-            if (O.exists(of, (one) => one.organizationId === where)) return
-            // Asked once for the organization it was looked for in: a step drawn again over the same answer asks
-            // nothing.
-            if (O.exists(registry.get(askedWhere(id)), (asked) => asked === where)) return
-            registry.set(askedWhere(id), O.some(where))
-            if (!registry.get(whoIsSignedInAsked)) askWhoIsSignedIn(registry)
-          }
-        }),
-      { immediate: true }
-    )
-  })
+  Atom.setIdleTTL(
+    Atom.readable((get) => {
+      const registry = get.registry
+      registry.update(holdOf(id), (now) =>
+        ConfirmHold.make(Struct.assign(now, { onScreen: true, owner: O.orElse(signedIn(registry), () => now.owner) }))
+      )
+      get.addFinalizer(() =>
+        registry.update(holdOf(id), (now) => {
+          // Said while the step was drawn: a later visit does not open on it. One that still waits is kept.
+          const heldBack = O.filter(
+            now.heldBack,
+            (why) => !why.read && !newerHeld({ registry, id, until: now.heldUntil })
+          )
+          return ConfirmHold.make(Struct.assign(now, { onScreen: false, heldBack }))
+        })
+      )
+      get.subscribe(
+        importViewShownOf(id),
+        (result) =>
+          AsyncResult.matchWithWaiting(result, {
+            onWaiting: () => undefined,
+            onSuccess: () => registry.set(askedWhere(id), O.none()),
+            onDefect: () => undefined,
+            onError: (error) => {
+              if (!ImportNotFound.is(error)) return
+              const where = error.organizationId
+              const of = O.orElse(registry.get(holdOf(id)).owner, () => signedIn(registry))
+              // Removed where the member's rows are: the import page says so (`followRemovalOf`).
+              if (O.exists(of, (one) => one.organizationId === where)) return
+              // Asked once for the organization it was looked for in: a step drawn again over the same answer asks
+              // nothing.
+              if (O.exists(registry.get(askedWhere(id)), (asked) => asked === where)) return
+              registry.set(askedWhere(id), O.some(where))
+              if (!registry.get(whoIsSignedInAsked)) askWhoIsSignedIn(registry)
+            }
+          }),
+        { immediate: true }
+      )
+    }),
+    0
+  )
 )
 
 /** What a refusal leaves to follow: the import, the place its newer picture has at least, and the server's words. */

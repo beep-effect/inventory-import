@@ -180,11 +180,12 @@ interface World {
  * A server for one import, with Dana signed in, on the clock of the `it.effect` test that asks for it: every request
  * answers only when the test says so, and is kept as it was sent. The Review step is drawn (`confirmOnScreenOf`
  * mounted) on the import at change 0. The model's reads are asked of `model`; with none, the page asks the model
- * nothing and holds no read of the review.
+ * nothing and holds no read of the review. With `idleTTL`, the page keeps an atom nobody reads for that long.
  */
 const worldOver = Effect.fnUntraced(function* (input: {
   readonly id: ImportId
   readonly model: O.Option<MemberClient>
+  readonly idleTTL: O.Option<number>
 }): Effect.fn.Return<World, never, Scope.Scope> {
   const { id } = input
   const time = yield* testTime
@@ -201,6 +202,7 @@ const worldOver = Effect.fnUntraced(function* (input: {
   const quiet = yield* itemsModelWith(itemsModelStart)
   const registry = yield* registryOnTime({
     ...registryStart,
+    idleTTL: input.idleTTL,
     time,
     signedIn: O.some(signedIn),
     asked: O.some(asked),
@@ -258,7 +260,7 @@ const worldOver = Effect.fnUntraced(function* (input: {
 })
 
 /** A page with no model: no read of the review is held. */
-const world = (id: ImportId) => worldOver({ id, model: O.none() })
+const world = (id: ImportId) => worldOver({ id, model: O.none(), idleTTL: O.none() })
 
 describe("the review's confirm", () => {
   it.effect(
@@ -323,7 +325,7 @@ describe("the review's confirm", () => {
       const named = PressPicture.make({ seen: 7, shown: "the review's digest" })
       const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
         Effect.map(member.ImportReview(...args), (read) => Struct.assign(read, { press: named }))
-      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }), idleTTL: O.none() })
       // The view the screen holds names another press: the confirm does not send it.
       const viewed = PressPicture.make({ seen: 3, shown: "the view's digest" })
       t.registry.set(importViewOf(id), t.atChange({ change: 0, press: O.some(viewed) }))
@@ -346,7 +348,7 @@ describe("the review's confirm", () => {
       const named = yield* Ref.make(PressPicture.make({ seen: 7, shown: "the digest at the press" }))
       const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
         Effect.zipWith(member.ImportReview(...args), Ref.get(named), (read, press) => Struct.assign(read, { press }))
-      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }), idleTTL: O.none() })
       t.registry.mount(importReviewOf(id))
       const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
         Effect.orDie
@@ -409,7 +411,7 @@ describe("the review's confirm", () => {
         Effect.zipWith(member.ImportReview(...args), Ref.get(written), (read, createdIds) =>
           Struct.assign(read, { createdIds })
         )
-      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }), idleTTL: O.none() })
       t.registry.mount(reviewInputOf(id))
       const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
         Effect.orDie
@@ -489,7 +491,7 @@ describe("the review's confirm", () => {
       })
       const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
         Effect.zipWith(member.ImportReview(...args), Ref.get(answered), (read, parts) => Struct.assign(read, parts))
-      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }), idleTTL: O.none() })
       t.registry.mount(importReviewOf(id))
       const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
         Effect.orDie
@@ -598,7 +600,7 @@ describe("the review's confirm", () => {
       const named = yield* Ref.make(PressPicture.make({ seen: 7, shown: "the digest at the press" }))
       const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
         Effect.zipWith(member.ImportReview(...args), Ref.get(named), (read, press) => Struct.assign(read, { press }))
-      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }), idleTTL: O.none() })
       // The page takes up the first view before it is replaced, or a read of the view is out already at the press.
       yield* settle
       t.registry.set(importViewOf(id), t.atChange({ change: 7 }))
@@ -714,6 +716,44 @@ describe("the review's confirm", () => {
   )
 
   it.effect(
+    "refused at the change it was pressed on just after the step was left, says why once the person is back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      // The registry lets an idle atom go by the page's own timers, outside the test's clock.
+      yield* Effect.acquireRelease(
+        Effect.sync(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })),
+        () =>
+          Effect.sync(() => {
+            vi.useRealTimers()
+          })
+      )
+      const pass = (millis: number) =>
+        Effect.sync(() => {
+          vi.advanceTimersByTime(millis)
+        }).pipe(Effect.andThen(settle))
+      const t = yield* worldOver({ id: importNo(98), model: O.none(), idleTTL: O.some(400) })
+      t.press()
+      yield* settle
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      t.leave()
+      yield* settle
+      yield* pass(100)
+      const refusal = DraftMoved.make({
+        detail: ReviewFailure.cases.ChangedItem.make({ sku: "SHH-9574", name: "Oak Foam Insert, edited" }),
+        change: 0
+      })
+      yield* Deferred.fail(first.answer, refusal)
+      yield* settle
+      // Longer than the page keeps any atom nobody reads.
+      yield* pass(2000)
+      t.comeBack()
+      yield* settle
+      expect(t.heldBack()).toEqual(
+        O.some({ read: true, apart: 0, said: O.some(refusal.reason), samePlace: true, ahead: false })
+      )
+    })
+  )
+
+  it.effect(
     "refused for another reason is said, and the button is free again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const t = yield* world(importNo(66))
@@ -807,7 +847,7 @@ const pressing = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
     )
   // A decision pressed here is sent and never answered.
   const DecideRow: MemberClient["DecideRow"] = () => Effect.never
-  const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review, DecideRow }) })
+  const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review, DecideRow }), idleTTL: O.none() })
   const lookedFor: Array<string> = []
   vi.stubGlobal("CSS", { escape: (text: string) => text })
   vi.stubGlobal("document", {

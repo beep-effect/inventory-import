@@ -49,7 +49,7 @@ describe("what a refused confirm would replace", () => {
       said,
       "Nothing was imported: the import changed while you were reviewing. Its newer version is being read; import again once it is shown.",
       "Nothing was imported yet: the import is still being read. Press Import again in a moment.",
-      "Nothing was imported yet: the import is still being read. Press Import again in a moment."
+      "Nothing was imported yet. The import has now been read: press Import again."
     ])
   })
 })
