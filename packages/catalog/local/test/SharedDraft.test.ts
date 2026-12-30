@@ -120,7 +120,8 @@ describe("starting to share", () => {
 })
 
 describe("Undo", () => {
-  // Breaks when the Undo of a choice that never left asks the server anything, or Redo makes another choice of it.
+  // Breaks when the Undo of a choice that never left asks the server anything, or Redo makes another choice of it. Each
+  // delivery is a new worker's, which knows only what is saved. The last one finds nothing left to send.
   it.effect("takes a choice that was never sent back on the device alone, and Redo restores it", () =>
     onDevice(
       Effect.gen(function* () {
@@ -135,6 +136,11 @@ describe("Undo", () => {
         yield* redoes()
         yield* choicesNow.pipe(Effect.map(reads([[id, "Unsent"]])))
         yield* sends([]).pipe(Effect.map(reads(settled)))
+        const once = yield* (yield* DeliveryServer).state
+        expect(once.accepted).toEqual([id])
+        yield* sends([]).pipe(Effect.map(reads(settled)))
+        const later = yield* (yield* DeliveryServer).state
+        expect(later.heard).toEqual(once.heard)
         yield* inImport.pipe(Effect.map(reads([{ [row]: { name: "Walnut" } }])))
       })
     )

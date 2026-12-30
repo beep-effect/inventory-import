@@ -57,6 +57,7 @@ const fixture = Effect.gen(function* () {
         "src/server/ComparisonFeed.config.ts",
         "src/server/ComparisonFeed.data.ts",
         "src/web/Offline/Index.data.ts",
+        "src/web/Offline/SharedWords.data.ts",
         "src/web/Offline/values/OfflineIndex.value.ts",
         "src/web/Offline/values/Handover.value.ts",
         "src/web/Offline/values/Prepared.value.ts",
