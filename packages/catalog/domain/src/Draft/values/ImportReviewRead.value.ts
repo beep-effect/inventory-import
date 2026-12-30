@@ -151,7 +151,12 @@ export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly bran
     progress: ReviewProgress,
     storedItems: S.Array(ItemFields).pipe(
       S.annotateKey({
-        description: "The organization's stored items under the file's keys, which the rows compare with"
+        description: "The organization's stored items under a cell of the file, which the rows compare with"
+      })
+    ),
+    takenKeys: S.Array(S.String).pipe(
+      S.annotateKey({
+        description: "The SKU keys of the organization's other stored items: a row cannot be given one of them"
       })
     ),
     createdIds: S.Array(S.String).pipe(
@@ -201,6 +206,7 @@ export declare namespace ImportReviewRead {
     readonly unusedColumns: ReadonlyArray<UnusedColumn.Encoded>
     readonly progress: ReviewProgress.Encoded
     readonly storedItems: ReadonlyArray<ItemFields.Encoded>
+    readonly takenKeys: ReadonlyArray<string>
     readonly createdIds: ReadonlyArray<string>
     readonly suggestions: ReadonlyArray<Suggestion.Encoded>
   }

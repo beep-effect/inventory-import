@@ -167,6 +167,7 @@ const commandsOverTwin = Effect.gen(function* () {
           rowId({ rowNumber: row.rowNumber, part: row.part === 0 ? O.none() : O.some(row.part) })
         ),
         itemsOf,
+        takenKeys: [],
         suggestions: proposed
       })
       const plan = confirmPlan({ draft: importId, review: current, authors: saved.authors })

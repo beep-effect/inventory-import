@@ -115,7 +115,7 @@ const ruleKind = (field: Field): ProblemKindId => ruleKinds[field]
  * })
  * const after = review({
  *   table, formatters: English.formatters, choices: [], decisions: {},
- *   storedItems: [], createdIds: [], suggestions: [], itemsOf: itemsOfRow
+ *   storedItems: [], takenKeys: [], createdIds: [], suggestions: [], itemsOf: itemsOfRow
  * })
  *
  * const unit = A.findFirst(after.rows[0]?.proposals ?? [], (proposal) => proposal.field === "uom")
@@ -147,7 +147,7 @@ export const proposeFor: {
    *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
    * })
    * const context = makeContext({
-   *   table, formatters: English.formatters, choices: [], storedItems: [], suggestions: [], itemsOf: () => []
+   *   table, formatters: English.formatters, choices: [], storedItems: [], takenKeys: [], suggestions: [], itemsOf: () => []
    * })
    * const row = O.getOrThrow(A.head(context.rows))
    * const after = proposeFor(row, "uom")(context)
@@ -178,7 +178,7 @@ export const proposeFor: {
    *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
    * })
    * const context = makeContext({
-   *   table, formatters: English.formatters, choices: [], storedItems: [], suggestions: [], itemsOf: () => []
+   *   table, formatters: English.formatters, choices: [], storedItems: [], takenKeys: [], suggestions: [], itemsOf: () => []
    * })
    * const row = O.getOrThrow(A.head(context.rows))
    * const after = proposeFor(context, row, "uom")

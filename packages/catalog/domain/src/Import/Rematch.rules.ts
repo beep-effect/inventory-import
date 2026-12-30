@@ -218,6 +218,7 @@ const beforeOnly: {
 type ComparedWith = {
   readonly table: StagedTable
   readonly storedItems: ReadonlyArray<ItemFields>
+  readonly takenKeys: ReadonlyArray<string>
   readonly createdIds: ReadonlyArray<string>
   readonly suggestions: ReadonlyArray<Suggestion>
   readonly itemsOf: ItemsOfRow
@@ -260,6 +261,7 @@ const changedComparisons = (
       choices,
       decisions: carryDecisions({ table: input.table, choices, decisions, mode: ruleFixes, itemsOf: input.itemsOf }),
       storedItems: input.storedItems,
+      takenKeys: input.takenKeys,
       createdIds: input.createdIds,
       itemsOf: input.itemsOf,
       suggestions: input.suggestions

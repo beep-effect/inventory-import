@@ -46,6 +46,7 @@ const reviewed = review({
   storedItems: [],
   createdIds: [],
   itemsOf: itemsOfRow,
+  takenKeys: [],
   suggestions: []
 })
 

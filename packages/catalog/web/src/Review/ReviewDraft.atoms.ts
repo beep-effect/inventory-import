@@ -88,6 +88,7 @@ export const reviewInputOf = perKey((id: ImportId) =>
       table: table.value,
       choices: read.value.choices,
       storedItems: read.value.storedItems,
+      takenKeys: read.value.takenKeys,
       // The rows an earlier confirm of this import created: each is already there.
       createdIds: read.value.createdIds,
       // The stored suggestions, as the server reads them at the confirm: each is a proposal on its row.
@@ -102,6 +103,7 @@ export const reviewInputOf = perKey((id: ImportId) =>
         before.formatters === next.formatters &&
         sameValues(before.choices, next.choices) &&
         sameValues(before.storedItems, next.storedItems) &&
+        sameValues(before.takenKeys, next.takenKeys) &&
         sameValues(before.createdIds, next.createdIds) &&
         sameValues(before.suggestions, next.suggestions)
     )

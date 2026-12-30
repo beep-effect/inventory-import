@@ -177,7 +177,9 @@ const ImportPrediction = Data.taggedEnum<ImportPrediction>()
  */
 export const importMatching = catalogModel.predicted({
   watch: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.watch(id).pipe(askedWhenRefused)),
-  events: dual(2, (client: MemberClient, id: ImportId) => client.ImportStatus.events(id).pipe(askedWhenRefused)),
+  events: dual(3, (client: MemberClient, id: ImportId, after: number) =>
+    client.ImportStatus.events(id, { after }).pipe(askedWhenRefused)
+  ),
   // The watch can bring a recorded ask for suggestions (the event that is not a column match) before its press is
   // settled: an ask the status already counts is not counted again, or the passes asked for would read one too many,
   // as a pass that has ended.

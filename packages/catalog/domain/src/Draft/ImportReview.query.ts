@@ -3,7 +3,8 @@
  * followed from there. Every row that holds a decision, as it reads through the groups in force over it, with the
  * change and the member of the act that last shaped it; the parts the import's matches took back; the columns at each
  * matching and the choices a person made, read back from them; what its review is compared against (the stored items
- * under the file's keys, the rows an earlier confirm created, the stored suggestions); what `review` makes of all of
+ * under a cell of the file and the SKU keys of the others, so the answer does not grow by whole items the file never
+ * names; the rows an earlier confirm created, the stored suggestions); what `review` makes of all of
  * it (the mapping, the columns no field reads, the progress); the press, what a Confirm pressed on this answer names
  * (the last change it includes and the digest of what every row becomes); and the place, the last change all of it
  * includes. It is one answer, not paged: the screen reads the rows once, with their place. The app's slow tests
@@ -52,6 +53,7 @@ import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
 import { notThere, requireReader } from "../Import/ImportReader.rules.ts"
 import { ImportStatus } from "../Import/ImportStatus.view.ts"
 import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
+import { storedUnderFile } from "../Review/StoredUnderFile.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { needsAtStartOf, reviewDraft } from "./DraftReview.rules.ts"
@@ -160,7 +162,7 @@ export const ImportReviewLive = ImportReview.toLayer(
           fixedCells: current.fixed.cells,
           rows: current.counts.rows
         }),
-        storedItems: compared.storedItems,
+        ...storedUnderFile({ table: compared.table, storedItems: compared.storedItems }),
         createdIds: compared.createdIds,
         suggestions: compared.suggestions
       })

@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 // so; only a first read that failed, or an import found gone, takes its place. What could not be read is read again by
 // itself when the connection is back. And an import found removed is followed, whatever step the page draws.
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -15,6 +16,7 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as React from "react"
@@ -28,10 +30,20 @@ import type { PressStanding } from "@inventory/catalog-contract/Import/values/Pr
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { State } from "@inventory/catalog-domain/Import/Import.state"
 import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
-import { followRemovalOf, readAgain, readAgainWhenBackOf } from "@inventory/catalog-web/Import/ImportPage.atoms"
+import {
+  followRemovalOf,
+  importReviewSaidOf,
+  readAgain,
+  readAgainWhenBackOf
+} from "@inventory/catalog-web/Import/ImportPage.atoms"
 import { ImportPage } from "@inventory/catalog-web/Import/ImportPage.screen"
 import { importPageViewOf, importTableOf, importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
-import { importMatching, openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
+import {
+  importMatching,
+  importReviewOf,
+  openImports,
+  removeImportOf
+} from "@inventory/catalog-web/Import/Imports.atoms"
 import { followPressOf } from "@inventory/catalog-web/Import/PressBefore.atoms"
 import { resultAnswerOf } from "@inventory/catalog-web/Result/ResultRead.atoms"
 import { serverAnswered } from "@inventory/client/Connection.browser"
@@ -127,6 +139,43 @@ const pageWith = Effect.fnUntraced(function* ({
 // A legacy import has no model record. A refused watch must leave its stored result alone.
 const world = (first: Effect.Effect<ImportView, Refusal>) =>
   Effect.flatMap(noModelRecord, ({ client }) => pageWith({ first, client }))
+
+type ReviewAnswer = ReturnType<ResultModel["client"]["ImportReview"]>
+
+/** An answer the model sent that could not be read: cut off on its way, or over the client's limit. */
+const unread = RpcClientError.RpcClientError.make({
+  reason: RpcClientError.RpcClientDefect.make({ message: "Error decoding HTTP response", cause: undefined })
+})
+
+/** A page whose import opens and whose review the model answers as the test says, given the answer it would send. */
+const reviewWorld = Effect.gen(function* () {
+  const owner = yield* Effect.fromOption(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
+  const hosted = yield* modelWorld({ importId: id, table: emptyTable, owner, members: [owner] })
+  const member = yield* hosted.memberAs(owner)
+  const asked = MutableRef.make(0)
+  const answers = MutableRef.make<(whole: ReviewAnswer) => ReviewAnswer>((whole) => whole)
+  const client: ResultModel["client"] = {
+    ...member,
+    ImportReview: (...args: Parameters<typeof member.ImportReview>) =>
+      Effect.suspend(() => {
+        MutableRef.update(asked, Num.increment)
+        return answers.current(member.ImportReview(...args))
+      })
+  }
+  return { ...(yield* pageWith({ first: pageStart, client })), asked, answers }
+})
+
+/** What the page says now, and how many times the review was asked for. */
+const saidAndAsked = (t: Effect.Success<typeof reviewWorld>) =>
+  Effect.map(drawn(t.registry), (html) => ({ said: says(html), asked: t.asked.current }))
+
+/** Waits for the review to be read: the model answers in its own time. */
+const reviewRead = (t: PageWorld) =>
+  AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(Effect.andThen(settle))
+
+/** Lets the import's view and rows arrive, then follows its review as the page does on the Review step. */
+const reviewDrawn = (t: PageWorld) =>
+  readsAnswer.pipe(Effect.andThen(Effect.sync(() => t.registry.mount(importReviewSaidOf(id)))), Effect.andThen(settle))
 
 // The stand-in takes 2 ms per request. A transient failure can send one more request.
 const readsAnswer = settle.pipe(Effect.andThen(TestClock.adjust("4 millis")), Effect.andThen(settle))
@@ -484,6 +533,85 @@ describe("the import page", () => {
         yield* readsAnswer
         expect(AsyncResult.isSuccess(t.registry.get(importViewOf(id)))).toBe(true)
       }
+    })
+  )
+
+  it.effect(
+    "says that the review's answer could not be read after two more tries, and asks again only when the person does",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* reviewWorld
+      t.answers.current = () => Effect.fail(unread)
+      yield* reviewDrawn(t)
+      // The first try, then the two more: the skeleton stays, and nothing is said yet.
+      const first = yield* saidAndAsked(t)
+      expect(first).toEqual({ said: ["THE REVIEW"], asked: 1 })
+      yield* TestClock.adjust("2 seconds")
+      const second = yield* saidAndAsked(t)
+      expect(second).toEqual({ said: ["THE REVIEW"], asked: 2 })
+      yield* TestClock.adjust("2 seconds")
+      const said = yield* drawn(t.registry)
+      expect([says(said), t.asked.current]).toEqual([[couldNot], 3])
+      expect(said).toContain("Reload the page and try again.")
+      expect(said).not.toContain("It is read again by itself")
+      serverAnswered(200)
+      yield* TestClock.adjust("5 minutes")
+      expect(t.asked.current).toBe(3)
+      t.registry.set(readAgain, id)
+      yield* settle
+      const pressed = yield* saidAndAsked(t)
+      expect(pressed).toEqual({ said: [couldNot], asked: 4 })
+      yield* TestClock.adjust("5 minutes")
+      expect(t.asked.current).toBe(4)
+    })
+  )
+
+  it.effect(
+    "says nothing of an answer cut off once: the next one opens the review",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* reviewWorld
+      t.answers.current = (whole) => (t.asked.current === 1 ? Effect.fail(unread) : whole)
+      yield* reviewDrawn(t)
+      const cutOnce = yield* drawn(t.registry)
+      expect(says(cutOnce)).toEqual(["THE REVIEW"])
+      yield* TestClock.adjust("2 seconds")
+      yield* reviewRead(t)
+      const cut = yield* saidAndAsked(t)
+      expect(cut).toEqual({ said: ["THE REVIEW"], asked: 2 })
+      yield* TestClock.adjust("5 minutes")
+      expect(t.asked.current).toBe(2)
+    })
+  )
+
+  it.effect(
+    "says that the storage could not be reached for the review, and reads it again by itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* reviewWorld
+      t.answers.current = (whole) =>
+        t.asked.current === 1 ? Effect.fail(StorageUnavailable.make({ during: "Read" })) : whole
+      yield* reviewDrawn(t)
+      const failed = yield* drawn(t.registry)
+      expect([says(failed), Str.includes("It is read again by itself")(failed)]).toEqual([[couldNot], true])
+      yield* TestClock.adjust("30 seconds")
+      yield* reviewRead(t)
+      const back = yield* saidAndAsked(t)
+      expect(back).toEqual({ said: ["THE REVIEW"], asked: 2 })
+    })
+  )
+
+  it.effect(
+    "keeps a review that was read on the screen, with the line above it, when it cannot be read again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const t = yield* reviewWorld
+      yield* reviewDrawn(t)
+      yield* reviewRead(t)
+      t.answers.current = () => Effect.fail(unread)
+      t.registry.refresh(importReviewOf(id))
+      yield* settle
+      const again = yield* drawn(t.registry)
+      expect(says(again)).toEqual(["THE REVIEW"])
+      yield* TestClock.adjust("4 seconds")
+      const said = yield* drawn(t.registry)
+      expect([says(said), inStepBox(said)]).toEqual([[line, "THE REVIEW"], true])
     })
   )
 

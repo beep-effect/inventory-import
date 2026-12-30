@@ -21,6 +21,7 @@ import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import type * as Scope from "effect/Scope"
@@ -28,6 +29,7 @@ import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -68,10 +70,20 @@ type CounterTotalState = typeof Counter.definition.initial | null
 
 const counting = makeModelAtoms(CountingApi.Client, { liveClient: () => CountingApi.layerClientInProcess })
 
+/** Entries that gave up on their connection, as the library ends them after the last reconnect. */
+const lostConnection = RpcClientError.RpcClientError.make({
+  reason: RpcClientError.RpcClientDefect.make({
+    message: "Live read CounterTotal.events lost its connection",
+    cause: undefined
+  })
+})
+
 /** The counter's total as a screen shows it, with each press still on its way on top. */
 const totals = counting.predicted({
   watch: dual(2, (api: CountingClient, counter: CounterId) => api.CounterTotal.watch(counter)),
-  events: dual(2, (api: CountingClient, counter: CounterId) => api.CounterTotal.events(counter)),
+  events: dual(3, (api: CountingClient, counter: CounterId, after: number) =>
+    api.CounterTotal.events(counter, { after })
+  ),
   fold: dual(4, (counter: CounterId, state: CounterTotalState, event: Bumped, envelope: Aggregate.Envelope) =>
     CounterTotal.evolve(state, { name: "Counter", event, source: Counter.ref(counter), envelope })
   )
@@ -368,7 +380,7 @@ it.effect(
     const counter = CounterIds.predicted
     const view = counting.predicted({
       watch: dual(2, (_api: CountingClient, _key: CounterId) => Stream.take(Stream.fromQueue(snapshots), 1)),
-      events: dual(2, (_api: CountingClient, _key: CounterId) => Stream.fromQueue(entries)),
+      events: dual(3, (_api: CountingClient, _key: CounterId, _after: number) => Stream.fromQueue(entries)),
       fold: dual(4, (_key: CounterId, state: number | null, _event: unknown, _envelope: unknown) => state)
     })
     const press = counting.command<number>()((_api, input) => Effect.succeed(input), {
@@ -454,6 +466,66 @@ it.effect(
   })
 )
 
+it.effect(
+  "looks for a press after the place it was made at, also when its entries are opened again later",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    // What failed is asked again by itself only where the page has a window.
+    vi.stubGlobal("window", new EventTarget())
+    yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()))
+    const { host } = yield* heldBack
+    const registry = yield* danasPage(host)
+    const snapshots = yield* Queue.unbounded<Snapshot<number>>()
+    const cut = yield* Deferred.make<never, RpcClientError.RpcClientError>()
+    const counter = CounterIds.predicted
+    const asked = MutableRef.make<ReadonlyArray<number>>([])
+    const recorded = MutableRef.make<ReadonlyArray<{ readonly commandId: string; readonly seq: number }>>([])
+    const view = counting.predicted({
+      watch: dual(2, (_api: CountingClient, _key: CounterId) => Stream.fromQueue(snapshots)),
+      // The entries after the place asked for, as the server holds them then; the first time cut off before any.
+      events: dual(3, (_api: CountingClient, _key: CounterId, after: number): Stream.Stream<Frame, unknown> => {
+        MutableRef.update(asked, A.append(after))
+        if (MutableRef.get(asked).length === 1) return Deferred.await(cut).pipe(Stream.fromEffect)
+        const later = recorded.pipe(
+          MutableRef.get,
+          A.filter(({ seq }) => seq > after)
+        )
+        return Stream.concat(Stream.fromIterable(A.map(later, (envelope) => ({ envelope }))), Stream.never)
+      }),
+      fold: dual(4, (_key: CounterId, state: number | null, _event: unknown, _envelope: unknown) => state)
+    })
+    // Its answer names no commit: only the entry with its command id can settle it.
+    const press = counting.command<number>()((_api, input) => Effect.succeed(input), {
+      reactivityKeys: O.none(),
+      shows: O.some(view.byHand({ key: () => counter, apply: dual(2, (_: number | null, input: number) => input) }))
+    })
+    const pending = view.pending(counter)
+    registry.mount(view.shown(counter))
+    registry.mount(pending)
+    registry.mount(press)
+    yield* settle
+    // No state shown yet, so no place to begin at: nothing is asked for.
+    expect(MutableRef.get(asked)).toEqual([])
+    yield* Queue.offer(snapshots, { state: 0, cursor: 3_500, position: null })
+    yield* settle
+    expect(MutableRef.get(asked)).toEqual([3_500])
+    registry.set(press, 1)
+    yield* settle
+    const [commandId] = registry.get(pending)
+    assertDefined(commandId)
+    // Recorded, and followed by more than the page has seen: the snapshot moves past it while its entries are cut off.
+    MutableRef.set(recorded, [{ commandId, seq: 3_501 }])
+    yield* Queue.offer(snapshots, { state: 9, cursor: 3_510, position: null })
+    yield* settle
+    expect(registry.get(pending)).toEqual([commandId])
+    yield* Deferred.fail(cut, lostConnection)
+    yield* settle
+    yield* TestClock.adjust("31 seconds")
+    yield* settle
+    expect(MutableRef.get(asked)).toEqual([3_500, 3_500])
+    expect(registry.get(pending)).toEqual([])
+  }, Effect.scoped)
+)
+
 describe.each([false, true])("interrupting a prediction with registry disposal set to %s", (close) => {
   it.effect(
     "finalizes the send with an interrupt and writes only to a live registry",
@@ -466,7 +538,7 @@ describe.each([false, true])("interrupting a prediction with registry disposal s
         watch: dual(2, (_api: CountingClient, _key: CounterId) =>
           Stream.succeed<Snapshot<number>>({ state: 0, cursor: 0, position: null })
         ),
-        events: dual(2, (_api: CountingClient, _key: CounterId): Stream.Stream<Frame> => Stream.never),
+        events: dual(3, (_api: CountingClient, _key: CounterId, _after: number): Stream.Stream<Frame> => Stream.never),
         fold: dual(4, (_key: CounterId, state: number | null, _event: unknown, _envelope: unknown) => state)
       })
       const press = counting.command<number>()(

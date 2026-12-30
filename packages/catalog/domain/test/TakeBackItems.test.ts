@@ -817,6 +817,7 @@ const manyPlan = confirmPlan({
     itemsOf: itemsOfRow,
     choices: [],
     createdIds: [],
+    takenKeys: [],
     suggestions: [],
     decisions: {},
     storedItems: []
@@ -1221,6 +1222,7 @@ const reopeningOf = Effect.fnUntraced(function* (input: {
         itemsOf: itemsOfRow,
         choices: [],
         createdIds: A.map(mine, ({ row }) => `row-${row}`),
+        takenKeys: [],
         suggestions: [],
         decisions,
         storedItems

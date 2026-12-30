@@ -449,7 +449,8 @@ const foundOf: {
   })
   return O.match(compared.table, {
     onNone: () => outOfForceWithoutFile(made),
-    onSome: (table) => outOfForce({ ...compared, table, itemsOf: itemsOfRow, columnsAt: known.columnsAt, made })
+    onSome: (table) =>
+      outOfForce({ ...compared, takenKeys: [], table, itemsOf: itemsOfRow, columnsAt: known.columnsAt, made })
   })
 })
 

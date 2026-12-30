@@ -28,8 +28,8 @@ import { readAgainSentence } from "./ReadAgain.rules.ts"
 import { ReadItNow } from "./ReadItNow.component.tsx"
 
 /**
- * The import the address names, whether the address names none it can read, the import and its table as drawn, the
- * step's skeleton, and the step.
+ * The import the address names, whether the address names none it can read, the import, its table and its review as
+ * drawn, the step's skeleton, and the step.
  *
  * @category models
  */
@@ -38,6 +38,8 @@ export type ImportPageBodyProps = {
   readonly malformed: boolean
   readonly view: Opened<ImportView>
   readonly table: Opened<StagedTable>
+  /** What the Review step opens on, while it is the step: nothing read on any other. */
+  readonly review: Opened<unknown>
   readonly skeleton: React.ReactNode
   readonly drawStep: () => React.ReactNode
 }
@@ -112,8 +114,10 @@ function AboveStep(props: AboveStepProps) {
  * @category constructors
  */
 export function ImportPageBody(props: ImportPageBodyProps) {
-  const { view, table } = props
-  const refused = O.orElse(view.refused, () => table.refused)
+  const { view, table, review } = props
+  // One line for the import, whichever of its reads failed: the first of them says why.
+  const refused = O.firstSomeOf([view.refused, table.refused, review.refused])
+  const behind = O.firstSomeOf([view.behind, table.behind, review.behind])
   if (O.isSome(refused) || props.malformed) {
     return <Refused importId={props.importId} refused={refused} gone={view.gone || table.gone} />
   }
@@ -123,7 +127,7 @@ export function ImportPageBody(props: ImportPageBodyProps) {
   // skeleton too: the first read waits while an import is written.
   return (
     <div className="flex h-full flex-col">
-      <AboveStep importId={props.importId} behind={O.orElse(view.behind, () => table.behind)} />
+      <AboveStep importId={props.importId} behind={behind} />
       <div className="min-h-0 flex-1">
         {loading ? props.skeleton : <React.Suspense fallback={props.skeleton}>{props.drawStep()}</React.Suspense>}
       </div>

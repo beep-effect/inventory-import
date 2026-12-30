@@ -37,6 +37,7 @@ it("totals file and ready stock separately, and keeps ready quantities by unit",
     storedItems: [],
     createdIds: [],
     itemsOf: itemsOfRow,
+    takenKeys: [],
     suggestions: []
   })
   expect(result.sums.fileStockValue).toBe("25.50")

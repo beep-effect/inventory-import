@@ -28,7 +28,14 @@ export const confirmTable = stagedTableOf({
   ]
 })
 
-const noHistory = { table: confirmTable, itemsOf: itemsOfRow, choices: [], createdIds: [], suggestions: [] }
+const noHistory = {
+  table: confirmTable,
+  itemsOf: itemsOfRow,
+  choices: [],
+  createdIds: [],
+  suggestions: [],
+  takenKeys: []
+}
 
 export const unstocked = review({ formatters: englishReviewFormatters, ...noHistory, decisions: {}, storedItems: [] })
 

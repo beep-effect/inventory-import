@@ -129,6 +129,7 @@ const readingUnder = (choices: ReadonlyArray<MappingChoice>) => {
     decisions: {},
     storedItems: [],
     createdIds: [],
+    takenKeys: [],
     suggestions: [],
     itemsOf: itemsOfRow
   })
