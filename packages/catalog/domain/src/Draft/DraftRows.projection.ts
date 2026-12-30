@@ -25,6 +25,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -74,6 +75,7 @@ import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { memberNow } from "../internal/memberNow.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
+import type { ImportKey } from "../values/ImportKey.id.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
 import { needsAtStartOf } from "./DraftReview.rules.ts"
@@ -140,6 +142,17 @@ const eventGuards = DraftRowsEvent.guards
  * @category models
  */
 export type DraftRowsInput = Projection.InputOf<typeof DraftRows>
+
+/**
+ * The most inputs of one import read against its facts, and written, at once. Reading an import costs as much as it
+ * holds, and one write is one D1 batch of some seven statements an input: enough inputs that a long backlog does not
+ * read the import once each, few enough that a run the host cuts off loses little.
+ */
+const inputsAtOnce = 50
+
+/** Where an input's event is in its stream: what its write is marked by. */
+const placeOfInput = (input: DraftRowsInput): InputPlace =>
+  InputPlace.make({ stream: input.envelope.stream, seq: input.envelope.seq })
 
 /** A row's own decision as the facts hold it, and whose it is. */
 type OwnKnown = { readonly made: OwnMade; readonly by: string }
@@ -679,8 +692,14 @@ const matchedLineOf = (input: {
 }
 
 /**
- * What one import's batch writes: for each input in order, the facts it adds, the touched rows as they read from every
- * fact so far, its act on a row, what the matches whose place it passed took back, Activity, and the place after it.
+ * What one import's batch writes: for each input in order, the facts it adds, the touched rows, its act on a row, what
+ * the matches whose place it passed took back, Activity, and the place after it.
+ *
+ * **Details**
+ *
+ * The store makes a batch's writes all at once, so nobody reads a row or the history between two of them. The last write
+ * therefore carries every touched row, as it reads after the whole batch, and the review history: the facts are read
+ * once a batch, not once an input, and a row many of its acts touched is written once.
  *
  * @category getters
  */
@@ -691,113 +710,122 @@ export const writesOf = (input: {
   readonly compared: DraftCompared
   readonly batch: ReadonlyArray<DraftRowsInput>
 }): ReadonlyArray<DraftWrite> => {
-  const [, writes] = A.mapAccum(
+  const [end, placed] = A.mapAccum(
     input.batch,
-    { facts: input.stored, organizationId: input.organizationId },
+    { facts: input.stored, organizationId: input.organizationId, after: placeOf(input.stored) },
     (prior, one) => {
-      const before = placeOf(prior.facts)
       const added = factsOf(one, prior.facts)
       const facts = [...prior.facts, ...added]
       const after = placeOf(facts)
-      const known = knownOf(facts)
-      const found = foundOf(known, input.compared)
-      const shapedBy = shapingOf(known)
-      const rows = A.map(touchedBy(one, known), (row) => ({
-        row,
-        written: O.zipWith(R.get(found.reads, row), shapedBy(row), (decision, shaped) =>
-          DecisionRow.make({ row: RowKey.make(row), decision, holds: shaped.holds, by: shaped.by })
-        )
-      }))
-      const passed = A.filter(
-        matchedOf(facts),
-        (match) => match.matching >= 1 && match.change > before && match.change <= after
+      const organizationId = eventGuards.ImportStaged(one.event)
+        ? O.some(one.event.organizationId)
+        : prior.organizationId
+      return Tuple.make({ facts, organizationId, after }, { one, added, facts, before: prior.after, after })
+    }
+  )
+  const known = knownOf(end.facts)
+  const found = foundOf(known, input.compared)
+  const shapedBy = shapingOf(known)
+  const touched = A.fromIterable(HashSet.fromIterable(A.flatMap(input.batch, touchedBy(known))))
+  const rows = A.map(touched, (row) => ({
+    row,
+    written: O.zipWith(R.get(found.reads, row), shapedBy(row), (decision, shaped) =>
+      DecisionRow.make({ row: RowKey.make(row), decision, holds: shaped.holds, by: shaped.by })
+    )
+  }))
+  // What the last write carries for the whole batch.
+  const closing = (importId: ImportKey) => ({
+    decisions: A.getSomes(A.map(rows, ({ written }) => written)),
+    cleared: A.filterMap(rows, ({ row, written }) =>
+      O.isNone(written) ? Result.succeed(RowKey.make(row)) : Result.failVoid
+    ),
+    decisionHistory: O.some(
+      O.match(end.organizationId, {
+        onNone: A.empty,
+        onSome: (organizationId) =>
+          decisionHistoryOf({ importId, organizationId, facts: end.facts, through: end.after })
+      })
+    )
+  })
+  return A.map(placed, ({ one, added, facts, before, after }, index) => {
+    const passed = A.filter(
+      matchedOf(facts),
+      (match) => match.matching >= 1 && match.change > before && match.change <= after
+    )
+    const named = A.map(passed, (match) => namedAt({ facts, compared: input.compared, match }))
+    const matched = A.getSomes(
+      A.zipWith(passed, named, (match, takenBack) =>
+        matchedLineOf({ importId: one.key.id, facts, compared: input.compared, names: input.names, match, takenBack })
       )
-      const named = A.map(passed, (match) => namedAt({ facts, compared: input.compared, match }))
-      const matched = A.getSomes(
-        A.zipWith(passed, named, (match, takenBack) =>
-          matchedLineOf({ importId: one.key.id, facts, compared: input.compared, names: input.names, match, takenBack })
-        )
-      )
-      const event = one.event
-      // Which input this is, with what that kind alone carries: a staging's start, a reopen's or a removal's line.
-      const kind: DraftWriteKind = eventGuards.ImportStaged(event)
-        ? StagedWrite.make({
-            start: DraftStart.make({
-              organizationId: event.organizationId,
-              fileName: event.fileName,
-              needsAtStart: needsAtStartOf(input.compared.table),
-              activity: DraftUploadActivity.make({
-                by: event.by,
-                ...uploadedLine({ fileName: event.fileName, rowCount: event.rows }),
-                operator: DisplayName.decodeOption(event.operator)
-              })
-            }),
-            fromUpload: one.envelope.commandId === one.key.id
+    )
+    const event = one.event
+    // Which input this is, with what that kind alone carries: a staging's start, a reopen's or a removal's line.
+    const kind: DraftWriteKind = eventGuards.ImportStaged(event)
+      ? StagedWrite.make({
+          start: DraftStart.make({
+            organizationId: event.organizationId,
+            fileName: event.fileName,
+            needsAtStart: needsAtStartOf(input.compared.table),
+            activity: DraftUploadActivity.make({
+              by: event.by,
+              ...uploadedLine({ fileName: event.fileName, rowCount: event.rows }),
+              operator: DisplayName.decodeOption(event.operator)
+            })
+          }),
+          fromUpload: one.envelope.commandId === one.key.id
+        })
+      : eventGuards.ImportReopened(event)
+        ? ReopenedWrite.make({
+            activity: DraftActivity.make({
+              by: event.by,
+              ...reopenedLine({
+                fileName: fileSays(input.compared).fileName,
+                takenBack: standingAt(facts, event.change - 1) === "TakenBack"
+              }),
+              operator: DisplayName.decodeOption(event.operator)
+            })
           })
-        : eventGuards.ImportReopened(event)
-          ? ReopenedWrite.make({
+        : eventGuards.ImportRemoved(event)
+          ? RemovedWrite.make({
               activity: DraftActivity.make({
                 by: event.by,
-                ...reopenedLine({
+                ...removedLine({
                   fileName: fileSays(input.compared).fileName,
-                  takenBack: standingAt(facts, event.change - 1) === "TakenBack"
+                  rowCount: fileSays(input.compared).rowCount,
+                  takenBack: wasTakenBack(facts)
                 }),
                 operator: DisplayName.decodeOption(event.operator)
               })
             })
-          : eventGuards.ImportRemoved(event)
-            ? RemovedWrite.make({
-                activity: DraftActivity.make({
-                  by: event.by,
-                  ...removedLine({
-                    fileName: fileSays(input.compared).fileName,
-                    rowCount: fileSays(input.compared).rowCount,
-                    takenBack: wasTakenBack(facts)
-                  }),
-                  operator: DisplayName.decodeOption(event.operator)
-                })
-              })
-            : ActedWrite.make({})
-      const organizationId = eventGuards.ImportStaged(event) ? O.some(event.organizationId) : prior.organizationId
-      const write = DraftWrite.make({
-        importId: one.key.id,
-        kind,
-        matched,
-        decisionHistory: O.match(organizationId, {
-          onNone: A.empty,
-          onSome: (organizationId) => decisionHistoryOf({ importId: one.key.id, organizationId, facts, through: after })
-        }),
-        place: InputPlace.make({ stream: one.envelope.stream, seq: one.envelope.seq }),
-        facts: added,
-        decisions: A.filterMap(
-          rows,
-          Filter.fromPredicateOption(({ written }) => written)
-        ),
-        cleared: A.filterMap(rows, ({ row, written }) =>
-          O.isNone(written) ? Result.succeed(RowKey.make(row)) : Result.failVoid
-        ),
-        history: eventGuards.ActCounted(event)
-          ? [
-              HistoryRow.make({
-                change: event.change,
-                step: event.step,
-                row: event.row,
-                label: event.label,
-                holds: event.holds,
-                by: event.by,
-                actor: event.actor,
-                flags: event.flags,
-                madeOn: event.madeOn
-              })
-            ]
-          : [],
-        takenBack: A.flatten(named),
-        at: DraftPlace.make({ change: after, standing: standingAt(facts, after) })
-      })
-      return Tuple.make({ facts, organizationId }, write)
-    }
-  )
-  return writes
+          : ActedWrite.make({})
+    return DraftWrite.make({
+      importId: one.key.id,
+      kind,
+      matched,
+      place: placeOfInput(one),
+      facts: added,
+      ...(index === placed.length - 1
+        ? closing(one.key.id)
+        : { decisions: [], cleared: [], decisionHistory: O.none() }),
+      history: eventGuards.ActCounted(event)
+        ? [
+            HistoryRow.make({
+              change: event.change,
+              step: event.step,
+              row: event.row,
+              label: event.label,
+              holds: event.holds,
+              by: event.by,
+              actor: event.actor,
+              flags: event.flags,
+              madeOn: event.madeOn
+            })
+          ]
+        : [],
+      takenBack: A.flatten(named),
+      at: DraftPlace.make({ change: after, standing: standingAt(facts, after) })
+    })
+  })
 }
 
 /**
@@ -844,7 +872,8 @@ export const DraftRowsLive = DraftRows.toLayer(
       )
       return R.getSomes(R.fromEntries(found))
     })
-    const write = Effect.fn("DraftRows.write")(function* (
+    // Inputs none of which is written yet, read against the store once and written as one batch.
+    const writeUnwritten = Effect.fn("DraftRows.writeUnwritten")(function* (
       batch: ReadonlyArray<DraftRowsInput>
     ): Effect.fn.Return<void, StorageUnavailable> {
       const first = A.head(batch)
@@ -864,6 +893,30 @@ export const DraftRowsLive = DraftRows.toLayer(
         facts: [...stored, ...A.flatMap(batch, (input) => factsOf(input, stored))]
       })
       yield* store.write(writesOf({ stored, compared, batch, organizationId, names }))
+    }, storageInBackground)
+    const write = Effect.fn("DraftRows.write")(function* (
+      batch: ReadonlyArray<DraftRowsInput>
+    ): Effect.fn.Return<void, StorageUnavailable> {
+      const first = A.head(batch)
+      if (O.isNone(first)) return
+      // An input the batch holds twice is one: a second write would find the first one's marker and drop what it brings.
+      const once = A.dedupeWith(batch, (one, other) => Eq.equals(placeOfInput(one), placeOfInput(other)))
+      const left = yield* store.unwritten({ importId: first.value.key.id, places: A.map(once, placeOfInput) })
+      const todo = A.filter(once, (input) => A.contains(left, placeOfInput(input)))
+      const stagings = A.filter(todo, (input) => eventGuards.ImportStaged(input.event))
+      const acted = A.filter(todo, (input) => !eventGuards.ImportStaged(input.event))
+      const toRemoval = A.findFirstIndex(acted, (input) => eventGuards.ImportRemoved(input.event)).pipe(
+        O.match({ onNone: () => acted.length, onSome: (at) => at + 1 })
+      )
+      // What is read changes at two inputs, so what follows either is read after it is written: a staging takes its
+      // file from the upload it finishes, and a removal leaves nothing of the import to read.
+      yield* Effect.forEach(
+        [...A.map(stagings, A.of), A.take(acted, toRemoval), A.drop(acted, toRemoval)],
+        writeUnwritten,
+        { concurrency: 1, discard: true }
+      )
+      // A run that was cut off lost its appends, so each is made again whether or not its write was: the stream keeps
+      // one entry an input.
       for (const input of batch) {
         if (!eventGuards.ImportStaged(input.event)) yield* acts.append(input, input.event)
       }
@@ -873,5 +926,5 @@ export const DraftRowsLive = DraftRows.toLayer(
       Effect.forEach(batch, (input) => acts.rewrite(input), { concurrency: 1, discard: true })
     return { write, rewrite }
   }),
-  { version: 1 }
+  { version: 1, batch: { size: inputsAtOnce } }
 )

@@ -10,6 +10,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -25,7 +26,9 @@ import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
+import * as TestClock from "effect/testing/TestClock"
 
+import { trailPage } from "@inventory/access-domain/Activity/ActivityTrail.rules"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -217,7 +220,7 @@ const scenario = (importId: ImportId) => {
       decisions: [],
       cleared: [],
       history: [],
-      decisionHistory: [],
+      decisionHistory: O.some([]),
       takenBack: [],
       ...fields
     })
@@ -263,11 +266,11 @@ const scenario = (importId: ImportId) => {
           madeOn: 0
         })
       ],
-      decisionHistory: [ownStep]
+      decisionHistory: O.some([ownStep])
     }),
     counted: draft(3, 1, {
       facts: [DraftFact.cases.Counted.make({ group: true, change: 2, redoes: O.none() })],
-      decisionHistory: [ownStep]
+      decisionHistory: O.some([ownStep])
     }),
     group: draft(1, 1, {
       place: InputPlace.make({ stream: `Group/${importId}/group`, seq: 1 }),
@@ -283,18 +286,18 @@ const scenario = (importId: ImportId) => {
         })
       ],
       decisions: [DecisionRow.make({ row: rowThree, decision: accept, holds: 2, by: marcus })],
-      decisionHistory: [ownStep]
+      decisionHistory: O.some([ownStep])
     }),
     undo: draft(4, 3, {
       facts: [DraftFact.cases.Counted.make({ change: 3, group: false, redoes: O.none() })],
       cleared: [rowTwo],
-      decisionHistory: [undoneStep, groupStep]
+      decisionHistory: O.some([undoneStep, groupStep])
     }),
     match: draft(5, 4, {
       facts: [DraftFact.cases.Matched.make({ matching: 1, change: 4, columns: "[]" })],
       cleared: [rowThree],
       takenBack: [part, part],
-      decisionHistory: [undoneStep, groupStep]
+      decisionHistory: O.some([undoneStep, groupStep])
     }),
     close: draft(6, 5, {
       facts: [DraftFact.cases.Stood.make({ change: 5, standing: "Imported" })],
@@ -351,13 +354,13 @@ const groupInputs = ({
   const group = DraftWrite.make(
     Struct.assign(writes.group, {
       at: DraftPlace.make({ change: countFirst ? 2 : 1, standing: "Open" }),
-      decisionHistory: countFirst ? [ownStep, groupStep] : [ownStep]
+      decisionHistory: O.some(countFirst ? [ownStep, groupStep] : [ownStep])
     })
   )
   const counted = DraftWrite.make(
     Struct.assign(writes.counted, {
       at: DraftPlace.make({ change: countFirst ? 1 : 2, standing: "Open" }),
-      decisionHistory: countFirst ? [ownStep] : [ownStep, groupStep]
+      decisionHistory: O.some(countFirst ? [ownStep] : [ownStep, groupStep])
     })
   )
   return countFirst ? [counted, group] : [group, counted]
@@ -749,6 +752,60 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       ).toEqual([
         { id: recorded.id, actorId: dana, actorName: "Dana at the press", detail },
         { id: nameless.id, actorId: marcus, actorName: "A former member", detail: nameless.detail }
+      ])
+    })
+  )
+  it.effect(
+    "lists the lines of one call with the later act first, and keeps the newest where the page ends between them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, DraftStore | AuditTrailStore> {
+      const drafts = yield* DraftStore
+      const trail = yield* AuditTrailStore
+      yield* DateTime.makeUnsafe("2026-12-30T12:00:00.000Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
+      const organizationId = OrganizationId.make(org)
+      const importId = ImportId.make("10000000-0000-4000-8000-000000000012")
+      const activity = DraftUploadActivity.make({ by: dana, action: "UploadedAFile", detail: "Fixture uploaded" })
+      const start = DraftStart.make({ organizationId, fileName: fileName, needsAtStart: 0, activity })
+      const matched = (n: number) =>
+        DraftMatchActivity.make({
+          id: `20000000-0000-4000-8000-${1000 + n}00000000`,
+          by: dana,
+          byName: "Dana Whitfield",
+          action: "MatchedAColumn",
+          detail: `Fixture match ${n}`
+        })
+      const write = {
+        importId,
+        facts: [],
+        decisions: [],
+        cleared: [],
+        history: [],
+        takenBack: [],
+        decisionHistory: O.none()
+      }
+      const at = (seq: number) => ({
+        place: InputPlace.make({ stream: `Import/${importId}`, seq }),
+        at: DraftPlace.make({ change: seq - 1, standing: "Open" as const })
+      })
+      yield* drafts.write([
+        DraftWrite.make({ ...write, ...at(1), kind: StagedWrite.make({ start, fromUpload: false }) }),
+        DraftWrite.make({ ...write, ...at(2), kind: ActedWrite.make({}), matched: [matched(0)] }),
+        DraftWrite.make({
+          ...write,
+          ...at(3),
+          kind: ActedWrite.make({}),
+          matched: A.map(A.range(1, trailPage - 1), matched)
+        })
+      ])
+      const whole = yield* trail.recent(organizationId)
+      const newest = A.map(A.range(0, trailPage - 1), (n) => `Fixture match ${trailPage - 1 - n}`)
+      expect(A.map(whole, (line) => line.detail)).toEqual(newest)
+      yield* drafts.write([
+        DraftWrite.make({ ...write, ...at(4), kind: ActedWrite.make({}), matched: [matched(trailPage)] })
+      ])
+      const next = yield* trail.recent(organizationId)
+      expect(A.map(next, (line) => line.detail)).toEqual([
+        `Fixture match ${trailPage}`,
+        ...A.take(newest, trailPage - 1)
       ])
     })
   )

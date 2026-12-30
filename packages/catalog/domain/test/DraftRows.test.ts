@@ -23,6 +23,7 @@ import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
@@ -44,6 +45,8 @@ import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.mode
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { DraftRowsState } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, draftRowsMemory, writeOnce } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { matchedLineId } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
@@ -258,6 +261,57 @@ const handedOverOn =
         return yield* Ref.get(ref)
       })
     )
+/**
+ * The handler `DraftRowsLive` builds over the twin, with what it asked of it: how often an import's facts were read,
+ * the writes of each call, and the change each event appended to the acts counted (0 for a group's rows).
+ */
+const changeCounted = (event: DraftRowsInput["event"]): number => ("change" in event ? event.change : 0)
+const watched = Effect.gen(function* () {
+  const reads = yield* Ref.make(0)
+  const writes = yield* Ref.make<ReadonlyArray<ReadonlyArray<DraftWrite>>>([])
+  const appended = yield* Ref.make<ReadonlyArray<number>>([])
+  const watching = Layer.effect(
+    DraftStore,
+    DraftStore.pipe(
+      Effect.map((store) => {
+        const facts: DraftStoreShape["facts"] = (importId) =>
+          Effect.andThen(Ref.update(reads, Num.increment), store.facts(importId))
+        const write: DraftStoreShape["write"] = (call) =>
+          Effect.andThen(Ref.update(writes, A.append(call)), store.write(call))
+        return DraftStore.of(Struct.assign(store, { facts, write }))
+      })
+    )
+  )
+  const built = yield* Layer.build(
+    DraftRowsLive.pipe(
+      Layer.provide(
+        Layer.mock(ImportActs, {
+          append: (_, ...events) => Ref.update(appended, A.appendAll(A.map(events, changeCounted)))
+        })
+      ),
+      Layer.provide(EveryoneStillIn),
+      Layer.provide(watching),
+      Layer.provideMerge(draftRowsMemory)
+    )
+  )
+  const runtime = yield* Layer.build(RuntimeContext.phantom)
+  const projection = Context.get(built, DraftRows)
+  const handle = (...batches: ReadonlyArray<ReadonlyArray<DraftRowsInput>>): Effect.Effect<void> =>
+    Effect.forEach(batches, (batch) => projection.handle(batch).pipe(Effect.provideContext(runtime)), {
+      concurrency: 1,
+      discard: true
+    })
+  const seen = Effect.all(
+    {
+      reads: Ref.get(reads),
+      writes: Ref.get(writes),
+      appended: Ref.get(appended),
+      state: Ref.get(Context.get(built, DraftRowsMemory).ref)
+    },
+    { concurrency: 1 }
+  )
+  return { projection, handle, seen }
+})
 /** The member record where everyone is still in, each named "Member <id>". */
 const handedOver = handedOverOn(EveryoneStillIn)
 /** A member record that holds nobody: everyone who acted has left. */
@@ -361,6 +415,23 @@ describe("DraftRows, through the handler its Layer builds", () => {
       expect(state.marks).toEqual(
         HashSet.fromIterable(A.map([1, 2, 3], (seq) => InputPlace.make({ stream: importStream, seq })))
       )
+    })
+  )
+
+  it.effect(
+    "a group's rows that come after the removal are read as after it, in the removal's own batch too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const inputs = [
+        ofImport(staged, 1),
+        ofImport(counted({ change: 1, row: "row-2", by: "ana", flags: leftOut }), 2),
+        ofImport(groupCounted(2, 2), 3),
+        ofImport(ImportRemoved.Event.make({ change: 3, by: "ben" }), 4),
+        ofGroup(groupDecided({ change: 2, patch: leaveOutPatch }))
+      ]
+      const oneByOne = yield* handedWithFile(...A.map(inputs, A.of))
+      const together = yield* handedWithFile(inputs)
+      expect(together).toEqual(oneByOne)
+      expect(HashMap.get(together.decisionHistory, id)).toEqual(O.some([]))
     })
   )
 
@@ -485,6 +556,69 @@ describe("DraftRows, through the handler its Layer builds", () => {
       expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "Open" })))
     })
   )
+
+  describe("a backlog of one import's inputs", () => {
+    const act: {
+      (row: string, by: string): (change: number) => DraftRowsInput
+      (change: number, row: string, by: string): DraftRowsInput
+    } = dual(3, (change: number, row: string, by: string) =>
+      ofImport(counted({ change, row, by, flags: leftOut }), change + 1)
+    )
+    // The staging and 120 decisions, each of its own row.
+    const backlog = [ofImport(staged, 1), ...A.makeBy(120, (at) => act(at + 1, `row-${at + 2}`, "ana"))]
+
+    it.effect(
+      "handed as many at a time as the projection asks for, the import is read a few times, not once a decision",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+        const { projection, handle, seen } = yield* watched
+        const { size } = yield* Effect.fromOption(O.fromUndefinedOr(projection.options.batch)).pipe(Effect.orDie)
+        yield* handle(...A.chunksOf(backlog, size))
+        const { reads, writes, state } = yield* seen
+        expect(O.map(rowsOf(state), (rows) => rows.length)).toEqual(O.some(120))
+        expect(reads).toBeLessThanOrEqual(5)
+        // The staging by itself: the acts after it are read against the file it brought.
+        expect(O.map(A.head(writes), (call) => A.map(call, (write) => write.place.seq))).toEqual(O.some([1]))
+        // The rows and the whole review history are written once a call, by its last write, not once an input.
+        expect(
+          A.map(
+            writes,
+            (call) =>
+              A.filter(call, (write) => O.isSome(write.decisionHistory) || A.isReadonlyArrayNonEmpty(write.decisions))
+                .length
+          )
+        ).toEqual(A.map(writes, () => 1))
+      }, Effect.scoped)
+    )
+
+    it.effect(
+      "handed again whole after a run that was cut off, only what was not written is read and written, and every act is appended",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+        const { handle, seen } = yield* watched
+        yield* handle(A.take(backlog, 41))
+        const cut = yield* seen
+        yield* handle(A.take(backlog, 41), A.drop(backlog, 41))
+        const again = yield* seen
+        expect(again.reads - cut.reads).toBe(1)
+        expect(A.map(A.flatten(A.drop(again.writes, cut.writes.length)), (write) => write.place.seq)).toEqual(
+          A.makeBy(80, (at) => at + 42)
+        )
+        expect(O.map(rowsOf(again.state), (rows) => rows.length)).toEqual(O.some(120))
+        // The 40 acts of the run that was cut off, then all 120.
+        expect(again.appended).toEqual([...A.range(1, 40), ...A.range(1, 120)])
+      }, Effect.scoped)
+    )
+
+    it.effect(
+      "an act held twice by one batch is written once, and the review history is written with it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const one = act(1, "row-2", "ana")
+        const once = yield* handed([ofImport(staged, 1), one])
+        const twice = yield* handed([ofImport(staged, 1), one, one])
+        expect(twice).toEqual(once)
+        expect(O.map(HashMap.get(twice.decisionHistory, id), (steps) => steps.length)).toEqual(O.some(1))
+      })
+    )
+  })
 
   describe("a group act's two events, in either order", () => {
     const counts = ofImport(groupCounted(2, 2), 3)
@@ -898,7 +1032,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
             decisions: [],
             cleared: [],
             history: [],
-            decisionHistory: [],
+            decisionHistory: O.some([]),
             takenBack: []
           })
           const state = A.reduce([again, again], once, writeOnce)
@@ -947,6 +1081,30 @@ describe("DraftRows, through the handler its Layer builds", () => {
         })
       )
     })
+
+    it.effect(
+      "with the group's undo and a row decided again after it, it leaves the same however the inputs are cut",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const inputs = [
+          ...before,
+          group,
+          match,
+          ofImport(counted({ change: 5, row: "row-2", by: "dana", flags: typed, madeOn: 1 }), 6),
+          ofImport(groupCounted(6, 0), 7),
+          ofImport(counted({ change: 7, row: "row-2", by: "dana", flags: acceptedCost, actor: "ana", holds: 1 }), 8)
+        ]
+        const oneByOne = yield* handedFile(...A.map(inputs, A.of))
+        expect(O.map(takenBackOf(oneByOne), byPart)).toEqual(O.some(named))
+        yield* Effect.forEach(
+          A.range(2, inputs.length),
+          Effect.fnUntraced(function* (size: number): Effect.fn.Return<void> {
+            const cut = yield* handedFile(...A.chunksOf(inputs, size))
+            expect(cut).toEqual(oneByOne)
+          }),
+          { concurrency: 1, discard: true }
+        )
+      })
+    )
 
     it.effect(
       "reads the match against what stood before it, though a row was decided again before the group's rows came",

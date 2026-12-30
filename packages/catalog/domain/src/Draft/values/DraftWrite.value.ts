@@ -201,7 +201,8 @@ export declare namespace DraftWriteKind {
  *
  * What one input of `DraftRows` writes for its import: the facts it adds, the decisions of the rows it touched
  * (and the rows that hold none now), the act it adds to the history, the parts a match took back that it names,
- * and the import's place after it. Its {@link DraftWriteKind} identifies the input. Staging adds the draft's start
+ * and the import's place after it. A batch's writes are made all at once, so its last one carries the touched rows and
+ * the review history for all of them. Its {@link DraftWriteKind} identifies the input. Staging adds the draft's start
  * and upload Activity, reopening and removal add their Activity, and removal clears the draft's stored rows. Each
  * match whose place the input passed adds its "Matched a column" line, keyed by the match itself, so the line is
  * written once however often it is handed.
@@ -224,7 +225,12 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     ),
-    decisionHistory: S.Array(DecisionHistory).annotateKey({ description: "The review history through this place" }),
+    decisionHistory: S.Array(DecisionHistory).pipe(
+      S.OptionFromOptionalKey,
+      S.annotateKey({
+        description: "The whole review history through this place; none when a later write of the same batch brings it"
+      })
+    ),
     place: InputPlace,
     facts: S.Array(DraftFact).pipe(S.annotateKey({ description: "The facts the input adds" })),
     decisions: S.Array(DecisionRow).pipe(S.annotateKey({ description: "Each touched row's decision as it reads now" })),
@@ -262,7 +268,7 @@ export declare namespace DraftWrite {
     readonly importId: string
     readonly kind: DraftWriteKind.Encoded
     readonly matched?: ReadonlyArray<DraftMatchActivity.Encoded>
-    readonly decisionHistory: ReadonlyArray<DecisionHistory.Encoded>
+    readonly decisionHistory?: ReadonlyArray<DecisionHistory.Encoded>
     readonly place: InputPlace.Encoded
     readonly facts: ReadonlyArray<DraftFact.Encoded>
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>

@@ -338,7 +338,7 @@ layer(testAppOn(host.models))("DraftRows handed an import's acts again by the ho
       TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope
     > {
       const once = yield* importedWith({ name: "items_clean.csv", lost: false })
-      const handedOnce = yield* host.draftWrites
+      const handedOnce = yield* host.draftHanded
       // The staging, two acts and the confirm, each written once: one draft, a decision and its history an act, a marker each.
       expect(A.filter(once, (one) => one.what !== "fact" && one.what !== "activity")).toEqual([
         Held.make({ what: "draft", n: 1 }),
@@ -349,7 +349,7 @@ layer(testAppOn(host.models))("DraftRows handed an import's acts again by the ho
       ])
 
       const twice = yield* importedWith({ name: "items_clean_2.csv", lost: true })
-      const handedTwice = (yield* host.draftWrites) - handedOnce
+      const handedTwice = (yield* host.draftHanded) - handedOnce
       // The host handed the projection more than once writes: the batches whose answers were lost came again.
       expect(handedTwice).toBeGreaterThan(handedOnce)
       expect(twice).toEqual(once)
@@ -363,9 +363,9 @@ layer(testAppOn(host.models))("DraftRows handed an import's acts again by the ho
       Errors,
       TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope
     > {
-      const handedBefore = yield* host.draftWrites
+      const handedBefore = yield* host.draftHanded
       const once = yield* matchedWith({ name: "items_matched.csv", lost: false })
-      const handedOnce = (yield* host.draftWrites) - handedBefore
+      const handedOnce = (yield* host.draftHanded) - handedBefore
       // The match took back row 2's accept of unit cost, and the review reads unit cost from column 7 by a person.
       expect(once.takenBack).toEqual([
         TakenBack.make({ rowId: "row-2", field: "unitCost", kind: "Accept", matching: 1, group: O.none() })
@@ -383,10 +383,10 @@ layer(testAppOn(host.models))("DraftRows handed an import's acts again by the ho
         Held.make({ what: "marker", n: 4 })
       ])
 
-      const handedAgain = yield* host.draftWrites
+      const handedAgain = yield* host.draftHanded
       const twice = yield* matchedWith({ name: "items_matched_2.csv", lost: true })
       // The match's batch came again with the act after it.
-      expect((yield* host.draftWrites) - handedAgain).toBeGreaterThan(handedOnce)
+      expect((yield* host.draftHanded) - handedAgain).toBeGreaterThan(handedOnce)
       expect(twice.held).toEqual(once.held)
       expect(twice.takenBack).toEqual(once.takenBack)
       expect(twice.choices).toEqual(once.choices)

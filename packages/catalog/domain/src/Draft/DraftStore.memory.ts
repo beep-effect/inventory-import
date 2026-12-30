@@ -212,7 +212,10 @@ const applied: {
       onSome: (start) => HashMap.set(state.starts, key, start)
     }),
     activity: A.isReadonlyArrayNonEmpty(activity) ? appended(state.activity, key, activity) : state.activity,
-    decisionHistory: HashMap.set(state.decisionHistory, key, write.decisionHistory),
+    decisionHistory: O.match(write.decisionHistory, {
+      onNone: () => state.decisionHistory,
+      onSome: (history) => HashMap.set(state.decisionHistory, key, history)
+    }),
     facts: appended(state.facts, key, write.facts),
     decisions: HashMap.set(state.decisions, key, rows),
     history: appended(state.history, key, write.history),
@@ -265,6 +268,7 @@ export const writeOnce: {
    *
    * ```ts
    * import * as HashSet from "effect/HashSet"
+   * import * as O from "effect/Option"
    * import { emptyDrafts } from "@inventory/catalog-domain/Draft/DraftStore.memory"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { DraftWrite, StagedWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
@@ -286,7 +290,7 @@ export const writeOnce: {
    *   }),
    *   place: InputPlace.make({ stream: `Import/${importId}`, seq: 1 }),
    *   at: DraftPlace.make({ change: 0, standing: "Open" }),
-   *   decisionHistory: [], facts: [], decisions: [], cleared: [], history: [], takenBack: []
+   *   decisionHistory: O.some([]), facts: [], decisions: [], cleared: [], history: [], takenBack: []
    * })
    * const after = writeOnce(write)(emptyDrafts)
    *
@@ -302,6 +306,7 @@ export const writeOnce: {
    *
    * ```ts
    * import * as HashSet from "effect/HashSet"
+   * import * as O from "effect/Option"
    * import { emptyDrafts } from "@inventory/catalog-domain/Draft/DraftStore.memory"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { DraftWrite, StagedWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
@@ -323,7 +328,7 @@ export const writeOnce: {
    *   }),
    *   place: InputPlace.make({ stream: `Import/${importId}`, seq: 1 }),
    *   at: DraftPlace.make({ change: 0, standing: "Open" }),
-   *   decisionHistory: [], facts: [], decisions: [], cleared: [], history: [], takenBack: []
+   *   decisionHistory: O.some([]), facts: [], decisions: [], cleared: [], history: [], takenBack: []
    * })
    * const after = writeOnce(emptyDrafts, write)
    *
@@ -415,6 +420,12 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         (entry) => entry.item
       )
     })
+    const unwritten: DraftStoreShape["unwritten"] = Effect.fn("DraftStore.unwritten")(function* ({
+      places
+    }: Parameters<DraftStoreShape["unwritten"]>[0]): Effect.fn.Return<ReadonlyArray<InputPlace>> {
+      const { marks } = yield* Ref.get(ref)
+      return A.filter(places, (place) => !HashSet.has(marks, place))
+    })
     const write: DraftStoreShape["write"] = Effect.fn("DraftStore.write")(function* (
       writes: ReadonlyArray<DraftWrite>
     ): Effect.fn.Return<void> {
@@ -482,6 +493,7 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
       compared,
       stored,
       read,
+      unwritten,
       write,
       dropExpiredUpload
     })

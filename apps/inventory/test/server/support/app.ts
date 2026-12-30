@@ -579,7 +579,7 @@ const plansReadAfter = (before: Effect.Effect<unknown>) =>
  * writes of those counts die before they are written, as a D1 that refuses a batch would. `failDraftAfter(n)` makes
  * the next `n` writes of `DraftRows` die once they are written, as a host that loses the answer of a batch D1 took
  * would, so the host hands the batch again. `groupRows` holds only `DraftRows`' batches that carry an act on a group's
- * rows (`GroupDecided`, in the group's stream); `draftWrites` counts every write `DraftRows` asked for. Everything else is
+ * rows (`GroupDecided`, in the group's stream); `draftHanded` counts every event the host handed `DraftRows`, each time it did, written before or not. Everything else is
  * delivered as `ModelsInMemory` delivers it. A take-back signals `readingItems` on reaching its first read and waits
  * at `takeBackRead` before reading the items to restore or remove. Shut, `itemWriter` holds the walks that write a
  * confirm's items, or take them back, where they read the confirm's plan: the import is confirmed and none of its
@@ -596,7 +596,7 @@ export const heldStores = () => {
   const itemWriter = Latch.makeUnsafe(true)
   const failures = MutableRef.make(0)
   const lostAnswers = MutableRef.make(0)
-  const asked = MutableRef.make(0)
+  const handed = MutableRef.make(0)
   const gatedDraftRows = Layer.effect(
     DraftStore,
     Effect.gen(function* () {
@@ -608,6 +608,12 @@ export const heldStores = () => {
       const compared: DraftStoreShape["compared"] = real.compared
       const stored: DraftStoreShape["stored"] = real.stored
       const read: DraftStoreShape["read"] = real.read
+      // The projection asks this of every batch it is handed, before anything else.
+      const unwritten: DraftStoreShape["unwritten"] = (asked) =>
+        Effect.andThen(
+          Effect.sync(() => MutableRef.update(handed, (n) => n + asked.places.length)),
+          real.unwritten(asked)
+        )
       // A batch that holds an act on a group's rows (a write whose place is in the group's stream) waits for
       // `groupRows`, whole: the projection worked out each write's place from the batch as it was handed.
       const inOrder = (writes: ReadonlyArray<DraftWrite>): Effect.Effect<void, StorageUnavailable> =>
@@ -617,8 +623,7 @@ export const heldStores = () => {
       const write: DraftStoreShape["write"] = (writes) =>
         Effect.andThen(
           draftRows.await,
-          Effect.sync(() => MutableRef.set(asked, MutableRef.get(asked) + 1)).pipe(
-            Effect.andThen(inOrder(writes)),
+          inOrder(writes).pipe(
             Effect.andThen(
               Effect.suspend(() => {
                 const left = MutableRef.get(lostAnswers)
@@ -638,6 +643,7 @@ export const heldStores = () => {
         compared,
         stored,
         read,
+        unwritten,
         write,
         dropExpiredUpload
       })
@@ -684,7 +690,7 @@ export const heldStores = () => {
   const catalogStores = Layer.merge(CatalogStoresD1, gated)
   const failWritten = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(failures, n))
   const failDraftAfter = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(lostAnswers, n))
-  const draftWrites: Effect.Effect<number> = Effect.sync(() => MutableRef.get(asked))
+  const draftHanded: Effect.Effect<number> = Effect.sync(() => MutableRef.get(handed))
   return {
     models: Models.inMemoryOn({ platform: clockedPlatform, catalogStores, accessStores: AccessModelStoresMemory }),
     catalogStores,
@@ -697,7 +703,7 @@ export const heldStores = () => {
     itemWriter,
     failWritten,
     failDraftAfter,
-    draftWrites
+    draftHanded
   }
 }
 
