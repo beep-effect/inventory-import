@@ -54,34 +54,37 @@ const probe = Effect.fn("PrivateDraft.probe")(function* (
   )
 })
 
+const open = (start: Start) => {
+  const { enrollment } = start
+  const database = Database.layer({
+    dataDir: `idb://private-csv-${enrollment.scope}`,
+    migrations,
+    beforeOpen: check(false)
+  })
+  const layer = InventoryReplica.layer.pipe(
+    Layer.provide(Digest.layerWebCrypto),
+    Layer.provideMerge(database),
+    Layer.merge(FetchHttpClient.layer)
+  )
+  const operation = Start.guards.Serve(start)
+    ? serve({ start, origin: self.location.origin, check, announce: (ready) => self.postMessage(ready) })
+    : probe(start)
+  Effect.runFork(
+    operation.pipe(
+      Layer.effectDiscard,
+      Layer.provide(layer),
+      Layer.build,
+      Effect.scoped,
+      Effect.matchCause({
+        onFailure: () => self.postMessage("Unavailable"),
+        onSuccess: () => self.postMessage("Verified")
+      })
+    )
+  )
+}
+
 self.onmessage = (event: MessageEvent<unknown>) => {
   self.onmessage = null
-  O.map(Start.decodeUnknownOption(event.data), (start) => {
-    const { enrollment } = start
-    const database = Database.layer({
-      dataDir: `idb://private-csv-${enrollment.scope}`,
-      migrations,
-      beforeOpen: check(false)
-    })
-    const layer = InventoryReplica.layer.pipe(
-      Layer.provide(Digest.layerWebCrypto),
-      Layer.provideMerge(database),
-      Layer.merge(FetchHttpClient.layer)
-    )
-    const operation = Start.guards.Serve(start)
-      ? serve({ start, origin: self.location.origin, check, announce: (ready) => self.postMessage(ready) })
-      : probe(start)
-    Effect.runFork(
-      operation.pipe(
-        Layer.effectDiscard,
-        Layer.provide(layer),
-        Layer.build,
-        Effect.scoped,
-        Effect.matchCause({
-          onFailure: () => self.postMessage("Unavailable"),
-          onSuccess: () => self.postMessage("Verified")
-        })
-      )
-    )
-  })
+  // Without an answer the page would wait for an owner until its time runs out.
+  O.match(Start.decodeUnknownOption(event.data), { onNone: () => self.postMessage("Unavailable"), onSome: open })
 }

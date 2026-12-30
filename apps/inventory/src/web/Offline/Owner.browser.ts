@@ -56,7 +56,7 @@ export const proveStorage = (input: {
 }) => {
   const run = (start: Start) =>
     Effect.callback<void, OfflineRefusal>((resume) => {
-      const opened = O.liftThrowable(() => candidate(start))()
+      const opened = candidate(start)
       if (O.isNone(opened)) return resume(Effect.fail(unavailable()))
       const worker = opened.value
       const refuse = () => {
@@ -139,10 +139,12 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     try: () => new BroadcastChannel(Enrollment.channel(enrollment)),
     catch: unavailable
   })
-  const worker = yield* Effect.try({
-    try: () => candidate(Start.cases.Serve.make({ enrollment, feed })),
-    catch: unavailable
-  }).pipe(Effect.tapError(() => Effect.sync(() => channel.close())))
+  const worker = yield* Effect.suspend(() =>
+    Effect.fromOption(candidate(Start.cases.Serve.make({ enrollment, feed })))
+  ).pipe(
+    Effect.mapError(unavailable),
+    Effect.tapError(() => Effect.sync(() => channel.close()))
+  )
   const close = () => {
     closed = true
     channel.close()
