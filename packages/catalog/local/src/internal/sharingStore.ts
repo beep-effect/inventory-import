@@ -19,12 +19,11 @@ import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import {
   chosen,
   confirmBlock,
-  dropped,
   useMine as minePassed,
+  reopened,
   useTheirs as theirsKept
 } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
 import { paused, resumed, started } from "@inventory/catalog-domain/Delivery/DraftSharing.rules"
-import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { ChoiceHold } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
 import { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
@@ -109,15 +108,11 @@ const keepTheirs = Effect.fnUntraced(function* (input: {
   return yield* step({ decided, to })
 })
 
-const isWaiting = ChoiceDelivery.isAnyOf(["Unsent", "TakeBackOwed"])
-
-/** An opening that is newer drops what waits, which only a delivery may do, for it names the choice. */
-const opened =
-  (opening: number) =>
-  (draft: SharedDraft): SharedDraft =>
-    A.some(draft.choices, ({ delivery }) => isWaiting(delivery)) ? draft : dropped({ draft, opening })
-
-/** Why the draft may not leave the device yet: it is nowhere else, or the server may still record one of its choices. */
+/**
+ * Why the draft may not leave the device yet: it is nowhere else, or the server may still record one of its choices.
+ * A refused choice does not keep it. The refusal is final for the command that was saved, for the marks it carries
+ * only fall further behind the import's.
+ */
 const staysBecause = (shared: O.Option<SharedRows>): O.Option<KeptBecause> => {
   if (O.isNone(shared)) return O.some("NotShared")
   const { draft } = shared.value
@@ -163,7 +158,7 @@ export const decide = Effect.fn("PrivateDraft.decide")(function* (input: {
     UseMine: ({ choice: id, hold }) =>
       step({ decided, to: (held) => minePassed({ draft: held, id, hold: ChoiceHold.make(hold) }) }),
     UseTheirs: (theirs) => keepTheirs({ decided, command: theirs }),
-    Opened: ({ opening }) => step({ decided, to: opened(opening) }),
+    Opened: ({ opening }) => step({ decided, to: (held) => reopened({ draft: held, opening }) }),
     LetGo: () => letGo(decided)
   })
 })

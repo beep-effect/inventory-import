@@ -67,7 +67,7 @@ that was shared earlier. `SharingCommand` has what the person decides. Each comm
 | `Share` | Records the draft as shared, with every press in force as a choice. The worker then uploads the file and sends the choices in order |
 | `Pause`, `Resume` | Stops and starts the sending. A refusal for the member's role pauses too, and only `Resume` ends that |
 | `UseMine`, `UseTheirs` | Answers a held choice. Pass the hold the screen showed: a newer one is left for the person |
-| `Opened` | Saves how often the import had been confirmed, as an online review read it, while no choice waits |
+| `Opened` | Saves how often the import had been confirmed, as an online review read it. The next choice counts from there. One that waits keeps its older opening, and the next delivery drops it by name |
 | `LetGo` | Deletes the draft, its choices and their delivery from the device. The copied inventory stays |
 
 `Saved` answers with `sharing`, the state of the file and of each choice. `kept` says why a command changed nothing:

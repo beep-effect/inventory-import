@@ -28,7 +28,7 @@ import { privatePiece } from "../src/internal/privatePiece.ts"
 import { privatePress } from "../src/internal/privatePress.ts"
 import { sharedChoice } from "../src/internal/sharedChoice.ts"
 import { copiedSku, copies } from "./copiedInventory.ts"
-import { colleagueTypes, lostReply, row } from "./deliveredDraft.ts"
+import { colleagueTypes, confirmedAndReopened, lostReply, row } from "./deliveredDraft.ts"
 import { draftId, runDraft } from "./savedDraft.ts"
 import type { Device, Failure } from "./sharedDevice.ts"
 import {
@@ -296,18 +296,41 @@ describe("an answer to a hold", () => {
 describe("a confirm the person saw online", () => {
   const opened = SharingCommand.cases.Opened.make({ id: draftId, opening: 1 })
 
-  // Breaks when a choice that waits is dropped without a delivery that names it.
-  it.effect("is kept only while no choice waits", () =>
+  // Breaks when a choice that waits is dropped without a delivery that names it, or an older review sets it back.
+  it.effect("is kept while a choice waits, and leaves that choice alone", () =>
     onDevice(
       Effect.gen(function* () {
         yield* shared
         const id = yield* types({ field: "name", value: "Walnut" })
         yield* runDraft(opened)
-        expect((yield* sharingNow).opening).toBe(0)
-        yield* choicesNow.pipe(Effect.map(reads([[id, "Unsent"]])))
-        yield* undoes()
-        yield* runDraft(opened)
+        yield* runDraft(SharingCommand.cases.Opened.make({ id: draftId, opening: 0 }))
         expect((yield* sharingNow).opening).toBe(1)
+        yield* choicesNow.pipe(Effect.map(reads([[id, "Unsent"]])))
+      })
+    )
+  )
+
+  // Breaks when a choice made on the reopened import counts from before the confirm, because an older one still waits.
+  it.effect("drops the choice made before it and sends the one made after it", () =>
+    onDevice(
+      Effect.gen(function* () {
+        yield* shared
+        yield* pauses
+        const before = yield* types({ field: "name", value: "Walnut" })
+        yield* confirmedAndReopened
+        yield* runDraft(opened)
+        const after = yield* types({ field: "unitCost", value: "40" })
+        yield* resumes
+        yield* sends([]).pipe(Effect.map(reads(settled)))
+        yield* choicesNow.pipe(
+          Effect.map(
+            reads([
+              [before, "Dropped"],
+              [after, "Accepted"]
+            ])
+          )
+        )
+        yield* inImport.pipe(Effect.map(reads([{ [row]: { unitCost: "40" } }])))
       })
     )
   )

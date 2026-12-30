@@ -242,6 +242,19 @@ export const dropped = ({ draft, opening }: { readonly draft: SharedDraft; reado
     })
   )
 
+/**
+ * The draft once an online review showed how often the import has been confirmed.
+ *
+ * **Details**
+ *
+ * It says which opening the next choice is made under. A choice that waits keeps its own, older one: the next
+ * delivery drops it by name. An older opening than the draft's changes nothing.
+ *
+ * @category converting
+ */
+export const reopened = ({ draft, opening }: { readonly draft: SharedDraft; readonly opening: number }): SharedDraft =>
+  SharedDraft.make(Struct.assign(draft, { opening: Num.max(opening, draft.opening) }))
+
 /** The draft once a refusal says that the import was confirmed after the refused command was made. */
 const droppedSince = (input: {
   readonly draft: SharedDraft

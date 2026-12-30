@@ -332,8 +332,8 @@ const answerToHold = {
  * Each is saved before it is answered. The worker sends what the saved record says, and only when it was started for
  * a member. `LetGo` removes one shared draft from the device: its file, its choices and how each was delivered.
  *
- * `Opened` says how often the import has been confirmed, as an online review read it. It is kept only while no choice
- * waits, because a waiting choice of an older opening has to be dropped by name in a delivery.
+ * `Opened` says how often the import has been confirmed, as an online review read it. The next choice is made under
+ * that opening. A choice that waits keeps the older one it was made under, and a delivery drops it by name.
  *
  * @see {@link SharingCommand.Encoded} for the shape copied between runtimes.
  * @category models
