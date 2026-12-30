@@ -726,6 +726,7 @@ const reviewOf = (held: ServerImport): ImportReviewRead => {
       rows: rowCount
     }),
     storedItems: [],
+    itemsAfter: O.none(),
     takenKeys: [],
     createdIds: [],
     suggestions: []

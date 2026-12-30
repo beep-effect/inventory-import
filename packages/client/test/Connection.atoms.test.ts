@@ -19,13 +19,10 @@ import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
-import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -36,7 +33,6 @@ import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
-import type { Mock } from "vitest"
 import { afterEach, beforeEach, vi } from "vitest"
 
 import { heldReadMembers, makeApiAtoms } from "@inventory/client/Api.runtime"
@@ -52,7 +48,7 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { CounterIds, CountingApi } from "./Counting.fixture"
-import { heldFetch, libraryClockFaked, registryOnTestClock, settle } from "./TestWorld.fixture"
+import { answered, cutOffBody, heldFetch, libraryClockFaked, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 import { makeFetch } from "./support/Fetch.fixture"
 
@@ -446,51 +442,12 @@ const watchedWorld = Effect.fnUntraced(function* (
 /** The stub's state once it answers: the key's total, and the read kept open. */
 const answers = (total: number) => Stream.concat(Stream.make(total), Stream.never)
 
-/** A 200 whose body ends in the connection's own error after its first bytes. */
-const cutOffBody = () => {
-  const parts = MutableRef.make(0)
-  return new Response(
-    new ReadableStream<Uint8Array>({
-      pull: (controller) => {
-        if (MutableRef.getAndUpdate(parts, Num.increment) === 0)
-          controller.enqueue(new TextEncoder().encode('{"_tag":'))
-        else controller.error(new TypeError("network error"))
-      }
-    })
-  )
-}
-
-/** The number the client gave the last request it sent, which its answer names. */
-const lastRequest = (fetch: Mock<typeof globalThis.fetch>): string =>
-  A.last(fetch.mock.calls).pipe(
-    O.map(([, init]) => init?.body),
-    O.filter(P.isUint8Array),
-    O.flatMap((body) => Str.match(/"id":(\d+)/)(new TextDecoder().decode(body))),
-    O.flatMap((found) => A.get(found, 1)),
-    O.getOrElse(() => "none")
-  )
-
-/** The whole answer to the last request, a message a line, as the RPC server writes it: the total is 4. */
-const wholeAnswer = (fetch: Mock<typeof globalThis.fetch>) =>
-  new Response(
-    new ReadableStream<Uint8Array>(
-      {
-        pull: (controller) => {
-          const said = `{"_tag":"Exit","requestId":${lastRequest(fetch)},"exit":{"_tag":"Success","value":4}}\n`
-          controller.enqueue(new TextEncoder().encode(said))
-          controller.close()
-        }
-      },
-      // Written when it is read: the number is not known before the request is sent.
-      { highWaterMark: 0 }
-    )
-  )
-
 /** A counter's row over Effect's own RPC client, whose first `times` answers are cut off and whose next comes whole. */
 const cutOff = Effect.fnUntraced(function* (times: number) {
   const fetch = vi.fn<typeof globalThis.fetch>()
   for (const _ of A.range(1, times)) fetch.mockResolvedValueOnce(cutOffBody())
-  fetch.mockResolvedValueOnce(wholeAnswer(fetch))
+  // The counter's total.
+  fetch.mockResolvedValueOnce(answered(fetch, "4"))
   const live = CountingApi.layerClientHttp("http://localhost:5173").pipe(
     Layer.provide(modelHttpClient),
     Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch))

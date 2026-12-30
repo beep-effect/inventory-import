@@ -74,6 +74,7 @@ import {
   ReviewActEntry
 } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
+import { wholeReview } from "@inventory/catalog-web/Import/WholeReview.rules"
 import {
   followLiveReviewOf,
   liveReviewHistoryOf,
@@ -869,7 +870,7 @@ it.effect(
     yield* colleague.MatchColumn({ importId, columns: remapped, saw: 1, opening: 0, step: O.none() }).pipe(Effect.orDie)
     yield* world.drain
     // The new matching reaches Review before the earlier request gets its reply.
-    const fresh = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    const fresh = yield* wholeReview({ client: sender, importId, atLeast: [] }).pipe(Effect.orDie)
     registry.set(read, fresh)
     expect(registry.get(modelMatchNoticesOf(importId))).toMatchObject([
       {

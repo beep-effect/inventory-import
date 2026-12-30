@@ -11,9 +11,12 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
+
+import * as Utf8 from "@beep/text/Utf8"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -27,7 +30,7 @@ import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/S
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { noHistory, recheckRow, review } from "@inventory/catalog-domain/Review/Review.rules"
-import { storedUnderFile } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
+import { storedPieceOf, storedUnderFile } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
 
 import { confirmStock } from "./confirmFixture.ts"
 import { headings, item, tableOf } from "./matchedColumns.ts"
@@ -78,17 +81,20 @@ interface Whole {
 
 const rowOf = (index: number): RowId => RowId.make(`row-${index + 2}`)
 
+/** One item a code: the database holds one an organization and a SKU key. */
+const heldOnce = (held: Whole["held"]): ReadonlyArray<ItemFields> =>
+  A.dedupeWith(
+    A.map(held, ({ sku, fields }) => ItemFields.make(Struct.assign(fields, { sku }))),
+    (a: ItemFields, b: ItemFields) => skuKey(a) === skuKey(b)
+  )
+
 /** One review's input with all the organization has, and with what a screen is given of it. */
 const inputsOf = (whole: Whole) => {
   const table = tableOf(
     A.map(whole.lines, (line) => ({ ...item, ...line })),
     "items.csv"
   )
-  // One item a code: the database holds one an organization and a SKU key.
-  const storedItems = A.dedupeWith(
-    A.map(whole.held, ({ sku, fields }) => ItemFields.make(Struct.assign(fields, { sku }))),
-    (a: ItemFields, b: ItemFields) => skuKey(a) === skuKey(b)
-  )
+  const storedItems = heldOnce(whole.held)
   const input = {
     ...noHistory,
     formatters: englishReviewFormatters,
@@ -141,6 +147,66 @@ const rechecked = (input: ReturnType<typeof inputsOf>["given"]) => {
     A.map(Written.literals, (sku) => check({ id: row.id, values: { ...row.values, sku } }))
   )
 }
+
+/** Every piece of a list, the first as an answer shares it with the review, then each from where the last one ended. */
+const piecesOf = (input: {
+  readonly storedItems: ReadonlyArray<ItemFields>
+  readonly first: number
+  readonly bytes: number
+  readonly take: number
+}) => {
+  const { bytes, first, storedItems, take } = input
+  const start = storedPieceOf({ storedItems, after: O.none(), bytes: first, take })
+  return A.prepend(
+    A.unfold(start.itemsAfter, (next) =>
+      O.map(next, (after) => {
+        const piece = storedPieceOf({ storedItems, after: O.some(after), bytes, take })
+        return [piece, piece.itemsAfter] as const
+      })
+    ),
+    start
+  )
+}
+
+const itemsText = ItemFields.pipe(S.Array, S.fromJsonString, S.encodeOption)
+/** The bytes of a piece's items as an answer carries them: one JSON list. */
+const sizeOf = (items: ReadonlyArray<ItemFields>): number => itemsText(items).pipe(O.getOrThrow, Utf8.byteLength)
+
+describe("the stored items, in pieces", () => {
+  it.prop(
+    "hold each item once, in the order of the SKU keys, and no piece over its bytes but one of a single item",
+    [
+      Arbitrary.schema(Held),
+      Arbitrary.schema(S.Int.check(S.isBetween({ minimum: -50, maximum: 2_000 }))),
+      Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 1, maximum: 2_000 }))),
+      Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 1, maximum: 6 })))
+    ],
+    ([held, first, bytes, take]) => {
+      const once = heldOnce(held)
+      const pieces = piecesOf({ storedItems: once, first, bytes, take })
+      const [head, ...rest] = pieces
+      expect(
+        A.map(
+          A.flatMap(pieces, ({ items }) => items),
+          skuKey
+        )
+      ).toEqual(A.sort(A.map(once, skuKey), Order.String))
+      expect(head.items.length === 0 || sizeOf(head.items) <= first + 1).toBe(true)
+      expect(A.every(rest, ({ items }) => items.length === 1 || sizeOf(items) <= bytes + 1)).toBe(true)
+      expect(A.every(pieces, ({ items }) => items.length <= take)).toBe(true)
+    },
+    { arbitrary: { runs: 300 } }
+  )
+
+  it("go on where the last ended when an item was stored or removed between them", () => {
+    const stock = heldOnce(A.map(["AAA-0001", "AAA-0003", "AAA-0005"] as const, (sku) => ({ sku, fields: boltFields })))
+    const first = storedPieceOf({ storedItems: stock, after: O.some(""), bytes: 1, take: 2 })
+    expect([A.map(first.items, skuKey), first.itemsAfter]).toEqual([["AAA-0001"], O.some("AAA-0001")])
+    const since = heldOnce(A.map(["AAA-0002", "AAA-0005"] as const, (sku) => ({ sku, fields: boltFields })))
+    const second = storedPieceOf({ storedItems: since, after: first.itemsAfter, bytes: 10_000, take: 2 })
+    expect([A.map(second.items, skuKey), second.itemsAfter]).toEqual([["AAA-0002", "AAA-0005"], O.none()])
+  })
+})
 
 describe("the stored items a screen is given", () => {
   it.prop(

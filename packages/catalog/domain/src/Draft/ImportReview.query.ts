@@ -7,9 +7,12 @@
  * names; the rows an earlier confirm created, the stored suggestions); what `review` makes of all of
  * it (the mapping, the columns no field reads, the progress); the press, what a Confirm pressed on this answer names
  * (the last change it includes and the digest of what every row becomes); and the place, the last change all of it
- * includes. It is one answer, not paged: the screen reads the rows once, with their place. The app's slow tests
- * measure the bytes of this answer for a file of 50,000 decided rows, and what the read costs, on the local D1 and not
- * on a stage. If that is more than a host carries, the fallback is a paged query with the place on its first page.
+ * includes. The rows are read once, with their place. The app's slow tests measure the bytes of this answer for a file
+ * of 50,000 decided rows, and what the read costs, on the local D1 and not on a stage.
+ *
+ * An answer over 16 MiB never reaches a client, so it holds the stored items that fit `answerBytes` beside the rest and
+ * says where they go on (`itemsAfter`); `ImportReviewItems` hands out the others. Only the stored items are cut: what
+ * grows with the decisions is always whole here.
  *
  * **Details**
  *
@@ -35,11 +38,13 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
+
+import * as Utf8 from "@beep/text/Utf8"
 
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -52,13 +57,13 @@ import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
 import { notThere, requireReader } from "../Import/ImportReader.rules.ts"
 import { ImportStatus } from "../Import/ImportStatus.view.ts"
-import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
-import { storedUnderFile } from "../Review/StoredUnderFile.rules.ts"
+import { storedPieceOf, storedUnderFile } from "../Review/StoredUnderFile.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { needsAtStartOf, reviewDraft } from "./DraftReview.rules.ts"
 import { DraftRows, reviewFoldAt } from "./DraftRows.projection.ts"
 import { DraftStore } from "./DraftStore.port.ts"
+import { answerBytes, stagingOf } from "./ReviewAnswer.rules.ts"
 import { ImportReviewRead, ReviewProgress } from "./values/ImportReviewRead.value.ts"
 
 /**
@@ -115,15 +120,7 @@ export const ImportReviewLive = ImportReview.toLayer(
       // Before DraftRows writes the draft, read the upload named by the committed event.
       const staged = yield* O.match(written.start, {
         onSome: () => Effect.succeedNone,
-        onNone: Effect.fnUntraced(function* (): Effect.fn.Return<
-          O.Option<ImportStaged.Event>,
-          ImportNotFound | StorageUnavailable
-        > {
-          const page = yield* status.list(Import.ref(importId), { take: 1 })
-          const first = A.head(page.entries)
-          if (O.isNone(first) || !ImportStaged.Event.is(first.value.event)) return yield* notThere
-          return O.some(first.value.event)
-        })
+        onNone: () => Effect.asSome(stagingOf({ status, importId }))
       })
       const compared = yield* store.compared({ importId, staging: staged })
       // `staged` is read exactly when nothing is written of the start, so the start or the staging names the file.
@@ -141,7 +138,8 @@ export const ImportReviewLive = ImportReview.toLayer(
       // What a confirm would do now, as its plan reads it: the same rows, against the stored items whole.
       const storedItems = yield* store.stored(importId)
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems }))
-      return ImportReviewRead.make({
+      const under = storedUnderFile({ table: compared.table, storedItems: compared.storedItems })
+      const withoutItems = ImportReviewRead.make({
         place: written.place,
         press: PressPicture.make({ seen: written.place.change, shown }),
         decisions: written.decisions,
@@ -162,10 +160,20 @@ export const ImportReviewLive = ImportReview.toLayer(
           fixedCells: current.fixed.cells,
           rows: current.counts.rows
         }),
-        ...storedUnderFile({ table: compared.table, storedItems: compared.storedItems }),
+        storedItems: [],
+        itemsAfter: O.none(),
+        takenKeys: under.takenKeys,
         createdIds: compared.createdIds,
         suggestions: compared.suggestions
       })
+      const text = yield* Effect.orDie(ImportReviewRead.encodeJsonEffect(withoutItems))
+      const { items, itemsAfter } = storedPieceOf({
+        storedItems: under.storedItems,
+        after: O.none(),
+        bytes: answerBytes - Utf8.byteLength(text),
+        take: under.storedItems.length
+      })
+      return ImportReviewRead.make(Struct.assign(withoutItems, { storedItems: items, itemsAfter }))
     })
   })
 )

@@ -96,7 +96,15 @@
       ],
       "discriminator": {
         "path": "body.tag",
-        "values": ["ImportReview", "MySteps", "MyStepUnder", "ImportResultCounts", "ImportOutcomes", "TakeBackPreview"]
+        "values": [
+          "ImportReview",
+          "ImportReviewItems",
+          "MySteps",
+          "MyStepUnder",
+          "ImportResultCounts",
+          "ImportOutcomes",
+          "TakeBackPreview"
+        ]
       },
       "idFields": []
     },

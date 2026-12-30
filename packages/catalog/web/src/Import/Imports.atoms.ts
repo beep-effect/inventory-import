@@ -62,6 +62,7 @@ import { importTableOf, importViewOf, openWorkbookOf, takeBacksOutOf } from "./I
 import { afterImportChange } from "./Imports.data.ts"
 import { putView } from "./Imports.runtime.ts"
 import { askedWhenRefused } from "./ReaderRefused.runtime.ts"
+import { wholeReview } from "./WholeReview.rules.ts"
 
 /** What an import's request can fail with: the endpoint's refusals, and a write not sent after a switch of organization. */
 type ImportEndpointError<K extends keyof Client["imports"]> =
@@ -304,13 +305,13 @@ export const atLeastShown = (input: {
 }
 
 /**
- * The review projected from the model, waiting for any match receipt from this page.
+ * The review projected from the model, with every stored item it compares, waiting for any match receipt from this page.
  *
  * @category constructors
  */
 export const importReviewOf = perKey((id: ImportId) =>
   catalogModel.queried(
-    (client, get, atLeast) => client.ImportReview({ importId: id }, { atLeast: atLeastShown({ id, get, atLeast }) }),
+    (client, get, atLeast) => wholeReview({ client, importId: id, atLeast: atLeastShown({ id, get, atLeast }) }),
     {
       reactivityKeys: catalogKeys.import(id),
       keep: "Page"

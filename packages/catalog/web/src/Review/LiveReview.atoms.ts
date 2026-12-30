@@ -104,11 +104,12 @@ import { Side } from "../Draft/values/Side.value.ts"
 import { SinceDecided } from "../Draft/values/SinceDecided.value.ts"
 import { askImportAgain, importReviewOf } from "../Import/Imports.atoms.ts"
 import { askedOnce, askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
+import type { WholeReview } from "../Import/WholeReview.rules.ts"
+import { wholeReview } from "../Import/WholeReview.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
 
-type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
-type ReviewRead = Effect.Success<ReturnType<Client["ImportReview"]>>
+type ReviewRead = WholeReview
 type Registry = AtomRegistry.AtomRegistry
 type ModelClient = Context.Service.Identifier<typeof CatalogMemberApi.Client>
 type QueueFailure =
@@ -1084,9 +1085,10 @@ const runQueue = apiRuntime.fn<Input>()(
         .ask((client) =>
           attemptQueuedReviewAct({ client, act }).pipe(
             Effect.flatMap((receipt) =>
-              client
-                .ImportReview({ importId: id }, { atLeast: receipt.commits })
-                .pipe(Effect.map((read) => ({ read, change: receipt.reply.change })))
+              Effect.map(wholeReview({ client, importId: id, atLeast: receipt.commits }), (read) => ({
+                read,
+                change: receipt.reply.change
+              }))
             )
           )
         )

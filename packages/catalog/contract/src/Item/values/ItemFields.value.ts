@@ -243,7 +243,8 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
     withStatics((schema) => ({
       decodeEffect: S.decodeEffect(schema),
       decodeOption: S.decodeOption(schema),
-      encodeEffect: S.encodeEffect(schema)
+      encodeEffect: S.encodeEffect(schema),
+      encodeOption: S.encodeOption(schema)
     }))
   )
 

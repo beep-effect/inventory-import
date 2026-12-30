@@ -93,6 +93,9 @@ export declare namespace ReviewProgress {
  * `press.seen` is `place.change`, said again as what a press sends. `press.shown` is as old as this answer: a screen
  * that changes the answer it holds without asking again (stored suggestions laid on it) keeps the digest it was given.
  *
+ * While `itemsAfter` holds a key, `storedItems` are only the first of them, and a review over this answer would call a
+ * stored item new: read the rest with `ImportReviewItems` first.
+ *
  * `place`, `press`, `columnsAt` and `progress` carry no key annotation: annotating an `S.Opaque` field rebuilds
  * it as its plain struct. An act on a group is two events that may arrive in either order, and the rows a group names are
  * written when its rows arrive, so `decisions` may hold a group act's rows past `place` while the import's count of it
@@ -151,7 +154,14 @@ export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly bran
     progress: ReviewProgress,
     storedItems: S.Array(ItemFields).pipe(
       S.annotateKey({
-        description: "The organization's stored items under a cell of the file, which the rows compare with"
+        description:
+          "The organization's stored items under a cell of the file, which the rows compare with, as many as fit the answer"
+      })
+    ),
+    itemsAfter: S.OptionFromNullOr(
+      S.String.annotateKey({
+        description:
+          "The SKU key after which the stored items left out go on, read with ImportReviewItems; none when all are here"
       })
     ),
     takenKeys: S.Array(S.String).pipe(
@@ -166,7 +176,10 @@ export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly bran
       S.annotateKey({ description: "The import's stored suggestions, each a proposal that waits on its row" })
     )
   }).pipe($I.annotate("ImportReviewRead", { description: "One import's review as it is stored, up to its place" }))
-) {}
+) {
+  /** The answer as JSON text, as it is sent. */
+  static readonly encodeJsonEffect = this.pipe(S.fromJsonString, S.encodeEffect)
+}
 export declare namespace ImportReviewRead {
   /**
    * The `ImportReviewRead` shape as it is encoded.
@@ -206,6 +219,7 @@ export declare namespace ImportReviewRead {
     readonly unusedColumns: ReadonlyArray<UnusedColumn.Encoded>
     readonly progress: ReviewProgress.Encoded
     readonly storedItems: ReadonlyArray<ItemFields.Encoded>
+    readonly itemsAfter: string | null
     readonly takenKeys: ReadonlyArray<string>
     readonly createdIds: ReadonlyArray<string>
     readonly suggestions: ReadonlyArray<Suggestion.Encoded>
