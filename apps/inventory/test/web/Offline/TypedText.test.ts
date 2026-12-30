@@ -81,6 +81,39 @@ describe("the check of a page whose network came back while a person types", () 
     })
   )
 
+  // Breaks when the page says that nothing is sent while its worker sends again, and when the page shares the file at
+  // once, for that press would disable the cell.
+  it.live(
+    "leaves a page that was checked before saying that it sends, and shares the file only after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice({ empty: true })
+      const tab = yield* openTab({ online: true })
+      tab.disconnect()
+      tab.runtime.chooseFile(new File(["sku\nSHH-9574\n"], "items_clean.csv"))
+      yield* until(() => device.draft.pipe(MutableRef.get, O.isSome))
+      yield* tab.opened
+      const { source } = device.draft.pipe(MutableRef.get, O.getOrThrow)
+      tab.runtime.typeInCell({ row, holds: () => true })
+      const saving = device.holdRequest()
+      tab.runtime.send(typed({ draftId: source.id }))
+      yield* saving.reached
+      expect(seen(tab)).toEqual(offline)
+      tab.reconnect()
+      yield* saving.release
+      yield* tab.opened
+      yield* rest
+      const mayWorkerSend = A.map(
+        A.filter(device.workers, (worker) => worker.running()),
+        ({ sharesAs }) => O.isSome(sharesAs)
+      )
+      expect([seen(tab), mayWorkerSend]).toEqual([checked, [true]])
+      expect([device.asked.length, A.countBy(device.commands, SharingCommand.guards.Share)]).toEqual([1, 0])
+      tab.runtime.leaveCell(row)
+      yield* until(() => A.some(device.commands, SharingCommand.guards.Share))
+      expect([seen(tab), device.asked.length]).toEqual([checked, 2])
+    })
+  )
+
   // Breaks when the page opens again while the worker still works on a press: nobody would hear its answer.
   it.live(
     "waits for a press about sharing to end",

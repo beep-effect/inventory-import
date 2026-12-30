@@ -687,7 +687,7 @@ const isPrivate = O.match({
 // stay private. A press that waits for a retry goes first.
 const shareNew = () => {
   const isDue = localRegistry.get(sending) && localRegistry.get(sharingTold) && isPrivate(shared())
-  if (askedToShare || !isDue) return
+  if (askedToShare || !isDue || isTyping()) return
   pressable().pipe(
     O.filter(() => !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
     O.map(({ draft }) => {
@@ -1071,8 +1071,13 @@ export const startPage = (page: Window) => {
   })
   page.addEventListener("online", () => {
     if (O.isNone(workspace())) return
-    if (isTyping()) recheckDue = true
-    else openWorkspace("Recheck")
+    if (!isTyping()) return openWorkspace("Recheck")
+    recheckDue = true
+    // The worker was not told that the network was gone. One that was given a sender goes on sending until the check.
+    localRegistry.set(
+      sending,
+      O.exists(workspace(), ({ access }) => sharesNow(access))
+    )
   })
   page.addEventListener("offline", () => {
     reachable = false
