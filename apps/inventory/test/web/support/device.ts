@@ -57,6 +57,7 @@ import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgres
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { cleanupOwner } from "../../../src/web/Offline/Cleanup.browser.ts"
+import { comparisonPace } from "../../../src/web/Offline/Comparing.data.ts"
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import { operation } from "../../../src/web/Offline/Owner.browser.ts"
 import { OfflineIndex, cutoff } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
@@ -166,6 +167,10 @@ interface Tab {
   readonly disconnect: () => void
   /** The person looks at the tab again. */
   readonly look: () => void
+  /** The page stays open and untouched until its next round of questions. */
+  readonly round: () => void
+  /** The person turns to another tab, or back to this one, which fires no event here. */
+  readonly isSeen: (seen: boolean) => void
   /** The person goes back to the closed page, which the browser had kept as it was. */
   readonly comeBack: (input: { readonly online: boolean }) => void
 }
@@ -626,7 +631,14 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
   const runtime = yield* Effect.promise(() => import("../../../src/web/Offline/Offline.runtime.ts"))
   const { fetch, row, storage } = device.pipe(MutableRef.get, O.getOrThrow)
   vi.stubGlobal("fetch", fetch)
-  const document = Object.assign(new EventTarget(), { visibilityState: "visible" })
+  const seen = MutableRef.make(true)
+  class PageDocument extends EventTarget {
+    get visibilityState() {
+      return MutableRef.get(seen) ? "visible" : "hidden"
+    }
+  }
+  const document = new PageDocument()
+  const rounds: Array<() => void> = []
   const online = MutableRef.make(input.online)
   const navigator = {
     get onLine() {
@@ -636,7 +648,10 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
   const page = Object.assign(new EventTarget(), {
     document,
     navigator,
-    setInterval: () => 0
+    setInterval: (act: () => void, every: number) => {
+      if (every === comparisonPace) rounds.push(act)
+      return 0
+    }
   })
   // Only this tab's start sees its own window. Everything after it shares the device's.
   const shared = window
@@ -659,6 +674,10 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
     close: () => page.dispatchEvent(new Event("pagehide")),
     look: () => page.dispatchEvent(new Event("focus")),
     disconnect: () => page.dispatchEvent(new Event("offline")),
+    round: () => A.forEach(rounds, (act) => act()),
+    isSeen: (now) => {
+      MutableRef.set(seen, now)
+    },
     comeBack: (input) => {
       MutableRef.set(online, input.online)
       page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))

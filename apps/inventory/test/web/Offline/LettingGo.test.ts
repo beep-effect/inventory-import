@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -65,7 +66,10 @@ const isGone = (device: Device) =>
 const isRemoved = (device: Device) =>
   O.exists(device.row(), ({ handover }) => O.exists(handover, ({ removed }) => removed))
 const letGoes = (device: Device) => A.countBy(device.commands, SharingCommand.guards.LetGo)
+const readsOf = (device: Device) => A.countBy(device.asked, ({ path }) => Str.includes("/imports/")(path))
 const isLeaving = (device: Device) => O.exists(device.row(), ({ leaving }) => leaving)
+/** The import as it is while anyone may still confirm it. */
+const openImport = confirmedImport({ stored: false, status: "Open" })
 /** Another tab types a value: the worker has it, and no page has heard of it. */
 const savesElsewhere = (device: Device) => {
   const { id } = typed(device)
@@ -231,6 +235,62 @@ describe("the copy of a draft whose import was confirmed", () => {
       yield* until(() => O.isSome(outcomeOn(tab)))
       yield* rest
       expect([isKept(device), letGoes(device)]).toEqual([true, 0])
+    })
+  )
+
+  // Breaks when the page asks only after an event of its own: the Result of a colleague's confirm then waits for a click.
+  it.live(
+    "goes from a page left open and untouched, once a colleague confirms",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      const server = MutableRef.getAndSet(device.imported, O.some(openImport))
+      const tab = yield* openTab({ online: true })
+      yield* rest
+      const reads = () => readsOf(device)
+      const before = reads()
+      tab.round()
+      yield* rest
+      expect(reads()).toBe(before + 1)
+      MutableRef.set(device.imported, server)
+      tab.isSeen(false)
+      tab.round()
+      yield* rest
+      tab.isSeen(true)
+      expect([reads(), isKept(device)]).toEqual([before + 1, true])
+      // The copy stays while nothing is drawn, so that only the page's own knowledge ends the questions.
+      MutableRef.set(device.draws, false)
+      tab.round()
+      yield* until(() => O.isSome(outcomeOn(tab)))
+      tab.round()
+      yield* rest
+      expect([reads(), isKept(device)]).toEqual([before + 2, true])
+      MutableRef.set(device.draws, true)
+      tab.look()
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+    })
+  )
+
+  // Breaks when a page without a connection, or one that knows of the removal, keeps asking for the import.
+  it.live(
+    "is not asked about without a connection, nor after the import was removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.imported, O.some(openImport))
+      const tab = yield* openTab({ online: true })
+      yield* rest
+      const reads = () => readsOf(device)
+      MutableRef.set(device.removed, true)
+      tab.round()
+      yield* until(() => tab.runtime.localRegistry.get(tab.runtime.removedOnline))
+      yield* rest
+      const before = reads()
+      tab.round()
+      yield* rest
+      expect(reads()).toBe(before)
+      const offline = yield* openTab({ online: false })
+      offline.round()
+      yield* rest
+      expect(reads()).toBe(before)
     })
   )
 

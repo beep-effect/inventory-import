@@ -48,7 +48,7 @@ import type { Access } from "./Permission.browser.ts"
 import { authorize } from "./Permission.browser.ts"
 import { readSharedImport } from "./SharedImport.browser.ts"
 import type { OmittedLine, Outcome } from "./SharedOutcome.rules.ts"
-import { confirmsOf, isBeingWritten, omittedLines, storedResult } from "./SharedOutcome.rules.ts"
+import { confirmsOf, omittedLines, storedResult } from "./SharedOutcome.rules.ts"
 import { copyGoneNote } from "./SharedWords.data.ts"
 import { asRemoved, hasUncertain, heldBack, importOf, withOpening, withPause } from "./Sharing.rules.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
@@ -167,9 +167,8 @@ let askedOpening = 0
 let reachable = false
 // Whether the server offers sharing under this page's grant.
 let offered = false
-// One read of the shared import at a time, and whether the last one found a confirm whose Result is still being written.
+// One read of the shared import at a time.
 let looking = false
-let awaited = false
 // The stored Result, with every choice it lacks, was drawn on this page.
 let shownResult = false
 // The record under which the copy could not go. Only another one is worth a new attempt.
@@ -191,7 +190,6 @@ const retire = () => {
   reachable = false
   offered = false
   looking = false
-  awaited = false
   shownResult = false
   staying = O.none()
   wasShared = false
@@ -744,7 +742,6 @@ const nameOmitted = () => {
 
 const showOutcome = (view: ImportView) => {
   localRegistry.set(removedOnline, false)
-  awaited = isBeingWritten(view)
   handover = withOpening({ stored: handover, importId: view.id, opening: confirmsOf(view) })
   shownResult = false
   localRegistry.set(
@@ -766,7 +763,6 @@ const sharedImport = () =>
 const showRemoved = () => {
   localRegistry.set(removedOnline, true)
   forgetOutcome()
-  awaited = false
   shownResult = false
   handover = O.map(handover, asRemoved)
 }
@@ -784,6 +780,12 @@ const showImport = Result.match({
     if (ImportNotFound.is(problem)) showRemoved()
   }
 })
+
+/**
+ * Whether the shared import may still be confirmed by a colleague, as far as this page knows. Neither the worker nor the
+ * server tells the page of a confirm, so it has to ask.
+ */
+const isOpenOnline = () => O.isNone(localRegistry.get(outcome)) && !localRegistry.get(removedOnline)
 
 /** Read the shared import once: whoever confirmed it, its stored Result is shown here. */
 const lookAtImport = () => {
@@ -823,7 +825,6 @@ const forgetShared = () => {
   wasShared = false
   askedToShare = false
   askedOpening = 0
-  awaited = false
   shownResult = false
   staying = O.none()
   handover = O.none()
@@ -1022,7 +1023,7 @@ export const startPage = (page: Window) => {
   page.setInterval(() => inspect(false), 500)
   page.setInterval(() => {
     compareAgain(page)
-    if (awaited) look()
+    if (isOpenOnline()) look()
   }, comparisonPace)
   enter()
 }
