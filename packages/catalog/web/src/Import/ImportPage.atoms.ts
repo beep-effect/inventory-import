@@ -103,22 +103,49 @@ export const readAgainWhenBackOf = perKey((id: ImportId) =>
  * once more reads as being asked, so it passes without a word. The storage's own failure is asked again here too, as
  * the page says of every read of an import (`readAgainSentence`).
  *
+ * **Details**
+ *
+ * An answer that there is no such import has the import's own view asked again, once for each such answer: the import
+ * was removed, or the person left its organization, and no status tells them that. It reads as being asked until the
+ * view has answered. Then the page says what the view says, or this failure when the view still has the import. A view
+ * that could not be read then is read again as ever (`readAgainWhenBackOf`), and answers later.
+ *
  * @category constructors
  */
 export const importReviewSaidOf = perKey((id: ImportId) => {
   const read = importReviewOf(id)
+  const view = importViewOf(id)
+  type Answer = Atom.Type<typeof read>
+  const findsNone = (now: Answer): boolean =>
+    !now.waiting && now.pipe(AsyncResult.cause, O.flatMap(Cause.findErrorOption), O.exists(ModelImportNotFound.is))
+  // The last such answer after which the view was read and still had the import.
+  const checked = Atom.make(O.none<Answer>())
+  const viewAsked = Atom.readable((get): void => {
+    const registry = get.registry
+    get.subscribe(view, (answer) => {
+      const now = registry.get(read)
+      if (AsyncResult.isSuccess(answer) && !answer.waiting && findsNone(now)) registry.set(checked, O.some(now))
+    })
+    get.subscribe(
+      read,
+      (now) => {
+        if (findsNone(now)) view.askAgain(registry, O.none())
+      },
+      { immediate: true }
+    )
+  })
   const stored = askedAgainWhenBack({
     mayPass: StorageUnavailable.is,
     read,
     askAgain: (registry) => registry.refresh(read)
   })
-  return Atom.readable((get): Atom.Type<typeof read> => {
+  return Atom.readable((get): Answer => {
     get(stored)
+    get.mount(viewAsked)
     const tryAhead = get(read.back)
     const now = get(read)
-    // Gone: the page is told by the import's status, and says it then (`followRemovalOf`).
-    const gone = AsyncResult.isFailure(now) && now.cause.pipe(Cause.findErrorOption, O.exists(ModelImportNotFound.is))
-    return tryAhead || gone ? AsyncResult.initial(true) : now
+    const isChecked = O.contains(get(checked), now)
+    return tryAhead || (findsNone(now) && !isChecked) ? AsyncResult.initial(true) : now
   })
 })
 
