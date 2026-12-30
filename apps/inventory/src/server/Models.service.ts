@@ -934,6 +934,18 @@ const foundOver = ({
   }, Effect.scoped)
 
 /**
+ * Waits until `DraftRows` has written what a receipt's commits recorded. It asks for one step of the member's own, the
+ * smallest read that waits for that projection and refuses the same readers: the import's review is worked out from
+ * every row and stored item, only to be thrown away here.
+ */
+const draftRowsHave = (asked: {
+  readonly member: Effect.Success<ModelsShape["catalogMember"]>
+  readonly importId: ImportId
+  readonly atLeast: Query.AtLeastInput
+  readonly headers: Headers.Headers
+}) => asked.member.MySteps({ importId: asked.importId }, { atLeast: asked.atLeast, headers: asked.headers, take: 1 })
+
+/**
  * Sends the staging command as the current session and waits for its D1 projection before the finish answers.
  *
  * @category layers
@@ -986,9 +998,7 @@ export const StageUploadOverCatalog = Layer.effect(
             { commandId: upload.id, headers }
           )
           .pipe(
-            Effect.tap((receipt) =>
-              member.ImportReview({ importId: upload.id }, { atLeast: receipt.commits, headers })
-            ),
+            Effect.tap((receipt) => draftRowsHave({ member, importId: upload.id, atLeast: receipt.commits, headers })),
             // The endpoints ask models that can forget whether they hold an import (`ImportCommands.known`), so the state
             // they read has this one before the finish answers.
             Effect.tap((receipt) =>
@@ -1228,9 +1238,9 @@ export const ImportCommandsOverCatalog = Layer.effect(
     }): Effect.fn.Return<void, never, Scope.Scope> {
       const member = yield* models.catalogMember
       const asked = { atLeast: commits, headers }
-      const rows = member
-        .ImportReview({ importId }, asked)
-        .pipe(Effect.catch(() => Effect.logWarning("The import's rows did not catch up with its command")))
+      const rows = draftRowsHave({ member, importId, ...asked }).pipe(
+        Effect.catch(() => Effect.logWarning("The import's rows did not catch up with its command"))
+      )
       const presses = member
         .ImportResultCounts({ importId }, asked)
         .pipe(Effect.catch(() => Effect.logWarning("The import's presses did not catch up with its command")))
