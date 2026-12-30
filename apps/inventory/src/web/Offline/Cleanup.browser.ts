@@ -181,6 +181,10 @@ const ownedBy = (session: Departing) => (entry: Prepared) =>
     Effect.map((owner) => owner === entry.cleanupOwner)
   )
 
+// Once the import was removed online, the copy here is the only one, although the server had the file before.
+const isOnlyHere = (row: Prepared) =>
+  O.isSome(row.file) && (!Eq.equals(row.file, row.sharedFile) || O.exists(row.handover, ({ removed }) => removed))
+
 /**
  * What signing out would lose: the files and choices that only this browser is known to have. It includes switched-away
  * memberships, found through the signed account handle.
@@ -191,7 +195,7 @@ export const privateProgress = (session: Departing) =>
   readIndex.pipe(
     Effect.flatMap((index) => Effect.filter(index.entries, ownedBy(session))),
     Effect.map((rows) => ({
-      files: A.countBy(rows, (row) => O.isSome(row.file) && !Eq.equals(row.file, row.sharedFile)),
+      files: A.countBy(rows, isOnlyHere),
       decisions: A.reduce(rows, 0, (count, row) => count + row.pending)
     }))
   )

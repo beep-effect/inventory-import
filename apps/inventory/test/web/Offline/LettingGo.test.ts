@@ -62,6 +62,8 @@ const isKept = (device: Device) => O.exists(device.row(), ({ file }) => O.contai
 const isGone = (device: Device) =>
   device.draft.pipe(MutableRef.get, O.isNone) &&
   O.exists(device.row(), ({ file, leaving, revision }) => O.isNone(file) && O.isNone(revision) && !leaving)
+const isRemoved = (device: Device) =>
+  O.exists(device.row(), ({ handover }) => O.exists(handover, ({ removed }) => removed))
 const letGoes = (device: Device) => A.countBy(device.commands, SharingCommand.guards.LetGo)
 const lastWorker = (device: Device) => O.getOrThrow(A.last(device.workers))
 const outcomeOn = ({ runtime }: Tab) => runtime.localRegistry.get(runtime.outcome)
@@ -445,6 +447,46 @@ describe("the copy of a draft whose import was removed online", () => {
       yield* again.opened
       yield* rest
       expect([pageOf(again), isKept(device), letGoes(device), device.erased]).toEqual(["Draft", true, 0, []])
+    })
+  )
+
+  // Breaks when an answer from before the removal, which came after it, says that the import is there again.
+  it.live(
+    "stays removed when an older answer of the server comes late",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      const answer = device.holdImport()
+      const tab = yield* openTab({ online: true })
+      yield* answer.reached
+      MutableRef.set(device.removed, true)
+      yield* resume({ device, tab })
+      expect(isRemoved(device)).toBe(true)
+      yield* answer.release
+      yield* rest
+      expect([isRemoved(device), isKept(device), letGoes(device)]).toEqual([true, true, 0])
+    })
+  )
+
+  // Breaks when only the page that heard of the removal says so: turning off offline access then promises that the
+  // import stays online, and deletes the only copy.
+  it.live(
+    "is still said to be the only one after a reload without a connection, and in another tab",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: false })
+      const tab = yield* openTab({ online: true })
+      yield* rest
+      const { forgetResult } = yield* Effect.promise(() => import("../../../src/web/Offline/Handover.browser.ts"))
+      yield* Effect.orDie(forgetResult({ member, importId }))
+      const saysRemoved = (shown: Tab) => shown.runtime.localRegistry.get(shown.runtime.removedOnline)
+      expect(saysRemoved(tab)).toBe(false)
+      tab.hearIndex()
+      expect(saysRemoved(tab)).toBe(true)
+      tab.close()
+      const again = yield* openTab({ online: false })
+      yield* again.opened
+      yield* rest
+      expect([pageOf(again), saysRemoved(again), isKept(device)]).toEqual(["Draft", true, true])
     })
   )
 

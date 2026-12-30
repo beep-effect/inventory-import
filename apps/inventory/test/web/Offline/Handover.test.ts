@@ -149,7 +149,7 @@ describe("the online Review on the device that has the draft", () => {
       )
       yield* until(() => O.exists(known(device), ({ omitted }) => omitted === 1))
       expect(marks()).toEqual(O.some({ removed: true, resultRead: false }))
-      yield* online.noteFound({ member, importId, opening: 1 })
+      yield* online.noteFound({ member, importId, opening: 1, isCurrent: () => true })
       expect(marks()).toEqual(O.some({ removed: false, resultRead: false }))
     })
   )

@@ -203,7 +203,7 @@ describe("the page of an import that was removed online", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const html = yield* drawn({ delivery: unsent, removed: true })
       expect(html).toContain(
-        "The shared import was removed online. This copy stays on this device until you turn off offline access."
+        "The shared import was removed online. This copy stays on this device until you turn off offline access or sign out."
       )
       expect(html).not.toContain("Shared with colleagues")
       expect(html).not.toContain("Open the online Review")

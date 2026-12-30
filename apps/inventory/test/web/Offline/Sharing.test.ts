@@ -732,6 +732,36 @@ describe("signing out", () => {
     })
   )
 
+  // Breaks when the file still counts as uploaded after its import is gone: signing out then erases the only copy.
+  it.live(
+    "asks once the server said that the import was removed, and no longer after it was found again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* sharedDevice()
+      const before = yield* lost
+      expect(before).toEqual({ files: 0, decisions: 0 })
+      const isRemoved = () => O.exists(device.row(), ({ handover }) => O.exists(handover, ({ removed }) => removed))
+      MutableRef.set(device.removed, true)
+      tab.look()
+      yield* until(isRemoved)
+      const removed = yield* lost
+      expect(removed).toEqual({ files: 1, decisions: 0 })
+      // A report of the worker says again that the server has the file.
+      lastWorker(device).tell(sharedWith({ device, paused: false, deliveries: [] }))
+      yield* Effect.replicateEffect(settle, 20, { discard: true })
+      const reported = yield* lost
+      expect(reported).toEqual({ files: 1, decisions: 0 })
+      MutableRef.set(device.removed, false)
+      MutableRef.set(device.imported, O.some(confirmedImport({ stored: false, status: "Imported" })))
+      tab.look()
+      yield* until(() => !isRemoved())
+      // The page tells the worker how often the import was confirmed, and the file counts until that press has ended.
+      yield* Effect.replicateEffect(settle, 20, { discard: true })
+      yield* until(() => O.exists(device.row(), ({ pressing }) => !pressing))
+      const found = yield* lost
+      expect(found).toEqual({ files: 0, decisions: 0 })
+    })
+  )
+
   // Breaks when a report from before the press says again that the server has everything, or when none does after it.
   it.live(
     "counts the file until a press has ended, whatever the sender reports meanwhile",

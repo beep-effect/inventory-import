@@ -137,7 +137,7 @@ export const sharedOnceResumed =
  * @category constants
  */
 export const importRemoved =
-  "The shared import was removed online. This copy stays on this device until you turn off offline access."
+  "The shared import was removed online. This copy stays on this device until you turn off offline access or sign out."
 
 /**
  * Added while a file that is never sent waits for the person's access.

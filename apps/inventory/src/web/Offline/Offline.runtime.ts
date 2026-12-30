@@ -452,7 +452,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     const { enrollment } = access.row
     if (mode !== "Local") checked = O.some(enrollment.grant)
     watching = O.some(enrollment)
-    handover = access.row.handover
+    showHandover(access.row.handover)
     wasShared = O.isSome(handover)
     // Reopening the last save asks for no new check, and a page checked before may still read the import.
     reachable = O.contains(checked, enrollment.grant)
@@ -771,6 +771,12 @@ const showRemoved = () => {
   handover = O.map(handover, asRemoved)
 }
 
+/** What this browser's index knows of the import. A removal that any page of it heard of is said on this one too. */
+const showHandover = (known: Prepared["handover"]) => {
+  handover = known
+  if (O.exists(known, ({ removed }) => removed)) showRemoved()
+}
+
 /** What an answered read or a failed one changes on the page. Only the server's own word says that the import is gone. */
 const showImport = Result.match({
   onSuccess: showOutcome,
@@ -788,7 +794,7 @@ const lookAtImport = () => {
     run(
       readSharedImport(which).pipe(
         Effect.tap((view) =>
-          noteFound({ ...which, opening: confirmsOf(view) }).pipe(
+          noteFound({ ...which, opening: confirmsOf(view), isCurrent: () => token === generation }).pipe(
             Effect.ignore({ log: "Debug", message: "The page did not save how often the import was confirmed." })
           )
         ),
@@ -929,7 +935,10 @@ const observeIndex = (value: O.Option<string>) => {
     pausedElsewhere = true
     O.map(workspace(), (state) => show(View.Workspace({ ...state, access: accessNow(state.access) })))
   }
-  handover = O.flatMap(same, (row) => row.handover)
+  same.pipe(
+    O.flatMap((row) => row.handover),
+    showHandover
+  )
   // Another tab let the copy go. This one may still show it.
   if (O.exists(same, (row) => O.isNone(row.file)) && O.exists(workspace(), ({ draft }) => O.isSome(draft))) {
     takeover = true

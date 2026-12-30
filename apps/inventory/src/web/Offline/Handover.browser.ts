@@ -114,16 +114,24 @@ export const noteImport = ({
  * Writes down that the offline page read the import from the server itself, and how often it was confirmed. Only this
  * takes a removal back. The online page must not, for it may still show what it read before.
  *
+ * **Details**
+ *
+ * `isCurrent` is asked while the index is held. A read that the page has given up says nothing, for a later one may
+ * have found that the import is gone.
+ *
  * @category programs
  */
 export const noteFound = ({
+  isCurrent,
   opening,
   ...which
-}: Which & { readonly opening: number }): Effect.Effect<void, OfflineRefusal> =>
+}: Which & { readonly opening: number; readonly isCurrent: () => boolean }): Effect.Effect<void, OfflineRefusal> =>
   rewrite({
     ...which,
     change: ({ known }) =>
-      Handover.make(Struct.assign(known, { opening: Num.max(known.opening, opening), removed: false }))
+      isCurrent()
+        ? Handover.make(Struct.assign(known, { opening: Num.max(known.opening, opening), removed: false }))
+        : known
   })
 
 /**

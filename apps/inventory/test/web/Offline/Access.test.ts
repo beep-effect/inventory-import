@@ -34,8 +34,10 @@ import {
 } from "../../../src/web/Offline/Access.rules.ts"
 import { cleanupOwner } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { verifyProof } from "../../../src/web/Offline/Permission.browser.ts"
+import { Handover } from "../../../src/web/Offline/values/Handover.value.ts"
 import { OfflineIndex, cutoff } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
+import { sharedImport as importId } from "../support/offlineDraft.ts"
 
 const checkedAt = DateTime.makeUnsafe("2026-12-21T12:00:00Z")
 const now = DateTime.addDuration(checkedAt, "2 hours")
@@ -106,7 +108,20 @@ it("keeps what a prepared browser knows of its file, and forgets the promise to 
   const offered = OfflineClaim.cases.Granted.make(Struct.assign(claim, { sharing: true }))
   const again = Enrollment.make({ scope, grant: SecureRandom.uuidV4Unsafe() })
   const answer = { enrollment: again, proof, session, member: row.member, cleanupOwner: scope }
-  const told = Prepared.make(Struct.assign(row, { sharingTold: true, paused: true }))
+  // No value here is the one a new row starts with, so that a field left out shows.
+  const handover = O.some(
+    Handover.make({ importId, opening: 1, omitted: 1, offered: false, removed: true, resultRead: true })
+  )
+  const told = Prepared.make(
+    Struct.assign(row, {
+      sharingTold: true,
+      paused: true,
+      sharedFile: row.file,
+      pressing: true,
+      leaving: true,
+      handover
+    })
+  )
   const toldAfter = (input: { readonly claim: OfflineClaim.Granted; readonly stored: O.Option<Prepared> }) =>
     preparedRow({ ...answer, ...input }).sharingTold
   expect(toldAfter({ claim: offered, stored: O.some(told) })).toBe(true)
