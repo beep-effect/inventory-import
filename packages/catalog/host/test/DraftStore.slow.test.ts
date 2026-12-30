@@ -33,11 +33,17 @@ import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
+import { DraftActivity } from "@inventory/catalog-domain/Draft/values/DraftActivity.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
-import { ActedWrite, DraftWrite, StagedWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+import {
+  ActedWrite,
+  DraftWrite,
+  RemovedWrite,
+  StagedWrite
+} from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -362,6 +368,91 @@ layer(fixture)("D1 draft comparison", (it) => {
       yield* drafts.write([DraftWrite.make({ ...acted(3), decisionHistory: O.none() })])
       const kept = yield* drafts.mySteps(importId, editor.id, Infinity, Infinity)
       expect(kept).toHaveLength(steps.length)
+    })
+  )
+  it.effect(
+    "only marks a group's rows that come after the import's removal, in the removal's call and in a later one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | StorageUnavailable,
+      DraftStore | SqlClient.SqlClient
+    > {
+      const drafts = yield* DraftStore
+      const sql = yield* SqlClient.SqlClient
+      const organizationId = editor.organizationId
+      const importId = ImportId.make("10000000-0000-4000-8000-000000000013")
+      const activity = DraftUploadActivity.make({ by: editor.id, action: "UploadedAFile", detail: "Fixture removed" })
+      const start = DraftStart.make({ organizationId, fileName: head.fileName, needsAtStart: 0, activity })
+      const row = RowId.make("row-2")
+      const act = HistoryRow.make({
+        change: 1,
+        step: "after",
+        row,
+        label: "Leave out",
+        holds: O.some(1),
+        by: editor.id,
+        actor: editor.id,
+        flags: '{"out":true}',
+        madeOn: 0
+      })
+      const entry = DecisionStep.cases.Row.make({
+        row,
+        change: 1,
+        step: "after",
+        flags: '{"out":true}',
+        label: "Leave out",
+        inForce: true,
+        undone: false,
+        undoneAt: 0,
+        redo: false
+      })
+      const ofImport = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+      const ofGroup = (id: string) => InputPlace.make({ stream: `Group/${importId}/${id}`, seq: 1 })
+      const write = {
+        importId,
+        facts: [],
+        decisions: [],
+        cleared: [],
+        history: [],
+        takenBack: [],
+        decisionHistory: O.none(),
+        at: DraftPlace.make({ change: 1, standing: "Removed" })
+      }
+      const late = (id: string) =>
+        DraftWrite.make({
+          ...write,
+          place: ofGroup(id),
+          kind: ActedWrite.make({}),
+          facts: [DraftFact.cases.Counted.make({ group: true, change: 1, redoes: O.none() })],
+          decisions: [
+            DecisionRow.make({ row, decision: RowDecision.fromFlags({ out: true }), by: editor.id, holds: 1 })
+          ],
+          history: [act],
+          takenBack: [TakenBack.make({ rowId: row, field: "unitCost", kind: "Accept", matching: 1, group: O.none() })],
+          decisionHistory: O.some([DecisionHistory.make({ by: editor.id, entry, under: O.none() })])
+        })
+      yield* drafts.write([
+        DraftWrite.make({ ...write, place: ofImport(1), kind: StagedWrite.make({ start, fromUpload: false }) }),
+        DraftWrite.make({
+          ...write,
+          place: ofImport(2),
+          kind: RemovedWrite.make({
+            activity: DraftActivity.make({ by: editor.id, action: "RemovedAnImport", detail: "Fixture removal" })
+          })
+        }),
+        late("same-call")
+      ])
+      yield* drafts.write([late("later-call")])
+      const places = [ofImport(1), ofImport(2), ofGroup("same-call"), ofGroup("later-call")]
+      const left = yield* drafts.unwritten({ importId, places })
+      expect(left).toEqual([])
+      const kept = yield* sql`SELECT
+        (SELECT COUNT(*) FROM importDraft WHERE id = ${importId}) AS drafts,
+        (SELECT COUNT(*) FROM importDraftFact WHERE importId = ${importId}) AS facts,
+        (SELECT COUNT(*) FROM importDecision WHERE importId = ${importId}) AS decisions,
+        (SELECT COUNT(*) FROM importDecisionHistory WHERE importId = ${importId}) AS steps,
+        (SELECT COUNT(*) FROM importDraftTakenBack WHERE importId = ${importId}) AS parts`
+      expect(kept).toEqual([{ drafts: 0, facts: 0, decisions: 0, steps: 0, parts: 0 }])
     })
   )
 })

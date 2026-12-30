@@ -646,6 +646,18 @@ export const DraftStoreD1 = Layer.effect(
     // event handed twice writes once.
     const fresh = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: DraftAt.Encoded }): SQL =>
       unmarked({ db, projection, at })
+    // Not written yet, and the import's draft is there to hold what is added. A group's rows can come after the
+    // removal of their import: nothing is kept of them but the marker, or D1 would refuse the write for ever.
+    const freshChild = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: DraftAt.Encoded }) =>
+      and(
+        fresh({ db, at }),
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(importDraft)
+            .where(draftOf(at))
+        )
+      )
     // The upload a member is still sending for this import.
     const uploading = ({
       db,
@@ -840,7 +852,7 @@ export const DraftStoreD1 = Layer.effect(
                 ...fieldsFromJson({ of: "value", keys: { draftHolds: "holds" } })
               })
               .from(sql`json_each(${r.rows})`)
-              .where(fresh({ db, at: r.at }))
+              .where(freshChild({ db, at: r.at }))
           )
           .onConflictDoUpdate({
             target: [importDecision.organizationId, importDecision.importId, importDecision.rowId],
@@ -869,7 +881,7 @@ export const DraftStoreD1 = Layer.effect(
               payload: sql`${entry.payload}`.as("payload")
             })
             .from(sql`(SELECT 1)`)
-            .where(and(fresh({ db, at }), staging({ db, at })))
+            .where(and(freshChild({ db, at }), staging({ db, at })))
         )
     })
     const insertParts = yield* Drizzle.statement({
@@ -887,7 +899,7 @@ export const DraftStoreD1 = Layer.effect(
                 payload: sql`value`.as("payload")
               })
               .from(sql`json_each(${parts})`)
-              .where(fresh({ db, at }))
+              .where(freshChild({ db, at }))
               // The parts are read back in the order they were written in.
               .orderBy(sql`key`)
           )
@@ -939,7 +951,7 @@ export const DraftStoreD1 = Layer.effect(
               })
             })
             .from(sql`json_each(${steps})`)
-            .where(fresh({ db, at }))
+            .where(freshChild({ db, at }))
         )
     })
     // The import's draft row, while the event is not written yet.
