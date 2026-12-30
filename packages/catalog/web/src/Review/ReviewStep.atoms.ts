@@ -16,7 +16,6 @@ import { perKey } from "@beep/browser/PerKey"
 
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
-import { ProblemKindId } from "@inventory/catalog-domain/Review/values/ProblemKindId.value"
 import { member } from "@inventory/client/Member.atoms"
 import { readerFormatters, readerWording } from "@inventory/client/Reader.atoms"
 import { hasRole } from "@inventory/kernel/Role"
@@ -26,8 +25,8 @@ import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
 import { linesAtOnce } from "../Draft/LeftOver.data.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
-import { storedChoice } from "./ImportReview.data.ts"
 import {
+  openAfterRecheck,
   readerColumns,
   readerRegionProblem,
   readerRegionRows,
@@ -38,7 +37,6 @@ import {
 import { liveReviewDecisionsOf, liveReviewReadyOf } from "./LiveReview.atoms.ts"
 import { reviewInputOf } from "./ReviewDraft.atoms.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
-import { isStoredAnswer } from "./values/StoredAnswer.value.ts"
 
 /**
  * The review of every row with the decisions the catalog's live review holds: the same pure review the server runs at
@@ -171,15 +169,9 @@ export const recheckOf = perKey((id: ImportId) =>
         readonly row: ReviewRow
         readonly cells: R.ReadonlyRecord<string, string>
       }): O.Option<Problem> => {
-        const checked = check({ id: asked.row.id, values: asked.cells })
-        // The check knows the typed values and not the keep-or-replace answer: once that is given, what is still open
-        // is what the review of every decision says (the row's own problem).
-        const answered = O.exists(R.get(asked.cells, storedChoice), isStoredAnswer)
-        if (O.exists(checked, ({ problem }) => ProblemKindId.is.Changed(problem.kind)) && answered)
-          return ReviewRow.problemOf(asked.row)
         // The check never asks keep-or-replace (`recheckRow`), so no stored values are named here. Its problem comes
         // with the one group of rows it names, made here once for this row.
-        return O.map(checked, ({ problem, rivalGroups }) =>
+        const checked = O.map(check({ id: asked.row.id, values: asked.cells }), ({ problem, rivalGroups }) =>
           readerRegionProblem({
             problem,
             withoutRivals: false,
@@ -188,6 +180,7 @@ export const recheckOf = perKey((id: ImportId) =>
             words
           })
         )
+        return openAfterRecheck({ checked, row: asked.row, cells: asked.cells })
       }
     })
   )

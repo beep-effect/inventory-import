@@ -14,6 +14,7 @@ import { Enrollment } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
 
 import { $I } from "../../../internal/identity.ts"
+import { Handover } from "./Handover.value.ts"
 
 /**
  * One explicitly prepared membership on this browser
@@ -38,6 +39,14 @@ export class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol
     }),
     observed: S.DateTimeUtcFromMillis.annotateKey({ description: "Latest observed device time" }),
     file: S.OptionFromNullOr(Uuid).annotateKey({ description: "Private saved file, including one still being read" }),
+    sharingTold: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.annotateKey({
+        description:
+          "The person chose the file where the page said that it will be shared. Without this it stays private"
+      })
+    ),
     revision: S.OptionFromNullOr(S.Natural).annotateKey({
       description: "Absent until every numbered piece is durable"
     }),
@@ -56,6 +65,18 @@ export class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
       S.annotateKey({
         description: "A press on the shared draft went to the worker, and the draft was not read since"
+      })
+    ),
+    handover: S.OptionFromNullOr(Handover).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.withDecodingDefaultTypeKey(Effect.succeedNone),
+      S.annotateKey({ description: "How the shared draft stands with its import. Absent for a private draft" })
+    ),
+    leaving: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.annotateKey({
+        description: "The worker was asked to let the draft go, so a missing draft means that its file goes too"
       })
     ),
     paused: S.Boolean.pipe(
@@ -84,10 +105,13 @@ export declare namespace Prepared {
     readonly session: string | null
     readonly observed: number
     readonly file: string | null
+    readonly sharingTold?: boolean
     readonly revision: number | null
     readonly pending: number
     readonly sharedFile?: string | null
     readonly pressing?: boolean
+    readonly handover?: Handover.Encoded | null
+    readonly leaving?: boolean
     readonly paused?: boolean
     readonly locked: boolean
     readonly clearing: boolean

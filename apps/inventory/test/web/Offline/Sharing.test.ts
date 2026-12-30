@@ -9,28 +9,26 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { afterEach, vi } from "vitest"
 
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
-import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
-import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
-import { Command, SharingCommand } from "@inventory/catalog-local/Draft"
-import { RequestId } from "@inventory/kernel/Ids"
+import { SharingCommand } from "@inventory/catalog-local/Draft"
 
 import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
-import { operation } from "../../../src/web/Offline/Owner.browser.ts"
+import { sharingSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
+import { confirmedImport } from "../support/confirmedImport.ts"
 import type { SiteAnswer } from "../support/device.ts"
-import { draftAccount, draftOwner, openDevice, openTab } from "../support/device.ts"
-import { until } from "../support/root.ts"
+import { draftAccount, draftOwner, openDevice, openTab, typed } from "../support/device.ts"
+import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
+import { settle, until } from "../support/root.ts"
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -78,6 +76,23 @@ const lastWorker = (device: Device) => O.getOrThrow(A.last(device.workers))
 /** The page loaded again: only what the browser keeps is left. */
 const reload = (tab: Tab) => Effect.andThen(Effect.sync(tab.close), openTab({ online: true }))
 
+const choose = Effect.fnUntraced(function* (tab: Tab): Effect.fn.Return<void> {
+  tab.runtime.chooseFile(new File(["sku\nSHH-9574\n"], "items_clean.csv"))
+  yield* until(() => Eq.equals(seen(tab), editing))
+})
+
+/** What the page says of where the draft is. */
+const statusOf = ({ runtime }: Tab) =>
+  O.map(O.liftPredicate(runtime.localRegistry.get(runtime.view), runtime.View.$is("Workspace")), ({ access }) =>
+    sharingSentence({
+      offered: access.sharing,
+      paused: access.paused,
+      sending: runtime.localRegistry.get(runtime.sending),
+      state: SharingState.cases.Private.make({}),
+      told: runtime.localRegistry.get(runtime.sharingTold)
+    })
+  ).pipe(O.getOrThrow)
+
 const checkAgain = Effect.fnUntraced(function* (tab: Tab): Effect.fn.Return<void> {
   tab.runtime.openWorkspace("Recheck")
   yield* tab.opened
@@ -95,13 +110,7 @@ const checkSlowly = Effect.fnUntraced(function* (input: {
 })
 const isPaused = (device: Device) => O.exists(device.row(), ({ paused }) => paused)
 
-const importId = ImportId.make(SecureRandom.uuidV4Unsafe())
 /** A choice that went out once, as the device keeps it. */
-const frozen = Effect.fnUntraced(function* (): Effect.fn.Return<FrozenCommand> {
-  const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf([])).pipe(Effect.orDie)
-  const command = MatchColumn.Command.make({ importId, columns, saw: 0, opening: 0 })
-  return FrozenCommand.make({ id: RequestId.make(SecureRandom.uuidV4Unsafe()), command })
-})
 const sharedWith = (input: {
   readonly device: Device
   readonly paused: boolean
@@ -152,6 +161,108 @@ describe("a member who may edit", () => {
       expect(seen(tab)).toEqual(editing)
       expect(senders(device)).toEqual([nobody])
       expect(device.asked).toEqual([])
+    })
+  )
+})
+
+describe("the share nobody presses", () => {
+  const shares = (device: Device) => A.filter(device.commands, SharingCommand.guards.Share)
+
+  // Breaks when the person has to press Share, or when each read or check asks for it again after it was saved.
+  it.live(
+    "is asked for once, when the server has answered this page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      yield* until(() => A.isReadonlyArrayNonEmpty(shares(device)))
+      yield* until(() => seen(tab) !== "Opening")
+      expect(shares(device)).toEqual([SharingCommand.cases.Share.make({ id: device.draftId })])
+      MutableRef.set(device.shared, O.some(sharedWith({ device, paused: false, deliveries: [] })))
+      yield* checkAgain(tab)
+      expect(shares(device)).toHaveLength(1)
+    })
+  )
+
+  // Breaks when a page shares without an answer from the server, for a viewer, or where sharing is off.
+  it.live.each([
+    { why: "the page was opened without the server", online: false, site: editor },
+    { why: "the member is a viewer", online: true, site: viewer },
+    { why: "sharing is not offered", online: true, site: { ...editor, sharing: false } }
+  ])(
+    "is not asked for when $why",
+    Effect.fnUntraced(function* ({ online, site }): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.site, site)
+      const tab = yield* openTab({ online })
+      expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(false)
+      expect(shares(device)).toEqual([])
+    })
+  )
+
+  // Breaks when a file chosen under "Never shared" is shared by itself later, or the page says that it will be.
+  it.live(
+    "is not asked for a file chosen while sharing was off, once sharing is on",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice({ empty: true })
+      MutableRef.set(device.site, { ...editor, sharing: false })
+      const tab = yield* openTab({ online: true })
+      yield* choose(tab)
+      expect(statusOf(tab)).toBe("This device only · Never shared")
+      MutableRef.set(device.site, editor)
+      yield* checkAgain(tab)
+      expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(true)
+      expect([seen(tab), shares(device)]).toEqual([editing, []])
+      expect(statusOf(tab)).toContain(
+        "Sharing was off when you chose this file or at a time you prepared this browser since, so it stays on this device."
+      )
+      const again = yield* reload(tab)
+      expect([seen(again), shares(device)]).toEqual([editing, []])
+    })
+  )
+
+  // Breaks when a file that is shared by itself later reads "Never shared" while the setting is off.
+  it.live(
+    "is asked for a file chosen while sharing was on, after sharing was off for a while",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice({ empty: true })
+      const tab = yield* openTab({ online: false })
+      yield* choose(tab)
+      MutableRef.set(device.site, { ...editor, sharing: false })
+      yield* checkAgain(tab)
+      expect(statusOf(tab)).toBe(
+        "On this device only. Sharing is off now. This file is shared once sharing is on again and you are online."
+      )
+      expect(shares(device)).toEqual([])
+      MutableRef.set(device.site, editor)
+      yield* checkAgain(tab)
+      yield* until(() => A.isReadonlyArrayNonEmpty(shares(device)))
+      expect(statusOf(tab)).toContain("It will be shared with colleagues who can see imports.")
+    })
+  )
+
+  // Breaks when the choice of a file under the words that it will be shared does not count.
+  it.live(
+    "is asked for a file chosen offline while sharing was on, once the page is connected",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice({ empty: true })
+      const tab = yield* openTab({ online: false })
+      yield* choose(tab)
+      expect(shares(device)).toEqual([])
+      yield* reload(tab)
+      yield* until(() => A.isReadonlyArrayNonEmpty(shares(device)))
+      expect(shares(device)).toHaveLength(1)
+    })
+  )
+
+  // Breaks when the page goes on saying that something is sent after the connection is gone.
+  it.live(
+    "is said to be on its way only while the browser is connected",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(true)
+      tab.disconnect()
+      expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(false)
     })
   )
 })
@@ -326,7 +437,7 @@ describe("a viewer's answer that comes after another tab has checked again", () 
       expect(seen(other)).toEqual(editing)
       yield* answer.release
       yield* late.opened
-      expect(seen(late)).toBe("Changed")
+      expect(seen(late)).toBe("Renewed")
       expect(saved(device)).toEqual(O.some({ clearing: false, locked: false, paused: true, pending: 0 }))
       const writes = yield* lastWorker(device).mayWrite
       expect(writes).toBe(false)
@@ -393,7 +504,7 @@ describe("a viewer's answer that comes after another tab has checked again", () 
       yield* other.opened
       yield* answer.release
       yield* late.opened
-      expect(seen(late)).toBe("Changed")
+      expect(seen(late)).toBe("Renewed")
       expect(isPaused(device)).toBe(false)
       other.hearIndex()
       expect(seen(other)).toEqual(editing)
@@ -415,7 +526,6 @@ const heldViewer = Effect.fnUntraced(function* (device: Device): Effect.fn.Retur
   MutableRef.set(device.site, editor)
   return { late, other, answer }
 })
-const typed = (device: Device) => operation(Command.cases.Continue.make({ id: device.draftId, revision: 0 }))
 
 describe("a late pause that comes while the other tab is busy", () => {
   // Breaks when a pause heard before the draft is on screen is forgotten.
@@ -493,6 +603,25 @@ describe("a press that could not be saved", () => {
       assertNone(retry(tab))
       expect(senders(device)).toEqual([dana])
       expect(device.asked).toHaveLength(1)
+    })
+  )
+
+  // Breaks when the reopened page goes on sending and never reads the import again: its Result would not be shown.
+  it.live(
+    "still reads the Result of the shared import after the last save is reopened",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.shared, O.some(sharedWith({ device, paused: false, deliveries: [] })))
+      MutableRef.set(device.draws, false)
+      const tab = yield* openTab({ online: true })
+      yield* notSaved({ device, tab })
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      MutableRef.set(device.imported, O.some(confirmedImport({ stored: true, status: "Imported" })))
+      tab.look()
+      yield* Effect.replicateEffect(settle, 20, { discard: true })
+      const found = tab.runtime.localRegistry.get(tab.runtime.outcome)
+      expect(O.map(found, ({ result }) => result.importedBy)).toEqual(O.some("Lee Marsh"))
     })
   )
 
@@ -600,6 +729,36 @@ describe("signing out", () => {
       expect(["Locked", "Offline"]).toContain(seen(tab))
       const after = yield* lost
       expect(after).toEqual({ files: 1, decisions: 0 })
+    })
+  )
+
+  // Breaks when the file still counts as uploaded after its import is gone: signing out then erases the only copy.
+  it.live(
+    "asks once the server said that the import was removed, and no longer after it was found again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* sharedDevice()
+      const before = yield* lost
+      expect(before).toEqual({ files: 0, decisions: 0 })
+      const isRemoved = () => O.exists(device.row(), ({ handover }) => O.exists(handover, ({ removed }) => removed))
+      MutableRef.set(device.removed, true)
+      tab.look()
+      yield* until(isRemoved)
+      const removed = yield* lost
+      expect(removed).toEqual({ files: 1, decisions: 0 })
+      // A report of the worker says again that the server has the file.
+      lastWorker(device).tell(sharedWith({ device, paused: false, deliveries: [] }))
+      yield* Effect.replicateEffect(settle, 20, { discard: true })
+      const reported = yield* lost
+      expect(reported).toEqual({ files: 1, decisions: 0 })
+      MutableRef.set(device.removed, false)
+      MutableRef.set(device.imported, O.some(confirmedImport({ stored: false, status: "Imported" })))
+      tab.look()
+      yield* until(() => !isRemoved())
+      // The page tells the worker how often the import was confirmed, and the file counts until that press has ended.
+      yield* Effect.replicateEffect(settle, 20, { discard: true })
+      yield* until(() => O.exists(device.row(), ({ pressing }) => !pressing))
+      const found = yield* lost
+      expect(found).toEqual({ files: 0, decisions: 0 })
     })
   )
 

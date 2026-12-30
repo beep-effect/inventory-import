@@ -22,36 +22,20 @@ import { Command, Source } from "@inventory/catalog-local/Draft"
 import { readLocalCsv } from "@inventory/catalog-web/Reading/LocalCsv.rules"
 import { loadFile, saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
 
-import { choose, current, selected } from "./Access.rules.ts"
+import { selected } from "./Access.rules.ts"
 import { fileScope } from "./Cleanup.browser.ts"
-import type { IndexChange } from "./Index.browser.ts"
-import { withIndex } from "./Index.browser.ts"
+import { readIndex, updateRow } from "./Index.browser.ts"
+import { forgetCopy } from "./LettingGo.browser.ts"
 import type { Owner, Saved } from "./Owner.browser.ts"
 import { operation } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
 import { authorize } from "./Permission.browser.ts"
-import { fileOnServer, unsettled } from "./Sharing.rules.ts"
+import { fileOnServer, handoverOf, unsettled } from "./Sharing.rules.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import { Prepared } from "./values/Prepared.value.ts"
 
 const storage = OfflineRefusal.because("Storage")
 const busy = OfflineRefusal.because("Busy")
-const changed = OfflineRefusal.because("Changed")
-
-const update = (input: {
-  readonly expected: Enrollment
-  readonly run: (edit: {
-    readonly row: Prepared
-    readonly keep: (next: Prepared) => Effect.Effect<void, OfflineRefusal>
-  }) => Effect.Effect<Prepared, OfflineRefusal>
-}) =>
-  withIndex(
-    Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<Prepared, OfflineRefusal> {
-      const stored = selected(index)
-      if (O.isNone(stored) || !current({ index, expected: input.expected })) return yield* changed()
-      return yield* input.run({ row: stored.value, keep: (row) => put(choose({ index, row })) })
-    })
-  )
 
 /**
  * Keep the sign-out count and recovery marker in step with the last acknowledged revision. The count of a shared draft
@@ -64,10 +48,12 @@ export const record = (input: {
   readonly draft: Draft
   readonly sharing: Saved["sharing"]
 }) =>
-  update({
+  updateRow({
     expected: input.expected,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
       const { draft, sharing } = input
+      // Another tab let the copy go after this draft was read. The index tells this tab next.
+      if (O.isNone(row.file)) return row
       if (!O.contains(row.file, draft.source.id)) return yield* storage()
       // A newer indexed commit already announced a refresh. Never move the marker backwards.
       if (O.exists(row.revision, (value) => value > draft.revision)) return row
@@ -95,10 +81,12 @@ export const record = (input: {
 export const recordSharing = (input: {
   readonly expected: Enrollment
   readonly latest: () => Saved["sharing"]
+  /** Whether the server offers sharing under this page's grant. */
+  readonly offered: boolean
   /** Whether the draft was read since the last press began, so that `latest` names every choice of this browser. */
   readonly read: boolean
 }) =>
-  update({
+  updateRow({
     expected: input.expected,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
       const latest = input.latest()
@@ -106,7 +94,9 @@ export const recordSharing = (input: {
       const paused = row.paused || latest.value.sharing.paused
       const pressing = row.pressing && !input.read
       const sharedFile = pressing ? O.none() : fileOnServer(latest.value)
-      const next = Prepared.make(Struct.assign(row, { pending: unsettled(latest.value), sharedFile, paused, pressing }))
+      const handover = handoverOf({ stored: row.handover, shared: latest.value, offered: input.offered })
+      const pending = unsettled(latest.value)
+      const next = Prepared.make(Struct.assign(row, { pending, sharedFile, paused, pressing, handover }))
       if (!Eq.equals(next, row)) yield* keep(next)
       return next
     })
@@ -119,7 +109,7 @@ export const recordSharing = (input: {
  * @category programs
  */
 export const recordPress = (expected: Enrollment) =>
-  update({
+  updateRow({
     expected,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
       const next = Prepared.make(Struct.assign(row, { sharedFile: O.none<string>(), pressing: true }))
@@ -127,6 +117,15 @@ export const recordPress = (expected: Enrollment) =>
       return next
     })
   })
+
+/**
+ * Whether the person chose the saved file under the words that it will be shared, as the browser holds it now.
+ *
+ * @category programs
+ */
+export const wasToldOfSharing = readIndex.pipe(
+  Effect.map((index) => O.exists(selected(index), ({ sharingTold }) => sharingTold))
+)
 
 // Reject other sizes before reading any bytes and verify the contents before retaining a Blob.
 const checkSample = Effect.fn("Offline.checkSample")(function* (file: File): Effect.fn.Return<void, FileProblem> {
@@ -148,13 +147,14 @@ const checkSample = Effect.fn("Offline.checkSample")(function* (file: File): Eff
   if (!A.some(samples, (entry) => entry.content === expected)) return yield* Effect.fail(refused())
 })
 
-const keepFile = (input: { readonly expected: Enrollment; readonly file: File }) =>
-  update({
+// `sharing` is what the page said beside the file choice, which outlives a later change of the server's setting.
+const keepFile = (input: { readonly expected: Enrollment; readonly file: File; readonly sharing: boolean }) =>
+  updateRow({
     expected: input.expected,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
       if (O.isSome(row.file)) return yield* busy()
       const file = SecureRandom.uuidV4Unsafe()
-      const marked = Prepared.make(Struct.assign(row, { file: O.some(file) }))
+      const marked = Prepared.make(Struct.assign(row, { file: O.some(file), sharingTold: input.sharing }))
       yield* keep(marked)
       const scope = fileScope({ row, file })
       yield* saveFile(scope, input.file).pipe(Effect.mapError(storage))
@@ -167,15 +167,35 @@ const keepFile = (input: { readonly expected: Enrollment; readonly file: File })
 
 // A reader failure cannot disprove a concurrent Stage commit. Clear only reservations with no Blob.
 const forgetMissing = (item: Prepared) =>
-  update({
+  updateRow({
     expected: item.enrollment,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
       if (O.isSome(row.revision) || O.isNone(row.file) || !O.contains(item.file, row.file.value)) return yield* busy()
-      const cleared = Prepared.make(Struct.assign(row, { file: O.none<string>() }))
+      const cleared = Prepared.make(Struct.assign(row, { file: O.none<string>(), sharingTold: false }))
       yield* keep(cleared)
       return cleared
     })
   })
+
+// Another tab may have let the copy go between the read of the draft and the read of the index.
+const nothingKept = Effect.fnUntraced(function* (input: {
+  readonly owner: Pick<Owner, "send">
+  readonly existing: O.Option<Draft>
+}): Effect.fn.Return<O.Option<Draft>, OfflineRefusal> {
+  if (O.isNone(input.existing)) return O.none()
+  const { draft } = yield* input.owner.send(operation(Command.cases.Read.make({})))
+  return O.isSome(draft) ? yield* storage() : O.none()
+})
+
+// A page may have stopped after the draft went and before its file did.
+const withoutLeft = ({ authorized, existing }: { readonly authorized: Access; readonly existing: O.Option<Draft> }) => {
+  const { row } = authorized
+  const { enrollment: expected, file, leaving } = row
+  return file.pipe(
+    O.filter(() => leaving && O.isNone(existing)),
+    O.match({ onNone: () => Effect.succeed(row), onSome: (draftId) => forgetCopy({ expected, draftId }) })
+  )
+}
 
 const selectFile = Effect.fnUntraced(function* ({
   file,
@@ -188,10 +208,11 @@ const selectFile = Effect.fnUntraced(function* ({
   readonly authorized: Access
   readonly expected: Enrollment
 }): Effect.fn.Return<Prepared, OfflineRefusal | FileProblem> {
-  if (O.isNone(file)) return authorized.row
+  const row = yield* withoutLeft({ authorized, existing })
+  if (O.isNone(file)) return row
   if (O.isSome(existing)) return yield* busy()
   yield* checkSample(file.value)
-  return yield* keepFile({ expected, file: file.value })
+  return yield* keepFile({ expected, file: file.value, sharing: authorized.sharing })
 })
 
 const stageIncomplete = Effect.fnUntraced(function* ({
@@ -247,10 +268,7 @@ export const restore = Effect.fn("Offline.restore")(function* (input: {
   const { draft: existing, sharing } = yield* owner.send(operation(Command.cases.Read.make({})))
   const authorized = yield* authorize({ expected: O.some(expected), write: O.isSome(file) })
   const row = yield* selectFile({ file, existing, authorized, expected })
-  if (O.isNone(row.file)) {
-    if (O.isSome(existing)) return yield* storage()
-    return O.none()
-  }
+  if (O.isNone(row.file)) return yield* nothingKept({ owner, existing })
   const id = row.file.value
   const saved = yield* loadFile(fileScope({ row, file: id })).pipe(Effect.mapError(storage))
   // A cold restart can find a Blob whose staging transaction never committed. Validate it before resuming.

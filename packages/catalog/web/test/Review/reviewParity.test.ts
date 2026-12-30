@@ -28,6 +28,7 @@ import {
 } from "@inventory/catalog-domain/Review/Review.rules"
 import { storedChoice } from "@inventory/catalog-web/Review/ImportReview.data"
 import {
+  openAfterRecheck,
   regionKinds,
   regionRivalGroups,
   toRegionDecisions,
@@ -86,13 +87,10 @@ const screen: {
   const input = { ...noHistory, table, choices: [], storedItems }
   const check = recheckRow({ ...input, formatters: englishReviewFormatters })
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: R.ReadonlyRecord<string, string> }) => {
-    const checked = check({ id: asked.row.id, values: asked.cells })
-    const answered = asked.cells[storedChoice] === "Keep" || asked.cells[storedChoice] === "Replace"
-    if (O.exists(checked, ({ problem }) => problem.kind === "Changed") && answered)
-      return ReviewRow.problemOf(asked.row)
-    return O.map(checked, ({ problem, rivalGroups }) =>
+    const checked = O.map(check({ id: asked.row.id, values: asked.cells }), ({ problem, rivalGroups }) =>
       toRegionProblem(problem, { withoutRivals: false, groups: regionRivalGroups(rivalGroups), stored: [] })
     )
+    return openAfterRecheck({ checked, row: asked.row, cells: asked.cells })
   }
   // As the review step holds them: the server's shape, and the region's state restored from the region's shape.
   let decisions: SavedDecisions = firstDecisions({ table, choices: [], mode, itemsOf: itemsOfRow })
@@ -496,6 +494,24 @@ describe("a row discontinued yet active, on the screen", () => {
   )
 })
 
+/** The item the import finds stored, whose unit cost differs from the row's. */
+const storedItem = ItemFields.make({
+  sku: "ABC-0001",
+  name: "One",
+  description: O.none(),
+  category: "Packaging",
+  uom: "EA",
+  unitCost: cost("1"),
+  quantityOnHand: 0,
+  reorderPoint: O.none(),
+  stocking: active,
+  lotTracked: false,
+  tags: [],
+  firstReceivedOn: O.none(),
+  dimensions: O.none(),
+  vendors: []
+})
+
 describe("what the review screen is handed for a pick, for spaces and for a stored item", () => {
   it.effect(
     "a category no rule reads is a pick among the five, none suggested",
@@ -566,24 +582,8 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
     "a stored item that differs waits for keep or replace, and either answer reaches the server",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const table = yield* stage(new File([`${heading}\nABC-0001,One,packaging,EA,2.00\n`], "items.csv"))
-      const stored = ItemFields.make({
-        sku: "ABC-0001",
-        name: "One",
-        description: O.none(),
-        category: "Packaging",
-        uom: "EA",
-        unitCost: cost("1"),
-        quantityOnHand: 0,
-        reorderPoint: O.none(),
-        stocking: active,
-        lotTracked: false,
-        tags: [],
-        firstReceivedOn: O.none(),
-        dimensions: O.none(),
-        vendors: []
-      })
       for (const answer of ["Keep", "Replace"] as const) {
-        const s = screen(table, "Apply", [stored])
+        const s = screen(table, "Apply", [storedItem])
         const opened = s.agree()
         const view = opened.views[0]
         assertDefined(view)
@@ -609,6 +609,25 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         s.press({ type: "Undo" as const })
         expect(s.agree().current.rows[0]?.status).toBe("Needs")
       }
+    })
+  )
+
+  // Breaks when the recheck of a typed value forgets the stored item, and the row says Ready.
+  it.effect.each(["Keep", "Replace"] as const)(
+    "a value typed on a row leaves its stored item waiting until the answer is %s",
+    Effect.fnUntraced(function* (answer): Effect.fn.Return<void> {
+      const table = yield* stage(new File([`${heading}\nABC-0001,One,packaging,EA,2.00\n`], "items.csv"))
+      const s = screen(table, "Apply", [storedItem])
+      s.press({ type: "Edit" as const, rowId: "row-2", column: "quantityOnHand", value: "7" })
+      const typed = s.agree().views[0]
+      assertDefined(typed)
+      expect(typed.status).toBe("Needs")
+      expect(O.flatMap(RowView.openProblem(typed), (problem) => Problem.columnOf(problem))).toEqual(
+        O.some(storedChoice)
+      )
+      s.press({ type: "Edit" as const, rowId: "row-2", column: storedChoice, value: answer })
+      const settled = { Keep: "Already", Replace: "Ready" } as const
+      expect(A.map(s.agree().current.rows, (row) => row.status)).toEqual([settled[answer]])
     })
   )
 })

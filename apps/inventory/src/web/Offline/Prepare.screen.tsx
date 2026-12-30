@@ -11,8 +11,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { Member } from "@inventory/kernel/Member"
 
-import { Kept, KeptUnknown } from "./Kept.component.tsx"
-import { inventoryKept } from "./Prepare.atoms.ts"
+import { Kept, KeptCopy, KeptUnknown } from "./Kept.component.tsx"
+import { browserKeeps } from "./Prepare.atoms.ts"
 import { PrepareAction } from "./PrepareAction.component.tsx"
 
 /**
@@ -22,7 +22,7 @@ import { PrepareAction } from "./PrepareAction.component.tsx"
  */
 export function Prepare() {
   const { actor } = useAtomValue(sessionView)
-  const kept = AsyncResult.value(useAtomValue(inventoryKept))
+  const kept = AsyncResult.value(useAtomValue(browserKeeps))
   if (O.isNone(actor)) return null
   const member = Member.key(actor.value)
   return (
@@ -36,15 +36,15 @@ export function Prepare() {
           {actor.value.name} · {actor.value.organizationName}
         </strong>
       </p>
-      {O.isSome(kept) ? <Kept inventory={kept.value} /> : null}
+      {O.isSome(kept) ? <Kept {...kept.value} /> : null}
       <p>
         Use a private profile. Anyone who controls it can read the stored files. Stay online on a shared terminal. The
         browser cannot learn about lost access while disconnected.
       </p>
       <p>
         Access lasts up to 24 hours and ends sooner if your session expires. After that, sign in online to reopen your
-        work. Signing out clears this account’s local files. Keep the original CSV. If the browser clears its data, the
-        server has no copy to restore.
+        work. Signing out clears this account’s local files. Keep the original CSV.{" "}
+        {O.isSome(kept) ? <KeptCopy sharing={kept.value.sharing} /> : null}
       </p>
       {O.isSome(kept) ? <PrepareAction member={member} viewer={actor.value.role === "viewer"} /> : <KeptUnknown />}
       <a className="text-sm text-muted-foreground underline underline-offset-4" href="/">

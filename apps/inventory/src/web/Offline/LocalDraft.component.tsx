@@ -14,9 +14,11 @@ import { inventoryCopy } from "@inventory/catalog-web/Review/OfflineComparison.r
 import { OfflineReview } from "@inventory/catalog-web/Review/OfflineReview.screen"
 import { Button } from "@inventory/ui/components/button"
 
-import { comparison, send } from "./Offline.runtime.ts"
+import { comparison, send, sharing } from "./Offline.runtime.ts"
 import type { Operation } from "./Owner.browser.ts"
 import { operation } from "./Owner.browser.ts"
+import { mayUndo } from "./SharedWords.rules.ts"
+import { importOf } from "./Sharing.rules.ts"
 
 /**
  * The committed draft and any press still awaiting a durable result.
@@ -39,6 +41,7 @@ export interface LocalDraftProps {
  */
 export function LocalDraft({ draft, busy, retry, editable, feed }: LocalDraftProps) {
   const last = useAtomValue(comparison)
+  const shared = useAtomValue(sharing)
   const { table, choices, decisions } = Draft.inputs(draft)
   const at = { id: draft.source.id, revision: draft.revision }
   const apply = (change: Change) => send(operation(Command.cases.Apply.make({ ...at, change })))
@@ -48,7 +51,7 @@ export function LocalDraft({ draft, busy, retry, editable, feed }: LocalDraftPro
     <>
       <Button
         variant="outline"
-        disabled={disabled || A.isReadonlyArrayEmpty(draft.pending)}
+        disabled={disabled || !mayUndo({ draft, shared })}
         onClick={() => send(operation(Command.cases.Undo.make(at)))}
       >
         Undo
@@ -81,6 +84,7 @@ export function LocalDraft({ draft, busy, retry, editable, feed }: LocalDraftPro
       choices={choices}
       decisions={decisions}
       copy={inventoryCopy({ offered: feed, last })}
+      shared={O.exists(shared, (record) => O.isSome(importOf(record)))}
       unsaved={O.flatMap(retry, ({ command }) =>
         Command.guards.Apply(command) && Change.guards.Edit(command.change)
           ? O.some({ row: command.change.row, value: command.change.patch.value })

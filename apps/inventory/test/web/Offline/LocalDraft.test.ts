@@ -6,14 +6,12 @@
 
 import { RegistryContext } from "@effect/atom-react"
 import { expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
@@ -21,13 +19,13 @@ import * as ReactDOMServer from "react-dom/server"
 import { afterAll, vi } from "vitest"
 
 import { Coverage, CoverageMarker } from "@inventory/catalog-contract/Comparison/values/Coverage.value"
-import { Draft } from "@inventory/catalog-local/Draft"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 
 import { compareRound } from "../../../src/web/Offline/Comparing.rules.ts"
 import { LocalDraft } from "../../../src/web/Offline/LocalDraft.component.tsx"
 import { comparison } from "../../../src/web/Offline/Offline.runtime.ts"
 import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
+import { draftWith, matchSku } from "../support/offlineDraft.ts"
 
 vi.hoisted(() => {
   vi.stubGlobal("HTMLElement", class {})
@@ -39,38 +37,12 @@ vi.hoisted(() => {
 })
 afterAll(() => vi.unstubAllGlobals())
 
-const labels = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand"]
-const cells = A.map(["SHH-9574", "Oak", "packaging", "EA", "12.33", "3845"], (text) => ({ text }))
-const draftOnScreen = S.decodeEffect(Draft)({
-  source: {
-    id: SecureRandom.uuidV4Unsafe(),
-    start: {
-      key: SecureRandom.uuidV4Unsafe(),
-      head: {
-        fileName: "test.csv",
-        kind: "Csv",
-        sheet: null,
-        headerRowNumber: 1,
-        columns: A.map(labels, (label, index) => ({ index, label, letter: String.fromCharCode(65 + index) })),
-        notes: []
-      },
-      rowCount: 1,
-      chunkCount: 1
-    },
-    chunks: [{ seq: 0, rows: [{ rowNumber: 2, cells }] }]
-  },
-  reviewing: true,
-  revision: 0,
-  pending: [],
-  redo: []
-})
-
 /** The page's review as it reads with this last answer. */
 const shown = Effect.fnUntraced(function* (input: {
   readonly feed: boolean
   readonly last: O.Option<Comparison>
 }): Effect.fn.Return<string, S.SchemaError> {
-  const draft = yield* draftOnScreen
+  const draft = yield* draftWith({ reviewing: true, presses: [matchSku] })
   const registry = AtomRegistry.make()
   registry.set(comparison, input.last)
   const review = React.createElement(LocalDraft, {

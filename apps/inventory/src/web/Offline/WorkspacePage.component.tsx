@@ -4,8 +4,12 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 
+import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
+import { importAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
 import { OfflineUpload } from "@inventory/catalog-web/Upload/OfflineUpload.screen"
 import {
   AlertDialog,
@@ -22,21 +26,40 @@ import { Button } from "@inventory/ui/components/button"
 import { Deadline } from "./Deadline.component.tsx"
 import { LocalDraft } from "./LocalDraft.component.tsx"
 import type { View } from "./Offline.runtime.ts"
-import { chooseFile, forgetWorkspace, openWorkspace, say, send } from "./Offline.runtime.ts"
+import {
+  chooseFile,
+  forgetWorkspace,
+  kept,
+  openWorkspace,
+  removedOnline,
+  resumeSharing,
+  say,
+  send,
+  sending,
+  sharing,
+  sharingTold
+} from "./Offline.runtime.ts"
+import { SharedChoices } from "./SharedChoices.component.tsx"
+import { SharedOutcome } from "./SharedOutcome.component.tsx"
+import { changesPaused, fileChoiceNote, importRemoved, keptWords, nextFileNote } from "./SharedWords.data.ts"
+import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
-function saveMessage({ message, busy, draft }: Workspace) {
+function saveMessage({ message, busy, draft, shared }: Workspace & { readonly shared: O.Option<SharedDraft> }) {
   if (O.isSome(message)) return message.value
   if (busy) return "Saving on this device…"
-  if (O.isSome(draft)) return "Saved on this device · Pending actions " + draft.value.pending.length
+  if (O.isSome(draft)) return savedSentence({ draft: draft.value, shared })
   return "Choose a synthetic CSV. Use items_clean.csv or change only its sku heading to Bin X7."
 }
 
 function SaveStatus({ state }: { readonly state: Workspace }) {
   const { access, retry, busy } = state
+  const shared = useAtomValue(sharing)
+  const unchanged = useAtomValue(kept)
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 pt-3 text-sm sm:px-9" role="status">
-      {saveMessage(state)}
+      {saveMessage({ ...state, shared })}
+      {O.isSome(unchanged) ? <span>{keptWords[unchanged.value]}</span> : null}
       {O.isSome(retry) && !busy ? (
         <>
           <Button size="sm" disabled={!access.editable} onClick={() => send(retry.value)}>
@@ -48,6 +71,117 @@ function SaveStatus({ state }: { readonly state: Workspace }) {
         </>
       ) : null}
     </div>
+  )
+}
+
+const stateOf = O.match({
+  onNone: () => SharingState.cases.Private.make({}),
+  onSome: (shared: SharedDraft) => shared.sharing.state
+})
+
+type Shared = Extract<SharingState, { readonly kind: "Shared" }>
+
+/** The way to the online import a shared draft became. */
+function SharedImport({ importId, offered }: Pick<Shared, "importId"> & { readonly offered: boolean }) {
+  return (
+    <>
+      <a className="underline underline-offset-4" href={importAddress(importId, "review")}>
+        Open the online Review
+      </a>
+      {offered ? <span className="text-muted-foreground">{nextFileNote}</span> : null}
+    </>
+  )
+}
+
+/** The one way to end a pause. It names sharing only where resuming sends something. */
+function Resume({ busy, sends }: Pick<Workspace, "busy"> & { readonly sends: boolean }) {
+  return (
+    <Button variant="outline" size="sm" disabled={busy} onClick={resumeSharing}>
+      {sends ? "Resume sharing" : "Resume changes"}
+    </Button>
+  )
+}
+
+/** The words of a draft whose import is gone. Its choices have nowhere to go, so nothing here speaks of sharing. */
+function ImportRemoved({ state: { access, busy } }: { readonly state: Workspace }) {
+  return (
+    <>
+      <span>
+        {importRemoved}
+        {access.paused ? changesPaused : null}
+      </span>
+      {access.paused ? <Resume busy={busy} sends={false} /> : null}
+    </>
+  )
+}
+
+/** Where the draft is, who sees it, and the way to resume or to the online Review. */
+function SharingStatus({ state }: { readonly state: Workspace }) {
+  const { access, busy, draft } = state
+  const now = stateOf(useAtomValue(sharing))
+  const canSend = useAtomValue(sending)
+  const told = useAtomValue(sharingTold)
+  if (access.sharing && O.isNone(draft)) return null
+  return (
+    <>
+      <span>
+        {sharingSentence({ offered: access.sharing, paused: access.paused, sending: canSend, state: now, told })}
+      </span>
+      {access.sharing && access.paused ? <Resume busy={busy} sends={!staysPrivate({ state: now, told })} /> : null}
+      {SharingState.guards.Shared(now) ? <SharedImport importId={now.importId} offered={access.sharing} /> : null}
+    </>
+  )
+}
+
+/** The way to remove this organization's offline work, once the person has read what goes and what stays. */
+function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
+  const state = stateOf(useAtomValue(sharing))
+  const removed = useAtomValue(removedOnline)
+  return (
+    <AlertDialog
+      onOpenChange={(open, details) => {
+        if (!open && details.returnValue === "confirm") forgetWorkspace()
+      }}
+    >
+      <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={busy} />}>
+        Turn off offline access
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Remove this organization’s offline work?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This deletes the local file and all unsent changes for this organization. Other organizations keep their
+            work.{staysOnline({ state, removed })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogClose value="cancel">Keep my work</AlertDialogClose>
+          <AlertDialogClose value="confirm">Remove offline work</AlertDialogClose>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+/** The choice of a file until there is a draft, then the draft. */
+function DraftOrUpload({ state }: { readonly state: Workspace }) {
+  const { access, draft, retry, busy } = state
+  return O.isNone(draft) ? (
+    <OfflineUpload
+      choose={chooseFile}
+      busy={busy}
+      editable={access.editable}
+      onProblem={say}
+      note={access.sharing ? O.some(fileChoiceNote) : O.none()}
+    />
+  ) : (
+    <LocalDraft
+      draft={draft.value}
+      retry={retry}
+      busy={busy || O.isSome(retry)}
+      editable={access.editable}
+      feed={access.feed}
+    />
   )
 }
 
@@ -67,53 +201,27 @@ export interface WorkspacePageProps {
  */
 export function WorkspacePage({ state }: WorkspacePageProps) {
   const { access, draft, retry, busy } = state
+  const removed = useAtomValue(removedOnline)
   return (
     <main className="flex h-dvh min-h-0 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3 text-sm sm:px-9">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <strong>Offline rehearsal</strong>
-          <span>This device only · Never shared</span>
+          {removed ? <ImportRemoved state={state} /> : <SharingStatus state={state} />}
           {!access.editable ? <strong>Read only</strong> : null}
           <span className="text-muted-foreground">
             Access ends <Deadline at={access.deadline} />
           </span>
         </div>
-        <AlertDialog
-          onOpenChange={(open, details) => {
-            if (!open && details.returnValue === "confirm") forgetWorkspace()
-          }}
-        >
-          <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={busy} />}>
-            Turn off offline access
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Remove this organization’s offline work?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This deletes the local file and all unsent changes for this organization. Other organizations keep their
-                work.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogClose value="cancel">Keep my work</AlertDialogClose>
-              <AlertDialogClose value="confirm">Remove offline work</AlertDialogClose>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <TurnOffAccess busy={busy} />
       </header>
       <SaveStatus state={state} />
+      <SharedOutcome editable={access.editable} />
+      {O.isSome(draft) ? (
+        <SharedChoices draft={draft.value} disabled={busy || O.isSome(retry) || !access.editable || !access.sharing} />
+      ) : null}
       <div className="min-h-0 flex-1">
-        {O.isNone(draft) ? (
-          <OfflineUpload choose={chooseFile} busy={busy} editable={access.editable} onProblem={say} />
-        ) : (
-          <LocalDraft
-            draft={draft.value}
-            retry={retry}
-            busy={busy || O.isSome(retry)}
-            editable={access.editable}
-            feed={access.feed}
-          />
-        )}
+        <DraftOrUpload state={state} />
       </div>
     </main>
   )

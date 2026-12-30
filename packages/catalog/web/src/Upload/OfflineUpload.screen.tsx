@@ -20,6 +20,8 @@ export interface OfflineUploadProps {
   readonly busy: boolean
   readonly editable: boolean
   readonly onProblem: (message: string) => void
+  /** What becomes of the file once it is chosen, said beside the picker where there is something to say. */
+  readonly note: O.Option<string>
 }
 
 /**
@@ -38,6 +40,7 @@ export function OfflineUpload(props: OfflineUploadProps) {
           </PageHeaderContent>
         </PageHeader>
         <div className="flex flex-col gap-4 px-4 sm:px-9">
+          {O.isSome(props.note) ? <p className="text-sm">{props.note.value}</p> : null}
           <UploadPicker
             csvOnly
             lead

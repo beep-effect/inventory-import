@@ -56,6 +56,8 @@ export interface OfflineReviewProps {
   readonly choices: ReadonlyArray<MappingChoice>
   readonly decisions: SavedDecisions
   readonly copy: InventoryCopy
+  /** Whether the draft is an import on the server too, which checks it against the inventory there. */
+  readonly shared: boolean
   readonly unsaved: O.Option<{ readonly row: RowId; readonly value: string }>
   readonly busy: boolean
   readonly editable: boolean
@@ -158,30 +160,35 @@ const columns = col.columns([
   })
 ])
 
-const neverSynced = "Inventory has never synced."
-const syncLine = InventoryCopy.$match({
-  NotOffered: () => neverSynced,
-  Unanswered: () => "Inventory check pending.",
-  Answered: ({ answer: { coverage } }) => {
-    if (Coverage.guards.Never(coverage)) return neverSynced
-    const { verifiedAt } = coverage
-    return (
-      <>
-        Inventory last verified{" "}
-        <time dateTime={DateTime.formatIso(verifiedAt)}>
-          {DateTime.formatUtc(verifiedAt, {
-            month: "short",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-            timeZoneName: "short"
-          })}
-        </time>
-        .
-      </>
-    )
-  }
-})
+const withoutCopy = (shared: boolean) =>
+  shared
+    ? "This device has no copy of the inventory. The online Review checks against it."
+    : "Inventory has never synced."
+
+const syncLine = ({ copy, shared }: Pick<OfflineReviewProps, "copy" | "shared">): React.ReactNode =>
+  InventoryCopy.$match(copy, {
+    NotOffered: () => withoutCopy(shared),
+    Unanswered: () => "Inventory check pending.",
+    Answered: ({ answer: { coverage } }) => {
+      if (Coverage.guards.Never(coverage)) return withoutCopy(shared)
+      const { verifiedAt } = coverage
+      return (
+        <>
+          Inventory last verified{" "}
+          <time dateTime={DateTime.formatIso(verifiedAt)}>
+            {DateTime.formatUtc(verifiedAt, {
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+              timeZoneName: "short"
+            })}
+          </time>
+          .
+        </>
+      )
+    }
+  })
 
 /**
  * Count each file row once and mark a comparison pending until the copy of the inventory can settle it.
@@ -214,7 +221,7 @@ export function OfflineReview(props: OfflineReviewProps) {
         <PageHeaderContent>
           <PageHeaderTitle>Review {table.fileName}</PageHeaderTitle>
           <PageHeaderLine>
-            {syncLine(copy)} Provisional totals · {counts.rows} rows ·{" "}
+            {syncLine({ copy, shared: props.shared })} Provisional totals · {counts.rows} rows ·{" "}
             {moneyText({ formatters, text: sums.readyStockValue })} ready stock
           </PageHeaderLine>
         </PageHeaderContent>

@@ -27,14 +27,17 @@ import {
   mayEdit,
   pausedAfter,
   pausesLate,
+  preparedRow,
   refusal,
   selected,
   senderOf
 } from "../../../src/web/Offline/Access.rules.ts"
 import { cleanupOwner } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { verifyProof } from "../../../src/web/Offline/Permission.browser.ts"
+import { Handover } from "../../../src/web/Offline/values/Handover.value.ts"
 import { OfflineIndex, cutoff } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
+import { sharedImport as importId } from "../support/offlineDraft.ts"
 
 const checkedAt = DateTime.makeUnsafe("2026-12-21T12:00:00Z")
 const now = DateTime.addDuration(checkedAt, "2 hours")
@@ -99,6 +102,37 @@ it("locks on rollback or an ambiguous switch and never grants a viewer a write",
   expect(reason({ claim: OfflineClaim.cases.Removed.make(fields), write: false })).toEqual(O.some("Locked"))
 })
 
+// Breaks when a file stays told of sharing although the browser was prepared again while sharing was off, or when
+// preparing again tells a file of sharing, or loses what the stored row knows of it.
+it("keeps what a prepared browser knows of its file, and forgets the promise to share it where sharing is off", () => {
+  const offered = OfflineClaim.cases.Granted.make(Struct.assign(claim, { sharing: true }))
+  const again = Enrollment.make({ scope, grant: SecureRandom.uuidV4Unsafe() })
+  const answer = { enrollment: again, proof, session, member: row.member, cleanupOwner: scope }
+  // No value here is the one a new row starts with, so that a field left out shows.
+  const handover = O.some(
+    Handover.make({ importId, opening: 1, omitted: 1, offered: false, removed: true, resultRead: true })
+  )
+  const told = Prepared.make(
+    Struct.assign(row, {
+      sharingTold: true,
+      paused: true,
+      sharedFile: row.file,
+      pressing: true,
+      leaving: true,
+      handover
+    })
+  )
+  const toldAfter = (input: { readonly claim: OfflineClaim.Granted; readonly stored: O.Option<Prepared> }) =>
+    preparedRow({ ...answer, ...input }).sharingTold
+  expect(toldAfter({ claim: offered, stored: O.some(told) })).toBe(true)
+  expect(toldAfter({ claim, stored: O.some(told) })).toBe(false)
+  expect(toldAfter({ claim: offered, stored: O.some(row) })).toBe(false)
+  expect(toldAfter({ claim: offered, stored: O.none() })).toBe(false)
+  expect(preparedRow({ ...answer, claim: offered, stored: O.some(told) })).toEqual(
+    Prepared.make(Struct.assign(told, { enrollment: again, observed: claim.checkedAt }))
+  )
+})
+
 it("distinguishes a temporary lock from cleanup and unrelated storage notifications", () => {
   const issue = (saved: O.Option<Prepared>) =>
     O.map(enrollmentRefusal({ saved, expected: enrollment }), (error) => error.reason)
@@ -109,6 +143,8 @@ it("distinguishes a temporary lock from cleanup and unrelated storage notificati
   expect(issue(O.some(clearing))).toEqual(O.some("Cleanup"))
   const replacement = Enrollment.make({ scope: account, grant: enrollment.grant })
   expect(issue(O.some(Prepared.make(Struct.assign(clearing, { enrollment: replacement }))))).toEqual(O.some("Changed"))
+  const renewed = Enrollment.make({ scope: enrollment.scope, grant: SecureRandom.uuidV4Unsafe() })
+  expect(issue(O.some(Prepared.make(Struct.assign(row, { enrollment: renewed }))))).toEqual(O.some("Renewed"))
 })
 
 it("fences an old worker across a scope switch, recheck and pending deletion", () => {

@@ -71,6 +71,13 @@ const activityPageScreen = loadChunk(() => import("@/Activity/ActivityPage.scree
 const organizationScreen = loadChunk(() => import("@inventory/access-web/Organization/Organization.screen")).pipe(
   Effect.map((module) => module.Organization)
 )
+// Only the offline rehearsal has a workspace on this device, so no other build carries the code that reads it.
+const deviceDraftScreen =
+  import.meta.env.MODE === "offline-rehearsal" && window.location.hostname === "127.0.0.1"
+    ? O.some(
+        loadChunk(() => import("@/Offline/DeviceDraft.component")).pipe(Effect.map((module) => module.DeviceDraft))
+      )
+    : O.none()
 const showPeopleView = (view: PeopleView) =>
   navigate(PeopleView.is.people(view) ? "/people" : `/people?view=${view}`, { replace: false })
 
@@ -204,6 +211,18 @@ function SessionNotice() {
   )
 }
 
+/** The choices made offline on this device that the open import does not have. */
+function DeviceNotice(props: { readonly importId: O.Option<ImportId> }) {
+  const shown = O.all({ screen: deviceDraftScreen, importId: props.importId })
+  if (O.isNone(shown)) return null
+  const { importId, screen } = shown.value
+  return (
+    <React.Suspense fallback={null}>
+      <LazyScreen screen={screen} props={{ importId }} />
+    </React.Suspense>
+  )
+}
+
 function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URLSearchParams }) {
   const { current, params } = props
   const view = params.get("view")
@@ -219,6 +238,7 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URL
         <OperatorBanner />
         <KeptNotices />
         <SessionNotice />
+        <DeviceNotice importId={AppPath.is["/"](current.path) ? importInAddress(params).id : O.none()} />
         <div className="min-h-0 flex-1">
           <React.Suspense fallback={<PageSkeleton path={current.path} params={params} />}>
             {/* Exercise pages share a path so switching between them keeps their desk open. */}

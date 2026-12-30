@@ -11,11 +11,14 @@ import { sharedStorage, storageText } from "@beep/browser/Storage"
 import { browserLocks } from "@beep/browser/Window"
 
 import { changedKey } from "@inventory/access-web/Session/Session.data"
+import type { Enrollment } from "@inventory/catalog-local/Draft"
 import { holdLock } from "@inventory/client/Locks.browser"
 
+import { choose, enrollmentRefusal, selected } from "./Access.rules.ts"
 import { indexKey } from "./Index.data.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
+import type { Prepared } from "./values/Prepared.value.ts"
 
 const storage = OfflineRefusal.because("Storage")
 
@@ -82,5 +85,28 @@ export const withIndex = <A>(
             })
           )
       })
+    })
+  )
+
+/**
+ * Change the selected membership's row while the grant that asks is still the current one.
+ *
+ * @category programs
+ */
+export const updateRow = <A>(input: {
+  readonly expected: Enrollment
+  readonly run: (edit: {
+    readonly row: Prepared
+    readonly keep: (next: Prepared) => Effect.Effect<void, OfflineRefusal>
+  }) => Effect.Effect<A, OfflineRefusal>
+}): Effect.Effect<A, OfflineRefusal> =>
+  withIndex(
+    Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<A, OfflineRefusal> {
+      const { expected } = input
+      const saved = selected(index)
+      const refused = enrollmentRefusal({ saved, expected })
+      if (O.isSome(refused)) return yield* refused.value
+      const row = yield* Effect.fromOption(saved).pipe(Effect.mapError(storage))
+      return yield* input.run({ row, keep: (next) => put(choose({ index, row: next })) })
     })
   )

@@ -161,6 +161,13 @@ export interface OfflineSite {
 const offlineOrigin = (site: OfflineSite | undefined) => O.flatMap(O.fromUndefinedOr(site), ({ origin }) => origin)
 const offeredFeed = (site: OfflineSite | undefined) => O.flatMap(O.fromUndefinedOr(site), ({ feed }) => feed)
 
+/** Answers only where a draft may be shared, so the page can say so before it prepares the browser. */
+const SharingAvailableRoute = HttpRouter.add(
+  "GET",
+  "/api/draft-sharing/available",
+  Effect.succeed(HttpServerResponse.empty({ status: 204 }))
+)
+
 /**
  * The inventory feed's routes, where the offline rehearsal offers it. No other build carries their code.
  *
@@ -215,11 +222,14 @@ export const makeRoutes = <E, R>(options: {
       : O.match(offlineOrigin(options.offlinePreview), {
           onNone: () => Layer.empty,
           onSome: (origin) =>
-            offlineAccessRoute({
-              origin,
-              feed: O.isSome(offeredFeed(options.offlinePreview)),
-              sharing: options.offlinePreview?.sharing === true
-            })
+            Layer.merge(
+              offlineAccessRoute({
+                origin,
+                feed: O.isSome(offeredFeed(options.offlinePreview)),
+                sharing: options.offlinePreview?.sharing === true
+              }),
+              options.offlinePreview?.sharing === true ? SharingAvailableRoute : Layer.empty
+            )
         }),
     Models.pipe(
       Effect.map((models) => mcpRouteWith(O.some(models.catalogMcp))),
