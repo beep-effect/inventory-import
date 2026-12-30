@@ -181,7 +181,15 @@ export interface DraftStoreShape {
   /** What is written of the import: its start, rows, take-backs and place. */
   readonly read: (importId: ImportKey) => Effect.Effect<DraftRead, StorageUnavailable>
   /**
-   * Writes one import's writes, in order, each at most once by its place. On D1 a reopen moves only the
+   * The places of one import that no write has been made for yet, in any order: what is left to do of a batch the
+   * host hands again after a run that was cut off. Every place of an import the store does not hold is one.
+   */
+  readonly unwritten: (input: {
+    readonly importId: ImportKey
+    readonly places: ReadonlyArray<InputPlace>
+  }) => Effect.Effect<ReadonlyArray<InputPlace>, StorageUnavailable>
+  /**
+   * Writes one import's writes, in order and all at once, each at most once by its place. On D1 a reopen moves only the
    * import's place, its change number and its standing, in the same batch as its Activity line and replay marker.
    * A removing write records Activity, then deletes the import's rows in foreign-key order. On D1 that is
    * importSuggestion, importDecision, importChunk, importDraftFact, importDecisionHistory, importDraftTakenBack, and

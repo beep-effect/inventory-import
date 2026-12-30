@@ -127,6 +127,7 @@ const hosted = Effect.fnUntraced(function* ({
     const compared: DraftStoreShape["compared"] = drafts.compared
     const stored: DraftStoreShape["stored"] = drafts.stored
     const read: DraftStoreShape["read"] = drafts.read
+    const unwritten: DraftStoreShape["unwritten"] = drafts.unwritten
     const write: DraftStoreShape["write"] = drafts.write
     const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = drafts.dropExpiredUpload
     return DraftStore.of({
@@ -137,6 +138,7 @@ const hosted = Effect.fnUntraced(function* ({
       compared,
       stored,
       read,
+      unwritten,
       write,
       dropExpiredUpload
     })

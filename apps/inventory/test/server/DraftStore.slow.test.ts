@@ -217,7 +217,7 @@ const scenario = (importId: ImportId) => {
       decisions: [],
       cleared: [],
       history: [],
-      decisionHistory: [],
+      decisionHistory: O.some([]),
       takenBack: [],
       ...fields
     })
@@ -263,11 +263,11 @@ const scenario = (importId: ImportId) => {
           madeOn: 0
         })
       ],
-      decisionHistory: [ownStep]
+      decisionHistory: O.some([ownStep])
     }),
     counted: draft(3, 1, {
       facts: [DraftFact.cases.Counted.make({ group: true, change: 2, redoes: O.none() })],
-      decisionHistory: [ownStep]
+      decisionHistory: O.some([ownStep])
     }),
     group: draft(1, 1, {
       place: InputPlace.make({ stream: `Group/${importId}/group`, seq: 1 }),
@@ -283,18 +283,18 @@ const scenario = (importId: ImportId) => {
         })
       ],
       decisions: [DecisionRow.make({ row: rowThree, decision: accept, holds: 2, by: marcus })],
-      decisionHistory: [ownStep]
+      decisionHistory: O.some([ownStep])
     }),
     undo: draft(4, 3, {
       facts: [DraftFact.cases.Counted.make({ change: 3, group: false, redoes: O.none() })],
       cleared: [rowTwo],
-      decisionHistory: [undoneStep, groupStep]
+      decisionHistory: O.some([undoneStep, groupStep])
     }),
     match: draft(5, 4, {
       facts: [DraftFact.cases.Matched.make({ matching: 1, change: 4, columns: "[]" })],
       cleared: [rowThree],
       takenBack: [part, part],
-      decisionHistory: [undoneStep, groupStep]
+      decisionHistory: O.some([undoneStep, groupStep])
     }),
     close: draft(6, 5, {
       facts: [DraftFact.cases.Stood.make({ change: 5, standing: "Imported" })],
@@ -351,13 +351,13 @@ const groupInputs = ({
   const group = DraftWrite.make(
     Struct.assign(writes.group, {
       at: DraftPlace.make({ change: countFirst ? 2 : 1, standing: "Open" }),
-      decisionHistory: countFirst ? [ownStep, groupStep] : [ownStep]
+      decisionHistory: O.some(countFirst ? [ownStep, groupStep] : [ownStep])
     })
   )
   const counted = DraftWrite.make(
     Struct.assign(writes.counted, {
       at: DraftPlace.make({ change: countFirst ? 1 : 2, standing: "Open" }),
-      decisionHistory: countFirst ? [ownStep] : [ownStep, groupStep]
+      decisionHistory: O.some(countFirst ? [ownStep] : [ownStep, groupStep])
     })
   )
   return countFirst ? [counted, group] : [group, counted]

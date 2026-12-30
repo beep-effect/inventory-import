@@ -46,7 +46,7 @@ import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNoti
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { MemberId } from "@inventory/kernel/Ids"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { databaseServices } from "./support/database.ts"
 import { editor } from "./support/editor.ts"
@@ -154,7 +154,7 @@ layer(fixture)("D1 draft comparison", (it) => {
         by: editor.id,
         holds: 1
       })
-      const emptyLists = { decisions: [], history: [], cleared: [], decisionHistory: [], takenBack: [] }
+      const emptyLists = { decisions: [], history: [], cleared: [], decisionHistory: O.some([]), takenBack: [] }
       yield* drafts.write([
         DraftWrite.make({
           ...emptyLists,
@@ -173,7 +173,7 @@ layer(fixture)("D1 draft comparison", (it) => {
           facts: [second, recorded],
           decisions: [decision],
           history: [act],
-          decisionHistory: [DecisionHistory.make({ by: editor.id, entry, under: O.none() })]
+          decisionHistory: O.some([DecisionHistory.make({ by: editor.id, entry, under: O.none() })])
         })
       ])
       const read = yield* drafts.read(importId)
@@ -231,7 +231,14 @@ layer(fixture)("D1 draft comparison", (it) => {
       )
       const activity = DraftUploadActivity.make({ by: editor.id, action: "UploadedAFile", detail: "Fixture pieces" })
       const start = DraftStart.make({ organizationId, fileName: head.fileName, needsAtStart: 0, activity })
-      const emptyLists = { decisions: [], history: [], cleared: [], decisionHistory: [], takenBack: [], facts: [] }
+      const emptyLists = {
+        decisions: [],
+        history: [],
+        cleared: [],
+        decisionHistory: O.some([]),
+        takenBack: [],
+        facts: []
+      }
       const acted = { ...emptyLists, importId, kind: ActedWrite.make({}) }
       const decided = DraftWrite.make({
         ...acted,
@@ -276,6 +283,85 @@ layer(fixture)("D1 draft comparison", (it) => {
       yield* drafts.write([decided, cleared])
       const again = yield* drafts.read(importId)
       expect(again).toEqual(after)
+    })
+  )
+  it.effect(
+    "writes one call whole or not at all, a history longer than a piece in its order, and names what is not written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, DraftStore> {
+      const drafts = yield* DraftStore
+      const organizationId = editor.organizationId
+      const importId = ImportId.make("10000000-0000-4000-8000-000000000011")
+      const at = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+      const ofGroup = InputPlace.make({ stream: `Group/${importId}/g1`, seq: 1 })
+      const activity = DraftUploadActivity.make({ by: editor.id, action: "UploadedAFile", detail: "Fixture backlog" })
+      const start = DraftStart.make({ organizationId, fileName: head.fileName, needsAtStart: 0, activity })
+      const steps = A.makeBy(chunkRows + 2, (n) =>
+        DecisionStep.cases.Row.make({
+          row: RowId.make(`row-${n + 2}`),
+          change: n + 1,
+          step: `leave-out-${n + 1}`,
+          flags: '{"out":true}',
+          label: `Équerre "${n}"`,
+          inForce: true,
+          undone: false,
+          undoneAt: 0,
+          redo: false
+        })
+      )
+      const historyBy = (by: string) =>
+        O.some(A.map(steps, (entry) => DecisionHistory.make({ by, entry, under: O.none() })))
+      const row = RowId.make("row-2")
+      const decided = DecisionRow.make({
+        row,
+        decision: RowDecision.fromFlags({ out: true }),
+        by: editor.id,
+        holds: 1
+      })
+      const acted = (seq: number) => ({
+        importId,
+        kind: ActedWrite.make({}),
+        place: at(seq),
+        at: DraftPlace.make({ change: seq - 1, standing: "Open" }),
+        facts: [],
+        decisions: [decided],
+        cleared: [],
+        history: [],
+        takenBack: []
+      })
+      const places = [at(1), at(2), at(3), at(4), ofGroup]
+      const unread = yield* drafts.unwritten({ importId, places })
+      expect(unread).toEqual(places)
+      yield* drafts.write([
+        DraftWrite.make({
+          ...acted(1),
+          decisions: [],
+          kind: StagedWrite.make({ start, fromUpload: false }),
+          decisionHistory: O.none()
+        }),
+        DraftWrite.make({ ...acted(2), decisionHistory: historyBy(editor.id) })
+      ])
+      const read = yield* drafts.mySteps(importId, editor.id, Infinity, Infinity)
+      expect(read).toEqual(A.reverse(steps))
+      const left = yield* drafts.unwritten({ importId, places })
+      expect(left).toHaveLength(3)
+      expect(left).toEqual(expect.arrayContaining([at(3), at(4), ofGroup]))
+      // The second write names a member nobody has, which D1 refuses: the first, sound by itself, is not made either.
+      const refused = yield* drafts
+        .write([
+          DraftWrite.make({ ...acted(3), decisions: [], cleared: [row], decisionHistory: O.none() }),
+          DraftWrite.make({ ...acted(4), decisionHistory: historyBy("mem_nobody") })
+        ])
+        .pipe(Effect.flip, Effect.orDie)
+      expect(refused).toEqual(StorageUnavailable.make({ during: "Write" }))
+      const after = yield* drafts.read(importId)
+      expect(after.decisions).toEqual([decided])
+      expect(after.place.change).toBe(1)
+      const still = yield* drafts.unwritten({ importId, places })
+      expect(still).toHaveLength(3)
+      // A write that brings no history leaves the one there.
+      yield* drafts.write([DraftWrite.make({ ...acted(3), decisionHistory: O.none() })])
+      const kept = yield* drafts.mySteps(importId, editor.id, Infinity, Infinity)
+      expect(kept).toHaveLength(steps.length)
     })
   )
 })
