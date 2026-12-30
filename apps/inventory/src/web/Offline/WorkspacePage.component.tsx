@@ -31,6 +31,7 @@ import {
   forgetWorkspace,
   kept,
   openWorkspace,
+  removedOnline,
   resumeSharing,
   say,
   send,
@@ -40,7 +41,7 @@ import {
 } from "./Offline.runtime.ts"
 import { SharedChoices } from "./SharedChoices.component.tsx"
 import { SharedOutcome } from "./SharedOutcome.component.tsx"
-import { fileChoiceNote, keptWords, nextFileNote } from "./SharedWords.data.ts"
+import { changesPaused, fileChoiceNote, importRemoved, keptWords, nextFileNote } from "./SharedWords.data.ts"
 import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
@@ -92,6 +93,28 @@ function SharedImport({ importId, offered }: Pick<Shared, "importId"> & { readon
   )
 }
 
+/** The one way to end a pause. It names sharing only where resuming sends something. */
+function Resume({ busy, sends }: Pick<Workspace, "busy"> & { readonly sends: boolean }) {
+  return (
+    <Button variant="outline" size="sm" disabled={busy} onClick={resumeSharing}>
+      {sends ? "Resume sharing" : "Resume changes"}
+    </Button>
+  )
+}
+
+/** The words of a draft whose import is gone. Its choices have nowhere to go, so nothing here speaks of sharing. */
+function ImportRemoved({ state: { access, busy } }: { readonly state: Workspace }) {
+  return (
+    <>
+      <span>
+        {importRemoved}
+        {access.paused ? changesPaused : null}
+      </span>
+      {access.paused ? <Resume busy={busy} sends={false} /> : null}
+    </>
+  )
+}
+
 /** Where the draft is, who sees it, and the way to resume or to the online Review. */
 function SharingStatus({ state }: { readonly state: Workspace }) {
   const { access, busy, draft } = state
@@ -104,11 +127,7 @@ function SharingStatus({ state }: { readonly state: Workspace }) {
       <span>
         {sharingSentence({ offered: access.sharing, paused: access.paused, sending: canSend, state: now, told })}
       </span>
-      {access.sharing && access.paused ? (
-        <Button variant="outline" size="sm" disabled={busy} onClick={resumeSharing}>
-          {staysPrivate({ state: now, told }) ? "Resume changes" : "Resume sharing"}
-        </Button>
-      ) : null}
+      {access.sharing && access.paused ? <Resume busy={busy} sends={!staysPrivate({ state: now, told })} /> : null}
       {SharingState.guards.Shared(now) ? <SharedImport importId={now.importId} offered={access.sharing} /> : null}
     </>
   )
@@ -116,7 +135,8 @@ function SharingStatus({ state }: { readonly state: Workspace }) {
 
 /** The way to remove this organization's offline work, once the person has read what goes and what stays. */
 function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
-  const now = stateOf(useAtomValue(sharing))
+  const state = stateOf(useAtomValue(sharing))
+  const removed = useAtomValue(removedOnline)
   return (
     <AlertDialog
       onOpenChange={(open, details) => {
@@ -131,7 +151,7 @@ function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
           <AlertDialogTitle>Remove this organization’s offline work?</AlertDialogTitle>
           <AlertDialogDescription>
             This deletes the local file and all unsent changes for this organization. Other organizations keep their
-            work.{staysOnline(now)}
+            work.{staysOnline({ state, removed })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -181,12 +201,13 @@ export interface WorkspacePageProps {
  */
 export function WorkspacePage({ state }: WorkspacePageProps) {
   const { access, draft, retry, busy } = state
+  const removed = useAtomValue(removedOnline)
   return (
     <main className="flex h-dvh min-h-0 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3 text-sm sm:px-9">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <strong>Offline rehearsal</strong>
-          <SharingStatus state={state} />
+          {removed ? <ImportRemoved state={state} /> : <SharingStatus state={state} />}
           {!access.editable ? <strong>Read only</strong> : null}
           <span className="text-muted-foreground">
             Access ends <Deadline at={access.deadline} />

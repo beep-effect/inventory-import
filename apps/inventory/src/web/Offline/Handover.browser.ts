@@ -36,15 +36,26 @@ const isOf =
 /**
  * The choices this device made for the import that it still lacks, or none where no draft of this member became it.
  *
+ * **Details**
+ *
+ * While sharing is off the device can send none of them, so none holds Import back.
+ *
  * @category programs
  */
 export const deviceDraft = (which: Which): Effect.Effect<O.Option<DeviceChoices>, OfflineRefusal> =>
   readIndex.pipe(
     Effect.map(({ entries }) =>
       A.findFirst(entries, isOf(which)).pipe(
-        O.flatMap(({ handover, pending }) =>
-          O.map(handover, ({ omitted }) => ({ importId: which.importId, left: pending, omitted }))
-        )
+        O.flatMap(({ handover, pending, pressing }) => {
+          // A press without an answer may be saved, and is in neither count yet.
+          const least = pressing ? 1 : 0
+          return O.map(handover, ({ offered, omitted }) => ({
+            importId: which.importId,
+            left: offered ? Num.max(pending, least) : 0,
+            omitted: Num.max(omitted, least),
+            offered
+          }))
+        })
       )
     )
   )
@@ -71,6 +82,7 @@ export const noteImport = (
           Handover.make({
             importId: known.importId,
             omitted: known.omitted,
+            offered: known.offered,
             opening: Num.max(known.opening, input.opening),
             resultRead: known.resultRead || (complete && known.omitted === 0)
           })

@@ -70,6 +70,8 @@ const isSettled = ChoiceDelivery.isAnyOf(["Accepted", "TakenBack", "Cancelled"])
 export const handoverOf = (input: {
   readonly stored: O.Option<Handover>
   readonly shared: SharedDraft
+  /** Whether sharing is on under the grant of this page. */
+  readonly offered: boolean
 }): O.Option<Handover> => {
   const { choices, opening, sharing } = input.shared
   const { state } = sharing
@@ -81,6 +83,7 @@ export const handoverOf = (input: {
     Handover.make({
       importId,
       omitted,
+      offered: input.offered,
       opening: O.match(stored, { onNone: () => opening, onSome: (known) => Num.max(known.opening, opening) }),
       resultRead: omitted === 0 && O.exists(stored, (known) => known.resultRead)
     })

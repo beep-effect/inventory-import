@@ -81,6 +81,8 @@ export const record = (input: {
 export const recordSharing = (input: {
   readonly expected: Enrollment
   readonly latest: () => Saved["sharing"]
+  /** Whether the server offers sharing under this page's grant. */
+  readonly offered: boolean
   /** Whether the draft was read since the last press began, so that `latest` names every choice of this browser. */
   readonly read: boolean
 }) =>
@@ -92,7 +94,7 @@ export const recordSharing = (input: {
       const paused = row.paused || latest.value.sharing.paused
       const pressing = row.pressing && !input.read
       const sharedFile = pressing ? O.none() : fileOnServer(latest.value)
-      const handover = handoverOf({ stored: row.handover, shared: latest.value })
+      const handover = handoverOf({ stored: row.handover, shared: latest.value, offered: input.offered })
       const pending = unsettled(latest.value)
       const next = Prepared.make(Struct.assign(row, { pending, sharedFile, paused, pressing, handover }))
       if (!Eq.equals(next, row)) yield* keep(next)

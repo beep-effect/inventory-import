@@ -114,9 +114,11 @@ describe("what the removal of the offline work leaves online", () => {
       key: UploadKey.make(SecureRandom.uuidV4Unsafe()),
       uploadId: O.none()
     })
-    expect(staysOnline(uploading)).toContain("Colleagues may already see the file.")
-    expect(staysOnline(SharingState.cases.Shared.make({ importId: sharedImport }))).toContain("stays online")
-    expect(staysOnline(SharingState.cases.Private.make({}))).toBe("")
+    expect(staysOnline({ state: uploading, removed: false })).toContain("Colleagues may already see the file.")
+    const shared = SharingState.cases.Shared.make({ importId: sharedImport })
+    expect(staysOnline({ state: shared, removed: false })).toContain("stays online")
+    expect(staysOnline({ state: shared, removed: true })).toBe("")
+    expect(staysOnline({ state: SharingState.cases.Private.make({}), removed: false })).toBe("")
   })
 })
 
@@ -322,11 +324,19 @@ describe("how a choice stands", () => {
 describe("what the online Review says of this device's choices", () => {
   // Breaks when a choice is said to be missing while only its undo or its answer is.
   it("claims no more than this device knows", () => {
-    expect(deviceDraftSentence({ left: 1, omitted: 1 })).toEqual({
+    expect(deviceDraftSentence({ left: 1, omitted: 1, offered: true })).toEqual({
       title: "This import may still lack 1 choice or undo made on this device",
       text: "Colleagues may not see your work as you left it. The offline workspace names each one and what it waits for."
     })
-    expect(deviceDraftSentence({ left: 2, omitted: 2 }).title).toContain("2 choices or undos")
+    expect(deviceDraftSentence({ left: 2, omitted: 2, offered: true }).title).toContain("2 choices or undos")
+  })
+
+  // Breaks when choices that nothing sends any more are said to have come too late for a confirm.
+  it("says that sharing is off instead of a confirm that never was", () => {
+    expect(deviceDraftSentence({ left: 0, omitted: 2, offered: false })).toEqual({
+      title: "Sharing is off, so this import may lack 2 choices or undos made on this device",
+      text: "Nothing more is sent from this device. The offline workspace names each one."
+    })
   })
 })
 

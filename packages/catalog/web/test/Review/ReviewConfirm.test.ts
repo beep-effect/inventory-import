@@ -920,7 +920,7 @@ describe("Import pressed while this tab still has a decision to save", () => {
       const t = yield* pressing(id)
       t.queue(ReviewActEntry.Collection.empty)
       const { registry } = t.page
-      registry.set(deviceChoices, O.some({ importId: id, left: 2, omitted: 2 }))
+      registry.set(deviceChoices, O.some({ importId: id, left: 2, omitted: 2, offered: true }))
       expect(t.pressImport()).toBe(true)
       t.commit()
       yield* settle
@@ -936,9 +936,9 @@ describe("Import pressed while this tab still has a decision to save", () => {
       expect(t.page.confirms.length).toBe(0)
       expect(t.lookedFor).toEqual([`[data-device-choices="${id}"]`])
       // Another import on this device, and choices that came too late, hold nothing back.
-      registry.set(deviceChoices, O.some({ importId: importNo(78), left: 2, omitted: 2 }))
+      registry.set(deviceChoices, O.some({ importId: importNo(78), left: 2, omitted: 2, offered: true }))
       expect(registry.get(deviceWaitingOf(id))).toBe(0)
-      registry.set(deviceChoices, O.some({ importId: id, left: 0, omitted: 1 }))
+      registry.set(deviceChoices, O.some({ importId: id, left: 0, omitted: 1, offered: true }))
       expect(t.pressImport()).toBe(false)
       yield* settle
       expect(t.page.confirms.length).toBe(1)

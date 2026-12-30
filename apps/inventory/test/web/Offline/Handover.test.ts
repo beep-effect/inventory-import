@@ -16,15 +16,16 @@ import { afterEach, vi } from "vitest"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
+import { ChoiceHold, HoldReason } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import { SharingCommand } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
 
 import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
-import { draftOwner as member, openDevice, openTab } from "../support/device.ts"
-import { sharedImport as importId } from "../support/offlineDraft.ts"
-import { until } from "../support/root.ts"
+import { draftOwner as member, openDevice, openTab, typed } from "../support/device.ts"
+import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
+import { settle, until } from "../support/root.ts"
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -81,8 +82,51 @@ describe("the online Review on the device that has the draft", () => {
       const own = yield* online.deviceDraft({ member, importId })
       const ofAnother = yield* online.deviceDraft({ member: MemberKey.make("mem_other/org_prairie"), importId })
       const elsewhere = yield* online.deviceDraft({ member, importId: other })
-      expect(own).toEqual(O.some({ importId, left: 1, omitted: 2 }))
+      expect(own).toEqual(O.some({ importId, left: 1, omitted: 2, offered: true }))
       expect([ofAnother, elsewhere]).toEqual([O.none(), O.none()])
+    })
+  )
+
+  // Breaks when a press whose answer never came is not counted: Import would go ahead without the saved choice.
+  it.live(
+    "counts a press that has no answer yet as one choice",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+      const { device, online, tab } = yield* sharing([])
+      yield* tab.opened
+      const reply = device.holdRequest()
+      tab.runtime.send(typed(device))
+      yield* reply.reached
+      expect(O.map(device.row(), Struct.pick(["pending", "pressing"]))).toEqual(O.some({ pending: 0, pressing: true }))
+      const found = yield* online.deviceDraft({ member, importId })
+      expect(O.map(found, Struct.pick(["left", "omitted"]))).toEqual(O.some({ left: 1, omitted: 1 }))
+    })
+  )
+
+  // Breaks when Import waits for a choice that nothing can send any more, or the page keeps quiet about it.
+  it.live(
+    "holds nothing back once sharing is off again, and still counts the held and the sent choice",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+      const why = HoldReason.cases.CellChanged.make({ mine: "8", reads: O.some("9"), by: O.none() })
+      const held = ChoiceDelivery.cases.Unsent.make({ held: O.some(ChoiceHold.make({ shown: O.none(), why })) })
+      const sent = ChoiceDelivery.cases.Sent.make({ sent: yield* frozen() })
+      const { device, online, tab } = yield* sharing([held, sent])
+      const waits = yield* online.deviceDraft({ member, importId })
+      expect(O.map(waits, Struct.pick(["left", "omitted"]))).toEqual(O.some({ left: 2, omitted: 2 }))
+      MutableRef.set(device.site, { kind: "Granted", role: "editor", sharing: false })
+      tab.runtime.openWorkspace("Recheck")
+      yield* tab.opened
+      yield* Effect.replicateEffect(settle, 20, { discard: true })
+      const found = yield* online.deviceDraft({ member, importId })
+      expect(O.map(found, Struct.pick(["left", "omitted"]))).toEqual(O.some({ left: 0, omitted: 2 }))
+      yield* online.noteImport({ member, importId, opening: 1, resultShown: false })
+      const noted = yield* online.deviceDraft({ member, importId })
+      expect(noted).toEqual(found)
+      MutableRef.set(device.site, { kind: "Granted", role: "editor", sharing: true })
+      tab.runtime.openWorkspace("Recheck")
+      yield* tab.opened
+      yield* Effect.replicateEffect(settle, 20, { discard: true })
+      const again = yield* online.deviceDraft({ member, importId })
+      expect(again).toEqual(waits)
     })
   )
 

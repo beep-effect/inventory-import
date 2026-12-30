@@ -261,17 +261,20 @@ const pausedSentence = SharingState.match({
   Refused: () => "On this device only. Sending is paused because your access changed."
 })
 
-/**
- * What the removal of this device's work leaves online, or nothing where the file never left the device.
- *
- * @category formatting
- */
-export const staysOnline = SharingState.match({
+const leftOnline = SharingState.match({
   Private: () => "",
   Uploading: () => " Colleagues may already see the file. If they do, it stays online.",
   Shared: () => " The shared import stays online.",
   Refused: () => ""
 })
+
+/**
+ * What the removal of this device's work leaves online, or nothing where no import is there.
+ *
+ * @category formatting
+ */
+export const staysOnline = ({ state, removed }: { readonly state: SharingState; readonly removed: boolean }): string =>
+  removed ? "" : leftOnline(state)
 
 /**
  * Whether a draft stays on this device although sharing is offered: its file was chosen while sharing was off.
@@ -371,14 +374,21 @@ export const savedSentence = (input: { readonly draft: Draft; readonly shared: O
  * **Details**
  *
  * `left` choices can still get in, so they hold Import back. Once none is left, the rest came too late for a confirm.
+ * While sharing is off none of them can get in.
  *
  * @category formatting
  */
 export const deviceDraftSentence = (input: {
   readonly left: number
   readonly omitted: number
+  readonly offered: boolean
 }): { readonly title: string; readonly text: string } => {
-  const { left, omitted } = input
+  const { left, offered, omitted } = input
+  if (!offered)
+    return {
+      title: `Sharing is off, so this import may lack ${plural(omitted, "choice or undo", "choices or undos")} made on this device`,
+      text: "Nothing more is sent from this device. The offline workspace names each one."
+    }
   return left > 0
     ? {
         title: `This import may still lack ${plural(left, "choice or undo", "choices or undos")} made on this device`,

@@ -24,6 +24,7 @@ import { browserWindow } from "@beep/browser/Window"
 
 import { changedKey } from "@inventory/access-web/Session/Session.data"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
@@ -120,6 +121,14 @@ export const sending = Atom.make(false).pipe(Atom.keepAlive)
 export const outcome = Atom.make<O.Option<Outcome>>(O.none()).pipe(Atom.keepAlive)
 
 /**
+ * Whether the server said that the shared import is gone, when this page last read it. Anyone who may import can remove
+ * one that was not confirmed. The draft here stays.
+ *
+ * @category constants
+ */
+export const removedOnline = Atom.make(false).pipe(Atom.keepAlive)
+
+/**
  * Why the last press changed nothing. None from the next press on, whether that one is saved or not.
  *
  * @category constants
@@ -156,6 +165,8 @@ let handover: Prepared["handover"] = O.none()
 let askedOpening = 0
 // The server answered this page's own check, and the connection was not lost since.
 let reachable = false
+// Whether the server offers sharing under this page's grant.
+let offered = false
 // One read of the shared import at a time, and whether the last one found a confirm whose Result is still being written.
 let looking = false
 let awaited = false
@@ -178,6 +189,7 @@ const retire = () => {
   handover = O.none()
   askedOpening = 0
   reachable = false
+  offered = false
   looking = false
   awaited = false
   shownResult = false
@@ -188,6 +200,7 @@ const retire = () => {
   localRegistry.set(sending, false)
   localRegistry.set(sharing, O.none())
   localRegistry.set(sharingTold, false)
+  localRegistry.set(removedOnline, false)
   localRegistry.set(kept, O.none())
 }
 const shared = () => localRegistry.get(sharing)
@@ -344,6 +357,7 @@ const read = (input: {
           ? O.some(copyGoneNote)
           : O.map(retry, () => "Not saved. Your last change is still in this tab.")
         show(View.Workspace({ access: accessNow(access), draft, message, busy: false, retry }))
+        nameOmitted()
         goOn()
         lookAtImport()
       }
@@ -371,7 +385,7 @@ const notice = (revision: number) => {
 
 const keepReport = (input: { readonly expected: Enrollment; readonly read: boolean }) =>
   run(
-    recordSharing({ ...input, latest: shared }).pipe(
+    recordSharing({ ...input, offered, latest: shared }).pipe(
       Effect.ignore({
         log: "Debug",
         message: "The page did not save the worker's pause. The next read copies it again."
@@ -440,7 +454,9 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     watching = O.some(enrollment)
     handover = access.row.handover
     wasShared = O.isSome(handover)
-    reachable = mode !== "Local"
+    // Reopening the last save asks for no new check, and a page checked before may still read the import.
+    reachable = O.contains(checked, enrollment.grant)
+    offered = access.sharing
     if (!O.contains(comparedScope, enrollment.scope)) forgetOutcome()
     // The last answer outlives a reconnect of the same membership, and nothing else.
     if (!access.feed || !O.contains(comparedScope, enrollment.scope)) forgetComparison()
@@ -712,8 +728,10 @@ const onceDrawn = () => {
   O.map(browserWindow(), (page) => page.requestAnimationFrame(() => page.requestAnimationFrame(drawn)))
 }
 
-// A choice that joins the list was not on screen yet.
+// A choice that joins the list was not on screen yet. Without a draft there is no list to read: a page that is still
+// opening keeps the one it has.
 const nameOmitted = () => {
+  if (!O.exists(workspace(), ({ draft }) => O.isSome(draft))) return
   localRegistry.get(outcome).pipe(
     O.filter(({ gone, omitted }) => !gone && !Eq.equals(omitted, omittedNow())),
     O.map((found) => {
@@ -725,6 +743,7 @@ const nameOmitted = () => {
 }
 
 const showOutcome = (view: ImportView) => {
+  localRegistry.set(removedOnline, false)
   awaited = isBeingWritten(view)
   handover = withOpening({ stored: handover, importId: view.id, opening: confirmsOf(view) })
   shownResult = false
@@ -743,7 +762,15 @@ const sharedImport = () =>
     O.map(({ importId, state }) => ({ importId, member: state.access.row.member }))
   )
 
-/** Read the shared import once: whoever confirmed it, its stored Result is shown here. A failed read changes nothing. */
+/** What an answered read or a failed one changes on the page. Only the server's own word says that the import is gone. */
+const showImport = Result.match({
+  onSuccess: showOutcome,
+  onFailure: (problem: OfflineRefusal | ImportNotFound) => {
+    if (ImportNotFound.is(problem)) localRegistry.set(removedOnline, true)
+  }
+})
+
+/** Read the shared import once: whoever confirmed it, its stored Result is shown here. */
 const lookAtImport = () => {
   if (!reachable || looking) return
   O.map(sharedImport(), (which) => {
@@ -756,12 +783,12 @@ const lookAtImport = () => {
             Effect.ignore({ log: "Debug", message: "The page did not save how often the import was confirmed." })
           )
         ),
-        Effect.option,
+        Effect.result,
         Effect.map((found) => {
           if (token !== generation) return
           looking = false
           // The copy may have gone while the server was asked, and another file may be an import of its own by now.
-          if (O.exists(sharedImport(), ({ importId }) => importId === which.importId)) O.map(found, showOutcome)
+          if (O.exists(sharedImport(), ({ importId }) => importId === which.importId)) showImport(found)
           else lookAtImport()
         })
       )
@@ -778,6 +805,7 @@ const forgetShared = () => {
   shownResult = false
   staying = O.none()
   handover = O.none()
+  localRegistry.set(removedOnline, false)
   localRegistry.update(
     outcome,
     O.map((found) => ({ ...found, gone: true }))

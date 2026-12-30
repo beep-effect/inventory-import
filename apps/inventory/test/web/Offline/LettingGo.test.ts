@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { afterEach, vi } from "vitest"
@@ -289,6 +290,37 @@ describe("the copy of a draft whose import was confirmed", () => {
     })
   )
 
+  // Breaks when the list is read before the draft is back on screen: it is empty then, and the copy goes with its choices.
+  it.live(
+    "keeps the missing choices named while the last save is reopened",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [tooLate], stored: true })
+      // The worker heard of the confirm already, so nothing else makes the page read the list again.
+      MutableRef.update(
+        device.shared,
+        O.map((record) => SharedDraft.make(Struct.assign(record, { opening: 1 })))
+      )
+      MutableRef.set(device.draws, false)
+      const tab = yield* openTab({ online: true })
+      yield* until(() => O.isSome(outcomeOn(tab)))
+      yield* tab.opened
+      device.hasRoom(false)
+      tab.runtime.send(typed(device))
+      yield* tab.opened
+      device.hasRoom(true)
+      const server = MutableRef.getAndSet(device.imported, O.none())
+      MutableRef.set(device.draws, true)
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      yield* rest
+      expect([isKept(device), O.map(outcomeOn(tab), ({ omitted }) => omitted.length)]).toEqual([true, O.some(1)])
+      MutableRef.set(device.imported, server)
+      tab.look()
+      yield* until(() => isGone(device))
+      expect(O.map(outcomeOn(tab), ({ omitted }) => omitted.length)).toEqual(O.some(1))
+    })
+  )
+
   // Breaks when the browser's index is not asked again, so that a tab with an old view of it deletes the draft.
   it.live(
     "stays when the index does not say that the Result was read",
@@ -300,6 +332,34 @@ describe("the copy of a draft whose import was confirmed", () => {
       const owner = { share: () => Effect.fail(OfflineRefusal.make({ reason: "Save" })) }
       const went = yield* letGo({ expected: enrollment, owner, draft, resultShown: false })
       expect([went, isKept(device)]).toEqual([false, true])
+    })
+  )
+})
+
+describe("the copy of a draft whose import was removed online", () => {
+  // Breaks when the page takes any failed read for a removal, never says so, or lets the copy go.
+  it.live(
+    "stays, and the page says so only on the server's own word",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [ChoiceDelivery.cases.Unsent.make({})], stored: false })
+      const server = MutableRef.getAndSet(device.imported, O.none())
+      const tab = yield* openTab({ online: true })
+      const saysRemoved = () => tab.runtime.localRegistry.get(tab.runtime.removedOnline)
+      yield* rest
+      expect(saysRemoved()).toBe(false)
+      MutableRef.set(device.removed, true)
+      tab.look()
+      yield* rest
+      expect([saysRemoved(), isKept(device), letGoes(device)]).toEqual([true, true, 0])
+      // A server that cannot be read later takes nothing back, and one that has the import does.
+      MutableRef.set(device.removed, false)
+      tab.look()
+      yield* rest
+      expect(saysRemoved()).toBe(true)
+      MutableRef.set(device.imported, server)
+      tab.look()
+      yield* rest
+      expect(saysRemoved()).toBe(false)
     })
   )
 })

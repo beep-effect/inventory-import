@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -27,6 +28,13 @@ export class Handover extends S.Opaque<Handover, { readonly brand: unique symbol
       description: "How often the import had been confirmed when it was last read here"
     }),
     omitted: S.Natural.annotateKey({ description: "Choices or undos of this device that the import does not have" }),
+    offered: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(true)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(true)),
+      S.annotateKey({
+        description: "Sharing was on when the offline page last checked. While it is off nothing is sent"
+      })
+    ),
     resultRead: S.Boolean.annotateKey({ description: "The stored Result was on screen, with no choice left to name" })
   }).pipe(
     $I.annotate("Handover", {
@@ -45,6 +53,7 @@ export declare namespace Handover {
     readonly importId: ImportId.Encoded
     readonly opening: number
     readonly omitted: number
+    readonly offered?: boolean
     readonly resultRead: boolean
   }
 }

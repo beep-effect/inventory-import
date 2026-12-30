@@ -96,6 +96,14 @@ export const chosenUnshared =
   "On this device only. The file was chosen while sharing was off, so it stays on this device."
 
 /**
+ * What the person reads once the server said that the shared import is gone.
+ *
+ * @category constants
+ */
+export const importRemoved =
+  "The shared import was removed online. This copy stays on this device until you turn off offline access."
+
+/**
  * Added while a file that is never sent waits for the person's access.
  *
  * @category constants

@@ -33,6 +33,8 @@ import { vi } from "vitest"
 import { OfflineAnswer, OfflineClaim, OfflineRequest } from "@inventory/access-contract/Session/OfflineAccess.payload"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { confirmBlock } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
@@ -48,6 +50,7 @@ import {
   Start
 } from "@inventory/catalog-local/Draft"
 import type { LockAsked } from "@inventory/client/Locks.browser"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import { MemberKey } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
@@ -140,6 +143,8 @@ interface Device {
   readonly erase: (scope: ProgressScope) => Effect.Effect<void, string>
   /** The shared import as the server has it, or none while it cannot be read. */
   readonly imported: MutableRef.MutableRef<O.Option<ImportView>>
+  /** Whether the server says that the import is gone, where it has none. */
+  readonly removed: MutableRef.MutableRef<boolean>
   /** Whether the browser draws the page. It draws nothing of a hidden one. */
   readonly draws: MutableRef.MutableRef<boolean>
   readonly draftId: string
@@ -273,7 +278,17 @@ const answering = (input: {
   return { granted, respond }
 }
 
-/** The server's answer about the shared import, which it does not find where the test gives none. */
+const importGone = S.encodeEffect(ImportNotFound)(
+  ImportNotFound.make({
+    detail: ReviewFailure.cases.MissingImport.make({}),
+    organizationId: OrganizationId.make("org_prairie")
+  })
+).pipe(
+  Effect.orDie,
+  Effect.map((wire) => Response.json(wire, { status: 404 }))
+)
+
+/** The server's answer about the shared import: a 404 that says nothing of it where the test gives none. */
 const importAnswer = O.match({
   onNone: () => Effect.succeed(refused(404)),
   onSome: (view: ImportView) =>
@@ -490,6 +505,7 @@ export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?
     return MutableRef.getAndSet(eraseFails, false) ? Effect.fail("the browser") : Effect.void
   }
   const imported = MutableRef.make(O.none<ImportView>())
+  const removed = MutableRef.make(false)
   const draws = MutableRef.make(true)
   const bytes = yield* Effect.promise(() => sample.arrayBuffer())
   const hash = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes))
@@ -523,11 +539,9 @@ export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?
     Effect.map(HttpServerResponse.fromWeb),
     HttpEffect.toWebHandler
   )
-  const serveImport = Effect.suspend(() => imported.pipe(MutableRef.get, importAnswer)).pipe(
-    Effect.tap(imports.pass),
-    Effect.map(HttpServerResponse.fromWeb),
-    HttpEffect.toWebHandler
-  )
+  const serveImport = Effect.suspend(() =>
+    MutableRef.get(removed) ? importGone : imported.pipe(MutableRef.get, importAnswer)
+  ).pipe(Effect.tap(imports.pass), Effect.map(HttpServerResponse.fromWeb), HttpEffect.toWebHandler)
   const unreachable = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("the network"))
   const answerFetch: typeof fetch = (to, init) => {
     const request = new globalThis.Request(to, init)
@@ -588,6 +602,7 @@ export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?
     erase,
     eraseFails,
     imported,
+    removed,
     draws,
     draftId,
     scope: enrollment.scope,

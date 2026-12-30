@@ -24,7 +24,7 @@ import { ChoiceHold, HoldReason, ShownImport } from "@inventory/catalog-domain/D
 import { WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { KeptBecause } from "@inventory/catalog-local/Draft"
 
-import { View, kept, outcome, sending, sharing } from "../../../src/web/Offline/Offline.runtime.ts"
+import { View, kept, outcome, removedOnline, sending, sharing } from "../../../src/web/Offline/Offline.runtime.ts"
 import type { Access } from "../../../src/web/Offline/Permission.browser.ts"
 import { omittedLines, storedResult } from "../../../src/web/Offline/SharedOutcome.rules.ts"
 import { WorkspacePage } from "../../../src/web/Offline/WorkspacePage.component.tsx"
@@ -49,6 +49,8 @@ const drawn = Effect.fnUntraced(function* (input: {
   readonly kept?: KeptBecause
   /** Whether a colleague confirmed the import, and whether the copy here is gone since. */
   readonly confirmed?: "Copy here" | "Copy gone"
+  /** Whether the server said that the import is gone. */
+  readonly removed?: boolean
 }): Effect.fn.Return<string> {
   const draft = yield* draftWith({ reviewing: true, presses: [typeQuantity("3846")] })
   const { row } = yield* preparedRow({ draftId: draft.source.id })
@@ -73,6 +75,7 @@ const drawn = Effect.fnUntraced(function* (input: {
     )
   )
   registry.set(sending, true)
+  registry.set(removedOnline, input.removed === true)
   registry.set(kept, O.fromUndefinedOr(input.kept))
   const state = View.Workspace({
     access,
@@ -189,6 +192,33 @@ describe("the page of a shared draft", () => {
       expect(html).toContain("This choice is already shared. Take it back in the online Review.")
       expect(html).toMatch(/<a [^>]*href="[^"]*review"/u)
       expect(buttons(html)).toEqual([off])
+    })
+  )
+})
+
+describe("the page of an import that was removed online", () => {
+  // Breaks when the page still says that the import is shared, links to it, or promises another file once it is confirmed.
+  it.effect(
+    "says so and no longer leads to it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* drawn({ delivery: unsent, removed: true })
+      expect(html).toContain(
+        "The shared import was removed online. This copy stays on this device until you turn off offline access."
+      )
+      expect(html).not.toContain("Shared with colleagues")
+      expect(html).not.toContain("Open the online Review")
+      expect(html).not.toContain("once this import is confirmed")
+      expect(html).toContain("Quantity on hand, row 2: 3846")
+    })
+  )
+
+  // Breaks when a paused draft cannot be changed again, or its button promises to share.
+  it.effect(
+    "still lets the person resume their changes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* drawn({ delivery: unsent, removed: true, access: { editable: false, paused: true } })
+      expect(html).toContain("Changes are paused because your access changed.")
+      expect(buttons(html)).toEqual(["Resume changes", off])
     })
   )
 })

@@ -24,10 +24,11 @@ import { SharingCommand } from "@inventory/catalog-local/Draft"
 
 import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { sharingSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
+import { confirmedImport } from "../support/confirmedImport.ts"
 import type { SiteAnswer } from "../support/device.ts"
 import { draftAccount, draftOwner, openDevice, openTab, typed } from "../support/device.ts"
 import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
-import { until } from "../support/root.ts"
+import { settle, until } from "../support/root.ts"
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -582,6 +583,25 @@ describe("a press that could not be saved", () => {
       assertNone(retry(tab))
       expect(senders(device)).toEqual([dana])
       expect(device.asked).toHaveLength(1)
+    })
+  )
+
+  // Breaks when the reopened page goes on sending and never reads the import again: its Result would not be shown.
+  it.live(
+    "still reads the Result of the shared import after the last save is reopened",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.shared, O.some(sharedWith({ device, paused: false, deliveries: [] })))
+      MutableRef.set(device.draws, false)
+      const tab = yield* openTab({ online: true })
+      yield* notSaved({ device, tab })
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      MutableRef.set(device.imported, O.some(confirmedImport({ stored: true, status: "Imported" })))
+      tab.look()
+      yield* Effect.replicateEffect(settle, 20, { discard: true })
+      const found = tab.runtime.localRegistry.get(tab.runtime.outcome)
+      expect(O.map(found, ({ result }) => result.importedBy)).toEqual(O.some("Lee Marsh"))
     })
   )
 
