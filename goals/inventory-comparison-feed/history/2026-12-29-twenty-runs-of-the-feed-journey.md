@@ -109,6 +109,35 @@ to 00:36:59, and after run 8, from 00:49:07 to 01:30:29. Three diagnostic runs a
 00:38:52 and 00:40:19) had temporary logging and stopped on purpose after the first sync. They explained
 [the first sync](2026-12-29-what-the-feed-costs-an-import.md#first-sync).
 
+## The series that ended at its third run, which does not count
+
+The first series of the stronger drills ran at `87397bcfa3`. Two runs passed and the third failed. The repair changed the
+revision, so neither of the two counts.
+
+| # | Started (UTC) | Seconds | Result | First sync | Relay passes | Load at start |
+| ---: | --- | ---: | --- | ---: | ---: | --- |
+| 1 | 09:40:45 | 259 | passed | 6,797 ms | 285 and 369 ms | 21 (46 GiB free) |
+| 2 | 09:45:04 | 253 | passed | 6,733 ms | 263 and 140 ms | 27 (44 GiB free) |
+| 3 | 09:50:07 | 224 | failed | not read | not read | 17 (26 GiB free) |
+
+**What failed.** "The held read ended without an answer." The drill removes a member while Electric holds the member's read,
+and then looks for the 403. In run 3 the browser had dropped that read before the inventory changed.
+
+**The mistake was in the drill.** When a held read is answered, the page asks for the next one at once. It also stores the answer
+and then asks for the place of the organization's change log. The drill took the first request as its sign to remove the member.
+If the removal comes before the second request, the server refuses it with 403. The page then stops reading and drops the held
+read. That is what the page should do, and nothing was released to the removed member.
+
+Run 3 kept no list of its requests, so this order was not read from it. It was made to happen on purpose afterwards. With
+temporary logging and the question about the log's place delayed by 1.5 seconds, the drill failed with the same message.
+The log shows the removal, the 403 and the dropped read in that order. Without the delay the question came 0.1 seconds after
+the held read began.
+
+**The repair.** The drill now removes the member only after the page has had its answer about the log's place. The
+rest of the drill is unchanged. The read must still be open when the inventory changes, and must still answer 403 without the item.
+Under the same delay the repaired drill passed twice.
+No automated test holds this order.
+
 ## What the drills do
 
 | Drill | How the fault is made | What must hold |
@@ -119,7 +148,7 @@ to 00:36:59, and after run 8, from 00:49:07 to 01:30:29. Three diagnostic runs a
 | Slot lost | Electric is stopped, its replication slot is dropped, a cost is stored and relayed, and it is started | The browser's place in the copy is refused, it reads from the start, and the rest is the same |
 | Missed update | One row of the copy is given an older cost by hand in PostgreSQL | The digest is refused. A question the page asks after that still shows the old cost and the old verified time. The relay then rebuilds the copy |
 | Log replaced | The change log gets a new source by hand in the local D1 file | The old place is refused and a new generation is read |
-| Member removed | The member is removed while their read is held open | The held read answers 403 without the item |
+| Member removed | The member is removed while their read is held open and the page has checked the answer before it | The held read answers 403 without the item |
 | Two organizations | One browser asks for one address as a member of each in turn | Each answer holds that organization's cost alone |
 | Unreadable change, missed change | One waiting entry of the change log is spoiled, and later one is removed, by hand in the local D1 file | Its own organization stops and keeps its last copy. The other takes its change in the same pass. With the entry back, the first goes on |
 | Session ended | Every session is ended by hand in the local D1 file | The read that answered 200 a moment before answers 401 with nothing in it |
