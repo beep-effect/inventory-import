@@ -6,7 +6,6 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -50,7 +49,11 @@ const notes = (db: DatabaseShape) =>
     .pipe(Effect.map(A.map((row) => row.value)))
 
 /** The locks go last, after every database of the test let its own go. */
-const browserTwin = webLocksTwin.pipe(Effect.andThen(indexedDbTwin))
+const browserTwin = Effect.gen(function* () {
+  const { held } = yield* webLocksTwin
+  const disk = yield* indexedDbTwin
+  return { ...disk, held }
+})
 const full = DatabaseFailure.make({ during: "Transaction", because: "Full" })
 
 it.live(
@@ -87,9 +90,7 @@ it.live(
       disk.leave(0)
       yield* write({ db: db, value: "refused" }).pipe(Effect.flip, Effect.orDie)
       yield* db.discard
-      const locks = yield* Effect.promise(() => navigator.locks.query())
-      assertDefined(locks.held)
-      expect(A.map(locks.held, (lock) => lock.name)).toContain(dataDir)
+      expect(disk.held()).toEqual([dataDir])
       disk.free()
       yield* db.open("Writing")
       const kept = yield* notes(db)
