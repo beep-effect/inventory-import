@@ -198,7 +198,6 @@ const journeys: ReadonlyArray<string> = [
   "Username",
   "BrowserHandoff",
   "ImportSeries",
-  "ApiReference",
   "GridKeys",
   "UiVerification"
 ]
