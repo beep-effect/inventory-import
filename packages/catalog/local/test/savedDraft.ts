@@ -49,7 +49,7 @@ export const runDraft = (command: Request["command"]): Effect.Effect<Outcome, Da
   execute({
     request: Request.make({ enrollment, tab, owner, id: SecureRandom.uuidV4Unsafe(), command }),
     guard: Effect.void
-  })
+  }).pipe(Effect.catchTag("DraftUnreadable", Effect.die))
 
 /** The file itself, before anyone edited it. */
 export const draftSource = Source.decodeEffect({ id: draftId, start, chunks })
@@ -63,25 +63,35 @@ export const otherSource = Source.decodeEffect({
   chunks: [{ seq: 0, rows: [{ rowNumber: 2, cells: others }] }]
 })
 
-/** Saves the file with one edit that was never sent, and returns the draft as it is stored. */
-export const stageDraft = Effect.fnUntraced(function* (): Effect.fn.Return<
-  O.Option<Draft>,
-  DatabaseFailure | S.SchemaError,
-  Database
-> {
-  const source = yield* draftSource
-  yield* runDraft(Command.cases.Stage.make({ source }))
-  yield* runDraft(
-    Command.cases.Apply.make({
-      id: draftId,
-      revision: 0,
-      change: Change.cases.Edit.make({
-        row: RowId.make("row-2"),
-        patch: Patch.cases.Edit.make({ column: "quantityOnHand", value: "3999" }),
-        observed: "3845"
-      })
+/** The same rows, read from a sheet of a workbook that somebody named as a CSV. */
+export const workbookSource = Source.decodeEffect({
+  id: draftId,
+  start: { ...start, head: { ...start.head, kind: "Xlsx", sheet: "Stock" } },
+  chunks
+})
+
+/** Types a quantity into the one row, as it was read from the file. */
+export const typesQuantity = (input: { readonly revision: number; readonly value: string }) =>
+  Command.cases.Apply.make({
+    id: draftId,
+    revision: input.revision,
+    change: Change.cases.Edit.make({
+      row: RowId.make("row-2"),
+      patch: Patch.cases.Edit.make({ column: "quantityOnHand", value: input.value }),
+      observed: "3845"
     })
-  )
+  })
+
+/** Saves a file with one edit that was never sent, and returns the draft as it is stored. */
+export const stageEdited = Effect.fnUntraced(function* (
+  file: typeof draftSource
+): Effect.fn.Return<O.Option<Draft>, DatabaseFailure | S.SchemaError, Database> {
+  const source = yield* file
+  yield* runDraft(Command.cases.Stage.make({ source }))
+  yield* runDraft(typesQuantity({ revision: 0, value: "3999" }))
   const { draft } = yield* runDraft(Command.cases.Read.make({}))
   return draft
 })
+
+/** Saves the CSV with one edit that was never sent, and returns the draft as it is stored. */
+export const stageDraft = stageEdited(draftSource)

@@ -13,13 +13,16 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { Compare, Enrollment, Reply, Start, comparedAtOnce } from "@inventory/catalog-local/Draft"
+import { Compare, Enrollment, Reply, Start, Unopened, comparedAtOnce } from "@inventory/catalog-local/Draft"
 
 const { Serve } = Start.cases
 const schemas: R.ReadonlyRecord<string, S.Codec<unknown, unknown>> = {
   Compare,
   Compared: Reply.cases.Compared,
-  Start
+  Failed: Reply.cases.Failed,
+  Owner: Reply.cases.Owner,
+  Start,
+  Unopened
 }
 
 describe("what a tab and the worker say to each other", () => {
@@ -38,6 +41,26 @@ describe("what a tab and the worker say to each other", () => {
       const offered = yield* S.encodeEffect(Serve)(Serve.make({ enrollment: Enrollment.make(enrollment), feed: true }))
       const start = yield* S.decodeEffect(Serve)(Struct.omit(offered, ["feed"]))
       expect(start.feed).toBe(false)
+    })
+  )
+
+  // Breaks when a tab cannot read a worker that says neither, because it is of the build before.
+  it.effect(
+    "reads a worker that gives no reason and no access as one that refused and one that saves",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const { Failed, Owner } = Reply.cases
+      const id = "9b2f6c1e-4d1a-4c7e-8f0b-2a6d5e3c1b7a"
+      const enrollment = Enrollment.make({ scope: Str.repeat("a", 64), grant: id })
+      const full = yield* S.encodeEffect(Failed)(Failed.make({ enrollment, owner: id, tab: id, id, because: "Full" }))
+      const failed = yield* S.decodeEffect(Failed)(Struct.omit(full, ["because"]))
+      const reading = yield* S.encodeEffect(Owner)(Owner.make({ enrollment, owner: id, applied: 0, access: "Reading" }))
+      const owner = yield* S.decodeEffect(Owner)(Struct.omit(reading, ["access"]))
+      expect([full.because, failed.because, reading.access, owner.access]).toEqual([
+        "Full",
+        "Refused",
+        "Reading",
+        "Writing"
+      ])
     })
   )
 

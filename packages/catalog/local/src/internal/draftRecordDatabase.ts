@@ -24,6 +24,7 @@ import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/Shar
 import type { Source } from "../Draft.schema.ts"
 import type { DraftRecordShape, KeptDraft } from "./draftRecord.ts"
 import { DraftRecord } from "./draftRecord.ts"
+import type { DraftUnreadable } from "./draftUnreadable.ts"
 import { readSource } from "./privateRows.ts"
 import type { SharedRows } from "./sharedRows.ts"
 import { claimShared, readShared, saveShared } from "./sharedRows.ts"
@@ -59,7 +60,7 @@ export const openRecord = Effect.fn("DraftRecord.open")(function* (
   const held = Effect.fnUntraced(function* (of: {
     readonly tx: Builders
     readonly draftId: Uuid
-  }): Effect.fn.Return<O.Option<SharedRows>, DatabaseFailure | S.SchemaError> {
+  }): Effect.fn.Return<O.Option<SharedRows>, DatabaseFailure | DraftUnreadable> {
     yield* guard
     const found = yield* readShared(of)
     return O.filter(found, (rows) => O.contains(rows.run, run))
@@ -68,7 +69,7 @@ export const openRecord = Effect.fn("DraftRecord.open")(function* (
   const sourceOf = Effect.fnUntraced(function* (of: {
     readonly tx: Builders
     readonly draftId: Uuid
-  }): Effect.fn.Return<O.Option<Source>, DatabaseFailure | S.SchemaError> {
+  }): Effect.fn.Return<O.Option<Source>, DatabaseFailure | DraftUnreadable> {
     const known = yield* Ref.get(file)
     if (O.exists(known, ({ id }) => id === of.draftId)) return known
     const read = yield* readSource({ tx: of.tx, id: of.draftId })
@@ -81,7 +82,7 @@ export const openRecord = Effect.fn("DraftRecord.open")(function* (
     DatabaseFailure
   > {
     return yield* db.transaction(
-      Effect.fnUntraced(function* (tx): Effect.fn.Return<O.Option<KeptDraft>, DatabaseFailure | S.SchemaError> {
+      Effect.fnUntraced(function* (tx): Effect.fn.Return<O.Option<KeptDraft>, DatabaseFailure | DraftUnreadable> {
         const rows = yield* held({ tx, draftId })
         if (O.isNone(rows)) return O.none()
         const source = yield* sourceOf({ tx, draftId })
@@ -96,7 +97,10 @@ export const openRecord = Effect.fn("DraftRecord.open")(function* (
     step
   }): Effect.fn.Return<void, DatabaseFailure> {
     const next = yield* db.transaction(
-      Effect.fnUntraced(function* (tx): Effect.fn.Return<O.Option<SharedDraft>, DatabaseFailure | S.SchemaError> {
+      Effect.fnUntraced(function* (tx): Effect.fn.Return<
+        O.Option<SharedDraft>,
+        DatabaseFailure | DraftUnreadable | S.SchemaError
+      > {
         const rows = yield* held({ tx, draftId })
         if (O.isNone(rows)) return O.none()
         const draft = step(rows.value.draft)

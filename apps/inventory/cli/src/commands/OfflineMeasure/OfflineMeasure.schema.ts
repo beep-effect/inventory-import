@@ -21,7 +21,8 @@ const took = S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it
  * **Details**
  *
  * `Read` runs the reader alone. `Choose` is the app's own path from a chosen file to a saved draft, so it keeps the
- * file and reads it again. `Open` starts the database worker and reads the saved draft.
+ * file and reads it again. `Keep` reads a file and saves it with the worker alone, for a workbook, which the app's path
+ * does not take yet. `Open` starts the database worker and reads the saved draft.
  *
  * @see {@link Ask.Encoded} for the message handed to the page
  * @category models
@@ -31,6 +32,7 @@ export const Ask = S.TaggedUnion({
   Open: {},
   Read: {},
   Choose: {},
+  Keep: {},
   Review: {},
   Edit: { nth: S.Natural.annotateKey({ description: "Which data row to edit, from 0" }) },
   Look: {},
@@ -52,7 +54,7 @@ export declare namespace Ask {
    */
   export type Encoded =
     | { readonly _tag: "Enroll"; readonly feed: boolean }
-    | { readonly _tag: "Open" | "Read" | "Choose" | "Review" | "Look" }
+    | { readonly _tag: "Open" | "Read" | "Choose" | "Keep" | "Review" | "Look" }
     | { readonly _tag: "Edit"; readonly nth: number }
     | { readonly _tag: "Compare"; readonly sku: string }
 }
@@ -132,7 +134,7 @@ export declare namespace Outcome {
  * @see {@link Phase.Encoded} for the words
  * @category models
  */
-export const Phase = LiteralKit(["Read", "Choose", "Review", "FirstEdit", "NineMoreEdits", "Reopen"]).pipe(
+export const Phase = LiteralKit(["Read", "Choose", "Keep", "Review", "FirstEdit", "NineMoreEdits", "Reopen"]).pipe(
   $I.annotate("Phase", { description: "The phases of a reading, in the order they run" })
 )
 export type Phase = typeof Phase.Type
@@ -306,7 +308,8 @@ export class Attempt extends S.Opaque<Attempt, { readonly brand: unique symbol }
     after: S.ByteSizeFromNumber.annotateKey({ description: "Stored bytes after it" }),
     outcome: Outcome,
     aborted: S.Array(S.String.annotateKey({ description: "The browser's name for the error" })).annotateKey({
-      description: "Why IndexedDB ended the worker's transactions meanwhile, each different reason once"
+      description:
+        "Why IndexedDB ended the worker's transactions since the attempt before, the feed's too, each reason once"
     })
   }).pipe($I.annotate("Attempt", { description: "One thing tried while the browser's storage was limited" }))
 ) {}
@@ -328,7 +331,7 @@ export declare namespace Attempt {
 }
 
 /**
- * What saving and releasing the copied inventory did when storage was full
+ * What saving, reading and reloading did when storage was full
  *
  * @see {@link SpaceReading.Encoded} for the record as it is printed
  * @category models
@@ -337,11 +340,12 @@ export class SpaceReading extends S.Opaque<SpaceReading, { readonly brand: uniqu
   S.Struct({
     record: S.tag("SpaceReading"),
     items: S.Natural.annotateKey({ description: "Items in the copied inventory" }),
+    rows: count("Rows of the file first saved on the full disk, none when the clean sample was edited"),
     conditions: Conditions,
     attempts: S.Array(Attempt).annotateKey({ description: "What was tried, in order" })
   }).pipe(
     $I.annotate("SpaceReading", {
-      description: "What saving and releasing the copied inventory did when storage was full"
+      description: "What saving, reading and reloading did when storage was full"
     })
   )
 ) {
@@ -357,6 +361,7 @@ export declare namespace SpaceReading {
   export interface Encoded {
     readonly record: "SpaceReading"
     readonly items: number
+    readonly rows?: number
     readonly conditions: Conditions.Encoded
     readonly attempts: ReadonlyArray<Attempt.Encoded>
   }

@@ -77,7 +77,8 @@ export const privateCounts = Effect.fn("journey.privateCounts")(function* (page:
     clearing: A.countBy(entries, (row) => row.clearing),
     locked: A.countBy(entries, (row) => row.locked),
     files: objectStoreDataEntries.length,
-    databases: A.countBy(databaseNames, (name) => /private-csv-/.test(name))
+    // The reserve holds random bytes and no work. It outlives a removal until the cleanup deletes it too.
+    databases: A.countBy(databaseNames, (name) => /private-csv-.*(?<!-reserve)$/.test(name))
   }
 })
 

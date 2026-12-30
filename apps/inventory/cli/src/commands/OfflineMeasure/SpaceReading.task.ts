@@ -1,6 +1,6 @@
 /**
- * What a full disk does to a save, and whether dropping the copied inventory makes room for it. The browser's own
- * limit for the origin is lowered to just above what it stores, and the worker is used as the app uses it.
+ * What a full disk does to a save: with the reserve, without it, after a reload and once there is room again, and what
+ * it does to the first save of a whole file. The browser's own limit for the origin is lowered to just above what it stores, and the worker is used as the app uses it.
  *
  * @packageDocumentation
  */
@@ -8,8 +8,10 @@
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Console from "effect/Console"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -22,10 +24,11 @@ import { JourneyFailed } from "../Journey/Journey.errors.ts"
 import type { Journey } from "../Journey/Journey.service.ts"
 import type { Session } from "../Journey/OfflineBrowser.task.ts"
 import { step } from "../Journey/Sample.task.ts"
-import { opened, required } from "./FileReading.task.ts"
+import { loaded, opened, required } from "./FileReading.task.ts"
 import { asked, conditions, measureFolder, measureProfile, storedBytes } from "./MeasureSession.task.ts"
 import { measureSite } from "./MeasureSite.task.ts"
 import { Ask, Attempt, Outcome, SpaceReading } from "./OfflineMeasure.schema.ts"
+import { syntheticFile } from "./SyntheticFile.rules.ts"
 import { syntheticInventory } from "./SyntheticInventory.task.ts"
 
 declare global {
@@ -107,20 +110,32 @@ const copyHolds = Effect.fnUntraced(function* (input: {
  */
 const almostNone = ByteSize.kibibytes(512)
 
-const rooms = A.map([1, 2, 4, 8, 16, 32, 64, 128], ByteSize.mebibytes)
+interface Limited {
+  /** Does one thing and writes down how it ended. */
+  readonly attempt: (one: {
+    readonly tried: string
+    readonly run: Effect.Effect<Outcome, JourneyFailed>
+  }) => Effect.Effect<Outcome, JourneyFailed | StepThrew>
+  readonly attempts: MutableRef.MutableRef<ReadonlyArray<Attempt>>
+  /** Lowers the limit to just above what is stored now. */
+  readonly fill: Effect.Effect<void, JourneyFailed | StepThrew>
+  readonly unlimited: Effect.Effect<void, StepThrew>
+}
 
-const play = Effect.fnUntraced(function* (input: {
+/** The browser may clear old file versions at any moment, and an edit then finds room. */
+const mostEditsUntilFull = 6
+
+/** What a walk does with the browser's limit, and the attempts it has written down so far. */
+const limited = Effect.fnUntraced(function* (input: {
   readonly session: Session
   readonly origin: string
-  readonly items: number
-  readonly release: Effect.Effect<void>
-}): Effect.fn.Return<ReadonlyArray<Attempt>, JourneyFailed | StepThrew> {
-  const { items, origin, release, session } = input
-  const setLimit = yield* limitFor({ session, origin })
-  let attempts = A.empty<Attempt>()
-  let limit = O.none<ByteSize.ByteSize>()
+}): Effect.fn.Return<Limited, StepThrew> {
+  const { session } = input
+  const setLimit = yield* limitFor(input)
+  const attempts = MutableRef.make(A.empty<Attempt>())
+  const limit = MutableRef.make(O.none<ByteSize.ByteSize>())
   const change = Effect.fnUntraced(function* (next: O.Option<ByteSize.ByteSize>): Effect.fn.Return<void, StepThrew> {
-    limit = next
+    MutableRef.set(limit, next)
     yield* setLimit(next)
   })
   const attempt = Effect.fnUntraced(function* (one: {
@@ -128,55 +143,121 @@ const play = Effect.fnUntraced(function* (input: {
     readonly run: Effect.Effect<Outcome, JourneyFailed>
   }): Effect.fn.Return<Outcome, JourneyFailed | StepThrew> {
     const before = yield* storedBytes(session)
-    yield* abortsSince(session)
     const outcome = yield* one.run
     const aborted = yield* abortsSince(session)
     const after = yield* storedBytes(session)
     yield* Console.error(`${one.tried}: ${outcome._tag}`)
-    attempts = A.append(attempts, Attempt.make({ tried: one.tried, limit, before, after, outcome, aborted }))
+    const written = Attempt.make({ tried: one.tried, limit: MutableRef.get(limit), before, after, outcome, aborted })
+    MutableRef.update(attempts, A.append(written))
     return outcome
   })
-  const edit = (nth: number) => asked({ session, ask: Ask.cases.Edit.make({ nth }) })
-  const look = asked({ session, ask: Ask.cases.Look.make({}) })
+  const fill = Effect.gen(function* () {
+    // The estimate still grows a little for a moment after a save.
+    yield* Effect.sleep("5 seconds")
+    const used = yield* storedBytes(session)
+    yield* change(O.some(ByteSize.sum(used, almostNone)))
+    yield* Effect.sleep(roomForgotten)
+  })
+  return { attempt, attempts, fill, unlimited: change(O.none()) }
+})
 
-  yield* attempt({ tried: "Copy the inventory", run: copyHolds({ session, items }) })
+interface Walk {
+  readonly session: Session
+  readonly origin: string
+  readonly path: string
+}
+
+const lookAt = (session: Session) => asked({ session, ask: Ask.cases.Look.make({}) })
+
+const reloaded = Effect.fnUntraced(function* (
+  input: Pick<Walk, "session" | "path">
+): Effect.fn.Return<void, JourneyFailed | StepThrew> {
+  const { session } = input
+  yield* loaded(input)
+  yield* required({ session, ask: Ask.cases.Open.make({}) })
+  yield* listenForAborts(session)
+})
+
+/** The first save of a file writes for much longer than an edit, so the disk is full long before the last row. */
+const saveFile = Effect.fnUntraced(function* (
+  input: Walk
+): Effect.fn.Return<ReadonlyArray<Attempt>, JourneyFailed | StepThrew> {
+  const { session } = input
+  const { attempt, attempts, fill, unlimited } = yield* limited(input)
+  const save = asked({ session, ask: Ask.cases.Keep.make({}) })
+  yield* fill
+  const first = yield* attempt({ tried: "Save a file when full", run: save })
+  yield* attempt({ tried: "Read the draft when full", run: lookAt(session) })
+  yield* reloaded(input)
+  yield* attempt({ tried: "Read the draft when full, after a reload", run: lookAt(session) })
+  yield* unlimited
+  if (Outcome.guards.Refused(first)) yield* attempt({ tried: "Save the refused file again with room", run: save })
+  return MutableRef.get(attempts)
+})
+
+/** Edits on a full disk with no reserve left, and says which edit was the last one tried. */
+const editUntilRefused = Effect.fnUntraced(function* (input: {
+  readonly limits: Pick<Limited, "attempt" | "fill">
+  readonly edit: (nth: number) => Effect.Effect<Outcome, JourneyFailed>
+}): Effect.fn.Return<number, JourneyFailed | StepThrew> {
+  const { edit, limits } = input
+  let nth = 1
+  let last: Outcome
+  do {
+    nth += 1
+    yield* limits.fill
+    last = yield* limits.attempt({ tried: "Save an edit when full, the reserve gone", run: edit(nth) })
+  } while (nth <= mostEditsUntilFull && Outcome.guards.Done(last))
+  return nth
+})
+
+const play = Effect.fnUntraced(function* (
+  input: Walk & { readonly items: number; readonly release: Effect.Effect<void> }
+): Effect.fn.Return<ReadonlyArray<Attempt>, JourneyFailed | StepThrew> {
+  const { items, release, session } = input
+  yield* required({ session, ask: Ask.cases.Choose.make({}) })
+  const limits = yield* limited(input)
+  const { attempt, attempts, fill, unlimited } = limits
+  const edit = (nth: number) => asked({ session, ask: Ask.cases.Edit.make({ nth }) })
+  const copied = items > 0
+
+  if (copied) yield* attempt({ tried: "Copy the inventory", run: copyHolds({ session, items }) })
   yield* attempt({ tried: "Save an edit with room", run: edit(0) })
-  // The estimate still grows a little for a moment after a save.
-  yield* Effect.sleep("5 seconds")
-  const used = yield* storedBytes(session)
-  const full = O.some(ByteSize.sum(used, almostNone))
-  yield* change(full)
-  yield* Effect.sleep(roomForgotten)
+  yield* fill
   yield* attempt({ tried: "Save an edit when full", run: edit(1) })
-  yield* attempt({ tried: "Read the draft when full", run: look })
-  const dropping = release.pipe(
-    Effect.andThen(Effect.sleep("5 seconds")),
-    Effect.andThen(asked({ session, ask: Ask.cases.Compare.make({ sku: anySku }) }))
-  )
-  yield* attempt({ tried: "Drop the copy when full", run: dropping })
-  yield* attempt({ tried: "Save again when full", run: edit(1) })
-  for (const room of rooms) {
-    yield* change(O.some(ByteSize.sum(used, room)))
-    const outcome = yield* attempt({ tried: "Read the draft with more room", run: look })
-    if (Outcome.guards.Done(outcome)) break
+  if (copied) {
+    yield* unlimited
+    yield* release
+    yield* attempt({ tried: "Copy a changed inventory after the rescue", run: copyHolds({ session, items: 0 }) })
   }
-  yield* change(O.none())
-  yield* attempt({ tried: "Drop the copy with room", run: copyHolds({ session, items: 0 }) })
-  yield* change(full)
-  yield* Effect.sleep(roomForgotten)
-  yield* attempt({ tried: "Save an edit at the first limit, the copy dropped", run: edit(2) })
-  yield* change(O.none())
-  yield* attempt({ tried: "Read the draft with the limit lifted", run: look })
-  return attempts
+  const refused = yield* editUntilRefused({ limits, edit })
+  yield* attempt({ tried: "Read the draft when full, the reserve gone", run: lookAt(session) })
+  yield* reloaded(input)
+  yield* attempt({ tried: "Read the draft when full, after a reload", run: lookAt(session) })
+  yield* unlimited
+  yield* attempt({ tried: "Save the refused edit again with room", run: edit(refused) })
+  return MutableRef.get(attempts)
 })
 
 /**
- * Fill a copy of so many items beside the clean sample's draft, make the disk full and record what each thing does.
+ * What is stored when the disk is full: edits of the clean sample beside a copy of so many items, or a first file of so
+ * many rows. With no items the page offers no feed.
+ *
+ * @category models
+ */
+export type SpaceWalk = Data.TaggedEnum<{
+  readonly Edits: { readonly items: number }
+  readonly FirstFile: { readonly rows: number }
+}>
+export const SpaceWalk = Data.taggedEnum<SpaceWalk>()
+
+/**
+ * Make the disk full and record what each thing does then.
  *
  * @category programs
  */
 export const spaceReading = Effect.fn("OfflineMeasure.spaceReading")(function* (
-  items: number
+  walk: SpaceWalk
 ): Effect.fn.Return<
   SpaceReading,
   BrowserMissing | JourneyFailed | StepThrew | ToolUnstarted,
@@ -186,17 +267,30 @@ export const spaceReading = Effect.fn("OfflineMeasure.spaceReading")(function* (
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
   const folder = yield* measureFolder
-  const path = app.file("public/samples/items_clean.csv")
+  const { items, rows } = SpaceWalk.$match(walk, {
+    Edits: (edits) => ({ items: edits.items, rows: O.none<number>() }),
+    FirstFile: (first) => ({ items: 0, rows: O.some(first.rows) })
+  })
+  const path = O.match(rows, {
+    onNone: () => app.file("public/samples/items_clean.csv"),
+    onSome: () => `${folder}/measured.csv`
+  })
+  if (O.isSome(rows)) {
+    const bytes = yield* syntheticFile({ kind: "Csv", rows: rows.value, full: false }).pipe(JourneyFailed.mapError())
+    yield* fs.writeFile(path, bytes).pipe(JourneyFailed.mapError())
+  }
   const file = yield* fs.readFile(path).pipe(JourneyFailed.mapError())
   const inventory = yield* syntheticInventory(items).pipe(JourneyFailed.mapError())
   const origin = yield* measureSite({ folder, file, inventory })
   const profile = yield* measureProfile({ folder, origin })
   const session = yield* opened({ profile, path })
-  yield* required({ session, ask: Ask.cases.Enroll.make({ feed: true }) })
+  yield* required({ session, ask: Ask.cases.Enroll.make({ feed: items > 0 }) })
   yield* required({ session, ask: Ask.cases.Open.make({}) })
   yield* listenForAborts(session)
-  yield* required({ session, ask: Ask.cases.Choose.make({}) })
-  const attempts = yield* play({ session, origin, items, release: inventory.release })
+  const attempts = yield* SpaceWalk.$match(walk, {
+    Edits: () => play({ session, origin, path, items, release: inventory.release }),
+    FirstFile: () => saveFile({ session, origin, path })
+  })
   yield* session.close
   const reopened = yield* opened({ profile, path })
   const before = yield* storedBytes(reopened)
@@ -212,5 +306,5 @@ export const spaceReading = Effect.fn("OfflineMeasure.spaceReading")(function* (
     aborted: []
   })
   const conditionsThen = yield* machine(session.version)
-  return SpaceReading.make({ items, conditions: conditionsThen, attempts: A.append(attempts, last) })
+  return SpaceReading.make({ items, rows, conditions: conditionsThen, attempts: A.append(attempts, last) })
 }, Effect.scoped)
