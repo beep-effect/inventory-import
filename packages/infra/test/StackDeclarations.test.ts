@@ -821,7 +821,7 @@ layer(
   )
 
   it.effect(
-    "names the seeded operator on both Workers of the offline preview, and gives the feed's settings to the site alone",
+    "names the seeded operator on both Workers of the offline preview, and gives the feed's and the sharing's settings to the site alone",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RenderError,
@@ -832,7 +832,11 @@ layer(
         Effect.provideService(OfflinePreview, O.some({ root: "/synthetic", port: 4456 })),
         Effect.provideService(
           GivenLocalSettings,
-          offlineSettings({ origin: "http://127.0.0.1:4456", feed: O.some(Redacted.make("synthetic feed")) })
+          offlineSettings({
+            origin: "http://127.0.0.1:4456",
+            feed: O.some(Redacted.make("synthetic feed")),
+            sharing: O.some(Redacted.make("on"))
+          })
         )
       )
       const stack = yield* Alchemy.Stack
@@ -840,6 +844,9 @@ layer(
       const feed = yield* readSecret(websiteEnv(stack).INVENTORY_FEED)
       expect(feed).toBe("synthetic feed")
       expect(modelEnv(stack)).not.toHaveProperty("INVENTORY_FEED")
+      const sharing = yield* readSecret(websiteEnv(stack).INVENTORY_SHARING)
+      expect(sharing).toBe("on")
+      expect(modelEnv(stack)).not.toHaveProperty("INVENTORY_SHARING")
       const modelOperators = yield* readSecret(modelEnv(stack).AUTH_OPERATOR_EMAILS)
       const siteOperators = yield* readSecret(websiteEnv(stack).AUTH_OPERATOR_EMAILS)
       expect(modelOperators).toBe("priya@example-works.test")
