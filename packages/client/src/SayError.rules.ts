@@ -872,14 +872,33 @@ class ReasonWithStatus extends S.Opaque<ReasonWithStatus, { readonly brand: uniq
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
 }
 
-/** What an HTTP client's reason met: no answer for a transport's failure, else the status of an answer it holds. */
+/** A status that says the request was handled: its answer is in the body. */
+const HandledStatus = S.Int.check(S.isBetween({ minimum: 200, maximum: 299 }))
+  .annotate({ description: "A status that says the request was handled." })
+  .pipe(
+    withStatics((schema) => ({
+      is: S.is(schema)
+    }))
+  )
+
+/** Whether the server handled the request and the body of its answer did not come whole, or could not be decoded. */
+const bodyUnread = (reason: unknown): boolean =>
+  (reason instanceof HttpClientError.DecodeError || reason instanceof HttpClientError.EmptyBodyError) &&
+  HandledStatus.is(reason.response.status)
+
+/**
+ * What an HTTP client's reason met: no answer for a transport's failure, none that could be read when a handled
+ * request's body did not come, else the status of an answer it holds.
+ */
 const metOfReason = (reason: unknown): Met =>
   reason instanceof HttpClientError.TransportError
     ? Met.cases.Unreached.make({})
-    : O.match(ReasonWithStatus.decodeUnknownOption(reason), {
-        onNone: () => Met.cases.Unreadable.make({}),
-        onSome: (answered) => Met.cases.Answered.make({ status: answered.response.status })
-      })
+    : bodyUnread(reason)
+      ? Met.cases.Unreadable.make({})
+      : O.match(ReasonWithStatus.decodeUnknownOption(reason), {
+          onNone: () => Met.cases.Unreadable.make({}),
+          onSome: (answered) => Met.cases.Answered.make({ status: answered.response.status })
+        })
 
 /** A model call's failure that is not its HTTP request's: a socket's, or the protocol's own defect. */
 const RpcReason = S.Union([Socket.SocketErrorReason, RpcClientError.RpcClientDefect]).pipe(
@@ -921,7 +940,9 @@ const metOf = (error: unknown): O.Option<Met> => {
 
 /**
  * Whether an answer came that could not be read: cut off on its way, over the client's limit, or of a form the client
- * does not know. The RPC client gives one reason to all of them, so whether another try helps is not known from it.
+ * does not know. A body the connection broke off is the HTTP client's own error, on an answer whose status is a
+ * success. One that ended too early, one over the limit and one that could not be decoded are all the RPC client's
+ * protocol defect, so whether another try helps is not known from the failure.
  *
  * @category predicates
  */

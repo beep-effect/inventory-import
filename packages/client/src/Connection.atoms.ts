@@ -3,7 +3,7 @@
  * and, while nothing else does, every half minute. A read that could not be made is then asked again by itself, with
  * nothing for the person to press. The one thing not to break: only a failure that may pass is asked again here, and
  * never in a loop: at once only on something else's answer, otherwise not before `askAgainEvery` has passed, and an
- * answer that could not be read only a few times.
+ * answer that could not be read only a few times, then once each time the browser is online again.
  *
  * @packageDocumentation
  */
@@ -44,7 +44,8 @@ const unreadableWait = Duration.seconds(2)
  *
  * An answer that came and could not be read (`isUnreadable`) is asked for again after `unreadableWait`, and at most
  * `unreadableTries` times until one is read. It is true while such a try is ahead or under way, so a screen says
- * nothing of it yet; false otherwise. Then only the person asks again.
+ * nothing of it yet; false otherwise. Then it is asked for once each time the browser says it is online, or when the
+ * person asks.
  *
  * @category constructors
  */
@@ -78,10 +79,17 @@ export const askedAgainWhenBack = <A, E>(input: {
   return Atom.readable((get) => {
     const registry = get.registry
     const isAhead = () => tryAhead({ now: registry.get(read), tried: registry.get(unread) })
-    const back = () => {
+    const answered = () => {
       if (standsFailed(registry.get(read))) input.askAgain(registry)
     }
-    const heard = heardWhenBack(back)
+    const online = () => {
+      const now = registry.get(read)
+      // Its tries used up on a connection that was down: worth one more. Never on the server's answers, since an
+      // answer that cannot be read is one of them and would ask for itself without end.
+      const usedUp = !now.waiting && isCutOff(now) && !isAhead()
+      if (usedUp || standsFailed(now)) input.askAgain(registry)
+    }
+    const heard = heardWhenBack({ online, answered })
     O.map(heard, (stop) => {
       get.mount(unread)
       // Followed and never read as a dependency: letting go of this must not close the read at once, which its last

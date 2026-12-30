@@ -49,6 +49,7 @@ import {
   failureOf,
   formIssuesOfRequest,
   isTransient,
+  isUnreadable,
   newerVersion,
   sayCause,
   sayError
@@ -567,6 +568,32 @@ describe("a model's call that failed before its handler answered", () => {
     expect(isTransient(rpcOver(answered(400)))).toBe(false)
     expect(isTransient(undecodable)).toBe(false)
     expect(isTransient(lostLiveRead)).toBe(false)
+  })
+
+  it("tells an answer whose body did not come from one the server refused or failed", () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const bodyLost = (status: number) => {
+      const response = HttpClientResponse.fromWeb(request, new Response("", { status }))
+      return A.map(
+        [
+          new HttpClientError.DecodeError({ request, response, cause: new TypeError("network error") }),
+          new HttpClientError.EmptyBodyError({ request, response })
+        ],
+        (reason) => rpcOver(new HttpClientError.HttpClientError({ reason }))
+      )
+    }
+    const met = (failure: unknown) => [isUnreadable(failure), isTransient(failure)]
+    expect(A.map(bodyLost(200), met)).toEqual([
+      [true, false],
+      [true, false]
+    ])
+    expect(A.map(bodyLost(503), met)).toEqual([
+      [false, true],
+      [false, true]
+    ])
+    expect(met(rpcOver(answered(400)))).toEqual([false, false])
+    const said = (error: unknown) => sayError(error, { fields: {} })
+    expect(A.map(bodyLost(200), said)).toEqual([said(undecodable), said(undecodable)])
   })
 
   it("says today's sentences: not reached, our side, could not be read", () => {
