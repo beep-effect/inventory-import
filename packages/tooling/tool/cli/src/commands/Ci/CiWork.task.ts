@@ -12,10 +12,11 @@ import * as Result from "effect/Result"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
-import type { Repo } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { ToolFailed } from "../../Tool.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { plannedWork } from "../Check/CheckPackages.command.ts"
+import { NO_RECORD_ENDING, checkRuns } from "../Check/CheckSummary.task.ts"
 import type { PartitionId } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import { journeysOf, partitionOf, partitionTasks } from "../Check/CiPlan.rules.ts"
@@ -50,6 +51,23 @@ const partitionWork = Effect.fn("Ci.work.partition")(function* (input: {
 })
 
 /**
+ * One partition's work, leaving a file beside turbo's records when it failed and turbo wrote none of it, as when the
+ * runner ran out of memory. Without that file another partition's record would seem to tell all that failed in the job.
+ */
+const recordedWork = Effect.fn("Ci.work.recorded")(function* (
+  input: Parameters<typeof partitionWork>[0]
+): Effect.fn.Return<void, RepoError | ToolFailed, Repo | ChildProcessSpawner.ChildProcessSpawner> {
+  const repo = yield* Repo
+  const before = yield* checkRuns()
+  const unrecorded = Effect.gen(function* () {
+    const after = yield* checkRuns()
+    if (A.some(after, ({ name }) => !A.some(before, (old) => old.name === name))) return
+    yield* repo.write(repo.join(repo.root, ".turbo/runs", `${input.id}${NO_RECORD_ENDING}`), "{}\n")
+  })
+  yield* partitionWork(input).pipe(Effect.tapError(() => unrecorded))
+})
+
+/**
  * Runs the partitions a runner holds, one after another, each after another's failure too, so a red job says
  * everything that is wrong. Names each partition that failed at the end and fails when one did.
  *
@@ -64,7 +82,7 @@ export const ciWorkStep = Effect.fn("Ci.work")(function* (input: {
   const ended = yield* Effect.forEach(
     input.partitions,
     (id) =>
-      Effect.result(partitionWork({ id, force, shortProperties })).pipe(
+      Effect.result(recordedWork({ id, force, shortProperties })).pipe(
         Effect.map(Result.mapError((cause) => ({ id, cause })))
       ),
     { concurrency: 1 }

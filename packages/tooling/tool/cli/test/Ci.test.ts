@@ -12,7 +12,9 @@ import { expect, layer } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -25,6 +27,7 @@ import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
+import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
@@ -883,6 +886,34 @@ layer(TestConsole.layer)("ci security", (it) => {
           tools: fallowSays({ kind: "security", findings: [] })
         })
         expect(ran.writes).toEqual([`comment on #7 in o/r: ${header}None.\n`])
+      })
+    )
+  )
+
+  it.effect("reads the comments again when GitHub does not answer the first time", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const refused = yield* Deferred.make<void>()
+        const reads = yield* Ref.make(0)
+        const comments = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<IssueComment>, RepoError> {
+          const read = yield* Ref.updateAndGet(reads, Num.increment)
+          if (read > 1) return [IssueComment.make({ id: 5, body: `${securityMarker}\nolder` })]
+          yield* Deferred.succeed(refused, undefined)
+          return yield* RepoError.make({ path: "gh", message: "No server is currently available (HTTP 503)" })
+        })
+        const running = yield* step({
+          args: ["security", "HEAD^1", "7"],
+          vars: { GITHUB_REPOSITORY: "o/r" },
+          github: { comments },
+          tools: fallowSays({ kind: "security", findings: [] })
+        }).pipe(Effect.forkChild)
+        yield* Deferred.await(refused)
+        yield* TestClock.adjust("1 second")
+        const ran = yield* Fiber.join(running)
+        expect(ran).toMatchObject({ ended: "ok", writes: [`edit 5 in o/r: ${header}None.\n`] })
+        const made = yield* Ref.get(reads)
+        expect(made).toBe(2)
       })
     )
   )

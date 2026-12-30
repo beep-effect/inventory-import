@@ -23,6 +23,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -32,6 +33,7 @@ import * as Struct from "effect/Struct"
 import { RepoError } from "../src/Cli.errors.ts"
 import { toolAnswer } from "../src/Repo.service.ts"
 import { TurboRun } from "../src/commands/Check/CheckSummary.schema.ts"
+import { NO_RECORD_ENDING } from "../src/commands/Check/CheckSummary.task.ts"
 import { MergeCheck } from "../src/commands/Pr/MergeCheck.service.ts"
 import { MergeGitHub, MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
 import {
@@ -1223,6 +1225,24 @@ describe("how main stands, from its push runs newest first", () => {
     // The laws' own job, red on a push of code, is mended by documents alone too.
     const law = spoken(1)([plan("success")("skipped"), domains("success"), { ...endedJob, conclusion: "failure" }])
     expect(redOf(standing([spoken(2)(documents), law]))).toEqual({ runId: 2, red: [] })
+    // The laws of the documentation have a step of their own there, which no plan asks for today. Were they to fail in
+    // it, they would wait for that step or for their own job.
+    const planned = (conclusion: string) => (documentation: string) => ({
+      ...ended("The plan of this run")(conclusion),
+      steps: [
+        { name: "The root laws", conclusion: "success" },
+        { name: "The documentation laws", conclusion: documentation }
+      ]
+    })
+    const prose = spoken(1)([planned("failure")("failure"), domains("skipped")])
+    expect(redOf(standing([spoken(2)(documents), prose])).runId).toBe(1)
+    expect(redOf(standing([spoken(2)(code), prose])).runId).toBe(1)
+    expect(redOf(standing([spoken(2)([planned("success")("success"), domains("skipped")]), prose])).runId).toBe(2)
+    expect(redOf(standing([spoken(2)([...code, ended("The documentation laws")("success")]), prose])).runId).toBe(2)
+    // One that failed after its laws had passed waits for both.
+    const after = spoken(1)([planned("failure")("success"), domains("skipped")])
+    expect(redOf(standing([spoken(2)(documents), after])).runId).toBe(1)
+    expect(redOf(standing([spoken(2)([planned("success")("success"), domains("skipped")]), after])).runId).toBe(2)
     // A plan that passed without running the laws proves none of them.
     expect(redOf(standing([spoken(2)([plan("success")("skipped"), domains("success")]), law])).runId).toBe(1)
   })
@@ -1753,6 +1773,8 @@ describe("the kept turbo times the service reads for main", () => {
       readonly id: number
       readonly conclusion: string
       readonly kept: O.Option<string>
+      /** Whether a check of the job failed and left no record of turbo's. */
+      readonly partial?: boolean
       /** The check its one job holds; the drivers' where none is named. */
       readonly check?: string
       /** The attempt that speaks, with the artifacts the run holds by the minute each was uploaded. */
@@ -1802,13 +1824,14 @@ describe("the kept turbo times the service reads for main", () => {
             const path = yield* Path.Path
             const downloaded = Effect.fnUntraced(function* (
               args: ReadonlyArray<string>
-            ): Effect.fn.Return<ReturnType<typeof answered>> {
+            ): Effect.fn.Return<ReturnType<typeof answered>, PlatformError.PlatformError> {
               MutableRef.update(downloads, A.append(A.join(A.appendAll(A.take(args, 3), A.drop(args, 5)), " ")))
-              const { kept } = runOf(args[2] ?? "")
+              const { kept, partial = false } = runOf(args[2] ?? "")
               if (O.isNone(kept)) return answered({ code: 1, stdout: "", stderr: "no valid artifacts found" })
-              yield* fs.writeFileString(path.join(args[4] ?? "", "run.json"), kept.value).pipe(Effect.orDie)
+              if (partial) yield* fs.writeFileString(path.join(args[4] ?? "", `rest-short${NO_RECORD_ENDING}`), "{}")
+              yield* fs.writeFileString(path.join(args[4] ?? "", "run.json"), kept.value)
               return answered({ code: 0, stdout: "", stderr: "" })
-            })
+            }, Effect.orDie)
             return repoRunLayer((_, args) => {
               const [first = "", second = "", id = ""] = args
               if (second === "download") return downloaded(args)
@@ -1913,19 +1936,20 @@ describe("the kept turbo times the service reads for main", () => {
   )
 
   it.effect(
-    "leave main red, and fail nothing, when GitHub holds none or a summary does not read",
+    "leave main red, and fail nothing, when GitHub holds none, a summary does not read or a check left none",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const passedLater = passedRun(2)(FAILED)
       const reads = yield* Effect.forEach(
         [
           [passedLater, { ...redRun, kept: O.none() }],
           [{ ...passedLater, kept: O.none() }, redRun],
-          [passedLater, { ...redRun, kept: O.some("{") }]
+          [passedLater, { ...redRun, kept: O.some("{") }],
+          [passedLater, { ...redRun, partial: true }]
         ],
         (runs) => pushes(runs).read,
         { concurrency: 1 }
       )
-      expect(reads).toEqual(A.replicate({ runId: 1, unread: [`Fleet / ${DRIVERS}`] }, 3))
+      expect(reads).toEqual(A.replicate({ runId: 1, unread: [`Fleet / ${DRIVERS}`] }, 4))
     })
   )
 })

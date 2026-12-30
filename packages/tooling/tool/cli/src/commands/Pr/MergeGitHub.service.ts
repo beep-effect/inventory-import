@@ -583,7 +583,12 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo | FileSystem.
         artifacts: ask.artifacts,
         summary: (text) => Effect.option(TurboRun.FromJson.decodeEffect(text))
       }).pipe(
-        Effect.map(A.map(({ artifact, summaries }) => ({ artifact, tasks: O.map(O.all(summaries), keptTasksOf) }))),
+        Effect.map(
+          A.map(({ artifact, summaries, partial }) => ({
+            artifact,
+            tasks: partial ? O.none<KeptTasks>() : O.map(O.all(summaries), keptTasksOf)
+          }))
+        ),
         Effect.catch((cause) => Effect.as(Console.error(cause.message), [])),
         Effect.provideContext(services)
       )
