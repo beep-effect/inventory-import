@@ -26,8 +26,8 @@ import { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDra
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 
 const key = UploadKey.make("3f2b8c1e-5d47-4a90-9b6e-0c8a7d21f4b3")
-const nextKey = UploadKey.make("9a1d6e52-7c38-4f0b-8e24-b5f3c60d17a9")
 const id = ImportId.make("00000000-0000-4000-8000-000000000001")
+const nextKey = UploadKey.make(`after-${id}`)
 
 const drafted = SharedDraft.make({
   draftId: Uuid.make("5c0e7a34-1b62-4d8f-a3c9-27e4f8b61d05"),
@@ -36,7 +36,7 @@ const drafted = SharedDraft.make({
 })
 const uploading = started({ draft: drafted, key })
 const stateAfter = (stands: AttemptAnswer["stands"]) =>
-  begun({ draft: uploading, key, answer: AttemptAnswer.make({ id, stands }), nextKey }).sharing.state
+  begun({ draft: uploading, key, answer: AttemptAnswer.make({ id, stands }) }).sharing.state
 
 describe("the answer to a begin", () => {
   // Breaks when the import the key became is forgotten, or a file whose upload is gone can never be sent.
@@ -50,8 +50,8 @@ describe("the answer to a begin", () => {
 
   // Breaks when an answer is believed whatever key it was asked with.
   it("changes nothing when it comes for an earlier key", () => {
-    const later = begun({ draft: uploading, key, answer: AttemptAnswer.make({ id, stands: "Expired" }), nextKey })
-    const late = begun({ draft: later, key, answer: AttemptAnswer.make({ id, stands: "Finished" }), nextKey: key })
+    const later = begun({ draft: uploading, key, answer: AttemptAnswer.make({ id, stands: "Expired" }) })
+    const late = begun({ draft: later, key, answer: AttemptAnswer.make({ id, stands: "Finished" }) })
     expect(late).toEqual(later)
     expect(finished({ draft: later, key, importId: id })).toEqual(later)
     expect(notTaken({ draft: later, key, reason: UploadKeyReused.make({}) })).toEqual(later)

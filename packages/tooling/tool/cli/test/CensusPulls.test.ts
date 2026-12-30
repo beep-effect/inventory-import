@@ -403,6 +403,7 @@ describe("the paging of the GraphQL read", () => {
     PullRequestNode.make({
       number: 1,
       headRefName: "topic",
+      baseRefName: "main",
       createdAt: at("2026-11-01T00:00:00Z"),
       updatedAt: at(updated),
       closedAt: O.none(),
@@ -440,6 +441,7 @@ describe("the paging of the GraphQL read", () => {
           {
             number: 7,
             headRefName: "topic",
+            baseRefName: "main",
             createdAt: "2026-12-01T00:00:00Z",
             updatedAt: "2026-12-02T00:00:00Z",
             closedAt: null,

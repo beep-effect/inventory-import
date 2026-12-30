@@ -12,6 +12,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { codecStatics } from "@beep/schema/Wire"
 
@@ -27,6 +28,8 @@ import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { columnsAfter } from "@inventory/catalog-domain/Delivery/ColumnPick.rules"
+import { ChoiceHold } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
+import { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { choicesAt } from "@inventory/catalog-domain/Draft/ReviewChoices.rules"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { applyPatch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
@@ -312,6 +315,87 @@ export declare namespace Command {
     | { readonly _tag: "Redo"; readonly id: string; readonly revision: number }
 }
 
+const shared = { id: Uuid.annotateKey({ description: "The draft on screen, so that no other one is changed" }) }
+const answerToHold = {
+  ...shared,
+  choice: Uuid.annotateKey({ description: "The choice that is held" }),
+  hold: ChoiceHold.annotateKey({
+    description: "What the person was shown, so that a newer hold is not answered unseen"
+  })
+}
+
+/**
+ * What the person decides about sharing a draft
+ *
+ * **Details**
+ *
+ * Each is saved before it is answered. The worker sends what the saved record says, and only when it was started for
+ * a member. `LetGo` removes one shared draft from the device: its file, its choices and how each was delivered.
+ *
+ * `Opened` says how often the import has been confirmed, as an online review read it. The next choice is made under
+ * that opening. A choice that waits keeps the older one it was made under, and a delivery drops it by name.
+ *
+ * @see {@link SharingCommand.Encoded} for the shape copied between runtimes.
+ * @category models
+ */
+export const SharingCommand = S.Union([
+  S.TaggedStruct("Share", shared),
+  S.TaggedStruct("Pause", shared),
+  S.TaggedStruct("Resume", shared),
+  S.TaggedStruct("UseMine", answerToHold),
+  S.TaggedStruct("UseTheirs", answerToHold),
+  S.TaggedStruct("Opened", {
+    ...shared,
+    opening: S.Natural.annotateKey({ description: "How often the import had been confirmed when it was read" })
+  }),
+  S.TaggedStruct("LetGo", shared)
+]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annotate("SharingCommand", { description: "What the person decides about sharing a draft" })
+)
+export type SharingCommand = typeof SharingCommand.Type
+export declare namespace SharingCommand {
+  /**
+   * The decision copied to the worker.
+   *
+   * @see {@link SharingCommand} for validation when reading this representation.
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Share"; readonly id: string }
+    | { readonly _tag: "Pause"; readonly id: string }
+    | { readonly _tag: "Resume"; readonly id: string }
+    | { readonly _tag: "UseMine"; readonly id: string; readonly choice: string; readonly hold: ChoiceHold.Encoded }
+    | { readonly _tag: "UseTheirs"; readonly id: string; readonly choice: string; readonly hold: ChoiceHold.Encoded }
+    | { readonly _tag: "Opened"; readonly id: string; readonly opening: number }
+    | { readonly _tag: "LetGo"; readonly id: string }
+}
+
+/**
+ * AlreadyShared: the import has the choice, so its Undo is in the shared review. AlreadySo: the import read that way
+ * before, so it recorded nothing for the choice and has no Undo for it. Uncertain: a choice's outcome is not known yet.
+ * NotShared: only this device has the file
+ *
+ * @see {@link KeptBecause.Encoded} for the input alternatives including `"AlreadyShared"` and `"Uncertain"`
+ * @category models
+ */
+export const KeptBecause = LiteralKit(["AlreadyShared", "AlreadySo", "Uncertain", "NotShared"]).pipe(
+  $I.annotate("KeptBecause", {
+    description:
+      "AlreadyShared: the import has the choice, so its Undo is in the shared review. AlreadySo: the import read that way before, so it recorded nothing for the choice and has no Undo for it. Uncertain: a choice's outcome is not known yet. NotShared: only this device has the file"
+  })
+)
+export type KeptBecause = typeof KeptBecause.Type
+export declare namespace KeptBecause {
+  /**
+   * The encoded value of `KeptBecause`, written out.
+   *
+   * @see {@link KeptBecause} for the schema that distinguishes cases such as `"AlreadyShared"` and `"Uncertain"`
+   * @category models
+   */
+  export type Encoded = "AlreadyShared" | "AlreadySo" | "Uncertain" | "NotShared"
+}
+
 /**
  * The active browser enrollment
  *
@@ -365,9 +449,10 @@ const envelope = {
  * @category models
  */
 export class Request extends S.Opaque<Request, { readonly brand: unique symbol }>()(
-  S.Struct({ ...envelope, command: S.Union([...Command.members, Compare]).pipe(S.toTaggedUnion("_tag")) }).pipe(
-    $I.annotate("Request", { description: "One scoped private command" })
-  )
+  S.Struct({
+    ...envelope,
+    command: S.Union([...Command.members, ...SharingCommand.members, Compare]).pipe(S.toTaggedUnion("_tag"))
+  }).pipe($I.annotate("Request", { description: "One scoped private command" }))
 ) {
   static readonly encodeEffect = S.encodeEffect(this)
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
@@ -385,7 +470,7 @@ export declare namespace Request {
     readonly owner: string
     readonly tab: string
     readonly id: string
-    readonly command: Command.Encoded | Compare.Encoded
+    readonly command: Command.Encoded | SharingCommand.Encoded | Compare.Encoded
   }
 }
 
@@ -400,12 +485,28 @@ export declare namespace Request {
  * that copy can be trusted. A key without an item is new only when the coverage is `Verified`. With `Behind` or
  * `Never` the check is still pending.
  *
+ * `Saved` names how the draft and each of its choices stand with the shared import once the person has chosen to
+ * share it. `kept` says why a press changed nothing. `Delivered` is told to every tab each time a delivery saved a
+ * step, and answers no request: its `tab` is the worker and its `id` is new.
+ *
  * @see {@link Reply.Encoded} for the shape copied between runtimes.
  * @category models
  */
 export const Reply = S.Union([
   S.TaggedStruct("Owner", { enrollment: Enrollment, owner: Uuid, applied: S.Natural }),
-  S.TaggedStruct("Saved", { ...envelope, draft: S.OptionFromNullOr(Draft) }),
+  S.TaggedStruct("Saved", {
+    ...envelope,
+    draft: S.OptionFromNullOr(Draft),
+    sharing: S.OptionFromOptionalKey(SharedDraft).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "How the draft is shared, absent for one that is private" })
+    ),
+    kept: S.OptionFromOptionalKey(KeptBecause).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Why the press changed nothing, absent when it did" })
+    )
+  }),
+  S.TaggedStruct("Delivered", { ...envelope, sharing: SharedDraft }),
   S.TaggedStruct("Compared", {
     ...envelope,
     coverage: Coverage,
@@ -443,6 +544,17 @@ export declare namespace Reply {
         readonly tab: string
         readonly id: string
         readonly draft: Draft.Encoded | null
+        readonly sharing?: SharedDraft.Encoded
+        readonly kept?: KeptBecause.Encoded
+      }
+    | {
+        readonly _tag: "Delivered"
+        readonly version: "V1"
+        readonly enrollment: Enrollment.Encoded
+        readonly owner: string
+        readonly tab: string
+        readonly id: string
+        readonly sharing: SharedDraft.Encoded
       }
     | {
         readonly _tag: "Compared"
@@ -469,7 +581,8 @@ export declare namespace Reply {
  *
  * **Details**
  *
- * `feed` says that the server offers the inventory feed. Without it the worker makes no network request.
+ * `feed` says that the server offers the inventory feed, and `sharesAs` that a shared draft may be sent. Without
+ * either the worker makes no network request.
  *
  * @see {@link Start.Encoded} for the opening message
  * @category models
@@ -481,24 +594,40 @@ export const Start = S.TaggedUnion({
       S.withConstructorDefault(Effect.succeed(false)),
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
       S.annotateKey({ description: "Whether the server offers the inventory feed" })
+    ),
+    sharesAs: S.String.check(S.isPattern(/^[\w-]{1,64}\/[\w-]{1,64}$/)).pipe(
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({
+        description:
+          "The member and the organization every request of a draft names, as the page's own requests do. Absent, no draft is sent"
+      })
     )
   },
   WriteProbe: { enrollment: Enrollment },
   ReadProbe: { enrollment: Enrollment }
 }).pipe(
   $I.annotate("Start", { description: "Open a private workspace or verify that the browser can reopen it" }),
-  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
 export type Start = typeof Start.Type
 export declare namespace Start {
   /**
-   * The worker receives no permission payload or session credential.
+   * The worker receives the member's own key and no session credential.
    *
    * @see {@link Start} for the schema that checks this message
    * @category models
    */
   export type Encoded =
-    | { readonly _tag: "Serve"; readonly enrollment: Enrollment.Encoded; readonly feed?: boolean }
+    | {
+        readonly _tag: "Serve"
+        readonly enrollment: Enrollment.Encoded
+        readonly feed?: boolean
+        readonly sharesAs?: string
+      }
     | { readonly _tag: "WriteProbe"; readonly enrollment: Enrollment.Encoded }
     | { readonly _tag: "ReadProbe"; readonly enrollment: Enrollment.Encoded }
 }

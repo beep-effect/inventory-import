@@ -182,11 +182,12 @@ ref makes this work in a clone that tracks only `reference`. Both commands use t
 
 CI's plan job (`bun run beep ci plan --github <base>`) reads each partition's profile rule, the
 one `bun run beep check profile <job> <base>` answers, and gives no runner to a partition the change does not reach:
-the change is documents only, or reaches nothing the partition runs. The root laws (`bun run beep check laws`) run on
+the change is documents only, or reaches nothing the partition runs. Of a partition it does run, a package task runs
+only for the workspaces the change reaches. The root laws (`bun run beep check laws`) run on
 every change; on documents only no package task runs (`bun run beep check packages`). The two required checks pass a
 partition the plan left out and say so. A merge group and the merge queue's push to main are planned the same
-way, each from its whole change; any other push, a release branch's among them, and the night run everything. The always-run list (the install's files, a workflow, the classifier's rule files) and the documents
-table are written once, in
+way, each from its whole change; any other push, a release branch's among them, and the night run everything. The always-run list (the install's files, the workflows that ask for the plan, the
+classifier's rule files) and the documents table are written once, in
 `packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts`, and `check changed`, `check affects` and
 `check profile` all read them; each job's subjects are in that file's `jobs` table. A workspace's `package.json` is
 that workspace's change, and `bun.lock` the change of the workspaces whose resolved packages it changed

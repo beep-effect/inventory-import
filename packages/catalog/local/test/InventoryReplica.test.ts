@@ -188,7 +188,7 @@ it.layer(open)("A refetch", (it) => {
       yield* replica.discard(guard)
       const kept = yield* read()
       expect(kept).toEqual({ ...after, kind: "Behind" })
-      const saved = yield* runDraft(Command.cases.Read.make({}))
+      const { draft: saved } = yield* runDraft(Command.cases.Read.make({}))
       expect(saved).toEqual(draft)
     })
   )

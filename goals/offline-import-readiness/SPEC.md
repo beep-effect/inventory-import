@@ -36,7 +36,7 @@ The size of file this holds for is measured, with a command that repeats the rea
 - The offline path uses [the same reader and limits](../../packages/catalog/domain/src/Reading/Spreadsheet.rules.ts) as the online one: 10 MiB for a CSV, 3 MiB for a workbook and 64 MiB for a workbook once inflated. [Staging](../../packages/catalog/domain/src/Staging/Staging.rules.ts) adds 50,000 rows, 200 columns and the length of headings and cells.
 - Browser migrations are [append-only](../../packages/catalog/local/src/internal/migrations.ts). One that `main` holds is never edited.
 - A failed migration or an incompatible shell locks the database for recovery and [never drops private tables](../../explorations/local-first-import/decisions/2026-12-21-worker-ownership.md).
-- When storage is full, the copied inventory is released first and [the gap is shown](../../decisions/2026-12-21-offline-save-failures.md). A storage error never uploads the file.
+- When storage is full, the worker discards the engine without copying anything more, deletes [a reserve kept for this](../../decisions/2026-12-30-a-reserve-is-given-up-first-when-the-disk-is-full.md), opens the last saved state and tries the save once more. The copied inventory stays. A storage error never uploads the file.
 - "Saved" is said only after the commit. An unsaved edit is shown as unsaved, blocks sharing and Confirm, and is warned about before leaving. Where storage is unavailable, the screen points to the online import.
 - A demo or impersonated session [does not prepare a browser in this first rollout](../../explorations/local-first-import/decisions/2026-12-21-offline-entry.md).
 - Preparing online reports what is available before anybody relies on it.
@@ -55,7 +55,7 @@ The size of file this holds for is measured, with a command that repeats the rea
 - [ ] A database written by each earlier browser migration opens in the current build with its file, column matches, edits, Undo and Redo unchanged. Proved by the local package's tests and repeated in the browser by the journey.
 - [ ] A build older than the stored data changes nothing. It says that the work was saved by a newer version and is still on the device. The newer build then opens it. Proved by the driver's and the local package's tests, and seen on screen in the journey.
 - [ ] A failed migration, a database that cannot be opened and a stored draft that cannot be read each have their own words, and each says that the work is still there. Retrying does no harm. Proved by tests, and seen on screen for the failed migration.
-- [ ] When the disk is full, the last save stays, the unsaved edit stays on screen and the copied inventory is released before the person is asked to free space. The review then shows that the comparison is missing. Proved in the browser by the journey.
+- [ ] When the disk is full, the last save stays, the unsaved edit stays on screen, and the reserve is used before the person is asked to free space. A refused edit never appears later as saved, and Retry works. With no reserve left, the last save can still be read, also after a reload. Proved in the browser by the journey.
 - [ ] A disk that is full before the first save of a file keeps no half draft, and the file can be chosen again. Proved by the journey.
 - [ ] When the browser cleared the draft and its record of the draft remains, the screen says that the draft is gone and that the server has no copy of unshared work. The person acknowledges it and can choose a file. Where the draft had been shared, it leads to the shared import. Seen on screen in the journey.
 - [ ] The prepare screen and the file choice say, before a file is chosen, that the browser can clear a draft that has not been shared, and to keep the original file. Seen on screen in the journey.
@@ -82,6 +82,7 @@ Benjamin chose:
 - [Share the draft on reconnect](../../decisions/2026-12-21-offline-draft-sharing.md) and [keep the device's copy until its import is confirmed](../../decisions/2026-12-29-the-device-keeps-a-shared-draft-until-its-import-is-confirmed.md)
 - [Take back an unsent choice on the device](../../decisions/2026-12-21-offline-undo.md)
 - [Clear a removed member's local work](../../decisions/2026-12-21-offline-membership-removal.md), [lock it when the permission window ends](../../decisions/2026-12-21-offline-permission-window.md) and [keep it read-only after a change to viewer](../../decisions/2026-12-21-offline-role-change.md)
+- [Keep 8 MB in reserve and give it up first when the disk is full](../../decisions/2026-12-30-a-reserve-is-given-up-first-when-the-disk-is-full.md)
 - [Offer it in the normal app, off by default](../../decisions/2026-12-29-offline-import-is-offered-in-the-normal-app-off-by-default.md)
 - [Offer it in Chromium browsers only](../../decisions/2026-12-29-offline-import-is-offered-in-chromium-browsers-only.md)
 - [Ask which sheet of a workbook to read first](../../decisions/2026-12-29-an-offline-workbook-asks-which-sheet-to-read-first.md)
@@ -89,7 +90,7 @@ Benjamin chose:
 The agent chose these under his delegation, and he [confirmed them with the brief](../../explorations/local-first-import/decisions/2026-12-21-brief-confirmed.md):
 
 - [Show offline counts as provisional and mark a missing comparison](../../decisions/2026-12-21-offline-provisional-review.md)
-- [Acknowledge a save after its commit and preserve work on a storage failure](../../decisions/2026-12-21-offline-save-failures.md)
+- [Acknowledge a save after its commit and preserve work on a storage failure](../../decisions/2026-12-21-offline-save-failures.md). Its rule on what to release first is replaced by the reserve above. The rest stands
 - [One worker owns the database and upgrades it before accepting work](../../explorations/local-first-import/decisions/2026-12-21-worker-ownership.md)
 - [Open the app from an explicitly prepared shell](../../explorations/local-first-import/decisions/2026-12-21-offline-entry.md)
 - [Prove the local CSV first and gate general availability on the later proofs](../../explorations/local-first-import/decisions/2026-12-21-first-slice.md)

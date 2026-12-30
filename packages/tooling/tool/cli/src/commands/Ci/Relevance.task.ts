@@ -57,14 +57,16 @@ import { commentOrOpen } from "./Ci.task.ts"
 import { CiGitHub, IssueRef, LabelQuery, RunsQuery } from "./CiGitHub.service.ts"
 import { NightAsk, NightListing } from "./NightListing.schema.ts"
 import { NightListings } from "./NightListings.service.ts"
+import type { PullChanges } from "./Relevance.rules.ts"
 import {
   Unfinished,
-  allocatedForPull,
+  changeOfRun,
+  changesOfPull,
   exceedsRelevanceLine,
   isReportDayUtc,
   jobVerdict,
+  mergesBroughtWith,
   minutesCell,
-  pathsWhole,
   pausedText,
   percentCell,
   pullRelevanceOf,
@@ -97,6 +99,7 @@ import { RelevanceTimes } from "./RelevanceTimes.service.ts"
 import { Runner } from "./Runner.service.ts"
 import type { TimeLimit } from "./TimeLimit.task.ts"
 import { noLimit, timeLimit } from "./TimeLimit.task.ts"
+import type { TimesOfJob } from "./TimesArtifacts.task.ts"
 
 /** What `ci relevance` is given on its command line. */
 interface RelevanceOptions {
@@ -127,6 +130,8 @@ interface WindowRead {
   readonly span: CensusSpan
   readonly pulls: ReadonlyArray<PullRequestRead>
   readonly listing: ListedWindow
+  /** The commit of every push run on `main`, those not ended when it was listed too. */
+  readonly pushed: ReadonlyArray<string>
 }
 
 /** Input to the listing of a window: the window and its repository, and how far before it the runs are listed from. */
@@ -156,18 +161,28 @@ interface RelevanceReadResult {
   readonly answer: Result.Result<RelevanceReport, Unfinished>
 }
 
-/** A merged pull request with the partitions the plan allocates for its paths. */
-interface AllocatedPull {
+/** A merged pull request with the changes its runs are judged by. */
+interface PlannedPull {
   readonly pull: PullRequestRead
-  readonly allocated: ReadonlyArray<PartitionId>
+  readonly changes: PullChanges
 }
 
-/** A run of a merged pull request whose kept times are wanted: the artifacts of its reached jobs that keep times. */
+/**
+ * A run of a merged pull request whose kept times are wanted: its reached jobs that keep times, with their artifacts, and
+ * the paths it is judged by.
+ */
 interface TimesWanted {
-  readonly pull: PullRequestRead
   readonly read: RunRead
-  readonly artifacts: ReadonlyArray<string>
+  readonly jobs: ReadonlyArray<TimesOfJob>
+  readonly changed: ReadonlyArray<string>
 }
+
+/**
+ * How long before the window the pull requests are read from, so a merge that landed just before it, brought by the push
+ * of the window's first merge, is among them. The runs are listed from as long before it at least, so such a merge with
+ * a push run of its own is known to have one. It is longer than `broughtWithin`.
+ */
+const beforeWindow = { hours: 1 }
 
 /** How long after the window a merge's push run may be made and still be read. */
 const afterWindow = { hours: 1 }
@@ -272,35 +287,44 @@ const firstByRun = <Value>(idOf: (value: Value) => number) => {
   }
 }
 
+/** A run's jobs the partitions given reach that keep times, with their artifacts, each artifact once. */
+const reachedArtifacts = (input: {
+  readonly jobs: ReadonlyArray<WorkflowJob>
+  readonly allocated: ReadonlyArray<PartitionId>
+}): ReadonlyArray<TimesOfJob> =>
+  A.dedupeWith(
+    A.flatMap(
+      A.filter(
+        input.jobs,
+        (job: WorkflowJob) =>
+          O.isSome(job.started_at) &&
+          jobVerdict({ name: job.name, allocated: input.allocated, table: partitions }) === "Reached"
+      ),
+      (job: WorkflowJob) =>
+        timesArtifactOf({ name: job.name, table: partitions }).pipe(
+          O.map((artifact) => ({ job: job.name, artifact })),
+          O.toArray
+        )
+    ),
+    (one, other) => one.artifact === other.artifact
+  )
+
 /** Reached jobs' kept turbo times artifacts wanted for a set of merged pull requests. */
 const wantedTimes = (input: {
-  readonly allocated: ReadonlyArray<AllocatedPull>
+  readonly planned: ReadonlyArray<PlannedPull>
   readonly readsOf: (pull: PullRequestRead) => ReadonlyArray<RunRead>
 }): ReadonlyArray<TimesWanted> =>
   A.filter(
-    // Facts are kept for good and hold the changed paths each task read, so none are made from a list cut short.
-    A.flatMap(
-      A.filter(input.allocated, ({ pull }) => pathsWhole(pull)),
-      ({ pull, allocated: ids }) =>
-        A.flatMap(
-          A.filter(input.readsOf(pull), (one: RunRead) => !O.contains(one.run.conclusion, "cancelled")),
-          (one: RunRead): ReadonlyArray<TimesWanted> => {
-            const artifacts = A.dedupe(
-              A.flatMap(
-                A.filter(
-                  one.jobs,
-                  (job: WorkflowJob) =>
-                    O.isSome(job.started_at) &&
-                    jobVerdict({ name: job.name, allocated: ids, table: partitions }) === "Reached"
-                ),
-                (job: WorkflowJob) => O.toArray(timesArtifactOf({ name: job.name, table: partitions }))
-              )
-            )
-            return A.isReadonlyArrayNonEmpty(artifacts)
-              ? A.of<TimesWanted>({ pull, read: one, artifacts })
-              : A.empty<TimesWanted>()
-          }
-        )
+    A.flatMap(input.planned, ({ pull, changes }) =>
+      A.flatMap(
+        A.filter(input.readsOf(pull), (one: RunRead) => !O.contains(one.run.conclusion, "cancelled")),
+        (one: RunRead): ReadonlyArray<TimesWanted> => {
+          const { paths, whole, allocated } = changeOfRun({ changes, run: one.run })
+          // Facts are kept for good and hold the changed paths each task read, so none are made from a list cut short.
+          const jobs = whole ? reachedArtifacts({ jobs: one.jobs, allocated }) : A.empty<TimesOfJob>()
+          return A.isReadonlyArrayNonEmpty(jobs) ? [{ read: one, jobs, changed: paths }] : []
+        }
+      )
     ),
     firstByRun((one: TimesWanted) => one.read.run.id)
   )
@@ -354,6 +378,10 @@ export const budgetedDownload = (input: {
  */
 const downloadsAtOnce = 8
 
+/** What a read of a run's kept times costs. */
+const costOf = (want: TimesWanted): number =>
+  timesCalls({ attempt: want.read.run.run_attempt, artifacts: want.jobs.length })
+
 /** Reads cached or fresh turbo times up to the configured quota budget, while the time allows. */
 const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
   readonly repository: string
@@ -381,7 +409,7 @@ const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
     A.sort(Order.mapInput(DateTime.Order, (want: TimesWanted) => want.read.run.created_at))
   )
   const plan = timesPlanOf({
-    calls: A.map(misses, (want) => timesCalls(want.artifacts)),
+    calls: A.map(misses, costOf),
     remaining: input.quotaRemaining,
     budget: input.budget,
     spent: input.made
@@ -394,11 +422,11 @@ const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
       budgetedDownload({
         spent,
         allowed: plan.allowed,
-        cost: timesCalls(want.artifacts),
+        cost: costOf(want),
         read: timesService.read({
           attempt: attemptOf({ repository: input.repository, run: want.read.run }),
-          artifacts: want.artifacts,
-          changed: want.pull.paths
+          jobs: want.jobs,
+          changed: want.changed
         })
       }).pipe(
         input.limit.run,
@@ -423,38 +451,45 @@ const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
   return { summary, partial: O.none(), times: A.appendAll(keptTimes, fresh) }
 })
 
-/** Lists a window: the pull requests updated since it began, and the runs that may belong to those merged in it. */
+/**
+ * Lists a window: the pull requests updated since just before it began, and the runs that may belong to those merged in
+ * it.
+ */
 const readWindow = Effect.fn("Relevance.readWindow")(function* (
   input: ReadWindowInput
 ): Effect.fn.Return<WindowRead, RepoError, CiGitHub | CensusPullsGitHub> {
   const pullsGitHub = yield* CensusPullsGitHub
+  const github = yield* CiGitHub
   const now = yield* DateTime.now
   const { repository, span } = input.query
+  const before = DateTime.subtract(span.since, beforeWindow)
   // The runs are listed from the lookback's start, so a pull request opened before the window keeps its first runs,
   // to an hour after it, so the push a merge made at its end is held.
   const query = RunsQuery.make({
     repository,
     span: CensusSpan.make({
-      since: DateTime.subtract(span.since, { days: input.lookback }),
+      since: DateTime.subtract(before, { days: input.lookback }),
       until: span.until.pipe(DateTime.add(afterWindow), DateTime.min(now))
     })
   })
   // The pull requests come from GraphQL and the runs from REST, which GitHub counts apart, so both are read at once.
-  const { pulls, listing } = yield* Effect.all(
+  const { pulls, listing, pushed } = yield* Effect.all(
     {
-      pulls: pullsGitHub.pullRequestsSince(PullsQuery.make({ repository, since: span.since, files: "Every" })),
-      listing: listedWindow({ query, budget: input.budget })
+      pulls: pullsGitHub.pullRequestsSince(PullsQuery.make({ repository, since: before, files: "Every" })),
+      listing: listedWindow({ query, budget: input.budget }),
+      // The listing holds ended runs alone, and a merge whose own push still runs was brought by no other.
+      pushed: github.pushedCommits(query).pipe(ghAgain)
     },
-    { concurrency: 2 }
+    { concurrency: 3 }
   )
-  return { repository, span, pulls, listing }
+  return { repository, span, pulls, listing, pushed }
 })
 
 /** The report of a window whose every run is read, with this host's local runs of it beside it. */
 const judgedReport = Effect.fn("Relevance.judgedReport")(function* (input: {
   readonly span: CensusSpan
   readonly facts: PlanFacts
-  readonly allocated: ReadonlyArray<AllocatedPull>
+  readonly planned: ReadonlyArray<PlannedPull>
   readonly readsOf: (pull: PullRequestRead) => ReadonlyArray<RunRead>
   readonly times: ReadTimesResult["times"]
 }): Effect.fn.Return<RelevanceReport, RepoError, CheckRecorder | RelevanceTimes | Repo> {
@@ -466,34 +501,37 @@ const judgedReport = Effect.fn("Relevance.judgedReport")(function* (input: {
     span,
     local,
     repoUnmappedRootFiles: unmappedRootFiles(rootBlobs),
-    pulls: A.map(input.allocated, ({ pull, allocated: ids }) =>
+    pulls: A.map(input.planned, ({ pull, changes }) =>
       pullRelevanceOf({
         pull,
         runs: A.map(readsOf(pull), (one) => ({ read: one, times: HashMap.get(timesByRun, one.run.id) })),
-        allocated: ids,
-        packages: facts.packages,
-        taskSpecs: facts.taskSpecs,
+        changes,
         table: partitions
       })
     )
   })
 })
 
-/** The partitions the plan allocates for each merged pull request, over this checkout's workspaces. */
-const allocatedFor = (input: {
+/** The changes each merged pull request's runs are judged by, over this checkout's workspaces. */
+const plannedFor = (input: {
   readonly merged: ReadonlyArray<PullRequestRead>
+  readonly window: WindowRead
   readonly facts: PlanFacts
-}): ReadonlyArray<AllocatedPull> =>
-  A.map(input.merged, (pull) => ({
+}): ReadonlyArray<PlannedPull> => {
+  const { facts, window } = input
+  const brought = mergesBroughtWith({ runs: window.listing.runs, pulls: window.pulls, pushed: window.pushed })
+  return A.map(input.merged, (pull) => ({
     pull,
-    allocated: allocatedForPull({
+    changes: changesOfPull({
       pull,
-      packages: input.facts.packages,
-      taskReads: input.facts.taskReads,
-      taskSpecs: input.facts.taskSpecs,
+      broughtWith: HashMap.get(brought, pull.number).pipe(O.getOrElse(() => A.empty<PullRequestRead>())),
+      packages: facts.packages,
+      taskReads: facts.taskReads,
+      taskSpecs: facts.taskSpecs,
       table: partitions
     })
   }))
+}
 
 /** Shared GitHub relevance read of a listed window, for `ci relevance` and for each step of `ci relevance-weekly`. */
 const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
@@ -514,10 +552,10 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
   const read = yield* jobsOfListed({ repository, listing, chosen, budget, limit })
   const summary = summaryLine({ made: read.made, fromCache: read.fromCache, quota: read.quota })
   if (read.plan.left > 0) return { summary, answer: Result.fail(Unfinished.Jobs({ plan: read.plan })) }
-  const planned = yield* limit.run(profileFacts())
-  if (O.isNone(planned)) return { summary, answer: Result.fail(Unfinished.Planning()) }
-  const facts = planned.value
-  const allocated = allocatedFor({ merged, facts })
+  const profile = yield* limit.run(profileFacts())
+  if (O.isNone(profile)) return { summary, answer: Result.fail(Unfinished.Planning()) }
+  const facts = profile.value
+  const planned = plannedFor({ merged, window, facts })
   const byRun = HashMap.fromIterable(A.map(read.reads, (one, position) => [one.run.id, { one, position }] as const))
   const readsOf = (pull: PullRequestRead): ReadonlyArray<RunRead> =>
     pipe(
@@ -530,7 +568,7 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
     )
   const kept = yield* readKeptTimes({
     repository,
-    wanted: wantedTimes({ allocated, readsOf }),
+    wanted: wantedTimes({ planned, readsOf }),
     quotaRemaining: read.quota.remaining,
     budget,
     made: read.made,
@@ -540,7 +578,7 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
   if (O.isSome(kept.partial)) {
     return { summary: kept.summary, answer: Result.fail(Unfinished.Times({ plan: kept.partial.value })) }
   }
-  const report = yield* limit.run(judgedReport({ span, facts, allocated, readsOf, times: kept.times }))
+  const report = yield* limit.run(judgedReport({ span, facts, planned, readsOf, times: kept.times }))
   return { summary: kept.summary, answer: Result.fromOption(report, () => Unfinished.Judging()) }
 })
 
@@ -716,9 +754,9 @@ const keepNight = Effect.fn("Relevance.keepNight")(function* (input: {
 }): Effect.fn.Return<void, never, NightListings> {
   if (O.isNone(input.night.ask)) return
   const listings = yield* NightListings
-  const { span, pulls, listing } = input.window
+  const { span, pulls, listing, pushed } = input.window
   const ask = input.night.ask.value
-  yield* listings.keep(NightListing.make({ ask, span, pulls, runs: listing.runs, printed: input.printed }))
+  yield* listings.keep(NightListing.make({ ask, span, pulls, runs: listing.runs, pushed, printed: input.printed }))
 })
 
 /** The window of a step: the night's, with no call to GitHub, when a step before it listed one; else listed and kept. */
@@ -729,8 +767,8 @@ const weeklyWindow = Effect.fn("Relevance.weeklyWindow")(function* (input: {
 }): Effect.fn.Return<WindowRead, RepoError, CiGitHub | CensusPullsGitHub | NightListings> {
   const { night, quota } = input
   if (O.isSome(night.kept)) {
-    const { span, pulls, runs } = night.kept.value
-    return { repository: input.read.query.repository, span, pulls, listing: { runs, calls: 0, quota } }
+    const { span, pulls, runs, pushed } = night.kept.value
+    return { repository: input.read.query.repository, span, pulls, pushed, listing: { runs, calls: 0, quota } }
   }
   const window = yield* readWindow(input.read)
   yield* keepNight({ night, window, printed: false })

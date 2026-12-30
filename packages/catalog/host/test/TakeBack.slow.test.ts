@@ -19,7 +19,8 @@ import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { catalogFixtures } from "./support/catalogTables.ts"
-import { editor, stores } from "./support/database.ts"
+import { stores } from "./support/database.ts"
+import { editor } from "./support/editor.ts"
 import { audit, head, startDraft } from "./support/imports.ts"
 
 layer(stores)("the line of a failed press on D1", (it) => {

@@ -25,7 +25,8 @@ import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { editor, stores } from "./support/database.ts"
+import { stores } from "./support/database.ts"
+import { editor } from "./support/editor.ts"
 import { head } from "./support/imports.ts"
 import { uploadAttemptsContract } from "./support/uploadAttemptsContract.ts"
 

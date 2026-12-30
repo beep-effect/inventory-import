@@ -73,10 +73,10 @@ describe("generated pages in merge commits", () => {
           const standard = repo.join(repo.root, "docs/standards/after-confirm.md")
           const title = "Every imported row has an outcome"
           const oldStandard = yield* repo.text(standard)
-          yield* repo.write(
-            standard,
-            Str.replace(oldStandard, "title: The result tells the whole truth", "title: " + title)
-          )
+          // Whatever title the page has now: a change to the page alone does not run this test.
+          const retitled = Str.replace(/^title: .*$/mu, "title: " + title)(oldStandard)
+          expect(retitled).not.toBe(oldStandard)
+          yield* repo.write(standard, retitled)
           yield* repo.write(repo.join(repo.root, map), "stale map\n")
           yield* git("commit", "-qam", "stale map on one side")
           yield* git("checkout", "-q", "work")

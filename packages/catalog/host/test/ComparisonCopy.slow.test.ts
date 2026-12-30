@@ -40,7 +40,7 @@ import type { Feed } from "./support/comparisonBench.ts"
 import { itemOf, northline, prairie, put } from "./support/comparisonBench.ts"
 import { comparisonCopyContract } from "./support/comparisonCopyContract.ts"
 import { comparisonFeedContract } from "./support/comparisonFeedContract.ts"
-import { editor } from "./support/database.ts"
+import { editor } from "./support/editor.ts"
 import { clusterStopped, feedFromD1ToPostgres, feedPostgres } from "./support/temporaryCopy.ts"
 
 const subject = { name: "in PostgreSQL", layer: feedPostgres }

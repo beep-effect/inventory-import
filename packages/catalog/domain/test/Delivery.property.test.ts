@@ -125,7 +125,7 @@ describe("what a device keeps about sharing a draft", () => {
     Effect.fnUntraced(function* ([generated, texts, sharing, hold]): Effect.fn.Return<void, S.SchemaError> {
       const command = yield* readableCommand({ command: generated.command, texts })
       const deliveries = deliveriesOf({ sent: FrozenCommand.make({ id: generated.id, command }), hold })
-      const choices = A.map(deliveries, (delivery) => SharedChoice.make({ id: Uuid.make(other), delivery }))
+      const choices = A.map(deliveries, (delivery) => SharedChoice.make({ id: Uuid.make(other), opening: 2, delivery }))
       const draft = SharedDraft.make({ draftId: Uuid.make(draftId), sharing, choices })
       const saved = yield* S.encodeEffect(S.fromJsonString(SharedDraft))(draft)
       const again = yield* S.decodeEffect(S.fromJsonString(SharedDraft))(saved)

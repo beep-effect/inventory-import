@@ -25,21 +25,28 @@ import type { HostBudget } from "./HostBudget.service.ts"
 
 const publishedPlan = Config.option(Config.schema(CiPlan.FromJson, "PLAN"))
 
+/** What a plan gives a partition: its turbo tasks, and the workspaces they run for, none for each of the partition's. */
+interface PlannedWork {
+  readonly tasks: ReadonlyArray<string>
+  readonly workspaces: O.Option<ReadonlyArray<string>>
+}
+
 /**
- * The turbo tasks the plan in `PLAN` gives a partition: `whole`, every task the partition table gives it, where no
- * plan is set or the plan narrows none. Fails when the plan does not hold the partition or gives it no task.
+ * What the plan in `PLAN` gives a partition: `whole`, every task the partition table gives it, for each of its
+ * workspaces where no plan is set or the plan narrows neither. Fails when the plan does not hold the partition or gives
+ * it no task.
  *
  * @category programs
  */
-export const plannedTasks = Effect.fn("Check.plannedTasks")(function* (input: {
+export const plannedWork = Effect.fn("Check.plannedWork")(function* (input: {
   readonly part: PartitionId
   readonly whole: ReadonlyArray<string>
-}): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+}): Effect.fn.Return<PlannedWork, RepoError> {
   const { part, whole } = input
   const plan = yield* publishedPlan.pipe(
     Effect.mapError((cause) => RepoError.make({ path: "PLAN", message: `Could not read PLAN: ${cause.message}` }))
   )
-  if (O.isNone(plan)) return whole
+  if (O.isNone(plan)) return { tasks: whole, workspaces: O.none() }
   const alloc = A.findFirst(plan.value.allocated, (entry) => entry.partition === part)
   if (O.isNone(alloc)) {
     return yield* RepoError.make({
@@ -47,14 +54,15 @@ export const plannedTasks = Effect.fn("Check.plannedTasks")(function* (input: {
       message: `The published plan does not hold partition ${part}`
     })
   }
-  if (O.isNone(alloc.value.tasks)) return whole
+  const { workspaces } = alloc.value
+  if (O.isNone(alloc.value.tasks)) return { tasks: whole, workspaces }
   if (!A.isReadonlyArrayNonEmpty(alloc.value.tasks.value)) {
     return yield* RepoError.make({
       path: part,
       message: `The published plan gives partition ${part} no tasks to run`
     })
   }
-  return alloc.value.tasks.value
+  return { tasks: alloc.value.tasks.value, workspaces }
 })
 
 /**
@@ -74,7 +82,7 @@ export const checkPackages = Effect.fn("Check.packages")(function* (input: {
   const whole = CheckTier.tierTasks("ci")
   const tasks = yield* O.match(input.part, {
     onNone: () => Effect.succeed(whole),
-    onSome: (part) => plannedTasks({ part, whole })
+    onSome: (part) => Effect.map(plannedWork({ part, whole }), (planned) => planned.tasks)
   })
   yield* checkRun(["turbo", "run", ...tasks, ...input.args])
 })

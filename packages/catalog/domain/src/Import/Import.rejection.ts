@@ -100,7 +100,9 @@ export class NotOpen extends Domain.Rejection(
   "NotOpen",
   {},
   $I.named("NotOpen", { description: "The import is not open for review" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 /**
  * The sender's screen has not received every change of the import
  *

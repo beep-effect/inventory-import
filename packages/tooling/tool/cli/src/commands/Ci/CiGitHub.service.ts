@@ -356,6 +356,11 @@ export interface CiGitHubShape {
   readonly repository: Effect.Effect<string, RepoError>
   /** The completed runs of a workflow made in a window, every page, with the count GitHub gives for the query. */
   readonly runsIn: (query: RunsQuery) => Effect.Effect<SpanListing, RepoError>
+  /**
+   * The commits the pushes to `main` in a window were checked at: those of every push run of a workflow, one still
+   * running or being run again too.
+   */
+  readonly pushedCommits: (query: RunsQuery) => Effect.Effect<ReadonlyArray<string>, RepoError>
   /** A run's jobs, every page of a hundred, for its latest attempt, always read fresh. */
   readonly jobsOf: (run: RunRef) => Effect.Effect<ReadonlyArray<WorkflowJob>, RepoError>
   /** How many completed runs of a workflow GitHub says were made in a window: one call, a page of one run. */
@@ -844,6 +849,21 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       return page.total_count
     })
 
+    const pushedCommits: CiGitHubShape["pushedCommits"] = Effect.fn("CiGitHub.pushedCommits")(function* (
+      query: RunsQuery
+    ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+      const said = yield* gh({
+        step: `Listing the pushes to main ${query.workflow} checked, made ${spanQuery(query.span)}`,
+        args: [
+          ...["api", "-X", "GET", `repos/${query.repository}/actions/workflows/${query.workflow}/runs`],
+          ...["-f", `created=${spanQuery(query.span)}`, "-f", "event=push", "-f", "branch=main", "-f", "per_page=100"],
+          ...["--paginate", "--jq", ".workflow_runs[].head_sha"]
+        ],
+        stdin: ""
+      })
+      return pageLines(said)
+    })
+
     const jobsOf: CiGitHubShape["jobsOf"] = Effect.fn("CiGitHub.jobsOf")(function* (
       run: RunRef
     ): Effect.fn.Return<ReadonlyArray<WorkflowJob>, RepoError> {
@@ -882,6 +902,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       closeIssue,
       repository,
       runsIn,
+      pushedCommits,
       runsCount,
       jobsOf,
       attemptJobs,

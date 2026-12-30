@@ -60,7 +60,8 @@ const chunks = [
 ]
 const read = Command.cases.Read.make({})
 const request = (command: Command) => Request.make({ enrollment, tab, owner, id: SecureRandom.uuidV4Unsafe(), command })
-const run = (command: Command) => execute({ request: request(command), guard: Effect.void })
+const kept = (input: Parameters<typeof execute>[0]) => Effect.map(execute(input), ({ draft }) => draft)
+const run = (command: Command) => kept({ request: request(command), guard: Effect.void })
 const edit = (revision: number) => (value: string) =>
   Command.cases.Apply.make({
     id,
@@ -157,7 +158,7 @@ it.layer(Database.layer({ dataDir: "memory://", migrations, beforeOpen: Effect.v
         Command.cases.Undo.make({ id: start.key, revision: 2 })
       ])
       const press = request(edit(2)("3846"))
-      const saved = yield* execute({ request: press, guard: Effect.void }).pipe(
+      const saved = yield* kept({ request: press, guard: Effect.void }).pipe(
         Effect.flatMap(Effect.fromOption),
         Effect.orDie
       )

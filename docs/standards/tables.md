@@ -96,7 +96,8 @@ Check: `bun run beep laws block-files`, `bun run beep laws boundaries`
 This rule covers D1. The optional local layer holds one private `pgTable` per camelCase module under
 [`src/internal/`](../../packages/catalog/local/src/internal/), following the [internal module rules](internals.md).
 Only its worker uses those tables. Three hold the private file (`privateDraft`, `privatePiece`, `privatePress`) and
-four the copy of the inventory: `comparisonReplica` and `comparisonCheckpoint` hold what the feed sent and how far it
+two how it is shared: `sharedDraft` the state of the upload, `sharedChoice` how far each choice has come. Four hold
+the copy of the inventory: `comparisonReplica` and `comparisonCheckpoint` what the feed sent and how far it
 was read, `comparisonRow` and `comparisonCoverage` what was last found complete. A migration for them is a step
 appended to [`migrations.ts`](../../packages/catalog/local/src/internal/migrations.ts), never an edit of an earlier
 one. The D1 migration glob stays scoped to hosts.

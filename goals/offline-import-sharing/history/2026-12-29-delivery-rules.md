@@ -29,8 +29,9 @@ plan says. This page holds what the later steps have to know.
   Confirm waits for it. The delivery of a choice has three more states for this: take-back owed, take-back sent and
   taken back.
 - An import confirmed and opened again takes no choice made before that confirm (`explorations/alchemy-domain/DECISIONS.md`,
-  row 13). The draft keeps the opening its choices were made against. A newer one turns every waiting choice and owed
-  take-back into Dropped, a tenth state. It keeps the recorded command when only the take-back came too late.
+  row 13). Each choice keeps the opening it was made under, and the draft keeps the newest one it knows. A newer one
+  turns every waiting choice and owed take-back of an older opening into Dropped, a tenth state. It keeps the recorded
+  command when only the take-back came too late.
 
 ## For step 4, cancellation
 
@@ -51,10 +52,10 @@ plan says. This page holds what the later steps have to know.
   command, also with change 0.
 - An Undo pressed on a choice that was accepted a moment before must say that it is already shared.
 - A stored offline draft whose review lacks a required field under the new column rule should open on Match.
-- When a read shows a newer opening and every choice is settled, save it with `dropped`. Otherwise the next choice made
-  on the reopened import is dropped once more. While a sent command has no settled outcome, `dropped` changes nothing:
-  save the opening once the choice is settled. A choice or take-back that still waits is left to the delivery, which can
-  tell from the read whether the import took it back before the confirm.
+- When a read shows a newer opening and no choice waits, save it with `dropped`. Otherwise the next choice made on the
+  reopened import is dropped once more. A sent or refused choice does not hinder this: it keeps its own opening and is
+  settled by its own answer. A choice or take-back that still waits is left to the delivery, which can tell from the
+  read whether the import took it back before the confirm.
 - Keep the intent of an undone choice until its take-back is settled. Without it the take-back cannot be built, and
   every run ends Unsettled with nothing for the person to press.
 - A held choice takes "Use mine" or "Use theirs", each with the hold the screen showed.
@@ -65,10 +66,12 @@ plan says. This page holds what the later steps have to know.
 
 ## For step 7, the screens
 
-- Not built: on a held take-back "Use mine" writes the value the file had, also where an undo would still bring back a
-  colleague's value under it. The hold shows that truthfully. Offering the value the undo would restore is better.
+- Not built: on a held take-back "Use mine" writes what the cell read before the choice was typed, also where an undo
+  would still bring back a colleague's value under it. The hold shows that truthfully. Offering the value the undo would restore is better.
 - Dropped choices are named before Confirm, with no "Use mine". One without a record is left out of what the device
   shows, or the next choice is held against a value the import never had.
+- The review tells only the latest undo of a row. A dropped choice with a record can therefore be one the import no
+  longer holds. Never say that its value is still there without reading the import.
 - A choice is shown as waiting, held, uncertain, refused, dropped, on its way back or shared. A held one shows both values with
   whose each is, and the two buttons to pick one.
 - Where the shared draft was discarded or expired on the server, a choice can be Cancelling with a withdrawal that will

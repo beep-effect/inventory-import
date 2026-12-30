@@ -65,7 +65,9 @@ export class DeliveryStopped extends S.TaggedError<DeliveryStopped, { readonly b
   "DeliveryStopped",
   { why: StopReason.annotateKey({ description: "What stopped it" }) },
   { description: "A request that ended without an answer that settles anything" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace DeliveryStopped {
   /**
    * The `DeliveryStopped` shape as it is encoded.

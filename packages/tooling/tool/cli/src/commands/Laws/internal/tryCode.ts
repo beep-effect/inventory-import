@@ -224,6 +224,19 @@ export const writtenName: {
 )
 
 /**
+ * The texts of a template between the values put into it, in the order written: one text when nothing is put in.
+ *
+ * @category getters
+ */
+export const quasiTexts = (template: Node): ReadonlyArray<string> =>
+  A.filterMap(
+    nodes(template["quasis"]),
+    Filter.fromPredicateOption((quasi) =>
+      O.flatMap(O.liftPredicate(quasi["value"], P.isObject), (value) => O.liftPredicate(value["cooked"], P.isString))
+    )
+  )
+
+/**
  * The text a node writes out: a string, or a template with nothing put into it (`` `a word` ``).
  *
  * **Example** (Reading a template with nothing put into it)
@@ -241,11 +254,7 @@ export const writtenName: {
 export const writtenText = (node: Node): O.Option<string> =>
   node.type === "TemplateLiteral"
     ? A.isReadonlyArrayEmpty(nodes(node["expressions"]))
-      ? O.flatMap(A.head(nodes(node["quasis"])), (quasi) =>
-          O.flatMap(O.liftPredicate(quasi["value"], P.isObject), (value) =>
-            O.liftPredicate(value["cooked"], P.isString)
-          )
-        )
+      ? A.head(quasiTexts(node))
       : O.none()
     : stringField(node, "value")
 /**

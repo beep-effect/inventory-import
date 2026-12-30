@@ -41,7 +41,7 @@ const sentTo = Effect.fnUntraced(function* (input: {
   readonly pick: ColumnPicked
 }): Effect.fn.Return<MatchingColumns, S.SchemaError> {
   const { at, pick } = input
-  const command = yield* columnPick({ importId, opening: 0, at, head, ...pick })
+  const command = yield* columnPick({ importId, opening: 0, at, head, ...pick, step: O.none() })
   const same = yield* ColumnsText.encodeEffect(at.columns)
   if (command.columns === same) return at
   const columns = yield* ColumnsText.decodeEffect(command.columns)
@@ -86,7 +86,8 @@ describe("the answer to an accepted match", () => {
     "names the change of its own matching, and 0 when nothing was recorded",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const [staged] = columnsAfter({ head, picks: [] })
-      const command = yield* columnPick({ importId, opening: 0, at: staged, head, field: "name", column: O.none() })
+      const pick = { importId, opening: 0, at: staged, head, field: "name", column: O.none(), step: O.none() } as const
+      const command = yield* columnPick(pick)
       const columns = yield* ColumnsText.decodeEffect(command.columns)
       const recorded = MatchingColumns.make({ matching: 1, change: 6, columns })
       const later = MatchingColumns.make({ matching: 2, change: 9, columns: staged.columns })

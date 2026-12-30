@@ -17,13 +17,20 @@ import { Sharing, SharingState } from "./Sharing.value.ts"
 /**
  * One choice of the draft and how it stands with the shared import
  *
- * @see {@link SharedChoice.Encoded} for the `id` and `delivery` fields
+ * **Details**
+ *
+ * A choice keeps the opening it was made under. An import that was confirmed since takes neither it nor its Undo.
+ *
+ * @see {@link SharedChoice.Encoded} for the `id`, `opening` and `delivery` fields
  * @category models
  */
 export class SharedChoice extends S.Opaque<SharedChoice, { readonly brand: unique symbol }>()(
   S.Struct({
     id: Uuid.annotateKey({
       description: "The choice's id in the draft, distinct from the id its command is sent under"
+    }),
+    opening: S.Natural.annotateKey({
+      description: "How often the import had been confirmed, as far as the device knew, when the choice was made"
     }),
     delivery: ChoiceDelivery.annotateKey({ description: "How the choice stands with the shared import" })
   }).pipe(
@@ -34,11 +41,12 @@ export declare namespace SharedChoice {
   /**
    * The `SharedChoice` shape as it is encoded.
    *
-   * @see {@link SharedChoice} for the schema that checks the `id` and `delivery` fields
+   * @see {@link SharedChoice} for the schema that checks the `id`, `opening` and `delivery` fields
    * @category models
    */
   export interface Encoded {
     readonly id: string
+    readonly opening: number
     readonly delivery: ChoiceDelivery.Encoded
   }
 }
@@ -69,7 +77,7 @@ export class SharedDraft extends S.Opaque<SharedDraft, { readonly brand: unique 
     sharing: Sharing.annotateKey({ description: "How the file is shared" }),
     opening: S.Natural.pipe(
       S.withConstructorDefault(Effect.succeed(0)),
-      S.annotateKey({ description: "How often the import had been confirmed when the waiting choices were made" })
+      S.annotateKey({ description: "How often the import had been confirmed, as far as the device knows" })
     ),
     choices: S.Array(SharedChoice).annotateKey({ description: "Every choice of the draft, oldest first" })
   })

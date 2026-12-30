@@ -33,7 +33,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { Feed } from "./comparisonBench.ts"
 import { itemOf, northline, opened, prairie, put } from "./comparisonBench.ts"
-import { editor } from "./database.ts"
+import { editor } from "./editor.ts"
 
 type Failure = S.SchemaError | StorageUnavailable | UnreadableItem | Cause.NoSuchElementError
 

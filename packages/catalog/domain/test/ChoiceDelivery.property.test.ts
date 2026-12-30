@@ -34,7 +34,8 @@ import {
   undone,
   useMine,
   useTheirs,
-  withdrawn
+  withdrawn,
+  withdrawnFromNothing
 } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { ChoiceHold, HoldReason, ShownImport } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
@@ -43,7 +44,12 @@ import { NextDelivery } from "@inventory/catalog-domain/Delivery/values/NextDeli
 import { SendAnswer } from "@inventory/catalog-domain/Delivery/values/SendAnswer.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import { ConfirmedSince, MatchedSince, NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import {
+  ConfirmedSince,
+  MatchedSince,
+  NotOpen,
+  WithdrawnSince
+} from "@inventory/catalog-domain/Import/Import.rejection"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import { RequestId } from "@inventory/kernel/Ids"
 
@@ -320,6 +326,17 @@ describe("undoing a choice", () => {
   it("takes out one that was never sent", () => {
     expect(undone({ draft: chosen({ draft: shared, id }), id, withdrawalId })).toEqual(shared)
   })
+
+  // Breaks when an import that is not there leaves the choice uncertain for ever, or settles one whose Undo is not out.
+  it("ends once the server says there is no such import, and only for the withdrawal that asked", () => {
+    const uncertain = undone({ draft: start, id, withdrawalId })
+    expect(deliveryIn(uncertain).kind).toBe("Cancelling")
+    expect(deliveryIn(withdrawnFromNothing({ draft: uncertain, id, withdrawalId }))).toEqual(
+      ChoiceDelivery.cases.Cancelled.make({})
+    )
+    expect(withdrawnFromNothing({ draft: uncertain, id, withdrawalId: sent.id })).toEqual(uncertain)
+    expect(withdrawnFromNothing({ draft: start, id, withdrawalId })).toEqual(start)
+  })
 })
 
 describe("a confirm that came since", () => {
@@ -332,26 +349,55 @@ describe("a confirm that came since", () => {
     expect(dropped({ draft: after, opening: 1 })).toEqual(after)
   })
 
-  // Breaks when the new opening is taken while an answer is missing, for the old Undo then goes out under it.
-  it("changes nothing while the outcome of a sent command is unknown", () => {
+  // Breaks when a confirm settles a choice whose command may still be answered or withdrawn.
+  it("leaves a choice whose command is out to its own answer", () => {
     const asked = { id: withdrawalId, answer: "NotYetKnown" } as const
-    const { Cancelling, Sent, TakeBackSent } = ChoiceDelivery.cases
+    const { Cancelling, Refused, Sent, TakeBackSent } = ChoiceDelivery.cases
     const unknown = [
       Sent.make({ sent }),
       Cancelling.make({ sent, withdrawal: asked }),
-      TakeBackSent.make({ sent, change: 4, undo: sent })
+      TakeBackSent.make({ sent, change: 4, undo: sent }),
+      Refused.make({ sent, reason: MatchedSince.make({ matching: 2 }) })
     ]
     const drafts = A.map(unknown, (delivery) =>
-      SharedDraft.make(Struct.assign(shared, { choices: [SharedChoice.make({ id, delivery })] }))
+      SharedDraft.make(Struct.assign(shared, { choices: [SharedChoice.make({ id, opening: 0, delivery })] }))
     )
-    expect(A.map(drafts, (draft) => dropped({ draft, opening: 1 }))).toEqual(drafts)
+    expect(A.map(drafts, (draft) => deliveryIn(dropped({ draft, opening: 1 })))).toEqual(unknown)
+  })
+
+  // Breaks when a choice made after the reopening is dropped with the refused one it waited behind, or when a choice
+  // made before it is not.
+  it("drops only what was chosen before it, also behind a refused choice", () => {
+    const early = Uuid.make("c4a86d13-2f7b-49e0-8c35-90d1b7e6a2f4")
+    const late = Uuid.make("e27f9b40-6c15-4d8a-b3f2-08a5d1c96e73")
+    const reason = MatchedSince.make({ matching: 2 })
+    const asked = ChoiceDelivery.cases.Sent.make({ sent })
+    const refused = answered({ draft: start, id, asked, answer: SendAnswer.cases.Refused.make({ reason }) })
+    const reopened = dropped({ draft: chosen({ draft: refused, id: early }), opening: 1 })
+    expect(A.map(reopened.choices, ({ delivery }) => delivery.kind)).toEqual(["Refused", "Dropped"])
+    const draft = undone({ draft: chosen({ draft: reopened, id: late }), id, withdrawalId })
+    const answer = SendAnswer.cases.Refused.make({ reason: ConfirmedSince.make({}) })
+    const ended = answered({ draft, id, asked: deliveryIn(draft), answer })
+    expect(A.map(ended.choices, ({ delivery }) => delivery.kind)).toEqual(["Cancelled", "Dropped", "Unsent"])
+  })
+
+  // Breaks when the opening a choice was made under is lost on the way, so that its late take-back goes out as new.
+  it("drops a take-back that is owed only after the draft knew of it", () => {
+    const uncertain = undone({ draft: start, id, withdrawalId })
+    const known = dropped({ draft: uncertain, opening: 1 })
+    const answer = SendAnswer.cases.Recorded.make({ change: 4 })
+    const owed = answered({ draft: known, id, asked: deliveryIn(known), answer })
+    expect(deliveryIn(owed).kind).toBe("TakeBackOwed")
+    expect(deliveryIn(dropped({ draft: owed, opening: 1 }))).toEqual(
+      ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change: 4 }) })
+    )
   })
 
   // Breaks when a take-back stays owed because an earlier choice had told of the confirm already.
   it("drops a take-back that hears of it after the draft did", () => {
     const delivery = ChoiceDelivery.cases.TakeBackSent.make({ sent, change: 4, undo: sent })
     const draft = SharedDraft.make(
-      Struct.assign(shared, { opening: 1, choices: [SharedChoice.make({ id, delivery })] })
+      Struct.assign(shared, { opening: 1, choices: [SharedChoice.make({ id, opening: 0, delivery })] })
     )
     const answer = SendAnswer.cases.Refused.make({ reason: ConfirmedSince.make({}) })
     expect(deliveryIn(takeBackAnswered({ draft, id, undo: sent.id, answer }))).toEqual(
@@ -359,12 +405,21 @@ describe("a confirm that came since", () => {
     )
   })
 
+  // Breaks when a choice that was withdrawn by a record this device has lost is sent for ever, with every later one.
+  it("is refused when the import says that it was withdrawn and the device does not know of it", () => {
+    const asked = ChoiceDelivery.cases.Sent.make({ sent })
+    const after = answered({ draft: start, id, asked, answer: SendAnswer.cases.Withdrawn.make({}) })
+    const delivery = ChoiceDelivery.cases.Refused.make({ sent, reason: WithdrawnSince.make({}) })
+    expect(deliveryIn(after)).toEqual(delivery)
+    expect(nextDelivery(after)).toMatchObject({ kind: "Rest" })
+  })
+
   // Breaks when the next read may be older than a choice that is in the import although its take-back was dropped.
   it("leaves the next choice to be made on a read that holds the recorded one", () => {
     const delivery = ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change: 4 }) })
     const next = Uuid.make("c4a86d13-2f7b-49e0-8c35-90d1b7e6a2f4")
     const before = SharedDraft.make(
-      Struct.assign(shared, { opening: 1, choices: [SharedChoice.make({ id, delivery })] })
+      Struct.assign(shared, { opening: 1, choices: [SharedChoice.make({ id, opening: 0, delivery })] })
     )
     expect(nextDelivery(chosen({ draft: before, id: next }))).toEqual(
       NextDelivery.cases.Build.make({ choice: next, importId, after: O.some(sent) })

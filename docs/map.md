@@ -187,6 +187,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `tags` | No _tag is told apart or built by hand in our own code and every test, with no file excepted | offered to beep-effect |
 | `test-asserts` | A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files listed | offered to beep-effect |
 | `test-bodies` | A test body that runs a generator is Effect.fnUntraced, never an arrow giving back Effect.gen, but in the files listed | offered to beep-effect |
+| `test-reads` | Every file the tests read outside their workspace is an input of their task | own |
 | `throw` | No throw statement is written, in any code file git would commit or its doc comments' examples | offered to beep-effect |
 | `tracked-ignored` | Keep ignored files and reserved build outputs out of Git | offered to the kit |
 | `try` | No try statement is written, in any code file git would commit or its doc comments' examples | offered to beep-effect |
