@@ -104,7 +104,8 @@ import { Retry } from "../Draft/values/Retry.value.ts"
 import { ActHeld, ActNotSaved, ActWaiting, ReviewActEntry } from "../Draft/values/ReviewActEntry.value.ts"
 import { Side } from "../Draft/values/Side.value.ts"
 import { SinceDecided } from "../Draft/values/SinceDecided.value.ts"
-import { askImportAgain, importReviewOf } from "../Import/Imports.atoms.ts"
+import { importViewOf } from "../Import/ImportView.atoms.ts"
+import { askImportAgain, followedReview, importReviewOf } from "../Import/Imports.atoms.ts"
 import { askedOnce, askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
@@ -1165,8 +1166,14 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
     Atom.readable((get) => {
       const open = () => dispatch({ id, request: RunOpen.make({}), registry: get.registry })
       get.subscribe(queueKey(id), open, { immediate: true })
+      const heard = followedReview({ get, id, reached: ({ place }) => place.change })
       get.subscribe(changes(id), (change) => {
-        if (AsyncResult.isSuccess(change)) askAgain({ registry: get.registry, id })
+        // No act yet: the review that is out, or shown, is the import as it was staged.
+        if (!AsyncResult.isSuccess(change) || change.value.state === null) return
+        // The import and the undo history name no change to compare: both are asked again at every entry.
+        importViewOf(id).askAgain(get.registry, O.none())
+        get.registry.refresh(history(id))
+        heard(change.value.state.event.change)
       })
       get.subscribe(importReviewOf(id), (read) => {
         if (
