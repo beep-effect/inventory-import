@@ -300,6 +300,9 @@ class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()
 /** The runs one page of `main`'s finished runs asks for. */
 const RUNS_PAGE = 20
 
+/** What starts a night: the schedule, and a person or an agent who asks for one. */
+const NIGHT_EVENTS = ["schedule", "workflow_dispatch"]
+
 /** A workflow run as GitHub's REST list gives it. */
 class MergeRestRunOnWire extends S.Opaque<MergeRestRunOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -529,7 +532,7 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo | FileSystem.
 
     // A run's id grows with each run made, so the larger of the two is the later night.
     const speakingNight: Effect.Effect<O.Option<RunAttempt>, RepoError> = Effect.forEach(
-      ["schedule", "workflow_dispatch"],
+      NIGHT_EVENTS,
       (event) => Stream.runHead(spokenOn(event)),
       { concurrency: 1 }
     ).pipe(
@@ -543,14 +546,28 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo | FileSystem.
       )
     )
 
-    /** The push runs to read: the night is asked for only when a run before the newest ended red. */
+    /** The nights made after a push run, each with its jobs: those before it cannot say that what failed in it passes. */
+    const nightsAfter = (oldest: RunAttempt) =>
+      Effect.forEach(
+        NIGHT_EVENTS,
+        (event) =>
+          spokenOn(event).pipe(
+            Stream.takeWhile((night) => night.runId > oldest.runId),
+            Stream.mapEffect(withJobs),
+            Stream.runCollect
+          ),
+        { concurrency: 1 }
+      ).pipe(Effect.map(A.flatten))
+
+    /** The push runs to read: the nights are asked for only when a run before the newest ended red. */
     const pushesToRead = Effect.fnUntraced(function* (
       attempts: ReadonlyArray<RunAttempt>
     ): Effect.fn.Return<ReadonlyArray<RunAttempt>, RepoError> {
       const back = runsToRead(attempts)
-      if (back.length < 2) return back
-      const night = yield* Effect.flatMap(speakingNight, (found) => found.pipe(O.map(withJobs), Effect.transposeOption))
-      return runsToRead(sinceNight({ attempts: back, night }))
+      const oldest = A.last(back)
+      if (back.length < 2 || O.isNone(oldest)) return back
+      const nights = yield* nightsAfter(oldest.value)
+      return runsToRead(sinceNight({ attempts: back, nights }))
     })
 
     /** What jobs of one run kept of their turbo times, by artifact; nothing when the download fails, which is said. */

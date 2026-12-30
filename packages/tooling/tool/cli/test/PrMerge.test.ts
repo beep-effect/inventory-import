@@ -1241,19 +1241,35 @@ describe("how main stands, from its push runs newest first", () => {
 
   it("asks nothing of a push before a green night, which ran every check since", () => {
     const pushes = A.map([9, 7, 3], (runId) => night({ runId, attempt: 1, state: "failure" }))
-    const kept = (last: Parameters<typeof sinceNight>[0]["night"]) =>
-      A.map(sinceNight({ attempts: pushes, night: last }), (run) => run.runId)
-    expect(kept(O.some(spoken(5)(code)))).toEqual([9, 7])
+    const kept = (...nights: Parameters<typeof sinceNight>[0]["nights"]) =>
+      A.map(sinceNight({ attempts: pushes, nights }), (run) => run.runId)
+    expect(kept(spoken(5)(code))).toEqual([9, 7])
     // The newest push speaks for itself, and a red night clears nothing.
-    expect(kept(O.some(spoken(12)(code)))).toEqual([9])
-    expect(kept(O.some(spoken(5)([...code, ended("The model's proofs")("failure")])))).toEqual([9, 7, 3])
-    expect(kept(O.none())).toEqual([9, 7, 3])
+    expect(kept(spoken(12)(code))).toEqual([9])
+    const redNight = [...code, ended("The model's proofs")("failure")]
+    expect(kept(spoken(5)(redNight))).toEqual([9, 7, 3])
+    expect(kept()).toEqual([9, 7, 3])
+    // Nor does it take back what a green one before it cleared.
+    expect(kept(spoken(8)(redNight), spoken(5)(code))).toEqual([9, 7])
     // One that failed only where it reports is as good as green, as it is where the gate reads the night itself.
     const report = ended("Fallow similar code, part 4 of 8")("failure")
-    expect(kept(O.some(spoken(5)([...code, report])))).toEqual([9, 7])
+    expect(kept(spoken(5)([...code, report]))).toEqual([9, 7])
+    // One that failed and lists no red job says nothing: GitHub gives such a run when it cannot read the workflow.
+    const failed = night({ runId: 5, attempt: 1, state: "failure" })
+    expect(kept({ attempt: failed, jobs: [] })).toEqual([9, 7, 3])
+    expect(kept({ attempt: failed, jobs: code })).toEqual([9, 7, 3])
     // A cancelled one shows the jobs it never came to as skipped, which says nothing.
     const cut = { attempt: night({ runId: 5, attempt: 1, state: "cancelled" }), jobs: [ended("The laws")("skipped")] }
-    expect(kept(O.some(cut))).toEqual([9, 7, 3])
+    expect(kept(cut)).toEqual([9, 7, 3])
+  })
+
+  it("is red where the newest run ended red and lists no red job", () => {
+    const failed = { attempt: night({ runId: 4, attempt: 1, state: "failure" }), jobs: [] }
+    const red = ["the run itself, which lists no red job"]
+    expect(redOf(standing([failed]))).toEqual({ runId: 4, red })
+    expect(redOf(standing([{ ...failed, jobs: code }]))).toEqual({ runId: 4, red })
+    // The next run lists its jobs, so the workflow is read again.
+    expect(redOf(standing([spoken(5)(code), failed]))).toEqual({ runId: 5, red: [] })
   })
 
   it("reads back to the oldest red run, and the newest alone when none is", () => {
@@ -1323,7 +1339,7 @@ describe("a red job at its turbo work, and the later green jobs of its checks", 
   /** The run that speaks for main, its red jobs, and those that unread times keep red. */
   const stands = (given: Given) =>
     MainRun.match(mainRunOf({ spoken: given.spoken, kept: HashMap.fromIterable(given.kept) }), {
-      None: () => ({ runId: 0, red: A.empty<string>(), unread: A.empty<string>() as ReadonlyArray<string> }),
+      None: () => ({ runId: 0, red: A.empty<string>(), unread: A.empty<string>() }),
       Found: ({ runId, jobs, unread }) => ({
         runId,
         red: A.map(
@@ -1445,6 +1461,17 @@ describe("a red job at its turbo work, and the later green jobs of its checks", 
     const cut = [spoken(2)([green(DRIVERS)]), stopped]
     expect(stands({ spoken: cut, kept: [] })).toEqual(unread)
     expect(wanted({ spoken: cut, kept: [] })).toEqual([])
+  })
+
+  it("name a new night as the way out of a red night whose mend has landed", () => {
+    const refusal = mainRedFor({
+      main: MainRun.cases.None.make({}),
+      night: MainRun.cases.Found.make({ runId: 7, head: MAIN_A, jobs: [red(DRIVERS)], unread: [], older: false }),
+      number: 452,
+      mends: []
+    }).pipe(O.getOrElse(() => ""))
+    expect(refusal).toContain("`gh run rerun 7 --failed` clears it")
+    expect(refusal).toContain("If its mend has landed, `gh workflow run ci.yml --ref main` asks for a night")
   })
 
   it("name the ways out in the gate's refusal of an older red run, and which job nobody can tell mended", () => {
@@ -1688,6 +1715,22 @@ describe("what the service reads of main, one call at a time", () => {
   )
 
   it.effect(
+    "keeps a red push cleared by a green night when the next night is red for another reason, and reads no night before it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { read, asked } = mainWith([
+        { id: 7, conclusion: "success", domains: "success" },
+        { id: 6, event: "schedule", conclusion: "failure", domains: "success" },
+        { id: 4, event: "schedule", conclusion: "success", domains: "success" },
+        { id: 3, conclusion: "failure", laws: "success", domains: "failure" },
+        { id: 2, event: "schedule", conclusion: "success", domains: "success" }
+      ])
+      const main = yield* read
+      expect(main).toEqual({ runId: 7, red: [] })
+      expect(A.filter(MutableRef.get(asked), Str.startsWith("jobs"))).toEqual(["jobs 6", "jobs 4", "jobs 7"])
+    })
+  )
+
+  it.effect(
     "takes a run cancelled with a job at its work as red, and passes over one cancelled while its jobs waited",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const older = { id: 4, conclusion: "success", domains: "success" }
@@ -1787,7 +1830,7 @@ describe("the kept turbo times the service reads for main", () => {
       yield* mainRun
       const main = yield* mainRun
       return MainRun.match(main, {
-        None: () => ({ runId: 0, unread: A.empty<string>() as ReadonlyArray<string> }),
+        None: () => ({ runId: 0, unread: A.empty<string>() }),
         Found: ({ runId, unread }) => ({ runId, unread })
       })
     })

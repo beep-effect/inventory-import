@@ -443,6 +443,14 @@ const redJobs = ({ attempt, jobs }: SpokenAttempt): ReadonlyArray<AttemptJob> =>
 /** Whether an attempt holds a red job, one that only adds up the others too. */
 const holdsRed = ({ jobs }: SpokenAttempt): boolean => A.some(jobs, isRed)
 
+/** Whether an attempt ended red and lists no red job to say why, as when GitHub could not read the workflow. */
+const isUnexplained = ({ attempt, jobs }: SpokenAttempt): boolean =>
+  O.exists(attempt.conclusion, (conclusion) => !A.contains([...PASSING, ...NO_VERDICT], conclusion)) &&
+  !A.some(jobs, (job) => jobStateOf(job) === "Red")
+
+/** What the gate names where a run ended red and lists no red job. */
+const unexplainedJob = CiJob.make({ name: "the run itself, which lists no red job", state: "Red" })
+
 /** The jobs whose kept times decide whether one red job is mended: its own first, then the later ones of its checks. */
 const readingsFor = (input: {
   readonly at: AttemptJob
@@ -471,7 +479,7 @@ export const readingsWanted = (input: {
   readonly kept: KeptReadings
 }): ReadonlyArray<JobRef> => {
   const { spoken, kept } = input
-  if (O.exists(A.head(spoken), holdsRed)) return []
+  if (O.exists(A.head(spoken), (newest) => holdsRed(newest) || isUnexplained(newest))) return []
   const wanted = A.flatMap(spoken, (one, index) =>
     A.flatMap(redJobs(one), (at) => readingsFor({ at, since: A.take(spoken, index), kept }))
   )
@@ -496,34 +504,33 @@ export const runsToRead = (attempts: ReadonlyArray<RunAttempt>): ReadonlyArray<R
 
 /**
  * Whether every check passed in a night that ended. A cancelled one never says so: the jobs it did not come to are shown
- * as those the plan left out are.
+ * as those the plan left out are. Nor does one that failed and lists no red job, not even one that only reports.
  */
 const passedEveryCheck = (night: SpokenAttempt): boolean =>
   O.exists(
     night.attempt.conclusion,
-    (conclusion) => conclusion === "success" || (conclusion === "failure" && !holdsRed(night))
+    (conclusion) => conclusion === "success" || (conclusion === "failure" && !holdsRed(night) && !isUnexplained(night))
   )
 
 /**
- * `main`'s push runs that still say something once its last night is known, newest first: the newest, and those made
- * after the night when every check passed in it. A night runs every check on the `main` of its start, so such a one says
- * that whatever failed in a push before it passes since. One that failed only in a job that reports and refuses nothing
- * is such a night, as it is for the gate that reads the night itself.
+ * `main`'s push runs that still say something once its nights are known, newest first: the newest, and those made
+ * after the last night in which every check passed. A night runs every check on the `main` of its start, so such a one
+ * says that whatever failed in a push before it passes since, and a later night that is red for another reason does not
+ * take that back. One that failed only in a job that reports and refuses nothing is such a night, as it is for the gate
+ * that reads the night itself.
  *
  * @category getters
  */
 export const sinceNight = (input: {
   readonly attempts: ReadonlyArray<RunAttempt>
-  readonly night: O.Option<SpokenAttempt>
-}): ReadonlyArray<RunAttempt> =>
-  input.night.pipe(
-    O.filter(passedEveryCheck),
-    O.match({
-      onNone: () => input.attempts,
-      onSome: (green) =>
-        A.filter(input.attempts, (attempt, index) => index === 0 || attempt.runId > green.attempt.runId)
-    })
+  readonly nights: ReadonlyArray<SpokenAttempt>
+}): ReadonlyArray<RunAttempt> => {
+  const green = A.filter(input.nights, passedEveryCheck)
+  return A.filter(
+    input.attempts,
+    ({ runId }, index) => index === 0 || !A.some(green, (night) => night.attempt.runId > runId)
   )
+}
 
 /**
  * How `main` stands from its push runs, newest first: the newest run, or, when that one is green, the newest older run
@@ -548,6 +555,7 @@ export const sinceNight = (input: {
  *   to pass here, and nor is a flake whose task no later push reaches. A green night clears each, as it does an unread
  *   one (`sinceNight`). A rerun of the red run checks the same commit, so it clears a flake alone. The refusal names
  *   both, since the pull request that mends the job may have landed already (`older`).
+ * - A newest run that ended red and lists no red job is red all the same, by a name of its own.
  * - A job that failed before its work ran none of its tasks, so nothing is known of them: one that would have failed is
  *   not seen until a push or a night runs it.
  * - Where a job held several checks and turbo ended one of them with no summary while a task of another failed, only the
@@ -592,6 +600,15 @@ export const mainRunOf = (input: {
   return O.match(A.head(spoken), {
     onNone: () => MainRun.cases.None.make({}),
     onSome: (newest) => {
+      if (isUnexplained(newest)) {
+        return MainRun.cases.Found.make({
+          runId: newest.attempt.runId,
+          head: newest.attempt.head,
+          jobs: [unexplainedJob],
+          unread: [],
+          older: false
+        })
+      }
       const alone = read({ ...newest, unread: [], older: false })
       return holdsRed(newest) ? alone : O.match(unmended, { onNone: () => alone, onSome: read })
     }
@@ -649,21 +666,29 @@ const unreadWords = (names: ReadonlyArray<string>): string =>
       )} still owes cannot be told in full: it was stopped, or it or a later run of its check kept no times of turbo's to read.`
     : ""
 
-/** How a red run is cleared when what failed in it was a flake, and an older one when its mend has landed already. */
-const clearedWords = (run: MainRun.Found): string =>
-  run.older
+/**
+ * How a red run is cleared when what failed in it was a flake, and an older one or a night, which no later push takes
+ * the place of, when its mend has landed already.
+ */
+const clearedWords = ({ run, isNight }: { readonly run: MainRun.Found; readonly isNight: boolean }): string => {
+  const flake = ` If it was a flake, \`gh run rerun ${run.runId} --failed\` clears it.`
+  if (isNight) {
+    return `${flake} If its mend has landed, \`gh workflow run ci.yml --ref main\` asks for a night of main as it is now.`
+  }
+  return run.older
     ? " A newer run is green, but what failed in this one has not been seen to pass since: a push runs only what its " +
-      "change reaches. If its mend has landed, a green night clears it, and `gh workflow run ci.yml --ref main` asks " +
-      `for one now; if it was a flake, \`gh run rerun ${run.runId} --failed\` does.`
-    : ` If it was a flake, \`gh run rerun ${run.runId} --failed\` clears it.`
+        "change reaches. If its mend has landed, a green night clears it, and `gh workflow run ci.yml --ref main` asks " +
+        `for one now; if it was a flake, \`gh run rerun ${run.runId} --failed\` does.`
+    : flake
+}
 
 /**
- * The refusal one run of `main` gives, the run called by `words` (its push run is "main"): none when it is green, or
+ * The refusal one run of `main` gives, its nightly run of everything or its push run, which is called "main": none when it is green, or
  * when the pull request says it mends one of its red jobs.
  */
 const redOn = (input: {
   readonly run: MainRun
-  readonly words: string
+  readonly isNight: boolean
   readonly number: number
   readonly mends: ReadonlyArray<string>
 }): O.Option<string> =>
@@ -674,10 +699,10 @@ const redOn = (input: {
       return A.isReadonlyArrayNonEmpty(red) &&
         !A.some(red, (job) => A.some(input.mends, (mended) => bareJobName(mended) === bareJobName(job.name)))
         ? O.some(
-            `${input.words} is red on ${named(red)} (run ${main.runId}, on ${short(main.head)}): a merge now lands on a red main. ` +
+            `${input.isNight ? "main's nightly run of everything" : "main"} is red on ${named(red)} (run ${main.runId}, on ${short(main.head)}): a merge now lands on a red main. ` +
               `Merge the pull request that mends it first; if #${input.number} is that one, add a line ` +
               `"Mends main: <the job's name>" to its body, then run this again.` +
-              clearedWords(main) +
+              clearedWords({ run: main, isNight: input.isNight }) +
               unreadWords(main.unread)
           )
         : O.none()
@@ -697,8 +722,8 @@ export const mainRedFor = (input: {
   readonly mends: ReadonlyArray<string>
 }): O.Option<string> => {
   const { number, mends } = input
-  return redOn({ run: input.main, words: "main", number, mends }).pipe(
-    O.orElse(() => redOn({ run: input.night, words: "main's nightly run of everything", number, mends }))
+  return redOn({ run: input.main, isNight: false, number, mends }).pipe(
+    O.orElse(() => redOn({ run: input.night, isNight: true, number, mends }))
   )
 }
 
