@@ -37,6 +37,12 @@ const opened = (
   )
 const write = ({ db, value }: { readonly db: DatabaseShape; readonly value: string }) =>
   db.transaction((tx) => tx.insert(note).values({ value }))
+const many = A.makeBy(20_000, (at) => ({ value: `row ${at}` }))
+/** Saves a file too large for one statement, as the app saves a person's. */
+const writeAll = (db: DatabaseShape) =>
+  db.transaction((tx) =>
+    Effect.forEach(A.chunksOf(many, 1000), (rows) => tx.insert(note).values(rows), { discard: true, concurrency: 1 })
+  )
 const notes = (db: DatabaseShape) =>
   db
     .transaction((tx) => tx.select({ value: note.value }).from(note).orderBy(note.value))
@@ -95,6 +101,47 @@ it.live(
 )
 
 it.live(
+  "says that the disk filled between two statements, and saves the whole file once there is room",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
+    const disk = yield* indexedDbTwin
+    const db = yield* opened([first])
+    yield* write({ db: db, value: "saved" })
+    disk.leave(500_000)
+    // The rollback cannot be stored either, and Effect calls that a defect.
+    const refusal = yield* writeAll(db).pipe(Effect.flip, Effect.orDie)
+    expect(refusal).toEqual(full)
+    disk.free()
+    yield* db.open("Writing")
+    const kept = yield* notes(db)
+    expect(kept).toEqual(["saved"])
+    yield* writeAll(db)
+    const all = yield* notes(db)
+    expect(all).toHaveLength(many.length + 1)
+  }),
+  30_000
+)
+
+it.live(
+  "opens again in little room after a large save, once the log was shortened",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
+    const disk = yield* indexedDbTwin
+    const db = yield* opened([first])
+    yield* writeAll(db)
+    yield* db.shortenLog
+    disk.leave(0)
+    yield* write({ db: db, value: "refused" }).pipe(Effect.flip, Effect.orDie)
+    yield* db.discard
+    // Every opening writes one log file of 16 MB, whose empty part a browser packs and the twin does not. Repeating the
+    // large save as well takes more than 20 MB.
+    disk.leave(18_000_000)
+    yield* db.open("Writing")
+    const all = yield* notes(db)
+    expect(all).toHaveLength(many.length)
+  }),
+  30_000
+)
+
+it.live(
   "opens for reading only on a full disk, and says so when a change is tried",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
     const disk = yield* indexedDbTwin
@@ -110,7 +157,7 @@ it.live(
     const kept = yield* notes(db)
     expect(kept).toEqual(["saved"])
     const refusal = yield* write({ db: db, value: "refused" }).pipe(Effect.flip, Effect.orDie)
-    expect(refusal).toEqual(full)
+    expect(refusal).toEqual(DatabaseFailure.make({ during: "ReadOnly", because: "Full" }))
     expect(disk.stored(stored)).toEqual(before)
     disk.free()
     yield* db.open("Writing")

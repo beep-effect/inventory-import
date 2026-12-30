@@ -26,6 +26,7 @@ the supplied Drizzle statements on a single Effect SQL connection. The caller he
 | `Newer` | Every migration this build knows is applied, and later ones too. Retrying does not help: a newer build opens it |
 | `Upgrade` | A migration failed and was rolled back, the list of versions has a hole or could not be read, or the service could not be made |
 | `Transaction` | The database is open, and a statement or a commit failed |
+| `ReadOnly` | A change was tried while the database was open for reading only. Open it for writing and try again |
 
 The versions are read before any migration runs.
 
@@ -38,6 +39,9 @@ PGlite runs a statement in memory and copies the changed files to IndexedDB afte
 statement. From that refusal on, the driver copies nothing more and every transaction fails with the same reason, so
 the last saved state stays the last.
 
+Each statement is copied by itself, so a disk can fill in the middle of a transaction. The rollback is then refused too,
+and the transaction still fails with the reason of the first refusal.
+
 | Call | What it does |
 | --- | --- |
 | `access` | `Writing`, `Reading`, or none after a refusal or a discard |
@@ -45,9 +49,13 @@ the last saved state stays the last.
 | `open("Writing")` | Opens the last saved state again under the same lock. It is refused while the disk is full |
 | `keepReserve` | Stores the `reserve` named to the layer unless it is there: random bytes in a database of their own |
 | `giveUpReserve` | Deletes the reserve. A full disk then has room for `open("Writing")` |
+| `shortenLog` | Writes the changed tables to their own files once more than 1 MB was logged since the last time. Outside any transaction |
 | `open("Reading")` | Opens the last saved state without storing anything, so it needs no room. A change is refused |
 
 When the first opening for writing finds the disk full, the service opens for reading instead.
+
+Call `shortenLog` after a change that may have stored a lot. The opening after a refused save repeats the log, and
+rewrites every file the log names. With 10 MB of log a reserve of 8 MB was not enough in Chromium.
 
 Give up the reserve only after `discard`. Do not store it again straight after a rescue, because the next change may need
 that room.

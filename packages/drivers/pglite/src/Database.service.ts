@@ -9,6 +9,7 @@
 import * as PgliteClient from "@effect/sql-pglite/PgliteClient"
 import * as PgliteMigrator from "@effect/sql-pglite/PgliteMigrator"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -20,6 +21,7 @@ import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 
 import { PGlite } from "@electric-sql/pglite"
 import * as Pg from "drizzle-orm/effect-pglite"
@@ -39,7 +41,8 @@ import { SavedFiles } from "./internal/savedFiles.ts"
  *
  * A refusal safe to pass to the page without disclosing SQL, bound values or file names. `Open` is a lock, a
  * permission or a file that did not open. `Newer` is a database holding every migration this build knows and more.
- * `Upgrade` is any other refusal before the service is ready. `Transaction` is a statement or a commit that failed.
+ * `Upgrade` is any other refusal before the service is ready. `Transaction` is a statement or a commit that failed. `ReadOnly` is
+ * a change tried while the database was open for reading only.
  *
  * **Gotchas**
  *
@@ -56,7 +59,7 @@ export class DatabaseFailure extends S.TaggedError<DatabaseFailure, { readonly b
 )(
   "DatabaseFailure",
   {
-    during: S.Literals(["Open", "Newer", "Upgrade", "Transaction"]).annotateKey({
+    during: S.Literals(["Open", "Newer", "Upgrade", "Transaction", "ReadOnly"]).annotateKey({
       description: "The operation to retry, or Newer when a later version of the app saved the database"
     }),
     because: S.Literals(["Full", "Refused"])
@@ -79,7 +82,7 @@ export declare namespace DatabaseFailure {
    */
   export interface Encoded {
     readonly _tag: "DatabaseFailure"
-    readonly during: "Open" | "Newer" | "Upgrade" | "Transaction"
+    readonly during: "Open" | "Newer" | "Upgrade" | "Transaction" | "ReadOnly"
     readonly because: "Full" | "Refused"
   }
 }
@@ -141,6 +144,11 @@ export interface DatabaseShape {
   readonly keepReserve: Effect.Effect<void, DatabaseFailure>
   /** Deletes the reserve, so that a full disk has room to open the database for writing once more. */
   readonly giveUpReserve: Effect.Effect<void, DatabaseFailure>
+  /**
+   * Writes the changed tables to their own files when the log of changes has grown long. The next opening repeats that
+   * log, which needs room. Call it after a change that stored a lot, outside any transaction.
+   */
+  readonly shortenLog: Effect.Effect<void, DatabaseFailure>
   /** A result is delivered only after commit. Any failure rolls back the whole callback. */
   readonly transaction: <T, E, Env>(
     run: (tx: Builders) => Effect.Effect<T, E, Env>
@@ -241,6 +249,8 @@ interface Session {
   readonly access: Access
   readonly applied: number
   readonly db: Pg.EffectPgDatabase
+  /** Runs on the one connection, between two transactions. */
+  readonly shorten: Effect.Effect<void, SqlError.SqlError>
   readonly scope: Scope.Closeable
   /** None for a database that is not kept in IndexedDB. */
   readonly files: O.Option<SavedFiles>
@@ -264,17 +274,31 @@ const refusalOf = (files: O.Option<SavedFiles>) =>
     O.map(reasonFor)
   )
 
+// An opening after a crash or a refused save repeats the log and rewrites every file it names. A reserve of 8 MB has room
+// for that only while the log is short.
+const longestLog = 1_000_000
+
+const shortenOn = (sql: SqlClient.SqlClient): Session["shorten"] =>
+  sql`
+    SELECT 1 AS found FROM pg_control_checkpoint()
+    WHERE pg_wal_lsn_diff(pg_current_wal_lsn(), redo_lsn) > ${longestLog}
+  `.pipe(Effect.flatMap((long) => (A.isReadonlyArrayEmpty(long) ? Effect.void : sql`CHECKPOINT`)))
+
 const upgraded = Effect.fn("Database.upgraded")(
   function* (
     input: Pick<Location, "migrations"> & Pick<Session, "access">
-  ): Effect.fn.Return<Pick<Session, "applied" | "db">, unknown, PgliteClient.PgliteClient | SqlClient.SqlClient> {
+  ): Effect.fn.Return<
+    Pick<Session, "applied" | "db" | "shorten">,
+    unknown,
+    PgliteClient.PgliteClient | SqlClient.SqlClient
+  > {
     const { access, migrations } = input
     const changes = yield* PgliteMigrator.run({ loader: migrate(migrations) })
     const sql = yield* SqlClient.SqlClient
     // PostgreSQL refuses every change from here on. Nothing is copied, so a change would only seem to be saved.
     if (access === "Reading") yield* sql`SET default_transaction_read_only = on`
     const db = yield* Pg.makeWithDefaults({ jit: false, paramsInErrors: false })
-    return { db, applied: changes.length }
+    return { db, applied: changes.length, shorten: shortenOn(sql) }
   },
   Effect.catchCause(() => Effect.fail(upgradeFailed()))
 )
@@ -334,6 +358,18 @@ const buildersOf = (input: { readonly tx: Builders; readonly changes: () => void
   }
 }
 
+// Each statement is copied by itself. Once one was refused the rollback cannot be copied either, and Effect reports that
+// as a defect beside the refusal or in place of it.
+const told = <E>(input: {
+  readonly cause: Cause.Cause<E>
+  readonly files: Session["files"]
+  readonly failure: () => DatabaseFailure
+}): Cause.Cause<DatabaseFailure> => {
+  const { cause, failure, files } = input
+  const isRefused = files.pipe(refusalOf, O.isSome)
+  return isRefused && !Cause.hasInterrupts(cause) ? Cause.fail(failure()) : Cause.map(cause, failure)
+}
+
 const transactionOn = (current: Ref.Ref<Held>): DatabaseShape["transaction"] =>
   Effect.fnUntraced(function* <T, E, Env>(
     run: (tx: Builders) => Effect.Effect<T, E, Env>
@@ -347,13 +383,22 @@ const transactionOn = (current: Ref.Ref<Held>): DatabaseShape["transaction"] =>
       isRefusedChange = access === "Reading"
     }
     const done = db.transaction((tx) => run(buildersOf({ tx, changes })))
-    return yield* done.pipe(
-      Effect.mapError(() => {
-        const because = isRefusedChange ? held.because : refusalOf(files)
-        return failed({ during: "Transaction", because })
-      })
-    )
+    const failure = () =>
+      isRefusedChange
+        ? failed({ during: "ReadOnly", because: held.because })
+        : failed({ during: "Transaction", because: refusalOf(files) })
+    return yield* done.pipe(Effect.catchCause((cause) => Effect.failCause(told({ cause, files, failure }))))
   })
+
+const shortenLogOn = Effect.fn("Database.shortenLog")(function* (
+  current: Ref.Ref<Held>
+): Effect.fn.Return<void, DatabaseFailure> {
+  const held = yield* Ref.get(current)
+  const session = usable(held)
+  if (O.isNone(session) || session.value.access === "Reading") return
+  const { files, shorten } = session.value
+  yield* shorten.pipe(Effect.mapError(() => failed({ during: "Transaction", because: refusalOf(files) })))
+})
 
 const noReserve = { keep: Effect.void, giveUp: Effect.void }
 
@@ -431,10 +476,11 @@ export class Database extends Context.Service<Database, DatabaseShape>()($I.id("
           yield* Ref.update(current, (held) => ({ ...held, session: O.some(session) }))
         }, Effect.uninterruptible)
         const transaction: DatabaseShape["transaction"] = transactionOn(current)
+        const shortenLog: DatabaseShape["shortenLog"] = shortenLogOn(current)
         const calls = O.match(O.fromUndefinedOr(reserve), { onNone: () => noReserve, onSome: reserveCalls })
         const keepReserve: DatabaseShape["keepReserve"] = calls.keep
         const giveUpReserve: DatabaseShape["giveUpReserve"] = calls.giveUp
-        return Database.of({ applied, access, discard, giveUpReserve, keepReserve, open, transaction })
+        return Database.of({ applied, access, discard, giveUpReserve, keepReserve, open, shortenLog, transaction })
       })
     )
 }
