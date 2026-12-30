@@ -13,6 +13,8 @@ import * as Stream from "effect/Stream"
 
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
+import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 
 import { reader } from "./Reader.browser.ts"
 import { ReadMessage } from "./Reader.rules.ts"
@@ -34,14 +36,16 @@ const nothingYet = (): Received => ({ head: O.none(), chunks: [], done: false })
 const isAnnounced = ({ received, piece }: { readonly received: Received; readonly piece: Message<"Chunk"> }): boolean =>
   O.exists(received.head, ({ chunkSizes }) => chunkSizes[piece.seq] === piece.rows.length)
 
-/** The reader's note with each row once: a row with two stray quotes is named twice, which no upload may carry. */
-const namingEachRowOnce = (note: Message<"Head">["head"]["notes"][number]) => ({
-  ...note,
-  rows: A.dedupeAdjacent(note.rows)
-})
+/** The sheets as the worker's copy carries them, each a sheet of the list again. */
+const listed = (sheets: O.Option<ReadonlyArray<SheetSummary.Encoded>>): RefusedFile["sheets"] =>
+  O.map(
+    sheets,
+    A.map((sheet) => SheetSummary.make(sheet))
+  )
 
 /**
- * Reads a file into the pieces an upload would send, or fails with the reason the online import gives.
+ * Reads a file into the pieces an upload would send, or fails with the reason the online import gives, and with the
+ * sheets of a workbook when they are known.
  *
  * **When to use**
  *
@@ -55,7 +59,7 @@ const namingEachRowOnce = (note: Message<"Head">["head"]["notes"][number]) => ({
  *
  * **Gotchas**
  *
- * A refused sheet refuses the read, so no sheets are listed when the sheet with the most data cannot be imported.
+ * A refused sheet refuses the read, even when another sheet could be imported: the refusal's `sheets` lists them all.
  *
  * @category programs
  */
@@ -64,17 +68,25 @@ export const readLocalFile = Effect.fn("LocalFile.read")(function* (input: {
   readonly sheet: O.Option<string>
   readonly key: UploadKey
   readonly onProgress: (progress: ReadProgress) => void
-}): Effect.fn.Return<LocalFile, FileProblem> {
+}): Effect.fn.Return<LocalFile, RefusedFile> {
   const { file, key, onProgress, sheet } = input
   const fileName = file.name
-  const unreadable = (said: Pick<FileProblem, "problem" | "todo">) =>
-    Effect.fail(FileProblem.make({ kind: "Unreadable", fileName, problem: said.problem, todo: said.todo }))
+  const unreadable = (said: Pick<FileProblem, "problem" | "todo"> & Pick<RefusedFile, "sheets">) =>
+    Effect.fail(
+      RefusedFile.make({
+        problem: FileProblem.make({ kind: "Unreadable", fileName, problem: said.problem, todo: said.todo }),
+        sheets: said.sheets
+      })
+    )
   const todo = "Choose the file again."
-  const incomplete = FileProblem.make({
-    kind: "Incomplete",
-    fileName,
-    problem: `"${fileName}" was not read completely.`,
-    todo
+  const incomplete = RefusedFile.make({
+    problem: FileProblem.make({
+      kind: "Incomplete",
+      fileName,
+      problem: `"${fileName}" was not read completely.`,
+      todo
+    }),
+    sheets: O.none()
   })
   const { chunks, done, head } = yield* reader(ReadRequest.make({ file, sheet })).pipe(
     Stream.runFoldEffect(nothingYet, (received, message) =>
@@ -84,21 +96,25 @@ export const readLocalFile = Effect.fn("LocalFile.read")(function* (input: {
             Effect.sync(() => onProgress(progress)),
             received
           ),
-        Head: (head): Effect.Effect<Received, FileProblem> =>
+        Head: (head): Effect.Effect<Received, RefusedFile> =>
           O.isSome(received.head) ? Effect.fail(incomplete) : Effect.succeed({ ...received, head: O.some(head) }),
-        Chunk: (piece): Effect.Effect<Received, FileProblem> =>
+        Chunk: (piece): Effect.Effect<Received, RefusedFile> =>
           isAnnounced({ received, piece })
             ? Effect.succeed({ ...received, chunks: A.append(received.chunks, piece) })
             : Effect.fail(incomplete),
         Done: () => Effect.succeed({ ...received, done: true }),
-        Refused: ({ problem }) => Effect.fail(FileProblem.make(problem)),
-        Moved: () => unreadable({ problem: "The file changed while it was being read.", todo }),
-        Crashed: ({ message }) => unreadable({ problem: message, todo }),
+        Refused: ({ problem, sheets }) =>
+          Effect.fail(
+            RefusedFile.make({ problem: FileProblem.make(problem), sheets: listed(O.fromUndefinedOr(sheets)) })
+          ),
+        Moved: () => unreadable({ problem: "The file changed while it was being read.", todo, sheets: O.none() }),
+        Crashed: ({ message }) => unreadable({ problem: message, todo, sheets: O.none() }),
         // Only a file of the prepared app that is not there: a damaged workbook is `Refused`.
         Outdated: () =>
           unreadable({
             problem: "The file reader could not load.",
-            todo: "Reconnect and prepare offline access again."
+            todo: "Reconnect and prepare offline access again.",
+            sheets: O.none()
           })
       })
     )
@@ -106,11 +122,18 @@ export const readLocalFile = Effect.fn("LocalFile.read")(function* (input: {
   if (!done || O.isNone(head)) return yield* Effect.fail(incomplete)
   const read = head.value
   if (O.isSome(sheet) && read.head.sheet !== sheet.value)
-    return yield* unreadable({ problem: `"${fileName}" has no sheet named "${sheet.value}".`, todo })
+    return yield* unreadable({
+      problem: `"${fileName}" has no sheet named "${sheet.value}".`,
+      todo,
+      sheets: O.fromNullishOr(read.workbook).pipe(
+        O.map((workbook) => workbook.sheets),
+        listed
+      )
+    })
   return yield* LocalFile.decodeEffect({
     start: {
       key,
-      head: { ...read.head, notes: A.map(read.head.notes, namingEachRowOnce) },
+      head: read.head,
       rowCount: Num.sumAll(read.chunkSizes),
       chunkCount: read.chunkSizes.length
     },

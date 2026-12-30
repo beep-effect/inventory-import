@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -43,6 +44,7 @@ import { retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
+import type { RowKey } from "../values/RowKey.id.ts"
 import { takenBackEntry } from "./CatalogueCapture.rules.ts"
 import { HeldItems } from "./HeldItems.port.ts"
 import type { ItemNotFound } from "./Item.rejection.ts"
@@ -61,6 +63,19 @@ const pieceResult = S.Array(Walked)
 const nothingWalked = TakeBackWalk.make({ removed: 0, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
 
 const byPlace = Order.mapInput(Order.Number, ([place]: readonly [number, unknown]) => place)
+
+/** The rows to name of the steps that were done, each once, in the walk's order. */
+const undoneRowsOf = (walk: {
+  readonly steps: ReadonlyArray<TakeBackStep>
+  readonly walked: ReadonlyArray<Walked>
+}): ReadonlyArray<RowKey> =>
+  pipe(
+    A.zip(walk.steps, walk.walked),
+    A.filter(([step, outcome]) => step.named && !Walked.guards.Kept(outcome)),
+    A.map(([{ row }]) => [row, row] as const),
+    R.fromEntries,
+    R.values
+  )
 
 const pieceSize = 64
 // How many items of a piece are sent side by side. Each item is its own instance, so their sends and their rows'
@@ -112,6 +127,10 @@ export class TakeBackItems extends Domain.Saga(
  * create whose confirm has no plan stored any more is walked. Replacements go first, latest first, so an item the
  * import created and then replaced is back on its create's version when its removal is sent. A take-back that is no
  * longer the import's last, or whose walk is already recorded, walks nothing.
+ *
+ * Every confirm gives each row of the file its outcome again, so a row an earlier confirm wrote may read as already
+ * there or not imported. The walk names such rows in `undoneRows` once it undid them. After a single confirm with
+ * nothing since it names none.
  *
  * A piece sends its items side by side, 16 at once, the steps of one item one after another in the walk's order (its
  * restores, latest first, then its removal), and then waits once until `ItemRows` has written every row it changed,
@@ -204,6 +223,9 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         )
         const planOf = HashMap.fromIterable(staged)
         const stagedOf = (confirm: string): O.Option<StagedConfirmPlan> => planOf.pipe(HashMap.get(confirm), O.flatten)
+        // The confirm pressed just before the take-back gave every row its outcome. A row any other confirm wrote is
+        // named, as is one whose confirm has no plan stored any more.
+        const named = (confirm: string): boolean => !O.exists(stagedOf(confirm), ({ seen }) => seen + 2 === change)
         const restores = yield* Effect.forEach(
           A.reverse(
             A.filter(reached.replaced, (copy) =>
@@ -230,7 +252,8 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
                     after: copy.replacedBy,
                     fields: copy.fields,
                     version: copy.version,
-                    row: rowId({ rowNumber: planned.rowNumber, part: O.some(planned.part) })
+                    row: rowId({ rowNumber: planned.rowNumber, part: O.some(planned.part) }),
+                    named: named(copy.confirm)
                   })
                 )
             })
@@ -248,7 +271,8 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
                 item: row.item,
                 sku,
                 after,
-                row: rowId({ rowNumber: row.row, part: O.some(row.part) })
+                row: rowId({ rowNumber: row.row, part: O.some(row.part) }),
+                named: named(row.confirm)
               })
             ),
           { concurrency: 1 }
@@ -400,7 +424,8 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         restored: A.filter(walked, Walked.guards.Restored).length,
         kept: A.filter(kept, ({ why }) => why === "CreatedChangedSince").length,
         keptReplaced: A.filter(kept, ({ why }) => why === "ReplacedChangedSince").length,
-        keptRows: kept
+        keptRows: kept,
+        undoneRows: undoneRowsOf({ steps: toWalk, walked })
       })
       const finish = imports
         .send(MarkItemsTakenBack.Command.make(Struct.assign({ importId, takeBack: change }, done)), {

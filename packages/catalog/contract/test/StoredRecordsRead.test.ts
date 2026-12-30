@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -49,7 +50,15 @@ const twoAtOnePlace = {
     { index: 0, letter: "A", label: "Code" }
   ]
 }
-const wrongLetter = { ...head, columns: [{ index: 1, letter: "C", label: "Name" }] }
+const wrongLetter = {
+  ...head,
+  columns: [
+    { index: 0, letter: "A", label: "SKU" },
+    { index: 1, letter: "C", label: "Name" }
+  ]
+}
+const letterBeforeItsPlace = { ...head, columns: [{ index: 1, letter: "A", label: "Name" }] }
+const letterPastTheLast = { ...head, columns: [{ index: 0, letter: "XFE", label: "SKU" }] }
 const rowTwice = {
   ...head,
   notes: [{ kind: "BlankRows", level: "Info" as const, message: "Blank rows were skipped.", rows: [4, 4] }]
@@ -65,8 +74,22 @@ describe("an upload's head", () => {
   )
 
   it.effect.each([
+    { starts: "column B", letters: ["B", "C"] },
+    { starts: "the last two columns a sheet has", letters: ["XFC", "XFD"] }
+  ])(
+    "is read for a table that starts in $starts, with the file's own letters",
+    Effect.fnUntraced(function* ({ letters }): Effect.fn.Return<void, S.SchemaError> {
+      const columns = A.map(letters, (letter, index) => ({ index, letter, label: letter }))
+      const read = yield* UploadHead.decodeEffect({ ...head, columns })
+      expect(read.columns).toEqual(columns)
+    })
+  )
+
+  it.effect.each([
     { refused: "two columns at one place", sent: twoAtOnePlace },
     { refused: "a letter that is not its place's", sent: wrongLetter },
+    { refused: "a letter before its place", sent: letterBeforeItsPlace },
+    { refused: "a letter past the last column", sent: letterPastTheLast },
     { refused: "a note naming a row twice", sent: rowTwice }
   ])("refuses $refused", ({ sent }) => Effect.flip(UploadHead.decodeEffect(sent)))
 

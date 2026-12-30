@@ -466,11 +466,15 @@ export const takeBackStep = (input: Landing): CatalogState => {
       )
       // The rows whose items go, while the items are still there to say which rows they are.
       const going = A.filter(put.items, goes(taking))
-      const undone = A.filter(put.replaced, (copy) => taking.isMine(copy) && copy.restored)
+      const copies = A.filter(put.replaced, taking.isMine)
+      const undone = A.filter(copies, (copy) => copy.restored)
+      const stays: ReadonlyArray<RowPlace> = A.appendAll(
+        A.filter(copies, (copy) => !copy.restored),
+        A.filter(put.items, (entry) => taking.isMine(entry) && !goes(taking)(entry))
+      )
       const outcomes = A.map(state.outcomes, (row): MemOutcome => {
-        const gone =
-          (OutcomeKind.is.Created(row.outcome) && A.some(going, samePlace(row))) ||
-          (OutcomeKind.is.Updated(row.outcome) && A.some(undone, samePlace(row)))
+        // Whatever a later confirm said of the row. One that still has a write standing is not taken back.
+        const gone = A.some(going, samePlace(row)) || (A.some(undone, samePlace(row)) && !A.some(stays, samePlace(row)))
         return row.organizationId === organizationId && row.importId === importId && gone
           ? Struct.assign(row, {
               outcome: "TakenBack",

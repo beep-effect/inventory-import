@@ -64,20 +64,26 @@ export const built = (input: {
     Effect.orDie
   )
 }
-const text: {
+/** A text cell at `ref`. */
+export const text: {
   (value: string): (ref: string) => string
   (ref: string, value: string): string
 } = dual(2, (ref: string, value: string): string => `<c r="${ref}" t="inlineStr"><is><t>${value}</t></is></c>`)
 const bare = (value: string) => `<c t="inlineStr"><is><t>${value}</t></is></c>`
 const header = `<row r="1">${text("A1", "SKU")}${text("B1", "Name")}${text("C1", "Quantity")}${text("D1", "Counted")}</row>`
-const sheetOf: {
+/** A sheet's XML around its rows, with what comes before them. */
+export const worksheet: {
   (before: string): (rows: string) => string
   (rows: string, before: string): string
 } = dual(
   2,
   (rows: string, before: string): string =>
-    `${head}<worksheet xmlns="${main}">${before}<sheetData>${header}${rows}</sheetData></worksheet>`
+    `${head}<worksheet xmlns="${main}">${before}<sheetData>${rows}</sheetData></worksheet>`
 )
+const sheetOf: {
+  (before: string): (rows: string) => string
+  (rows: string, before: string): string
+} = dual(2, (rows: string, before: string): string => worksheet(`${header}${rows}`, before))
 
 const sharedFormulas =
   `<row r="2">${text("A2", "A-1")}${text("B2", "Bolt")}<c r="C2"><v>2</v></c><c r="D2"><f t="shared" ref="D2:D4" si="0">C2*$C$2+1</f><v>5</v></c></row>` +
