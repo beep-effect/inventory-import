@@ -278,7 +278,7 @@ const answering = (input: {
   return { granted, respond }
 }
 
-const importGone = S.encodeEffect(ImportNotFound)(
+const importGone = ImportNotFound.encodeEffect(
   ImportNotFound.make({
     detail: ReviewFailure.cases.MissingImport.make({}),
     organizationId: OrganizationId.make("org_prairie")

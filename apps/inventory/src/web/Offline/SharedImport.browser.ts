@@ -5,7 +5,6 @@
  */
 
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -43,7 +42,7 @@ export const readSharedImport = Effect.fn("Offline.readSharedImport")(
     const answer: unknown = yield* Effect.tryPromise({ try: () => response.json(), catch: offline })
     // A server or a proxy without this route answers 404 too, and its body says nothing of the import.
     if (response.status === 404)
-      return yield* S.decodeUnknownEffect(ImportNotFound)(answer).pipe(
+      return yield* ImportNotFound.decodeUnknownEffect(answer).pipe(
         Effect.mapError(offline),
         Effect.flatMap(Effect.fail)
       )

@@ -48,6 +48,8 @@ export class ImportNotFound extends S.TaggedError<ImportNotFound, { readonly bra
     return "Info"
   }
 
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
   static readonly is = S.is(this)
 }
 export declare namespace ImportNotFound {
