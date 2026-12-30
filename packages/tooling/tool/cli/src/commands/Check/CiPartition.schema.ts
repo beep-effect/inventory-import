@@ -955,7 +955,9 @@ export declare namespace PartitionReach {
  * **Details**
  *
  * `name` is the job's name in the checks list. `weight` is its work in seconds, which packing reads; `alone` is the
- * recorded reason it keeps a runner to itself, none where it may share one.
+ * recorded reason it keeps a runner to itself, none where it may share one. `replay` is what is left of its work when
+ * turbo's shared cache holds every result: such partitions share runners on the merge queue's push to `main`, one with
+ * a reason to run alone too, since a runner works its partitions one after another. None where it never shares so.
  *
  * @see {@link Partition.Encoded} for fields such as `id` and `name`
  * @see {@link PartitionBin} for how the planner groups weighted partitions
@@ -970,7 +972,12 @@ export class Partition extends S.Opaque<Partition, { readonly brand: unique symb
     runner: RunnerSettings,
     reach: PartitionReach,
     weight: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description: "Its work, in seconds" })),
-    alone: S.OptionFromNullOr(S.NonEmptyString.pipe(S.annotateKey({ description: "Why it keeps a runner to itself" })))
+    alone: S.OptionFromNullOr(S.NonEmptyString.pipe(S.annotateKey({ description: "Why it keeps a runner to itself" }))),
+    replay: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+      S.annotateKey({ description: "Its seconds where the shared cache holds every result, its extra steps included" }),
+      S.OptionFromNullOr,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe(
     $I.annotate("Partition", {
       description: "One job of CI: what it runs, on which settings, which change reaches it and what it weighs"
@@ -994,6 +1001,7 @@ export declare namespace Partition {
     readonly reach: PartitionReach.Encoded
     readonly weight: number
     readonly alone: string | null
+    readonly replay: number | null
   }
 }
 

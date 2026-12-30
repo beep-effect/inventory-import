@@ -30,6 +30,7 @@ const decidesNothing: ReadonlyArray<readonly [string, string]> = A.map(
   [
     ["Cli.errors.ts", "the error a failed read carries; a read that fails runs every job"],
     ["internal/identity.ts", "the identifiers schemas are annotated with"],
+    ["Tool.schema.ts", "the shape of a tool's run, with no tool named in it"],
     ["Door.data.ts", "the examples of a command's help"],
     ["Report.schema.ts", "how the model-inputs law prints its findings, not the glob match the profile uses"],
     ["Specifier.schema.ts", "the model-inputs law's reading of a test's imports, not the glob match"],

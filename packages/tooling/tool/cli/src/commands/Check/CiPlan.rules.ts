@@ -11,6 +11,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { isDocLedgerTask, lawPackage } from "../../Turbo.schema.ts"
 import type { ChangeProfile, ProfileJob, ProfilePackage, SettingTouch, TaskKind } from "./CheckProfile.schema.ts"
@@ -26,24 +27,18 @@ import {
   skipsWork
 } from "./CheckProfile.schema.ts"
 import { CheckTier } from "./CheckTier.schema.ts"
-import type {
-  Journey,
-  LawsShard,
-  Partition,
-  PartitionExtra,
-  PartitionId,
-  PlanEvent,
-  RequiredName
-} from "./CiPartition.schema.ts"
+import type { Journey, LawsShard, PartitionExtra, PartitionId, PlanEvent, RequiredName } from "./CiPartition.schema.ts"
 import {
   Allocation,
   CiPlan,
+  FLEET_JOB_PREFIX,
   LawSelection,
   LeftOut,
   LeftOutReason,
   MatrixJob,
   MatrixRow,
   PackageSelection,
+  Partition,
   PartitionBin,
   PartitionReach,
   PartitionWork,
@@ -651,32 +646,36 @@ const added = (partition: Partition) => (bin: PartitionBin) =>
 
 const lightestFirst = Order.mapInput(Order.Number, (bin: PartitionBin) => bin.weight)
 
-/** The bins with a partition placed in the lightest that has room under the ceiling, or in a new one. */
-const placed = (ceiling: number) => (partition: Partition) => (bins: ReadonlyArray<PartitionBin>) => {
-  const withRoom = A.filter(bins, (bin) => bin.weight + partition.weight <= ceiling)
-  if (!A.isReadonlyArrayNonEmpty(withRoom)) return A.append(bins, binOf(partition))
-  const lightest = A.min(withRoom, lightestFirst)
-  return A.map(bins, (bin) => (bin === lightest ? added(partition)(bin) : bin))
-}
+/** The bins with a partition placed in the lightest that has room for it, or in a new one. */
+const placed =
+  (fits: (bin: PartitionBin) => boolean) => (partition: Partition) => (bins: ReadonlyArray<PartitionBin>) => {
+    const withRoom = A.filter(bins, (bin) => fits(added(partition)(bin)))
+    if (!A.isReadonlyArrayNonEmpty(withRoom)) return A.append(bins, binOf(partition))
+    const lightest = A.min(withRoom, lightestFirst)
+    return A.map(bins, (bin) => (bin === lightest ? added(partition)(bin) : bin))
+  }
 
 /**
  * Packs partitions onto runners by weight, heaviest first: each goes into the lightest bin whose weight it keeps at or
  * under the ceiling, in seconds, or opens a new one. A run lasts as long as its fullest runner, so the bins are kept
  * even rather than filled one after another. A partition with a recorded reason to run alone, or
  * heavier than the ceiling by itself, is a bin of its own; the bins that run alone come after the packed ones, in the
- * order they were given.
+ * order they were given. With `allows`, a bin is filled no further than that lets it be.
  *
  * @category constructors
  */
 export const packByWeight = (input: {
   readonly partitions: ReadonlyArray<Partition>
   readonly ceiling: number
+  readonly allows?: (bin: PartitionBin) => boolean
 }): ReadonlyArray<PartitionBin> => {
+  const { ceiling, allows = () => true } = input
+  const fits = (bin: PartitionBin) => bin.weight <= ceiling && allows(bin)
   const shared = A.sort(
     A.filter(input.partitions, (partition) => O.isNone(partition.alone)),
     heaviestFirst
   )
-  const packed = A.reduce(shared, A.empty<PartitionBin>(), (bins, partition) => placed(input.ceiling)(partition)(bins))
+  const packed = A.reduce(shared, A.empty<PartitionBin>(), (bins, partition) => placed(fits)(partition)(bins))
   const alone = A.map(
     A.filter(input.partitions, (partition) => O.isSome(partition.alone)),
     binOf
@@ -797,6 +796,64 @@ const allocatedTo = (input: {
     )
   )
 
+/** The name of a row, as the checks list has it: its partitions' names joined, which every reader of a run splits. */
+const rowName = (input: { readonly table: ReadonlyArray<Partition>; readonly ids: ReadonlyArray<PartitionId> }) =>
+  A.join(A.map(input.ids, nameIn(input.table)), " + ")
+
+/**
+ * The longest name a row of stored results may have, the prefix GitHub puts before it included. The readers of a run
+ * split a name back into its checks, so a name that was cut short would lose the checks at its end.
+ */
+const longestRowName = 255
+
+/**
+ * The partitions whose every result was found in the shared cache, and the ceiling they are packed under, in seconds of
+ * `replay`.
+ *
+ * @category models
+ */
+export interface StoredResults {
+  readonly held: ReadonlyArray<PartitionId>
+  readonly ceiling: number
+}
+
+const nothingStored: StoredResults = { held: [], ceiling: 0 }
+
+/** A partition as it weighs where it only fetches results, free of its reason to run alone. None for one that does not. */
+const fetching =
+  (held: ReadonlyArray<PartitionId>) =>
+  (partition: Partition): O.Option<Partition> =>
+    partition.replay.pipe(
+      O.filter(() => A.contains(held, partition.id)),
+      O.map((weight) => Partition.make(Struct.assign(partition, { weight, alone: O.none() })))
+    )
+
+/**
+ * The runners of one job: `packByWeight`'s, unless some partitions only fetch stored results and packing those by what
+ * is left of their work takes fewer. A reason to run alone does not keep such a partition apart: a runner works its
+ * partitions one after another, each at its own width.
+ */
+const binsOf = (input: {
+  readonly partitions: ReadonlyArray<Partition>
+  readonly ceiling: number
+  readonly stored: StoredResults
+}): ReadonlyArray<PartitionBin> => {
+  const { partitions, ceiling, stored } = input
+  const usual = packByWeight({ partitions, ceiling })
+  const fetched = fetching(stored.held)
+  const working = A.filter(partitions, (partition) => O.isNone(fetched(partition)))
+  const shared = [
+    ...packByWeight({ partitions: working, ceiling }),
+    ...packByWeight({
+      partitions: A.getSomes(A.map(partitions, fetched)),
+      ceiling: stored.ceiling,
+      allows: (bin) =>
+        Str.length(`${FLEET_JOB_PREFIX}${rowName({ table: partitions, ids: bin.partitions })}`) <= longestRowName
+    })
+  ]
+  return shared.length < usual.length ? shared : usual
+}
+
 /** The longest a job may be given, in minutes: GitHub's own limit for a hosted runner. */
 const longestTimeout = 360
 
@@ -816,6 +873,12 @@ const timesOf = (bin: ReadonlyArray<Partition>): string => {
  * ceiling (`packByWeight`), a row a runner. A row of one partition carries its name, timeout and artifact as the job
  * had them; a row of several names them all, joined by " + ", and adds their timeouts, up to `longestTimeout`.
  *
+ * **Details**
+ *
+ * The partitions `stored` names only fetch results, so they are packed apart from the others, by `replay` and whatever
+ * their reason to run alone. Such a row still has its partitions' timeouts added: a result lost before the runner asks
+ * for it is made again there.
+ *
  * @category getters
  */
 export const matrixFor = (input: {
@@ -823,8 +886,10 @@ export const matrixFor = (input: {
   readonly table: ReadonlyArray<Partition>
   readonly job: MatrixJob
   readonly ceiling: number
+  readonly stored?: StoredResults
 }): ReadonlyArray<MatrixRow> => {
-  const bins = packByWeight({ partitions: allocatedTo(input), ceiling: input.ceiling })
+  const { stored = nothingStored } = input
+  const bins = binsOf({ partitions: allocatedTo(input), ceiling: input.ceiling, stored })
   const tasksForId = (id: PartitionId): O.Option<ReadonlyArray<string>> =>
     O.flatMap(
       A.findFirst(input.plan.allocated, (entry) => entry.partition === id),
@@ -842,10 +907,7 @@ export const matrixFor = (input: {
     const webTasks = A.join(webTasksList, " ")
     return MatrixRow.make({
       partitions: bin.partitions,
-      name: A.join(
-        A.map(members, (partition) => partition.name),
-        " + "
-      ),
+      name: rowName({ table: input.table, ids: bin.partitions }),
       timeoutMinutes: Math.min(
         longestTimeout,
         A.reduce(members, 0, (total, partition) => total + partition.runner.timeoutMinutes)

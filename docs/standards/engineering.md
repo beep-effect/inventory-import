@@ -199,7 +199,13 @@ CI keeps its checks and the orchestrator sends red job lines to the
   alone runs it and no other part, so a law that reads a document belongs there (`test/LawDocuments.test.ts`).
   The plan puts short parts on one runner while their work stays within the job's ceiling (`packingCeilings`: 140 seconds
   for the laws, 170 for the other parts, 190 for the model's checks): a job is held to five minutes at its 95th
-  percentile, setup included. `bun run beep ci census --ceiling 300` names each job of `ci.yml` that takes longer;
+  percentile, setup included. On the merge queue's push to `main`, the partitions whose every result the shared cache
+  holds only fetch them, so the plan packs those by the seconds that takes (`replay` in the table, under
+  `replayCeiling`: 130 seconds of work), those with a reason to run alone among them
+  ([decision](../../explorations/ci-sharding/decisions/2026-12-29-jobs-that-only-fetch-results-share-runners-on-main.md)).
+  A partition with one result missing keeps the runner it has on any other run. So do the laws and the browser journeys,
+  which the plan never asks about. `ci work` runs a runner's partitions one after another, each at its own width, and the job's time limit
+  is the sum of theirs, so a result lost before it is fetched is made again there. `bun run beep ci census --ceiling 300` names each job of `ci.yml` that takes longer;
   `--workflow fallow.yml` (or `hold.yml`, `reference.yml`) reads another workflow's jobs instead. A fifth to a third of
   a long job is setup. The rest is mostly one kind of work: the app's slow tests against a real database, the
   documentation laws' one TypeScript pass, a law that parses the whole repository, or a browser journey
@@ -244,7 +250,10 @@ CI keeps its checks and the orchestrator sends red job lines to the
   (forced there) and on a queue push (which also compares the ledgers with the last passing push), and no other job
   starts. Every other run keeps the `laws` matrix. `ci plan --github` writes the plan's computed marks
   (`lane:documents`/`lane:selected`/`lane:full`, `skipped:*`) and partition tables to `GITHUB_STEP_SUMMARY` and mirrors
-  the managed labels onto same-repo pull requests (advisory only; no gate reads labels). Each allocated second-stage
+  the managed labels onto same-repo pull requests (advisory only; no gate reads labels). On a queue push it first asks turbo,
+  with the read-only cache and `--dry=json`, which partitions have every result stored (`CiReplays.task.ts`), and prints
+  those and why each other one has work. No shared cache, a turbo that fails, an answer it cannot read or 40 seconds
+  spent leave the runners as on any other run. Each allocated second-stage
   runner derives the plan again (`bun run beep ci plan --verify <partition>`) and fails on any gap. "Check, test and
   build" and "Proofs and search of the model" pass a job skipped by the plan and fail on a failed `plan` or any planned
   job that failed, was cancelled, or never reported; a push to `main` starts neither, since nothing waits for them there. Every night at 03:17 UTC (and on `workflow_dispatch`), `ci.yml`
