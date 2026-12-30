@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -24,6 +25,7 @@ import {
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import { WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
+import { Draft } from "@inventory/catalog-local/Draft"
 
 import {
   choiceLines,
@@ -191,7 +193,8 @@ describe("how a choice stands", () => {
     })
   )
 
-  // Breaks when a refusal has no reason, or a dropped choice is said to be in the import or not.
+  // Breaks when a refusal has no reason, or a choice that came too late is said to have met a confirm: an import that
+  // was removed online refuses it in the same words, and the record does not say which it was.
   it.effect(
     "gives the reason of a refused choice, and claims nothing for one that came too late",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -206,7 +209,15 @@ describe("how a choice stands", () => {
       })
       yield* reads({
         delivery: ChoiceDelivery.cases.Dropped.make({ recorded: O.none() }),
-        says: [press, "Came too late", "The import was confirmed first. See the Result for what was imported."]
+        says: [press, "Came too late", "The import was confirmed or removed online before this choice arrived."]
+      })
+      yield* reads({
+        delivery: ChoiceDelivery.cases.Dropped.make({ recorded: O.some({ sent, change: 4 }) }),
+        says: [
+          press,
+          "Came too late",
+          "Your choice reached the import. It was confirmed or removed online before your undo arrived."
+        ]
       })
     })
   )
@@ -237,6 +248,25 @@ describe("how a choice stands", () => {
           "The import refused your undo. The newest decision on this row is someone else’s."
         ]
       })
+    })
+  )
+
+  // Breaks when an undo whose press the draft no longer lists reads "Undo of A column match".
+  it.effect(
+    "names a choice that the draft no longer lists, and its undo, as one phrase",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sent = yield* frozen()
+      const draft = yield* draftWith({ reviewing: true, presses: [typeQuantity("3846")] })
+      const unlisted = Draft.make(Struct.assign(draft, { pending: [], redo: [] }))
+      const labels = (delivery: ChoiceDelivery) =>
+        A.map(
+          choiceLines({ draft: unlisted, shared: recordOf({ draft, deliveries: [delivery] }) }),
+          ({ label }) => label
+        )
+      expect(labels(ChoiceDelivery.cases.Accepted.make({ sent, change: 4 }))).toEqual(["A column match"])
+      expect(labels(ChoiceDelivery.cases.TakeBackOwed.make({ sent, change: 4, held: O.none() }))).toEqual([
+        "Undo of a column match"
+      ])
     })
   )
 

@@ -34,6 +34,8 @@ import {
   closedUndoWords,
   closedWords,
   deliveryWords,
+  lateChoiceWords,
+  lateUndoWords,
   uploadKeyReused
 } from "./SharedWords.data.ts"
 import { unsettled } from "./Sharing.rules.ts"
@@ -161,21 +163,25 @@ const sentOf = (delivery: ChoiceDelivery): O.Option<ChoiceCommand> => {
 }
 
 const commandLabel = O.match({
-  onNone: () => "An earlier choice",
+  onNone: () => "an earlier choice",
   onSome: (command: ChoiceCommand) =>
-    ChoiceCommand.guards.DecideRow(command) ? `A choice on ${rowName(command.row)}` : "A column match"
+    ChoiceCommand.guards.DecideRow(command) ? `a choice on ${rowName(command.row)}` : "a column match"
 })
+
+/** The press as it reads inside a sentence. */
+const choiceName = ({ draft, choice }: { readonly draft: Draft; readonly choice: SharedChoice }): string =>
+  O.match(
+    A.findFirst(A.appendAll(draft.pending, draft.redo), ({ id }) => id === choice.id),
+    { onNone: () => commandLabel(sentOf(choice.delivery)), onSome: ({ change }) => pressLabel({ draft, change }) }
+  )
 
 /**
  * What the person pressed, or what is still known of it once the draft no longer lists the press.
  *
  * @category formatting
  */
-export const choiceLabel = ({ draft, choice }: { readonly draft: Draft; readonly choice: SharedChoice }): string =>
-  O.match(
-    A.findFirst(A.appendAll(draft.pending, draft.redo), ({ id }) => id === choice.id),
-    { onNone: () => commandLabel(sentOf(choice.delivery)), onSome: ({ change }) => pressLabel({ draft, change }) }
-  )
+export const choiceLabel = (input: { readonly draft: Draft; readonly choice: SharedChoice }): string =>
+  Str.capitalize(choiceName(input))
 
 /** What keeps a choice waiting for the person, if anything does. */
 const holdOf = (delivery: ChoiceDelivery): O.Option<ChoiceHold> =>
@@ -203,7 +209,7 @@ const reasonOf = ({ draft, delivery }: { readonly draft: Draft; readonly deliver
       `${refusalSentence(delivery.reason)} Undo takes back your newest choice first. Undo until this one is gone, then make the later ones again.`
     )
   if (ChoiceDelivery.guards.Dropped(delivery))
-    return O.some("The import was confirmed first. See the Result for what was imported.")
+    return O.some(O.isSome(delivery.recorded) ? lateUndoWords : lateChoiceWords)
   return ChoiceDelivery.guards.Accepted(delivery) && delivery.change === 0
     ? O.some("The import already read that way.")
     : O.map(holdOf(delivery), (hold) =>
@@ -229,14 +235,16 @@ export const choiceLines = (input: {
   A.sort(
     A.map(input.shared.choices, (choice): ChoiceLine => {
       const hold = holdOf(choice.delivery)
-      const label = choiceLabel({ draft: input.draft, choice })
+      const named = { draft: input.draft, choice }
       const words = O.isSome(hold)
         ? ({ tone: "Warning", word: "Needs a decision" } as const)
         : deliveryWords[choice.delivery.kind]
       return {
         id: choice.id,
         // What waits is the undo. The press alone would name the value it takes away.
-        label: ChoiceDelivery.guards.TakeBackOwed(choice.delivery) ? `Undo of ${label}` : label,
+        label: ChoiceDelivery.guards.TakeBackOwed(choice.delivery)
+          ? `Undo of ${choiceName(named)}`
+          : choiceLabel(named),
         ...words,
         reason: reasonOf({ draft: input.draft, delivery: choice.delivery }),
         hold,

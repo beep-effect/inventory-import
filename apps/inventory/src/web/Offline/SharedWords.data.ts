@@ -52,6 +52,22 @@ export const closedUndoWords: Record<DraftStanding, string> = {
 }
 
 /**
+ * Why the import lacks a choice that came too late. The record is the same after a confirm and after a removal, so the
+ * words name both.
+ *
+ * @category constants
+ */
+export const lateChoiceWords = "The import was confirmed or removed online before this choice arrived."
+
+/**
+ * Why the import still has a choice whose undo came too late.
+ *
+ * @category constants
+ */
+export const lateUndoWords =
+  "Your choice reached the import. It was confirmed or removed online before your undo arrived."
+
+/**
  * Why a press changed nothing.
  *
  * @category constants
