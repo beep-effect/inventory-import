@@ -24,6 +24,7 @@ import { Coverage } from "@inventory/catalog-contract/Comparison/values/Coverage
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
@@ -282,7 +283,7 @@ const wordOf = (error: { readonly _tag: string }) =>
   "reason" in error
     ? `${error._tag}: ${error.reason}`
     : "problem" in error
-      ? `${error._tag}: ${error.problem}`
+      ? `${error._tag}: ${FileProblem.is(error.problem) ? error.problem.problem : error.problem}`
       : error._tag
 
 const reasonOf = (error: { readonly _tag: string }) =>
