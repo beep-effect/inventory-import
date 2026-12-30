@@ -22,6 +22,7 @@ import {
 } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import { WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 
 import { choiceLines, mayUndo, sharingSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
 import { draftWith, frozen, matchSku, recordOf, sharedImport, typeQuantity } from "../support/offlineDraft.ts"
@@ -170,6 +171,40 @@ describe("how a choice stands", () => {
         says: [press, "Came too late", "The import was confirmed first. See the Result for what was imported."]
       })
     })
+  )
+
+  // Breaks when a colleague's column is not named beside the person's, or a refused undo has no reason.
+  it.effect(
+    "names both columns of a held match, and why an undo was refused",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const matched = Reason.cases.ColumnsChanged.make({
+        field: "sku",
+        mine: O.some(0),
+        fields: [{ field: "sku", device: O.some(0), shared: O.none(), by: O.some("Dana") }]
+      })
+      yield* reads({
+        delivery: ChoiceDelivery.cases.Unsent.make({ held: heldFor(matched) }),
+        says: [
+          press,
+          "Needs a decision",
+          "Dana matched SKU to no column in the import. Yours matches SKU to column Bin X7."
+        ]
+      })
+      const refused = Reason.cases.TakeBackRefused.make({ reason: NotYourStep.make({}) })
+      yield* reads({
+        delivery: ChoiceDelivery.cases.TakeBackOwed.make({ sent: yield* frozen(), change: 4, held: heldFor(refused) }),
+        says: [
+          press,
+          "Needs a decision",
+          "The import refused your undo. The newest decision on this row is someone else’s."
+        ]
+      })
+    })
+  )
+
+  // Breaks when an undone choice is said never to have arrived: the import may have refused it first.
+  it.effect("says of an undone choice only that the import does not have it", () =>
+    reads({ delivery: ChoiceDelivery.cases.Cancelled.make({}), says: [press, "Undone, not in the import"] })
   )
 
   // Breaks when the list keeps the order of the presses.
