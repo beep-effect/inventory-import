@@ -109,6 +109,8 @@ it("distinguishes a temporary lock from cleanup and unrelated storage notificati
   expect(issue(O.some(clearing))).toEqual(O.some("Cleanup"))
   const replacement = Enrollment.make({ scope: account, grant: enrollment.grant })
   expect(issue(O.some(Prepared.make(Struct.assign(clearing, { enrollment: replacement }))))).toEqual(O.some("Changed"))
+  const renewed = Enrollment.make({ scope: enrollment.scope, grant: SecureRandom.uuidV4Unsafe() })
+  expect(issue(O.some(Prepared.make(Struct.assign(row, { enrollment: renewed }))))).toEqual(O.some("Renewed"))
 })
 
 it("fences an old worker across a scope switch, recheck and pending deletion", () => {

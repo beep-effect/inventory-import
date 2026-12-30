@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -110,6 +111,8 @@ describe("the online Review on the device that has the draft", () => {
       const { device, online, tab } = yield* sharing([])
       yield* online.noteImport({ member, importId, opening: 2, resultShown: true })
       yield* online.noteImport({ member, importId, opening: 1, resultShown: false })
+      // A viewer's copy stays, so what the index holds of the import can still be read.
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
       tab.runtime.openWorkspace("Recheck")
       yield* tab.opened
       expect(O.map(known(device), Struct.pick(["opening", "resultRead"]))).toEqual(

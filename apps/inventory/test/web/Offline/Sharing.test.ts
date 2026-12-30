@@ -363,7 +363,7 @@ describe("a viewer's answer that comes after another tab has checked again", () 
       expect(seen(other)).toEqual(editing)
       yield* answer.release
       yield* late.opened
-      expect(seen(late)).toBe("Changed")
+      expect(seen(late)).toBe("Renewed")
       expect(saved(device)).toEqual(O.some({ clearing: false, locked: false, paused: true, pending: 0 }))
       const writes = yield* lastWorker(device).mayWrite
       expect(writes).toBe(false)
@@ -430,7 +430,7 @@ describe("a viewer's answer that comes after another tab has checked again", () 
       yield* other.opened
       yield* answer.release
       yield* late.opened
-      expect(seen(late)).toBe("Changed")
+      expect(seen(late)).toBe("Renewed")
       expect(isPaused(device)).toBe(false)
       other.hearIndex()
       expect(seen(other)).toEqual(editing)

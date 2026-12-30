@@ -7,7 +7,9 @@
 import * as A from "effect/Array"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { confirmBlock } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
@@ -28,6 +30,22 @@ export const unsettled = (shared: SharedDraft): number =>
     onNone: () => 0,
     onSome: ({ waiting, held, uncertain, refused }) => waiting + held + uncertain + refused
   })
+
+/**
+ * Whether the import still owes an answer to a choice, so that the copy must stay to hear it.
+ *
+ * @category predicates
+ */
+export const hasUncertain = (shared: SharedDraft): boolean =>
+  O.exists(confirmBlock(shared), ({ uncertain }) => uncertain > 0)
+
+/**
+ * The import a shared draft became, or none before that.
+ *
+ * @category getters
+ */
+export const importOf = ({ sharing: { state } }: SharedDraft): O.Option<ImportId> =>
+  SharingState.guards.Shared(state) ? O.some(state.importId) : O.none()
 
 /**
  * The draft's file once it is a shared import, and none while this device may hold the only copy.
@@ -66,6 +84,23 @@ export const handoverOf = (input: {
       opening: O.match(stored, { onNone: () => opening, onSome: (known) => Num.max(known.opening, opening) }),
       resultRead: omitted === 0 && O.exists(stored, (known) => known.resultRead)
     })
+  )
+}
+
+/**
+ * What this page knows of the shared import after it read how often that was confirmed itself.
+ *
+ * @category converting
+ */
+export const withOpening = (input: {
+  readonly stored: O.Option<Handover>
+  readonly importId: ImportId
+  readonly opening: number
+}): O.Option<Handover> => {
+  const { importId, opening } = input
+  return O.filter(input.stored, (known) => known.importId === importId).pipe(
+    O.orElseSome(() => Handover.make({ importId, opening, omitted: 0, resultRead: false })),
+    O.map((known) => Handover.make(Struct.assign(known, { opening: Num.max(known.opening, opening) })))
   )
 }
 

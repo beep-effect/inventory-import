@@ -81,6 +81,7 @@ it.effect(
           choices,
           decisions,
           copy: InventoryCopy.NotOffered(),
+          shared: false,
           unsaved: O.none(),
           busy: false,
           editable: true,
@@ -132,11 +133,12 @@ const reviewed = Effect.gen(function* () {
   const keys = comparedKeys(draft)
   expect(keys).toHaveLength(25)
   const check = yield* lastCheck
-  const show = (answer: Comparison) =>
+  const show = ({ answer, shared }: { readonly answer: Comparison; readonly shared: boolean }) =>
     render(
       React.createElement(OfflineReview, {
         ...draft,
         copy: InventoryCopy.Answered({ answer }),
+        shared,
         unsaved: O.none(),
         busy: false,
         editable: true,
@@ -155,10 +157,21 @@ it.effect(
   "says that inventory never synced while the copy was never checked",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const { asked, show } = yield* reviewed
-    const html = show({ coverage: Coverage.cases.Never.make({}), items: [], asked })
+    const html = show({ answer: { coverage: Coverage.cases.Never.make({}), items: [], asked }, shared: false })
     expect(html).toContain("Inventory has never synced. Provisional totals")
     expect(html).toContain("Ready 25 · Needs a decision 0 · Cannot import 0 · Left out 0 · Already there 0")
     expect(pendingIn(html)).toBe(25)
+  })
+)
+
+// Breaks when a shared draft still says that nothing ever checked it: the server did.
+it.effect(
+  "sends the reader of a shared draft to the online Review while this device has no copy of the inventory",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const { asked, show } = yield* reviewed
+    const html = show({ answer: { coverage: Coverage.cases.Never.make({}), items: [], asked }, shared: true })
+    expect(html).toContain("This device has no copy of the inventory. The online Review checks against it.")
+    expect(html).not.toContain("never synced")
   })
 )
 
@@ -166,7 +179,10 @@ it.effect(
   "shows both values of a stored item that differs and offers no way to replace it",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const { asked, check, dearer, same, show } = yield* reviewed
-    const html = show({ coverage: Coverage.cases.Verified.make(check), items: [...dearer, ...same], asked })
+    const html = show({
+      answer: { coverage: Coverage.cases.Verified.make(check), items: [...dearer, ...same], asked },
+      shared: false
+    })
     expect(html).toMatch(verifiedLine)
     expect(html).toContain("Ready 23 · Needs a decision 1 · Cannot import 0 · Left out 0 · Already there 1")
     expect(html).toContain("Unit cost is “$13.45” in Items, “$12.33” in this file.")
@@ -181,11 +197,11 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const { asked, check, same, show } = yield* reviewed
     const coverage = Coverage.cases.Verified.make(check)
-    const html = show({ coverage, items: same, asked })
+    const html = show({ answer: { coverage, items: same, asked }, shared: false })
     expect(html).toContain("Ready 24 · Needs a decision 0 · Cannot import 0 · Left out 0 · Already there 1")
     expect(pendingIn(html)).toBe(0)
     // The answer is older than the draft: one SKU on screen was not in the question.
-    const older = show({ coverage, items: same, asked: HashSet.remove(asked, "SHH-9574") })
+    const older = show({ answer: { coverage, items: same, asked: HashSet.remove(asked, "SHH-9574") }, shared: false })
     expect(pendingIn(older)).toBe(1)
   })
 )
@@ -195,11 +211,11 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const { asked, check, dearer, same, show } = yield* reviewed
     const coverage = Coverage.cases.Behind.make(check)
-    const lagging = show({ coverage, items: same, asked })
+    const lagging = show({ answer: { coverage, items: same, asked }, shared: false })
     expect(lagging).toMatch(verifiedLine)
     expect(lagging).toContain("Ready 24 · Needs a decision 0 · Cannot import 0 · Left out 0 · Already there 1")
     expect(pendingIn(lagging)).toBe(24)
-    const refetching = show({ coverage, items: [...same, ...dearer], asked })
+    const refetching = show({ answer: { coverage, items: [...same, ...dearer], asked }, shared: false })
     expect(refetching).toMatch(verifiedLine)
     expect(refetching).toContain("Ready 23 · Needs a decision 1 ·")
     expect(refetching).toContain("“$13.45” in Items, “$12.33” in this file.")

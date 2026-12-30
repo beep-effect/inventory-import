@@ -19,7 +19,7 @@ import type { SessionView } from "@inventory/access-web/Session/values/SessionVi
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import type { MemberKey } from "@inventory/kernel/Member"
 
-import { choose, lock, pausedAfter, pausesLate, refusal, selected } from "./Access.rules.ts"
+import { choose, enrollmentRefusal, lock, pausedAfter, pausesLate, refusal, selected } from "./Access.rules.ts"
 import { cleanupOwner, disable, resumeCleanup } from "./Cleanup.browser.ts"
 import type { IndexChange } from "./Index.browser.ts"
 import { readIndex, sessionMarker, withIndex } from "./Index.browser.ts"
@@ -32,6 +32,13 @@ import { Prepared } from "./values/Prepared.value.ts"
 
 const changed = OfflineRefusal.because("Changed")
 const storage = OfflineRefusal.because("Storage")
+
+// Another tab's check replaces the grant of the same membership. Nothing about the account changed then.
+const takenOver = (input: { readonly saved: Prepared; readonly expected: Enrollment }) =>
+  enrollmentRefusal({ saved: O.some(input.saved), expected: input.expected }).pipe(
+    O.filter(({ reason }) => reason === "Renewed"),
+    O.match({ onNone: () => Effect.void, onSome: Effect.fail })
+  )
 
 const persistence = Effect.gen(function* () {
   const manager = yield* availableStorage
@@ -60,6 +67,7 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
   const { enrollment } = row
   const permission = Effect.gen(function* () {
     const current = yield* readIndex.pipe(Effect.map(selected))
+    if (O.isSome(current)) yield* takenOver({ saved: current.value, expected: enrollment })
     if (!O.exists(current, (saved) => saved.enrollment.grant === enrollment.grant && saved.locked && !saved.clearing))
       return yield* changed()
     yield* eligible(row)
@@ -122,6 +130,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
         sharedFile: O.flatMap(stored, (entry) => entry.sharedFile),
         pressing: O.exists(stored, (entry) => entry.pressing),
         handover: O.flatMap(stored, (entry) => entry.handover),
+        leaving: O.exists(stored, (entry) => entry.leaving),
         paused: O.exists(stored, (entry) => entry.paused),
         clearing: false,
         locked: false
@@ -155,6 +164,7 @@ const saveAnswer = (input: {
       }
       if (pausesLate({ saved, row, claim }))
         yield* put(choose({ index, row: Prepared.make(Struct.assign(saved, { paused: true })) }))
+      yield* takenOver({ saved, expected: row.enrollment })
       return yield* changed()
     })
   )

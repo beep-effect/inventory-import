@@ -16,6 +16,7 @@ const OfflineReason = LiteralKit([
   "Expired",
   "Clock",
   "Changed",
+  "Renewed",
   "Removed",
   "Cleanup",
   "Storage",
@@ -50,6 +51,7 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
       Expired: () => "Offline access ended. Your work is still here. Check access online.",
       Clock: () => "The device clock moved back. Check access online before reopening your work.",
       Changed: () => "The account or organization changed. Check access online.",
+      Renewed: () => "Another tab checked access again and took over. Check access here to go on in this tab.",
       Removed: () => "This membership ended. Its local files and unsent changes were removed.",
       Cleanup: () =>
         "Cleanup is waiting for another tab or browser storage. This work stays locked. Close other tabs and retry.",
@@ -76,6 +78,7 @@ export declare namespace OfflineRefusal {
       | "Expired"
       | "Clock"
       | "Changed"
+      | "Renewed"
       | "Removed"
       | "Cleanup"
       | "Storage"

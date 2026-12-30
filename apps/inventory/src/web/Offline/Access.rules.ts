@@ -42,7 +42,8 @@ export const enrollmentRefusal = ({
 }): O.Option<OfflineRefusal> => {
   if (O.isNone(saved)) return fail("Changed")
   const { enrollment, clearing, locked } = saved.value
-  if (enrollment.grant !== expected.grant || enrollment.scope !== expected.scope) return fail("Changed")
+  if (enrollment.scope !== expected.scope) return fail("Changed")
+  if (enrollment.grant !== expected.grant) return fail("Renewed")
   if (clearing) return fail("Cleanup")
   if (locked) return fail("Locked")
   return O.none()

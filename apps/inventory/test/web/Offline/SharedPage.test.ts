@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -23,9 +24,11 @@ import { ChoiceHold, HoldReason, ShownImport } from "@inventory/catalog-domain/D
 import { WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { KeptBecause } from "@inventory/catalog-local/Draft"
 
-import { View, kept, sending, sharing } from "../../../src/web/Offline/Offline.runtime.ts"
+import { View, kept, outcome, sending, sharing } from "../../../src/web/Offline/Offline.runtime.ts"
 import type { Access } from "../../../src/web/Offline/Permission.browser.ts"
+import { omittedLines, storedResult } from "../../../src/web/Offline/SharedOutcome.rules.ts"
 import { WorkspacePage } from "../../../src/web/Offline/WorkspacePage.component.tsx"
+import { confirmedImport } from "../support/confirmedImport.ts"
 import { preparedRow } from "../support/device.ts"
 import { draftWith, frozen, recordOf, typeQuantity } from "../support/offlineDraft.ts"
 
@@ -44,16 +47,40 @@ const drawn = Effect.fnUntraced(function* (input: {
   readonly delivery: ChoiceDelivery
   readonly access?: Partial<Pick<Access, "editable" | "paused" | "sharing">>
   readonly kept?: KeptBecause
+  /** Whether a colleague confirmed the import, and whether the copy here is gone since. */
+  readonly confirmed?: "Copy here" | "Copy gone"
 }): Effect.fn.Return<string> {
   const draft = yield* draftWith({ reviewing: true, presses: [typeQuantity("3846")] })
   const { row } = yield* preparedRow({ draftId: draft.source.id })
   const deadline = yield* DateTime.now
   const access = { row, deadline, editable: true, paused: false, feed: false, sharing: true, ...input.access }
   const registry = AtomRegistry.make()
-  registry.set(sharing, O.some(recordOf({ draft, deliveries: [input.delivery] })))
+  const shared = recordOf({ draft, deliveries: [input.delivery] })
+  const gone = input.confirmed === "Copy gone"
+  registry.set(
+    sharing,
+    O.liftPredicate(shared, () => !gone)
+  )
+  const view = O.liftPredicate(confirmedImport({ stored: true, status: "Imported" }), () =>
+    P.isNotUndefined(input.confirmed)
+  )
+  registry.set(
+    outcome,
+    view.pipe(
+      O.bindTo("view"),
+      O.bind("result", ({ view }) => storedResult(view)),
+      O.map((read) => ({ ...read, omitted: omittedLines({ draft, shared }), gone }))
+    )
+  )
   registry.set(sending, true)
   registry.set(kept, O.fromUndefinedOr(input.kept))
-  const state = View.Workspace({ access, draft: O.some(draft), busy: false, message: O.none(), retry: O.none() })
+  const state = View.Workspace({
+    access,
+    draft: O.liftPredicate(draft, () => !gone),
+    busy: false,
+    message: O.none(),
+    retry: O.none()
+  })
   const page = React.createElement(WorkspacePage, { state })
   const html = ReactDOMServer.renderToStaticMarkup(React.createElement(RegistryContext, { value: registry }, page))
   registry.dispose()
@@ -140,6 +167,45 @@ describe("the page of a shared draft", () => {
       expect(html).toContain("This choice is already shared. Take it back in the online Review.")
       expect(html).toMatch(/<a [^>]*href="[^"]*review"/u)
       expect(buttons(html)).toEqual([off])
+    })
+  )
+})
+
+describe("the page of an import that a colleague confirmed first", () => {
+  const tooLate = ChoiceDelivery.cases.Dropped.make({ recorded: O.none() })
+
+  // Breaks when the stored Result is not shown, or hides the choice it lacks.
+  it.effect(
+    "shows the stored Result and names the choice it lacks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* drawn({ delivery: tooLate, confirmed: "Copy here" })
+      expect(html).toContain("Lee Marsh")
+      expect(html).toContain("This import lacks 1 choice or undo made on this device:")
+      expect(html).toMatch(/Quantity on hand, row 2: 3846<\/span>[^]*It came after the import was confirmed\./u)
+      expect(html).not.toContain("The copy on this device is gone.")
+    })
+  )
+
+  // Breaks when the page says the copy goes while it stays.
+  it.effect(
+    "says why the copy stays for a viewer and for a choice without an answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const viewer = yield* drawn({ delivery: tooLate, confirmed: "Copy here", access: { editable: false } })
+      expect(viewer).toContain("The copy stays on this device while your access is read only.")
+      const sent = ChoiceDelivery.cases.Sent.make({ sent: yield* frozen() })
+      const uncertain = yield* drawn({ delivery: sent, confirmed: "Copy here" })
+      expect(uncertain).toContain("The copy stays on this device until the import has answered every choice.")
+    })
+  )
+
+  // Breaks when the missing choices go with the copy, or no other file can be chosen.
+  it.effect(
+    "still names the choice and offers another file once the copy is gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* drawn({ delivery: tooLate, confirmed: "Copy gone" })
+      expect(html).toContain("The copy on this device is gone. You can choose another file.")
+      expect(html).toContain("Quantity on hand, row 2: 3846")
+      expect(html).toContain('type="file"')
     })
   )
 })

@@ -60,6 +60,22 @@ export const uploadKeyReused =
   "This upload was already used for another file, so nothing was shared. Your work stays on this device."
 
 /**
+ * What the person reads above the file choice once the copy of a shared draft is gone.
+ *
+ * @category constants
+ */
+export const copyGoneNote =
+  "The import was confirmed and its Result was read on this device, so the copy here is gone. You can choose another file."
+
+/**
+ * Why no second file can be chosen while a shared draft is on this device.
+ *
+ * @category constants
+ */
+export const nextFileNote =
+  "You can choose another file here once this import is confirmed and its Result was read on this device."
+
+/**
  * What the person reads before choosing a file that will be shared.
  *
  * @category constants

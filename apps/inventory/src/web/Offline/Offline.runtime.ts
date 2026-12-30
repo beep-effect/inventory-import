@@ -20,8 +20,11 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { pageRuntime } from "@beep/browser/PageRuntime"
+import { browserWindow } from "@beep/browser/Window"
 
 import { changedKey } from "@inventory/access-web/Session/Session.data"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import type { Enrollment, KeptBecause } from "@inventory/catalog-local/Draft"
@@ -35,12 +38,18 @@ import { comparisonPace } from "./Comparing.data.ts"
 import { compareRound } from "./Comparing.rules.ts"
 import { recheck } from "./Enrollment.browser.ts"
 import { record, recordPress, recordSharing, restore } from "./Files.browser.ts"
+import { noteImport } from "./Handover.browser.ts"
 import { indexKey } from "./Index.data.ts"
+import { letGo } from "./LettingGo.browser.ts"
 import type { Operation, Owner, Saved } from "./Owner.browser.ts"
 import { connect, operation } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
 import { authorize } from "./Permission.browser.ts"
-import { heldBack, withPause } from "./Sharing.rules.ts"
+import { readSharedImport } from "./SharedImport.browser.ts"
+import type { OmittedLine, Outcome } from "./SharedOutcome.rules.ts"
+import { confirmsOf, isBeingWritten, omittedLines, storedResult } from "./SharedOutcome.rules.ts"
+import { copyGoneNote } from "./SharedWords.data.ts"
+import { hasUncertain, heldBack, importOf, withOpening, withPause } from "./Sharing.rules.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import type { Prepared } from "./values/Prepared.value.ts"
@@ -95,6 +104,14 @@ export const sharing = Atom.make<O.Option<SharedDraft>>(O.none()).pipe(Atom.keep
 export const sending = Atom.make(false).pipe(Atom.keepAlive)
 
 /**
+ * The stored Result of the shared import, once the import was confirmed and this page read it. It outlives the copy of
+ * the draft, so that the person can still read which choices it lacks.
+ *
+ * @category constants
+ */
+export const outcome = Atom.make<O.Option<Outcome>>(O.none()).pipe(Atom.keepAlive)
+
+/**
  * Why the last press changed nothing. None from the next press on, whether that one is saved or not.
  *
  * @category constants
@@ -129,6 +146,16 @@ let askedToShare = false
 // What this browser's pages know of the shared import, and the last opening of it this page reported to the worker.
 let handover: Prepared["handover"] = O.none()
 let askedOpening = 0
+// The server answered this page's own check, and the connection was not lost since.
+let reachable = false
+// One read of the shared import at a time, and whether the last one found a confirm whose Result is still being written.
+let looking = false
+let awaited = false
+// The stored Result, with every choice it lacks, was drawn on this page.
+let shownResult = false
+// The record under which the copy could not go. Only another one is worth a new attempt.
+let staying = O.none<SharedDraft>()
+let wasShared = false
 let comparing = false
 let comparedScope = O.none<string>()
 let keyed = O.none<{ readonly id: string; readonly revision: number; readonly keys: ReadonlyArray<string> }>()
@@ -142,6 +169,12 @@ const retire = () => {
   askedToShare = false
   handover = O.none()
   askedOpening = 0
+  reachable = false
+  looking = false
+  awaited = false
+  shownResult = false
+  staying = O.none()
+  wasShared = false
   O.map(live, (owner) => owner.close())
   live = O.none()
   localRegistry.set(sending, false)
@@ -156,6 +189,8 @@ const forgetComparison = () => {
   keyed = O.none()
   localRegistry.set(comparison, O.none())
 }
+// The Result of an import, its people and the choices it lacks belong to one membership and one file.
+const forgetOutcome = () => localRegistry.set(outcome, O.none())
 const remember = () => {
   O.map(workspace(), ({ access, retry }) => {
     waiting = O.map(retry, (action) => ({ scope: access.row.enrollment.scope, action }))
@@ -166,12 +201,14 @@ const hide = (problem: OfflineRefusal) => {
   if (
     problem.reason === "Removed" ||
     problem.reason === "Changed" ||
+    problem.reason === "Renewed" ||
     problem.reason === "Cleanup" ||
     problem.reason === "Unprepared"
   )
     waiting = O.none()
   retire()
   forgetComparison()
+  forgetOutcome()
   show(View.Locked({ problem }))
 }
 const changed = () => hide(OfflineRefusal.make({ reason: "Changed" }))
@@ -288,9 +325,15 @@ const read = (input: {
         )
         waiting = O.none()
         keepReport({ expected: access.row.enrollment, read: true })
-        const message = O.map(retry, () => "Not saved. Your last change is still in this tab.")
+        const isGone = O.isNone(draft) && wasShared
+        if (isGone) forgetShared()
+        if (O.isSome(draft) && O.exists(localRegistry.get(outcome), ({ gone }) => gone)) forgetOutcome()
+        const message = isGone
+          ? O.some(copyGoneNote)
+          : O.map(retry, () => "Not saved. Your last change is still in this tab.")
         show(View.Workspace({ access: accessNow(access), draft, message, busy: false, retry }))
         goOn()
+        lookAtImport()
       }
     })
   )
@@ -327,10 +370,15 @@ const keepReport = (input: { readonly expected: Enrollment; readonly read: boole
 // The atom follows every report at once. The page's own record follows once the first read may have been drawn.
 const heard = (input: { readonly expected: Enrollment; readonly report: O.Option<SharedDraft> }) => {
   const { expected, report } = input
+  const isNews = O.isSome(report) && !Eq.equals(O.map(shared(), standing), O.map(report, standing))
   localRegistry.set(sharing, report)
   if (O.isNone(live) || O.isNone(report)) return
+  if (O.isSome(importOf(report.value))) wasShared = true
   O.map(workspace(), (state) => show(View.Workspace({ ...state, access: accessNow(state.access) })))
   keepReport({ expected, read: false })
+  nameOmitted()
+  if (isNews) lookAtImport()
+  letCopyGo()
 }
 
 // A press on Resume ended the page's own pause in the recheck before this. The worker's ends here, before any read
@@ -379,6 +427,9 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     if (mode !== "Local") checked = O.some(enrollment.grant)
     watching = O.some(enrollment)
     handover = access.row.handover
+    wasShared = O.isSome(handover)
+    reachable = mode !== "Local"
+    if (!O.contains(comparedScope, enrollment.scope)) forgetOutcome()
     // The last answer outlives a reconnect of the same membership, and nothing else.
     if (!access.feed || !O.contains(comparedScope, enrollment.scope)) forgetComparison()
     comparedScope = O.some(enrollment.scope)
@@ -465,6 +516,9 @@ interface Press {
   readonly draft: Draft
 }
 
+/** Nobody knows whether the worker did what it was asked. The next read tells. */
+const mayBeSaved = ({ reason }: OfflineRefusal) => reason === "Save" || reason === "Busy"
+
 /** The press as it was saved, or the latest save where its answer was lost. Only a change of the draft can be retried. */
 const reconciled = Effect.fnUntraced(function* (
   input: Pick<Press, "owner"> & {
@@ -479,7 +533,7 @@ const reconciled = Effect.fnUntraced(function* (
   const result = yield* Effect.result(saving)
   if (Result.isSuccess(result)) return { saved: result.success, message: O.none(), failed: false }
   const { failure } = result
-  if (failure.reason !== "Save" && failure.reason !== "Busy") return yield* failure
+  if (!mayBeSaved(failure)) return yield* failure
   const saved = yield* owner.send(operation(Command.cases.Read.make({})))
   const failed = O.exists(saved.draft, unsaved)
   const message = failed ? OfflineRefusal.explain(failure) : "Reopened the latest save on this device."
@@ -509,7 +563,8 @@ const press = (input: {
       show(View.Workspace({ access: accessNow(access), draft: O.some(draft), busy: false, message, retry }))
       return
     }
-    if (O.isNone(saved.draft)) return yield* OfflineRefusal.make({ reason: "Storage" })
+    // Another tab let the copy go, or nothing explains it. The read tells which.
+    if (O.isNone(saved.draft)) return yield* read({ owner, access, file: O.none(), retry: O.none() })
     yield* record({ expected: enrollment, draft: saved.draft.value, sharing: saved.sharing })
     if (generation !== token) return
     localRegistry.set(kept, saved.kept)
@@ -619,12 +674,141 @@ const reportOpening = () => {
   )
 }
 
+/** Whether the draft is an import, and how many of its choices came too late for a confirm. */
+const standing = (record: SharedDraft) => ({
+  importId: importOf(record),
+  late: A.countBy(record.choices, ({ delivery }) => ChoiceDelivery.guards.Dropped(delivery))
+})
+
+const omittedNow = () =>
+  O.match(O.all({ draft: O.flatMap(workspace(), ({ draft }) => draft), shared: shared() }), {
+    onNone: () => A.empty<OmittedLine>(),
+    onSome: omittedLines
+  })
+
+// Two frames: the first runs before the browser draws the change, the second once it was drawn. A hidden page draws
+// nothing, so its Result was not read.
+const onceDrawn = () => {
+  const token = generation
+  const drawn = () => {
+    if (token !== generation) return
+    shownResult = O.isSome(localRegistry.get(outcome))
+    letCopyGo()
+  }
+  O.map(browserWindow(), (page) => page.requestAnimationFrame(() => page.requestAnimationFrame(drawn)))
+}
+
+// A choice that joins the list was not on screen yet.
+const nameOmitted = () => {
+  localRegistry.get(outcome).pipe(
+    O.filter(({ gone, omitted }) => !gone && !Eq.equals(omitted, omittedNow())),
+    O.map((found) => {
+      shownResult = false
+      localRegistry.set(outcome, O.some({ ...found, omitted: omittedNow() }))
+      onceDrawn()
+    })
+  )
+}
+
+const showOutcome = (view: ImportView) => {
+  awaited = isBeingWritten(view)
+  handover = withOpening({ stored: handover, importId: view.id, opening: confirmsOf(view) })
+  shownResult = false
+  localRegistry.set(
+    outcome,
+    O.map(storedResult(view), (result) => ({ view, result, omitted: omittedNow(), gone: false }))
+  )
+  onceDrawn()
+  reportOpening()
+}
+
+/** The import the draft on screen became, and for whom to read it. */
+const sharedImport = () =>
+  O.all({ importId: O.flatMap(shared(), importOf), state: workspace() }).pipe(
+    O.filter(({ state }) => state.access.sharing && O.isSome(state.draft)),
+    O.map(({ importId, state }) => ({ importId, member: state.access.row.member }))
+  )
+
+/** Read the shared import once: whoever confirmed it, its stored Result is shown here. A failed read changes nothing. */
+const lookAtImport = () => {
+  if (!reachable || looking) return
+  O.map(sharedImport(), (which) => {
+    looking = true
+    const token = generation
+    run(
+      readSharedImport(which).pipe(
+        Effect.tap((view) =>
+          noteImport({ ...which, opening: confirmsOf(view), resultShown: false }).pipe(
+            Effect.ignore({ log: "Debug", message: "The page did not save how often the import was confirmed." })
+          )
+        ),
+        Effect.option,
+        Effect.map((found) => {
+          if (token !== generation) return
+          looking = false
+          // The copy may have gone while the server was asked. What was read before stays as it was.
+          if (O.isSome(sharedImport())) O.map(found, showOutcome)
+        })
+      )
+    )
+  })
+}
+
+/** What this page knew of the shared draft goes with its copy, so that the next file starts afresh. */
+const forgetShared = () => {
+  wasShared = false
+  askedToShare = false
+  askedOpening = 0
+  awaited = false
+  shownResult = false
+  staying = O.none()
+  handover = O.none()
+  localRegistry.update(
+    outcome,
+    O.map((found) => ({ ...found, gone: true }))
+  )
+}
+
+/** The record of a draft whose Result was read here or in the online Review, unless its copy could not go before. */
+const mayGo = () =>
+  shared().pipe(
+    O.filter((record) => {
+      const wasRead = shownResult || O.exists(handover, ({ resultRead }) => resultRead)
+      return wasRead && !hasUncertain(record) && !O.exists(staying, Eq.equals(record))
+    })
+  )
+
+// The import holds the work now. A copy that cannot go yet stays readable, and the next report of the worker tries again.
+const letCopyGo = () => {
+  const record = mayGo()
+  if (O.isNone(record)) return
+  pressable().pipe(
+    O.filter(({ access }) => access.sharing && !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
+    O.map(({ access, draft, owner }) => {
+      staying = record
+      begin(O.none())
+      const token = generation
+      run(
+        letGo({ expected: access.row.enrollment, owner, draft, resultShown: shownResult }).pipe(
+          Effect.result,
+          Effect.flatMap((result) => {
+            if (token !== generation) return Effect.void
+            if (Result.isFailure(result) && !mayBeSaved(result.failure)) return Effect.sync(() => hide(result.failure))
+            return read({ owner, access, file: O.none(), retry: O.none() })
+          })
+        )
+      )
+    })
+  )
+}
+
 /** What the page does by itself once the draft on screen rests. Each step finds the page busy if one before it began. */
 const goOn = () => {
   refresh()
   compareNew()
   shareNew()
   reportOpening()
+  letCopyGo()
 }
 
 /**
@@ -638,6 +822,7 @@ export const forgetWorkspace = () => {
   const { enrollment } = held.value.access.row
   retire()
   forgetComparison()
+  forgetOutcome()
   show(View.Opening())
   const token = generation
   run(
@@ -677,11 +862,17 @@ const observeIndex = (value: O.Option<string>) => {
     O.map(workspace(), (state) => show(View.Workspace({ ...state, access: accessNow(state.access) })))
   }
   handover = O.flatMap(same, (row) => row.handover)
+  // Another tab let the copy go. This one may still show it.
+  if (O.exists(same, (row) => O.isNone(row.file)) && O.exists(workspace(), ({ draft }) => O.isSome(draft))) {
+    takeover = true
+    refresh()
+  }
   same.pipe(
     O.flatMap((row) => row.revision),
     O.map(notice)
   )
   reportOpening()
+  letCopyGo()
 }
 
 /**
@@ -725,6 +916,7 @@ export const startPage = (page: Window) => {
     retire()
     checked = O.none()
     forgetComparison()
+    forgetOutcome()
     show(View.Opening())
   })
   const enter = () => enterWorkspace(page)
@@ -734,13 +926,26 @@ export const startPage = (page: Window) => {
   page.addEventListener("online", () => {
     if (O.isSome(workspace())) openWorkspace("Recheck")
   })
-  page.addEventListener("offline", () => localRegistry.set(sending, false))
+  page.addEventListener("offline", () => {
+    reachable = false
+    localRegistry.set(sending, false)
+  })
+  const look = () => {
+    if (page.document.visibilityState === "visible") lookAtImport()
+  }
   page.document.addEventListener("visibilitychange", () => {
     inspect(true)
     compareAgain(page)
+    look()
   })
-  page.addEventListener("focus", () => inspect(true))
+  page.addEventListener("focus", () => {
+    inspect(true)
+    look()
+  })
   page.setInterval(() => inspect(false), 500)
-  page.setInterval(() => compareAgain(page), comparisonPace)
+  page.setInterval(() => {
+    compareAgain(page)
+    if (awaited) look()
+  }, comparisonPace)
   enter()
 }

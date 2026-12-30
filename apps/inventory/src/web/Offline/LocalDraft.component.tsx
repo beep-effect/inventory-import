@@ -18,6 +18,7 @@ import { comparison, send, sharing } from "./Offline.runtime.ts"
 import type { Operation } from "./Owner.browser.ts"
 import { operation } from "./Owner.browser.ts"
 import { mayUndo } from "./SharedWords.rules.ts"
+import { importOf } from "./Sharing.rules.ts"
 
 /**
  * The committed draft and any press still awaiting a durable result.
@@ -83,6 +84,7 @@ export function LocalDraft({ draft, busy, retry, editable, feed }: LocalDraftPro
       choices={choices}
       decisions={decisions}
       copy={inventoryCopy({ offered: feed, last })}
+      shared={O.exists(shared, (record) => O.isSome(importOf(record)))}
       unsaved={O.flatMap(retry, ({ command }) =>
         Command.guards.Apply(command) && Change.guards.Edit(command.change)
           ? O.some({ row: command.change.row, value: command.change.patch.value })

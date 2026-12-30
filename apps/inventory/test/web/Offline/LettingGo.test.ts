@@ -1,0 +1,274 @@
+/**
+ * When this device's copy of a shared draft goes, when it stays, and what a page stopped in between leaves behind.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { afterEach, vi } from "vitest"
+
+import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
+import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
+import { SharingCommand } from "@inventory/catalog-local/Draft"
+
+import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
+import { confirmedImport } from "../support/confirmedImport.ts"
+import { draftOwner as member, openDevice, openTab } from "../support/device.ts"
+import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
+import { settle, until } from "../support/root.ts"
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+type Device = Effect.Success<ReturnType<typeof openDevice>>
+type Tab = Effect.Success<ReturnType<typeof openTab>>
+
+const tooLate = ChoiceDelivery.cases.Dropped.make({ recorded: O.none() })
+
+/** A browser whose draft is an import that a colleague confirmed, before any tab is open. */
+const confirmed = Effect.fnUntraced(function* (input: {
+  readonly deliveries: ReadonlyArray<ChoiceDelivery>
+  readonly stored: boolean
+}): Effect.fn.Return<Device> {
+  const device = yield* openDevice()
+  MutableRef.set(
+    device.shared,
+    O.some(
+      SharedDraft.make({
+        draftId: device.draftId,
+        sharing: Sharing.make({ state: SharingState.cases.Shared.make({ importId }), paused: false }),
+        choices: A.map(input.deliveries, (delivery) =>
+          SharedChoice.make({ id: SecureRandom.uuidV4Unsafe(), opening: 0, delivery })
+        )
+      })
+    )
+  )
+  MutableRef.set(device.imported, O.some(confirmedImport({ stored: input.stored, status: "Imported" })))
+  return device
+})
+const isKept = (device: Device) => O.exists(device.row(), ({ file }) => O.contains(file, device.draftId))
+const isGone = (device: Device) =>
+  device.draft.pipe(MutableRef.get, O.isNone) &&
+  O.exists(device.row(), ({ file, leaving, revision }) => O.isNone(file) && O.isNone(revision) && !leaving)
+const letGoes = (device: Device) => A.countBy(device.commands, SharingCommand.guards.LetGo)
+const outcomeOn = ({ runtime }: Tab) => runtime.localRegistry.get(runtime.outcome)
+const pageOf = ({ runtime }: Tab) => {
+  const now = runtime.localRegistry.get(runtime.view)
+  return runtime.View.$match(now, {
+    Opening: () => "Opening",
+    Locked: ({ problem }) => problem.reason,
+    Workspace: ({ draft }) => O.match(draft, { onNone: () => "File choice", onSome: () => "Draft" })
+  })
+}
+/** Gives the page its turns after an answer that must change nothing. */
+const rest = Effect.replicateEffect(settle, 20, { discard: true })
+
+describe("the copy of a draft whose import was confirmed", () => {
+  // Breaks when the page never reads the import, or lets the copy go without naming what the import lacks.
+  it.live(
+    "goes once the Result was drawn here, and the missing choices stay named beside it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [tooLate], stored: true })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+      const found = outcomeOn(tab)
+      expect(O.map(found, ({ gone, omitted, result }) => [gone, omitted.length, result.importedBy])).toEqual(
+        O.some([true, 1, "Lee Marsh"])
+      )
+      expect(device.erased).toHaveLength(1)
+    })
+  )
+
+  // Breaks when the choice of another file still finds the old one.
+  it.live(
+    "makes room for another file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+      tab.runtime.chooseFile(new File(["sku\nSHH-9574\n"], "items_clean.csv"))
+      yield* until(() => O.exists(device.row(), ({ file }) => O.isSome(file)))
+      expect(isKept(device)).toBe(false)
+    })
+  )
+
+  // Breaks when an answered request counts as a Result that was read.
+  it.live(
+    "stays while the page that has the Result is not drawn, and goes when it is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.draws, false)
+      const tab = yield* openTab({ online: true })
+      yield* until(() => O.isSome(outcomeOn(tab)))
+      yield* rest
+      expect([isKept(device), letGoes(device)]).toEqual([true, 0])
+      MutableRef.set(device.draws, true)
+      tab.look()
+      yield* until(() => isGone(device))
+    })
+  )
+
+  // Breaks when "confirmed" alone is enough to let go.
+  it.live(
+    "stays while the Result is not stored, and while the import cannot be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: false })
+      const tab = yield* openTab({ online: true })
+      yield* rest
+      MutableRef.set(device.imported, O.none())
+      tab.look()
+      yield* rest
+      expect([isKept(device), letGoes(device), O.isSome(outcomeOn(tab))]).toEqual([true, 0, false])
+    })
+  )
+
+  // Breaks when the Result of an import that was taken back since counts as the import's Result.
+  it.live(
+    "stays when the import was taken back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.imported, O.some(confirmedImport({ stored: true, status: "TakenBack" })))
+      const tab = yield* openTab({ online: true })
+      yield* rest
+      expect([isKept(device), letGoes(device), O.isSome(outcomeOn(tab))]).toEqual([true, 0, false])
+    })
+  )
+
+  // Breaks when a choice whose answer was lost is deleted before the import said what became of it.
+  it.live(
+    "stays until the import has answered every choice",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const uncertain = ChoiceDelivery.cases.Sent.make({ sent: yield* frozen() })
+      const device = yield* confirmed({ deliveries: [uncertain], stored: true })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => O.isSome(outcomeOn(tab)))
+      yield* rest
+      expect([isKept(device), letGoes(device)]).toEqual([true, 0])
+      O.map(O.all({ record: MutableRef.get(device.shared), worker: A.last(device.workers) }), ({ record, worker }) =>
+        worker.tell(
+          SharedDraft.make({
+            draftId: record.draftId,
+            sharing: record.sharing,
+            choices: A.map(record.choices, ({ id, opening }) => SharedChoice.make({ id, opening, delivery: tooLate }))
+          })
+        )
+      )
+      yield* until(() => isGone(device))
+      expect(O.map(outcomeOn(tab), ({ omitted }) => omitted.length)).toEqual(O.some(1))
+    })
+  )
+
+  // Breaks when a member who may only look deletes the draft.
+  it.live(
+    "stays for a viewer, who still reads the Result",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => O.isSome(outcomeOn(tab)))
+      yield* rest
+      expect([isKept(device), letGoes(device)]).toEqual([true, 0])
+    })
+  )
+
+  // Breaks when only the offline page's own reading counts.
+  it.live(
+    "goes without a connection when the online Review showed the Result on this device",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.imported, O.none())
+      const tab = yield* openTab({ online: true })
+      yield* until(() => O.exists(device.row(), ({ handover }) => O.isSome(handover)))
+      const { noteImport } = yield* Effect.promise(() => import("../../../src/web/Offline/Handover.browser.ts"))
+      yield* noteImport({ member, importId, opening: 1, resultShown: true })
+      tab.close()
+      const later = yield* openTab({ online: false })
+      yield* until(() => isGone(device) && pageOf(later) === "File choice")
+    })
+  )
+
+  // Breaks when the other tab keeps showing a draft that is gone.
+  it.live(
+    "goes from a second tab too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.draws, false)
+      const first = yield* openTab({ online: true })
+      yield* until(() => O.isSome(outcomeOn(first)))
+      const second = yield* openTab({ online: false })
+      expect(pageOf(second)).toBe("Draft")
+      MutableRef.set(device.draws, true)
+      first.look()
+      yield* until(() => isGone(device))
+      second.hearIndex()
+      yield* until(() => pageOf(second) === "File choice")
+    })
+  )
+})
+
+describe("a page that stops while it lets the copy go", () => {
+  /** Closes the page where the test holds it, and opens the workspace again without a connection. */
+  const stopAt = Effect.fnUntraced(function* (
+    hold: (device: Device) => ReturnType<Device["holdRequest"]>
+  ): Effect.fn.Return<{ readonly device: Device; readonly next: Tab }> {
+    const device = yield* confirmed({ deliveries: [], stored: true })
+    MutableRef.set(device.draws, false)
+    const tab = yield* openTab({ online: true })
+    yield* until(() => O.isSome(outcomeOn(tab)))
+    yield* rest
+    yield* tab.opened
+    const gate = hold(device)
+    MutableRef.set(device.draws, true)
+    tab.look()
+    yield* gate.reached
+    tab.close()
+    yield* gate.release
+    yield* rest
+    expect(O.map(device.row(), ({ leaving }) => leaving)).toEqual(O.some(true))
+    return { device, next: yield* openTab({ online: false }) }
+  })
+
+  // Breaks when the mark alone deletes a draft the worker still has.
+  it.live(
+    "after the mark leaves the whole draft, which opens again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, next } = yield* stopAt((held) => held.holdRequest())
+      expect([pageOf(next), isKept(device), device.erased]).toEqual(["Draft", true, []])
+    })
+  )
+
+  // Breaks when the leftover file locks the page or is staged as a new draft.
+  it.live(
+    "after the draft went clears the file and offers another choice",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, next } = yield* stopAt((held) => held.holdReply())
+      yield* until(() => isGone(device) && pageOf(next) === "File choice")
+      expect(device.erased).toHaveLength(1)
+    })
+  )
+
+  // Breaks when a file erased before its index entry is taken for damaged storage.
+  it.live(
+    "after the file went forgets it once more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.eraseFails, true)
+      const tab = yield* openTab({ online: true })
+      yield* until(() => pageOf(tab) === "Storage")
+      expect(O.map(device.row(), ({ leaving }) => leaving)).toEqual(O.some(true))
+      tab.close()
+      const next = yield* openTab({ online: false })
+      yield* until(() => isGone(device) && pageOf(next) === "File choice")
+      expect(device.erased).toHaveLength(2)
+    })
+  )
+})

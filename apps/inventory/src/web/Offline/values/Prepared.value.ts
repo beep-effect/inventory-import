@@ -64,6 +64,13 @@ export class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol
       S.withDecodingDefaultTypeKey(Effect.succeedNone),
       S.annotateKey({ description: "How the shared draft stands with its import. Absent for a private draft" })
     ),
+    leaving: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.annotateKey({
+        description: "The worker was asked to let the draft go, so a missing draft means that its file goes too"
+      })
+    ),
     paused: S.Boolean.pipe(
       S.withConstructorDefault(Effect.succeed(false)),
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
@@ -95,6 +102,7 @@ export declare namespace Prepared {
     readonly sharedFile?: string | null
     readonly pressing?: boolean
     readonly handover?: Handover.Encoded | null
+    readonly leaving?: boolean
     readonly paused?: boolean
     readonly locked: boolean
     readonly clearing: boolean

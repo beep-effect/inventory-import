@@ -38,7 +38,8 @@ import {
   sharing
 } from "./Offline.runtime.ts"
 import { SharedChoices } from "./SharedChoices.component.tsx"
-import { fileChoiceNote, keptWords } from "./SharedWords.data.ts"
+import { SharedOutcome } from "./SharedOutcome.component.tsx"
+import { fileChoiceNote, keptWords, nextFileNote } from "./SharedWords.data.ts"
 import { savedSentence, sharingSentence } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
@@ -95,6 +96,9 @@ function SharingStatus({ state }: { readonly state: Workspace }) {
           Open the online Review
         </a>
       ) : null}
+      {access.sharing && SharingState.guards.Shared(now) ? (
+        <span className="text-muted-foreground">{nextFileNote}</span>
+      ) : null}
     </>
   )
 }
@@ -115,6 +119,7 @@ export interface WorkspacePageProps {
  */
 export function WorkspacePage({ state }: WorkspacePageProps) {
   const { access, draft, retry, busy } = state
+  const isShared = O.exists(useAtomValue(sharing), (record) => SharingState.guards.Shared(record.sharing.state))
   return (
     <main className="flex h-dvh min-h-0 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3 text-sm sm:px-9">
@@ -139,7 +144,7 @@ export function WorkspacePage({ state }: WorkspacePageProps) {
               <AlertDialogTitle>Remove this organization’s offline work?</AlertDialogTitle>
               <AlertDialogDescription>
                 This deletes the local file and all unsent changes for this organization. Other organizations keep their
-                work.
+                work.{isShared ? " The shared import stays online." : null}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -150,6 +155,7 @@ export function WorkspacePage({ state }: WorkspacePageProps) {
         </AlertDialog>
       </header>
       <SaveStatus state={state} />
+      <SharedOutcome editable={access.editable} />
       {O.isSome(draft) ? (
         <SharedChoices draft={draft.value} disabled={busy || O.isSome(retry) || !access.editable} />
       ) : null}

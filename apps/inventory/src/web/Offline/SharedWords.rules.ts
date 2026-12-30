@@ -34,8 +34,12 @@ const read = (value: string): string => (Str.isEmpty(value) ? "Not set" : value)
 /** What a colleague did, with their name where it is known. */
 const done = (did: string) => O.match({ onNone: () => `Someone ${did}`, onSome: (name: string) => `${name} ${did}` })
 
-/** Why the import refused a choice, or refused to take one back. */
-const refusalSentence = ChoiceRefusal.match({
+/**
+ * Why the import refused a choice, or refused to take one back.
+ *
+ * @category formatting
+ */
+export const refusalSentence = ChoiceRefusal.match({
   ImportNotFound: () => "The import can no longer be found. It may have been discarded.",
   NotOpen: () => "The import no longer takes changes.",
   ConfirmedSince: () => "The import was confirmed before this arrived.",
@@ -133,7 +137,12 @@ const commandLabel = O.match({
     ChoiceCommand.guards.DecideRow(command) ? `A choice on ${rowName(command.row)}` : "A column match"
 })
 
-const labelOf = ({ draft, choice }: { readonly draft: Draft; readonly choice: SharedChoice }): string =>
+/**
+ * What the person pressed, or what is still known of it once the draft no longer lists the press.
+ *
+ * @category formatting
+ */
+export const choiceLabel = ({ draft, choice }: { readonly draft: Draft; readonly choice: SharedChoice }): string =>
   O.match(
     A.findFirst(A.appendAll(draft.pending, draft.redo), ({ id }) => id === choice.id),
     { onNone: () => commandLabel(sentOf(choice.delivery)), onSome: ({ change }) => pressLabel({ draft, change }) }
@@ -196,7 +205,7 @@ export const choiceLines = (input: {
         : deliveryWords[choice.delivery.kind]
       return {
         id: choice.id,
-        label: labelOf({ draft: input.draft, choice }),
+        label: choiceLabel({ draft: input.draft, choice }),
         ...words,
         reason: reasonOf({ draft: input.draft, delivery: choice.delivery }),
         hold,
