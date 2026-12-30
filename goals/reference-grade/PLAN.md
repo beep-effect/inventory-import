@@ -571,7 +571,7 @@ Two things on that page need care. Its mutant counts are from December 24: on De
 catalog domain 351 and the catalog contract 38, and the other packages are unchanged. Its command to count them prints
 the number of the file's sections. Use `jq '.mutants | length' packages/catalog/domain/mutants/mutants.json`.
 
-When the five goals under [Current blocker](#current-blocker) are done and the test owed there is on `main`, pin the reference commit and its passing push.
+When the four goals under [Current blocker](#current-blocker) are done and the test owed there is on `main`, pin the reference commit and its passing push.
 First judge whether the model and mutant changes since the twenty runs call for the proofs to run again.
 Give independent reviewers in separate sessions the
 [same ten measures](SPEC.md#objective), the baseline and this plan. Exclude authors of this goal.

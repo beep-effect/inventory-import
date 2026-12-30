@@ -4,7 +4,7 @@ title: Local-first inventory import
 description: How an operator can work on a file without a connection and reconcile it with the organization’s inventory when back online.
 status: graduated
 stage: graduated
-next: The local CSV rehearsal passed. Three goals follow in order, all local. goals/inventory-comparison-feed is done. goals/offline-import-sharing is open and next. goals/offline-import-readiness is planned, and its first three steps can start now.
+next: The local CSV rehearsal passed. Three goals follow in order, all local. goals/inventory-comparison-feed is done. goals/offline-import-sharing is open and next. goals/offline-import-readiness has steps 0 to 4 done, and its step 5 waits for the last step of goals/offline-import-sharing.
 ---
 
 # Local-first inventory import
@@ -62,7 +62,7 @@ The [local rehearsal](../../goals/offline-import-draft/SPEC.md) lets a prepared 
 
 ## Outcome
 
-Benjamin [confirmed the brief and the eight delegated choices](decisions/2026-12-21-brief-confirmed.md). In the [browser rehearsal](../../goals/offline-import-draft/history/2026-12-23-recovery.md), the editor mapped `Bin X7` to SKU and saved 3,846 for SHH-9574. A second tab recovered that value after an interrupted change. No draft work left the device. The next question is how to [verify comparison coverage](BRIEF.md#map) before telling an operator that an item is new.
+Benjamin [confirmed the brief and the eight delegated choices](decisions/2026-12-21-brief-confirmed.md). In the [browser rehearsal](../../goals/offline-import-draft/history/2026-12-23-recovery.md), the editor mapped `Bin X7` to SKU and saved 3,846 for SHH-9574. A second tab recovered that value after an interrupted change. No draft work left the device. How to [verify comparison coverage](BRIEF.md#map) before telling an operator that an item is new is answered by the [inventory comparison feed](../../goals/inventory-comparison-feed/SPEC.md), with [20 recorded runs](../../goals/inventory-comparison-feed/history/2026-12-29-twenty-runs-of-the-feed-journey.md). The next question is how to [share a draft](../../goals/offline-import-sharing/SPEC.md).
 
 List linked goals with `bun run beep docs links explorations/local-first-import`, or search with `rg -l "^from: explorations/local-first-import$" goals/*/SPEC.md`.
 

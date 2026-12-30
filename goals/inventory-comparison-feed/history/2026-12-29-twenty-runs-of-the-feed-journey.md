@@ -58,7 +58,10 @@ and was not cut.
 - The place in the replaced copy was refused once. The removed member's held read answered 403, and the ended session 401.
 - Change log entries: 1 after an import, 0 after its relay pass, 0 at the end. No request that the journey did not expect.
 
-The browser read the copy with the wrong digest again 5 times in 17 runs and 6 times in runs 5, 7 and 12.
+The browser read the copy with the wrong digest again 3 times in 17 runs and 4 times in runs 5, 7 and 12. The journey prints 5
+and 6 for this. That label is wrong, and it is known: the count also takes in two reads of correct copies in every run, the
+rebuilt copy and the read after the log was replaced. The numbers here come from each run's list of requests. The journey was not
+changed, because that would have ended the frozen revision.
 
 **One thing was added from outside.** Playwright's own debug log was switched on through the environment, to keep a
 list of each run's requests with time, path and status. A failure could then be read instead of guessed. The checkout was the

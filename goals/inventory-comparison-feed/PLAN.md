@@ -249,7 +249,7 @@ All nine steps are done. [The 20 runs](history/2026-12-29-twenty-runs-of-the-fee
 `0302eebbf6`, and [the costs](history/2026-12-29-what-the-feed-costs-an-import.md) are recorded. What step 5 left open has [an
 answer for each case](history/2026-12-29-what-step-5-leaves-for-step-8.md#how-each-ended).
 
-What nobody has shown is in the journey's [limits](history/2026-12-29-twenty-runs-of-the-feed-journey.md#limits). The first
+What nobody has shown is in the journey's [limits](history/2026-12-29-twenty-runs-of-the-feed-journey.md#limits). One
 matters most to the next goals: Electric was never made late on purpose.
 
 ## What the design leaves unproved
