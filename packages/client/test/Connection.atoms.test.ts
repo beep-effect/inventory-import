@@ -442,20 +442,36 @@ const watchedWorld = Effect.fnUntraced(function* (
 /** The stub's state once it answers: the key's total, and the read kept open. */
 const answers = (total: number) => Stream.concat(Stream.make(total), Stream.never)
 
+/** The model's client over Effect's own RPC client, its requests answered by `fetch`. */
+const countingOver = (fetch: typeof globalThis.fetch) =>
+  CountingApi.layerClientHttp("http://localhost:5173").pipe(
+    Layer.provide(modelHttpClient),
+    Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch))
+  )
+
+/** A counter's row, asked for over `live`. */
+const countedRow = (live: ReturnType<typeof countingOver>) =>
+  makeModelAtoms(CountingApi.Client, { liveClient: () => live }).queried(
+    (api) => api.CounterRow({ counterId: CounterIds.asked }, { atLeast: [] }),
+    { reactivityKeys: [], keep: "Page" }
+  )
+
 /** A counter's row over Effect's own RPC client, whose first `times` answers are cut off and whose next comes whole. */
-const cutOff = Effect.fnUntraced(function* (times: number) {
+const cutOff = Effect.fnUntraced(function* (times: number): Effect.fn.Return<
+  {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly row: ReturnType<typeof countedRow>
+    readonly asked: () => number
+  },
+  never,
+  Scope.Scope
+> {
   const fetch = vi.fn<typeof globalThis.fetch>()
   for (const _ of A.range(1, times)) fetch.mockResolvedValueOnce(cutOffBody())
   // The counter's total.
   fetch.mockResolvedValueOnce(answered(fetch, "4"))
-  const live = CountingApi.layerClientHttp("http://localhost:5173").pipe(
-    Layer.provide(modelHttpClient),
-    Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch))
-  )
-  const row = makeModelAtoms(CountingApi.Client, { liveClient: () => live }).queried(
-    (api) => api.CounterRow({ counterId: CounterIds.asked }, { atLeast: [] }),
-    { reactivityKeys: [], keep: "Page" }
-  )
+  const live = countingOver(fetch)
+  const row = countedRow(live)
   const registry = yield* registryOnTestClock({
     api: live,
     initialValues: [provideMember(Atom.make<O.Option<Member>>(O.none()))],

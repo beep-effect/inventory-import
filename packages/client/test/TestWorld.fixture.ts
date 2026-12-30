@@ -209,13 +209,12 @@ export const cutOffBody = (): Response => {
 }
 
 /** The number the client gave the last request it sent, which its answer names. */
-const lastRequest = (fetch: FetchStandIn): string =>
+const lastRequest = (fetch: FetchStandIn): O.Option<string> =>
   A.last(fetch.mock.calls).pipe(
     O.map(([, init]) => init?.body),
     O.filter(P.isUint8Array),
     O.flatMap((body) => Str.match(/"id":(\d+)/)(new TextDecoder().decode(body))),
-    O.flatMap((found) => A.get(found, 1)),
-    O.getOrElse(() => "none")
+    O.flatMap((found) => A.get(found, 1))
   )
 
 /** The whole answer to the last request, `value` its JSON text, a message a line, as a model's server writes it. */
@@ -228,11 +227,15 @@ export const answered: {
     new Response(
       new ReadableStream<Uint8Array>(
         {
-          pull: (controller) => {
-            const said = `{"_tag":"Exit","requestId":${lastRequest(fetch)},"exit":{"_tag":"Success","value":${value}}}\n`
-            controller.enqueue(new TextEncoder().encode(said))
-            controller.close()
-          }
+          pull: (controller) =>
+            O.match(lastRequest(fetch), {
+              onNone: () => controller.error(new TypeError("no request to answer")),
+              onSome: (id) => {
+                const said = `{"_tag":"Exit","requestId":${id},"exit":{"_tag":"Success","value":${value}}}\n`
+                controller.enqueue(new TextEncoder().encode(said))
+                controller.close()
+              }
+            })
         },
         // Written when it is read: the number is not known before the request is sent.
         { highWaterMark: 0 }

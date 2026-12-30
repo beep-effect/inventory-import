@@ -13,7 +13,6 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -72,11 +71,9 @@ const items = A.map(skus, (sku) =>
   })
 )
 
-/** A page of stored items as the model's server sends it. */
-const encodePage = S.Struct({ entries: S.Array(ItemFields), cursor: S.NullOr(S.String) }).pipe(
-  S.fromJsonString,
-  S.encodeEffect
-)
+/** A page of stored items as the model's server sends it, `cursor` as JSON text. */
+const pageJson = (page: { readonly entries: ReadonlyArray<ItemFields>; readonly cursor: string }): string =>
+  `{"entries":[${A.join(A.getSomes(A.map(page.entries, (item) => ItemFields.encodeJsonOption(item))), ",")}],"cursor":${page.cursor}}`
 
 /** A page whose model client is Effect's own over HTTP, each request answered by the next of `fetch`'s answers. */
 const overHttp = Effect.gen(function* () {
@@ -86,8 +83,8 @@ const overHttp = Effect.gen(function* () {
   const first = yield* ImportReviewRead.encodeJsonEffect(
     ImportReviewRead.make(Struct.assign(read, { storedItems: A.take(items, 1), itemsAfter: O.some("AAA-0001") }))
   )
-  const second = yield* encodePage({ entries: A.take(A.drop(items, 1), 2), cursor: "AAA-0003" })
-  const third = yield* encodePage({ entries: A.drop(items, 3), cursor: null })
+  const second = pageJson({ entries: A.take(A.drop(items, 1), 2), cursor: '"AAA-0003"' })
+  const third = pageJson({ entries: A.drop(items, 3), cursor: "null" })
   const fetch = vi.fn<typeof globalThis.fetch>()
   const clients = yield* Layer.build(
     CatalogMemberApi.layerClientHttp("http://localhost:5173/model").pipe(

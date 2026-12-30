@@ -191,7 +191,7 @@ describe("the stored items, in pieces", () => {
           skuKey
         )
       ).toEqual(A.sort(A.map(once, skuKey), Order.String))
-      expect(head.items.length === 0 || sizeOf(head.items) <= first + 1).toBe(true)
+      expect(A.isReadonlyArrayEmpty(head.items) || sizeOf(head.items) <= first + 1).toBe(true)
       expect(A.every(rest, ({ items }) => items.length === 1 || sizeOf(items) <= bytes + 1)).toBe(true)
       expect(A.every(pieces, ({ items }) => items.length <= take)).toBe(true)
     },

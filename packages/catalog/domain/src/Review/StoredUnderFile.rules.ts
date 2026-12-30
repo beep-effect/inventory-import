@@ -14,6 +14,7 @@
 import * as A from "effect/Array"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -74,7 +75,7 @@ const beforeAll = ""
 
 /** The bytes one item takes in an answer: its fields as JSON text and the comma after them. */
 const bytesOf = (item: ItemFields): number =>
-  O.match(ItemFields.FromJson.encodeOption(item), { onNone: () => 0, onSome: Utf8.byteLength }) + 1
+  Num.sumAll([1, ...ItemFields.encodeJsonOption(item).pipe(O.map(Utf8.byteLength), O.toArray)])
 
 /**
  * The next of an import's stored items that fit `bytes`, `take` at most, going on after a SKU key.
@@ -103,10 +104,9 @@ export const storedPieceOf = (input: {
   readonly take: number
 }): StoredPiece => {
   const { after, bytes, storedItems, take } = input
-  const start = O.getOrElse(after, () => beforeAll)
   const rest = A.filter(
     A.sortWith(storedItems, skuKey, Order.String),
-    (item) => O.isNone(after) || Order.isGreaterThan(Order.String)(skuKey(item), start)
+    (item) => O.isNone(after) || Order.isGreaterThan(Order.String)(skuKey(item), after.value)
   )
   // Measured one by one, and no further than the piece goes.
   const used = MutableRef.make(0)
@@ -115,6 +115,9 @@ export const storedPieceOf = (input: {
     (item, index) =>
       MutableRef.updateAndGet(used, (before) => before + bytesOf(item)) <= bytes || (O.isSome(after) && index === 0)
   )
-  const last = O.match(A.last(fitting), { onNone: () => start, onSome: skuKey })
-  return { items: fitting, itemsAfter: fitting.length < rest.length ? O.some(last) : O.none() }
+  const last = O.map(A.last(fitting), skuKey).pipe(
+    O.orElse(() => after),
+    O.orElseSome(() => beforeAll)
+  )
+  return { items: fitting, itemsAfter: fitting.length < rest.length ? last : O.none() }
 }

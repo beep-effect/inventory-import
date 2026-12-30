@@ -93,7 +93,7 @@ export const ImportReviewItemsLive = ImportReviewItems.toLayer(
         bytes: answerBytes,
         take
       })
-      return { entries: items, cursor: O.getOrNull(itemsAfter) }
+      return { entries: items, cursor: O.isSome(itemsAfter) ? itemsAfter.value : null }
     })
   }),
   { take: { default: mostItems, max: mostItems } }
