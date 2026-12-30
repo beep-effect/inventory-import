@@ -24,7 +24,7 @@ import type { CancelAnswer } from "@inventory/catalog-domain/Delivery/values/Can
 import type { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import type { SendAnswer } from "@inventory/catalog-domain/Delivery/values/SendAnswer.value"
 import { SharingRefusal } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import type { ImportReviewRead } from "@inventory/catalog-domain/Draft/values/ImportReviewRead.value"
+import type { WholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
 import type { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
 
 import { $I } from "./identity.ts"
@@ -128,7 +128,7 @@ export interface DraftDeliveryShape {
   readonly read: (input: {
     readonly importId: ImportId
     readonly after: O.Option<FrozenCommand>
-  }) => Effect.Effect<ImportReviewRead, DeliveryStopped>
+  }) => Effect.Effect<WholeReview, DeliveryStopped>
   /**
    * The history to bring to an undo of the member's own row decision that `change` recorded. None when it is no longer
    * the row's decision, or is not theirs.

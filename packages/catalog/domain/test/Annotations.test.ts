@@ -90,18 +90,19 @@ const apis: ReadonlyArray<Serving> = [CatalogApi, CatalogMemberApi, CatalogServe
 describe("says what it is", () => {
   it("every Api and everything it serves: each command, its events and rejections, each view, stream and query", () => {
     // The model's twenty-five commands (the upload's three among them), the CatalogRecords, ImportStatus, ItemsSettled and
-    // ImportNoticeRecipient views, the ImportActs and ImportHistory streams, the ImportReview query, both history
-    // queries, the Result step's two, what a take-back would do now, the Items page's three and the two lists of imports.
-    expect(CatalogApi.serves.length).toBe(42)
-    // A member's eight commands, two views, the two streams and eleven queries, and the server's ten commands, are
-    // thirty-three of those, each once (`CatalogApis.api.test.ts`, `ImportStatus.api.test.ts`, `ItemsSettled.api.test.ts`,
+    // ImportNoticeRecipient views, the ImportActs and ImportHistory streams, the ImportReview query and the one its items
+    // go on in, both history queries, the Result step's two, what a take-back would do now, the Items page's three and
+    // the two lists of imports.
+    expect(CatalogApi.serves.length).toBe(43)
+    // A member's eight commands, two views, the two streams and twelve queries, and the server's ten commands, are
+    // thirty-four of those, each once (`CatalogApis.api.test.ts`, `ImportStatus.api.test.ts`, `ItemsSettled.api.test.ts`,
     // `ImportReview.api.test.ts`, `ImportHistory.test.ts`, `MySteps.api.test.ts`, `ImportResultCounts.test.ts`, `TakeBackPreview.test.ts`,
     // `ItemQueries.api.test.ts`, `ImportLists.api.test.ts`). Three of the item's are on neither:
     // the model's sagas send them, and `CatalogApi` holds what they say; its edit and its removal are the server's. Nor is `AuthorizeConfirmPlanExpiry`: the host's
     // sweep sends it to the model itself. Nor are `EndSuggestionPass` and `ExpireSuggestionPass`: a suggestion pass
     // and its deadline send them from inside the model. Nor is `ExpireUpload`: the upload's deadline sends it, and it
     // asks for no one. Only the host reads CatalogRecords. Only the mail and channel policies read ImportNoticeRecipient.
-    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(33)
+    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(34)
     expect(silentServed(apis)).toEqual([])
   })
 

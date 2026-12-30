@@ -29,6 +29,7 @@ import * as Socket from "effect/socket/Socket"
 import * as English from "@beep/locale/English"
 import { RequestRejected } from "@beep/locale/RequestValidation"
 import type { WordsShape } from "@beep/locale/Words"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { AccessReason, Forbidden, NotSignedIn, NotSignedInCause, accessReasons } from "@inventory/kernel/AccessError"
@@ -861,6 +862,15 @@ const LostLiveRead = S.String.check(S.isPattern(/^Live read \S+ lost its connect
     }))
   )
 
+/** What Effect's RPC client says of a body that ended, with no error, before the answer was whole. */
+// literal-case: the messages Effect's RPC client writes
+const EndedEarly = LiteralKit([
+  "Received empty HTTP response from RPC server",
+  "HTTP response ended before RPC request completed"
+]).annotate({
+  description: "The messages of the defects a call fails with when its answer's body ended before the answer was whole."
+})
+
 /** The reason of an HTTP client's error that holds an answer: its status. */
 class ReasonWithStatus extends S.Opaque<ReasonWithStatus, { readonly brand: unique symbol }>()(
   S.Struct({ response: S.Struct({ status: S.Int }) }).pipe(
@@ -942,11 +952,25 @@ const metOf = (error: unknown): O.Option<Met> => {
  * Whether an answer came that could not be read: cut off on its way, over the client's limit, or of a form the client
  * does not know. A body the connection broke off is the HTTP client's own error, on an answer whose status is a
  * success. One that ended too early, one over the limit and one that could not be decoded are all the RPC client's
- * protocol defect, so whether another try helps is not known from the failure.
+ * protocol defect, which only its message tells apart.
  *
  * @category predicates
  */
 export const isUnreadable = (error: unknown): boolean => O.exists(metOf(error), Met.guards.Unreadable)
+
+/**
+ * Whether the connection broke an answer off after the server handled its request: of the answers that cannot be read
+ * (`isUnreadable`), the ones another try can bring whole. The body may end in the connection's error, or just end: the
+ * RPC client then says so in a protocol defect of its own. One over the client's limit and one it could not decode are
+ * such defects too, and are not among them: they never arrive.
+ *
+ * @category predicates
+ */
+export const isBrokenOff = (error: unknown): boolean =>
+  O.exists(httpReason(error), bodyUnread) ||
+  (S.is(RpcClientError.RpcClientError)(error) &&
+    S.is(RpcClientError.RpcClientDefect)(error.reason) &&
+    EndedEarly.is(error.reason.message))
 
 /**
  * The one defect the model's server sends in place of any failure its Api does not declare (a defect, an undeclared

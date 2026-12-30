@@ -25,6 +25,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
 
@@ -36,6 +37,9 @@ import { vi } from "vitest"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -91,6 +95,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportReview } from "../src/Draft/ImportReview.query.ts"
 import { columnsByHeading, skuInA, uomUnit, uomUnitTagsNone } from "./columnTexts.ts"
+import { confirmStock } from "./confirmFixture.ts"
 import { manualMemoryOnTestClock, memoryOnTestClock } from "./memory.ts"
 import { noSession, sessionAs } from "./session.ts"
 
@@ -338,6 +343,40 @@ const leaveOutThreeAndFour = {
   redoes: O.none(),
   notice: ""
 }
+
+const boltFields = A.head(confirmStock).pipe(O.getOrThrow, fieldsOf)
+
+/** Three stored items under the file's codes, each 5 MB long: together over what one answer holds. */
+const longItems = A.map(["HBM-0008", "NUT-0008", "WSH-0002"], (sku) =>
+  ItemFields.make(Struct.assign(boltFields, { sku, description: O.some(Str.repeat(5 * 1024 * 1024)("a")) }))
+)
+
+describe("the stored items a review is compared against, when they are more than one answer holds", () => {
+  it.effect(
+    "come with it as far as they fit, and the rest in a page of their own, each once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const { asAna, receipt, written } = yield* staged
+      yield* Ref.update(written, (state) =>
+        Struct.assign(state, {
+          compared: HashMap.set(state.compared, importId, Struct.assign(compared, { storedItems: longItems }))
+        })
+      )
+      const read = yield* asAna.member.ImportReview({ importId }, { atLeast: receipt.commits })
+      expect([A.map(read.storedItems, skuKey), read.itemsAfter]).toEqual([["HBM-0008", "NUT-0008"], O.some("NUT-0008")])
+      const page = yield* asAna.member.ImportReviewItems({ importId }, { after: "NUT-0008" })
+      expect([A.map(page.entries, skuKey), page.cursor]).toEqual([["WSH-0002"], null])
+      // Asked with no cursor, from the start; and as few as the caller says.
+      const one = yield* asAna.member.ImportReviewItems({ importId }, { take: 1 })
+      expect([A.map(one.entries, skuKey), one.cursor]).toEqual([["HBM-0008"], "HBM-0008"])
+      // Removed between two pieces: an empty last page would end the review as whole, with items missing.
+      const removed = yield* asAna.server.RemoveImport({ importId, seen: 0 })
+      const gone = yield* asAna.member
+        .ImportReviewItems({ importId }, { after: "NUT-0008", atLeast: removed.commits })
+        .pipe(Effect.flip)
+      expect(gone).toEqual(ImportNotFound.make({ reason: NoImportThere }))
+    }, Effect.scoped)
+  )
+})
 
 describe("StageImport through CatalogServerApi", () => {
   // Deliberately differs from the comparison table's name so the review must read the event's name.

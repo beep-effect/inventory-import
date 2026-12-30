@@ -44,6 +44,7 @@ import type { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/Fr
 import { ChoiceCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { SendAnswer } from "@inventory/catalog-domain/Delivery/values/SendAnswer.value"
 import { choicesAt } from "@inventory/catalog-domain/Draft/ReviewChoices.rules"
+import { isWhole } from "@inventory/catalog-domain/Draft/WholeReview.rules"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftStanding } from "@inventory/catalog-domain/Draft/values/DraftStanding.value"
@@ -726,6 +727,7 @@ const reviewOf = (held: ServerImport): ImportReviewRead => {
       rows: rowCount
     }),
     storedItems: [],
+    itemsAfter: O.none(),
     takenKeys: [],
     createdIds: [],
     suggestions: []
@@ -835,7 +837,8 @@ export const DraftDeliveryMemory: Layer.Layer<DraftDelivery | DeliveryServer> = 
     const read: DraftDeliveryShape["read"] = (asked) =>
       request(({ state, behind }) => {
         const found = importRead({ state, behind, ...asked })
-        const answer = O.isSome(found) ? Result.succeed(reviewOf(found.value)) : stop("NotFound")
+        const whole = found.pipe(O.map(reviewOf), O.filter(isWhole))
+        const answer = O.isSome(whole) ? Result.succeed(whole.value) : stop("NotFound")
         return Tuple.make(answer, state)
       })
     const under: DraftDeliveryShape["under"] = (asked) => request(({ state }) => underIn({ state, ...asked }))

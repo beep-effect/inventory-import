@@ -244,7 +244,8 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
       decodeEffect: S.decodeEffect(schema),
       decodeOption: S.decodeOption(schema),
       encodeEffect: S.encodeEffect(schema)
-    }))
+    })),
+    withStatics((schema) => ({ encodeOption: S.encodeOption(schema) }))
   )
 
   /** The item's fields as written to storage, with at most one preferred vendor. */

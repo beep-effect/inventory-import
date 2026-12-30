@@ -22,6 +22,7 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 
+import type { WholeReview } from "../Draft/WholeReview.rules.ts"
 import type { ImportReviewRead } from "../Draft/values/ImportReviewRead.value.ts"
 import { outOfForce, sameColumn } from "../Import/Rematch.rules.ts"
 import { MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
@@ -118,7 +119,7 @@ export const decisionOf = (input: { readonly read: ImportReviewRead; readonly ro
  * @category getters
  */
 export const cellReads = (input: {
-  readonly read: ImportReviewRead
+  readonly read: WholeReview
   readonly table: StagedTable
   readonly row: string
   readonly column: string
@@ -223,7 +224,7 @@ export const columnGivenBy = (input: {
 /** What a match has to know to tell what it would change unseen. */
 interface MatchAgainst {
   readonly draft: SharedDraft
-  readonly read: ImportReviewRead
+  readonly read: WholeReview
   readonly allowed: O.Option<ShownImport>
   /** The field the choice is about and the column it gives it. */
   readonly field: Field

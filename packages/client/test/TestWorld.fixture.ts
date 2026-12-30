@@ -56,16 +56,22 @@ import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as R from "effect/Record"
 import * as Scheduler from "effect/Scheduler"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as HttpServer from "effect/http/HttpServer"
 import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import type { Mock } from "vitest"
 import { vi } from "vitest"
 
 import { apiRuntime, provideApi } from "@inventory/client/Api.runtime"
@@ -185,3 +191,54 @@ export const heldFetch = Effect.gen(function* () {
   )
   return { started }
 })
+
+type FetchStandIn = Mock<typeof globalThis.fetch>
+
+/** A 200 of a model's server whose body ends in the connection's own error after its first bytes. */
+export const cutOffBody = (): Response => {
+  const parts = MutableRef.make(0)
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        if (MutableRef.getAndUpdate(parts, Num.increment) === 0)
+          controller.enqueue(new TextEncoder().encode('{"_tag":'))
+        else controller.error(new TypeError("network error"))
+      }
+    })
+  )
+}
+
+/** The number the client gave the last request it sent, which its answer names. */
+const lastRequest = (fetch: FetchStandIn): O.Option<string> =>
+  A.last(fetch.mock.calls).pipe(
+    O.map(([, init]) => init?.body),
+    O.filter(P.isUint8Array),
+    O.flatMap((body) => Str.match(/"id":(\d+)/)(new TextDecoder().decode(body))),
+    O.flatMap((found) => A.get(found, 1))
+  )
+
+/** The whole answer to the last request, `value` its JSON text, a message a line, as a model's server writes it. */
+export const answered: {
+  (value: string): (fetch: FetchStandIn) => Response
+  (fetch: FetchStandIn, value: string): Response
+} = dual(
+  2,
+  (fetch: FetchStandIn, value: string): Response =>
+    new Response(
+      new ReadableStream<Uint8Array>(
+        {
+          pull: (controller) =>
+            O.match(lastRequest(fetch), {
+              onNone: () => controller.error(new TypeError("no request to answer")),
+              onSome: (id) => {
+                const said = `{"_tag":"Exit","requestId":${id},"exit":{"_tag":"Success","value":${value}}}\n`
+                controller.enqueue(new TextEncoder().encode(said))
+                controller.close()
+              }
+            })
+        },
+        // Written when it is read: the number is not known before the request is sent.
+        { highWaterMark: 0 }
+      )
+    )
+)

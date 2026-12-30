@@ -321,6 +321,7 @@ const readCases: R.ReadonlyRecord<string, Calls> = {
     firstOf(stream.events(importId))
   ],
   ImportReview: (client) => [answer(client.ImportReview({ importId }))],
+  ImportReviewItems: (client) => [answer(client.ImportReviewItems({ importId }))],
   MySteps: (client) => [answer(client.MySteps({ importId }))],
   MyStepUnder: (client) => [answer(client.MyStepUnder({ importId, change: 1 }))],
   ImportResultCounts: (client) => [answer(client.ImportResultCounts({ importId }))],
