@@ -451,7 +451,9 @@ export const deliverDraft = Effect.fn("PrivateDraft.deliver")(function* (
       Effect.fnUntraced(function* ({ why }): Effect.fn.Return<DeliveryRun, DatabaseFailure> {
         if (!StopReason.is.NotPermitted(why)) return DeliveryRun.cases.Stopped.make({ why })
         yield* record.change({ draftId, step: paused })
-        return DeliveryRun.cases.Rested.make({ why: "Paused" })
+        // A newer run may own the draft by now, and then the pause was not saved.
+        const owned = yield* record.read(draftId)
+        return O.isNone(owned) ? DeliveryRun.cases.Gone.make({}) : DeliveryRun.cases.Rested.make({ why: "Paused" })
       })
     )
   )

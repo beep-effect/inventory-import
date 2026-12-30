@@ -159,9 +159,16 @@ const stoppedBy = Match.type<unknown>().pipe(
   Match.orElse(noAnswer)
 )
 
-/** What the model's client is asked, ended after the longest answer and with its failures told as the delivery's. */
+/**
+ * What the model's client is asked, ended after the longest answer and with its failures told as the delivery's. A
+ * server that broke on the request answers with a defect, which says nothing of what it recorded.
+ */
 const modelAnswer = <A, E, R>(asked: Effect.Effect<A, E, R>): Effect.Effect<A, DeliveryStopped, R> =>
-  asked.pipe(Effect.timeout(longestAnswer), Effect.mapError(stoppedBy))
+  asked.pipe(
+    Effect.timeout(longestAnswer),
+    Effect.mapError(stoppedBy),
+    Effect.catchDefect(() => Effect.fail(noAnswer()))
+  )
 
 /** Every request goes to the page's own origin and no answer is kept by the browser. */
 const onOwnOrigin = Effect.map(

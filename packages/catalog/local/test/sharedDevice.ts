@@ -60,9 +60,9 @@ const newDevice: Effect.Effect<Context.Context<Device>, DatabaseFailure, Scope.S
   dataDir: "memory://",
   migrations: [...migrations, refusesWhenFull],
   beforeOpen: Effect.void
-}).pipe(Layer.merge(DraftDeliveryMemory), Layer.build)
+}).pipe(Layer.merge(DraftDeliveryMemory), Layer.fresh, Layer.build)
 
-/** Runs one case on a device and with a server of its own. */
+/** Runs one case on a device and with a server of its own, also inside another case. */
 export const onDevice = Effect.fnUntraced(function* (
   body: Effect.Effect<void, Failure, Device>
 ): Effect.fn.Return<void, Failure, Scope.Scope> {

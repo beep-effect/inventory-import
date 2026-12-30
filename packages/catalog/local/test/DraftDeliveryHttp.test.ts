@@ -42,6 +42,7 @@ import {
   NoImportThere,
   NotPermitted
 } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 
 import type { DraftDeliveryShape, StopReason } from "../src/internal/draftDelivery.ts"
@@ -117,7 +118,11 @@ const [notSignedIn] = Session.error.members
 const [signIn] = notSignedIn.fields.detail.members
 
 const CallId = S.Union([S.String, S.Finite])
-const askedIn = S.decodeEffect(S.fromJsonString(S.Struct({ id: CallId, tag: S.String, payload: S.Unknown })))
+const askedIn = S.decodeEffect(
+  S.fromJsonString(
+    S.Struct({ id: CallId, tag: S.String, payload: S.Unknown, headers: S.Array(S.Tuple([S.String, S.String])) })
+  )
+)
 
 /** The line the model's server ends a call with. */
 class Ended extends S.Opaque<Ended, { readonly brand: unique symbol }>()(
@@ -232,7 +237,7 @@ describe("an upload", () => {
 })
 
 describe("a choice", () => {
-  // Breaks when the model gets another id than the saved one, for a copy would then be recorded twice.
+  // Breaks when the model gets another id than the saved one, for a copy would then be recorded twice, or no member.
   it.effect(
     "goes out under its saved id and comes back with its change",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Scope.Scope> {
@@ -240,10 +245,12 @@ describe("a choice", () => {
       const { delivery, heard } = yield* talking(recorded)
       const answer = yield* delivery.send({ step, sent: decide }).pipe(Effect.result)
       assertSuccess(answer, SendAnswer.cases.Recorded.make({ change: 7 }))
-      const [only] = heard.current
-      expect(only).toMatchObject({ path: modelPath, member: sharesAs })
+      expect(A.map(heard.current, ({ path }) => path)).toEqual([`${modelPath}/`])
       const asked = yield* Effect.forEach(heard.current, ({ body }) => askedIn(body), { concurrency: 1 })
       expect(asked).toMatchObject([{ tag: "DecideRow", payload: { commandId: decide.id } }])
+      // The model reads the member from the call itself, as it does for the page's own calls.
+      const members = A.flatMap(asked, ({ headers }) => A.filter(headers, ([name]) => name === memberHeader))
+      expect(members).toEqual([[memberHeader, sharesAs]])
     })
   )
 
@@ -299,7 +306,7 @@ describe("a choice", () => {
         return { read: review, receipts: state.receipts, sent: own.sent }
       }).pipe(Effect.provideContext(world))
       const reviewed = reviews(Exit.succeed(read))
-      const matched = ends(Exit.succeed(committed({})))
+      const matched = ends(Exit.succeed(committed(null)))
       const { delivery } = yield* talking((heard) =>
         askedIn(heard.body).pipe(
           Effect.flatMap(({ tag }) => (tag === "ImportReview" ? reviewed(heard) : matched(heard)))
@@ -310,7 +317,7 @@ describe("a choice", () => {
       expect(change).toBeGreaterThan(0)
       assertSuccess(answer, SendAnswer.cases.Recorded.make({ change }))
       const command = ChoiceCommand.guards.MatchColumn(sent.command)
-        ? Struct.assign(sent.command, { saw: 1 })
+        ? MatchColumn.Command.make({ ...sent.command, saw: 1 })
         : yield* Effect.die(sent)
       const same = yield* delivery.send({ step, sent: Struct.assign(sent, { command }) }).pipe(Effect.result)
       assertSuccess(same, SendAnswer.cases.Recorded.make({ change: 0 }))

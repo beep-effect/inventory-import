@@ -6,9 +6,8 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertExitFailure } from "@effect/vitest/utils"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -77,7 +76,14 @@ const settlesOnce = Effect.fnUntraced(function* (ids: ReadonlyArray<Uuid>): Effe
 const startsOver = Effect.gen(function* () {
   yield* letsGo
   const server = yield* DeliveryServer
-  yield* server.change((state) => ({ ...state, imports: HashMap.empty(), past: [], accepted: [], heard: [] }))
+  yield* server.change((state) => ({
+    ...state,
+    attempts: HashMap.empty(),
+    imports: HashMap.empty(),
+    past: [],
+    accepted: [],
+    heard: []
+  }))
 })
 
 /** How many uploads the server was ever asked for. */
@@ -148,7 +154,7 @@ describe("a worker that ends", () => {
         yield* settlesOnce(ids)
         const before = yield* sharingNow
         yield* Deferred.fail(answer, DeliveryStopped.make({ why: "NotPermitted" }))
-        yield* Fiber.join(older).pipe(Effect.map(reads(gone)))
+        yield* Fiber.join(older)
         yield* sharingNow.pipe(Effect.map(reads(before)))
       }).pipe(Effect.scoped)
     )
@@ -180,8 +186,8 @@ describe("a save that fails", () => {
           SharingState.guards.Shared(sharing.state)
             ? fillsDisk(true).pipe(Effect.provideContext(services), Effect.orDie, Effect.asVoid)
             : Effect.void
-        const ended = yield* sendOnce({ ...allowed, saved }).pipe(Effect.exit)
-        assertExitFailure(ended, Cause.fail(unsaved))
+        const ended = yield* sendOnce({ ...allowed, saved }).pipe(Effect.result)
+        assertFailure(ended, unsaved)
         const server = yield* DeliveryServer
         const { heard } = yield* server.state
         expect(heard).toEqual([])

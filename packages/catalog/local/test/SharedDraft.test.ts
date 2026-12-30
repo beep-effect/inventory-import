@@ -26,10 +26,9 @@ import { InventoryReplica } from "../src/internal/inventoryReplica.ts"
 import { privateDraft } from "../src/internal/privateDraft.ts"
 import { privatePiece } from "../src/internal/privatePiece.ts"
 import { privatePress } from "../src/internal/privatePress.ts"
-import { ShapeMessage } from "../src/internal/shapeMessage.ts"
 import { sharedChoice } from "../src/internal/sharedChoice.ts"
+import { copiedSku, copies } from "./copiedInventory.ts"
 import { colleagueTypes, lostReply, row } from "./deliveredDraft.ts"
-import { itemMessage, markerMessage, stored, upToDate } from "./feedServer.ts"
 import { draftId, runDraft } from "./savedDraft.ts"
 import type { Device, Failure } from "./sharedDevice.ts"
 import {
@@ -404,11 +403,8 @@ describe("letting go", () => {
         const services = yield* InventoryReplica.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto), Layer.build)
         yield* Effect.gen(function* () {
           const replica = yield* InventoryReplica
-          const fields = stored(["SHH-9574", "12.5"])
-          const marker = yield* markerMessage({ items: [fields], position: 1 })
-          const messages = yield* ShapeMessage.decodeAnswer([itemMessage({ fields }), marker, upToDate])
-          yield* replica.apply({ batch: { messages, handle: "first", offset: "1_0" }, guard: Effect.void })
-          const asked = { skus: ["SHH-9574"], guard: Effect.void }
+          yield* copies()
+          const asked = { skus: [copiedSku], guard: Effect.void }
           const before = yield* replica.compare(asked)
           expect(before.items).toHaveLength(1)
           yield* onDevice(
