@@ -24,11 +24,16 @@ export const unsettled = (shared: SharedDraft): number =>
   })
 
 /**
- * The access of a membership whose sending is paused. The draft stays readable.
+ * The access of a membership whose sending is paused. The draft stays readable, and editable only where nothing can be
+ * sent because sharing is not offered.
  *
  * @category converting
  */
-export const withPause = (access: Access): Access => ({ ...access, paused: true, editable: false })
+export const withPause = (access: Access): Access => ({
+  ...access,
+  paused: true,
+  editable: access.editable && !access.sharing
+})
 
 /**
  * The access as it is once the worker says that sending is paused, before the page's own record says so.

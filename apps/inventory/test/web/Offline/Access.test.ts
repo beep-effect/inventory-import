@@ -194,12 +194,14 @@ it.effect.each(["feed", "sharing"] as const)(
 const viewer = OfflineClaim.cases.Granted.make(Struct.assign(claim, { role: "viewer" as const }))
 const pausedRow = Prepared.make(Struct.assign(row, { paused: true }))
 
-// Breaks when a pause is forgotten once the server says editor again.
-it("keeps a paused draft readable and refuses its edits, also under an editor's grant", () => {
-  expect(reason({ row: pausedRow })).toEqual(O.some("Locked"))
-  expect(reason({ row: pausedRow, write: false })).toEqual(O.none())
-  expect(mayEdit({ row, claim })).toBe(true)
-  expect(mayEdit({ row: pausedRow, claim })).toBe(false)
+// Breaks when a pause is forgotten once the server says editor again, or holds where nothing can be sent.
+it("keeps a paused draft readable and refuses its edits, also under an editor's grant, where sharing is offered", () => {
+  const offered = OfflineClaim.cases.Granted.make(Struct.assign(claim, { sharing: true }))
+  expect(reason({ row: pausedRow, claim: offered })).toEqual(O.some("Locked"))
+  expect(reason({ row: pausedRow, claim: offered, write: false })).toEqual(O.none())
+  expect(mayEdit({ row, claim: offered })).toBe(true)
+  expect(mayEdit({ row: pausedRow, claim: offered })).toBe(false)
+  expect(mayEdit({ row: pausedRow, claim })).toBe(true)
   expect(mayEdit({ row, claim: viewer })).toBe(false)
 })
 

@@ -133,8 +133,9 @@ export const ask = Effect.fn("Offline.ask")(
  * **Details**
  *
  * `feed` is the one place that says whether the server offers the inventory feed. A grant that does not say so does
- * not offer it. `sharing` says the same of sharing a draft. `paused` is why an editor may not change the draft: edit
- * permission was lost once, and the person has not resumed since.
+ * not offer it. `sharing` says the same of sharing a draft. `paused` says that edit
+ * permission was lost once and the person has not resumed since. Where sharing is offered, it is why an editor may not
+ * change the draft.
  *
  * @category models
  */

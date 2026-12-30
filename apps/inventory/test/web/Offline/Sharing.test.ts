@@ -194,6 +194,26 @@ describe("a member who became a viewer", () => {
     })
   )
 
+  // Breaks when the pause holds a draft that cannot be sent, or is forgotten while sharing is not offered.
+  it.live(
+    "may edit again at once where sharing is not offered, and is asked once it is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      MutableRef.set(device.site, { ...viewer, sharing: false })
+      yield* checkAgain(tab)
+      expect(seen(tab)).toMatchObject({ editable: false })
+      MutableRef.set(device.site, { ...editor, sharing: false })
+      yield* checkAgain(tab)
+      expect(seen(tab)).toMatchObject({ editable: true })
+      expect(senders(device)).toEqual([nobody])
+      MutableRef.set(device.site, editor)
+      yield* checkAgain(tab)
+      expect(seen(tab)).toEqual(readOnly)
+      expect(senders(device)).toEqual([nobody])
+    })
+  )
+
   // Breaks when the pause that the worker saved on a refused request is not kept by the page too.
   it.live(
     "is paused by a refused request before any recheck",

@@ -80,10 +80,15 @@ export const lock = (row: Prepared) => Prepared.make(Struct.assign(row, { locked
 /**
  * A pause outlives the grant that caused it: only the person's own resume makes the draft editable again.
  *
+ * **Details**
+ *
+ * Where the server does not offer sharing, nothing can be sent, so there is nothing to ask before. The pause stays
+ * saved and an editor may edit. It holds again as soon as sharing is offered.
+ *
  * @category predicates
  */
 export const mayEdit = ({ row, claim }: { readonly row: Prepared; readonly claim: OfflineClaim.Granted }): boolean =>
-  claim.role !== "viewer" && !row.paused
+  claim.role !== "viewer" && !(claim.sharing && row.paused)
 
 /**
  * Whether the membership is paused after a check answered. A viewer's answer always pauses, and an editor's ends a
