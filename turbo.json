@@ -46,7 +46,73 @@
     "@beep/infra#test": {
       "dependsOn": ["transit", "@inventory/patches#generated:write"],
       "env": ["PROPERTY_RUNS"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/.github/workflows/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/.github/workflows/**",
+        "$TURBO_ROOT$/apps/inventory/seeds/**"
+      ],
+      "outputs": []
+    },
+    // One of its tests starts `beep agents rebuild`, the agent record's command, which its workspace does not depend on.
+    "@beep/duckdb#test": {
+      "dependsOn": ["transit", "@beep/agent-record#transit", "@inventory/patches#generated:write"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "outputs": []
+    },
+    // Its tests start the ingest driver's worker from its source, which its workspace does not depend on.
+    "@beep/agent-record#test": {
+      "dependsOn": ["transit", "@beep/agent-record-ingest#transit", "@inventory/patches#generated:write"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "outputs": []
+    },
+    // The slow tests of four workspaces build the app's own database, with its migrations and its seeds, and none of
+    // the four depends on the app: without these inputs a changed trigger would replay their pass, and CI's plan would
+    // leave them out.
+    "@inventory/access-host#test:slow": {
+      "dependsOn": ["transit"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/apps/inventory/migrations/**",
+        "$TURBO_ROOT$/apps/inventory/seeds/**"
+      ],
+      "outputs": []
+    },
+    "@inventory/catalog-host#test:slow": {
+      "dependsOn": ["transit"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/apps/inventory/migrations/**",
+        "$TURBO_ROOT$/apps/inventory/seeds/**"
+      ],
+      "outputs": []
+    },
+    "@inventory/knowledge-host#test:slow": {
+      "dependsOn": ["transit"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/apps/inventory/migrations/**",
+        "$TURBO_ROOT$/apps/inventory/seeds/**"
+      ],
+      "outputs": []
+    },
+    "@inventory/model-app#test:slow": {
+      "dependsOn": ["transit"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/apps/inventory/migrations/**",
+        "$TURBO_ROOT$/apps/inventory/seeds/**"
+      ],
       "outputs": []
     },
     // The seven documentation laws over every package, in one process: it reads the model of each package, which the
@@ -291,7 +357,8 @@
       "outputs": []
     },
     // The slow tests: workerd, a real D1 database and sign-in. Everything they read is in their package or one it
-    // imports, so like the fast tests they are replayed until one of those changes. Their limits provide
+    // imports, or is named above for the workspace that reads more, so like the fast tests they are replayed until one
+    // of those changes. Their limits provide
     // `PROPERTY_RUNS` too (vitest.shared.ts), so it is in the hash, as it is in the fast tests'. `SLOW_SET` names the
     // set of the app's slow tests a run takes, so a set's result is never replayed for another or for the whole.
     "test:slow": {

@@ -395,6 +395,27 @@ layer(here)("turbo's results, shared between machines", (it) => {
   )
 
   it.effect(
+    "hashes the app's migrations and seeds into the slow tests of the workspaces that build its database",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const inputsOf = (task: string) =>
+        A.flatMap(files, ({ decoded }) =>
+          R.get(decoded.tasks, task).pipe(
+            O.flatMap(({ inputs }) => inputs),
+            O.toArray,
+            A.flatten
+          )
+        )
+      const database = ["$TURBO_ROOT$/apps/inventory/migrations/**", "$TURBO_ROOT$/apps/inventory/seeds/**"]
+      const without = A.filter(
+        ["@inventory/access-host", "@inventory/catalog-host", "@inventory/knowledge-host", "@inventory/model-app"],
+        (name) => !A.every(database, (glob) => A.contains(inputsOf(`${name}#test:slow`), glob))
+      )
+      expect(without).toEqual([])
+    })
+  )
+
+  it.effect(
     "includes the root compiler profile in the CLI slow task and inherits its shared inputs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles

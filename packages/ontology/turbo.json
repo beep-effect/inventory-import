@@ -2,8 +2,8 @@
   "$schema": "../../node_modules/turbo/schema.json",
   "extends": ["//"],
   "tasks": {
-    // Three places outside the package are read by the tests: the decision log, whose headings say which decisions are
-    // answered (gate 4's rule C12; report 14 section 6.10), report 18, whose section 9 is Sutton's coverage table that
+    // Three places outside the package are read by the tests: the decision log and two decisions made since, whose
+    // headings say which are answered (gate 4's rule C12; report 14 section 6.10), report 18, whose section 9 is Sutton's coverage table that
     // gate 4's test reads against the module (party-slice PLAN, step 14), and the party slice's question folder, whose
     // queries and fixtures gate 8 reads through `?raw` imports (decision 36). None is in the package nor a dependency's
     // source, so each is named here, or an edit to one of its files, or its removal, replays the last pass. The
@@ -14,6 +14,8 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/vitest.shared.ts",
         "$TURBO_ROOT$/explorations/erp-ontology/DECISIONS.md",
+        "$TURBO_ROOT$/explorations/erp-ontology/decisions/2026-12-15-accept-the-catalog-and-value-register.md",
+        "$TURBO_ROOT$/explorations/erp-ontology/decisions/2026-12-17-a-scoring-call-is-its-own-purpose-score.md",
         "$TURBO_ROOT$/explorations/erp-ontology/research/18-party-slice-terms.md",
         "$TURBO_ROOT$/explorations/erp-ontology/assets/requirements/cq/**"
       ]
