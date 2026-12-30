@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 
 import { isFull } from "./savedFiles.ts"
@@ -68,7 +69,7 @@ export const keep = Effect.fn("Reserve.keep")(function* (
     const kept = transaction.objectStore(store)
     const found = kept.getKey(key)
     found.onsuccess = () => {
-      if (found.result === undefined) kept.put(incompressible(reserve.bytes), key)
+      if (O.isNone(O.fromUndefinedOr(found.result))) kept.put(incompressible(reserve.bytes), key)
     }
     transaction.oncomplete = () => resume(Effect.void)
     transaction.onabort = () => resume(Effect.fail(refused(transaction.error)))

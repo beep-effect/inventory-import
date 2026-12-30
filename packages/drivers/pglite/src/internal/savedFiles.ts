@@ -6,9 +6,12 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
+import type { PGlite } from "@electric-sql/pglite"
 import { IdbFs } from "@electric-sql/pglite"
 
 /**
@@ -23,6 +26,12 @@ interface Refusal {
   readonly isFull: boolean
   readonly cause: unknown
 }
+
+/** Hears why a copy was refused, or null when it was stored. */
+type Done = (cause: unknown) => void
+
+/** The engine's file system, as its own package types it. */
+type Files = PGlite["Module"]["FS"]
 
 /**
  * The files of one open database in IndexedDB.
@@ -46,14 +55,28 @@ export class SavedFiles extends IdbFs {
     )
   }
 
-  override syncToFs(): Promise<void> {
+  // PGlite asks for each copy through this one call of its file system, also while it opens the database.
+  override readonly init: IdbFs["init"] = (engine, options) => {
+    const watch = ({ FS }: { readonly FS: Files }) => {
+      const syncfs: Files["syncfs"] = FS.syncfs.bind(FS)
+      // Populating reads from IndexedDB. Only the other direction stores anything.
+      const watched: Files["syncfs"] = (populate: boolean, done: Done) =>
+        populate ? syncfs(populate, done) : this.#copy({ done, store: (stored) => syncfs(false, stored) })
+      Object.defineProperty(FS, "syncfs", { configurable: true, value: watched })
+    }
+    const preRun = O.match(O.fromUndefinedOr(options.preRun), { onNone: () => [watch], onSome: A.append(watch) })
+    return super.init(engine, { ...options, preRun })
+  }
+
+  #copy(input: { readonly done: Done; readonly store: (stored: Done) => void }): void {
+    const { done, store } = input
     const refusal = MutableRef.get(this.#refusal)
     // A statement whose files were not copied must not report success.
-    if (O.isSome(refusal)) return Promise.reject(refusal.value.cause)
-    if (!this.#copies) return Promise.resolve()
-    return super.syncToFs().catch((cause: unknown) => {
-      MutableRef.set(this.#refusal, O.some({ cause, isFull: isFull(cause) }))
-      return Promise.reject(cause)
+    if (O.isSome(refusal)) return done(refusal.value.cause)
+    if (!this.#copies) return done(null)
+    store((cause) => {
+      if (P.isNotNullish(cause)) MutableRef.set(this.#refusal, O.some({ cause, isFull: isFull(cause) }))
+      done(cause)
     })
   }
 }

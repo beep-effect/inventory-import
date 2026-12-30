@@ -149,9 +149,10 @@ it.live(
       const db = yield* opened([first])
       yield* write({ db: db, value: "saved" })
       yield* db.keepReserve
-      yield* db.keepReserve
       expect(disk.stored(reserve.name)).toEqual(O.some(reserve.bytes))
       disk.leave(0)
+      // One that is there is not written again, so this asks for no room.
+      yield* db.keepReserve
       yield* write({ db: db, value: "refused" }).pipe(Effect.flip, Effect.orDie)
       yield* db.discard
       yield* db.giveUpReserve
