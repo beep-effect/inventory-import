@@ -91,7 +91,7 @@ const settled: ReadonlyArray<{
 ]
 
 // One stores the item whose cost changes later. Each of the other three confirms a shared draft.
-const presses = 4
+const imports = 4
 
 const recounted = (store: ReadStore) =>
   Effect.forEach(
@@ -153,7 +153,7 @@ const play = Effect.gen(function* () {
   yield* ensure(`At the end the site holds ${Formatter.formatJson(files)}.`)(Eq.equals(files, expected))
   yield* holdsSettled(read)
   const confirms = yield* stand.confirms
-  yield* ensure(`${presses} presses of Import sent ${confirms} Confirm requests.`)(confirms === presses)
+  yield* ensure(`${imports} confirmed imports sent ${confirms} Confirm requests.`)(confirms === imports)
 
   const seconds = Math.round(((yield* Clock.currentTimeMillis) - begun) / 1000)
   const record = { verdict: "PASS", chromium: manager.version, seconds, confirms, files, traffic: lost.traffic }
@@ -168,7 +168,7 @@ const play = Effect.gen(function* () {
       "The review showed $12.33 and $13.45 before Confirm. The copy went once the Result was read, and a second file started.",
       "An import removed online kept its copy until a sign-out that asked first.",
       "A viewer, an access check without an answer, an ended session, another account and another organization sent nothing. A removed member's copy went and another membership's stayed.",
-      `Confirm requests: ${confirms}, one for each press of Import that was not held back.`
+      `Confirm requests: ${confirms}, one for each confirmed import.`
     ],
     "\n"
   )
