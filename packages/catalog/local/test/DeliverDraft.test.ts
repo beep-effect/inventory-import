@@ -731,6 +731,24 @@ describe("undoing a choice that was sent", () => {
     )
   )
 
+  // Breaks when an import that is gone keeps the choice uncertain for good, or a lost answer is taken for that.
+  it.effect("is settled by an import that is not there, and by nothing less definite", () =>
+    alone(
+      Effect.gen(function* () {
+        yield* delivered([])
+        yield* types({ field: "name", value: "Walnut" })
+        yield* delivered(["Answered", "LostRequest"])
+        yield* undoes()
+        yield* delivered(["LostRequest"]).pipe(Effect.map(reads({ kind: "Stopped", why: "NoAnswer" })))
+        yield* kinds().pipe(Effect.map(reads(["Cancelling"])))
+        const server = yield* DeliveryServer
+        yield* server.change((state) => ({ ...state, imports: HashMap.empty() }))
+        yield* delivered([]).pipe(Effect.map(reads(settled)))
+        yield* kinds().pipe(Effect.map(reads(["Cancelled"])))
+      })
+    )
+  )
+
   // Breaks when an import that takes no withdrawal leaves the choice uncertain for good.
   it.effect("is settled at once by an import that is confirmed", () =>
     alone(

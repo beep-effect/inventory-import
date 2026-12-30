@@ -145,17 +145,6 @@ const changeOfMatch = Effect.fnUntraced(function* (input: {
   return made.change
 }, Effect.mapError(noAnswer))
 
-/**
- * What the adapter is made for.
- *
- * @category models
- */
-export interface DeliveryAddress {
-  readonly origin: string
-  /** The member and the organization the draft belongs to, as the page names them: `<member>/<organization>`. */
-  readonly sharesAs: string
-}
-
 const isRefusal = S.is(ChoiceRefusal)
 
 // The error is the kernel's, which this package reaches by the middleware that declares it.

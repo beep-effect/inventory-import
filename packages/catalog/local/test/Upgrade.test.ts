@@ -7,13 +7,14 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -24,7 +25,7 @@ import type { DatabaseFailure } from "@beep/pglite/Database"
 import { Database } from "@beep/pglite/Database"
 
 import { ScopeHead } from "@inventory/catalog-contract/Comparison/values/SourceCut.value"
-import { Command } from "@inventory/catalog-local/Draft"
+import { Command, SharingCommand } from "@inventory/catalog-local/Draft"
 
 import { InventoryReplica } from "../src/internal/inventoryReplica.ts"
 import { migrations } from "../src/internal/migrations.ts"
@@ -33,7 +34,7 @@ import { privatePiece } from "../src/internal/privatePiece.ts"
 import { privatePress } from "../src/internal/privatePress.ts"
 import { ShapeMessage } from "../src/internal/shapeMessage.ts"
 import { headAt, itemMessage, markerMessage, stored, upToDate } from "./feedServer.ts"
-import { runDraft, stageDraft } from "./savedDraft.ts"
+import { draftId, runDraft, stageDraft } from "./savedDraft.ts"
 
 type Failure = DatabaseFailure | S.SchemaError | Cause.NoSuchElementError
 type Row = R.ReadonlyRecord<string, string | number | boolean>
@@ -82,7 +83,7 @@ const verifies = Effect.fnUntraced(function* (): Effect.fn.Return<string, Failur
   return yield* replica.settle({ head, at, guard: Effect.void })
 })
 
-for (const version of [1, 2])
+for (const version of [1, 2, 3])
   it.effect(
     `keeps the private file and its unsent edit from version ${version}`,
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Scope.Scope> {
@@ -97,9 +98,16 @@ for (const version of [1, 2])
         [...A.flatten(A.takeRight(before, 1)), ...rows],
         ...after
       ])
-      expect(Context.get(upgraded, Database).applied).toBe(3)
+      expect(Context.get(upgraded, Database).applied).toBe(4)
       const kept = yield* runDraft(Command.cases.Read.make({})).pipe(Effect.provideContext(upgraded))
-      assertSome(kept, draft)
+      assertSome(kept.draft, draft)
+      assertNone(kept.sharing)
+      const shared = yield* runDraft(SharingCommand.cases.Share.make({ id: draftId })).pipe(
+        Effect.provideContext(upgraded)
+      )
+      assertSome(shared.draft, draft)
+      const choices = A.flatMap(O.toArray(shared.sharing), (sharing) => sharing.choices)
+      expect(A.map(choices, ({ id }) => id)).toEqual(A.map(draft.pending, ({ id }) => id))
       const settled = yield* verifies().pipe(Effect.provideContext(upgraded))
       expect(settled).toBe("Verified")
     })

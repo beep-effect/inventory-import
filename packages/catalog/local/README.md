@@ -19,7 +19,7 @@ Each change carries the revision on screen. Undo and Redo move the boundary betw
 ## The copy of the inventory
 
 Start the worker with `Start.cases.Serve.make({ enrollment, feed: true })` when the server offers the feed. Without
-`feed` the worker makes no request. `Compare.make({ skus })` is answered with a `Compared` reply: the
+`feed` the worker does not read it. `Compare.make({ skus })` is answered with a `Compared` reply: the
 items found under those SKU keys and the `Coverage` they belong to, with the time of the last check. A key without an
 item is absent only when the coverage is `Verified`. An owner from an older release drops the question without a
 reply, so a page must take no answer in time for no copy. The worker does not announce a change of coverage, so ask again.
@@ -56,20 +56,54 @@ answer also end a reading.
 `{ "organizationId", "source", "position" }`. It is asked after each `up-to-date` and must answer within 30 seconds.
 A position ahead of the marker's leaves the copy `Behind`.
 
+## Sharing a draft
+
+A draft stays on the device until the person shares it. `sharesAs` on `Start.cases.Serve` names the member and the
+organization the draft was made for, as `<member>/<organization>`. Without it the worker sends no draft, also not one
+that was shared earlier. `SharingCommand` has what the person decides. Each command is saved before it is answered:
+
+| Command | What it does |
+| --- | --- |
+| `Share` | Records the draft as shared, with every press in force as a choice. The worker then uploads the file and sends the choices in order |
+| `Pause`, `Resume` | Stops and starts the sending. A refusal for the member's role pauses too, and only `Resume` ends that |
+| `UseMine`, `UseTheirs` | Answers a held choice. Pass the hold the screen showed: a newer one is left for the person |
+| `Opened` | Saves how often the import had been confirmed, as an online review read it, while no choice waits |
+| `LetGo` | Deletes the draft, its choices and their delivery from the device. The copied inventory stays |
+
+`Saved` answers with `sharing`, the state of the file and of each choice. `kept` says why a command changed nothing:
+`AlreadyShared` for the Undo of a choice the import has, `Uncertain` for letting go while an outcome is not known,
+`NotShared` for a draft only this device has. Undo of a choice that was never sent stays on the device, and Redo brings
+it back.
+
+`Delivered` goes to every tab when a delivery saved a step. It answers no request: its `tab` is the worker's own id. The
+worker saves "sent" before each request and the answer after it, and answers tabs in between. A choice without an answer
+is uncertain and is sent again under the same id. When a save fails nothing is sent until one succeeds.
+
+Every request goes to the page's own origin with the session's cookie and `x-page-member`, which holds `sharesAs`. The
+server must refuse a session that is anyone else's.
+
+| Request | Path |
+| --- | --- |
+| Begin an upload, send a piece, finish it | `POST /api/v1/imports/uploads`, `PUT …/<id>/chunks`, `POST …/<id>/finish` |
+| Read the review, send a choice or its take-back | The model's member API at `/api/model/catalog/member` |
+
+The model has no command yet that withdraws a choice. Until it has, an Undo of an uncertain choice waits and
+the choice stays uncertain.
+
 ## Boundaries
 
 The two public modules expose typed commands and the worker connection. Only the worker loads the feed's client, the
-[database driver](../../drivers/pglite/README.md) and the private tables. This package has no upload or Confirm
-command. The browser must verify the membership before displaying a reply.
+[database driver](../../drivers/pglite/README.md) and the private tables. This package has no Confirm command. The browser must verify the membership before displaying a reply.
 
 ## Verify
 
 Run `bun run test` here to exercise a real PGlite database with ordered chunks, manual matching, edits,
 stale revisions, failed transactions and branching history. The copy is read with the real client from a Shape server
-the tests answer by hand. Run `bun run check` to check the worker and tests.
+the tests answer by hand. The sender runs against a server in memory that loses, delays and repeats answers. Run `bun run check` to check the worker and tests.
 
 ## Related docs
 
 - [Inventory copy goal](../../../goals/inventory-comparison-feed/SPEC.md)
+- [Sharing goal](../../../goals/offline-import-sharing/SPEC.md)
 - [Private draft goal](../../../goals/offline-import-draft/SPEC.md)
 - [Worker and database boundary](../../../explorations/ideal-architecture/decisions/2026-12-21-local-import-database-boundary.md)

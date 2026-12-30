@@ -20,8 +20,8 @@ import {
   chosen,
   confirmBlock,
   dropped,
-  useMine,
-  useTheirs
+  useMine as minePassed,
+  useTheirs as theirsKept
 } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
 import { paused, resumed, started } from "@inventory/catalog-domain/Delivery/DraftSharing.rules"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
@@ -104,7 +104,7 @@ const keepTheirs = Effect.fnUntraced(function* (input: {
   const { choice: id } = command
   const hold = ChoiceHold.make(command.hold)
   const isIn = (held: SharedDraft): boolean => A.some(held.choices, (choice) => choice.id === id)
-  const to = (held: SharedDraft): SharedDraft => useTheirs({ draft: held, id, hold })
+  const to = (held: SharedDraft): SharedDraft => theirsKept({ draft: held, id, hold })
   if (O.exists(shared, (rows) => isIn(rows.draft) && !isIn(to(rows.draft)))) yield* withoutPress({ tx, draft, id })
   return yield* step({ decided, to })
 })
@@ -161,7 +161,7 @@ export const decide = Effect.fn("PrivateDraft.decide")(function* (input: {
     Pause: () => step({ decided, to: paused }),
     Resume: () => step({ decided, to: resumed }),
     UseMine: ({ choice: id, hold }) =>
-      step({ decided, to: (held) => useMine({ draft: held, id, hold: ChoiceHold.make(hold) }) }),
+      step({ decided, to: (held) => minePassed({ draft: held, id, hold: ChoiceHold.make(hold) }) }),
     UseTheirs: (theirs) => keepTheirs({ decided, command: theirs }),
     Opened: ({ opening }) => step({ decided, to: opened(opening) }),
     LetGo: () => letGo(decided)

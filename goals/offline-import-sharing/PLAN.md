@@ -17,7 +17,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 2 | [Service contracts, twins and delivery rules](#step-2-contracts-and-rules) | A delivery program runs on the twins with each reply lost | done [notes](history/2026-12-29-delivery-rules.md) |
 | 3 | [Keep the upload key's binding in D1](#step-3-the-upload-binding) | Slow tests on a migrated database | todo |
 | 4 | [Cancel an uncertain choice in the model](#step-4-cancellation) | Domain proofs, stories and mutants, both orders of arrival | todo |
-| 5 | [The delivery record and sender in the worker](#step-5-the-worker) | Worker tests against a fake server | todo |
+| 5 | [The delivery record and sender in the worker](#step-5-the-worker) | Worker tests against a fake server | done [notes](history/2026-12-29-delivery-worker.md) |
 | 6 | [Access, pause and the setting](#step-6-access) | Route and access tests | todo |
 | 7 | [Screens and the handover to Review](#step-7-screens) | Component tests, then seen on screen | todo |
 | 8 | [The journey and the close](#step-8-the-journey-and-the-close) | 20 runs back to back and `bun run beep goals done offline-import-sharing` | todo |

@@ -34,7 +34,8 @@ import {
   undone,
   useMine,
   useTheirs,
-  withdrawn
+  withdrawn,
+  withdrawnFromNothing
 } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { ChoiceHold, HoldReason, ShownImport } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
@@ -319,6 +320,17 @@ describe("undoing a choice", () => {
   // Breaks when a choice that never left the device is withdrawn at the server.
   it("takes out one that was never sent", () => {
     expect(undone({ draft: chosen({ draft: shared, id }), id, withdrawalId })).toEqual(shared)
+  })
+
+  // Breaks when an import that is not there leaves the choice uncertain for ever, or settles one whose Undo is not out.
+  it("ends once the server says there is no such import, and only for the withdrawal that asked", () => {
+    const uncertain = undone({ draft: start, id, withdrawalId })
+    expect(deliveryIn(uncertain).kind).toBe("Cancelling")
+    expect(deliveryIn(withdrawnFromNothing({ draft: uncertain, id, withdrawalId }))).toEqual(
+      ChoiceDelivery.cases.Cancelled.make({})
+    )
+    expect(withdrawnFromNothing({ draft: uncertain, id, withdrawalId: sent.id })).toEqual(uncertain)
+    expect(withdrawnFromNothing({ draft: start, id, withdrawalId })).toEqual(start)
   })
 })
 
