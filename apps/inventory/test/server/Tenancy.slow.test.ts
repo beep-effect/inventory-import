@@ -119,7 +119,8 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         "organizationWriter", // A writer holds admission for one organization.
         "projectionMarker",
         "team",
-        "teamChannel"
+        "teamChannel",
+        "uploadAttempt"
       ])
       // A second organization must never be able to claim an existing model address.
       const ownership = yield* sql`SELECT name FROM pragma_index_info('organizationRecord_instance_uidx')
