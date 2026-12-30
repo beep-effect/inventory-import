@@ -126,8 +126,8 @@ CI keeps its checks and the orchestrator sends red job lines to the
   documents only no package task runs and no preview is deployed. The root laws run on every change: in the plan job
   when documents alone changed, on a pull request, in the merge queue and on `main` alike, and in the `laws` job
   otherwise. A change to the install (`package.json`, `tsconfig.base.json`, `turbo.json`), any workspace's `turbo.json`, a
-  workflow or the rule files themselves (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their
-  imports) runs everything, and so does every non-queue push to main. A workspace's `package.json` is a change to that workspace,
+  workflow or action that asks for the plan (`askingWorkflows`) or the rule files themselves (`ruleFiles` in
+  `CheckProfile.schema.ts`, held true by a test of their imports) runs everything, and so does every non-queue push to main. A workspace's `package.json` is a change to that workspace,
   read on the base's graph and the branch's together; the root's runs everything. `bun.lock` reaches the workspaces
   whose resolved packages changed, and runs everything when it reaches the root's own tools or a section the root
   manifest writes changed (`goals/check-selection`, step 4). A job added to a workflow is added to the `jobs` table in

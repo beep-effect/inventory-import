@@ -315,21 +315,24 @@ const workEnd = (job: EndedJob): O.Option<string> =>
     O.filter((conclusion) => conclusion !== "skipped")
   )
 
-/** The steps beside a job's turbo work that failed or were stopped. Of those with no end, only the first had begun. */
-const stoppedSteps = (job: EndedJob): ReadonlyArray<string> => {
-  const beside = A.filter(job.steps, (step) => step.name !== WORK_STEP)
-  const failed = A.filter(beside, ({ conclusion }) => Str.isNonEmpty(conclusion) && !A.contains(PASSING, conclusion))
-  const cut = A.findFirst(beside, ({ conclusion }) => Str.isEmpty(conclusion))
-  return A.map(A.appendAll(failed, O.toArray(cut)), (step) => step.name)
-}
+/** Whether a step was stopped before it ended: cancelled with its job, or left with no end by a lost runner. */
+const isStopped = ({ conclusion }: { readonly conclusion: string }): boolean =>
+  conclusion === "cancelled" || Str.isEmpty(conclusion)
+
+/** The steps beside a job's turbo work that failed. */
+const failedSteps = (job: EndedJob): ReadonlyArray<string> =>
+  A.map(
+    A.filter(job.steps, (step) => step.name !== WORK_STEP && !isStopped(step) && !A.contains(PASSING, step.conclusion)),
+    (step) => step.name
+  )
 
 /** What later runs must show before a red job stops counting. */
 interface Owed {
   /** The checks some later job must pass, by name. */
   readonly checks: ReadonlyArray<string>
-  /** The steps that must succeed in a later green job of the same check. */
+  /** The steps that must succeed in a later job of the same check. */
   readonly steps: ReadonlyArray<string>
-  /** The turbo tasks that must pass in a later green job of the same check; none when nobody can tell which failed. */
+  /** The turbo tasks that must pass in a later job of the same check; none when nobody can tell what else is owed. */
   readonly tasks: O.Option<ReadonlyArray<string>>
 }
 
@@ -349,23 +352,32 @@ const failedTasks = (input: {
   )
 }
 
-/** What a red job owes: its checks by name, or, once it came to its turbo work, the tasks and steps that failed. */
+/**
+ * What a red job owes: its checks by name, or, once it came to its turbo work, the tasks and steps that failed. The
+ * steps after one that was stopped never ran, and GitHub shows them as it shows the steps the plan left out, so nobody
+ * can tell what a stopped job owes.
+ */
 const owed = (input: { readonly at: AttemptJob; readonly kept: KeptReadings }): Owed => {
   const { job } = input.at
   const byName: Owed = { checks: owedBy(job), steps: [], tasks: O.some([]) }
   return O.match(workEnd(job), {
     onNone: () => byName,
     onSome: (end) => {
-      const steps = stoppedSteps(job)
-      const tasks = failedTasks({ end, reading: readingOf(input) })
+      const steps = failedSteps(job)
+      const tasks = A.some(job.steps, isStopped)
+        ? O.none<ReadonlyArray<string>>()
+        : failedTasks({ end, reading: readingOf(input) })
       const nothing = A.isReadonlyArrayEmpty(steps) && O.exists(tasks, A.isReadonlyArrayEmpty)
       return nothing ? byName : { checks: [], steps, tasks }
     }
   })
 }
 
-/** The later jobs that passed and hold one of a red job's checks, in whichever job the plan packed it. */
-const laterGreen = (input: {
+/**
+ * The later jobs that came to their work and hold one of a red job's checks, in whichever job the plan packed it. A red
+ * one counts too: the push that mended one task may have broken another, and the next may run that other alone.
+ */
+const laterJobs = (input: {
   readonly job: EndedJob
   readonly since: ReadonlyArray<SpokenAttempt>
 }): ReadonlyArray<AttemptJob> => {
@@ -374,7 +386,7 @@ const laterGreen = (input: {
     A.map(
       A.filter(
         jobs,
-        (job) => job.conclusion === "success" && A.some(checksInJob(job.name), (check) => A.contains(checks, check))
+        (job) => O.isSome(workEnd(job)) && A.some(checksInJob(job.name), (check) => A.contains(checks, check))
       ),
       (job) => ({ attempt, job })
     )
@@ -401,8 +413,8 @@ const unmendedBy = (input: {
 }): O.Option<Unmended> => {
   const { at, since, kept } = input
   const { checks, steps, tasks } = owed({ at, kept })
-  const later = laterGreen({ job: at.job, since })
-  const readings = A.map(later, (green) => readingOf({ at: green, kept }))
+  const later = laterJobs({ job: at.job, since })
+  const readings = A.map(later, (one) => readingOf({ at: one, kept }))
   const tasksPassed = O.exists(tasks, allIn(A.flatMap(A.getSomes(readings), ({ passed }) => passed)))
   const stepsPassed = allIn(
     A.flatMap(later, ({ job }) =>
@@ -430,13 +442,13 @@ const redJobs = ({ attempt, jobs }: SpokenAttempt): ReadonlyArray<AttemptJob> =>
 /** Whether an attempt holds a red job, one that only adds up the others too. */
 const holdsRed = ({ jobs }: SpokenAttempt): boolean => A.some(jobs, isRed)
 
-/** The jobs whose kept times decide whether one red job is mended: its own first, then the later green ones of its checks. */
+/** The jobs whose kept times decide whether one red job is mended: its own first, then the later ones of its checks. */
 const readingsFor = (input: {
   readonly at: AttemptJob
   readonly since: ReadonlyArray<SpokenAttempt>
   readonly kept: KeptReadings
 }): ReadonlyArray<AttemptJob> => {
-  const later = laterGreen({ job: input.at.job, since: input.since })
+  const later = laterJobs({ job: input.at.job, since: input.since })
   if (!O.contains(workEnd(input.at.job), "failure") || A.isReadonlyArrayEmpty(later)) return []
   if (!HashMap.has(input.kept, jobKey(refOf(input.at)))) return [input.at]
   return O.isSome(owed(input).tasks) ? later : []
@@ -448,8 +460,8 @@ const readingsFor = (input: {
  *
  * **Details**
  *
- * None while the newest run is red, which speaks for itself, and none of an older red job no later green job shares a
- * check with. The later jobs are named once the red job's own times say which tasks failed.
+ * None while the newest run is red, which speaks for itself, and none of an older red job no later job shares a check
+ * with. The later jobs are named once the red job's own times say which tasks failed.
  *
  * @category getters
  */
@@ -509,18 +521,20 @@ export const sinceNight = (input: {
  * A push starts only the jobs its change reaches, and one of documents alone starts next to none, so a green run does
  * not say that what failed before it was mended. Nor does a later green job of the same check: the plan may have given
  * it fewer of the check's tasks. A task fails until one of its inputs changes, and the push that changes one runs it, so
- * a job red at its turbo work is mended once each task that failed there has passed in a later green job of the same
- * check, run or replayed. A step beside that work is mended where a step of its name succeeds in such a job. The laws,
+ * a job red at its turbo work is mended once each task that failed there has passed in a later job of the same check,
+ * run or replayed, whatever else is red in it. A step beside that work is mended where a step of its name succeeds in
+ * such a job. The laws,
  * the plan and the domains are never given fewer tasks, and are mended where their check passes by name; so is a job that
  * failed before it came to its work.
  *
  * **Gotchas**
  *
- * - A job stopped at its turbo work keeps no times, so nobody can tell what it owes, and times GitHub no longer holds or
- *   did not give mend nothing. Such a job stays red here and is named in `unread`.
- * - A check, task or step renamed while it is red, or a workspace removed, is never seen to pass here. A green night
- *   clears it, as it does an unread one (`sinceNight`), and `gh workflow run ci.yml --ref main` asks for one. A rerun of
- *   the red run checks the same commit, so it clears a flake alone.
+ * - Nobody can tell what a job owes that was stopped at its turbo work or at a step after it, and times GitHub no longer
+ *   holds or did not give mend nothing. Such a job stays red here and is named in `unread`.
+ * - A check, task or step renamed while it is red, a task moved to another check, or a workspace removed, is never seen
+ *   to pass here, and nor is a flake whose task no later push reaches. A green night clears each, as it does an unread
+ *   one (`sinceNight`). A rerun of the red run checks the same commit, so it clears a flake alone. The refusal names
+ *   both, since the pull request that mends the job may have landed already (`older`).
  * - A job that failed before its work ran none of its tasks, so nothing is known of them: one that would have failed is
  *   not seen until a push or a night runs it.
  * - Where a job held several checks and turbo ended one of them with no summary while a task of another failed, only the
@@ -533,14 +547,20 @@ export const mainRunOf = (input: {
   readonly kept: KeptReadings
 }): MainRun => {
   const { spoken, kept } = input
-  const read = ({ attempt, jobs, unread }: SpokenAttempt & { readonly unread: ReadonlyArray<string> }) =>
+  const read = ({
+    attempt,
+    jobs,
+    unread,
+    older: passed
+  }: SpokenAttempt & { readonly unread: ReadonlyArray<string>; readonly older: boolean }) =>
     MainRun.cases.Found.make({
       runId: attempt.runId,
       head: attempt.head,
       jobs: A.flatMap(jobs, (job) =>
         reports(job) ? A.empty<CiJob>() : [CiJob.make({ name: job.name, state: jobStateOf(job) })]
       ),
-      unread
+      unread,
+      older: passed
     })
   const older = A.map(spoken, (one, index) => {
     const since = A.take(spoken, index)
@@ -551,14 +571,15 @@ export const mainRunOf = (input: {
       unread: A.map(
         A.filter(left, ({ unread }) => unread),
         ({ job }) => job.name
-      )
+      ),
+      older: true
     }
   })
   const unmended = A.findFirst(older, ({ jobs }) => A.isReadonlyArrayNonEmpty(jobs))
   return O.match(A.head(spoken), {
     onNone: () => MainRun.cases.None.make({}),
     onSome: (newest) => {
-      const alone = read({ ...newest, unread: [] })
+      const alone = read({ ...newest, unread: [], older: false })
       return holdsRed(newest) ? alone : O.match(unmended, { onNone: () => alone, onSome: read })
     }
   })
@@ -606,14 +627,21 @@ const named = (jobs: ReadonlyArray<CiJob>) =>
   )
 const inState = (state: JobState) => (jobs: ReadonlyArray<CiJob>) => A.filter(jobs, (job) => job.state === state)
 
-/** What to do about red jobs that kept times nobody could read may have mended; empty for none. */
+/** Which red jobs nobody could tell mended or not, for want of the times turbo kept or because they were stopped. */
 const unreadWords = (names: ReadonlyArray<string>): string =>
   A.isReadonlyArrayNonEmpty(names)
-    ? ` The times turbo kept of ${A.join(
+    ? ` What ${A.join(
         A.map(names, (name) => `"${name}"`),
         ", "
-      )}, or of a later run of the same check, could not be read, so what they show does not count. ` +
-      "A green night clears it, and `gh workflow run ci.yml --ref main` asks for one now."
+      )} still owes cannot be told: it was stopped, or the times turbo kept of it or of a later run could not be read.`
+    : ""
+
+/** How an older red run is cleared once what failed in it is mended, or was a flake; empty for the newest run. */
+const olderWords = (run: MainRun.Found): string =>
+  run.older
+    ? " A newer run is green, but what failed in this one has not been seen to pass since: a push runs only what its " +
+      "change reaches. If its mend has landed, a green night clears it, and `gh workflow run ci.yml --ref main` asks " +
+      `for one now; if it was a flake, \`gh run rerun ${run.runId} --failed\` does.`
     : ""
 
 /**
@@ -636,6 +664,7 @@ const redOn = (input: {
             `${input.words} is red on ${named(red)} (run ${main.runId}, on ${short(main.head)}): a merge now lands on a red main. ` +
               `Merge the pull request that mends it first; if #${input.number} is that one, add a line ` +
               `"Mends main: <the job's name>" to its body, then run this again.` +
+              olderWords(main) +
               unreadWords(main.unread)
           )
         : O.none()

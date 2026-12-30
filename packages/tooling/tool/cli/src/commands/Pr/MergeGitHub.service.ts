@@ -88,7 +88,7 @@ export interface MergeGitHubShape {
    * still running, or cancelled before its jobs began, speaks through the attempt before it. When that run is green, an
    * older one speaks while what failed in it has not passed since (`mainRunOf`), as far back as `RUNS_PAGE` runs or the
    * last green night (`sinceNight`). The turbo times jobs kept are read only for that: of a job red at its turbo work
-   * that a later green job shares a check with, then of those later jobs, each once. Times that cannot be read fail
+   * that a later job shares a check with, then of those later jobs, each once. Times that cannot be read fail
    * nothing: they mend nothing, and the job is named in `unread`.
    */
   readonly mainRun: Effect.Effect<MainRun, RepoError>
@@ -571,7 +571,12 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo | FileSystem.
       readonly attempt: Pick<JobRef, "runId" | "attempt">
       readonly jobs: ReadonlyArray<TimesOfJob>
     }) =>
-      timesArtifactNames({ run: ask.attempt.runId, attempt: ask.attempt.attempt, jobs: ask.jobs }).pipe(
+      timesArtifactNames({
+        run: ask.attempt.runId,
+        attempt: ask.attempt.attempt,
+        repository: O.none(),
+        jobs: ask.jobs
+      }).pipe(
         Effect.catch((cause) => Effect.as(Console.error(cause.message), A.empty<TimesOfJob>())),
         Effect.provideContext(services)
       )
@@ -616,7 +621,7 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo | FileSystem.
     })
 
     /**
-     * The kept times `mainRunOf` needs, read until it needs no more: the red jobs' first, then the later green ones'.
+     * The kept times `mainRunOf` needs, read until it needs no more: the red jobs' first, then the later ones'.
      * Those that could be read are remembered, so the gate asked again reads no artifact twice.
      */
     const keptFor = Effect.fnUntraced(function* (

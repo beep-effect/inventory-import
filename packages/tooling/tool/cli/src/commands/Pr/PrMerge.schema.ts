@@ -188,9 +188,16 @@ class FoundMainRun extends S.Opaque<FoundMainRun, { readonly brand: unique symbo
     jobs,
     unread: S.Array(S.String).pipe(
       S.annotateKey({
-        description: "Its red jobs that kept turbo times nobody could read keep red, by the names GitHub shows"
+        description:
+          "Its red jobs nobody can tell mended or not, stopped or with turbo times that could not be read, by the names GitHub shows"
       }),
       S.withConstructorDefault(Effect.succeed([]))
+    ),
+    older: S.Boolean.pipe(
+      S.annotateKey({
+        description: "True when main's newest run is green and this earlier one holds red jobs nothing since has mended"
+      }),
+      S.withConstructorDefault(Effect.succeed(false))
     )
   }).pipe($I.annotate("FoundMainRun", { description: "main's last finished push run of CI" }))
 ) {}
@@ -246,7 +253,7 @@ export declare namespace MainRun {
    */
   export namespace Found {
     /**
-     * The `Found` case of `MainRun` in its serialized form, with `runId`, `head`, `jobs`, `unread`.
+     * The `Found` case of `MainRun` in its serialized form, with `runId`, `head`, `jobs`, `unread`, `older`.
      *
      * @category models
      */
@@ -256,6 +263,7 @@ export declare namespace MainRun {
       readonly head: string
       readonly jobs: ReadonlyArray<CiJob.Encoded>
       readonly unread: ReadonlyArray<string>
+      readonly older: boolean
     }
   }
   /**
