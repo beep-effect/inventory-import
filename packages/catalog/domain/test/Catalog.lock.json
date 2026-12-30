@@ -40,7 +40,7 @@
       },
       "Import.EveryChangeHasItsOwnNumber": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n  ImportState.guards.Unstaged(before)\n  || ImportState.guards.Removed(before)\n  || ImportState.guards.Unstaged(after)\n  || ImportState.guards.Removed(after)\n  || after.changes\n    === before.changes\n      + (ImportCommand.isAnyOf([\n        \"RecordSuggestion\",\n        \"EndSuggestionPass\",\n        \"ExpireSuggestionPass\",\n        \"MarkItemsWritten\",\n        \"MarkItemsTakenBack\",\n        \"AuthorizeConfirmPlanExpiry\"\n      ])(command)\n        ? 0\n        : 1)"
+        "source": "({ before, after, command }) =>\n  ImportState.guards.Unstaged(before)\n  || ImportState.guards.Removed(before)\n  || ImportState.guards.Unstaged(after)\n  || ImportState.guards.Removed(after)\n  || after.changes\n    === before.changes\n      + (ImportCommand.isAnyOf([\n        \"RecordSuggestion\",\n        \"EndSuggestionPass\",\n        \"ExpireSuggestionPass\",\n        \"MarkItemsWritten\",\n        \"MarkItemsTakenBack\",\n        \"AuthorizeConfirmPlanExpiry\",\n        \"WithdrawAct\"\n      ])(command)\n        ? 0\n        : 1)"
       },
       "Import.OnlyAnImportWithAConfirmStandingIsTakenBack": {
         "kind": "transition",
@@ -817,6 +817,26 @@
       "Catalog.AnUploadCanExpire": {
         "kind": "sometimes",
         "source": "(all) => recorded(all.Upload, UploadEvent.guards.UploadExpired)"
+      },
+      "Import.AWithdrawnStepIsNeverMatched": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Import.AWithdrawnStepIsNeverMatched\")(function* ({\n  before,\n  command\n}): Effect.fn.Return<boolean, never, CurrentActor> {\n  if (!ImportCommand.guards.MatchColumn(command) || !ImportState.guards.Open(before) || O.isNone(command.step)) {\n    return true\n  }\n  const actor = yield* CurrentActor\n  return !isWithdrawn({ withdrawn: before.withdrawn, act: { by: actor.memberId, step: command.step.value } })\n})"
+      },
+      "Import.AWithdrawnStepStaysWithdrawn": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Import.AWithdrawnStepStaysWithdrawn\")(function* ({\n  before,\n  after,\n  command\n}): Effect.fn.Return<boolean, never, CurrentActor> {\n  if (!ImportState.guards.Open(before) || !ImportState.guards.Open(after)) return true\n  if (!ImportCommand.guards.WithdrawAct(command)) return after.withdrawn === before.withdrawn\n  const actor = yield* CurrentActor\n  return after.withdrawn === before.withdrawn + actToken({ by: actor.memberId, step: command.step })\n})"
+      },
+      "Import.EveryConfirmEndsItsOpening": {
+        "kind": "transition",
+        "source": "({ before, after, command }) =>\n  !ImportState.isAnyOf([\"Open\", \"Imported\", \"TakenBack\"])(before)\n  || !ImportState.isAnyOf([\"Open\", \"Imported\", \"TakenBack\"])(after)\n  || after.confirms === before.confirms + (ImportCommand.guards.ConfirmImport(command) ? 1 : 0)"
+      },
+      "DecideRow.AWithdrawnStepIsNeverDecided": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Deciding.AWithdrawnStepIsNeverDecided\")(function* ({\n  before,\n  command\n}): Effect.fn.Return<boolean, never, CurrentActor> {\n  if (!ImportState.guards.Open(before.life)) return true\n  const actor = yield* CurrentActor\n  return !isWithdrawn({ withdrawn: before.life.withdrawn, act: { by: actor.memberId, step: command.step } })\n})"
+      },
+      "Catalog.AnActCanBeWithdrawn": {
+        "kind": "sometimes",
+        "source": "(all) => recorded(all.Import, ImportEvent.guards.ActWithdrawn)"
       }
     }
   }

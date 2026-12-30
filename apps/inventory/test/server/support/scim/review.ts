@@ -2,6 +2,7 @@ import { expect } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -64,7 +65,10 @@ export const openReview = Effect.fn("test.openReview")(function* (input: {
   expect(initial).toMatchObject({ state: { status: "Open", organizationId: "org_prairie" } })
   return {
     assertClosed: Effect.gen(function* () {
-      const changed = yield* member.MatchColumn({ importId, columns: selected, saw: 0, opening: 0 }, editor)
+      const changed = yield* member.MatchColumn(
+        { importId, columns: selected, saw: 0, opening: 0, step: O.none() },
+        editor
+      )
       const next = yield* member.ImportStatus.get(importId, { headers: editor.headers, atLeast: [staged, changed] })
       expect(next).toMatchObject({ status: "Open", changes: 1 })
       const ended = yield* Fiber.join(watching)

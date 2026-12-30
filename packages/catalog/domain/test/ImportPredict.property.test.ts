@@ -197,7 +197,8 @@ const actOf: {
         importId,
         columns: inB ? skuInB : skuInA,
         saw: matching + offOf(saw),
-        opening: confirms + offOf(opening)
+        opening: confirms + offOf(opening),
+        step: O.none()
       }
       return {
         command: MatchColumn.Command.make(input),

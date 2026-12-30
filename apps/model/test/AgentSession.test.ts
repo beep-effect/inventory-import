@@ -104,7 +104,7 @@ layer(Hosted)("an agent's session", (it) => {
         .pipe(Effect.flip, Effect.orDie)
       expect(decided).toEqual(NotPermitted.make({ required: "editor" }))
       const matched = yield* member
-        .MatchColumn({ importId, columns, saw: 0, opening: 0 }, as(ana))
+        .MatchColumn({ importId, columns, saw: 0, opening: 0, step: O.none() }, as(ana))
         .pipe(Effect.flip, Effect.orDie)
       expect(matched).toEqual(NotPermitted.make({ required: "editor" }))
       const actors = yield* Ref.get(acted)

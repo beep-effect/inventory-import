@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as ActCounted from "../Import/events/ActCounted.event.ts"
+import { isWithdrawn } from "../Import/values/WithdrawnActs.value.ts"
 import * as RowState from "../Row/Row.state.ts"
 import { sawIt } from "../Row/Row.state.ts"
 import * as RowDecided from "../Row/events/RowDecided.event.ts"
@@ -56,6 +57,20 @@ export const ARowIsDecidedOnlyOnAnOpenImport: Rule = ({ before }) => ImportState
  */
 export const AnActIsOfThisOpening: Rule = ({ before, command }) =>
   ImportState.guards.Open(before.life) && command.opening === before.life.confirms
+
+/**
+ * A choice its sender withdrew is never recorded: nobody decides a row in a step they withdrew in this opening.
+ *
+ * @category properties
+ */
+export const AWithdrawnStepIsNeverDecided: Asked = Effect.fn("Deciding.AWithdrawnStepIsNeverDecided")(function* ({
+  before,
+  command
+}): Effect.fn.Return<boolean, never, CurrentActor> {
+  if (!ImportState.guards.Open(before.life)) return true
+  const actor = yield* CurrentActor
+  return !isWithdrawn({ withdrawn: before.life.withdrawn, act: { by: actor.memberId, step: command.step } })
+})
 
 /**
  * A row's act is made on a screen that has the import's last act on a group.

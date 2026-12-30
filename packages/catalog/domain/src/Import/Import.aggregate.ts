@@ -45,11 +45,14 @@ import {
   AViewerChangesNothing,
   AWalkIsRecordedOnceForTheLastTakeBack,
   AWalkSaysWhatItDid,
+  AWithdrawnStepIsNeverMatched,
+  AWithdrawnStepStaysWithdrawn,
   AnAgentAsksNoHigherThanItsRole,
   AnImportIsOpenedAgainOnlyByReopen,
   AnImportNeverChangesOrganization,
   AndOfEverythingReplaced,
   EveryChangeHasItsOwnNumber,
+  EveryConfirmEndsItsOpening,
   EveryEventSaysWhose,
   NothingIsWrittenBeforeConfirm,
   NothingReopensOrConfirmsWhileItemsAreTakenBack,
@@ -73,7 +76,9 @@ import * as RecordSuggestion from "./commands/RecordSuggestion.command.ts"
 import * as RemoveImport from "./commands/RemoveImport.command.ts"
 import * as ReopenImport from "./commands/ReopenImport.command.ts"
 import * as TakeBackImport from "./commands/TakeBackImport.command.ts"
+import * as WithdrawAct from "./commands/WithdrawAct.command.ts"
 import * as ActCounted from "./events/ActCounted.event.ts"
+import * as ActWithdrawn from "./events/ActWithdrawn.event.ts"
 import * as ColumnMatched from "./events/ColumnMatched.event.ts"
 import * as ConfirmPlanFenced from "./events/ConfirmPlanFenced.event.ts"
 import * as GroupCounted from "./events/GroupCounted.event.ts"
@@ -129,6 +134,9 @@ export class Import extends Domain.Aggregate(
       AWalkSaysWhatItDid,
       EveryEventSaysWhose,
       AMatchIsOfThisOpening,
+      AWithdrawnStepIsNeverMatched,
+      AWithdrawnStepStaysWithdrawn,
+      EveryConfirmEndsItsOpening,
       ASuggestionWritesNothing,
       AMatchIsMadeOnTheLastOne,
       AMatchHoldsTheColumnsItSays,
@@ -147,6 +155,7 @@ export class Import extends Domain.Aggregate(
     },
     commands: [
       MatchColumn.Command,
+      WithdrawAct.Command,
       RecordSuggestion.Command,
       EndSuggestionPass.Command,
       ExpireSuggestionPass.Command,
@@ -163,6 +172,7 @@ export class Import extends Domain.Aggregate(
     reply: { AuthorizeConfirmPlanExpiry: AuthorizeConfirmPlanExpiry.reply },
     decide: {
       MatchColumn: MatchColumn.decide,
+      WithdrawAct: WithdrawAct.decide,
       RecordSuggestion: RecordSuggestion.decide,
       EndSuggestionPass: EndSuggestionPass.decide,
       ExpireSuggestionPass: ExpireSuggestionPass.decide,
@@ -177,6 +187,7 @@ export class Import extends Domain.Aggregate(
     evolve: {
       ImportStaged: ImportStaged.evolve,
       ColumnMatched: ColumnMatched.evolve,
+      ActWithdrawn: ActWithdrawn.evolve,
       ActCounted: ActCounted.evolve,
       GroupCounted: GroupCounted.evolve,
       SuggestionRecorded: SuggestionRecorded.evolve,

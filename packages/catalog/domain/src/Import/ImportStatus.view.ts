@@ -37,6 +37,7 @@ import { ImportNotFound, NotPermitted } from "./Import.rejection.ts"
 import * as ImportState from "./Import.state.ts"
 import { mayRead, notThere, organizationOf } from "./ImportReader.rules.ts"
 import * as ActCounted from "./events/ActCounted.event.ts"
+import * as ActWithdrawn from "./events/ActWithdrawn.event.ts"
 import * as ColumnMatched from "./events/ColumnMatched.event.ts"
 import * as GroupCounted from "./events/GroupCounted.event.ts"
 import * as ImportConfirmed from "./events/ImportConfirmed.event.ts"
@@ -85,6 +86,7 @@ export class ImportStatus extends Domain.View(
       ImportStaged: ImportStaged.evolve,
       ColumnMatched: ColumnMatched.evolve,
       ActCounted: ActCounted.evolve,
+      ActWithdrawn: ActWithdrawn.evolve,
       GroupCounted: GroupCounted.evolve,
       SuggestionRecorded: SuggestionRecorded.evolve,
       SuggestionPassEnded: SuggestionPassEnded.evolve,

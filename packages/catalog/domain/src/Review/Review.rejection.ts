@@ -198,9 +198,9 @@ export const openReview = Effect.fn("Review.openReview")(function* (
   return { actor, life: { state, record: read.record } }
 })
 
-/** What a decide of the review on one row opens on: the import and the row it read, and the command's marks. */
+/** What a decide of the review on one row opens on: the open review, the row it read, and the command's marks. */
 type RowOpening = {
-  readonly read: Domain.Decision.Read<typeof Import>
+  readonly opened: Opened
   readonly row: Domain.Decision.Read<typeof Row>
   readonly cmd: { readonly importId: ImportKey; readonly opening: number; readonly sawGroup: number }
 }
@@ -209,10 +209,10 @@ type RowOpening = {
 type SentAgain = (by: string) => boolean
 
 /** What `openRowReview` refuses. */
-type RowOpeningRefusal = OpenImportRefusal | ConfirmedSince | GroupedSince
+type RowOpeningRefusal = ImportNotFound | ConfirmedSince | GroupedSince
 
 /**
- * Open a decide of the review on one row: `openReview`, then refuse a row of another import or organization, an act of
+ * Open a decide of the review on one row, once `openReview` has opened the import: refuse a row of another import or organization, an act of
  * another opening (`ConfirmedSince`) and one sent before the last act on a group (`GroupedSince`).
  *
  * **Details**
@@ -236,7 +236,7 @@ export const openRowReview: {
    * import * as Decision from "@alchemy.run/domain/Decision"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   * import { openRowReview } from "@inventory/catalog-domain/Review/Review.rejection"
+   * import { openReview, openRowReview } from "@inventory/catalog-domain/Review/Review.rejection"
    * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
    * import { noUndo } from "@inventory/catalog-domain/Row/values/Undone.value"
    * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -254,12 +254,12 @@ export const openRowReview: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const cmd = { importId, opening: 0, sawGroup: 0 }
-   * const after = openRowReview(() => false)({ read: life, row, cmd }).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
+   * const after = openReview(life).pipe(Effect.flatMap((opened) => openRowReview(() => false)({ opened, row, cmd })), Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * O.isSome(after) && after.value.actor.memberId // => "ana"
    * ```
    */
-  (sentAgain: SentAgain): (self: RowOpening) => Effect.Effect<O.Option<Opened>, RowOpeningRefusal, CurrentActor>
+  (sentAgain: SentAgain): (self: RowOpening) => Effect.Effect<O.Option<Opened>, RowOpeningRefusal>
   /**
    * Data-first. Pass the input before the other arguments.
    *
@@ -272,7 +272,7 @@ export const openRowReview: {
    * import * as Decision from "@alchemy.run/domain/Decision"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   * import { openRowReview } from "@inventory/catalog-domain/Review/Review.rejection"
+   * import { openReview, openRowReview } from "@inventory/catalog-domain/Review/Review.rejection"
    * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
    * import { noUndo } from "@inventory/catalog-domain/Row/values/Undone.value"
    * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -290,19 +290,18 @@ export const openRowReview: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const cmd = { importId, opening: 0, sawGroup: 0 }
-   * const after = openRowReview({ read: life, row, cmd }, () => false).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
+   * const after = openReview(life).pipe(Effect.flatMap((opened) => openRowReview({ opened, row, cmd }, () => false)), Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * O.isSome(after) && after.value.actor.memberId // => "ana"
    * ```
    */
-  (self: RowOpening, sentAgain: SentAgain): Effect.Effect<O.Option<Opened>, RowOpeningRefusal, CurrentActor>
+  (self: RowOpening, sentAgain: SentAgain): Effect.Effect<O.Option<Opened>, RowOpeningRefusal>
 } = dual(
   2,
   Effect.fn("Review.openRowReview")(function* (
-    { read, row, cmd }: RowOpening,
+    { opened, row, cmd }: RowOpening,
     sentAgain: SentAgain
-  ): Effect.fn.Return<O.Option<Opened>, RowOpeningRefusal, CurrentActor> {
-    const opened = yield* openReview(read)
+  ): Effect.fn.Return<O.Option<Opened>, RowOpeningRefusal> {
     const { actor, life } = opened
     yield* requireRowOfImport({ row: row.state, importId: cmd.importId, organizationId: life.state.organizationId })
     if (cmd.opening !== life.state.confirms) {
