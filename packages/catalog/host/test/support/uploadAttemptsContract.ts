@@ -1,11 +1,13 @@
 /**
- * An upload key names one file of one member in one organization. Whatever begins with it again is answered the upload
- * it was first bound to, so a begin whose answer was lost never makes a second import.
+ * What every store of upload attempts must do. A key names one file of one member in one organization, and whatever
+ * begins with it again is answered the upload it was first bound to, so a begin whose answer was lost never makes a
+ * second import. The members are those of the seeded organizations, as the database holds a key to them.
  *
  * @packageDocumentation
  */
 
-import { expect, layer } from "@effect/vitest"
+import type * as Vitest from "@effect/vitest"
+import { expect } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -14,7 +16,6 @@ import type { UploadKeyReused } from "@inventory/catalog-contract/Staging/Upload
 import { UploadStartDigest } from "@inventory/catalog-contract/Staging/values/UploadStartDigest.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { UploadAttemptsMemory } from "@inventory/catalog-domain/Delivery/UploadAttempts.memory"
 import { UploadAttempts } from "@inventory/catalog-domain/Delivery/UploadAttempts.port"
 import { UploadAttempt } from "@inventory/catalog-domain/Delivery/values/UploadAttempt.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -24,25 +25,35 @@ type Failure = UploadKeyReused | StorageUnavailable
 
 const digestOf = (letter: string) => UploadStartDigest.make(`v1:${Str.repeat(letter, 64)}`)
 
-const first = UploadAttempt.make({
-  organizationId: OrganizationId.make("one"),
-  memberId: MemberId.make("dana"),
-  key: UploadKey.make("3f2b8c1e-5d47-4a90-9b6e-0c8a7d21f4b3"),
-  uploadId: ImportId.make("00000000-0000-4000-8000-000000000001"),
-  digest: digestOf("a")
-})
-const another = { uploadId: ImportId.make("00000000-0000-4000-8000-000000000002") }
-const again = UploadAttempt.make(Struct.assign(first, another))
+/** A first begin under the key and a second one that brings its own upload id: a test's key is its own. */
+const beginsOf = (key: string) => {
+  const first = UploadAttempt.make({
+    organizationId: OrganizationId.make("org_prairie"),
+    memberId: MemberId.make("mem_marcus"),
+    key: UploadKey.make(key),
+    uploadId: ImportId.make("00000000-0000-4000-8000-000000000001"),
+    digest: digestOf("a")
+  })
+  const again = UploadAttempt.make(
+    Struct.assign(first, { uploadId: ImportId.make("00000000-0000-4000-8000-000000000002") })
+  )
+  return { first, again }
+}
 
-layer(UploadAttemptsMemory, { buildPerTest: true })("upload attempts in memory", (it) => {
+const colleague = { memberId: MemberId.make("mem_dana") }
+const elsewhere = { organizationId: OrganizationId.make("org_northline"), memberId: MemberId.make("mem_tom") }
+
+/** Declares the tests of a store of upload attempts. */
+export const uploadAttemptsContract = (it: Vitest.Vitest.MethodsNonLive<UploadAttempts>): void => {
   // Breaks when a bind replaces what the key is bound to.
   it.effect(
     "answers a repeated begin the upload it was first bound to",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, UploadAttempts> {
       const attempts = yield* UploadAttempts
+      const { first, again } = beginsOf("3f2b8c1e-5d47-4a90-9b6e-0c8a7d21f4b1")
       const bound = yield* attempts.bind(first)
       const repeated = yield* attempts.bind(again)
-      expect([bound.uploadId, repeated.uploadId]).toEqual([first.uploadId, first.uploadId])
+      expect([bound, repeated]).toEqual([first, first])
     })
   )
 
@@ -51,6 +62,7 @@ layer(UploadAttemptsMemory, { buildPerTest: true })("upload attempts in memory",
     "binds one upload when two begin at once",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, UploadAttempts> {
       const attempts = yield* UploadAttempts
+      const { first, again } = beginsOf("3f2b8c1e-5d47-4a90-9b6e-0c8a7d21f4b2")
       const [one, two] = yield* Effect.all([attempts.bind(first), attempts.bind(again)], { concurrency: 2 })
       expect(one.uploadId).toBe(two.uploadId)
     })
@@ -61,6 +73,7 @@ layer(UploadAttemptsMemory, { buildPerTest: true })("upload attempts in memory",
     "refuses the key for another file, and keeps it for the first",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, UploadAttempts> {
       const attempts = yield* UploadAttempts
+      const { first, again } = beginsOf("3f2b8c1e-5d47-4a90-9b6e-0c8a7d21f4b3")
       yield* attempts.bind(first)
       const otherFile = UploadAttempt.make(Struct.assign(again, { digest: digestOf("b") }))
       const refused = yield* attempts.bind(otherFile).pipe(
@@ -78,11 +91,10 @@ layer(UploadAttemptsMemory, { buildPerTest: true })("upload attempts in memory",
     "keeps the same key of another member and of another organization apart",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, UploadAttempts> {
       const attempts = yield* UploadAttempts
+      const { first, again } = beginsOf("3f2b8c1e-5d47-4a90-9b6e-0c8a7d21f4b4")
       yield* attempts.bind(first)
-      const member = yield* attempts.bind(UploadAttempt.make(Struct.assign(again, { memberId: MemberId.make("eli") })))
-      const organization = yield* attempts.bind(
-        UploadAttempt.make(Struct.assign(again, { organizationId: OrganizationId.make("two") }))
-      )
+      const member = yield* attempts.bind(UploadAttempt.make(Struct.assign(again, colleague)))
+      const organization = yield* attempts.bind(UploadAttempt.make(Struct.assign(again, elsewhere)))
       expect([member.uploadId, organization.uploadId]).toEqual([again.uploadId, again.uploadId])
     })
   )
@@ -92,7 +104,7 @@ layer(UploadAttemptsMemory, { buildPerTest: true })("upload attempts in memory",
     "forgets the attempts of one organization alone",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, UploadAttempts> {
       const attempts = yield* UploadAttempts
-      const elsewhere = { organizationId: OrganizationId.make("two") }
+      const { first, again } = beginsOf("3f2b8c1e-5d47-4a90-9b6e-0c8a7d21f4b5")
       yield* attempts.bind(first)
       yield* attempts.bind(UploadAttempt.make(Struct.assign(first, elsewhere)))
       yield* attempts.forget(first.organizationId)
@@ -101,4 +113,4 @@ layer(UploadAttemptsMemory, { buildPerTest: true })("upload attempts in memory",
       expect([here.uploadId, there.uploadId]).toEqual([again.uploadId, first.uploadId])
     })
   )
-})
+}

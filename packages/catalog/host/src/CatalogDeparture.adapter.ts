@@ -36,6 +36,7 @@ import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"
 import { projectionMarker } from "./ProjectionMarker.table.ts"
 import { teamChannel } from "./TeamChannel.table.ts"
+import { uploadAttempt } from "./UploadAttempt.table.ts"
 
 const inDeletionOrder = [
   confirmPlanPiece,
@@ -49,6 +50,7 @@ const inDeletionOrder = [
   importDraft,
   importUploadChunk,
   importUpload,
+  uploadAttempt,
   importLineRow,
   importFileRow,
   importChangeRow,

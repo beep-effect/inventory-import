@@ -22,6 +22,7 @@ import type { ImportNotFound } from "@inventory/catalog-contract/Import/Import.r
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk, chunkRows, piecesCarry, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import type { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -134,7 +135,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
     "refuses a complete sequence of pieces with fewer rows than declared",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      FileProblem | Forbidden | UploadNotFound | StorageUnavailable,
+      FileProblem | Forbidden | UploadKeyReused | UploadNotFound | StorageUnavailable,
       Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
@@ -166,7 +167,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
     "retries begin, piece and finish with one import and the first accepted piece",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      FileProblem | Forbidden | UploadNotFound | ImportNotFound | StorageUnavailable,
+      FileProblem | Forbidden | UploadKeyReused | UploadNotFound | ImportNotFound | StorageUnavailable,
       Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
@@ -204,6 +205,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
       void,
       | FileProblem
       | Forbidden
+      | UploadKeyReused
       | UploadNotFound
       | ImportNotFound
       | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>
@@ -260,7 +262,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto), { buildPerTest:
     "refuses an undeclared piece and still finishes with the declared piece",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      FileProblem | Forbidden | UploadNotFound | ImportNotFound | StorageUnavailable,
+      FileProblem | Forbidden | UploadKeyReused | UploadNotFound | ImportNotFound | StorageUnavailable,
       Effect.Services<typeof importsEndpoints>
     > {
       const imports = yield* importsEndpoints
@@ -288,6 +290,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto), { buildPerTest:
       void,
       | FileProblem
       | Forbidden
+      | UploadKeyReused
       | UploadNotFound
       | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>
       | StorageUnavailable,

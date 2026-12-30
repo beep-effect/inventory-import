@@ -237,6 +237,7 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
       })
       yield* roundTrip({ table: tables.importLineRow, row: rows.importLineRow, schema: catalogRows.importLineRow })
       yield* roundTrip({ table: tables.teamChannel, row: rows.teamChannel, schema: catalogRows.teamChannel })
+      yield* roundTrip({ table: tables.uploadAttempt, row: rows.uploadAttempt, schema: catalogRows.uploadAttempt })
     })
   )
 })

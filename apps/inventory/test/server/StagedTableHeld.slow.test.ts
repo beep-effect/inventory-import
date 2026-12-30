@@ -18,7 +18,6 @@ import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
@@ -44,7 +43,7 @@ import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, heldStores, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
-import { beginUpload, finishUpload, sendChunk } from "./support/upload.ts"
+import { beginNew, finishUpload, sendChunk } from "./support/upload.ts"
 
 const host = heldStores()
 
@@ -108,7 +107,7 @@ layer(testAppOn(host.models))("The staged table while DraftRows is held back, on
       const table = yield* stage(new File([clean], fileName))
 
       // The file sent whole; DraftRows held back, the finish records the staging and waits.
-      const { id, chunks } = yield* beginUpload({ client, table, key: O.none() }).pipe(marcus)
+      const { id, chunks } = yield* beginNew({ client, table }).pipe(marcus)
       yield* Effect.forEach(
         A.makeBy(chunks.length, (seq) => seq),
         (seq) => sendChunk({ client, id, chunks, seq }),

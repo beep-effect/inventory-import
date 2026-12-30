@@ -247,5 +247,12 @@ export const catalogFixtures = {
     detail: "detail",
     createdAt: at,
     pressId: "00000000-0000-4000-8000-000000000001"
+  },
+  uploadAttempt: {
+    organizationId: "org_prairie",
+    memberId: "mem_marcus",
+    key: "3f2b8c1e-5d47-4a90-9b6e-0c8a7d21f4b3",
+    uploadId: id,
+    digest: "v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
 } satisfies { readonly [K in keyof typeof catalogTables]: (typeof catalogTables)[K]["$inferSelect"] }

@@ -27,6 +27,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, stores } from "./support/database.ts"
 import { head } from "./support/imports.ts"
+import { uploadAttemptsContract } from "./support/uploadAttemptsContract.ts"
 
 const valueBytes = 2_000_000
 const encoder = new TextEncoder()
@@ -76,6 +77,8 @@ const otherMember = Member.make(
 )
 
 layer(stores)("D1 staged uploads", (it) => {
+  uploadAttemptsContract(it)
+
   it.effect(
     "keeps the first upload for a member's key and lets another member use it independently",
     Effect.fnUntraced(function* (): Effect.fn.Return<

@@ -28,6 +28,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { ImportsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import { UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { AttemptAnswer } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import {
   FileProblem,
   Incompleteness,
@@ -82,7 +83,7 @@ const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
       Effect.succeed(
         payload.head.fileName === refusedFile
           ? Result.fail(fileProblem.tooLong({ fileName: refusedFile, part: "Headings" }))
-          : Result.succeed({ id })
+          : Result.succeed(AttemptAnswer.make({ id, stands: "Uploading" }))
       )
     )
     .handle("putChunk", () => Effect.succeed(Result.fail(fileProblem.noRows({ fileName }))))
@@ -173,7 +174,7 @@ describe("the published upload routes", () => {
       const started = yield* send(new Request(uploadUrl, { method: "POST", headers, body: startBody }))
       expect(started.status).toBe(200)
       expect(started.json).toHaveProperty("_tag", "Success")
-      expect(started.json).toHaveProperty("success", { id })
+      expect(started.json).toHaveProperty("success", { id, stands: "Uploading" })
 
       const refusalBody = yield* UnknownValue.FromJson.encodeEffect({
         ...start,

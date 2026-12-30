@@ -181,14 +181,19 @@ export const stage = Effect.fnUntraced(function* (
   const { rows, ...head } = table
   uploads += 1
   const key = yield* nextUploadKey(uploads)
-  const begun = yield* imports.beginUpload({
-    payload: {
-      key,
-      head: UploadHead.make(head),
-      rowCount: rows.length,
-      chunkCount: 1
-    }
-  })
+  const begun = yield* (
+    imports
+      .beginUpload({
+        payload: {
+          key,
+          head: UploadHead.make(head),
+          rowCount: rows.length,
+          chunkCount: 1
+        }
+      })
+      // The key was drawn for this table alone: a refusal of it is a broken test.
+      .pipe(Effect.catchTag("UploadKeyReused", Effect.die))
+  )
   const { id } = yield* Effect.fromResult(begun)
   const put = yield* imports.putChunk({ params: { id }, payload: UploadChunk.make({ seq: 0, rows }) })
   yield* Effect.fromResult(put)

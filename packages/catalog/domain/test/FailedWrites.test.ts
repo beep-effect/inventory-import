@@ -25,6 +25,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -94,7 +95,6 @@ const BreakingStore = Layer.effect(
     const failed: ImportStoreShape["failed"] = (write) =>
       Effect.suspend(() => (MutableRef.get(breaks).line ? died("the failure's line failed") : inner.failed(write)))
     const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
-    const startedUpload: ImportStoreShape["startedUpload"] = inner.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
     const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
@@ -111,7 +111,6 @@ const BreakingStore = Layer.effect(
     const items: ImportStoreShape["items"] = inner.items
     return ImportStore.of({
       recordDownload,
-      startedUpload,
       beginUpload,
       findUpload,
       putChunk,
@@ -187,6 +186,7 @@ const App = Layer.mergeAll(
     Layer.provideMerge(BreakingStore),
     Layer.provideMerge(catalogMemory)
   ),
+  Digest.layerWebCrypto,
   SecureRandom.layerWebCrypto
 )
 

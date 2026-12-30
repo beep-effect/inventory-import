@@ -6,7 +6,6 @@
 
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -38,10 +37,8 @@ layer(catalogMemory)("unfinished uploads in memory", (it) => {
       yield* Effect.fromOption(seen1).pipe(Effect.orDie)
       const seen2 = yield* store.findUpload(second, dana)
       yield* Effect.fromOption(seen2).pipe(Effect.orDie)
-      const seen3 = yield* store.startedUpload({ key: UploadKey.make("first"), actor: dana })
-      expect(seen3).toEqual(O.some(first))
-      const seen4 = yield* store.startedUpload({ key: UploadKey.make("never"), actor: dana })
-      expect(seen4).toEqual(O.none())
+      const again = yield* begin("first")
+      expect(again).toBe(first)
     })
   )
 })

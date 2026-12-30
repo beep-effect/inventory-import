@@ -41,6 +41,7 @@ import { throwInTest } from "@beep/test-throw"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { AttemptAnswer } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
@@ -191,7 +192,7 @@ const worldWith = (holdDelete: boolean) =>
     // The stand-in holds only the endpoints an upload calls: the rest of the client is never reached.
     const client = catalogClientWith({
       imports: {
-        beginUpload: () => step("begin", { id: uploadId }),
+        beginUpload: () => step("begin", AttemptAnswer.make({ id: uploadId, stands: "Uploading" })),
         putChunk: () => step("chunk", { seq: 0, rows: 0 }),
         finishUpload: () =>
           Effect.suspend(() => {

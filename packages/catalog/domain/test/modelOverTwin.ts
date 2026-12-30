@@ -14,10 +14,12 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Struct from "effect/Struct"
+import * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -28,6 +30,7 @@ import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOu
 import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
@@ -291,9 +294,29 @@ const stageOverTwin = Effect.gen(function* () {
   return StageUpload.of({ stage })
 })
 
-const uploadsOverTwin = Effect.sync(() => {
-  const begun: UploadCommandsShape["begun"] = () => Effect.void
-  const discarded: UploadCommandsShape["discarded"] = () => Effect.void
+// An upload the twin holds an import of has finished, one that was cancelled stays so, and any other is on its way.
+const uploadsOverTwin = Effect.gen(function* () {
+  const memory = yield* CatalogMemoryRef
+  const cancelled = MutableHashSet.empty<ImportId>()
+  const begun: UploadCommandsShape["begun"] = ({ uploadId }) =>
+    memory.pipe(
+      Ref.get,
+      Effect.map((state) => {
+        if (MutableHashSet.has(cancelled, uploadId)) return UploadStanding.Enum.Discarded
+        return A.some(state.drafts, (entry) => entry.draft.id === uploadId)
+          ? UploadStanding.Enum.Finished
+          : UploadStanding.Enum.Uploading
+      })
+    )
+  const discarded: UploadCommandsShape["discarded"] = ({ uploadId, actor }) =>
+    memory.pipe(
+      Ref.get,
+      Effect.map((state) => {
+        if (A.some(state.uploads, (entry) => entry.id === uploadId && entry.actorId === actor.id)) {
+          MutableHashSet.add(cancelled, uploadId)
+        }
+      })
+    )
   return UploadCommands.of({ begun, discarded })
 })
 
@@ -423,6 +446,5 @@ export const modelOverTwin: Layer.Layer<CatalogModelPorts, never, CatalogMemoryR
   ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
 /** Every port of the catalog in memory, with the model's over them: what a test of the endpoints runs on. */
-export const catalogOverTwin: Layer.Layer<CatalogModelPorts | Layer.Success<typeof catalogMemory>> = modelOverTwin.pipe(
-  Layer.provideMerge(catalogMemory)
-)
+export const catalogOverTwin: Layer.Layer<CatalogModelPorts | Layer.Success<typeof catalogMemory> | Digest.Digest> =
+  modelOverTwin.pipe(Layer.provideMerge(catalogMemory), Layer.merge(Digest.layerWebCrypto))
