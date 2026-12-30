@@ -1,0 +1,86 @@
+---
+type: History
+title: "Running less that a change cannot fail"
+description: "The reading before the plan was narrowed, what each cut should save by simulation, what the mend to the measure changes, and the replay over merged pull requests."
+---
+
+# Running less that a change cannot fail
+
+The share of billed minutes a change could not fail stood at 17.3%, against a line of 10%. This page holds the reading
+from before the cuts, what each should save, and the replay that shows none of them hides a red check. The reading
+after them comes from at least 20 pull requests merged once they are on `main`.
+
+## Before
+
+Pull requests merged from 13:34 to 20:00 UTC on 29 December 2026, read with `bun run beep ci relevance`: 6,063 billed
+minutes, 1,046.4 of them irrelevant by declared inputs, **17.3%**.
+
+## What each cut should save
+
+**These shares are simulated**, by arithmetic over the minutes of that window. No run has measured them. Each line
+includes the ones above it.
+
+| Cut | Share after it, simulated |
+| --- | --- |
+| The reading, less what had landed on `main` since | 16.4% |
+| `generated:write` takes about two thirds of the time | about 15.5% |
+| `Census.schema.ts` no longer makes every check run: it decides nothing about what runs | about 14% |
+| A task runs only for the workspaces whose inputs changed | about 13% |
+| Jobs that only fetch stored results share runners on `main`'s push after the merge queue | about 11% |
+| Only the workflows that ask for the plan make every check run | about 9.5% |
+
+The last two were agreed first. Benjamin chose [the packing](../../../explorations/ci-sharding/decisions/2026-12-29-jobs-that-only-fetch-results-share-runners-on-main.md)
+by dialog. His answers of 29 November and 5 December already named "the workflows that ask", and the rule was wider than
+his words, so the orchestrator agreed that he need not be asked again.
+
+About 2 points of the 17.3% are root laws that ran though their inputs had not changed. Benjamin decided on 5 December
+that [a law runs only when its inputs changed](../../../explorations/check-selection/decisions/2026-12-05-a-law-runs-when-its-inputs-changed-and-file-laws-by-file.md).
+The plan does not do that yet. It is the next cut if the reading after these misses the line.
+
+## A fault in the measure
+
+One push can bring several merges. The report judged it by the last one's paths alone, so a push that brought code and
+then documents counted as documents. It is now judged by the paths of all of them. The definition is the same.
+
+For the window above:
+
+| Reading | Irrelevant minutes | Share |
+| --- | --- | --- |
+| Before the mend | 1,046.4 | 17.3% |
+| The mend alone (run 52575506748, #2554 with #2555) | 1,012.1 | 16.7% |
+| With 38 jobs read whose times had been missing | 1,047.6 | 17.3% |
+| With `Census.schema.ts` off the list, which judges #2556 more strictly | 1,079.9 | 17.8% |
+
+So **0.6 points of any later drop come from the mend and save nothing**. The other two lines raise the share, since the
+old reading had missed minutes and the narrower rule finds more that a change could not fail.
+
+## The replay
+
+`bun run beep check replay --last 100` classified the last 100 merged pull requests (#2469 to #2572): 354 commits, 166 of
+them with checks. **It would have skipped 132 job runs, none of them red.** It would have run four red jobs in part, and
+each part held every task that failed. The command could not see that second case before: it now reads the log of such a
+job and names a failed task the part leaves out.
+
+A wider run over the last 300 merged pull requests, with a throwaway script around the same rules, classified 1,757
+commits, 677 of them with checks. The plan was narrower on 387. It would have run 72 red jobs in part. Turbo's own line
+in each job's log names the tasks that failed, and every one was in the part.
+
+It would have skipped one red job: "Check, test and build (other workspaces)" on #2402, where `@beep/infra#test` failed.
+That package has since moved to another job, "rest-app-companions", which today's plan starts for that change with
+`@beep/infra` in it. So the failure would still have been seen.
+
+The kinds of change the replay had to hold:
+
+| Change | Pull request | What the plan gives it |
+| --- | --- | --- |
+| A shared package with dependants | #2513, `@beep/glob` | `@beep/glob` and the six workspaces that depend on it, in five jobs |
+| One entry of the lockfile, with four files | #2517 | The app and the CLI: the entry belongs to `@inventory/app` |
+| The lockfile and the root's catalog | #2391 | Everything: the catalog is written for every workspace |
+
+No merged pull request, of 2,407, changed a lockfile entry and nothing else. The tests of the plan hold that case.
+
+## A workflow that is no longer on the list
+
+A change to `fleet-fallow.yml` alone still reaches every root law and each test that reads the workflows, and starts no
+screen or proof. A test of the plan holds that case. Another test fails when a workflow asks for
+the plan, or calls one that does, and is not listed.
