@@ -24,6 +24,7 @@ import { Coverage } from "@inventory/catalog-contract/Comparison/values/Coverage
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
@@ -39,6 +40,7 @@ import type { Operation, Owner } from "../../../../src/web/Offline/Owner.browser
 import { connect, operation } from "../../../../src/web/Offline/Owner.browser.ts"
 import type { Access } from "../../../../src/web/Offline/Permission.browser.ts"
 import { authorize } from "../../../../src/web/Offline/Permission.browser.ts"
+import { hearRefusals, stage } from "../../../../src/web/Offline/SavedWork.browser.ts"
 import { cutoff } from "../../../../src/web/Offline/values/OfflineIndex.value.ts"
 import type { OfflineRefusal } from "../../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { Prepared } from "../../../../src/web/Offline/values/Prepared.value.ts"
@@ -66,6 +68,8 @@ class NotReady extends S.TaggedError<NotReady, { readonly brand: unique symbol }
 const connected = MutableRef.make(O.none<{ readonly owner: Owner; readonly access: Access }>())
 const saved = MutableRef.make(O.none<Draft>())
 const table = MutableRef.make(O.none<StagedTable>())
+/** The worker's own word for its last refusal. The app's page does not pass it on yet. */
+const refusedBecause = MutableRef.make(O.none<string>())
 
 const held = <T>(input: { readonly ref: MutableRef.MutableRef<O.Option<T>>; readonly reason: string }) =>
   Effect.suspend(() => input.ref.pipe(MutableRef.get, Effect.fromOption)).pipe(
@@ -146,6 +150,10 @@ const look = Effect.gen(function* () {
 const open = Effect.gen(function* () {
   const access = yield* authorize({ expected: O.none(), write: false })
   const { feed, row } = access
+  hearRefusals({
+    enrollment: row.enrollment,
+    heard: (because) => MutableRef.set(refusedBecause, O.some(because))
+  })
   const owner = yield* connect({
     enrollment: row.enrollment,
     feed,
@@ -194,6 +202,21 @@ const choose = Effect.gen(function* () {
     Struct.assign(keep(found), {
       rows: O.some(source.start.rowCount),
       saving: timed.saving.pipe(MutableRef.get, O.map(Duration.millis))
+    })
+  )
+})
+
+// The app's own path takes the clean CSV only. This one skips the kept file and saves what the reader gave.
+const keepAlone = Effect.gen(function* () {
+  const { owner } = yield* held({ ref: connected, reason: "The worker is not open" })
+  const file = yield* chosenFile
+  const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
+  const found = yield* readLocalFile({ file, sheet: O.none(), key, onProgress: constVoid })
+  const draft = yield* stage({ owner, file: found })
+  return yield* Effect.fromOption(draft).pipe(
+    Effect.mapBoth({
+      onSuccess: (kept) => Struct.assign(keep(kept), { rows: O.some(kept.source.start.rowCount) }),
+      onFailure: NotReady.because("No draft was saved")
     })
   )
 })
@@ -249,21 +272,32 @@ const run = Ask.match({
   Open: () => open,
   Read: () => read,
   Choose: () => choose,
+  Keep: () => keepAlone,
   Review: () => reviewed,
   Edit: ({ nth }) => edit(nth),
   Look: () => look,
   Compare: ({ sku }) => compare(sku)
 })
 
-const reasonOf = (error: { readonly _tag: string }) =>
+const wordOf = (error: { readonly _tag: string }) =>
   "reason" in error
     ? `${error._tag}: ${error.reason}`
     : "problem" in error
-      ? `${error._tag}: ${error.problem}`
+      ? `${error._tag}: ${FileProblem.is(error.problem) ? error.problem.problem : error.problem}`
       : error._tag
+
+const reasonOf = (error: { readonly _tag: string }) =>
+  refusedBecause.pipe(
+    MutableRef.get,
+    O.match({
+      onNone: () => wordOf(error),
+      onSome: (because) => `${wordOf(error)}, and the worker said ${because}`
+    })
+  )
 
 const answer = Effect.fnUntraced(function* (message: unknown): Effect.fn.Return<Outcome.Encoded, S.SchemaError> {
   const ask = yield* Ask.decodeUnknownEffect(message)
+  MutableRef.set(refusedBecause, O.none())
   const start = yield* Clock.currentTimeMillis
   const outcome = yield* run(ask).pipe(
     Effect.matchEffect({

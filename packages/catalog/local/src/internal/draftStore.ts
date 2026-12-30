@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
@@ -26,6 +27,7 @@ import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/Shar
 
 import type { KeptBecause, Request } from "../Draft.schema.ts"
 import { Change, Command, Compare, Draft, Intent, SharingCommand } from "../Draft.schema.ts"
+import { DraftUnreadable } from "./draftUnreadable.ts"
 import { privateDraft } from "./privateDraft.ts"
 import { readDraft, rewrite, stage } from "./privateRows.ts"
 import type { SharedRows } from "./sharedRows.ts"
@@ -199,12 +201,16 @@ export interface Outcome {
   readonly kept: O.Option<KeptBecause>
 }
 
-const recordOf = Effect.fnUntraced(function* (input: {
-  readonly tx: Builders
+/** The draft with its record, as one transaction reads them. */
+interface Kept {
   readonly draft: O.Option<Draft>
-}): Effect.fn.Return<O.Option<SharedRows>, DatabaseFailure | S.SchemaError> {
-  const { tx, draft } = input
-  return O.isSome(draft) ? yield* readShared({ tx, draftId: draft.value.source.id }) : O.none()
+  readonly shared: O.Option<SharedRows>
+}
+
+const readKept = Effect.fnUntraced(function* (tx: Builders): Effect.fn.Return<Kept, DatabaseFailure | DraftUnreadable> {
+  const draft = yield* readDraft(tx)
+  const shared = O.isSome(draft) ? yield* readShared({ tx, draftId: draft.value.source.id }) : O.none()
+  return { draft, shared }
 })
 
 const isSharing = S.is(SharingCommand)
@@ -216,45 +222,52 @@ const change = Effect.fnUntraced(function* (input: {
   readonly tx: Builders
   readonly request: Request
   readonly command: ChangeCommand
-  readonly current: O.Option<Draft>
+  readonly before: Kept
   readonly guard: Effect.Effect<void, DatabaseFailure>
 }): Effect.fn.Return<O.Option<KeptBecause>, DatabaseFailure | S.SchemaError> {
-  const { tx, request, command, current, guard } = input
+  const { tx, request, command, before, guard } = input
+  const { draft, shared } = before
   if (Command.guards.Stage(command)) {
-    if (O.isSome(current)) return yield* refused()
+    if (O.isSome(draft)) return yield* refused()
     yield* stage({ tx, source: command.source })
     return O.none()
   }
-  const shared = yield* recordOf({ tx, draft: current })
-  if (isSharing(command)) return yield* decide({ tx, draft: current, shared, command })
-  if (O.isNone(current)) return yield* refused()
-  return yield* revise({ pressed: { tx, draft: current.value, shared, request }, command, guard })
+  if (isSharing(command)) return yield* decide({ tx, draft, shared, command })
+  if (O.isNone(draft)) return yield* refused()
+  return yield* revise({ pressed: { tx, draft: draft.value, shared, request }, command, guard })
 })
 
 /**
- * The permission fence runs inside the transaction as well as before dispatch. A failure rolls back the cursor.
+ * The permission fence runs inside the transaction as well as before dispatch. A failure rolls back the cursor. A
+ * damaged draft fails as `DraftUnreadable`, whatever the command was.
  *
  * @category programs
  */
 export const execute = Effect.fn("PrivateDraft.execute")(function* (input: {
   readonly request: Request
   readonly guard: Effect.Effect<void, DatabaseFailure>
-}): Effect.fn.Return<Outcome, DatabaseFailure, Database> {
+}): Effect.fn.Return<Outcome, DatabaseFailure | DraftUnreadable, Database> {
   const db = yield* Database
   const { request, guard } = input
   const { command } = request
   // The copy of the inventory answers this one. A draft has nothing to say about it.
   if (Compare.is(command)) return yield* refused()
-  return yield* db.transaction(
-    Effect.fnUntraced(function* (tx): Effect.fn.Return<Outcome, DatabaseFailure | S.SchemaError> {
+  // The transaction answers one kind of failure, so what the first read found is carried past it.
+  const isDamaged = MutableRef.make(false)
+  const changed = db.transaction(
+    Effect.fnUntraced(function* (tx): Effect.fn.Return<Outcome, DatabaseFailure | DraftUnreadable | S.SchemaError> {
       yield* guard
-      const current = yield* readDraft(tx)
+      const before = yield* readKept(tx).pipe(
+        Effect.tapErrorTag("DraftUnreadable", () => Effect.sync(() => MutableRef.set(isDamaged, true)))
+      )
       const isRead = Command.guards.Read(command)
-      const kept = isRead ? O.none() : yield* change({ tx, request, command, current, guard })
-      const draft = isRead ? current : yield* readDraft(tx)
-      const shared = yield* recordOf({ tx, draft })
+      const kept = isRead ? O.none() : yield* change({ tx, request, command, before, guard })
+      const { draft, shared } = isRead ? before : yield* readKept(tx)
       yield* guard
       return { draft, sharing: O.map(shared, (rows) => rows.draft), kept }
     })
+  )
+  return yield* changed.pipe(
+    Effect.mapError((failure) => (MutableRef.get(isDamaged) ? DraftUnreadable.make({}) : failure))
   )
 })

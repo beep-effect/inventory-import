@@ -162,7 +162,7 @@ it.layer(open)("A refetch", (it) => {
   it.effect(
     "replays old values without showing them, and keeps an unsent edit",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, InventoryReplica | Database | Digest.Digest> {
-      const draft = yield* stageDraft()
+      const draft = yield* stageDraft
       const current = [stored([oak, "13.5"]), stored([pine, "8.5"])]
       const marker = yield* markerMessage({ items: current, position: 2 })
       yield* apply({ messages: [...A.map(current, (fields) => itemMessage({ fields })), marker, upToDate] })

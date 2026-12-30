@@ -28,6 +28,7 @@ import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/va
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 
 import { Intent } from "../Draft.schema.ts"
+import { DraftUnreadable } from "./draftUnreadable.ts"
 import { sharedChoice } from "./sharedChoice.ts"
 import { sharedDraft } from "./sharedDraft.ts"
 
@@ -38,6 +39,8 @@ const sameChoice = S.toEquivalence(SharedChoice)
 
 const refused = () => DatabaseFailure.make({ during: "Transaction" })
 const query = Effect.mapError(refused)
+const unreadable = () => DraftUnreadable.make({})
+const stored = Effect.mapError(unreadable)
 
 /**
  * The saved record of a shared draft as one transaction found it.
@@ -62,13 +65,13 @@ export interface SharedRows {
 export const readShared = Effect.fn("SharedRows.read")(function* (input: {
   readonly tx: Builders
   readonly draftId: Uuid
-}): Effect.fn.Return<O.Option<SharedRows>, DatabaseFailure | S.SchemaError> {
+}): Effect.fn.Return<O.Option<SharedRows>, DatabaseFailure | DraftUnreadable> {
   const { tx, draftId } = input
   const heads = yield* tx.select().from(sharedDraft).where(eq(sharedDraft.draft, draftId)).pipe(query)
   const head = A.head(heads)
   if (O.isNone(head)) return O.none()
   const { opening, paused, run } = head.value
-  const state = yield* StateText.decodeEffect(head.value.state)
+  const state = yield* StateText.decodeEffect(head.value.state).pipe(stored)
   const rows = yield* tx
     .select()
     .from(sharedChoice)
@@ -82,16 +85,18 @@ export const readShared = Effect.fn("SharedRows.read")(function* (input: {
         SharedChoice.make({ id: row.id, opening: row.opening, delivery })
       ),
     { concurrency: 1 }
-  )
-  const intents = yield* Effect.forEach(rows, ({ intent }) => Intent.FromJson.decodeEffect(intent), { concurrency: 1 })
+  ).pipe(stored)
+  const intents = yield* Effect.forEach(rows, ({ intent }) => Intent.FromJson.decodeEffect(intent), {
+    concurrency: 1
+  }).pipe(stored)
   if (!A.every(rows, ({ id }, at) => O.exists(A.get(intents, at), (intent) => intent.id === id)))
-    return yield* refused()
+    return yield* unreadable()
   const draft = yield* SharedDraft.makeEffect({
     draftId,
     sharing: Sharing.make({ state, paused }),
     opening,
     choices
-  }).pipe(query)
+  }).pipe(stored)
   const next = O.match(A.last(rows), { onNone: () => 0, onSome: ({ seq }) => seq + 1 })
   return O.some({ draft, intents, next, run: O.fromNullOr(run) })
 })
