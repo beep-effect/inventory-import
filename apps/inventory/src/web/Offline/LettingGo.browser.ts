@@ -25,6 +25,11 @@ import { Prepared } from "./values/Prepared.value.ts"
 
 const storage = OfflineRefusal.because("Storage")
 
+/** Whether the stored Result was read on this device, of an import that is still there. */
+const wasRead = ({ resultShown, row }: { readonly resultShown: boolean; readonly row: Prepared }): boolean =>
+  !O.exists(row.handover, ({ removed }) => removed) &&
+  (resultShown || (row.pending === 0 && O.exists(row.handover, ({ resultRead }) => resultRead)))
+
 /** Whether the draft may still go, judged and marked while no other tab can write. */
 const mark = (input: {
   readonly expected: Enrollment
@@ -36,8 +41,7 @@ const mark = (input: {
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<boolean, OfflineRefusal> {
       const { draft, resultShown } = input
       const isSame = O.contains(row.file, draft.source.id) && O.contains(row.revision, draft.revision)
-      const wasRead = resultShown || (row.pending === 0 && O.exists(row.handover, ({ resultRead }) => resultRead))
-      if (!isSame || row.pressing || !wasRead) return false
+      if (!isSame || row.pressing || !wasRead({ resultShown, row })) return false
       yield* keep(Prepared.make(Struct.assign(row, { leaving: true })))
       return true
     })

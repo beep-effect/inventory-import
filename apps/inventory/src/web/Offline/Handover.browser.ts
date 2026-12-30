@@ -18,7 +18,7 @@ import type { MemberKey } from "@inventory/kernel/Member"
 
 import type { IndexChange } from "./Index.browser.ts"
 import { readIndex, withIndex } from "./Index.browser.ts"
-import { withoutResult } from "./Sharing.rules.ts"
+import { asRemoved } from "./Sharing.rules.ts"
 import { Handover } from "./values/Handover.value.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
 import type { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
@@ -85,7 +85,8 @@ const rewrite = (
  * **Details**
  *
  * The offline workspace lets its copy go once the Result was read here. A Result shown while a choice is missing from it
- * does not count, for the offline page still has that choice to name.
+ * does not count, for the offline page still has that choice to name. Neither does one shown after the import was removed:
+ * an online tab may show the old Result until it hears of that.
  *
  * @category programs
  */
@@ -103,17 +104,34 @@ export const noteImport = ({
       return Handover.make(
         Struct.assign(known, {
           opening: Num.max(known.opening, opening),
-          resultRead: known.resultRead || complete
+          resultRead: !known.removed && (known.resultRead || complete)
         })
       )
     }
   })
 
 /**
+ * Writes down that the offline page read the import from the server itself, and how often it was confirmed. Only this
+ * takes a removal back. The online page must not, for it may still show what it read before.
+ *
+ * @category programs
+ */
+export const noteFound = ({
+  opening,
+  ...which
+}: Which & { readonly opening: number }): Effect.Effect<void, OfflineRefusal> =>
+  rewrite({
+    ...which,
+    change: ({ known }) =>
+      Handover.make(Struct.assign(known, { opening: Num.max(known.opening, opening), removed: false }))
+  })
+
+/**
  * Forgets that the Result of an import was read here, once the server said that the import is gone. The copy on this
- * device is then the only one, and a Result read before must not let it go.
+ * device is then the only one, and a Result read before must not let it go. The index keeps the removal, so that a page
+ * opened again without a connection knows of it.
  *
  * @category programs
  */
 export const forgetResult = (which: Which): Effect.Effect<void, OfflineRefusal> =>
-  rewrite({ ...which, change: ({ known }) => withoutResult(known) })
+  rewrite({ ...which, change: ({ known }) => asRemoved(known) })

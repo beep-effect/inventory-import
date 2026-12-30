@@ -35,6 +35,13 @@ export class Handover extends S.Opaque<Handover, { readonly brand: unique symbol
         description: "Sharing was on when the offline page last checked. While it is off nothing is sent"
       })
     ),
+    removed: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.annotateKey({
+        description: "The server said that the import is gone. The copy on this device is then the only one"
+      })
+    ),
     resultRead: S.Boolean.annotateKey({ description: "The stored Result was on screen, with no choice left to name" })
   }).pipe(
     $I.annotate("Handover", {
@@ -54,6 +61,7 @@ export declare namespace Handover {
     readonly opening: number
     readonly omitted: number
     readonly offered?: boolean
+    readonly removed?: boolean
     readonly resultRead: boolean
   }
 }

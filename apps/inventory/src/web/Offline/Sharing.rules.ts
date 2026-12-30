@@ -85,13 +85,14 @@ export const handoverOf = (input: {
       omitted,
       offered: input.offered,
       opening: O.match(stored, { onNone: () => opening, onSome: (known) => Num.max(known.opening, opening) }),
+      removed: O.exists(stored, (known) => known.removed),
       resultRead: omitted === 0 && O.exists(stored, (known) => known.resultRead)
     })
   )
 }
 
 /**
- * What this page knows of the shared import after it read how often that was confirmed itself.
+ * What this page knows of the shared import after it read the import itself: it is there, and was confirmed this often.
  *
  * @category converting
  */
@@ -103,7 +104,7 @@ export const withOpening = (input: {
   const { importId, opening } = input
   return O.filter(input.stored, (known) => known.importId === importId).pipe(
     O.orElseSome(() => Handover.make({ importId, opening, omitted: 0, resultRead: false })),
-    O.map((known) => Handover.make(Struct.assign(known, { opening: Num.max(known.opening, opening) })))
+    O.map((known) => Handover.make(Struct.assign(known, { opening: Num.max(known.opening, opening), removed: false })))
   )
 }
 
@@ -128,8 +129,10 @@ export const heldBack = (input: { readonly access: Access; readonly shared: O.Op
   O.exists(input.shared, ({ sharing }) => sharing.paused) ? withPause(input.access) : input.access
 
 /**
- * What this browser knows of an import once the server said that it is gone: no Result of it counts as read.
+ * What this browser knows of an import once the server said that it is gone: no Result of it counts as read, and none
+ * can until the offline page finds the import again.
  *
  * @category converting
  */
-export const withoutResult = (known: Handover): Handover => Handover.make(Struct.assign(known, { resultRead: false }))
+export const asRemoved = (known: Handover): Handover =>
+  Handover.make(Struct.assign(known, { removed: true, resultRead: false }))

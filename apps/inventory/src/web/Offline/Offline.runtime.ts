@@ -39,7 +39,7 @@ import { comparisonPace } from "./Comparing.data.ts"
 import { compareRound } from "./Comparing.rules.ts"
 import { recheck } from "./Enrollment.browser.ts"
 import { record, recordPress, recordSharing, restore, wasToldOfSharing } from "./Files.browser.ts"
-import { forgetResult, noteImport } from "./Handover.browser.ts"
+import { forgetResult, noteFound } from "./Handover.browser.ts"
 import { indexKey } from "./Index.data.ts"
 import { letGo } from "./LettingGo.browser.ts"
 import type { Operation, Owner, Saved } from "./Owner.browser.ts"
@@ -50,7 +50,7 @@ import { readSharedImport } from "./SharedImport.browser.ts"
 import type { OmittedLine, Outcome } from "./SharedOutcome.rules.ts"
 import { confirmsOf, isBeingWritten, omittedLines, storedResult } from "./SharedOutcome.rules.ts"
 import { copyGoneNote } from "./SharedWords.data.ts"
-import { hasUncertain, heldBack, importOf, withOpening, withPause, withoutResult } from "./Sharing.rules.ts"
+import { asRemoved, hasUncertain, heldBack, importOf, withOpening, withPause } from "./Sharing.rules.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import type { Prepared } from "./values/Prepared.value.ts"
@@ -768,7 +768,7 @@ const showRemoved = () => {
   forgetOutcome()
   awaited = false
   shownResult = false
-  handover = O.map(handover, withoutResult)
+  handover = O.map(handover, asRemoved)
 }
 
 /** What an answered read or a failed one changes on the page. Only the server's own word says that the import is gone. */
@@ -788,7 +788,7 @@ const lookAtImport = () => {
     run(
       readSharedImport(which).pipe(
         Effect.tap((view) =>
-          noteImport({ ...which, opening: confirmsOf(view), resultShown: false }).pipe(
+          noteFound({ ...which, opening: confirmsOf(view) }).pipe(
             Effect.ignore({ log: "Debug", message: "The page did not save how often the import was confirmed." })
           )
         ),
@@ -839,7 +839,7 @@ const wasShownHere = (record: SharedDraft) =>
  */
 const mayGo = () =>
   shared().pipe(
-    O.filter(() => !localRegistry.get(removedOnline)),
+    O.filter(() => !localRegistry.get(removedOnline) && !O.exists(handover, ({ removed }) => removed)),
     O.filter((record) => {
       const wasRead = wasShownHere(record) || O.exists(handover, ({ resultRead }) => resultRead)
       return wasRead && !hasUncertain(record) && !O.exists(staying, Eq.equals(record))

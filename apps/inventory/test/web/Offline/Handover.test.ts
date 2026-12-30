@@ -130,6 +130,30 @@ describe("the online Review on the device that has the draft", () => {
     })
   )
 
+  // Breaks when an online tab that still shows the old Result, or a report of the worker, undoes a removal.
+  it.live(
+    "cannot take back that the import was removed, which only a later read of the offline page does",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+      const { device, online, told } = yield* sharing([])
+      const marks = () => O.map(known(device), Struct.pick(["removed", "resultRead"]))
+      const shown = online.noteImport({ member, importId, opening: 1, resultShown: true })
+      yield* shown
+      expect(marks()).toEqual(O.some({ removed: false, resultRead: true }))
+      yield* online.forgetResult({ member, importId })
+      yield* shown
+      expect(marks()).toEqual(O.some({ removed: true, resultRead: false }))
+      O.map(A.last(device.workers), (worker) =>
+        worker.tell(
+          SharedDraft.make(Struct.assign(told, { choices: sharedWith({ device, deliveries: [tooLate] }).choices }))
+        )
+      )
+      yield* until(() => O.exists(known(device), ({ omitted }) => omitted === 1))
+      expect(marks()).toEqual(O.some({ removed: true, resultRead: false }))
+      yield* online.noteFound({ member, importId, opening: 1 })
+      expect(marks()).toEqual(O.some({ removed: false, resultRead: false }))
+    })
+  )
+
   // Breaks when a Result counts as read while the offline page still has a choice to name.
   it.live(
     "says that the Result was read only once no choice is missing from it",
