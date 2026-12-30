@@ -10,9 +10,9 @@ import { Command, Draft, Start } from "@inventory/catalog-local/Draft"
 import { candidate } from "@inventory/catalog-local/Workspace"
 ```
 
-Pass `Start.cases.Serve.make({ enrollment })` to `candidate` after checking the enrollment. The owning page
-answers each permission challenge over the worker’s dedicated port. Only the worker holding the Web Lock
-serves the channel. Address `Command.cases.Read` to the announced owner.
+Pass `Start.cases.Serve.make({ enrollment })` to `candidate` after checking the enrollment. It answers the worker,
+or none when the browser refuses one. The owning page answers each permission challenge over the worker’s dedicated
+port. Only the worker holding the Web Lock serves the channel. Address `Command.cases.Read` to the announced owner.
 Use `Draft.inputs` on the saved draft to restore the review table, mapping and decisions.
 Each change carries the revision on screen. Undo and Redo move the boundary between pending and cancelled actions.
 
