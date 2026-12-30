@@ -77,22 +77,23 @@ const outboxIn = (file: string) =>
     Effect.catchTag("SchemaError", StepThrew.fromCause)
   )
 
-/** Names the change log anew, as the migration that makes it does on a replaced database. Gives how many logs. */
-const renewSourceIn = (file: string) =>
-  Effect.try({
-    try: () => {
-      using db = new DatabaseSync(file, { timeout: 5000 })
-      return Number(db.prepare("UPDATE changeLogHead SET source = lower(hex(randomblob(16)))").run().changes)
-    },
-    catch: StepThrew.fromCause
-  })
+const writeTo =
+  (file: string) =>
+  <Out>(change: (db: DatabaseSync) => Out) =>
+    Effect.try({
+      try: () => {
+        using db = new DatabaseSync(file, { timeout: 5000 })
+        return change(db)
+      },
+      catch: StepThrew.fromCause
+    })
 
 /**
  * Start the journey's local Worker and expose a repeatable read of its shared records. The local D1 provider
  * keeps one SQLite file per database beside its own metadata. Refuse an ambiguous or missing database.
  *
- * `outbox` counts the changes the inventory feed's relay has still to take. `renewSource` is an injected fault: it
- * writes to the database file itself, and stands for a database that was replaced.
+ * `outbox` counts the changes the inventory feed's relay has still to take. `write` changes the database file itself,
+ * behind the app's back, and is for injected faults alone.
  *
  * @category programs
  */
@@ -167,6 +168,6 @@ export const offlineApp = Effect.gen(function* () {
   })
   const counts = database.pipe(Effect.flatMap(countsIn))
   const outbox = database.pipe(Effect.flatMap(outboxIn))
-  const renewSource = database.pipe(Effect.flatMap(renewSourceIn))
-  return { origin, counts, outbox, renewSource, exited }
+  const write = <Out>(change: (db: DatabaseSync) => Out) => Effect.flatMap(database, (file) => writeTo(file)(change))
+  return { origin, counts, outbox, write, exited }
 }).pipe(Effect.withSpan("Journey.offlineApp"))

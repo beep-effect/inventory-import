@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Twenty runs of the feed journey"
-description: "The runs that count, the earlier series that ended at a failed run, what each drill does and what was read on screen."
+description: "Twenty runs of the earlier drills and what they did not show, the series before that ended at a failed run, what each drill does now and what was read on screen."
 ---
 
 # Twenty runs of the feed journey
@@ -9,7 +9,21 @@ description: "The runs that count, the earlier series that ended at a failed run
 The [SPEC](../SPEC.md#acceptance) asks for at least 20 runs of the crash, race and refetch drills, back to back on one
 unchanged revision. Runs 1 to 20 below did that on `e757994ccb`. All 20 passed and none failed.
 
-## The runs
+**They ran the drills as they were then.** A review of the journey found that some drills proved less than this page said, and
+the drills were made stronger afterwards. The 20 runs did not show these things:
+
+- **A change made while Electric was down.** The cost was stored after Electric had come back. A copy that skipped the
+  changes of the gap would have passed.
+- **That a refused copy leaves the screen alone.** The page was often read before it had asked its copy again.
+- **An edit that survives the crash.** The quantity was typed after the crash drill.
+- **A change applied a second time.** The pass after the crash only acknowledged and pruned.
+- **An organization that stops alone,** at an unreadable or a missed change, and **a session that ended.** Neither was in the journey.
+- **A feed of somebody else.** The journey asked whether one was there before it held the lock that starts one. A feed started in
+  that moment could have been taken for its own and removed. None of the runs met one.
+
+[What the drills do](#what-the-drills-do) describes them as they are now. The 20 runs of those are still to be made and are not on this page yet.
+
+## The 20 runs of the earlier drills
 
 Each run is one whole `bun run beep app journey inventory-comparison-feed` at `e757994ccb`, on the shared workstation
 with a local D1, PostgreSQL 18, Electric and Chromium 159. A run starts its own services and removes them at its end.
@@ -100,19 +114,32 @@ to 00:36:59, and after run 8, from 00:49:07 to 01:30:29. Three diagnostic runs a
 | Drill | How the fault is made | What must hold |
 | --- | --- | --- |
 | Relay held back | The relay runs only when the journey calls it | Changed and new rows read "Inventory check pending" and the verified time stays |
-| Crash | The relay pass is interrupted after PostgreSQL has committed and before D1 is told. No process is killed | The next pass repeats the change once, without a second effect |
-| Electric restarted | Its container is stopped and started | The copy is verified again and the unsent edit is kept |
-| Slot lost | Electric is stopped, its replication slot is dropped and it is started again | The same |
-| Missed update | One row of the copy is given an older cost by hand in PostgreSQL | The digest is refused, the verified time stays and the relay rebuilds the copy |
+| Crash | The relay pass is interrupted after PostgreSQL has committed and before D1 is told. No process is killed. The drill then hands the change to the next pass a second time | The row is still the one the first pass wrote, by its PostgreSQL transaction. The entry is pruned and the edit typed before the crash is kept |
+| Electric restarted | Its container is stopped, a cost is stored and relayed, and it is started | The copy is verified again with that cost and the unsent edit is kept |
+| Slot lost | Electric is stopped, its replication slot is dropped, a cost is stored and relayed, and it is started | The browser's place in the copy is refused, it reads from the start, and the rest is the same |
+| Missed update | One row of the copy is given an older cost by hand in PostgreSQL | The digest is refused. A question the page asks after that still shows the old cost and the old verified time. The relay then rebuilds the copy |
 | Log replaced | The change log gets a new source by hand in the local D1 file | The old place is refused and a new generation is read |
 | Member removed | The member is removed while their read is held open | The held read answers 403 without the item |
 | Two organizations | One browser asks for one address as a member of each in turn | Each answer holds that organization's cost alone |
+| Unreadable change, missed change | One waiting entry of the change log is spoiled, and later one is removed, by hand in the local D1 file | Its own organization stops and keeps its last copy. The other takes its change in the same pass. With the entry back, the first goes on |
+| Session ended | Every session is ended by hand in the local D1 file | The read that answered 200 a moment before answers 401 with nothing in it |
+
+After a real crash the relay asks for the changes after the place the copy holds, so it does not apply the change again. It only
+acknowledges and prunes. The journey therefore hands the change over again itself, to show that a repeat writes nothing.
 
 Every run counted no request it did not expect.
 
+Three runs were made while the drills were changed, on code that was not committed. The first two failed, each by a mistake in a new drill.
+The first compared two lists the wrong way round, after the right organization had stopped. The second tried to end a session
+before it began, which the table refuses. The third passed in 270 seconds. After the restart the browser went on from its place, with no
+read from the start. After the lost slot its place was refused once and it read from the start once.
+
+Two more runs were made on committed code, each after `main` was merged in. Both passed, in 257 and 260 seconds. The second is
+of revision `bb44f37227`. These are single runs and do not count towards the 20.
+
 ## What was read on screen
 
-I looked at the pictures of one full run. The journey chose the 25-row sample as the file and typed 3846 in one
+I looked at the pictures of one full run of the earlier drills. The journey chose the 25-row sample as the file and typed 3846 in one
 Quantity cell.
 
 - **Prepare.** While the page asks what it would keep, its button is disabled and reads "Checking what this browser
@@ -124,9 +151,16 @@ Quantity cell.
   check pending". The verified time is the old one.
 - **Relayed.** Ready 23, Needs a decision 1, Already there 1. For SHH-9574 the Unit cost is "$13.45" in Items and
   "$12.33" in this file.
-- **After each fault.** The new stored cost is shown ($14.55, $15.65, $16.75, $17.85, $18.95), the counts are 23, 1
-  and 1, and the quantity typed before the faults still reads 3,846 with one pending action.
+- **After each fault from the restart on.** The new stored cost is shown ($15.65, $16.75, $17.85, $18.95), the counts are 23, 1
+  and 1, and the quantity typed before them still reads 3,846 with one pending action.
 - **Removed member.** "This membership ended. Its local files and unsent changes were removed."
+
+In the first run of the stronger drills I looked at two more pictures. After the crash, SHH-9574 reads "$14.55" in Items and the
+3846 typed before it is there. After the refused digest it still reads "$16.75", and the Ready
+rows in view read "Inventory check pending".
+
+In the run of `bb44f37227` I looked at the pictures after the lost slot and after the replaced log. SHH-9574 reads "$16.75" and
+then "$18.95" in Items. Both show Ready 23, Needs a decision 1, Already there 1, and the 3846 with one pending action.
 
 ## Faults the journey found
 
@@ -141,4 +175,7 @@ an empty cursor, and a route test fails without that. The fix is part of the rev
 - **A review can show a finished check up to ten seconds late.** The page asks for its comparison every ten seconds.
 - **A terminal that is closed during `bun run beep app` can leave services running.** The journey cleans up after a
   failure, not after a hangup.
+- **A journey that is killed while it starts the feed can leave the feed behind.** Its containers and secrets stay, and the
+  next start is refused with the command that removes them, `bun run beep app feed down`. After Ctrl-C in those seconds the
+  started command still cleans up, but no longer holds the lock.
 - All data is synthetic and all services are local. Nothing hosted was tried.

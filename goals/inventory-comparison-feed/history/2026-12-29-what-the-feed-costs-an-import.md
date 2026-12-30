@@ -45,8 +45,8 @@ without the triggers. They were not measured again.
 ## Outbox
 
 Every run of [the journey](2026-12-29-twenty-runs-of-the-feed-journey.md) counted the entries in the local D1: 1 after an
-import of one item, 0 after its relay pass and 0 at the end. A pass prunes at most 500 entries of each organization, so
-a larger import leaves more until later passes.
+import of one item, 0 after its relay pass and 0 at the end. A pass prunes in parts of at most 500
+entries and goes on until a part is short, so one pass also empties the outbox of a larger import. The journey did not try one.
 
 ## First sync
 
