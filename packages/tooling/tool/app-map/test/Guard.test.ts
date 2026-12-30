@@ -748,6 +748,19 @@ layer(NodeServices.layer)("a read rule that lists the operations it allows", (it
       { concurrency: 1 }
     )
   )
+  it.effect("passes a further page of a review's stored items, after a cursor and with the receipts it waits for", () =>
+    Effect.forEach(
+      ownTargets,
+      (file) =>
+        Effect.map(member(file), (send) => {
+          const page = memberLine(
+            '{"_tag":"Request","id":4,"tag":"ImportReviewItems","payload":{"input":{"importId":"i"},"atLeast":[{"stream":"s","version":2}],"after":"NUT-0008"},"headers":[]}'
+          )
+          expect([file, send(page, signInBrowser), send(page, recording)]).toEqual([file, "Pass", "Pass"])
+        }),
+      { concurrency: 1 }
+    )
+  )
   it.effect("refuses a command tag sent with only listed fields, naming the path and the value", () =>
     Effect.forEach(
       ownTargets,
