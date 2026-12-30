@@ -25,6 +25,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 
+import type { WholeReview } from "../Draft/WholeReview.rules.ts"
 import { DraftStanding } from "../Draft/values/DraftStanding.value.ts"
 import type { ImportReviewRead } from "../Draft/values/ImportReviewRead.value.ts"
 import type * as MatchColumn from "../Import/commands/MatchColumn.command.ts"
@@ -103,7 +104,7 @@ export const notTakenBuild = (input: {
 export const matchBuild = Effect.fnUntraced(function* (input: {
   readonly draft: SharedDraft
   readonly id: Uuid
-  readonly read: ImportReviewRead
+  readonly read: WholeReview
   readonly importId: ImportId
   readonly table: StagedTable
   readonly choice: Pick<MappingChoice, "field" | "column">
@@ -269,7 +270,7 @@ export const rowHold = (input: {
 export const editBuild = Effect.fnUntraced(function* (input: {
   readonly draft: SharedDraft
   readonly step: Uuid
-  readonly read: ImportReviewRead
+  readonly read: WholeReview
   readonly importId: ImportId
   readonly table: StagedTable
   readonly row: RowId

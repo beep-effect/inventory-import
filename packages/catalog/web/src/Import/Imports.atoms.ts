@@ -31,6 +31,7 @@ import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-cont
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { wholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { Open } from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
@@ -62,7 +63,6 @@ import { importTableOf, importViewOf, openWorkbookOf, takeBacksOutOf } from "./I
 import { afterImportChange } from "./Imports.data.ts"
 import { putView } from "./Imports.runtime.ts"
 import { askedWhenRefused } from "./ReaderRefused.runtime.ts"
-import { wholeReview } from "./WholeReview.rules.ts"
 
 /** What an import's request can fail with: the endpoint's refusals, and a write not sent after a switch of organization. */
 type ImportEndpointError<K extends keyof Client["imports"]> =

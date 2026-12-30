@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -30,6 +31,8 @@ import * as TestClock from "effect/testing/TestClock"
 import type { DatabaseFailure } from "@beep/pglite/Database"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import { AttemptAnswer } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
@@ -37,7 +40,9 @@ import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProb
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
+import { matchBuild } from "@inventory/catalog-domain/Delivery/ChoiceCommand.rules"
 import { columnsAfter } from "@inventory/catalog-domain/Delivery/ColumnPick.rules"
+import { columnsNow } from "@inventory/catalog-domain/Delivery/UnseenChange.rules"
 import { ChoiceCommand, FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { SendAnswer } from "@inventory/catalog-domain/Delivery/values/SendAnswer.value"
 import { ImportReviewRead } from "@inventory/catalog-domain/Draft/values/ImportReviewRead.value"
@@ -52,13 +57,16 @@ import {
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+import { Source } from "@inventory/catalog-local/Draft"
 
 import type { DraftDeliveryShape, StopReason } from "../src/internal/draftDelivery.ts"
 import { DeliveryStopped, DraftDelivery, FileNotTaken } from "../src/internal/draftDelivery.ts"
 import { layer, memberHeader, modelPath, uploadsPath } from "../src/internal/draftDeliveryHttp.ts"
 import { DeliveryServer } from "../src/internal/draftDeliveryMemory.ts"
+import type { KeptDraft } from "../src/internal/draftRecord.ts"
 import { $I } from "../src/internal/identity.ts"
-import { delivered, newRequest, newWorld, picks, row } from "./deliveredDraft.ts"
+import { Kept, colleagueDecides, delivered, newRequest, newWorld, picks, row } from "./deliveredDraft.ts"
 import { draftSource } from "./savedDraft.ts"
 
 type Failure = DatabaseFailure | S.SchemaError
@@ -394,6 +402,124 @@ describe("a read of the import", () => {
       const { delivery } = yield* talking(none)
       const answer = yield* delivery.read({ importId, after: O.none() }).pipe(Effect.result)
       assertFailure(answer, stopped("NotFound"))
+    })
+  )
+})
+
+/** The file's item as the organization has it: another unit cost than the file's row. */
+const storedItem = (sku: string) =>
+  ItemFields.make({
+    sku,
+    name: "Oak",
+    description: O.none(),
+    category: "Packaging",
+    uom: "EA",
+    unitCost: BigDecimal.fromStringUnsafe("11"),
+    quantityOnHand: 3845,
+    reorderPoint: O.none(),
+    stocking: active,
+    lotTracked: false,
+    tags: [],
+    firstReceivedOn: O.none(),
+    dimensions: O.none(),
+    vendors: []
+  })
+
+const pages = exits(S.Struct({ entries: S.Array(ItemFields), cursor: S.NullOr(S.String) }))
+
+/** A draft whose import a colleague decided on, and that import's review as a server sends it in two answers. */
+const inTwoAnswers = Effect.fnUntraced(function* (choice: "Keep" | "Replace"): Effect.fn.Return<
+  {
+    readonly kept: KeptDraft
+    readonly review: ReturnType<typeof ends>
+    readonly page: ReturnType<typeof ends>
+  },
+  Failure | DeliveryStopped,
+  Scope.Scope
+> {
+  const world = yield* newWorld
+  return yield* Effect.gen(function* () {
+    yield* delivered([])
+    yield* colleagueDecides(Patch.cases.Stored.make({ choice }))
+    const server = yield* DeliveryServer
+    const { imports } = yield* server.state
+    const inMemory = yield* DraftDelivery
+    const [shared] = yield* imports.pipe(HashMap.toEntries, A.head, Effect.fromOption, Effect.orDie)
+    const read = yield* inMemory.read({ importId: shared, after: O.none() })
+    const { kept } = yield* Kept
+    const first = ImportReviewRead.make(
+      Struct.assign(read, { storedItems: [storedItem("AAA-0001")], itemsAfter: O.some("AAA-0001") })
+    )
+    return {
+      kept: yield* kept,
+      review: reviews(Exit.succeed(first)),
+      page: pages(Exit.succeed({ entries: [storedItem("SHH-9574")], cursor: null }))
+    }
+  }).pipe(Effect.provideContext(world))
+})
+
+describe("a read of a review whose stored items come in two answers", () => {
+  // Breaks when the first answer is taken for the whole: the match then goes out, and the import takes the
+  // colleague's decision back without anyone having been told.
+  it.effect.each(["Replace", "Keep"] as const)(
+    "holds a match that would take back a colleague's %s of an item in the second",
+    Effect.fnUntraced(function* (choice): Effect.fn.Return<void, Failure | DeliveryStopped, Scope.Scope> {
+      const { kept, page, review } = yield* inTwoAnswers(choice)
+      const { delivery, heard } = yield* talking((one) =>
+        askedIn(one.body).pipe(Effect.flatMap(({ tag }) => (tag === "ImportReview" ? review(one) : page(one))))
+      )
+      const read = yield* delivery.read({ importId, after: O.none() })
+      const asked = yield* Effect.forEach(heard.current, ({ body }) => askedIn(body), { concurrency: 1 })
+      expect(asked).toMatchObject([
+        { tag: "ImportReview" },
+        { tag: "ImportReviewItems", payload: { after: "AAA-0001" } }
+      ])
+      const built = yield* matchBuild({
+        draft: kept.draft,
+        id: step,
+        read,
+        importId,
+        table: Source.table(kept.source),
+        choice: { field: "unitCost", column: O.none() },
+        device: columnsNow(read).columns
+      })
+      const rows = [{ row, field: "unitCost", part: "Stored", by: O.some("colleague") }]
+      expect(built).toMatchObject({
+        kind: "Held",
+        hold: { why: { kind: "DecisionsLost", field: "unitCost", mine: O.none(), rows } }
+      })
+    })
+  )
+
+  // Breaks when the longest wait is the whole read's: a large import would then never be read, and never sent.
+  it.effect(
+    "waits the longest wait for each answer, not for all of them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure | DeliveryStopped, Scope.Scope> {
+      const { page, review } = yield* inTwoAnswers("Replace")
+      const isAsked = { ImportReview: yield* Deferred.make<void>(), ImportReviewItems: yield* Deferred.make<void>() }
+      const mayAnswer = { ImportReview: yield* Deferred.make<void>(), ImportReviewItems: yield* Deferred.make<void>() }
+      const { delivery } = yield* talking(
+        Effect.fnUntraced(function* (one: Heard): Effect.fn.Return<Response, S.SchemaError> {
+          const { tag } = yield* askedIn(one.body)
+          const [query, answer] =
+            tag === "ImportReview" ? (["ImportReview", review] as const) : (["ImportReviewItems", page] as const)
+          yield* Deferred.succeed(isAsked[query], undefined)
+          yield* Deferred.await(mayAnswer[query])
+          return yield* answer(one)
+        })
+      )
+      const reading = yield* delivery.read({ importId, after: O.none() }).pipe(Effect.forkScoped)
+      yield* Effect.forEach(
+        ["ImportReview", "ImportReviewItems"] as const,
+        (query) =>
+          Deferred.await(isAsked[query]).pipe(
+            Effect.andThen(TestClock.adjust("20 seconds")),
+            Effect.andThen(Deferred.succeed(mayAnswer[query], undefined))
+          ),
+        { concurrency: 1, discard: true }
+      )
+      const read = yield* Fiber.join(reading)
+      expect(A.map(read.storedItems, ({ sku }) => sku)).toEqual(["AAA-0001", "SHH-9574"])
     })
   )
 })

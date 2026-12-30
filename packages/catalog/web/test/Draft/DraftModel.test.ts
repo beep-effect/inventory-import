@@ -32,6 +32,7 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { wholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
@@ -74,7 +75,6 @@ import {
   ReviewActEntry
 } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
-import { wholeReview } from "@inventory/catalog-web/Import/WholeReview.rules"
 import {
   followLiveReviewOf,
   liveReviewHistoryOf,

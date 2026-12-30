@@ -496,7 +496,7 @@ describe("a colleague who was there first", () => {
               editBuild({
                 draft,
                 step: choice,
-                read: ImportReviewRead.make(Struct.assign(read, { groups, namesByChange: { 4: "colleague" } })),
+                read: Struct.assign(read, { groups, namesByChange: { 4: "colleague" } }),
                 importId,
                 table: Source.table(source),
                 row,

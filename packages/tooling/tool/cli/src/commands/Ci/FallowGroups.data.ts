@@ -443,6 +443,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Draft/ImportReview.query.ts",
       "src/Draft/ImportReviewItems.query.ts",
       "src/Draft/ReviewAnswer.rules.ts",
+      "src/Draft/WholeReview.rules.ts",
       "src/Import/TakeBackHistory.rules.ts",
       "src/Import/events/ActWithdrawn.event.ts",
       "src/Import/events/ColumnMatched.event.ts",

@@ -24,7 +24,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 
-import type { ImportReviewRead } from "../Draft/values/ImportReviewRead.value.ts"
+import type { WholeReview } from "../Draft/WholeReview.rules.ts"
 import type { UndoLevel } from "../Draft/values/UndoLevel.value.ts"
 import { sameColumn } from "../Import/Rematch.rules.ts"
 import * as MatchColumn from "../Import/commands/MatchColumn.command.ts"
@@ -55,7 +55,7 @@ const held = (hold: ChoiceHold): ChoiceBuild => ChoiceBuild.cases.Held.make({ ho
 interface TakeBackOf {
   readonly draft: SharedDraft
   readonly id: Uuid
-  readonly read: ImportReviewRead
+  readonly read: WholeReview
   readonly importId: ImportId
   readonly table: StagedTable
   readonly change: number
