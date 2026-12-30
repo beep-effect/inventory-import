@@ -53,7 +53,7 @@ export const watchOne = <A, E, R>(
   // Each member's watch, and what opens it again after a failure that may pass, made with it.
   const perMember = MutableHashMap.empty<
     O.Option<MemberKey>,
-    { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }
+    { readonly read: Watched<A, E>; readonly back: Atom.Atom<boolean> }
   >()
   // How each screen that shows this key now is told that `forgetReads` let go of its watch.
   const showing = MutableHashSet.empty<() => void>()
@@ -73,17 +73,17 @@ export const watchOne = <A, E, R>(
   const forMember: {
     (
       who: O.Option<Member>
-    ): (member: O.Option<MemberKey>) => { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }
+    ): (member: O.Option<MemberKey>) => { readonly read: Watched<A, E>; readonly back: Atom.Atom<boolean> }
     (
       member: O.Option<MemberKey>,
       who: O.Option<Member>
-    ): { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }
+    ): { readonly read: Watched<A, E>; readonly back: Atom.Atom<boolean> }
   } = dual(
     2,
     (
       member: O.Option<MemberKey>,
       who: O.Option<Member>
-    ): { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> } =>
+    ): { readonly read: Watched<A, E>; readonly back: Atom.Atom<boolean> } =>
       perMember.pipe(
         MutableHashMap.get(member),
         O.match({

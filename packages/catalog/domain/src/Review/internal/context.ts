@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -84,6 +85,8 @@ export type Context = {
   readonly fileRows: number
   /** The item the organization already has under this SKU key, if any. A hash lookup: a file can hold 50,000 rows. */
   readonly storedOf: (key: string) => O.Option<ItemFields>
+  /** Whether the organization has an item under this SKU key, its values known here or not. */
+  readonly isStored: (key: string) => boolean
   /** How many rows have exactly this text in this field. */
   readonly countOf: {
     (text: string): (field: Field) => number
@@ -109,6 +112,7 @@ export const makeContext = (input: {
   readonly table: StagedTable
   readonly choices: ReadonlyArray<MappingChoice>
   readonly storedItems: ReadonlyArray<ItemFields>
+  readonly takenKeys: ReadonlyArray<string>
   readonly itemsOf: ItemsOfRow
   readonly suggestions: ReadonlyArray<Suggestion>
 }): Context & { readonly totals: ReadonlyArray<StagedRow>; readonly unusedColumns: ReadonlyArray<UnusedColumn> } => {
@@ -178,12 +182,14 @@ export const makeContext = (input: {
   }
   const used = keepSome(mapping, (match) => O.map(matchedColumn(match), (column) => column.index))
   const stored = HashMap.fromIterable(A.map(input.storedItems, (item) => [skuKey(item), item] as const))
+  const taken = HashSet.fromIterable(input.takenKeys)
   return {
     formatters: input.formatters,
     mapping,
     rows,
     fileRows: fileRows.length,
     storedOf: (key) => HashMap.get(stored, key),
+    isStored: (key) => HashMap.has(stored, key) || HashSet.has(taken, key),
     countOf,
     filledOf,
     dateOrder: { firstReceivedOn: orderOf("firstReceivedOn"), discontinuedOn: orderOf("discontinuedOn") },

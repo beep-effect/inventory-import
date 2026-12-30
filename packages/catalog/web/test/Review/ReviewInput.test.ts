@@ -81,20 +81,27 @@ const modelParts = { createdIds: ["row-2"], suggestions: [stored] }
 
 /**
  * A page whose model answers `ImportReview` with `modelParts` laid on the read it would give, and counts each time it
- * is asked; its HTTP client answers the staged rows, and nothing else.
+ * is asked; `takenKeys` holds the codes it says are taken; its HTTP client answers the staged rows, and nothing else.
  */
 const reviewPage = Effect.fnUntraced(function* (): Effect.fn.Return<
-  { readonly registry: AtomRegistry.AtomRegistry; readonly reads: MutableRef.MutableRef<number> },
+  {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly reads: MutableRef.MutableRef<number>
+    readonly takenKeys: MutableRef.MutableRef<ReadonlyArray<string>>
+  },
   never,
   Scope.Scope
 > {
   const world = yield* modelWorld({ importId, table, owner, members: [owner] })
   const member = yield* world.memberAs(owner)
   const reads = MutableRef.make(0)
+  const takenKeys = MutableRef.make<ReadonlyArray<string>>([])
   const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
     Effect.suspend(() => {
       MutableRef.update(reads, Num.increment)
-      return Effect.map(member.ImportReview(...args), (read) => Struct.assign(read, modelParts))
+      return Effect.map(member.ImportReview(...args), (read) =>
+        Struct.assign(read, { ...modelParts, takenKeys: takenKeys.current })
+      )
     })
   const registry = yield* registryOnTestClock({
     ...registryStart,
@@ -105,7 +112,7 @@ const reviewPage = Effect.fnUntraced(function* (): Effect.fn.Return<
       }
     }
   })
-  return { registry, reads }
+  return { registry, reads, takenKeys }
 })
 
 /** Mounts what the review is worked out from and waits for the model's read and the staged rows. */
@@ -162,6 +169,21 @@ describe("what the review is worked out from", () => {
         O.map(O.all({ first, second }), ({ first, second }) => first === second),
         true
       )
+    })
+  )
+
+  it.effect(
+    "is worked out again when a code was taken since",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { registry, takenKeys } = yield* reviewPage()
+      yield* opened(registry)
+      const keysNow = () => O.map(registry.get(reviewInputOf(importId)), (input) => input.takenKeys)
+      assertSome(keysNow(), [])
+      MutableRef.set(takenKeys, ["aaa-0001"])
+      registry.refresh(importReviewOf(importId))
+      yield* AtomRegistry.getResult(registry, importReviewOf(importId), { suspendOnWaiting: true }).pipe(Effect.orDie)
+      yield* settle
+      assertSome(keysNow(), ["aaa-0001"])
     })
   )
 })

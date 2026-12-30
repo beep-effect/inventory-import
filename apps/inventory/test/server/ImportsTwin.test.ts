@@ -489,7 +489,13 @@ it.effect(
       readonly importId: ImportId
       readonly storedItems: ReadonlyArray<StoredItem>
     }): Effect.fn.Return<Opened> {
-      const compared = { table, storedItems: A.map(input.storedItems, fieldsOf), createdIds: [], suggestions: [] }
+      const compared = {
+        table,
+        storedItems: A.map(input.storedItems, fieldsOf),
+        takenKeys: [],
+        createdIds: [],
+        suggestions: []
+      }
       yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) =>
         Struct.assign(state, {
           compared: HashMap.set(state.compared, input.importId, compared)
@@ -526,6 +532,7 @@ it.effect(
         table,
         storedItems: A.map(input.storedItems, fieldsOf),
         createdIds: [],
+        takenKeys: [],
         suggestions: [],
         itemsOf: itemsOfRow,
         choices: input.read.choices,

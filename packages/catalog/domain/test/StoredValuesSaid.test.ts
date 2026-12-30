@@ -47,6 +47,7 @@ const reviewOf = (input: {
     itemsOf: itemsOfRow,
     choices: [],
     createdIds: [],
+    takenKeys: [],
     suggestions: [],
     decisions: input.decisions,
     storedItems: A.map(input.storedItems, fieldsOf)

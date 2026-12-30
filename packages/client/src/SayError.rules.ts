@@ -920,6 +920,14 @@ const metOf = (error: unknown): O.Option<Met> => {
 }
 
 /**
+ * Whether an answer came that could not be read: cut off on its way, over the client's limit, or of a form the client
+ * does not know. The RPC client gives one reason to all of them, so whether another try helps is not known from it.
+ *
+ * @category predicates
+ */
+export const isUnreadable = (error: unknown): boolean => O.exists(metOf(error), Met.guards.Unreadable)
+
+/**
  * The one defect the model's server sends in place of any failure its Api does not declare (a defect, an undeclared
  * error). The client recognizes the exact message from `internalError`.
  */

@@ -216,7 +216,7 @@ export interface PendingChange<Input> {
      * const model = makeModelAtoms(Stock, { liveClient: () => Layer.succeed(Stock, { count: 4 }) })
      * const view = model.predicted<string, number, never, never, never, never>({
      *   watch: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
-     *   events: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
+     *   events: dual(3, (_stock: typeof Stock.Service, _key: string, _after: number) => Stream.empty),
      *   fold: dual(4, (_key: string, state: number | null, _event: never, _envelope: never) => state)
      * })
      * const change: PendingChange<number> = view.byHand({
@@ -256,7 +256,7 @@ export interface PendingChange<Input> {
      * const model = makeModelAtoms(Stock, { liveClient: () => Layer.succeed(Stock, { count: 4 }) })
      * const view = model.predicted<string, number, never, never, never, never>({
      *   watch: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
-     *   events: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
+     *   events: dual(3, (_stock: typeof Stock.Service, _key: string, _after: number) => Stream.empty),
      *   fold: dual(4, (_key: string, state: number | null, _event: never, _envelope: never) => state)
      * })
      * const change: PendingChange<number> = view.byHand({
@@ -287,7 +287,7 @@ export interface PendingChange<Input> {
 
 /**
  * How a web package follows one view with each press's predicted change on top: the view's `watch` and `events` for
- * a key (`(api, key) => api.ImportStatus.watch(key)`, `(api, key) => api.ImportStatus.events(key)`), and the view's own
+ * a key (`(api, key) => api.ImportStatus.watch(key)`, `(api, key, after) => api.ImportStatus.events(key, { after })`), and the view's own
  * fold of one event (`(key, state, event, envelope) => ImportStatus.evolve(state, { name, event, source, envelope })`,
  * the library's static `View.evolve`), so a predicted event changes the screen as the server's view will.
  *
@@ -298,9 +298,10 @@ export interface PredictedRead<Client, K, S, Ev, Env, E, E2> {
     (key: K): (client: Client) => Stream.Stream<Snapshot<S>, E>
     (client: Client, key: K): Stream.Stream<Snapshot<S>, E>
   }
+  /** The view's entries after a place, and every new one: the page asks for none it cannot have pressed. */
   readonly events: {
-    (key: K): (client: Client) => Stream.Stream<Frame, E2>
-    (client: Client, key: K): Stream.Stream<Frame, E2>
+    (key: K, after: number): (client: Client) => Stream.Stream<Frame, E2>
+    (client: Client, key: K, after: number): Stream.Stream<Frame, E2>
   }
   readonly fold: {
     (state: S | null, event: Ev, envelope: Env): (key: K) => S | null
@@ -397,9 +398,10 @@ export interface Queried<A, E> extends Query<A, E> {
   readonly receiptsOf: (registry: AtomRegistry.AtomRegistry) => ReadonlyArray<Commit>
   /**
    * Asks it again by itself after a failure that may pass (`liveReadMayPass`: the transport, or the store still behind
-   * the write it waited for, `ConsistencyTimeout`), while a screen mounts this (`askedAgainWhenBack`).
+   * the write it waited for, `ConsistencyTimeout`), while a screen mounts this (`askedAgainWhenBack`). True while an
+   * answer that could not be read is about to be asked for once more.
    */
-  readonly back: Atom.Atom<void>
+  readonly back: Atom.Atom<boolean>
 }
 
 /**
@@ -537,6 +539,8 @@ interface Pending<S> {
   readonly member: O.Option<MemberKey>
   /** How many events it predicted: the key's version moves on by as many for a press made after it. */
   readonly events: number
+  /** The place of the snapshot it was pressed on: the entry it makes comes after it. */
+  readonly pressedAt: number
   readonly apply: (state: S | null) => S | null
   /** What the server committed for it, once it has answered: none before. */
   readonly committed: ReadonlyArray<Commit>
@@ -861,8 +865,22 @@ export const makeModelAtoms: {
     const base = watched(view.watch)
     // The presses on their way, per key, in each registry: another page's are never here.
     const changes = perKey((_key: K) => Atom.make<ReadonlyArray<Pending<S>>>([]).pipe(Atom.keepAlive))
+    // Where the entries of the presses still looked for begin: the place shown now, or that of the earliest such press
+    // when the entries are opened again and the snapshot has moved on past it. An import can hold thousands of entries
+    // before it, and the server sends the first frame only after all it was asked for.
+    const lookedForAfter: {
+      (key: K): (registry: AtomRegistry.AtomRegistry) => number
+      (registry: AtomRegistry.AtomRegistry, key: K): number
+    } = dual(2, (registry: AtomRegistry.AtomRegistry, key: K): number =>
+      A.reduce(
+        A.filter(registry.get(changes(key)), (change) => O.isNone(change.eventSeq)),
+        registry.get(base(key)).pipe(AsyncResult.value, O.match({ onNone: () => 0, onSome: ({ cursor }) => cursor })),
+        (earliest, change) => Math.min(earliest, change.pressedAt)
+      )
+    )
     const seen = watched((c: Client, key: K) =>
-      view.events(c, key).pipe(
+      Effect.map(AtomRegistry.AtomRegistry, (registry) => view.events(c, key, lookedForAfter(registry, key))).pipe(
+        Stream.unwrap,
         Stream.map(readFrameOf),
         Stream.tap(
           ReadFrame.match({
@@ -900,7 +918,8 @@ export const makeModelAtoms: {
     const live = perKey((key: K) =>
       Atom.readable((get): ReadonlyArray<Pending<S>> => {
         const snapshot = AsyncResult.value(get(base(key)))
-        get.mount(seen(key))
+        // Opened once the key shows a state: no press is put on before, and its place says where to begin.
+        if (O.isSome(snapshot)) get.mount(seen(key))
         const member = get(memberKey)
         const position = O.flatMap(snapshot, (shown) => O.fromNullOr(shown.position))
         const settled = (change: Pending<S>): boolean =>
@@ -954,7 +973,7 @@ export const makeModelAtoms: {
         made: (
           snapshot: Snapshot<S>,
           version: number
-        ) => O.Option<Omit<Pending<S>, "member" | "committed" | "eventSeq">>
+        ) => O.Option<Omit<Pending<S>, "member" | "committed" | "eventSeq" | "pressedAt">>
       ): (registry: AtomRegistry.AtomRegistry) => void
       (
         registry: AtomRegistry.AtomRegistry,
@@ -962,7 +981,7 @@ export const makeModelAtoms: {
         made: (
           snapshot: Snapshot<S>,
           version: number
-        ) => O.Option<Omit<Pending<S>, "member" | "committed" | "eventSeq">>
+        ) => O.Option<Omit<Pending<S>, "member" | "committed" | "eventSeq" | "pressedAt">>
       ): void
     } = dual(
       3,
@@ -972,14 +991,17 @@ export const makeModelAtoms: {
         made: (
           snapshot: Snapshot<S>,
           version: number
-        ) => O.Option<Omit<Pending<S>, "member" | "committed" | "eventSeq">>
+        ) => O.Option<Omit<Pending<S>, "member" | "committed" | "eventSeq" | "pressedAt">>
       ): void => {
         // Only a key the screen holds is read: reading one it does not would open its watch for nothing.
         if (!registry.getNodes().has(shown(key))) return
         registry.get(shown(key)).pipe(
           AsyncResult.value,
           O.flatMap((snapshot) =>
-            made(snapshot, snapshot.cursor + A.reduce(registry.get(live(key)), 0, (sum, change) => sum + change.events))
+            made(
+              snapshot,
+              snapshot.cursor + A.reduce(registry.get(live(key)), 0, (sum, change) => sum + change.events)
+            ).pipe(O.map((change) => ({ ...change, pressedAt: snapshot.cursor })))
           ),
           O.map((change) =>
             registry.update(

@@ -215,6 +215,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Review/NotImported.rules.ts",
       "src/Review/ReviewFold.rules.ts",
       "src/Review/ReviewReply.rules.ts",
+      "src/Review/StoredUnderFile.rules.ts",
       "src/Review/UndoingGroup.transition.ts",
       "src/Upload/ForgetUpload.rewrite.ts",
       "src/Upload/Upload.aggregate.ts",

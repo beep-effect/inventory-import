@@ -26,7 +26,13 @@ import { followAnswerOf, resultAnswerOf } from "../Result/ResultRead.atoms.ts"
 import { ResultShown } from "../Result/ResultShown.component.tsx"
 import { UploadStep } from "../Upload/UploadStep.screen.tsx"
 import { importInAddress, stepInAddress } from "./ImportAddress.rules.ts"
-import { followRemovalOf, noImport, nothingToFollow, readAgainWhenBackOf } from "./ImportPage.atoms.ts"
+import {
+  followRemovalOf,
+  importReviewSaidOf,
+  noImport,
+  nothingToFollow,
+  readAgainWhenBackOf
+} from "./ImportPage.atoms.ts"
 import { importStepOf, stepAddress } from "./ImportPage.rules.ts"
 import { ImportPageBody } from "./ImportPageBody.component.tsx"
 import { ImportPageSkeleton } from "./ImportPageSkeleton.component.tsx"
@@ -84,6 +90,14 @@ export function ImportPage() {
     )
   )
 
+  // The Review step's own read: followed only while it is the step drawn, and once the import and its rows are here.
+  const reviewRead = useAtomValue(
+    importId.pipe(
+      O.filter(() => ImportStep.is.review(step) && O.isSome(view.data) && O.isSome(table.data)),
+      O.match({ onNone: () => noImport, onSome: importReviewSaidOf })
+    )
+  )
+
   // The stepper hands back the value of one of the steps, as text.
   const go = (value: string) =>
     ImportStep.decodeUnknownOption(value).pipe(
@@ -98,6 +112,7 @@ export function ImportPage() {
       malformed={malformed}
       view={view}
       table={table}
+      review={openedOf({ read: reviewRead, isGone: () => false })}
       skeleton={skeleton}
       drawStep={drawStep}
     />

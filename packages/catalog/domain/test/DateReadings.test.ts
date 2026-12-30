@@ -55,6 +55,7 @@ const dateProposals = (lines: ReadonlyArray<{ readonly received: string; readonl
     storedItems: [],
     createdIds: [],
     itemsOf: itemsOfRow,
+    takenKeys: [],
     suggestions: []
   })
   return A.map(reviewed.rows, (row) => A.filter(row.proposals, (proposal) => isDateField(proposal.field)))

@@ -199,7 +199,8 @@ export const itemsOfRow: ItemsOfRow = oneItemPerRow
 
 /**
  * What a review knows of a file nothing has happened to yet: no row an earlier confirm of it created, each row read
- * as items by `itemsOfRow`, and no stored suggestion. A caller that has none of the three spreads it into `review`.
+ * as items by `itemsOfRow`, no stored suggestion, and no SKU taken by an item `storedItems` leaves out. A caller that
+ * has none of the four spreads it into `review`.
  *
  * @category constants
  */
@@ -207,7 +208,8 @@ export const noHistory: {
   readonly createdIds: ReadonlyArray<string>
   readonly itemsOf: ItemsOfRow
   readonly suggestions: ReadonlyArray<Suggestion>
-} = { createdIds: [], itemsOf: itemsOfRow, suggestions: [] }
+  readonly takenKeys: ReadonlyArray<string>
+} = { createdIds: [], itemsOf: itemsOfRow, suggestions: [], takenKeys: [] }
 
 const problemFields = {
   field: S.Option(Field),
@@ -1055,7 +1057,7 @@ const problemsOf: {
     )
     const key = skuKey({ sku: values.sku })
     const taken: ReadonlyArray<Problem> =
-      Str.isNonEmpty(key) && O.isSome(ctx.storedOf(key)) && skuKey({ sku: row.file.sku }) !== key
+      Str.isNonEmpty(key) && ctx.isStored(key) && skuKey({ sku: row.file.sku }) !== key
         ? [
             Problem.make({
               kind: "Stored",
@@ -1286,8 +1288,13 @@ export const review = (input: {
   readonly table: StagedTable
   readonly choices: ReadonlyArray<MappingChoice>
   readonly decisions: SavedDecisions
-  /** The organization's items that share a SKU with a row of the file (or with a SKU the person typed). */
+  /** The organization's items that share a SKU with a row of the file, whole; any other of them may be here too. */
   readonly storedItems: ReadonlyArray<ItemFields>
+  /**
+   * The SKU keys of the organization's items that `storedItems` leaves out: a SKU typed over a row's own is refused
+   * when an item has it. None when `storedItems` holds every item a row can name.
+   */
+  readonly takenKeys: ReadonlyArray<string>
   /**
    * The ids (`rowId`) of rows an earlier confirm of this same import created. They are already there, whatever
    * their SKU.
@@ -1648,6 +1655,7 @@ export const recheckRow = (input: {
   readonly table: StagedTable
   readonly choices: ReadonlyArray<MappingChoice>
   readonly storedItems: ReadonlyArray<ItemFields>
+  readonly takenKeys: ReadonlyArray<string>
   readonly itemsOf: ItemsOfRow
   readonly suggestions: ReadonlyArray<Suggestion>
 }): ((row: {
@@ -1741,6 +1749,7 @@ export const firstDecisions = (input: {
     ...input,
     decisions: {},
     storedItems: [],
+    takenKeys: [],
     createdIds: [],
     suggestions: []
   })
@@ -1775,6 +1784,7 @@ export const needsAtStart = ({
     choices: [],
     decisions: firstDecisions({ table, choices: [], mode: ruleFixes, itemsOf }),
     storedItems: [],
+    takenKeys: [],
     createdIds: [],
     suggestions: [],
     itemsOf

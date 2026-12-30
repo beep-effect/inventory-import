@@ -73,7 +73,7 @@ export const undoneAt: {
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
    *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
-   *   storedItems: [], createdIds: [], suggestions: []
+   *   storedItems: [], takenKeys: [], createdIds: [], suggestions: []
    * }))
    *
    * undoneAt("row-3")(read) // => 0
@@ -100,7 +100,7 @@ export const undoneAt: {
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
    *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
-   *   storedItems: [], createdIds: [], suggestions: []
+   *   storedItems: [], takenKeys: [], createdIds: [], suggestions: []
    * }))
    *
    * undoneAt(read, "row-2") // => 3
@@ -135,7 +135,7 @@ export const coveredAfter: {
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
    *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
-   *   storedItems: [], createdIds: [], suggestions: []
+   *   storedItems: [], takenKeys: [], createdIds: [], suggestions: []
    * }))
    *
    * coveredAfter("row-2", 4)(read) // => false
@@ -162,7 +162,7 @@ export const coveredAfter: {
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
    *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
    *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
-   *   storedItems: [], createdIds: [], suggestions: []
+   *   storedItems: [], takenKeys: [], createdIds: [], suggestions: []
    * }))
    *
    * coveredAfter(read, "row-2", 3) // => true
