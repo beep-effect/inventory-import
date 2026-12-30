@@ -142,6 +142,7 @@ export const decide: {
         kept: cmd.kept,
         keptReplaced: cmd.keptReplaced,
         keptRows: cmd.keptRows,
+        undoneRows: cmd.undoneRows,
         by: actor.memberId
       })
     ]

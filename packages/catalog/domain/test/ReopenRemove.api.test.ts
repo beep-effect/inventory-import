@@ -371,7 +371,8 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
         restored: 0,
         kept: 0,
         keptReplaced: 0,
-        keptRows: []
+        keptRows: [],
+        undoneRows: []
       })
       yield* member.ReopenImport({ importId, seen: 2 }).pipe(Effect.flatMap(applied))
       const reopened = yield* activity

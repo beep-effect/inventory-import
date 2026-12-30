@@ -1639,7 +1639,8 @@ it.effect(
       restored: 0,
       kept: 1,
       keptReplaced: 0,
-      keptRows: [ItemKept.make({ row: RowId.make("row-12"), why: "CreatedChangedSince" })]
+      keptRows: [ItemKept.make({ row: RowId.make("row-12"), why: "CreatedChangedSince" })],
+      undoneRows: [RowId.make("row-13")]
     }
     return story(
       Story.given(

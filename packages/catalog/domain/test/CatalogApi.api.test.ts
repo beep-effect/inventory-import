@@ -173,7 +173,8 @@ const cases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unknown>
         restored: 0,
         kept: 0,
         keptReplaced: 0,
-        keptRows: []
+        keptRows: [],
+        undoneRows: []
       })
     ),
   ReopenImport: (client) => answer(client.ReopenImport({ importId, seen: 0 })),

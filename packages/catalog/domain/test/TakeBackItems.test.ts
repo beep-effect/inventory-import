@@ -24,6 +24,7 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -41,10 +42,13 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
@@ -54,6 +58,7 @@ import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/Stag
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+import type { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { CatalogueHistory } from "@inventory/catalog-domain/Import/CatalogueHistory.external"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
@@ -84,6 +89,7 @@ import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
+import type { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRowsState.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
@@ -614,7 +620,13 @@ const replacedTwice = Effect.fnUntraced(function* (): Effect.fn.Return<void, Sto
     Story.then(
       life,
       ImportTakenBack.Event.make({ ...walk, by, change: 4, since: 0 }),
-      ItemsTakenBack.Event.make({ ...walk, by, takeBack: 4, keptRows: [] })
+      ItemsTakenBack.Event.make({
+        ...walk,
+        by,
+        takeBack: 4,
+        keptRows: [],
+        undoneRows: [RowId.make(`row-${update.rowNumber}`)]
+      })
     ),
     Story.then(
       boltLife,
@@ -625,7 +637,9 @@ const replacedTwice = Effect.fnUntraced(function* (): Effect.fn.Return<void, Sto
     Story.saga(
       TakeBackItems,
       `takeback:${importId}:4`,
-      WalkStatus.Completed({ result: TakeBackWalk.make({ ...walk, keptRows: [] }) })
+      WalkStatus.Completed({
+        result: TakeBackWalk.make({ ...walk, keptRows: [], undoneRows: [RowId.make(`row-${update.rowNumber}`)] })
+      })
     )
   )
 })
@@ -1071,7 +1085,9 @@ describe("TakeBackItems, when an object it needs cannot be reached", () => {
       yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 60 })
       const status = yield* many.walk
       expect(status).toEqual(
-        WalkStatus.Completed({ result: { removed: 0, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] } })
+        WalkStatus.Completed({
+          result: TakeBackWalk.make({ removed: 0, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
+        })
       )
       expect(memory.control.deaths).toEqual([])
     }, Effect.scoped)
@@ -1096,158 +1112,355 @@ const chainTable = stagedTableOf({
 const chainConfirm = (rowNumber: number) =>
   ConfirmId.make(`00000000-0000-4000-8000-0000000003${Str.padStart(2, "0")(`${rowNumber}`)}`)
 
+/** What a take-back leaves stored of its import. */
+type TookBack = {
+  readonly status: unknown
+  readonly batches: ImportBatchesState
+  readonly outcomes: ReadonlyArray<BatchOutcome>
+}
+
+/** What a test presses on one import that is confirmed, reopened and confirmed again. */
+type Reopening = {
+  readonly items: Context.Service.Shape<typeof Item>
+  /** The organization's stored row of a SKU. */
+  readonly stored: (sku: string) => Effect.Effect<O.Option<ItemRow>>
+  /** Stores an item from another import, before this one. */
+  readonly seed: (item: ItemFields) => Effect.Effect<void>
+  /** Confirms the file as its review reads with these decisions, reopening it first when it was confirmed before. */
+  readonly confirm: (press: {
+    readonly commandId: ConfirmId
+    readonly turn: number
+    readonly decisions: SavedDecisions
+  }) => Effect.Effect<ConfirmPlan, StorageUnavailable>
+  /** Takes the import back once, after so many confirms, and gives what is stored of it. */
+  readonly takeBack: (confirms: number) => Effect.Effect<TookBack, StorageUnavailable>
+  readonly outcomes: Effect.Effect<ReadonlyArray<BatchOutcome>>
+  readonly life: Effect.Effect<ImportState.State, StorageUnavailable>
+  /** Delivers what is queued. */
+  readonly settled: Effect.Effect<void>
+}
+
+/** Stages `table` as import `of` on a take-back model of its own. */
+const reopeningOf = Effect.fnUntraced(function* (input: {
+  readonly of: ImportId
+  readonly table: StagedTable
+}): Effect.fn.Return<Reopening, StorageUnavailable, Scope.Scope> {
+  const { of, table } = input
+  const memory = InMemory.make({ manual: true })
+  const model = yield* modelOver({ memory, walk: TakeBackItemsLive, rows: itemRowsMemory })
+  const imports = Context.get(model, Import)
+  const items = Context.get(model, Item)
+  const rows = Context.get(model, ItemRowsMemory)
+  const batches = Context.get(model, ImportBatchesMemory)
+  const settled = Effect.repeat(tickOf(memory), { times: 6 })
+  const heldRows = rows.ref.pipe(
+    Ref.get,
+    Effect.map((state) => state.rows)
+  )
+  const stored: Reopening["stored"] = (sku) => Effect.map(heldRows, HashMap.get(`${organizationId}/${sku}`))
+  const outcomes = batches.ref.pipe(
+    Ref.get,
+    Effect.flatMap((state) => state.outcomes.pipe(HashMap.get(of), Effect.fromOption)),
+    Effect.orDie,
+    Effect.map(A.sortWith(({ rowNumber }) => rowNumber, Order.Number))
+  )
+  yield* imports
+    .import(
+      Import.ref(of),
+      [
+        ImportStaged.Event.make({
+          organizationId,
+          fileName: table.fileName,
+          rows: table.rows.length,
+          columns: "by heading",
+          by
+        })
+      ],
+      { commandId: `stage-${table.fileName}` }
+    )
+    .pipe(Effect.orDie)
+  const seed: Reopening["seed"] = Effect.fnUntraced(function* (item: ItemFields): Effect.fn.Return<void> {
+    const fields = yield* itemText.encodeEffect(item).pipe(Effect.orDie)
+    yield* items
+      .send(
+        CreateItem.Command.make({
+          organizationId,
+          sku: item.sku,
+          fields,
+          version: "original",
+          importId: seedImport,
+          confirm: "seed",
+          row: 1,
+          part: 0
+        })
+      )
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    yield* settled
+  })
+  const confirm: Reopening["confirm"] = Effect.fnUntraced(function* ({
+    commandId,
+    decisions,
+    turn
+  }): Effect.fn.Return<ConfirmPlan, StorageUnavailable> {
+    const seen = turn * 2
+    if (turn > 0) {
+      yield* imports
+        .send(ReopenImport.Command.make({ importId: of, seen: seen - 1 }))
+        .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    }
+    const held = yield* Effect.map(heldRows, (all) => all.pipe(HashMap.values, A.fromIterable))
+    const storedItems = yield* Effect.forEach(held, (row) => ItemFields.FromJson.decodeEffect(row.fields), {
+      concurrency: 1
+    }).pipe(Effect.orDie)
+    const mine = A.filter(held, (row) => row.importId === of)
+    const plan = confirmPlan({
+      draft: of,
+      review: review({
+        formatters: englishReviewFormatters,
+        table,
+        itemsOf: itemsOfRow,
+        choices: [],
+        createdIds: A.map(mine, ({ row }) => `row-${row}`),
+        suggestions: [],
+        decisions,
+        storedItems
+      }),
+      authors: {}
+    })
+    // Every replaced item stands on the version the review read.
+    const replacements = A.flatMap(A.filter(plan.rows, PlannedRow.guards.Update), ({ rowNumber, sku }: PlannedRow) =>
+      A.map(
+        A.filter(held, (one) => one.item === `${organizationId}/${sku}`),
+        ({ version }) =>
+          StagedReplacement.make({
+            row: RowId.make(`row-${rowNumber}`),
+            itemId: ItemId.make("00000000-0000-4000-8000-000000000003"),
+            revision: turn + 1,
+            version: O.some(version)
+          })
+      )
+    )
+    const pressed = { seen, planAt: seen, shown: "reviewed" }
+    yield* Context.get(model, ConfirmPlanStore).stage({
+      organizationId,
+      plan: StagedConfirmPlan.make({ ...pressed, commandId, digest: "reviewed", plan, replacements })
+    })
+    yield* imports
+      .send(
+        ConfirmImport.Command.make({
+          ...pressed,
+          importId: of,
+          planId: commandId,
+          plan: "reviewed",
+          created: A.countBy(plan.rows, PlannedRow.guards.Ready),
+          updated: A.countBy(plan.rows, PlannedRow.guards.Update),
+          already: A.countBy(plan.rows, PlannedRow.guards.Already),
+          notImported: A.countBy(plan.rows, PlannedRow.guards.NotImported)
+        }),
+        { commandId }
+      )
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    yield* settled
+    return plan
+  })
+  const takeBack: Reopening["takeBack"] = Effect.fnUntraced(function* (
+    confirms: number
+  ): Effect.fn.Return<TookBack, StorageUnavailable> {
+    const seen = confirms * 2 - 1
+    yield* imports
+      .send(TakeBackImport.Command.make({ importId: of, seen, kept: 0, keptReplaced: 0 }))
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    yield* settled
+    const status = yield* Context.get(model, TakeBackItems).get(`takeback:${of}:${seen + 1}`).status
+    const state = yield* Ref.get(batches.ref)
+    const became = yield* outcomes
+    return { status, batches: state, outcomes: became }
+  })
+  return {
+    items,
+    stored,
+    seed,
+    confirm,
+    takeBack,
+    outcomes,
+    life: imports.get(Import.ref(of)),
+    settled: Effect.asVoid(settled)
+  }
+})
+
+/** Dana's edit of a stored item, over the version it is on. */
+const editedByDana = Effect.fnUntraced(function* (input: {
+  readonly on: Reopening
+  readonly sku: string
+}): Effect.fn.Return<void> {
+  const held = yield* Effect.flatMap(input.on.stored(input.sku), Effect.fromOption).pipe(Effect.orDie)
+  const fields = yield* ItemFields.FromJson.decodeEffect(held.fields).pipe(
+    Effect.map((item) => ItemFields.make(Struct.assign(item, { name: "Edited by Dana" }))),
+    Effect.flatMap(itemText.encodeEffect),
+    Effect.orDie
+  )
+  yield* input.on.items
+    .send(
+      ReplaceItem.Command.make({
+        organizationId,
+        sku: input.sku,
+        expect: held.version,
+        fields,
+        version: "edited",
+        importId: seedImport,
+        confirm: "edit"
+      })
+    )
+    .pipe(Effect.provideService(CurrentActor, editor), Effect.orDie)
+  yield* input.on.settled
+})
+
+const became = (outcomes: ReadonlyArray<BatchOutcome>) =>
+  A.map(outcomes, ({ outcome, rowNumber }) => [rowNumber, outcome])
+
+const twiceImport = ImportId.make("00000000-0000-4000-8000-000000000251")
+// The crate is new, the bolt replaces a stored one, the nut is stored as the file has it, and two rows have no name.
+const twiceTable = stagedTableOf({
+  fileName: "twice.csv",
+  headings: ["SKU", "Name", "Category", "Unit", "Cost"],
+  lines: [
+    { SKU: "AAA-0001", Name: "Crate", Category: "packaging", Unit: "EA", Cost: "2" },
+    { SKU: "AAA-0002", Name: "Bolt", Category: "components", Unit: "EA", Cost: "1" },
+    { SKU: "AAA-0003", Name: "Nut", Category: "components", Unit: "EA", Cost: "1" },
+    { SKU: "AAA-0004", Name: "", Category: "components", Unit: "EA", Cost: "1" },
+    { SKU: "AAA-0005", Name: "", Category: "components", Unit: "EA", Cost: "1" }
+  ]
+})
+
+describe("TakeBackItems, an import confirmed, reopened, settled further and confirmed again", () => {
+  it.effect(
+    "one take-back reads taken back on every row it undid, whichever confirm wrote it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+      const twice = yield* reopeningOf({ of: twiceImport, table: twiceTable })
+      yield* Effect.forEach(confirmStock, (item) => twice.seed(fieldsOf(item)), { concurrency: 1, discard: true })
+      const replaces = { "row-3": RowDecision.fromFlags({ stored: "Replace" }) }
+      yield* twice.confirm({ commandId: confirmId, turn: 0, decisions: replaces })
+      const first = yield* twice.outcomes
+      expect(became(first)).toEqual([
+        [2, "Created"],
+        [3, "Updated"],
+        [4, "Already"],
+        [5, "NotImported"],
+        [6, "NotImported"]
+      ])
+      const named = { "row-5": RowDecision.fromFlags({ edits: { name: "Washer" } }) }
+      yield* twice.confirm({ commandId: secondConfirm, turn: 1, decisions: { ...replaces, ...named } })
+      const second = yield* twice.outcomes
+      // Nothing more was written for the crate and the bolt: the second confirm finds them there.
+      expect(became(second)).toEqual([
+        [2, "Already"],
+        [3, "Already"],
+        [4, "Already"],
+        [5, "Created"],
+        [6, "NotImported"]
+      ])
+      const back = yield* twice.takeBack(2)
+      expect(back.status).toMatchObject({ result: { removed: 2, restored: 1, kept: 0, keptReplaced: 0 } })
+      expect(O.map(A.last(back.batches.lines), ({ detail }) => detail)).toEqual(
+        O.some("twice.csv: removed 2 items, restored 1 item it had replaced")
+      )
+      expect(became(back.outcomes)).toEqual([
+        [2, "TakenBack"],
+        [3, "TakenBack"],
+        [4, "Already"],
+        [5, "TakenBack"],
+        [6, "NotImported"]
+      ])
+      // Only the rows the first confirm wrote are named: the last one's say themselves that it wrote them.
+      expect(back.status).toMatchObject({ result: { undoneRows: ["row-3", "row-2"] } })
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a row it kept says so, whether a later confirm found it there or replaced it over the edit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+      const twice = yield* reopeningOf({ of: twiceImport, table: twiceTable })
+      yield* Effect.forEach(confirmStock, (item) => twice.seed(fieldsOf(item)), { concurrency: 1, discard: true })
+      const decisions = { "row-3": RowDecision.fromFlags({ stored: "Replace" }) }
+      yield* twice.confirm({ commandId: confirmId, turn: 0, decisions })
+      yield* editedByDana({ on: twice, sku: "AAA-0001" })
+      yield* editedByDana({ on: twice, sku: "AAA-0002" })
+      yield* twice.confirm({ commandId: secondConfirm, turn: 1, decisions })
+      const second = yield* twice.outcomes
+      expect(became(A.take(second, 2))).toEqual([
+        [2, "Already"],
+        [3, "Updated"]
+      ])
+      const back = yield* twice.takeBack(2)
+      // The second replacement of the bolt is put back, onto Dana's edit; the first is kept under it.
+      expect(back.status).toMatchObject({
+        result: { removed: 0, restored: 1, kept: 1, keptReplaced: 1, undoneRows: [] }
+      })
+      expect(A.map(A.take(back.outcomes, 2), ({ outcome, reason }) => [outcome, reason])).toEqual([
+        ["Already", OutcomeReason.cases.KeptChangedSince.make({ sku: "AAA-0001" })],
+        ["Updated", OutcomeReason.cases.KeptChangedSince.make({ sku: "AAA-0002" })]
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "an import confirmed once and taken back names no row, so its event is stored as it always was",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable | S.SchemaError, Scope.Scope> {
+      const once = yield* reopeningOf({ of: twiceImport, table: twiceTable })
+      yield* once.confirm({ commandId: confirmId, turn: 0, decisions: {} })
+      const back = yield* once.takeBack(1)
+      expect(back.status).toMatchObject({ result: { removed: 3, undoneRows: [] } })
+      expect(became(A.take(back.outcomes, 3))).toEqual([
+        [2, "TakenBack"],
+        [3, "TakenBack"],
+        [4, "TakenBack"]
+      ])
+    }, Effect.scoped)
+  )
+})
+
 describe("TakeBackItems, one item replaced by every row of a file in turn", () => {
   it.effect(
     "one take-back walks all twelve replacements back, and the item is as it was before the first",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-      const memory = InMemory.make({ manual: true })
-      const model = yield* modelOver({ memory, walk: TakeBackItemsLive, rows: itemRowsMemory })
-      const imports = Context.get(model, Import)
-      const items = Context.get(model, Item)
-      const settled = Effect.repeat(tickOf(memory), { times: 6 })
+      const chain = yield* reopeningOf({ of: chainImport, table: chainTable })
       const itemAt = Item.ref(`${organizationId}/${chainSku}`)
-      const rows = Context.get(model, ItemRowsMemory)
-      const stored = rows.ref.pipe(
-        Ref.get,
-        Effect.map((state) => HashMap.get(state.rows, `${organizationId}/${chainSku}`))
-      )
       const bolt = yield* Effect.fromOption(A.head(confirmStock)).pipe(Effect.orDie)
-      const original = ItemFields.make(Struct.assign(fieldsOf(bolt), { sku: chainSku, name: "Before the import" }))
-      const originalText = yield* itemText.encodeEffect(original).pipe(Effect.orDie)
-      yield* items
-        .send(
-          CreateItem.Command.make({
-            organizationId,
-            sku: chainSku,
-            fields: originalText,
-            version: "original",
-            importId: seedImport,
-            confirm: "seed",
-            row: 1,
-            part: 0
-          })
-        )
-        .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
-      yield* imports
-        .import(
-          Import.ref(chainImport),
-          [
-            ImportStaged.Event.make({
-              organizationId,
-              fileName: chainTable.fileName,
-              rows: chainRows.length,
-              columns: "by heading",
-              by
-            })
-          ],
-          { commandId: "stage-chain" }
-        )
-        .pipe(Effect.orDie)
-      yield* settled
-      const before = yield* stored
-      const stateBefore = yield* items.get(itemAt)
-
-      // Keeps one row over the others, replaces the stored item with it and confirms, as the review plans it.
+      yield* chain.seed(ItemFields.make(Struct.assign(fieldsOf(bolt), { sku: chainSku, name: "Before the import" })))
+      const before = yield* chain.stored(chainSku)
+      const stateBefore = yield* chain.items.get(itemAt)
+      // Keeps one row over the others and replaces the stored item with it.
       const replaceWith = Effect.fnUntraced(function* (rowNumber: number): Effect.fn.Return<void, StorageUnavailable> {
-        const turn = rowNumber - 2
-        const seen = turn * 2
-        if (turn > 0) {
-          yield* imports
-            .send(ReopenImport.Command.make({ importId: chainImport, seen: seen - 1 }))
-            .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
-        }
-        const held = yield* Effect.flatMap(stored, Effect.fromOption).pipe(Effect.orDie)
-        const fields = yield* ItemFields.FromJson.decodeEffect(held.fields).pipe(Effect.orDie)
-        const planned = confirmPlan({
-          draft: chainImport,
-          review: review({
-            formatters: englishReviewFormatters,
-            table: chainTable,
-            itemsOf: itemsOfRow,
-            choices: [],
-            createdIds: [],
-            suggestions: [],
-            decisions: { [`row-${rowNumber}`]: RowDecision.fromFlags({ kept: true, stored: "Replace" }) },
-            storedItems: [fields]
-          }),
-          authors: {}
-        })
         const commandId = chainConfirm(rowNumber)
+        const decisions = { [`row-${rowNumber}`]: RowDecision.fromFlags({ kept: true, stored: "Replace" }) }
+        const planned = yield* chain.confirm({ commandId, turn: rowNumber - 2, decisions })
         expect(A.map(A.filter(planned.rows, PlannedRow.guards.Update), (row) => row.rowNumber)).toEqual([rowNumber])
-        yield* Context.get(model, ConfirmPlanStore).stage({
-          organizationId,
-          plan: StagedConfirmPlan.make({
-            commandId,
-            seen,
-            planAt: seen,
-            shown: "reviewed",
-            digest: "reviewed",
-            plan: planned,
-            replacements: [
-              StagedReplacement.make({
-                row: RowId.make(`row-${rowNumber}`),
-                itemId: bolt.id,
-                revision: turn + 1,
-                version: O.some(held.version)
-              })
-            ]
-          })
-        })
-        yield* imports
-          .send(
-            ConfirmImport.Command.make({
-              importId: chainImport,
-              planId: commandId,
-              seen,
-              planAt: seen,
-              shown: "reviewed",
-              plan: "reviewed",
-              created: 0,
-              updated: 1,
-              already: A.countBy(planned.rows, PlannedRow.guards.Already),
-              notImported: A.countBy(planned.rows, PlannedRow.guards.NotImported)
-            }),
-            { commandId }
-          )
-          .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
-        yield* settled
-        const replaced = yield* stored
+        const replaced = yield* chain.stored(chainSku)
         expect(replaced).toMatchObject(O.some({ version: `${commandId}/${rowNumber}/0` }))
       })
       yield* Effect.forEach(chainRows, (rowNumber) => replaceWith(rowNumber), { concurrency: 1, discard: true })
-      const confirmed = yield* imports.get(Import.ref(chainImport))
+      const confirmed = yield* chain.life
       expect(confirmed).toMatchObject({ replaced: 12, changes: 23 })
 
-      yield* imports
-        .send(TakeBackImport.Command.make({ importId: chainImport, seen: 23, kept: 0, keptReplaced: 0 }))
-        .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
-      yield* settled
-      const status = yield* Context.get(model, TakeBackItems).get(`takeback:${chainImport}:24`).status
-      expect(status).toMatchObject({
+      const back = yield* chain.takeBack(chainRows.length)
+      expect(back.status).toMatchObject({
         result: { removed: 0, restored: 12, kept: 0, keptReplaced: 0, keptRows: [] }
       })
-      const after = yield* stored
-      const stateAfter = yield* items.get(itemAt)
+      const after = yield* chain.stored(chainSku)
+      const stateAfter = yield* chain.items.get(itemAt)
       expect(after).toEqual(before)
       expect(stateAfter).toEqual(stateBefore)
-      const batches = yield* Ref.get(Context.get(model, ImportBatchesMemory).ref)
       // Every one of the twelve confirms holds the take-back, with the walk's own counts.
-      const reversed = batches.batches.pipe(HashMap.values, A.fromIterable)
+      const reversed = back.batches.batches.pipe(HashMap.values, A.fromIterable)
       const counts = O.some(TakeBackCounts.make({ removed: 0, restored: 12, kept: 0 }))
       expect(A.map(reversed, ({ takeBack }) => O.flatMap(takeBack, (taken) => taken.counts))).toEqual(
         A.map(chainRows, () => counts)
       )
-      expect(O.map(A.last(batches.lines), ({ detail }) => detail)).toEqual(
+      expect(O.map(A.last(back.batches.lines), ({ detail }) => detail)).toEqual(
         O.some("chain.csv: removed 0 items, restored 12 items it had replaced")
       )
-      // A row holds one outcome, the last confirm's, because every confirm plans every row of the file. The last one
-      // wrote row 13 alone, so only row 13 reads taken back; the others keep what that confirm said of them.
-      const outcomes = batches.outcomes.pipe(HashMap.get(chainImport), O.getOrThrow)
-      expect(A.map(outcomes, ({ outcome, rowNumber }) => [rowNumber, outcome])).toEqual([
-        ...A.map(A.range(2, 11), (rowNumber) => [rowNumber, "NotImported"]),
-        [12, "Already"],
-        [13, "TakenBack"]
-      ])
+      // Each row's write was undone, so each reads taken back, whichever confirm wrote it.
+      expect(became(back.outcomes)).toEqual(A.map(chainRows, (rowNumber) => [rowNumber, "TakenBack"]))
     }, Effect.scoped)
   )
 })
