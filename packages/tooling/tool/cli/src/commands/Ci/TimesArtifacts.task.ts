@@ -158,7 +158,11 @@ class HeldName extends S.Opaque<HeldName, { readonly brand: unique symbol }>()(
   )
 }
 
-/** A job of an attempt whose kept times are wanted, by its name and that of its artifact on a run's first attempt. */
+/**
+ * A job of an attempt whose kept times are wanted, by its name and that of its artifact on a run's first attempt.
+ *
+ * @category models
+ */
 export interface TimesOfJob {
   readonly job: string
   readonly artifact: string

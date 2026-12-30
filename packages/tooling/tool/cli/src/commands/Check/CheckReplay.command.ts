@@ -232,9 +232,10 @@ const resolveFlakes = Effect.fnUntraced(function* (input: {
 const readFailed = Effect.fnUntraced(function* (input: {
   readonly plan: CiPlan
   readonly packages: ReadonlyArray<ProfilePackage>
+  readonly specs: ReadonlyArray<TaskSpec>
   readonly row: ReplayRow
 }): Effect.fn.Return<ReplayRow, never, Repo> {
-  const { plan, packages, row } = input
+  const { plan, packages, row, specs } = input
   if (O.isNone(row.narrowedJob)) return row
   const repo = yield* Repo
   const log = yield* repo
@@ -244,7 +245,7 @@ const readFailed = Effect.fnUntraced(function* (input: {
     O.filter(({ code }) => code === 0),
     O.match({
       onNone: () => FailedTasks.cases.Unread.make({}),
-      onSome: ({ stdout }) => failedTasksOf({ log: stdout, plan, packages })
+      onSome: ({ stdout }) => failedTasksOf({ log: stdout, plan, packages, specs })
     })
   )
   return ReplayRow.make(Struct.assign(row, { failed }))
@@ -335,7 +336,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
       })
       const rows = yield* Effect.forEach(
         commitReplayRows({ pull, commit, plan, runs }),
-        (row) => readFailed({ plan, packages, row }),
+        (row) => readFailed({ plan, packages, row, specs: taskSpecs }),
         { concurrency: 1 }
       )
       return O.some({ pull, commit, runs, plan, rows, selection })

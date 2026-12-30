@@ -37,6 +37,7 @@ import {
 import { Allocation, CiPlan, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { planFor } from "../src/commands/Check/CiPlan.rules.ts"
+import { TaskDep, TaskSpec } from "../src/commands/Check/TaskInputs.schema.ts"
 
 const run: {
   (conclusion: O.Option<string>, completed_at: O.Option<string>): (name: string) => CheckRun
@@ -243,7 +244,19 @@ describe("a red check the plan runs a part of", () => {
   const packages = A.map(["@inventory/catalog-domain", "@inventory/catalog-web"], (name) =>
     ProfilePackage.make({ name, dir: `packages/${name}`, dependencies: [], scripts: ["mutants:sample", "test"] })
   )
-  const read = (plan: CiPlan) => failedTasksOf({ log: red, plan, packages })
+  // `test` waits for the generated tests, as in the root's `turbo.json`.
+  const specs = [
+    TaskSpec.make({
+      owner: O.none(),
+      task: "test",
+      inputs: [],
+      dependsOn: [TaskDep.cases.Package.make({ workspace: "@inventory/catalog-web", task: "generated:write" })],
+      hasExplicitInputs: true,
+      hasExplicitDeps: true,
+      extendsParent: false
+    })
+  ]
+  const read = (plan: CiPlan) => failedTasksOf({ log: red, plan, packages, specs })
 
   it("asks for the job's log only when it was red and the plan leaves out some of what it held", () => {
     const narrowed = planOf({ workspaces: ["@inventory/catalog-domain"] })
@@ -288,7 +301,7 @@ describe("a red check the plan runs a part of", () => {
     })
     expect(A.map(rows, (entry) => [entry.skips, entry.narrowedJob])).toEqual([[false, O.some(1)]])
     const log = "2026-12-23T10:00:00.0000000Z  Failed:    @inventory/catalog-domain#verify"
-    expect(failedTasksOf({ log, plan, packages })).toEqual(
+    expect(failedTasksOf({ log, plan, packages, specs })).toEqual(
       FailedTasks.cases.Read.make({ leftOut: ["@inventory/catalog-domain#verify"] })
     )
   })
@@ -300,13 +313,22 @@ describe("a red check the plan runs a part of", () => {
       leftOut: []
     })
     const log = "2026-12-29T14:30:04.1365844Z  Failed:    @inventory/catalog-web#test"
-    expect(failedTasksOf({ log, plan, packages })).toEqual(FailedTasks.cases.Read.make({ leftOut: [] }))
-    expect(failedTasksOf({ log, plan: kept, packages })).toEqual(
+    expect(failedTasksOf({ log, plan, packages, specs })).toEqual(FailedTasks.cases.Read.make({ leftOut: [] }))
+    expect(failedTasksOf({ log, plan: kept, packages, specs })).toEqual(
       FailedTasks.cases.Read.make({ leftOut: ["@inventory/catalog-web#test"] })
     )
   })
+  it("counts a failed task that another waits for as run where the plan runs that other", () => {
+    const log = "2026-12-29T14:30:04.1365844Z  Failed:    @inventory/catalog-web#generated:write"
+    const failedIn = (tasks: ReadonlyArray<string>) =>
+      failedTasksOf({ log, plan: planOf({ tasks, workspaces: ["@inventory/catalog-domain"] }), packages, specs })
+    expect(failedIn(["test"])).toEqual(FailedTasks.cases.Read.make({ leftOut: [] }))
+    expect(failedIn(["mutants:sample"])).toEqual(
+      FailedTasks.cases.Read.make({ leftOut: ["@inventory/catalog-web#generated:write"] })
+    )
+  })
   it("says it could not read a log that names no failed task", () => {
-    expect(failedTasksOf({ log: "the setup step failed", plan: planOf({ tasks: ["test"] }), packages })).toEqual(
+    expect(failedTasksOf({ log: "the setup step failed", plan: planOf({ tasks: ["test"] }), packages, specs })).toEqual(
       FailedTasks.cases.Unread.make({})
     )
   })

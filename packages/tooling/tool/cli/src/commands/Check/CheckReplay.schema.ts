@@ -24,6 +24,8 @@ import type { Allocation, CiPlan, Partition, PartitionId } from "./CiPartition.s
 import { PartitionReach, PartitionWork, checksInJob } from "./CiPartition.schema.ts"
 import { partitions, previousPartitionNames } from "./CiPartitions.data.ts"
 import { allocates, partitionOf, partitionTasks, partitionWorkspaces, selectionOf } from "./CiPlan.rules.ts"
+import type { TaskSpec } from "./TaskInputs.schema.ts"
+import { waitedFor } from "./TaskInputs.schema.ts"
 
 interface ReplayTarget {
   readonly job: ProfileJob
@@ -345,10 +347,14 @@ export declare namespace FailedTasks {
   export type Encoded = NotAsked.Encoded | Unread.Encoded | Read.Encoded
 }
 
-/** The turbo tasks an allocation runs, by turbo's id: its partition's own, less those the plan left out. */
+/**
+ * The turbo tasks an allocation runs, by turbo's id: its partition's own, less those the plan left out, and every task
+ * those wait for, which turbo runs first and whose failure is the job's.
+ */
 const runBy = (input: {
   readonly entry: Allocation
   readonly packages: ReadonlyArray<ProfilePackage>
+  readonly specs: ReadonlyArray<TaskSpec>
 }): ReadonlyArray<string> =>
   O.match(partitionOf({ table: partitions, partition: input.entry.partition }), {
     onNone: () => A.empty<string>(),
@@ -363,7 +369,10 @@ const runBy = (input: {
         )
       )
       const kept = O.getOrElse(tasks, () => partitionTasks(partition))
-      return A.flatMap(names, (name) => A.map(kept, (task) => `${name}#${task}`))
+      const { packages, specs } = input
+      return A.flatMap(names, (workspace) =>
+        A.flatMap(kept, (task) => A.fromIterable(waitedFor({ workspace, task, packages, specs })))
+      )
     }
   })
 
@@ -387,6 +396,7 @@ export const failedTasksOf = (input: {
   readonly log: string
   readonly plan: CiPlan
   readonly packages: ReadonlyArray<ProfilePackage>
+  readonly specs: ReadonlyArray<TaskSpec>
 }): FailedTasks => {
   const failed = A.dedupe(
     A.flatMap(
@@ -395,7 +405,9 @@ export const failedTasksOf = (input: {
     )
   )
   if (!A.isReadonlyArrayNonEmpty(failed)) return FailedTasks.cases.Unread.make({})
-  const runs = A.flatMap(input.plan.allocated, (entry) => runBy({ entry, packages: input.packages }))
+  const runs = A.flatMap(input.plan.allocated, (entry) =>
+    runBy({ entry, packages: input.packages, specs: input.specs })
+  )
   return FailedTasks.cases.Read.make({ leftOut: A.difference(failed, runs) })
 }
 
