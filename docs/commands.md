@@ -790,6 +790,7 @@ The app's own commands: its database, its dev server, its build, its checks and 
 | `bun run beep app lighthouse` | Run Lighthouse on the production build, mobile then desktop, and print what scored below 90 |
 | `bun run beep app i18n` | Translations of the inventory application's messages |
 | `bun run beep app journey` | The app played in a real browser |
+| `bun run beep app offline-measure` | Measure what a file costs the offline import, in Chromium on this Linux machine |
 | `bun run beep app seed` | Found the two stored organizations on a deployed preview or staging site and seed their people |
 
 ### `bun run beep app db`
@@ -944,6 +945,16 @@ The app played in a real browser
 | `bun run beep app journey offline-import-draft` | Reopen a synthetic inventory CSV offline and verify the private edit history |
 | `bun run beep app journey take-back` | Import the messy sample, take it back on the Result step, and check every item it created is gone and the take-back recorded |
 | `bun run beep app journey take-back-kept` | Edit one imported item and verify that taking back the import preserves its identity and cost |
+
+### `bun run beep app offline-measure`
+
+Measure what a file costs the offline import, in Chromium on this Linux machine
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app offline-measure sample` | Measure the clean 25-row sample and print one record as JSON |
+| `bun run beep app offline-measure file` | Measure a synthetic file of a given row count and print one record as JSON |
+| `bun run beep app offline-measure space` | Fill the browser's storage and print what saving and dropping the copied inventory do |
 
 ## `bun run beep knowledge`
 

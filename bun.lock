@@ -129,6 +129,7 @@
         "@beep/schema-tests": "workspace:*",
         "@beep/system-chrome": "workspace:*",
         "@beep/test-throw": "workspace:*",
+        "@beep/xlsx": "workspace:*",
         "@better-auth/drizzle-adapter": "catalog:",
         "@better-auth/scim": "catalog:",
         "@cloudflare/config": "^1.3.1",
