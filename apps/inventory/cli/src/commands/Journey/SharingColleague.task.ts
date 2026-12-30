@@ -5,6 +5,8 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Schedule from "effect/Schedule"
 
 import type { Page } from "playwright-core"
 
@@ -79,13 +81,18 @@ export const importRefused = (stand: SharingStand) => (page: Page) =>
   }): Effect.fn.Return<void, Failure> {
     const { button, choices, settle } = input
     const before = yield* stand.confirms
+    // A message of an earlier press must not pass for the answer to this one.
+    yield* step(() => page.reload())
     yield* visible(page)(`This import may still lack ${choices} made on this device`)
     yield* press(page)(button)
     yield* visible(page)(
       `Nothing was imported. ${choices} you made on this device may not be in this import yet. ` +
         `Settle ${settle} in the offline workspace, then press Import again.`
     )
-    yield* ensure("A Confirm was sent while a choice of this device was unsettled.")(before === (yield* stand.confirms))
+    const asking = yield* step(() => page.locator("dialog[open], [aria-modal=true]").count())
+    yield* ensure("Import asked to confirm, or sent a Confirm, while a choice of this device was unsettled.")(
+      asking === 0 && before === (yield* stand.confirms)
+    )
   })
 
 /**
@@ -103,8 +110,34 @@ export const decisionsAnswered = (page: Page) =>
     })
   ).pipe(Effect.asVoid)
 
+/** How long a press of Import may take to send its Confirm. The page sends it within the press itself. */
+const pressLimit = "10 seconds"
+
+/** Press Import, and give whether a Confirm went out for it. */
+const pressed = (stand: SharingStand) =>
+  Effect.fnUntraced(function* (input: {
+    readonly page: Page
+    readonly button: string
+    readonly before: number
+  }): Effect.fn.Return<boolean, Failure> {
+    const { page, button, before } = input
+    yield* press(page)(button)
+    const sent = yield* stand.confirms.pipe(
+      Effect.repeat({ schedule: Schedule.spaced("100 millis"), until: (now) => now > before }),
+      Effect.timeoutOption(pressLimit)
+    )
+    return O.isSome(sent)
+  })
+
+const mostPresses = 3
+
 /**
- * Press Import and wait for the Result. One press must send one Confirm.
+ * Press Import and wait for the Result. Exactly one Confirm must go out.
+ *
+ * **Details**
+ *
+ * The Review drops a press that meets it while it reads the import again, and a person then presses once more. So does
+ * this, only while no Confirm went out, and the checkpoint says how many presses it took.
  *
  * @category programs
  */
@@ -118,11 +151,16 @@ export const imported = (stand: SharingStand) => (page: Page) =>
     const { fileName, button, parts } = input
     const before = yield* stand.confirms
     yield* decisionsAnswered(page)
-    yield* press(page)(button)
+    let presses = 1
+    while (!(yield* pressed(stand)({ page, button, before }))) {
+      yield* ensure(`${presses} presses of Import sent no Confirm.`)(presses < mostPresses)
+      presses++
+    }
+    yield* stand.run.mark(`Import of ${fileName} took ${presses} ${presses === 1 ? "press" : "presses"}`)
     yield* visible(page)("Imported " + fileName)
     yield* visible(page)(`${parts} = 25 rows in ${fileName}`)
     const sent = (yield* stand.confirms) - before
-    yield* ensure(`One press of Import sent ${sent} Confirm requests.`)(sent === 1)
+    yield* ensure(`Importing ${fileName} sent ${sent} Confirm requests.`)(sent === 1)
   })
 
 /**

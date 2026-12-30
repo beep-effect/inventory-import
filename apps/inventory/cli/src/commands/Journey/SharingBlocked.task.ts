@@ -16,12 +16,21 @@ import { deliveryWords } from "../../../../src/web/Offline/SharedWords.data.ts"
 import type { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import type { Session } from "./OfflineBrowser.task.ts"
 import { ensure } from "./OfflineProbe.task.ts"
-import { press, screen, visible } from "./OfflineScreens.task.ts"
+import { press, screen } from "./OfflineScreens.task.ts"
 import { step } from "./Sample.task.ts"
 import { importRefused, leaveOut, openReview, putBack } from "./SharingColleague.task.ts"
 import { about, breakEvery, deliver } from "./SharingFaults.task.ts"
 import type { SharingStand } from "./SharingScreens.task.ts"
-import { allArrived, anotherTab, choiceSays, people, sharedDraft, typeQuantity } from "./SharingScreens.task.ts"
+import {
+  allArrived,
+  anotherTab,
+  choiceSays,
+  comesToSay,
+  people,
+  reopenedOffline,
+  sharedDraft,
+  typeQuantity
+} from "./SharingScreens.task.ts"
 import { decided, fileShows, sharedFile } from "./SharingStore.task.ts"
 
 type Failure = JourneyFailed | StepThrew
@@ -94,9 +103,9 @@ const refused = (stand: SharingStand) =>
 
 const heldBack = (stand: SharingStand) =>
   Effect.fnUntraced(function* ({ session, review, dana }: Pages): Effect.fn.Return<void, Failure> {
-    const { page, context } = session
+    const { page } = session
     const { run, store } = stand
-    yield* step(() => context.setOffline(true))
+    yield* reopenedOffline(session)
     yield* typeQuantity(page)({ sku: "GZN-1338", value: "311" })
     const choice = "Quantity on hand, row 3: 311"
     yield* choiceSays(page)({ choice, word: deliveryWords.Unsent.word })
@@ -117,7 +126,7 @@ const heldBack = (stand: SharingStand) =>
       what: "The value the member kept",
       enough: (file) => decided({ file, row: "row-3", text: '"311"' })
     })
-    yield* visible(page)("Saved on this device · Every choice has its answer")
+    yield* comesToSay(page)("Saved on this device · Every choice has its answer")
   })
 
 /**

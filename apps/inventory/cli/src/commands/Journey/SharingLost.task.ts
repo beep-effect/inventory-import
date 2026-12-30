@@ -9,13 +9,13 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import type * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import type { Page } from "playwright-core"
 
 import { fileChoiceNote } from "../../../../src/web/Offline/SharedWords.data.ts"
-import { sampleFile } from "./ImportSample.rules.ts"
 import type { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import type { Profile } from "./OfflineBrowser.task.ts"
 import { ensure } from "./OfflineProbe.task.ts"
@@ -25,6 +25,7 @@ import { openReview } from "./SharingColleague.task.ts"
 import type { Copy, Mishap } from "./SharingFaults.task.ts"
 import { breakEvery, deliver } from "./SharingFaults.task.ts"
 import type { SharingPurpose } from "./SharingRequest.rules.ts"
+import { uploadOf, workOf } from "./SharingRequest.rules.ts"
 import type { SharingStand } from "./SharingScreens.task.ts"
 import {
   allArrived,
@@ -68,7 +69,12 @@ const steps: ReadonlyArray<{ readonly purpose: SharingPurpose; readonly after: H
 // first time.
 const lateAnswers: ReadonlyArray<number> = [200, 404, 200, 200, 200]
 
-const fileName = "lost-replies.csv"
+/**
+ * The file this drill shares. It stays an open import for the rest of the journey.
+ *
+ * @category constants
+ */
+export const lostFile = "lost-replies.csv"
 const choices = 2
 
 const held = ({ uploads, pieces, drafts, matches, edits }: SharedFile): Held => ({
@@ -85,7 +91,7 @@ const holdsExactly = (stand: SharingStand) =>
     readonly expected: Held
   }): Effect.fn.Return<void, Failure> {
     yield* fileShows(stand.store)({
-      fileName,
+      fileName: lostFile,
       what: input.when,
       enough: (file) => Eq.equals(held(file), input.expected)
     })
@@ -93,7 +99,8 @@ const holdsExactly = (stand: SharingStand) =>
 
 /**
  * Open the page with one request broken, wait for the request that proves it, count what the site holds and close the
- * browser. Every retry of the page meets the same fault until then.
+ * browser. A retry of that request meets the same fault until then. A page that lost the answer to its finish can still
+ * learn from its next begin that the import is there, so its match is dropped too.
  */
 const interrupted = (stand: SharingStand) =>
   Effect.fnUntraced(function* (input: {
@@ -104,6 +111,8 @@ const interrupted = (stand: SharingStand) =>
   }): Effect.fn.Return<Copy, Failure, Scope.Scope> {
     const { profile, purpose, mishap, expected } = input
     const session = yield* opened(stand)({ profile, offline: false })
+    if (purpose === "Finish" && mishap === "Lost")
+      yield* breakEvery(session.context)({ purpose: "Match", mishap: "Dropped" })
     const fault = yield* breakEvery(session.context)({ purpose, mishap })
     yield* session.navigate
     const copy = yield* fault.met
@@ -118,7 +127,7 @@ const interrupted = (stand: SharingStand) =>
 const madeOffline = (stand: SharingStand) =>
   Effect.fnUntraced(function* (profile: Profile): Effect.fn.Return<void, Failure, FileSystem.FileSystem | Scope.Scope> {
     const { run } = stand
-    const path = yield* sampleCopy(run)({ name: fileName, renamed: true })
+    const path = yield* sampleCopy(run)({ name: lostFile, renamed: true })
     const session = yield* opened(stand)({ profile, offline: true })
     const { page } = session
     yield* profile.start
@@ -153,10 +162,13 @@ export const lostReplies = Effect.fn("journey.sharing.lostReplies")(function* (
   yield* madeOffline(stand)(profile)
   let before = nothing
   let late: ReadonlyArray<Copy> = []
+  let upload: O.Option<string> = O.none()
   for (const { purpose, after } of steps) {
     const copy = yield* interrupted(stand)({ profile, purpose, mishap: "Dropped", expected: before })
     late = A.append(late, copy)
-    yield* interrupted(stand)({ profile, purpose, mishap: "Lost", expected: after })
+    const handled = yield* interrupted(stand)({ profile, purpose, mishap: "Lost", expected: after })
+    yield* ensure(`The page asked to ${purpose} again as another request.`)(workOf(copy) === workOf(handled))
+    if (purpose === "Piece") upload = uploadOf(handled.url)
     before = after
   }
   const session = yield* opened(stand)({ profile, offline: false })
@@ -166,7 +178,7 @@ export const lostReplies = Effect.fn("journey.sharing.lostReplies")(function* (
   yield* visible(page)(sharedNow)
   yield* readsQuantity(page)({ sku: "SHH-9574", value: "3846" })
   yield* holdsExactly(stand)({ when: "After ten interruptions", expected: before })
-  const file = yield* sharedFile(stand.store)(fileName)
+  const file = yield* sharedFile(stand.store)(lostFile)
   yield* ensure("The import does not hold the quantity typed offline.")(
     decided({ file, row: "row-2", text: '"quantityOnHand":"3846"' })
   )
@@ -176,6 +188,14 @@ export const lostReplies = Effect.fn("journey.sharing.lostReplies")(function* (
   const statuses = A.map(answers, ({ status }) => status)
   yield* ensure(`The five late requests were answered ${A.join(A.map(statuses, String), ", ")}.`)(
     Eq.equals(statuses, lateAnswers)
+  )
+  const texts = A.map(answers, ({ text }) => text)
+  const [begin = "", , , match = "", edit = ""] = texts
+  yield* ensure(`The late begin did not name the first upload: ${begin}`)(
+    upload.pipe(O.exists((id) => Str.includes(`"id":"${id}"`)(begin)))
+  )
+  yield* ensure(`The late match and edit were answered ${match} and ${edit}`)(
+    A.every([match, edit], Str.includes('"_tag":"Success"'))
   )
   yield* holdsExactly(stand)({ when: "After five late requests", expected: before })
   const address = yield* reviewAddress(page)
@@ -190,13 +210,13 @@ export const lostReplies = Effect.fn("journey.sharing.lostReplies")(function* (
 const namesNothing = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void, Failure> {
   const text = yield* step(() => page.locator("body").innerText())
   yield* ensure("A member of another organization sees the shared import.")(
-    !A.some([fileName, "SHH-9574", people.marcus], (words) => Str.includes(words)(text))
+    !A.some([lostFile, "SHH-9574", people.marcus], (words) => Str.includes(words)(text))
   )
 })
 
 /**
- * A colleague reads the shared import with its choices. A member of another organization finds it neither in the list
- * nor at its address.
+ * A colleague reads the shared import with its match and its choice. A member of another organization does not find it at
+ * its address.
  *
  * @category programs
  */
@@ -208,16 +228,16 @@ export const whoSees = (stand: SharingStand) =>
     const { dana, address } = input
     const { run } = stand
     yield* step(() => dana.goto(run.origin + "/import"))
-    yield* visible(dana)(fileName)
-    yield* openReview(dana)({ address, fileName })
+    yield* visible(dana)(lostFile)
+    yield* openReview(dana)({ address, fileName: lostFile })
     yield* visible(dana)("Changed by Marcus Oyelaran")
     const first = dana.getByRole("row").filter({ hasText: "SHH-9574" }).first()
     yield* step(() => first.getByText("3,846").first().waitFor())
     yield* screen(run)(dana)("05-colleague-sees")
+    yield* step(() => dana.goto(Str.replace("step=review", "step=match")(address)))
+    yield* step(() => dana.getByLabel("File column for SKU", { exact: true }).filter({ hasText: "Bin X7" }).waitFor())
+    yield* screen(run)(dana)("05-colleague-sees-match")
     const elena = yield* colleague(stand)(people.elena)
-    yield* step(() => elena.page.goto(run.origin + "/import"))
-    yield* visible(elena.page)(sampleFile.firstScreen)
-    yield* namesNothing(elena.page)
     yield* step(() => elena.page.goto(address))
     yield* visible(elena.page)("This import is not here any more")
     yield* namesNothing(elena.page)

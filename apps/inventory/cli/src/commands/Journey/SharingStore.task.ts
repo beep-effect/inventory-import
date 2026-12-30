@@ -161,6 +161,23 @@ export const inventoryOf = (store: ReadStore) => (organization: string) =>
   ).pipe(Effect.map((rows) => Formatter.formatJson(rows)))
 
 /**
+ * The unit cost an organization stores for an item, as its digits.
+ *
+ * @category programs
+ */
+export const storedCost =
+  (store: ReadStore) =>
+  ({ organization, sku }: { readonly organization: string; readonly sku: string }) =>
+    store(
+      (db) =>
+        db
+          .prepare(
+            "SELECT json_extract(fields, '$.unitCost') AS cost FROM itemRow WHERE organizationId = ? AND json_extract(fields, '$.sku') = ?"
+          )
+          .get(organization, sku)?.["cost"]
+    ).pipe(Effect.map(String))
+
+/**
  * The one import the file became, once the tables show it. A second one is a fault of its own.
  *
  * @category programs

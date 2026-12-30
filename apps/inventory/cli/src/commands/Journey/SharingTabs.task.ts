@@ -19,7 +19,16 @@ import { press, screen, visible } from "./OfflineScreens.task.ts"
 import { step } from "./Sample.task.ts"
 import { imported, openReview, takenBack } from "./SharingColleague.task.ts"
 import type { SharingStand } from "./SharingScreens.task.ts"
-import { anotherTab, choiceSays, people, readsQuantity, sharedDraft, typeQuantity } from "./SharingScreens.task.ts"
+import {
+  anotherTab,
+  choiceSays,
+  comesToSay,
+  people,
+  readsQuantity,
+  reopenedOffline,
+  sharedDraft,
+  typeQuantity
+} from "./SharingScreens.task.ts"
 import { sharedFile } from "./SharingStore.task.ts"
 
 type Failure = JourneyFailed | StepThrew
@@ -98,9 +107,7 @@ export const twoTabs = (stand: SharingStand) =>
     const { session, address } = yield* sharedDraft(stand)({ member: people.marcus, name: "50-tabs", fileName })
     const { page, context } = session
     const site = `${run.origin}/offline-import/`
-    // A page opened without a network sends nothing, so the choice made there is still waiting and never uncertain.
-    yield* step(() => context.setOffline(true))
-    yield* step(() => page.goto(site))
+    yield* reopenedOffline(session)
     yield* typeQuantity(page)({ sku: "GZN-1338", value: "290" })
     yield* choiceSays(page)({ choice: "Quantity on hand, row 3: 290", word: deliveryWords.Unsent.word })
     yield* visible(page)("Saved on this device · 1 choice without an answer from the import")
@@ -137,9 +144,9 @@ export const twoTabs = (stand: SharingStand) =>
     yield* readsQuantity(second)({ sku: "ZMQ-7740", value: "1000" })
     yield* step(() => first.close())
     yield* session.reconnect
-    yield* visible(second)("This import lacks 1 choice or undo made on this device:")
+    yield* comesToSay(second)("This import lacks 1 choice or undo made on this device:")
     yield* screen(run)(second)("52-too-late")
-    yield* visible(second)(copyGoneNote)
+    yield* comesToSay(second)(copyGoneNote)
     const file = yield* sharedFile(store)(fileName)
     yield* ensure("A choice made after the Confirm reached the import.")(file.edits === 1 && file.items === 25)
     yield* session.close

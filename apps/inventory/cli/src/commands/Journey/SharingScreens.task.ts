@@ -72,6 +72,22 @@ export const confirmCounter: Effect.Effect<Pick<SharingStand, "confirms" | "watc
   }
 })
 
+/**
+ * How long a page may take to say what became of a request after others failed. The sender pauses for at most a minute
+ * and waits for an answer for at most half of one, so this leaves room for a pause, its request and the read after it.
+ *
+ * @category constants
+ */
+export const senderLimit = 150_000
+
+/**
+ * Wait for words that depend on the sender, which may be in a pause after requests that failed.
+ *
+ * @category programs
+ */
+export const comesToSay = (page: Page) => (text: string | RegExp) =>
+  step(() => page.getByText(text).first().waitFor({ timeout: senderLimit }))
+
 const failurePicture = (run: Rehearsal) => (page: Page) =>
   captureFailure({ page, folder: run.folder, picture: "failure-" + SecureRandom.uuidV4Unsafe() })
 
@@ -223,6 +239,18 @@ export const chosenOffline = (stand: SharingStand) =>
     return session
   })
 
+/**
+ * Take the network away and open the private page again. Its worker is not told when the network goes, so only a page
+ * opened without one keeps a choice waiting instead of trying to send it.
+ *
+ * @category programs
+ */
+export const reopenedOffline = ({ page, context }: Pick<Session, "context" | "page">) =>
+  step(() => context.setOffline(true)).pipe(
+    Effect.andThen(step(() => page.reload())),
+    Effect.andThen(visible(page)("Saved on this device"))
+  )
+
 const list = (page: Page) => page.getByRole("region", { name: "Your choices", exact: true }).getByRole("listitem")
 
 /** What the page says of one choice. */
@@ -242,7 +270,7 @@ export const choiceSays = (page: Page) =>
       .filter({ has: page.getByText(choice, { exact: true }) })
       .filter({ has: page.getByText(word, { exact: true }) })
       .first()
-    yield* step(() => line.waitFor())
+    yield* step(() => line.waitFor({ timeout: senderLimit }))
     return yield* step(() => line.innerText()).pipe(Effect.map(Str.replace(/\s+/g, " ")))
   })
 
@@ -253,7 +281,7 @@ export const choiceSays = (page: Page) =>
  */
 export const allArrived = (page: Page) =>
   Effect.fnUntraced(function* (count: number): Effect.fn.Return<void, Failure> {
-    yield* visible(page)("Saved on this device · Every choice has its answer")
+    yield* comesToSay(page)("Saved on this device · Every choice has its answer")
     const lines = yield* step(() => list(page).allInnerTexts())
     const arrived = A.filter(lines, Str.startsWith(deliveryWords.Accepted.word))
     yield* ensure(`${arrived.length} of ${lines.length} choices reached the import, and ${count} were made.`)(

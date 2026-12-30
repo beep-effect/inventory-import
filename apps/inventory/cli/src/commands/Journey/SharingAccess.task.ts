@@ -1,6 +1,6 @@
 /**
- * Whose work a shared draft is. A member who became a viewer, an ended session, another account and another active
- * organization send nothing of it, and a removed member's copy goes while another membership's stays.
+ * Whose work a shared draft is. A member who became a viewer, a check of access without an answer, an ended session,
+ * another account and another active organization send nothing of it, and a removed member's copy goes while another membership's stays.
  *
  * @packageDocumentation
  */
@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 
 import type { BrowserContext, Page, Request } from "playwright-core"
 
+import { deliveryWords } from "../../../../src/web/Offline/SharedWords.data.ts"
 import type { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { hidden, privateCounts, removeMember, setRole } from "./OfflineAccess.task.ts"
 import type { Profile, Session } from "./OfflineBrowser.task.ts"
@@ -20,16 +21,19 @@ import { switchTo } from "./OfflineCleanup.task.ts"
 import { ensure } from "./OfflineProbe.task.ts"
 import { prepare, press, screen, selectFile, visible } from "./OfflineScreens.task.ts"
 import { step } from "./Sample.task.ts"
+import { lostFile } from "./SharingLost.task.ts"
 import { purposeOf } from "./SharingRequest.rules.ts"
 import type { SharingStand } from "./SharingScreens.task.ts"
 import {
   allArrived,
   anotherTab,
+  choiceSays,
   chosenOffline,
   opened,
   people,
   preparedProfile,
   readsQuantity,
+  reopenedOffline,
   sampleCopy,
   sharedDraft,
   sharedNow,
@@ -84,13 +88,33 @@ interface Members {
   readonly dana: Page
 }
 
+/** Make a choice in a page opened without a network, so that it waits and nothing of it was tried. */
+const waitingChoice = (session: Session) =>
+  Effect.fnUntraced(function* (input: {
+    readonly sku: string
+    readonly value: string
+    readonly label: string
+  }): Effect.fn.Return<void, Failure> {
+    const { page } = session
+    yield* reopenedOffline(session)
+    yield* typeQuantity(page)(input)
+    yield* choiceSays(page)({ choice: input.label, word: deliveryWords.Unsent.word })
+    yield* visible(page)("Saved on this device · 1 choice without an answer from the import")
+  })
+
+const pausedElsewhere = (stand: SharingStand) =>
+  Effect.fnUntraced(function* (context: BrowserContext): Effect.fn.Return<void, Failure, Scope.Scope> {
+    const tab = yield* anotherTab(stand)(context)
+    yield* step(() => tab.goto(stand.run.origin + "/offline-import/"))
+    yield* readsPaused(tab)
+    yield* step(() => tab.close())
+  })
+
 const viewer = (stand: SharingStand) =>
   Effect.fnUntraced(function* ({ session, dana }: Members): Effect.fn.Return<void, Failure, Scope.Scope> {
     const { page, context } = session
     const { run, store } = stand
-    yield* step(() => context.setOffline(true))
-    yield* typeQuantity(page)({ sku: "GZN-1338", value: "290" })
-    yield* visible(page)("Saved on this device · 1 choice without an answer from the import")
+    yield* waitingChoice(session)({ sku: "GZN-1338", value: "290", label: "Quantity on hand, row 3: 290" })
     yield* step(() => dana.goto(run.origin + "/people"))
     yield* setRole(dana)({ member: people.marcus, role: "Viewer" })
     const nothingSent = yield* workSent(context)
@@ -99,12 +123,13 @@ const viewer = (stand: SharingStand) =>
     yield* screen(run)(page)("70-viewer")
     yield* step(() => page.reload())
     yield* readsPaused(page)
-    const second = yield* anotherTab(stand)(context)
-    yield* step(() => second.goto(run.origin + "/offline-import/"))
-    yield* readsPaused(second)
-    yield* step(() => second.close())
+    yield* pausedElsewhere(stand)(context)
     yield* setRole(dana)({ member: people.marcus, role: "Editor" })
     yield* checkedAgain({ page, reconnect: step(() => page.reload()).pipe(Effect.asVoid) })
+    yield* readsPaused(page)
+    yield* pausedElsewhere(stand)(context)
+    // The other tab hid the draft here, as every online opening does.
+    yield* step(() => page.reload())
     yield* readsPaused(page)
     yield* screen(run)(page)("71-editor-again")
     yield* nothingSent("Before Resume sharing was pressed")
@@ -116,14 +141,18 @@ const viewer = (stand: SharingStand) =>
     yield* fileShows(store)({ fileName, what: "A choice after Resume", enough: (file) => file.edits === 2 })
   })
 
-// The empty page names the sample it takes, so only the other member's file and rows count.
+// The empty page names the sample it takes, so only the files of the drills and their rows count.
 const showsNothingOf = (page: Page) =>
-  Effect.fnUntraced(function* (file: string): Effect.fn.Return<void, Failure> {
+  Effect.fnUntraced(function* (...files: ReadonlyArray<string>): Effect.fn.Return<void, Failure> {
     const text = yield* step(() => page.locator("body").innerText())
-    yield* ensure("Another member's draft is on screen.")(
-      !A.some([file, "SHH-9574", "Oak Foam Insert"], (words) => Str.includes(words)(text))
+    yield* ensure(`${A.join(files, " or ")} is on screen for someone who must not see it.`)(
+      !A.some([...files, "SHH-9574", "Oak Foam Insert"], (words) => Str.includes(words)(text))
     )
   })
+
+/** Require the page's reason for hiding a draft, and that nothing of the draft is on screen, its file name included. */
+const hidesDraft = (page: Page) => (input: { readonly file: string; readonly words: RegExp }) =>
+  hidden(page)(input.words).pipe(Effect.andThen(showsNothingOf(page)(input.file)))
 
 const keepsOnly = (page: Page) => (expected: { readonly enrolled: number; readonly files: number }) =>
   privateCounts(page).pipe(
@@ -134,20 +163,49 @@ const keepsOnly = (page: Page) => (expected: { readonly enrolled: number; readon
     )
   )
 
+// The server never answers whether the member may still share. Nothing goes and nothing is deleted until it does.
+const unanswered = (stand: SharingStand) =>
+  Effect.fnUntraced(function* (session: Session): Effect.fn.Return<void, Failure> {
+    const { page, context } = session
+    const { run, store } = stand
+    const label = "Quantity on hand, row 4: 2400"
+    yield* waitingChoice(session)({ sku: "NMN-3238", value: "2400", label })
+    const nothingSent = yield* workSent(context)
+    const withheld = { requests: 0 }
+    const withhold = () => {
+      withheld.requests++
+    }
+    yield* step(() => context.route("**" + recheck, withhold))
+    yield* session.reconnect
+    yield* hidesDraft(page)({ file: fileName, words: /Connect to check access/ })
+    yield* ensure("The page asked for no access.")(withheld.requests > 0)
+    yield* keepsOnly(page)({ enrolled: 1, files: 1 })
+    const { locked } = yield* privateCounts(page)
+    yield* ensure("A check without an answer did not lock the draft.")(locked === 1)
+    yield* nothingSent("Without an answer on access")
+    yield* screen(run)(page)("72-unanswered")
+    yield* step(() => context.unroute("**" + recheck, withhold))
+    yield* press(page)("Check access online")
+    yield* allArrived(page)(3)
+    yield* fileShows(store)({
+      fileName,
+      what: "The waiting choice once access was confirmed",
+      enough: (file) => file.edits === 3 && decided({ file, row: "row-4", text: '"2400"' })
+    })
+  })
+
 // The session ends, and another person signs in and prepares the same browser. Marcus's waiting choice stays put.
 const anotherAccount = (stand: SharingStand) =>
   Effect.fnUntraced(function* (session: Session): Effect.fn.Return<void, Failure, FileSystem.FileSystem | Scope.Scope> {
     const { page, context } = session
     const { run, store } = stand
-    yield* step(() => context.setOffline(true))
-    yield* typeQuantity(page)({ sku: "ZMQ-7740", value: "1000" })
-    yield* visible(page)("Saved on this device · 1 choice without an answer from the import")
+    yield* waitingChoice(session)({ sku: "ZMQ-7740", value: "1000", label: "Quantity on hand, row 5: 1000" })
     yield* step(() => context.clearCookies())
     const nothingSent = yield* workSent(context)
     yield* checkedAgain(session)
-    yield* hidden(page)(/locked/)
+    yield* hidesDraft(page)({ file: fileName, words: /locked/ })
     yield* keepsOnly(page)({ enrolled: 1, files: 1 })
-    yield* screen(run)(page)("72-session-ended")
+    yield* screen(run)(page)("73-session-ended")
     const site = yield* anotherTab(stand)(context)
     yield* prepare(run)({ page: site, member: people.elena, name: "73-elena", sharing: true })
     yield* step(() => page.reload())
@@ -160,16 +218,21 @@ const anotherAccount = (stand: SharingStand) =>
     yield* screen(run)(page)("74-elena-shared")
     const { organizationId } = yield* oneImport(store)(otherAccount)
     const kept = yield* sharedFile(store)(fileName)
-    yield* ensure("Work went to the wrong organization.")(organizationId === "org_northline" && kept.edits === 2)
+    yield* ensure("Work went to the wrong organization.")(organizationId === "org_northline" && kept.edits === 3)
+    // Her own file stands in the list, so the list has been read when the files of the other organization are missed.
+    yield* step(() => site.goto(run.origin + "/import"))
+    yield* visible(site)(otherAccount)
+    yield* showsNothingOf(site)(fileName, lostFile)
+    yield* screen(run)(site)("74-elena-list")
     yield* step(() => context.clearCookies())
     yield* prepare(run)({ page: site, member: people.marcus, name: "75-marcus-back", sharing: true })
     yield* step(() => site.close())
     yield* step(() => page.reload())
-    yield* allArrived(page)(3)
+    yield* allArrived(page)(4)
     yield* fileShows(store)({
       fileName,
       what: "The waiting choice of the member who came back",
-      enough: (file) => file.edits === 3 && decided({ file, row: "row-5", text: '"1000"' })
+      enough: (file) => file.edits === 4 && decided({ file, row: "row-5", text: '"1000"' })
     })
   })
 
@@ -189,7 +252,7 @@ const anotherOrganization = Effect.fnUntraced(function* (
   yield* switchTo(page)("Sample Supply")
   const offline = yield* anotherTab(stand)(context)
   yield* step(() => offline.goto(run.origin + "/offline-import/"))
-  yield* hidden(offline)(/changed|locked/)
+  yield* hidesDraft(offline)({ file: otherOrganization, words: /changed|locked/ })
   yield* screen(run)(offline)("76-other-organization-active")
   yield* nothingSent("With another organization active")
   const { uploads, drafts } = yield* sharedFile(store)(otherOrganization)
@@ -209,19 +272,19 @@ const removal = (stand: SharingStand) =>
     const { page, context } = session
     const { run } = stand
     // Only tabs opened without a network can both show the draft: an online opening hides it in the other tab.
-    yield* step(() => context.setOffline(true))
-    yield* step(() => page.reload())
+    yield* reopenedOffline(session)
     yield* readsQuantity(page)({ sku: "ZMQ-7740", value: "1000" })
     const second = yield* anotherTab(stand)(context)
     yield* step(() => second.goto(run.origin + "/offline-import/"))
     yield* readsQuantity(second)({ sku: "ZMQ-7740", value: "1000" })
     yield* step(() => dana.goto(run.origin + "/people"))
     yield* removeMember(run)(dana)(people.marcus)
-    yield* checkedAgain({ page: second, reconnect: session.reconnect })
-    // Both tabs ask for access as the network returns. The one that is answered first removes the copy.
+    yield* session.reconnect
+    // At least one tab asks for access as the network returns. A tab that hears of the other's check first hides the
+    // draft and asks nothing. The one that is answered says that the membership ended, and removes the copy.
     yield* Effect.raceFirst(visible(page)(ended), visible(second)(ended))
-    yield* hidden(page)(withoutCopy)
-    yield* hidden(second)(withoutCopy)
+    yield* hidesDraft(page)({ file: fileName, words: withoutCopy })
+    yield* hidesDraft(second)({ file: fileName, words: withoutCopy })
     yield* screen(run)(page)("77-removed-first-tab")
     yield* keepsOnly(second)({ enrolled: 1, files: 1 })
     yield* screen(run)(second)("77-removed-member")
@@ -244,6 +307,7 @@ export const ownership = (stand: SharingStand) =>
   ): Effect.fn.Return<void, Failure, FileSystem.FileSystem | Scope.Scope> {
     const { session } = yield* sharedDraft(stand)({ member: people.marcus, name: "70-ownership", fileName })
     yield* viewer(stand)({ session, dana })
+    yield* unanswered(stand)(session)
     yield* anotherAccount(stand)(session)
     yield* anotherOrganization(stand)
     yield* removal(stand)({ session, dana })

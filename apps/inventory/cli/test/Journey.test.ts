@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -29,7 +30,7 @@ import type { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
 import { onlyRecheck, trafficOf } from "../src/commands/Journey/OfflineBrowser.task.ts"
 import type { SharingPurpose } from "../src/commands/Journey/SharingRequest.rules.ts"
-import { purposeOf } from "../src/commands/Journey/SharingRequest.rules.ts"
+import { purposeOf, uploadOf, workOf } from "../src/commands/Journey/SharingRequest.rules.ts"
 import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
 import { built, cliOf, journeyServices, noTools, ranIn } from "./support/folder.ts"
 
@@ -88,7 +89,8 @@ describe("a request that shares an offline draft", () => {
     { ...post(`/api/v1/imports/uploads/${upload}/chunks`), method: "PUT" },
     post(`/api/v1/imports/uploads/${upload}/finish`),
     ...[act("MatchColumn"), act("DecideRow"), act("WithdrawAct"), act("UndoRowStep")],
-    load(`/api/v1/imports/${upload}`)
+    load(`/api/v1/imports/${upload}`),
+    ...[act("ImportReview"), act("ImportReviewItems"), act("MyStepUnder")]
   ]
   const confirm = post(`/api/v1/imports/${upload}/commit`)
 
@@ -103,9 +105,30 @@ describe("a request that shares an offline draft", () => {
       "Edit",
       "Withdraw",
       "TakeBack",
-      "Read"
+      ...A.replicate("Read" as const, 4)
     ]
     expect(named).toEqual([...work, "Confirm", "Other", "Other"])
+  })
+
+  // Breaks when a drill takes a second command for a retry of the first, or a retry for a second command.
+  it("is the same request when it carries the same work, whichever try it is", () => {
+    const tried = (input: { readonly nth: number; readonly command: string }) =>
+      workOf({
+        method: "POST",
+        url: `${origin}/api/model/catalog/member/`,
+        body: `{"_tag":"Request","id":${input.nth},"tag":"DecideRow","payload":{"commandId":"${input.command}"},"traceId":"trace-${input.nth}","sampled":true,"headers":[["n","${input.nth}"]]}`
+      })
+    const begun = (key: string) =>
+      workOf({ method: "POST", url: `${origin}/api/v1/imports/uploads`, body: `{"key":"${key}"}` })
+    expect(tried({ nth: 1, command: "one" })).toBe(tried({ nth: 7, command: "one" }))
+    expect(tried({ nth: 1, command: "one" })).not.toBe(tried({ nth: 1, command: "two" }))
+    expect(begun("one")).not.toBe(begun("two"))
+  })
+
+  // Breaks when a drill cannot say which upload a late begin must name.
+  it("names its upload where its address does", () => {
+    const addresses = [`/api/v1/imports/uploads/${upload}/chunks`, `/api/v1/imports/uploads`]
+    expect(A.map(addresses, uploadOf)).toEqual([O.some(upload), O.none()])
   })
 
   // Breaks when the journey of the private draft lets an upload or an edit pass.

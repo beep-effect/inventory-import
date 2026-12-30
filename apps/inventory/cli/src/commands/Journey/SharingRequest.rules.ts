@@ -66,7 +66,7 @@ const purposeOfAct = Match.type<string>().pipe(
   Match.when("DecideRow", (): SharingPurpose => "Edit"),
   Match.when("WithdrawAct", (): SharingPurpose => "Withdraw"),
   Match.when("UndoRowStep", (): SharingPurpose => "TakeBack"),
-  Match.whenOr("ImportReview", "MyStepUnder", (): SharingPurpose => "Read"),
+  Match.whenOr("ImportReview", "ImportReviewItems", "MyStepUnder", (): SharingPurpose => "Read"),
   Match.orElse((): SharingPurpose => "Other")
 )
 
@@ -94,3 +94,22 @@ export const purposeOf = ({ method, url, body }: Sent): SharingPurpose => {
  * @category predicates
  */
 export const isSharing = (sent: Sent): boolean => !A.contains(["Confirm", "Other"], purposeOf(sent))
+
+/**
+ * What makes two tries one request: the address and the work it carries, a command with its own id. The number the
+ * model's client gives each call, its trace and its headers are of the try alone.
+ *
+ * @category getters
+ */
+export const workOf = ({ method, url, body }: { readonly [Part in "body" | "method" | "url"]: string }): string => {
+  const work = Str.match(/"payload":(.*?),"(?:traceId|headers)":/)(body).pipe(O.flatMap(A.get(1)))
+  return `${method} ${url} ${O.getOrElse(work, () => body)}`
+}
+
+/**
+ * The upload a piece or a finish belongs to, from its address.
+ *
+ * @category getters
+ */
+export const uploadOf = (url: string): O.Option<string> =>
+  Str.match(new RegExp(`${imports}/uploads/(${uuid})/`))(url).pipe(O.flatMap(A.get(1)))

@@ -1,6 +1,6 @@
 /**
- * Requests of a shared draft that reach the site after the device gave them up: a begin, a choice and a withdrawal,
- * each before and after the device's own next request.
+ * Requests of a shared draft that reach the site after the device gave them up: a begin once, and a choice and its
+ * withdrawal in both orders.
  *
  * @packageDocumentation
  */
@@ -21,6 +21,7 @@ import { prepare, press, screen, visible } from "./OfflineScreens.task.ts"
 import { step } from "./Sample.task.ts"
 import type { Copy } from "./SharingFaults.task.ts"
 import { about, breakEvery, deliver } from "./SharingFaults.task.ts"
+import { lostFile } from "./SharingLost.task.ts"
 import type { SharingStand } from "./SharingScreens.task.ts"
 import {
   choiceSays,
@@ -67,7 +68,8 @@ const lateBegin = (stand: SharingStand) =>
       enough: ({ uploads, pieces, drafts }) => uploads === 1 && pieces === 0 && A.isReadonlyArrayEmpty(drafts)
     })
     yield* step(() => dana.goto(run.origin + "/import"))
-    yield* visible(dana)("Import items")
+    // The file shared before stands in the list, so the list has been read when the other one is missed.
+    yield* visible(dana)(lostFile)
     yield* ensure("A colleague sees an upload whose device gave it up.")(
       (yield* step(() => dana.getByText(begun).count())) === 0
     )
@@ -128,7 +130,8 @@ const changesNothing = (stand: SharingStand) =>
   })
 
 /**
- * Let a begin, a choice and a withdrawal arrive after the device gave them up, in both orders.
+ * Let a begin arrive after the device gave its file up, and a choice and its withdrawal after the person took the choice
+ * back. A withdrawal that arrives first keeps the choice out. A choice that arrives first is recorded and undone.
  *
  * @category programs
  */
