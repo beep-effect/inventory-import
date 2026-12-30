@@ -361,7 +361,7 @@ const levelOf = ({ under }: ServerRow): Pick<UndoLevel, "next" | "below"> =>
     onSome: (prior) => ({ next: prior.under, below: prior.below })
   })
 
-/** The import once a member took the row's current decision back. */
+/** The import once a member took the row's current decision back. One that is kept in place stays, as the import refuses. */
 const undoneBy = (input: {
   readonly held: ServerImport
   readonly by: string
@@ -371,6 +371,7 @@ const undoneBy = (input: {
   const { held, by, row, step } = input
   const at = rowOf({ held, row })
   if (!RowState.guards.Decided(at.state)) return held
+  if (O.isSome(keptRefusal({ held, state: at.state, covered: false }))) return held
   const change = held.changes + 1
   const event = StepUndone.Event.make({ ...levelOf(at), undo: at.state.change, step, by })
   const next: ServerRow = { state: StepUndone.evolve(at.state, event), under: A.dropRight(at.under, 1) }

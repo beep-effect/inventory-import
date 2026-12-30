@@ -920,6 +920,23 @@ describe("a take-back over a colleague's value", () => {
     )
   )
 
+  // Breaks when the server these tests run against lets a colleague undo a decision whose history was let go. The row
+  // is then decided at a change that never was, and Use mine brings the person back to the same hold each time.
+  it.effect("ends after one Use mine when a colleague's own undo was refused", () =>
+    alone(
+      Effect.gen(function* () {
+        const typing = colleagueTypes({ field: "unitCost", value: "7" })
+        yield* undoneOverTheirs(typing.pipe(Effect.andThen(historyCut), Effect.andThen(colleagueUndoes)))
+        const why = { kind: "RowDecided", mine: "Oak", reads: O.some("Walnut"), by: O.some("colleague") }
+        const decision = typed({ name: "Walnut", unitCost: "7" })
+        yield* heldFor().pipe(Effect.map(reads({ ...why, decision })))
+        yield* usesMine
+        yield* delivered([]).pipe(Effect.map(reads(settled)))
+        yield* edited().pipe(Effect.map(reads([{ [row]: { name: "Oak", unitCost: "7" } }])))
+      })
+    )
+  )
+
   // Breaks when Use mine sends the undo the import refuses again, which brings the person back to the same hold.
   it.effect("ends after one Use mine when a colleague decided and undid in between", () =>
     alone(
