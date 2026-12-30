@@ -19,6 +19,7 @@ import type * as Scope from "effect/Scope"
 import { vi } from "vitest"
 
 import { UploadStart, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { AttemptAnswer } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import { startUpload } from "@inventory/catalog-web/Upload/Upload.atoms"
 import { UploadEnd } from "@inventory/catalog-web/Upload/values/UploadEnd.value"
 
@@ -88,7 +89,7 @@ const uploaded = Effect.fnUntraced(function* (
         beginUpload: ({ payload }) =>
           Effect.sync(() => {
             starts.push(payload)
-            return Result.succeed({ id: importId })
+            return Result.succeed(AttemptAnswer.make({ id: importId, stands: "Uploading" }))
           }),
         putChunk: ({ payload }) => Effect.succeed(Result.succeed({ seq: payload.seq, rows: payload.rows.length })),
         finishUpload: () => Effect.succeed(Result.succeed(viewAt({ change: 1, rowCount: 1 }))),

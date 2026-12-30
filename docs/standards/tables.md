@@ -20,7 +20,7 @@ built (step 4): `@beep/d1` depends on Drizzle and holds the `Drizzle` service wi
 (TB-17). Step 5 built the check helper, `@beep/d1/DrizzleCheck`, which derives a column's named check from its schema
 (TB-8 to TB-10). Step 6 declared access's nine tables as stored today, one `*.table.ts` each in `access-host`, with
 `Auth.relations.ts` and the tests that hold them to the database (TB-2, TB-5, TB-10, TB-17). Step 7 declared
-catalog's tables, 25 then and 22 now, and compared each with migrated D1. The baseline in migration 0014 was generated from these 34 table declarations. Both Workers run Better Auth through the Drizzle adapter ([Sign-in](../auth.md)). Step 13 moved access's four stores to Drizzle (TB-15): every read
+catalog's tables, 25 then and 23 now, and compared each with migrated D1. The baseline in migration 0014 was generated from these 34 table declarations. Both Workers run Better Auth through the Drizzle adapter ([Sign-in](../auth.md)). Step 13 moved access's four stores to Drizzle (TB-15): every read
 and write of `access-host` is built with Drizzle, and none stays hand-written. Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
 

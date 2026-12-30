@@ -2,6 +2,8 @@
  * The upload's endpoints record the fact before they write or delete: a begin sends the upload's beginning while no
  * row of it is stored, and stores the row under the id it sent; a begin sent again with its key sends the same id;
  * a cancel sends the cancelling while the row is still there; and a beginning that cannot be recorded stores nothing.
+ * The row is stored only for an upload on its way: a begin that arrives after the end stores none, and one whose upload
+ * ends while the row is being stored takes the row away again, unless it holds the pieces of a finished import.
  *
  * @packageDocumentation
  */
@@ -17,11 +19,15 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { UploadChunk, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
+import type { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/UploadCommands.port"
@@ -44,6 +50,8 @@ interface SentFactsShape {
   readonly sent: Ref.Ref<ReadonlyArray<Sent>>
   /** While true, the model cannot be reached: every fact fails as the records not reached for a write. */
   readonly down: Ref.Ref<boolean>
+  /** What the model answers the next beginnings with, in order. The last one is answered from then on. */
+  readonly standings: Ref.Ref<A.NonEmptyReadonlyArray<UploadStanding>>
 }
 
 /** What the recording port saw, for a test to read. */
@@ -57,6 +65,7 @@ const recording = Layer.effectContext(
     const store = yield* ImportStore
     const sent = yield* Ref.make<ReadonlyArray<Sent>>([])
     const down = yield* Ref.make(false)
+    const standings = yield* Ref.make<A.NonEmptyReadonlyArray<UploadStanding>>([UploadStanding.Enum.Uploading])
     const record = Effect.fnUntraced(function* (seen: {
       readonly fact: Sent["fact"]
       readonly uploadId: ImportId
@@ -66,18 +75,27 @@ const recording = Layer.effectContext(
       const row = yield* store.findUpload(seen.uploadId, seen.actor)
       yield* Ref.update(sent, A.append({ fact: seen.fact, uploadId: seen.uploadId, rowStored: O.isSome(row) }))
     })
-    const begun: UploadCommandsShape["begun"] = ({ uploadId, actor }) => record({ fact: "begun", uploadId, actor })
+    const begun: UploadCommandsShape["begun"] = Effect.fnUntraced(function* ({
+      uploadId,
+      actor
+    }): Effect.fn.Return<UploadStanding, StorageUnavailable> {
+      yield* record({ fact: "begun", uploadId, actor })
+      return yield* Ref.modify(standings, (left) => {
+        const later = A.tailNonEmpty(left)
+        return [A.headNonEmpty(left), A.isReadonlyArrayNonEmpty(later) ? later : left]
+      })
+    })
     const discarded: UploadCommandsShape["discarded"] = ({ uploadId, actor }) =>
       record({ fact: "discarded", uploadId, actor })
     return Context.make(UploadCommands, UploadCommands.of({ begun, discarded })).pipe(
-      Context.add(SentFacts, SentFacts.of({ sent, down }))
+      Context.add(SentFacts, SentFacts.of({ sent, down, standings }))
     )
   })
 )
 
 const world = Layer.provideMerge(recording, catalogOverTwin)
 
-const { rows: _rows, ...head } = stagedTableOf({
+const { rows, ...head } = stagedTableOf({
   fileName: "pieces.csv",
   headings: ["sku"],
   lines: [{ sku: "original" }]
@@ -86,28 +104,38 @@ const startOf = (key: string) => ({
   payload: { key: UploadKey.make(key), head: UploadHead.make(head), rowCount: 1, chunkCount: 1 }
 })
 
+type Failures = FileProblem | Forbidden | UploadKeyReused | StorageUnavailable
+type Needs = Effect.Services<typeof importsEndpoints> | SentFacts | ImportStore
+
 layer(Layer.merge(world, SecureRandom.layerWebCrypto), { buildPerTest: true })("the upload's fact first", (it) => {
   it.effect(
     "a begin sends the beginning before its row is stored, and a begin sent again with its key sends the same id",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      FileProblem | Forbidden | StorageUnavailable,
+      FileProblem | Forbidden | UploadKeyReused | StorageUnavailable,
       Effect.Services<typeof importsEndpoints> | SentFacts | ImportStore
     > {
       const imports = yield* importsEndpoints
       const store = yield* ImportStore
       const { sent } = yield* SentFacts
       const first = yield* imports.beginUpload(startOf("one-file")).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      expect(first.stands).toBe("Uploading")
+      // Sent once before the row, and asked once more after it.
       const seen1 = yield* Ref.get(sent)
-      expect(seen1).toEqual([{ fact: "begun", uploadId: first.id, rowStored: false }])
+      const sentFirst = [
+        { fact: "begun", uploadId: first.id, rowStored: false },
+        { fact: "begun", uploadId: first.id, rowStored: true }
+      ]
+      expect(seen1).toEqual(sentFirst)
       // The row is stored under the id the fact was sent with.
       const seen2 = yield* store.findUpload(first.id, marcus)
       yield* Effect.fromOption(seen2).pipe(Effect.orDie)
       const again = yield* imports.beginUpload(startOf("one-file")).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
-      expect(again.id).toBe(first.id)
+      expect(again).toEqual(first)
       const seen3 = yield* Ref.get(sent)
       expect(seen3).toEqual([
-        { fact: "begun", uploadId: first.id, rowStored: false },
+        ...sentFirst,
+        { fact: "begun", uploadId: first.id, rowStored: true },
         { fact: "begun", uploadId: first.id, rowStored: true }
       ])
       // Another file takes another id.
@@ -122,7 +150,7 @@ layer(Layer.merge(world, SecureRandom.layerWebCrypto), { buildPerTest: true })("
     "a cancel sends the cancelling while the row is still stored, then deletes it",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      FileProblem | Forbidden | StorageUnavailable,
+      FileProblem | Forbidden | UploadKeyReused | StorageUnavailable,
       Effect.Services<typeof importsEndpoints> | SentFacts | ImportStore
     > {
       const imports = yield* importsEndpoints
@@ -142,8 +170,8 @@ layer(Layer.merge(world, SecureRandom.layerWebCrypto), { buildPerTest: true })("
     "a beginning that cannot be recorded stores no row, and a cancelling that cannot be recorded deletes none",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      FileProblem | Forbidden | StorageUnavailable,
-      Effect.Services<typeof importsEndpoints> | SentFacts | ImportStore
+      FileProblem | Forbidden | UploadKeyReused | StorageUnavailable,
+      Effect.Services<typeof importsEndpoints> | SentFacts | ImportStore | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
       const store = yield* ImportStore
@@ -152,12 +180,65 @@ layer(Layer.merge(world, SecureRandom.layerWebCrypto), { buildPerTest: true })("
       yield* Ref.set(down, true)
       const refused = yield* imports.beginUpload(startOf("lost-file")).pipe(as(marcus), Effect.result)
       expect(refused).toEqual(Result.fail(StorageUnavailable.make({ during: "Write" })))
-      const seen6 = yield* store.startedUpload({ key: UploadKey.make("lost-file"), actor: marcus })
-      expect(seen6).toEqual(O.none())
+      const memory = yield* CatalogMemoryRef
+      const state = yield* Ref.get(memory)
+      expect(A.map(state.uploads, (row) => row.key)).toEqual(["kept-file"])
       const kept = yield* imports.discardUpload({ params: { id: start.id } }).pipe(as(marcus), Effect.result)
       expect(kept).toEqual(Result.fail(StorageUnavailable.make({ during: "Write" })))
       const seen7 = yield* store.findUpload(start.id, marcus)
       yield* Effect.fromOption(seen7).pipe(Effect.orDie)
+    })
+  )
+
+  // Breaks when the endpoint stores the row whatever the model answered: the ended upload would be on its way again.
+  it.effect.each(["Finished", "Discarded", "Expired"] as const)(
+    "a begin that arrives after its upload ended as %s says so and stores no row",
+    Effect.fnUntraced(function* (ended: UploadStanding): Effect.fn.Return<void, Failures, Needs> {
+      const imports = yield* importsEndpoints
+      const store = yield* ImportStore
+      const { standings } = yield* SentFacts
+      yield* Ref.set(standings, [ended])
+      const late = yield* imports.beginUpload(startOf("late-file")).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      expect(late.stands).toBe(ended)
+      const row = yield* store.findUpload(late.id, marcus)
+      assertNone(row)
+    })
+  )
+
+  // Breaks when the standing is not asked again after the row is stored: a row would stay that nothing ever ends.
+  it.effect.each(["Finished", "Discarded", "Expired"] as const)(
+    "a begin whose upload ends as %s while its row is being stored leaves no row",
+    Effect.fnUntraced(function* (ended: UploadStanding): Effect.fn.Return<void, Failures, Needs> {
+      const imports = yield* importsEndpoints
+      const store = yield* ImportStore
+      const { standings } = yield* SentFacts
+      yield* Ref.set(standings, [UploadStanding.Enum.Uploading, ended])
+      const late = yield* imports.beginUpload(startOf("late-file")).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      expect(late.stands).toBe(ended)
+      const row = yield* store.findUpload(late.id, marcus)
+      assertNone(row)
+    })
+  )
+
+  // Breaks when a finished upload's row is deleted whatever it holds: the import would lose the rows of its file.
+  it.effect(
+    "a begin that finds its upload finished keeps the pieces the import is still to be written from",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures | UploadNotFound, Needs> {
+      const imports = yield* importsEndpoints
+      const store = yield* ImportStore
+      const { standings } = yield* SentFacts
+      const begin = imports.beginUpload(startOf("one-file")).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      const first = yield* begin
+      yield* imports
+        .putChunk({ params: { id: first.id }, payload: UploadChunk.make({ seq: 0, rows }) })
+        .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      yield* Ref.set(standings, [UploadStanding.Enum.Uploading, UploadStanding.Enum.Finished])
+      const again = yield* begin
+      expect(again).toEqual({ id: first.id, stands: "Finished" })
+      const row = yield* store.findUpload(first.id, marcus)
+      const upload = yield* Effect.fromOption(row).pipe(Effect.orDie)
+      const pieces = yield* store.uploadChunks(upload, marcus)
+      expect(pieces).toEqual([{ seq: 0, rows }])
     })
   )
 })

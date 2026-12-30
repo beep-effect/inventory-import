@@ -11,6 +11,7 @@ import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
+import type { UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -29,6 +30,7 @@ const nextKey = Effect.sync(() => UploadKey.make(SecureRandom.uuidV4Unsafe()))
 
 interface BegunUpload {
   readonly id: ImportId
+  readonly stands: UploadStanding
   readonly chunks: ReadonlyArray<StagedTable["rows"]>
   readonly key: UploadKey
 }
@@ -49,9 +51,13 @@ export const beginUpload = Effect.fn("beginUpload")(function* (input: {
   const begun = yield* client.imports.beginUpload({
     payload: { key, head: UploadHead.make(head), rowCount: rows.length, chunkCount: chunks.length }
   })
-  const { id } = yield* Effect.fromResult(begun)
-  return { id, chunks, key }
+  const { id, stands } = yield* Effect.fromResult(begun)
+  return { id, stands, chunks, key }
 })
+
+/** Begins an upload under a key drawn for it alone, so a refusal of the key is a broken test. */
+export const beginNew = (input: { readonly client: Client; readonly table: StagedTable }) =>
+  beginUpload({ ...input, key: O.none() }).pipe(Effect.catchTag("UploadKeyReused", Effect.die))
 
 /** Sends chunk `seq` of an upload. Answers the step's StagingOutcome as it is. */
 export const putChunk = (input: {
@@ -74,13 +80,13 @@ export const upload = Effect.fn("upload")(function* (input: {
   readonly table: StagedTable
 }): Effect.fn.Return<
   ImportView,
-  | Effect.Error<ReturnType<typeof beginUpload>>
+  | Effect.Error<ReturnType<typeof beginNew>>
   // literal-case: HttpApi endpoint names.
   | Effect.Error<ReturnType<Client["imports"]["putChunk" | "finishUpload"]>>
   | FileProblem
 > {
   const { client } = input
-  const { id, chunks } = yield* beginUpload({ ...input, key: O.none() })
+  const { id, chunks } = yield* beginNew(input)
   yield* Effect.forEach(chunks, (_, seq) => Effect.flatMap(putChunk({ client, id, chunks, seq }), Effect.fromResult), {
     concurrency: 1,
     discard: true
@@ -107,11 +113,11 @@ export const stagedBeforeTheModel = Effect.fn("stagedBeforeTheModel")(function* 
   readonly member: Member
 }): Effect.fn.Return<
   ImportId,
-  Effect.Error<ReturnType<typeof beginUpload>> | Effect.Error<ReturnType<typeof sendChunk>> | StorageUnavailable,
+  Effect.Error<ReturnType<typeof beginNew>> | Effect.Error<ReturnType<typeof sendChunk>> | StorageUnavailable,
   ImportStore
 > {
   const { client, table, member } = input
-  const begun = yield* beginUpload({ client, table, key: O.none() })
+  const begun = yield* beginNew({ client, table })
   yield* Effect.forEach(begun.chunks, (_, seq) => sendChunk({ client, id: begun.id, chunks: begun.chunks, seq }), {
     concurrency: 1,
     discard: true

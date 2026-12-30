@@ -22,6 +22,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { AttemptAnswer } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import { ReadMessage } from "@inventory/catalog-web/Reading/Reader.rules"
 import { startUpload } from "@inventory/catalog-web/Upload/Upload.atoms"
 import { UploadEnd } from "@inventory/catalog-web/Upload/values/UploadEnd.value"
@@ -138,7 +139,7 @@ const upload = Effect.fnUntraced(function* (
     asked: O.some(session.asked),
     endpoints: {
       imports: {
-        beginUpload: () => step({ stage: "Begin", answer: { id: importId } }),
+        beginUpload: () => step({ stage: "Begin", answer: AttemptAnswer.make({ id: importId, stands: "Uploading" }) }),
         putChunk: () => step({ stage: "Chunk", answer: { seq: 0, rows: 1 } }),
         finishUpload: () => step({ stage: "Finish", answer: viewAt({ change: 1, rowCount: 1 }) }),
         discardUpload: ({ params }) =>

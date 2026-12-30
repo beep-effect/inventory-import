@@ -9,8 +9,8 @@
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 
+import type { UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -24,16 +24,16 @@ import { $I } from "../internal/identity.ts"
  */
 export interface UploadCommandsShape {
   /**
-   * Records that the upload was begun, under the command id `upload:<key>`, so a begin sent again with its key is
-   * answered as the first time. An upload already begun under this id is left as it is.
+   * Records that the upload was begun, and answers how it stands. An upload this member already began under the id is
+   * left as it is: `Uploading` while it is on its way, else how it ended. Each call is a command of its own, because a
+   * command sent again under its id is answered with the first receipt, which says nothing of what happened since.
    */
   readonly begun: (beginning: {
     readonly uploadId: ImportId
-    readonly key: UploadKey
     readonly rows: number
     readonly pieces: number
     readonly actor: Member
-  }) => Effect.Effect<void, Forbidden | StorageUnavailable>
+  }) => Effect.Effect<UploadStanding, Forbidden | StorageUnavailable>
   /**
    * Records that the person cancelled the upload, under the command id `discard:<id>`. An upload the model holds as
    * not on its way for this member (never begun there, ended already) records nothing, and that is no failure: the

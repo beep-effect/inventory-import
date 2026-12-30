@@ -20,6 +20,7 @@ import { ImportListStoreD1 } from "@inventory/catalog-host/ImportListStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { ItemPagesD1 } from "@inventory/catalog-host/ItemPagesD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import { UploadAttemptsD1 } from "@inventory/catalog-host/UploadAttemptsD1"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
@@ -37,9 +38,14 @@ const database = D1Test.layer(
 export const databaseServices = Layer.merge(database, SecureRandom.layerWebCrypto)
 
 /** Host adapters served by one fresh D1 database. */
-export const stores = Layer.mergeAll(ImportListStoreD1, ImportStoreD1, HeldItemsD1, ItemPagesD1, ItemRowStoreD1).pipe(
-  Layer.provideMerge(databaseServices)
-)
+export const stores = Layer.mergeAll(
+  ImportListStoreD1,
+  ImportStoreD1,
+  HeldItemsD1,
+  ItemPagesD1,
+  ItemRowStoreD1,
+  UploadAttemptsD1
+).pipe(Layer.provideMerge(databaseServices))
 
 /** The seeded editor who owns the catalog fixtures. */
 export const editor = Member.make({

@@ -21,6 +21,7 @@ import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { SourceHash } from "@beep/locale/Entry"
@@ -66,6 +67,9 @@ import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.val
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { UploadChunk, UploadStart, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { AttemptAnswer, UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
+import type { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
+import { uploadStartDigest } from "@inventory/catalog-contract/Staging/UploadStartDigest.rules"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -86,6 +90,8 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { itemsChangedFailure, storedSinceFailure } from "../Confirm/ConfirmChanged.rules.ts"
 import { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
+import { UploadAttempts } from "../Delivery/UploadAttempts.port.ts"
+import { UploadAttempt } from "../Delivery/values/UploadAttempt.value.ts"
 import { ImportResultStore } from "../Draft/ImportResultStore.port.ts"
 import { takeBackUnderWay, toldHistoryOf } from "../Draft/StoredHistory.rules.ts"
 import { StoredEvent } from "../Draft/values/StoredEvent.value.ts"
@@ -278,6 +284,9 @@ export const importsEndpoints = Effect.gen(function* () {
   const commands = yield* ImportCommands
   // An upload's beginning and its cancelling are recorded in the catalog's model first.
   const uploads = yield* UploadCommands
+  // Which upload a person's key belongs to, kept after the upload has ended.
+  const attempts = yield* UploadAttempts
+  const digests = yield* Digest.Digest
   // What a take-back would do now is read from the model's rows.
   const previews = yield* TakeBackPreviewStore
   // The rows the Result step lists: the download is made from the same ones.
@@ -866,13 +875,31 @@ export const importsEndpoints = Effect.gen(function* () {
     ImportKept.make({ detail: failure.KeptUnfinished.make({ fileName: draft.fileName }) })
   const keptDuringTakeBack = ImportKept.make({ detail: failure.KeptDuringTakeBack.make({}) })
 
+  /**
+   * Deletes the row a begin stored after its upload had ended. A finished upload keeps a row that holds pieces: they
+   * are the import's rows, until the draft's projection has moved them.
+   */
+  const dropLateRow = Effect.fnUntraced(function* (ended: {
+    readonly id: ImportId
+    readonly stands: UploadStanding
+    readonly actor: Member
+  }): Effect.fn.Return<void, StorageUnavailable> {
+    const { id, stands, actor } = ended
+    if (UploadStanding.is.Uploading(stands)) return
+    const found = yield* imports.findUpload(id, actor)
+    if (O.isNone(found)) return
+    const pieces = yield* imports.uploadChunks(found.value, actor)
+    if (UploadStanding.is.Finished(stands) && A.isReadonlyArrayNonEmpty(pieces)) return
+    yield* imports.discardUpload(id, actor)
+  })
+
   const beginUpload = Effect.fn("imports.beginUpload")(function* ({
     payload
   }: {
     readonly payload: UploadStart
   }): Effect.fn.Return<
-    Result.Result<{ readonly id: ImportId }, FileProblem>,
-    Forbidden | StorageUnavailable,
+    Result.Result<AttemptAnswer, FileProblem>,
+    Forbidden | UploadKeyReused | StorageUnavailable,
     CurrentActor
   > {
     const actor = yield* requireRole("editor")
@@ -881,16 +908,33 @@ export const importsEndpoints = Effect.gen(function* () {
     const problem = stagingProblem({ fileName: head.fileName, rowCount, columnCount: head.columns.length })
     if (O.isSome(problem)) return Result.fail(problem.value)
     // Pieces that cannot carry the rows never reach here: `UploadStart` refuses that start when it is decoded.
-    // The fact first, the row after. A begin sent again with its key names the upload its row already has, so the
-    // model answers it as the first time; a new one takes a fresh id, which the row is then stored under.
-    const started = yield* imports.startedUpload({ key, actor })
-    const id = yield* O.match(started, {
-      onNone: () => Effect.map(random.uuidV4(), (made) => ImportId.make(made)),
-      onSome: Effect.succeed
-    })
-    yield* uploads.begun({ uploadId: id, key, rows: rowCount, pieces: chunkCount, actor })
-    const begun = yield* imports.beginUpload(StagedHead.make(head), actor, key, { rowCount, chunkCount, id })
-    return Result.map(begun, (stored) => ({ id: stored }))
+    // The key first: whichever begin came first gave it its upload, and every later one is answered for that upload.
+    const digest = yield* uploadStartDigest(payload).pipe(
+      Effect.provideService(Digest.Digest, digests),
+      ownValue("Imports.beginUpload: the upload's start did not encode")
+    )
+    const made = yield* random.uuidV4()
+    const { uploadId } = yield* attempts.bind(
+      UploadAttempt.make({
+        organizationId: actor.organizationId,
+        memberId: actor.id,
+        key,
+        uploadId: ImportId.make(made),
+        digest
+      })
+    )
+    // Then the fact, and the row after it. A begin that arrives after its upload ended stores nothing.
+    const beginning = { uploadId, rows: rowCount, pieces: chunkCount, actor }
+    const before = yield* uploads.begun(beginning)
+    if (!UploadStanding.is.Uploading(before)) {
+      return Result.succeed(AttemptAnswer.make({ id: uploadId, stands: before }))
+    }
+    const stored = yield* imports.beginUpload(StagedHead.make(head), actor, key, { rowCount, chunkCount, id: uploadId })
+    if (Result.isFailure(stored)) return Result.fail(stored.failure)
+    // The upload may have ended between the fact and the row: asked again, so its row is not left behind.
+    const stands = yield* uploads.begun(beginning)
+    yield* dropLateRow({ id: uploadId, stands, actor })
+    return Result.succeed(AttemptAnswer.make({ id: uploadId, stands }))
   })
 
   const putChunk = Effect.fn("imports.putChunk")(function* ({

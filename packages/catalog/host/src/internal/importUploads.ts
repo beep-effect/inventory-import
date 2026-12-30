@@ -106,10 +106,7 @@ const stillUploading = (input: {
 export const uploadsOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit & Pick<ImportReads, "findUploadChunks">
 ): Effect.fn.Return<
-  Pick<
-    ImportStoreShape,
-    "startedUpload" | "beginUpload" | "putChunk" | "uploadChunks" | "finishUpload" | "discardUpload"
-  >,
+  Pick<ImportStoreShape, "beginUpload" | "putChunk" | "uploadChunks" | "finishUpload" | "discardUpload">,
   never,
   Drizzle
 > {
@@ -139,7 +136,6 @@ export const uploadsOf = Effect.fnUntraced(function* (
   })
   // In the begin's own batch: the upload its key names once the insert has run, the one just written or the one an
   // earlier begin with the same key wrote. Read anywhere later, a finish or a discard could have taken it first.
-  // Read alone before a begin, it says which upload a repeated begin names, so its fact goes to the same record.
   const uploadOfKey = yield* Drizzle.statement({
     Request: S.Struct({ org: S.String, actor: S.String, key: S.String }),
     Result: Ids,
@@ -288,19 +284,6 @@ export const uploadsOf = Effect.fnUntraced(function* (
         onSome: (row) => Effect.succeed(Result.succeed(ImportId.make(row.id)))
       })
     }, beginSpan)
-  )
-
-  const startedUpload: ImportStoreShape["startedUpload"] = Effect.fn("Imports.startedUpload")(
-    function* (asked: {
-      readonly key: UploadKey
-      readonly actor: Member
-    }): Effect.fn.Return<O.Option<ImportId>, StorageFailure> {
-      const [started] = yield* batch([
-        uploadOfKey({ org: asked.actor.organizationId, actor: asked.actor.id, key: asked.key })
-      ])
-      return O.map(A.head(started), (row) => ImportId.make(row.id))
-    },
-    storageRefused({ step: "Imports.startedUpload", during: "Read" })
   )
 
   const insertChunk = yield* Drizzle.statement({
@@ -518,5 +501,5 @@ export const uploadsOf = Effect.fnUntraced(function* (
     })
   )
 
-  return { startedUpload, beginUpload, putChunk, uploadChunks, finishUpload, discardUpload }
+  return { beginUpload, putChunk, uploadChunks, finishUpload, discardUpload }
 })
