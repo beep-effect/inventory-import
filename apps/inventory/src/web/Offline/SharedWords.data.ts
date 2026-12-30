@@ -1,0 +1,68 @@
+/**
+ * The words for a choice that is on its way to the shared import, and for a press that did nothing.
+ *
+ * @packageDocumentation
+ */
+
+import type { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
+import type { DraftStanding } from "@inventory/catalog-domain/Draft/values/DraftStanding.value"
+import type { KeptBecause } from "@inventory/catalog-local/Draft"
+import type { Tone } from "@inventory/ui/StatusPill.component"
+
+/**
+ * How each delivery reads as a status, and in which tone.
+ *
+ * @category constants
+ */
+export const deliveryWords: Record<ChoiceDelivery["kind"], { readonly tone: Tone; readonly word: string }> = {
+  Unsent: { tone: "Neutral", word: "Waiting to send" },
+  Sent: { tone: "Warning", word: "Sent, not confirmed yet" },
+  Cancelling: { tone: "Warning", word: "Undo not confirmed yet" },
+  Accepted: { tone: "Success", word: "In the import" },
+  TakeBackOwed: { tone: "Neutral", word: "Undo waiting to send" },
+  TakeBackSent: { tone: "Warning", word: "Undo sent, not confirmed yet" },
+  TakenBack: { tone: "Neutral", word: "Taken back" },
+  Cancelled: { tone: "Neutral", word: "Undone before it arrived" },
+  Refused: { tone: "Danger", word: "Refused" },
+  Dropped: { tone: "Warning", word: "Came too late" }
+}
+
+/**
+ * Why an import that is no longer open could not take a choice.
+ *
+ * @category constants
+ */
+export const closedWords: Record<DraftStanding, string> = {
+  Open: "The import could not take this choice.",
+  Imported: "The import was confirmed before this choice arrived.",
+  TakenBack: "The import was confirmed and taken back before this choice arrived.",
+  Removed: "The import was discarded before this choice arrived."
+}
+
+/**
+ * Why a press changed nothing.
+ *
+ * @category constants
+ */
+export const keptWords: Record<KeptBecause, string> = {
+  AlreadyShared: "This choice is already shared. Take it back in the online Review.",
+  AlreadySo: "The import already read that way, so there is nothing to take back.",
+  Uncertain: "The import has not confirmed a choice yet, so the copy stays on this device.",
+  NotShared: "Only this device has the file, so the copy stays here."
+}
+
+/**
+ * What the person reads when the server knows the upload's key from another file.
+ *
+ * @category constants
+ */
+export const uploadKeyReused =
+  "This upload was already used for another file, so nothing was shared. Your work stays on this device."
+
+/**
+ * What the person reads before choosing a file that will be shared.
+ *
+ * @category constants
+ */
+export const fileChoiceNote =
+  "Colleagues who can see imports will see this one. It is shared by itself once you are online and your access is confirmed. Nothing is added to the inventory until someone confirms it in the online Review."

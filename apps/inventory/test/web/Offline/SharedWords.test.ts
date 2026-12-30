@@ -1,0 +1,200 @@
+/**
+ * What the offline page says about each state of a shared draft, and when it offers Undo.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
+import type { HoldReason } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
+import {
+  ChoiceHold,
+  HoldReason as Reason,
+  ShownImport
+} from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
+import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
+import { WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
+
+import { choiceLines, mayUndo, sharingSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
+import { draftWith, frozen, matchSku, recordOf, sharedImport, typeQuantity } from "../support/offlineDraft.ts"
+
+const shown = O.some(ShownImport.make({ matching: 0 }))
+const unsent = ChoiceDelivery.cases.Unsent.make({})
+const heldFor = (why: HoldReason) => O.some(ChoiceHold.make({ shown, why }))
+const cellReads = Reason.cases.CellChanged.make({ mine: "3846", reads: O.some("3900"), by: O.some("Dana") })
+
+/** Reads one typed quantity that stands like this: its label, its status and the reason, if it has one. */
+const reads = Effect.fnUntraced(function* (input: {
+  readonly delivery: ChoiceDelivery
+  readonly says: ReadonlyArray<string>
+}): Effect.fn.Return<void> {
+  const draft = yield* draftWith({ reviewing: true, presses: [typeQuantity("3846")] })
+  const lines = choiceLines({ draft, shared: recordOf({ draft, deliveries: [input.delivery] }) })
+  const read = A.flatMap(lines, ({ label, word, reason }) => [label, word, ...O.toArray(reason)])
+  expect(read).toEqual(input.says)
+})
+const press = "Quantity on hand, row 2: 3846"
+
+describe("where the draft is", () => {
+  const says = (input: {
+    readonly offered?: boolean
+    readonly paused?: boolean
+    readonly sending?: boolean
+    readonly state: SharingState
+  }) => sharingSentence({ offered: true, paused: false, sending: true, ...input })
+  const own = SharingState.cases.Private.make({})
+  const uploading = SharingState.cases.Uploading.make({
+    key: UploadKey.make(SecureRandom.uuidV4Unsafe()),
+    uploadId: O.none()
+  })
+  const sharedNow = SharingState.cases.Shared.make({ importId: sharedImport })
+
+  // Breaks when a page without sharing says anything else than before.
+  it("says that a draft is never shared only where sharing is not offered and nothing was sent", () => {
+    expect(says({ offered: false, state: own })).toBe("This device only · Never shared")
+    expect(says({ offered: false, state: sharedNow })).toMatch(/^Shared with colleagues/)
+    expect(says({ offered: false, state: uploading })).not.toContain("Never shared")
+    expect(says({ state: own })).not.toContain("Never shared")
+  })
+
+  // Breaks when the page says that something is on its way while nothing is sent.
+  it("says that nothing is sent while this page may not send", () => {
+    for (const state of [own, uploading, sharedNow]) {
+      expect(says({ state, sending: false })).toContain("Nothing is sent until you are online")
+      expect(says({ state })).not.toContain("Nothing is sent")
+    }
+  })
+
+  // Breaks when a draft that is not shared is said to be, or the pause goes unsaid.
+  it("says when colleagues can see it, that it is paused, and why it was refused", () => {
+    expect(says({ state: uploading })).toContain("once all of it has arrived")
+    expect(says({ state: sharedNow, paused: true })).toContain("paused because your access changed")
+    expect(says({ state: own, paused: true })).toContain("On this device only")
+    const refused = SharingState.cases.Refused.make({ reason: UploadKeyReused.make({}) })
+    expect(says({ state: refused })).toContain("nothing was shared")
+  })
+})
+
+describe("how a choice stands", () => {
+  // Breaks when an unknown outcome is said to be in the import, or a zero change to be a recorded one.
+  it.effect(
+    "never says that an unconfirmed choice is in the import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sent = yield* frozen()
+      yield* reads({ delivery: unsent, says: [press, "Waiting to send"] })
+      yield* reads({ delivery: ChoiceDelivery.cases.Sent.make({ sent }), says: [press, "Sent, not confirmed yet"] })
+      yield* reads({
+        delivery: ChoiceDelivery.cases.Accepted.make({ sent, change: 4 }),
+        says: [press, "In the import"]
+      })
+      yield* reads({
+        delivery: ChoiceDelivery.cases.Accepted.make({ sent, change: 0 }),
+        says: [press, "In the import", "The import already read that way."]
+      })
+    })
+  )
+
+  // Breaks when a hold leaves out one of the two values, or an undo names the file's value.
+  it.effect(
+    "shows both values of a held choice, and what an undo puts back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sent = yield* frozen()
+      yield* reads({
+        delivery: ChoiceDelivery.cases.Unsent.make({ held: heldFor(cellReads) }),
+        says: [
+          press,
+          "Needs a decision",
+          "Dana changed this cell in the import. The import reads 3900. Yours reads 3846."
+        ]
+      })
+      const back = Reason.cases.CellChanged.make({ mine: "3845", reads: O.some("3900"), by: O.none() })
+      yield* reads({
+        delivery: ChoiceDelivery.cases.TakeBackOwed.make({ sent, change: 4, held: heldFor(back) }),
+        says: [
+          press,
+          "Needs a decision",
+          "Someone changed this cell in the import. The import reads 3900. Your undo puts back 3845, as before your choice."
+        ]
+      })
+    })
+  )
+
+  // Breaks when a refusal has no reason, or a dropped choice is said to be in the import or not.
+  it.effect(
+    "gives the reason of a refused choice, and claims nothing for one that came too late",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sent = yield* frozen()
+      yield* reads({
+        delivery: ChoiceDelivery.cases.Refused.make({ sent, reason: WithdrawnSince.make({}) }),
+        says: [
+          press,
+          "Refused",
+          "This choice was undone before it arrived. Undo takes back your newest choice first. Undo until this one is gone, then make the later ones again."
+        ]
+      })
+      yield* reads({
+        delivery: ChoiceDelivery.cases.Dropped.make({ recorded: O.none() }),
+        says: [press, "Came too late", "The import was confirmed first. See the Result for what was imported."]
+      })
+    })
+  )
+
+  // Breaks when the list keeps the order of the presses.
+  it.effect(
+    "lists the choice that needs the person before the settled one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sent = yield* frozen()
+      const draft = yield* draftWith({ reviewing: true, presses: [matchSku, typeQuantity("3846")] })
+      const deliveries = [
+        ChoiceDelivery.cases.Accepted.make({ sent, change: 1 }),
+        ChoiceDelivery.cases.Unsent.make({ held: heldFor(cellReads) })
+      ]
+      const lines = choiceLines({ draft, shared: recordOf({ draft, deliveries }) })
+      expect(A.map(lines, ({ label }) => label)).toEqual([press, "SKU: column Bin X7"])
+    })
+  )
+})
+
+describe("Undo", () => {
+  const offers = Effect.fnUntraced(function* (input: {
+    readonly reviewing: boolean
+    readonly delivery: ChoiceDelivery
+    readonly undo: boolean
+  }): Effect.fn.Return<void> {
+    const draft = yield* draftWith({ reviewing: input.reviewing, presses: [typeQuantity("3846")] })
+    expect(mayUndo({ draft, shared: O.some(recordOf({ draft, deliveries: [input.delivery] })) })).toBe(input.undo)
+  })
+
+  // Breaks when Undo is offered for a choice that only the online Review can take back.
+  it.effect(
+    "is offered until the import has the choice",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sent = yield* frozen()
+      yield* offers({ reviewing: true, delivery: unsent, undo: true })
+      yield* offers({ reviewing: true, delivery: ChoiceDelivery.cases.Sent.make({ sent }), undo: true })
+      yield* offers({ reviewing: true, delivery: ChoiceDelivery.cases.Accepted.make({ sent, change: 2 }), undo: false })
+      yield* offers({
+        reviewing: true,
+        delivery: ChoiceDelivery.cases.Dropped.make({ recorded: O.none() }),
+        undo: false
+      })
+    })
+  )
+
+  // Breaks when an edit can be undone on Match, where Redo is not offered for it.
+  it.effect(
+    "keeps an edit while the shared draft waits on Match",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* offers({ reviewing: false, delivery: unsent, undo: false })
+      const draft = yield* draftWith({ reviewing: false, presses: [typeQuantity("3846")] })
+      expect(mayUndo({ draft, shared: O.none() })).toBe(true)
+    })
+  )
+})
