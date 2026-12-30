@@ -12,6 +12,7 @@ import * as Cache from "effect/Cache"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { readPullMerges } from "../../GitAnswer.schema.ts"
@@ -24,8 +25,10 @@ import { ChangeRead, LockReach, lockfile, removedWorkspaces, unionPackages } fro
 import type { CheckRun } from "./CheckReplay.schema.ts"
 import {
   CheckRunsPage,
+  FailedTasks,
   ReplayRow,
   commitReplayRows,
+  failedTasksOf,
   isRedRow,
   passesSameTarget,
   replayLines,
@@ -43,6 +46,7 @@ interface EvaluatedCommit {
   readonly pull: number
   readonly commit: string
   readonly runs: ReadonlyArray<CheckRun>
+  readonly plan: CiPlan
   readonly selection: ReturnType<typeof verificationSelection>
   readonly rows: ReadonlyArray<ReplayRow>
 }
@@ -219,10 +223,32 @@ const resolveFlakes = Effect.fnUntraced(function* (input: {
   return A.flatten(resolved)
 })
 
+/** What the log of a red check the plan keeps a part of says of its failed tasks. One log is one call to GitHub. */
+const readFailed = Effect.fnUntraced(function* (input: {
+  readonly plan: CiPlan
+  readonly row: ReplayRow
+}): Effect.fn.Return<ReplayRow, never, Repo> {
+  const { plan, row } = input
+  if (O.isNone(row.narrowedJob)) return row
+  const repo = yield* Repo
+  const log = yield* repo
+    .run("gh", ["api", "--allow-escape-sequences", `repos/{owner}/{repo}/actions/jobs/${row.narrowedJob.value}/logs`])
+    .pipe(Effect.option)
+  const failed = log.pipe(
+    O.filter(({ code }) => code === 0),
+    O.match({
+      onNone: () => FailedTasks.cases.Unread.make({}),
+      onSome: ({ stdout }) => failedTasksOf({ log: stdout, plan, ids: rowTargetIds(row) })
+    })
+  )
+  return ReplayRow.make(Struct.assign(row, { failed }))
+})
+
 /**
  * Classifies each merged pull request, the latest `last` of them, or one named by `pull`, and prints one line a job,
  * clearing as flakes any skipped reds whose job passed on a later commit of the same pull request with no change
- * reaching it, then how many commits to look at.
+ * reaching it, then how many commits to look at. A red check the plan would run a part of is read from its log: it is
+ * one to look at when a task that failed is not in the part, or when the log names none.
  *
  * @category programs
  */
@@ -301,8 +327,12 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
         taskSpecs,
         blobText
       })
-      const rows = commitReplayRows({ pull, commit, plan, runs })
-      return O.some({ pull, commit, runs, rows, selection })
+      const rows = yield* Effect.forEach(
+        commitReplayRows({ pull, commit, plan, runs }),
+        (row) => readFailed({ plan, row }),
+        { concurrency: 1 }
+      )
+      return O.some({ pull, commit, runs, plan, rows, selection })
     }),
     { concurrency: 8 }
   )
@@ -341,10 +371,10 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
     `check:replay: ${merges.length} merged pull requests${span}, ${commits.length} commits, ${evaluated.length} with checks; classified with the workspaces of each commit and its base as one graph, and today's turbo inputs.`
   )
   yield* Effect.forEach(lines, (line) => Console.log(`  ${replaySentence(line)}`), { concurrency: 1 })
-  const misses = A.dedupe(A.flatMap(lines, (line) => line.skippedRed))
+  const misses = A.dedupe(A.flatMap(lines, (line) => [...line.skippedRed, ...line.partRed, ...line.partUnread]))
   yield* Console.log(
     A.isReadonlyArrayNonEmpty(misses)
-      ? `check:replay: ${misses.length} commit${misses.length === 1 ? "" : "s"} to look at: a job the profile would skip was red there.`
-      : "check:replay: no job the profile would skip was red."
+      ? `check:replay: ${misses.length} commit${misses.length === 1 ? "" : "s"} to look at: a job the profile would skip was red there, or one it would run in part, at a task left out or not read.`
+      : "check:replay: no job the profile would skip was red, and each it would run in part holds the task that failed."
   )
 })
