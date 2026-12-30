@@ -22,6 +22,7 @@ import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { changedKey } from "@inventory/access-web/Session/Session.data"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import type { Enrollment, KeptBecause } from "@inventory/catalog-local/Draft"
 import { Command, Draft, SharingCommand } from "@inventory/catalog-local/Draft"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
@@ -84,6 +85,14 @@ export const comparison = Atom.make<O.Option<Comparison>>(O.none()).pipe(Atom.ke
 export const sharing = Atom.make<O.Option<SharedDraft>>(O.none()).pipe(Atom.keepAlive)
 
 /**
+ * Whether this page's worker may send now. It names whom it sends for only after the server answered this page, and
+ * nothing leaves a disconnected browser.
+ *
+ * @category models
+ */
+export const sending = Atom.make(false).pipe(Atom.keepAlive)
+
+/**
  * Why the last press changed nothing. None from the next press on, whether that one is saved or not.
  *
  * @category constants
@@ -113,6 +122,8 @@ let notified = O.none<number>()
 let pausedElsewhere = false
 let takeover = false
 let generation = 0
+// Once for each connection: a share that could not be saved waits for the next one.
+let askedToShare = false
 let comparing = false
 let comparedScope = O.none<string>()
 let keyed = O.none<{ readonly id: string; readonly revision: number; readonly keys: ReadonlyArray<string> }>()
@@ -123,8 +134,10 @@ const retire = () => {
   notified = O.none()
   pausedElsewhere = false
   takeover = false
+  askedToShare = false
   O.map(live, (owner) => owner.close())
   live = O.none()
+  localRegistry.set(sending, false)
   localRegistry.set(sharing, O.none())
   localRegistry.set(kept, O.none())
 }
@@ -226,6 +239,7 @@ const publish = (input: {
   show(View.Workspace({ ...input, access: accessNow(input.access), busy: false, retry: O.none() }))
   refresh()
   compareNew()
+  shareNew()
 }
 
 /**
@@ -273,6 +287,7 @@ const read = (input: {
         show(View.Workspace({ access: accessNow(access), draft, message, busy: false, retry }))
         refresh()
         compareNew()
+        shareNew()
       }
     })
   )
@@ -341,6 +356,9 @@ const reach = Effect.fnUntraced(function* (
   return mode === "Local" ? access : yield* recheck({ resume: false })
 })
 
+const senderFor = (access: Access) => senderOf({ access, rechecked: O.contains(checked, access.row.enrollment.grant) })
+const sharesNow = (access: Access) => O.isSome(senderFor(access))
+
 const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
   if (mode === "Recheck" || mode === "Resume") remember()
   // Reopen last save is the explicit discard action on an unlocked workspace.
@@ -365,7 +383,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
       start: {
         enrollment,
         feed: access.feed,
-        sharesAs: senderOf({ access, rechecked: O.contains(checked, enrollment.grant) }),
+        sharesAs: senderFor(access),
         denied,
         sharing: (report) => {
           if (token === generation) heard({ expected: enrollment, report })
@@ -383,6 +401,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     })
     if (token !== generation) return owner.close()
     live = O.some(owner)
+    localRegistry.set(sending, sharesNow(access))
     const retry = waiting.pipe(
       O.filter((prior) => prior.scope === enrollment.scope),
       O.map((prior) => prior.action)
@@ -555,6 +574,23 @@ export const share = (command: SharingPress) => {
   )
 }
 
+const isPrivate = O.match({
+  onNone: () => true,
+  onSome: (record: SharedDraft) => SharingState.guards.Private(record.sharing.state)
+})
+
+// The person agreed at the file choice, so nobody presses Share. A press that waits for a retry goes first.
+const shareNew = () => {
+  if (askedToShare || !localRegistry.get(sending) || !isPrivate(shared())) return
+  pressable().pipe(
+    O.filter(() => !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
+    O.map(({ draft }) => {
+      askedToShare = true
+      share(SharingCommand.cases.Share.make({ id: draft.source.id }))
+    })
+  )
+}
+
 /**
  * Revoke the displayed grant only after the operator has accepted the warning.
  *
@@ -660,6 +696,7 @@ export const startPage = (page: Window) => {
   page.addEventListener("online", () => {
     if (O.isSome(workspace())) openWorkspace("Recheck")
   })
+  page.addEventListener("offline", () => localRegistry.set(sending, false))
   page.document.addEventListener("visibilitychange", () => {
     inspect(true)
     compareAgain(page)

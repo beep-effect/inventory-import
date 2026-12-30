@@ -15,21 +15,17 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { afterEach, vi } from "vitest"
 
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
-import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
-import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { Command, SharingCommand } from "@inventory/catalog-local/Draft"
-import { RequestId } from "@inventory/kernel/Ids"
 
 import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { operation } from "../../../src/web/Offline/Owner.browser.ts"
 import type { SiteAnswer } from "../support/device.ts"
 import { draftAccount, draftOwner, openDevice, openTab } from "../support/device.ts"
+import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
 import { until } from "../support/root.ts"
 
 afterEach(() => {
@@ -95,13 +91,7 @@ const checkSlowly = Effect.fnUntraced(function* (input: {
 })
 const isPaused = (device: Device) => O.exists(device.row(), ({ paused }) => paused)
 
-const importId = ImportId.make(SecureRandom.uuidV4Unsafe())
 /** A choice that went out once, as the device keeps it. */
-const frozen = Effect.fnUntraced(function* (): Effect.fn.Return<FrozenCommand> {
-  const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf([])).pipe(Effect.orDie)
-  const command = MatchColumn.Command.make({ importId, columns, saw: 0, opening: 0 })
-  return FrozenCommand.make({ id: RequestId.make(SecureRandom.uuidV4Unsafe()), command })
-})
 const sharedWith = (input: {
   readonly device: Device
   readonly paused: boolean
@@ -152,6 +142,53 @@ describe("a member who may edit", () => {
       expect(seen(tab)).toEqual(editing)
       expect(senders(device)).toEqual([nobody])
       expect(device.asked).toEqual([])
+    })
+  )
+})
+
+describe("the share nobody presses", () => {
+  const shares = (device: Device) => A.filter(device.commands, SharingCommand.guards.Share)
+
+  // Breaks when the person has to press Share, or when each read or check asks for it again after it was saved.
+  it.live(
+    "is asked for once, when the server has answered this page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      yield* until(() => A.isReadonlyArrayNonEmpty(shares(device)))
+      yield* until(() => seen(tab) !== "Opening")
+      expect(shares(device)).toEqual([SharingCommand.cases.Share.make({ id: device.draftId })])
+      MutableRef.set(device.shared, O.some(sharedWith({ device, paused: false, deliveries: [] })))
+      yield* checkAgain(tab)
+      expect(shares(device)).toHaveLength(1)
+    })
+  )
+
+  // Breaks when a page shares without an answer from the server, for a viewer, or where sharing is off.
+  it.live.each([
+    { why: "the page was opened without the server", online: false, site: editor },
+    { why: "the member is a viewer", online: true, site: viewer },
+    { why: "sharing is not offered", online: true, site: { ...editor, sharing: false } }
+  ])(
+    "is not asked for when $why",
+    Effect.fnUntraced(function* ({ online, site }): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.site, site)
+      const tab = yield* openTab({ online })
+      expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(false)
+      expect(shares(device)).toEqual([])
+    })
+  )
+
+  // Breaks when the page goes on saying that something is sent after the connection is gone.
+  it.live(
+    "is said to be on its way only while the browser is connected",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(true)
+      tab.disconnect()
+      expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(false)
     })
   )
 })

@@ -12,7 +12,7 @@ import { sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { Member } from "@inventory/kernel/Member"
 
 import { Kept, KeptUnknown } from "./Kept.component.tsx"
-import { inventoryKept } from "./Prepare.atoms.ts"
+import { browserKeeps } from "./Prepare.atoms.ts"
 import { PrepareAction } from "./PrepareAction.component.tsx"
 
 /**
@@ -22,7 +22,7 @@ import { PrepareAction } from "./PrepareAction.component.tsx"
  */
 export function Prepare() {
   const { actor } = useAtomValue(sessionView)
-  const kept = AsyncResult.value(useAtomValue(inventoryKept))
+  const kept = AsyncResult.value(useAtomValue(browserKeeps))
   if (O.isNone(actor)) return null
   const member = Member.key(actor.value)
   return (
@@ -36,7 +36,7 @@ export function Prepare() {
           {actor.value.name} · {actor.value.organizationName}
         </strong>
       </p>
-      {O.isSome(kept) ? <Kept inventory={kept.value} /> : null}
+      {O.isSome(kept) ? <Kept {...kept.value} /> : null}
       <p>
         Use a private profile. Anyone who controls it can read the stored files. Stay online on a shared terminal. The
         browser cannot learn about lost access while disconnected.

@@ -126,6 +126,8 @@ interface Tab {
   readonly hearIndex: () => void
   /** The person closes the tab, or leaves the page to load it again. */
   readonly close: () => void
+  /** The browser says that the connection is gone. */
+  readonly disconnect: () => void
   /** The person goes back to the closed page, which the browser had kept as it was. */
   readonly comeBack: (input: { readonly online: boolean }) => void
 }
@@ -314,8 +316,12 @@ const serving = (input: {
   return { worker, stop }
 }
 
-/** Opens a browser whose draft was prepared and saved by an editor, before any tab is open. */
-export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Device> {
+/** The browser's row for an editor with this draft, and the server that signed it. */
+export const preparedRow = Effect.fnUntraced(function* (input: { readonly draftId: string }): Effect.fn.Return<{
+  readonly row: Prepared
+  readonly site: Device["site"]
+  readonly respond: ReturnType<typeof answering>["respond"]
+}> {
   const keys = yield* Effect.promise(() => crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]))
   assertTrue("publicKey" in keys)
   const raw = yield* Effect.promise(() => crypto.subtle.exportKey("raw", keys.publicKey))
@@ -325,8 +331,6 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
   const { granted, respond } = answering({ keys, publicKey, site })
   const account = Str.repeat("a", 64)
   const enrollment = Enrollment.make({ scope: Str.repeat("b", 64), grant: SecureRandom.uuidV4Unsafe() })
-  const draftId = SecureRandom.uuidV4Unsafe()
-  const draft = yield* draftOf(draftId)
   const proof = yield* granted({ account, scope: enrollment.scope, role: "editor", sharing: true })
   const observed = yield* DateTime.now
   const row = Prepared.make({
@@ -338,12 +342,21 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
     pin: publicKey,
     session: O.none(),
     observed,
-    file: O.some(draftId),
+    file: O.some(input.draftId),
     revision: O.some(0),
     pending: 0,
     locked: false,
     clearing: false
   })
+  return { row, site, respond }
+})
+
+/** Opens a browser whose draft was prepared and saved by an editor, before any tab is open. */
+export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Device> {
+  const draftId = SecureRandom.uuidV4Unsafe()
+  const draft = yield* draftOf(draftId)
+  const { respond, row, site } = yield* preparedRow({ draftId })
+  const { enrollment } = row
   const index = OfflineIndex.make({ active: O.some(enrollment.grant), entries: [row] })
   const written = yield* OfflineIndex.Text.encodeEffect(index).pipe(Effect.orDie)
   const storage = StorageTwin.storageOf({ [indexKey]: written })
@@ -489,6 +502,7 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
     hearIndex: () =>
       page.dispatchEvent(Object.assign(new Event("storage"), { key: indexKey, newValue: storage.getItem(indexKey) })),
     close: () => page.dispatchEvent(new Event("pagehide")),
+    disconnect: () => page.dispatchEvent(new Event("offline")),
     comeBack: (input) => {
       MutableRef.set(online, input.online)
       page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))

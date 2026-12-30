@@ -1,0 +1,145 @@
+/**
+ * The offline page as it is drawn for a shared draft: the held and refused choices, the pause, and a press that did
+ * nothing.
+ *
+ * @packageDocumentation
+ */
+
+import { RegistryContext } from "@effect/atom-react"
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
+import { afterAll, vi } from "vitest"
+
+import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
+import { ChoiceHold, HoldReason, ShownImport } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
+import { WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { KeptBecause } from "@inventory/catalog-local/Draft"
+
+import { View, kept, sending, sharing } from "../../../src/web/Offline/Offline.runtime.ts"
+import type { Access } from "../../../src/web/Offline/Permission.browser.ts"
+import { WorkspacePage } from "../../../src/web/Offline/WorkspacePage.component.tsx"
+import { preparedRow } from "../support/device.ts"
+import { draftWith, frozen, recordOf, typeQuantity } from "../support/offlineDraft.ts"
+
+vi.hoisted(() => {
+  vi.stubGlobal("HTMLElement", class {})
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), { innerWidth: 1440, location: { pathname: "/", search: "" } })
+  )
+})
+afterAll(() => vi.unstubAllGlobals())
+
+/** The page of a draft with one typed quantity that stands like this. */
+const drawn = Effect.fnUntraced(function* (input: {
+  readonly delivery: ChoiceDelivery
+  readonly access?: Partial<Pick<Access, "editable" | "paused" | "sharing">>
+  readonly kept?: KeptBecause
+}): Effect.fn.Return<string> {
+  const draft = yield* draftWith({ reviewing: true, presses: [typeQuantity("3846")] })
+  const { row } = yield* preparedRow({ draftId: draft.source.id })
+  const deadline = yield* DateTime.now
+  const access = { row, deadline, editable: true, paused: false, feed: false, sharing: true, ...input.access }
+  const registry = AtomRegistry.make()
+  registry.set(sharing, O.some(recordOf({ draft, deliveries: [input.delivery] })))
+  registry.set(sending, true)
+  registry.set(kept, O.fromUndefinedOr(input.kept))
+  const state = View.Workspace({ access, draft: O.some(draft), busy: false, message: O.none(), retry: O.none() })
+  const page = React.createElement(WorkspacePage, { state })
+  const html = ReactDOMServer.renderToStaticMarkup(React.createElement(RegistryContext, { value: registry }, page))
+  registry.dispose()
+  return html
+})
+
+/** The buttons a person can press now, by the words on them. */
+const buttons = (html: string): ReadonlyArray<string> =>
+  A.flatMap(A.fromIterable(Str.matchAll(/<button(?![^>]*\sdisabled="")[^>]*>([^<]*)<\/button>/gu)(html)), (found) =>
+    A.drop(found, 1)
+  )
+const off = "Turn off offline access"
+const unsent = ChoiceDelivery.cases.Unsent.make({})
+const changedBy = (shown: ChoiceHold["shown"]) => {
+  const why = HoldReason.cases.CellChanged.make({ mine: "3846", reads: O.some("3900"), by: O.some("Dana") })
+  return ChoiceDelivery.cases.Unsent.make({ held: O.some(ChoiceHold.make({ shown, why })) })
+}
+const answerable = changedBy(O.some(ShownImport.make({ matching: 0 })))
+
+describe("a choice held against a colleague's", () => {
+  // Breaks when one of the two answers is missing, or one of the two values.
+  it.effect(
+    "shows both values and both answers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* drawn({ delivery: answerable })
+      expect(html).toContain("The import reads 3900. Yours reads 3846.")
+      expect(buttons(html)).toEqual([off, "Use mine", "Use theirs", "Undo"])
+    })
+  )
+
+  // Breaks when "Use mine" is offered where the import takes no choice at all: the press would do nothing.
+  it.effect(
+    "offers only theirs where the import takes no choice",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* drawn({ delivery: changedBy(O.none()) })
+      expect(buttons(html)).toEqual([off, "Use theirs", "Undo"])
+    })
+  )
+
+  // Breaks when a member who may not edit can still answer for the draft.
+  it.effect(
+    "cannot be answered while the draft is read only",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* drawn({
+        delivery: answerable,
+        access: { editable: false, paused: true }
+      })
+      expect(html).toContain("Yours reads 3846.")
+      expect(buttons(html)).toEqual(["Resume sharing", off])
+    })
+  )
+})
+
+describe("the page of a shared draft", () => {
+  // Breaks when the pause has no reason or no way out, or the page claims that it still sends.
+  it.effect(
+    "says why sending is paused and offers to resume",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* drawn({ delivery: unsent, access: { editable: false, paused: true } })
+      expect(html).toContain("Sending is paused because your access changed.")
+      expect(html).toContain("Read only")
+      expect(buttons(html)).toContain("Resume sharing")
+    })
+  )
+
+  // Breaks when a refused choice has no reason, or its Undo is taken away.
+  it.effect(
+    "gives the reason of a refused choice, which Undo still reaches",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const refused = ChoiceDelivery.cases.Refused.make({ sent: yield* frozen(), reason: WithdrawnSince.make({}) })
+      const html = yield* drawn({ delivery: refused })
+      expect(html).toContain("This choice was undone before it arrived.")
+      expect(html).toContain("1 choice without an answer from the import")
+      expect(buttons(html)).toEqual([off, "Undo"])
+    })
+  )
+
+  // Breaks when Undo stays on for a choice the import has, or the page keeps quiet about a press that did nothing.
+  it.effect(
+    "sends the person to the online Review for a choice the import has",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const accepted = ChoiceDelivery.cases.Accepted.make({ sent: yield* frozen(), change: 2 })
+      const html = yield* drawn({ delivery: accepted, kept: "AlreadyShared" })
+      expect(html).toContain("This choice is already shared. Take it back in the online Review.")
+      expect(html).toMatch(/<a [^>]*href="[^"]*review"/u)
+      expect(buttons(html)).toEqual([off])
+    })
+  )
+})

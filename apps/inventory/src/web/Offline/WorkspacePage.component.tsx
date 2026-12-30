@@ -4,8 +4,12 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 
+import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
+import { importAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
 import { OfflineUpload } from "@inventory/catalog-web/Upload/OfflineUpload.screen"
 import {
   AlertDialog,
@@ -22,21 +26,37 @@ import { Button } from "@inventory/ui/components/button"
 import { Deadline } from "./Deadline.component.tsx"
 import { LocalDraft } from "./LocalDraft.component.tsx"
 import type { View } from "./Offline.runtime.ts"
-import { chooseFile, forgetWorkspace, openWorkspace, say, send } from "./Offline.runtime.ts"
+import {
+  chooseFile,
+  forgetWorkspace,
+  kept,
+  openWorkspace,
+  resumeSharing,
+  say,
+  send,
+  sending,
+  sharing
+} from "./Offline.runtime.ts"
+import { SharedChoices } from "./SharedChoices.component.tsx"
+import { fileChoiceNote, keptWords } from "./SharedWords.data.ts"
+import { savedSentence, sharingSentence } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
-function saveMessage({ message, busy, draft }: Workspace) {
+function saveMessage({ message, busy, draft, shared }: Workspace & { readonly shared: O.Option<SharedDraft> }) {
   if (O.isSome(message)) return message.value
   if (busy) return "Saving on this device…"
-  if (O.isSome(draft)) return "Saved on this device · Pending actions " + draft.value.pending.length
+  if (O.isSome(draft)) return savedSentence({ draft: draft.value, shared })
   return "Choose a synthetic CSV. Use items_clean.csv or change only its sku heading to Bin X7."
 }
 
 function SaveStatus({ state }: { readonly state: Workspace }) {
   const { access, retry, busy } = state
+  const shared = useAtomValue(sharing)
+  const unchanged = useAtomValue(kept)
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 pt-3 text-sm sm:px-9" role="status">
-      {saveMessage(state)}
+      {saveMessage({ ...state, shared })}
+      {O.isSome(unchanged) ? <span>{keptWords[unchanged.value]}</span> : null}
       {O.isSome(retry) && !busy ? (
         <>
           <Button size="sm" disabled={!access.editable} onClick={() => send(retry.value)}>
@@ -48,6 +68,34 @@ function SaveStatus({ state }: { readonly state: Workspace }) {
         </>
       ) : null}
     </div>
+  )
+}
+
+const stateOf = O.match({
+  onNone: () => SharingState.cases.Private.make({}),
+  onSome: (shared: SharedDraft) => shared.sharing.state
+})
+
+/** Where the draft is, who sees it, and the way to resume or to the online Review. */
+function SharingStatus({ state }: { readonly state: Workspace }) {
+  const { access, busy, draft } = state
+  const now = stateOf(useAtomValue(sharing))
+  const canSend = useAtomValue(sending)
+  if (access.sharing && O.isNone(draft)) return null
+  return (
+    <>
+      <span>{sharingSentence({ offered: access.sharing, paused: access.paused, sending: canSend, state: now })}</span>
+      {access.sharing && access.paused ? (
+        <Button variant="outline" size="sm" disabled={busy} onClick={resumeSharing}>
+          Resume sharing
+        </Button>
+      ) : null}
+      {SharingState.guards.Shared(now) ? (
+        <a className="underline underline-offset-4" href={importAddress(now.importId, "review")}>
+          Open the online Review
+        </a>
+      ) : null}
+    </>
   )
 }
 
@@ -72,7 +120,7 @@ export function WorkspacePage({ state }: WorkspacePageProps) {
       <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3 text-sm sm:px-9">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <strong>Offline rehearsal</strong>
-          <span>This device only · Never shared</span>
+          <SharingStatus state={state} />
           {!access.editable ? <strong>Read only</strong> : null}
           <span className="text-muted-foreground">
             Access ends <Deadline at={access.deadline} />
@@ -102,9 +150,18 @@ export function WorkspacePage({ state }: WorkspacePageProps) {
         </AlertDialog>
       </header>
       <SaveStatus state={state} />
+      {O.isSome(draft) ? (
+        <SharedChoices draft={draft.value} disabled={busy || O.isSome(retry) || !access.editable} />
+      ) : null}
       <div className="min-h-0 flex-1">
         {O.isNone(draft) ? (
-          <OfflineUpload choose={chooseFile} busy={busy} editable={access.editable} onProblem={say} />
+          <OfflineUpload
+            choose={chooseFile}
+            busy={busy}
+            editable={access.editable}
+            onProblem={say}
+            note={access.sharing ? O.some(fileChoiceNote) : O.none()}
+          />
         ) : (
           <LocalDraft
             draft={draft.value}
