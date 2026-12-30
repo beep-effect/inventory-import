@@ -30,7 +30,7 @@ export const refusedBecause = (cause: Cause.Cause<Refusal>): RefusedBecause =>
     Cause.findErrorOption,
     O.match({
       onNone: () => "Refused",
-      onSome: (failure) => (S.is(DraftUnreadable)(failure) ? "Unreadable" : failure.because)
+      onSome: (failure) => (DraftUnreadable.is(failure) ? "Unreadable" : failure.because)
     })
   )
 
@@ -50,6 +50,6 @@ const wordFor = {
 export const unopenedBecause = (cause: Cause.Cause<DatabaseFailure | S.SchemaError>): UnopenedBecause =>
   cause.pipe(
     Cause.findErrorOption,
-    O.filter(S.is(DatabaseFailure)),
+    O.filter(DatabaseFailure.is),
     O.match({ onNone: () => "NotOpened", onSome: ({ during }) => wordFor[during] })
   )

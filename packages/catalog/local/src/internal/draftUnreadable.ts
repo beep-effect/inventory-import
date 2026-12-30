@@ -21,7 +21,10 @@ import { $I } from "./identity.ts"
  */
 export class DraftUnreadable extends S.TaggedError<DraftUnreadable, { readonly brand: unique symbol }>(
   $I.id("DraftUnreadable")
-)("DraftUnreadable", {}, { description: "The stored draft is damaged" }) {}
+)("DraftUnreadable", {}, { description: "The stored draft is damaged" }) {
+  /** Whether a value is this failure. */
+  static readonly is = S.is(this)
+}
 export declare namespace DraftUnreadable {
   /**
    * The `DraftUnreadable` shape as it is encoded.

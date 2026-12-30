@@ -1,21 +1,15 @@
 /**
- * What is on the disk after a tab closed: a workbook's draft opens again as it was left, an older build leaves it
- * alone, and a damaged draft is called damaged and stays.
+ * What the stored rows give back: a workbook's draft as it was left, and a damaged draft called damaged and kept. The
+ * driver's own tests close the database and open it again, also with an older build.
  *
  * @packageDocumentation
  */
 
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { expect, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import type * as PlatformError from "effect/PlatformError"
 import type * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { DatabaseFailure } from "@beep/pglite/Database"
@@ -32,18 +26,9 @@ import { privatePiece } from "../src/internal/privatePiece.ts"
 import { privatePress } from "../src/internal/privatePress.ts"
 import { draftId, draftSource, enrollment, runDraft, stageDraft, stageEdited, workbookSource } from "./savedDraft.ts"
 
-type Failure = DatabaseFailure | S.SchemaError | PlatformError.PlatformError
+type Failure = DatabaseFailure | S.SchemaError
 
-/** Opens the folder's database as one tab does, and closes it after the body. */
-const visit = <A, E>(input: {
-  readonly dataDir: string
-  readonly steps: typeof migrations
-  readonly body: Effect.Effect<A, E, Database>
-}) =>
-  Layer.build(Database.layer({ dataDir: input.dataDir, migrations: input.steps, beforeOpen: Effect.void })).pipe(
-    Effect.flatMap((opened) => Effect.provideContext(input.body, opened)),
-    Effect.scoped
-  )
+const memory = Database.layer({ dataDir: "memory://", migrations, beforeOpen: Effect.void })
 
 const read = Effect.map(runDraft(Command.cases.Read.make({})), ({ draft }) => draft)
 
@@ -64,43 +49,33 @@ const rows = Database.pipe(
   )
 )
 
-it.layer(NodeFileSystem.layer)("A workbook's draft on the disk", (it) => {
-  // Breaks when the database takes no second reader, when a workbook is stored as the CSV's, when the name's ending decides what a file is, or when the sheet
-  // is not kept.
+it.layer(memory)("A workbook's draft", (it) => {
+  // Breaks when the database takes no second reader, when a workbook is stored as the CSV's, when the name's ending
+  // decides what a file is, or when the sheet is not kept.
   it.effect(
-    "keeps its edit and its Undo over a restart, and an older build leaves it as it is",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, FileSystem.FileSystem | Scope.Scope> {
-      const files = yield* FileSystem.FileSystem
-      const dataDir = yield* files.makeTempDirectoryScoped({ prefix: "saved-work-" })
-      const tab = { dataDir, steps: migrations }
-      const undo = runDraft(Command.cases.Undo.make({ id: draftId, revision: 1 }))
-      const { draft: left } = yield* visit({ ...tab, body: workbookSource.pipe(stageEdited, Effect.andThen(undo)) })
-      const older = yield* visit({ ...tab, steps: A.dropRight(migrations, 1), body: read }).pipe(
-        Effect.flip,
-        Effect.orDie
-      )
-      expect(older).toMatchObject({ during: "Newer" })
-      const found = yield* visit({ ...tab, body: read })
+    "is read back with its sheet, its edit and its Undo",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Database> {
+      yield* workbookSource.pipe(stageEdited)
+      const { draft: left } = yield* runDraft(Command.cases.Undo.make({ id: draftId, revision: 1 }))
+      const found = yield* read
       expect(found).toEqual(left)
       expect(found).toMatchObject({
         value: { source: { start: { head: { fileName: "test.csv", kind: "Xlsx" } } }, pending: [], revision: 2 }
       })
       expect(O.map(found, (draft) => draft.source.start.head.sheet)).toEqual(O.some(O.some("Stock")))
-      const [[head]] = yield* visit({ ...tab, body: rows })
+      const [[head]] = yield* rows
       expect(head).toMatchObject({ reader: 2 })
-      const redo = runDraft(Command.cases.Redo.make({ id: draftId, revision: 2 }))
-      const { draft: again } = yield* visit({ ...tab, body: redo })
+      const { draft: again } = yield* runDraft(Command.cases.Redo.make({ id: draftId, revision: 2 }))
       assertSome(quantity(again), "3999")
-    }),
-    60_000
+    })
   )
 })
 
-it.layer(Database.layer({ dataDir: "memory://", migrations, beforeOpen: Effect.void }))("A damaged draft", (it) => {
+it.layer(memory)("A damaged draft", (it) => {
   // Breaks when a draft that cannot be read is answered as a refused save, or when a command writes over it.
   it.effect(
     "is called unreadable by every command, and its rows stay",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure | S.SchemaError, Database> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Database> {
       yield* stageDraft
       const db = yield* Database
       yield* db.transaction((tx) => tx.update(privatePiece).set({ body: "[" }))

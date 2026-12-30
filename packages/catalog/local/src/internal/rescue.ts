@@ -13,13 +13,12 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
 
 import type { Refusal } from "./refusal.ts"
 
-const isFull = (failure: Refusal): boolean => S.is(DatabaseFailure)(failure) && failure.because === "Full"
+const isFull = (failure: Refusal): boolean => DatabaseFailure.is(failure) && failure.because === "Full"
 
 /** Opens the last save for writing, with the room of the reserve when the disk was full. */
 const makeRoom = Effect.fn("PrivateDraft.makeRoom")(function* (

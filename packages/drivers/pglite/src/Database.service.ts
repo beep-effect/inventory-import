@@ -66,7 +66,10 @@ export class DatabaseFailure extends S.TaggedError<DatabaseFailure, { readonly b
       .pipe(S.withConstructorDefault(Effect.succeed("Refused" as const)))
   },
   { description: "A private browser database operation did not finish" }
-) {}
+) {
+  /** Whether a value is this failure. */
+  static readonly is = S.is(this)
+}
 export declare namespace DatabaseFailure {
   /**
    * A refusal on the worker wire.
