@@ -46,8 +46,8 @@ A file has one owner here. The others leave it alone, or change it as the last c
 | Files | Owner | The others |
 | --- | --- | --- |
 | `packages/catalog/web/src/Reading/` and `packages/catalog/web/test/Reading/` | Step 1 | Never. Step 1 leaves `readLocalCsv` in place for the page, and step 5 deletes it |
-| `packages/drivers/pglite/` | Step 2 | Never |
-| `apps/inventory/cli/src/commands/OfflineMeasure/` (*new*) and `Root.command.ts` | Step 3 | Step 7 extends the command. Feed step 5 also adds a command and regenerates `docs/commands.md`. Whichever merges second merges `main` and generates it again |
+| `packages/drivers/pglite/` | Step 2, then step 4 | Never |
+| `apps/inventory/cli/src/commands/OfflineMeasure/` (*new*) and `Root.command.ts` | Step 3 | Step 7 extends the command, and step 4 where its full-disk proof needs it. Feed step 5 also adds a command and regenerates `docs/commands.md`. Whichever merges second merges `main` and generates it again |
 | `packages/catalog/local/` | Sharing steps 2 and 5 until they are merged, then step 4 | Never |
 | `apps/inventory/src/web/Offline/*.ts` | Pull request 2553, then sharing steps 6 and 7 until they are merged, then step 5 | Step 8 changes only the build and address checks |
 | `apps/inventory/src/web/Offline/*.tsx`, `OfflineUpload.screen.tsx`, `OfflineReview.screen.tsx`, `UploadPicker.component.tsx` | Pull request 2553, then sharing step 7 until it is merged, then step 6 | Step 8 adds the entry to the offer |
@@ -63,7 +63,7 @@ A file has one owner here. The others leave it alone, or change it as the last c
 - Its hosted trial, hosted costs and staged rollout are out of scope since 2026-12-29.
 - It asks for "supported browsers" and "representative devices". The offline journey drives [Chromium only](../../apps/inventory/cli/src/commands/Journey/OfflineBrowser.task.ts), and nothing in the repository runs a journey in Firefox or WebKit. The WebKit run in [the worker report](../../explorations/local-first-import/research/02-one-writer.md) was a trial outside it.
 - It says to respect the reader's limits. The offline page never reaches them: it accepts [only the clean sample](../../apps/inventory/src/web/Offline/Files.browser.ts), checked by size and digest. A real CSV is refused as well as a workbook.
-- The save decision says that comparison data is released first when storage is full. Nothing does that yet.
+- The save decision of 2026-12-21 says that comparison data is released first when storage is full. [The readings](history/2026-12-30-full-disk.md) showed that a full disk refuses that too, and Benjamin replaced this part with [a reserve](../../decisions/2026-12-30-a-reserve-is-given-up-first-when-the-disk-is-full.md). Nothing builds it yet.
 
 ## What a browser may already hold
 
@@ -86,9 +86,10 @@ A file has one owner here. The others leave it alone, or change it as the last c
 | A migration failed | The same words | The update did not finish, nothing changed. Retry |
 | The database does not open | The same words | The saved work could not be opened. It was not changed. Retry |
 | A stored draft does not decode | "Not saved. Check free space and retry. The previous save is still on this device.", on a locked page | The same as a database that does not open, and the draft is kept |
-| Storage full while saving an edit | "Not saved. Check free space and retry. The previous save is still on this device." | The copied inventory is released and the save tried once more. If that fails, today's words, and the comparison shown as missing |
+| Storage full while saving an edit | "Not saved. Check free space and retry. The previous save is still on this device." | The app gives up the reserve and tries the save once more. If that fails, today's words. The comparison stays |
 | Storage full while keeping the file itself | A general storage message. Retry clears the record and the file choice returns | The file was not kept, choose it again after freeing space |
-| Storage full while saving the draft of a new file | "Not saved" with "The previous save is still on this device", though there is none | The file was not saved, nothing is half saved, choose it again after freeing space |
+| Storage full while saving the draft of a new file | "Not saved" with "The previous save is still on this device", though there is none | The app gives up the reserve and tries the save once more. If that fails, the file was not saved, nothing is half saved, choose it again after freeing space |
+| Storage full while opening, also after a reload | The page waits 40 seconds, then "Another tab changed the draft. Reopen it to see the current version." | The last save opens for reading only. Free space, then retry |
 | The record names a draft, the database is empty | A general storage message with Retry and "Prepare online". Neither helps | The browser cleared this draft. The server has no copy of work that was not shared. Acknowledge, then choose a file. Where the draft was shared, a link to the shared import |
 | The record names a file that was never read, and the file is gone | For an editor the record is cleared and nothing is said. For a viewer it stays | The file was cleared before it was read. Choose it again |
 | The draft is there, the file is gone | A general storage message, and the draft stays locked | The draft opens, because its rows are in the database |
@@ -183,20 +184,37 @@ It also answers one question for step 4: with the origin's quota lowered, what d
 - The worker says why it could not open: newer, not upgraded, not opened or a draft that cannot be read. It says why a request failed: full, or refused.
 - A browser migration, the next number after sharing step 5's, that allows a second value in the draft's `reader` column for a workbook.
 
-**Contract.** The worker's requests keep their shape. Their failed replies carry the reason. The store gets one new operation, which the worker calls itself and no tab can ask for. It releases the copied inventory and marks its coverage as missing, in one transaction. The twin is the owner over a `memory://` database, as the [present tests](../../packages/catalog/local/test/Owner.test.ts) use it.
+**Contract.** The worker's requests keep their shape. Their failed replies carry the reason. No store operation releases the copied inventory. The driver gains what the rescue needs: discard the engine without copying, open it again, open it for reading only, and keep the reason of a failure, full or refused. The twin is the owner over a `memory://` database, as the [present tests](../../packages/catalog/local/test/Owner.test.ts) use it.
 
-**Implementation.** On a save that fails for space, the worker releases the copy, tries once more, and only then answers that it is full. The [feed's reader](../../packages/catalog/local/src/internal/inventoryFeed.ts) does not fill the copy again until a save has succeeded.
+**Implementation.** Preparing a browser makes [a reserve of 8 MB](../../decisions/2026-12-30-a-reserve-is-given-up-first-when-the-disk-is-full.md), beside the database and never inside it. When a save is refused for space, the worker does this:
 
-**Files.** In `packages/catalog/local/`: `Draft.schema.ts`, `Database.main.ts`, `Workspace.browser.ts`, `internal/migrations.ts`, `internal/privateDraft.ts`, `internal/draftStore.ts`, `internal/owner.ts`, `internal/inventoryReplica.ts`, `internal/inventoryFeed.ts`, their tests and the README.
+1. Pause the [feed's reader](../../packages/catalog/local/src/internal/inventoryFeed.ts).
+2. Discard the engine so that it copies nothing more.
+3. Delete the reserve.
+4. Open the last saved state, which takes about 1 second.
+5. Try the save once more, and only then answer.
 
-**Proof.** A database from each earlier version opens with its draft, choices, Undo and Redo. A database from this version refuses to open with the migrations of the one before, and is unchanged. A workbook draft goes through save, edit, Undo and reopen. A stored draft with a damaged piece answers that it cannot be read, and its rows stay. A refused save releases the copy once, keeps the draft and marks the coverage.
+The reserve is made again later, not straight after the save. PGlite exports `IdbFs`, so the driver can extend it. After a failed copy it copies nothing more and keeps the browser's `QuotaExceededError`. [The readings](history/2026-12-30-full-disk.md) used a stand-in that does this.
+
+**Files.** In `packages/catalog/local/`: `Draft.schema.ts`, `Database.main.ts`, `Workspace.browser.ts`, `internal/migrations.ts`, `internal/privateDraft.ts`, `internal/draftStore.ts`, `internal/owner.ts`, `internal/inventoryFeed.ts`, a module for the reserve in `internal/` (*new*), their tests and the README. `internal/inventoryReplica.ts` changes only to pass on the reason of a failed query, which it drops today. In `packages/drivers/pglite/`: `src/Database.service.ts`, `test/Database.test.ts` and the README.
+
+**Proof.** A database from each earlier version opens with its draft, choices, Undo and Redo. A database from this version refuses to open with the migrations of the one before, and is unchanged. A workbook draft goes through save, edit, Undo and reopen. A stored draft with a damaged piece answers that it cannot be read, and its rows stay. In a real browser, with the limit lowered as `offline-measure space` does: refuse a save, rescue it, retry and restart, and find exactly one stored edit. The same with a live feed. With the disk full and no reserve left, the last save can be read, also after a reload.
 
 **Traps.**
 
 - Without a migration, an earlier build would open a workbook draft, fail its check on the name and call the draft damaged. With one, it says that the work is from a newer version. That is why the `reader` column changes.
 - `Upgrade.test.ts` counts the versions and changes with the migration. [BrowserUpgrade.ts](../../packages/catalog/local/test/BrowserUpgrade.ts) appends to the list and does not.
-- Deleting rows also writes. On a full disk the release itself can fail, and freed rows may not give space back to the browser at once. The driver offers no `truncate`. If step 3 shows that the release does not help, take that to the orchestrator before building it. The decision asks for it, so it is not dropped quietly.
-- Never release the draft, its choices or its delivery records. Only the copied inventory can be fetched again.
+- Never close the engine in the ordinary way after a refusal. Closing copies its files, and the refused edit comes back as saved. The driver's scope closes it that way today.
+- Never answer "not saved" before the rescue has ended.
+- Keep the Web Lock from the discard to the second try. The driver takes it in the same scope as the engine, so closing that scope lets another tab's worker in.
+- The first save of 50,000 rows and its second try together come close to the 30 seconds after which the page gives up. The page waits for the commit with progress, which step 5 builds.
+- Do not make the reserve again in the same breath. The next edit was refused in 2 of 3 runs.
+- Do not trust the browser's estimate. It reported 10.7 GB free while the save was refused.
+- A `BEGIN` that fails while copying has begun in memory, and Effect's client sends no `ROLLBACK`.
+- A tab that closes between deleting the reserve and the save must open at the last save.
+- The browser compresses what it stores. Fill the reserve with bytes that do not compress, and check the size stored.
+- Sign-out and turning offline access off delete [one database by its name](../../apps/inventory/src/web/Offline/Cleanup.browser.ts). The reserve must go with it. Step 5 owns that file and adds the call.
+- Never delete the draft, its choices or its delivery records to make room.
 - The owner answers one request at a time, and each reply carries the whole draft to every tab. Look at the readings of step 3 before adding anything to a reply.
 
 ## Step 5: The page
@@ -213,7 +231,7 @@ It also answers one question for step 4: with the origin's quota lowered, what d
 - A lost draft is a state of its own. It ends when the person acknowledges it, and only then is the record cleared.
 - The comparison keys are computed once for each draft and revision.
 
-**Files.** `Recovery.rules.ts` (*new*) and its test, `Files.browser.ts`, `Offline.runtime.ts`, [Owner.browser.ts](../../apps/inventory/src/web/Offline/Owner.browser.ts), [OfflineRefusal.value.ts](../../apps/inventory/src/web/Offline/values/OfflineRefusal.value.ts), `Prepared.value.ts`, [OfflineComparison.rules.ts](../../packages/catalog/web/src/Review/OfflineComparison.rules.ts), `LocalCsv.rules.ts` and its test (deleted), the sample's digests and the required workbook reader in [vite.config.ts](../../apps/inventory/vite.config.ts), and the refused file in `OfflineImportDraft.command.ts`.
+**Files.** `Recovery.rules.ts` (*new*) and its test, `Files.browser.ts`, `Cleanup.browser.ts` (deletes the reserve too), `Offline.runtime.ts`, [Owner.browser.ts](../../apps/inventory/src/web/Offline/Owner.browser.ts), [OfflineRefusal.value.ts](../../apps/inventory/src/web/Offline/values/OfflineRefusal.value.ts), `Prepared.value.ts`, [OfflineComparison.rules.ts](../../packages/catalog/web/src/Review/OfflineComparison.rules.ts), `LocalCsv.rules.ts` and its test (deleted), the sample's digests and the required workbook reader in [vite.config.ts](../../apps/inventory/vite.config.ts), and the refused file in `OfflineImportDraft.command.ts`.
 
 **Proof.** A test for each line of the recovery table. A test that a file refused after a restart frees the workspace. A test that counts reviews over three rounds with one revision and finds one, and one more after an edit.
 
@@ -238,7 +256,6 @@ It also answers one question for step 4: with the origin's quota lowered, what d
 - A workbook with several sheets that have rows [asks first](../../decisions/2026-12-29-an-offline-workbook-asks-which-sheet-to-read-first.md): the sheets with their row counts, the app's suggestion marked, and one press to read one. The [sheet chooser](../../packages/catalog/web/src/Upload/SheetChooser.component.tsx) of the online import takes plain values already, but its words are for a sheet that was read. `SheetButton` does not fit: it starts a new upload.
 - A screen or a line for each state of the recovery table, with its one action. The lost draft names the file.
 - The prepare screen and the file choice say that the browser can clear work that was not shared, and to keep the original file. The prepare screen says it today. The file choice does not.
-- The review says when the comparison was released for space.
 
 **Files.** [OfflineUpload.screen.tsx](../../packages/catalog/web/src/Upload/OfflineUpload.screen.tsx), [UploadPicker.component.tsx](../../packages/catalog/web/src/Upload/UploadPicker.component.tsx), [WorkspacePage.component.tsx](../../apps/inventory/src/web/Offline/WorkspacePage.component.tsx), [LockedWorkspace.component.tsx](../../apps/inventory/src/web/Offline/LockedWorkspace.component.tsx), [PrepareAction.component.tsx](../../apps/inventory/src/web/Offline/PrepareAction.component.tsx), [Prepare.screen.tsx](../../apps/inventory/src/web/Offline/Prepare.screen.tsx), [LocalDraft.component.tsx](../../apps/inventory/src/web/Offline/LocalDraft.component.tsx), [OfflineReview.screen.tsx](../../packages/catalog/web/src/Review/OfflineReview.screen.tsx), their tests, and the words that the `offline-import-draft` journey waits for.
 
@@ -310,7 +327,7 @@ The prepare page is at `/prepare-offline-import`. No menu leads there.
 
 **Exists.** [`offline-import-draft`](../../apps/inventory/cli/src/commands/Journey/OfflineImportDraft.command.ts) covers a missing shell file, a refused file, two tabs, an interrupted write, a one-byte quota on an edit, a rejected, a corrected and a stale migration, an interrupted read, the clock, expiry, a viewer, removal and cleanup. The feed and sharing goals each add one journey.
 
-**New.** `bun run beep app journey offline-import-readiness`: a real CSV and workbooks made by the journey, the sheet question, refused files and a restart, a full disk at the first save and at an edit with a copied inventory, storage cleared under a draft, a newer database under an older build, a tab closed and an owner changed during a large first save, and the offer.
+**New.** `bun run beep app journey offline-import-readiness`: a real CSV and workbooks made by the journey, the sheet question, refused files and a restart, a full disk at the first save and at an edit with a copied inventory, each rescued by the reserve, a second refusal with no reserve left, a reload while the disk is full, storage cleared under a draft, a newer database under an older build, a tab closed and an owner changed during a large first save, and the offer.
 
 It runs in Chromium, which is the browser this repository's journeys drive. Quota and process memory are read through Chromium's own tools, so those drills cannot run elsewhere.
 
@@ -326,7 +343,9 @@ It runs in Chromium, which is the browser this repository's journeys drive. Quot
 
 ## What the design leaves unproved
 
-- Whether releasing the copied inventory gives a full disk enough room for a save. Step 3 has to show it.
+- The rescue on a disk that is really full, or in another browser. The readings lowered Chromium's limit.
+- The rescue inside the driver and the owner, with a second tab. The readings called its steps from outside, one after another.
+- The rescue of a draft near 10 MiB.
 - Whether a 10 MiB CSV can be held and reviewed in the page. Steps 3 and 7 have to show it.
 - Which stores a browser clears together under pressure. The table covers each store alone and all of them. A mix of two is treated by the same rules and is not drilled.
 - Firefox, Safari, phones and machines with little memory.

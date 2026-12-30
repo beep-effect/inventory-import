@@ -12,6 +12,8 @@ options:
 recommended: "Keep the last saved draft, show the unsaved change and offer retry or a safe return to online work"
 answer: "Keep the last saved draft, show the unsaved change and offer retry or a safe return to online work"
 decides: explorations/local-first-import
+superseded_by:
+  - "decisions/2026-12-30-a-reserve-is-given-up-first-when-the-disk-is-full#first release replaceable comparison data and mark the resulting gap"
 ---
 
 # Acknowledge a local save only after commit and preserve work on storage failure
