@@ -49,6 +49,17 @@ PLAN set no time for a run.
 
 `main` at `ef90445bd3` was not part of this revision. It landed during the runs.
 
+## One more run after the merge
+
+After the 20 runs, `main` changed the offline page's worker, its local database and the way they start. The branch took that
+in, and the journey ran once more at `f8b033d049`. It started at 05:48:58 on December 30, took 260 seconds and passed with
+a first sync of 6,260 ms. It is not one of the 20. `offline-import-draft` passed on that revision too.
+
+I looked at six of its pictures. With the relay held, the review reads Ready 24 and Already there 1, and SHH-9574 is
+"Inventory check pending". After the relay it reads Ready 23, Needs a decision 1 and Already there 1, with "$13.45" in Items
+and "$12.33" in this file. After the page was reopened and after the log was replaced, the costs are $16.75 and $18.95 and the
+typed 3846 is still there. The failed check offers "Check again" alone, and the removed member reads that the membership ended.
+
 ## The first series, which does not count
 
 An earlier series ran at `1cebe67cf2` and ended at its 13th run. Twelve runs passed. Because the repair changed the
