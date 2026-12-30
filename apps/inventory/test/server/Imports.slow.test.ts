@@ -624,7 +624,7 @@ layer(TypedApp)("a removal sent to the catalog's model (host-18)", (it) => {
       // Clear the automatic matches on another page. Wait for that change before pressing the older card.
       const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf([]))
       const changed = yield* member
-        .MatchColumn({ importId: staged.id, columns, saw: 0, opening: 0 }, { headers })
+        .MatchColumn({ importId: staged.id, columns, saw: 0, opening: 0, step: O.none() }, { headers })
         .pipe(Effect.orDie)
       yield* member.ImportReview({ importId: staged.id }, { headers, atLeast: changed.commits }).pipe(Effect.orDie)
       const refused = yield* client.imports.remove({ params, payload }).pipe(marcus, Effect.result)

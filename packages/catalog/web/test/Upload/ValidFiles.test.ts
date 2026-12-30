@@ -209,3 +209,37 @@ describe("a table that does not start in column A keeps the file's own letters",
     })
   )
 })
+
+describe("a file is accepted however many rows its notes name", () => {
+  const first = `<row r="2">${text("A2", "A-1")}${text("B2", "7")}${text("C2", "Bolt")}</row>`
+  const total = `<row r="3">${text("A3", "Total")}${text("B3", "7")}</row>`
+
+  it.effect.each([
+    {
+      name: "blank rows down to a stray value, each counted by the sentence, and the total row still named",
+      rows: `${total}<row r="300000">${text("A300000", "x")}</row>`,
+      notes: [
+        { kind: "BlankRows", rows: [], message: "Skipped 299996 blank rows: rows 4, 5, 6 and 299993 more." },
+        {
+          kind: "TotalRow",
+          rows: [3],
+          message: "Row 3 looks like a total. It is kept as a row: use it to check the sums, not as items."
+        }
+      ]
+    },
+    {
+      name: "few enough to store, so each is named",
+      rows: `<row r="5">${text("A5", "A-2")}${text("B5", "8")}${text("C5", "Nut")}</row>`,
+      notes: [{ kind: "BlankRows", rows: [3, 4], message: "Skipped 2 blank rows: rows 3 and 4." }]
+    }
+  ])(
+    "$name",
+    Effect.fnUntraced(function* ({ rows, notes }): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const chosen = yield* workbook({ codes: [], rows: `${headings}${first}${rows}` })
+      const { end, starts } = yield* uploaded(chosen)
+      expect(end).toEqual(UploadEnd.cases.Arrived.make({}))
+      const received = yield* receivedOf(starts)
+      expect(A.map(received.head.notes, ({ kind, rows, message }) => ({ kind, rows, message }))).toEqual(notes)
+    })
+  )
+})

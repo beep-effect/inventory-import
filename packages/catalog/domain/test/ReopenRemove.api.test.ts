@@ -32,7 +32,7 @@ import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { matchedLineId } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { DraftMatchActivity } from "@inventory/catalog-domain/Draft/values/DraftMatchActivity.value"
-import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ConfirmedSince, WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -156,6 +156,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
         }
       | NotOpen
       | ConfirmedSince
+      | WithdrawnSince
       | MatchedSince
       | RpcClientError.RpcClientError
       | StorageUnavailable
@@ -163,7 +164,9 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       Scope.Scope
     > {
       const { member, server, applied, activity, commitCount } = yield* staged
-      yield* member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }).pipe(Effect.flatMap(applied))
+      yield* member
+        .MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0, step: O.none() })
+        .pipe(Effect.flatMap(applied))
       const before = commitCount()
       const refused = yield* Effect.flip(server.RemoveImport({ importId, seen: 0 }))
       expect(refused).toEqual(ReviewMovedOn.make({ last: 1 }))

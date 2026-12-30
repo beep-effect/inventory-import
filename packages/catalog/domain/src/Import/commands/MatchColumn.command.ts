@@ -16,12 +16,29 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
+import { Step } from "../../values/Step.value.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
-import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen, NotPermitted, openImport } from "../Import.rejection.ts"
+import {
+  ConfirmedSince,
+  ImportNotFound,
+  MatchedSince,
+  NotOpen,
+  NotPermitted,
+  WithdrawnSince,
+  openImport
+} from "../Import.rejection.ts"
 import type * as ImportState from "../Import.state.ts"
 import * as ColumnMatched from "../events/ColumnMatched.event.ts"
 import { Columns } from "../values/Columns.value.ts"
 import { ColumnsText } from "../values/FieldColumns.value.ts"
+import { isWithdrawn } from "../values/WithdrawnActs.value.ts"
+
+/** The step of a match that can be withdrawn; a match sent without one never is. */
+const MatchStep = Step.pipe(
+  S.annotateKey({ description: "The id the screen gave the match at the press, when it can be withdrawn" }),
+  S.OptionFromOptional,
+  S.withConstructorDefault(Effect.succeedNone)
+)
 
 /**
  * Match a column to a field, naming the last match the sender saw
@@ -29,7 +46,8 @@ import { ColumnsText } from "../values/FieldColumns.value.ts"
  * **Details**
  *
  * `columns` is every field's column after the match; `saw` is the matching the sender's screen has; `opening` is the
- * import's count of confirms as the screen had it, so a match made before a confirm is not taken after a reopen.
+ * import's count of confirms as the screen had it, so a match made before a confirm is not taken after a reopen. `step`
+ * is the id a `WithdrawAct` names to withdraw the match; no event records it.
  *
  * @category models
  */
@@ -37,9 +55,15 @@ export class Command extends Domain.Command(
   "MatchColumn",
   {
     middleware: [Session],
-    input: { importId: ImportKey, columns: Columns.pipe(commandText(ColumnsText)), saw: S.Int, opening: S.Int },
+    input: {
+      importId: ImportKey,
+      columns: Columns.pipe(commandText(ColumnsText)),
+      saw: S.Int,
+      opening: S.Int,
+      step: MatchStep
+    },
     events: [ColumnMatched.Event],
-    rejects: [NotPermitted, ImportNotFound, NotOpen, ConfirmedSince, MatchedSince]
+    rejects: [NotPermitted, ImportNotFound, NotOpen, WithdrawnSince, ConfirmedSince, MatchedSince]
   },
   $I.named("MatchColumn", { description: "Match a column to a field, naming the last match the sender saw" })
 ) {
@@ -58,7 +82,7 @@ export type Decided = ReadonlyArray<ColumnMatched.Event>
  *
  * @category errors
  */
-export type Refusal = OpenImportRefusal | ConfirmedSince | MatchedSince
+export type Refusal = OpenImportRefusal | WithdrawnSince | ConfirmedSince | MatchedSince
 
 /**
  * Records a match on an open import as one `ColumnMatched`, at the next change number and the next matching.
@@ -66,9 +90,9 @@ export type Refusal = OpenImportRefusal | ConfirmedSince | MatchedSince
  * **Details**
  *
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer; `ImportNotFound`
- * for an import never staged or another organization's; `NotOpen` for an import that is not open;
- * `ConfirmedSince` when `opening` is not the import's count of confirms; `MatchedSince` when `saw` is not its
- * matching.
+ * for an import never staged or another organization's; `NotOpen` for an import that is not open; `WithdrawnSince` when
+ * the sender withdrew the match's `step`; `ConfirmedSince` when `opening` is not the import's count of confirms;
+ * `MatchedSince` when `saw` is not its matching.
  *
  * **Gotchas**
  *
@@ -128,6 +152,13 @@ export const decide: {
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const { actor, state: s } = yield* openImport(before)
+    // Asked before every other check: after one, a withdrawn match could be answered "no change", which reads as taken.
+    if (
+      O.isSome(cmd.step) &&
+      isWithdrawn({ withdrawn: s.withdrawn, act: { by: actor.memberId, step: cmd.step.value } })
+    ) {
+      return yield* WithdrawnSince.make({})
+    }
     if (cmd.opening !== s.confirms) return yield* ConfirmedSince.make({})
     if (cmd.saw !== s.matching) return yield* MatchedSince.make({ matching: s.matching })
     // Every field reads this already, by its heading or by hand: nothing is recorded, and nothing is taken back.

@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import type { Change } from "../../values/Change.value.ts"
 import type { ImportKey } from "../../values/ImportKey.id.ts"
+import type { Step } from "../../values/Step.value.ts"
 import type { Columns } from "../values/Columns.value.ts"
 import type { Digest } from "../values/Digest.value.ts"
 import * as AuthorizeConfirmPlanExpiry from "./AuthorizeConfirmPlanExpiry.command.ts"
@@ -22,6 +23,7 @@ import * as RecordSuggestion from "./RecordSuggestion.command.ts"
 import * as RemoveImport from "./RemoveImport.command.ts"
 import * as ReopenImport from "./ReopenImport.command.ts"
 import * as TakeBackImport from "./TakeBackImport.command.ts"
+import * as WithdrawAct from "./WithdrawAct.command.ts"
 
 /**
  * A command the import itself decides
@@ -52,6 +54,7 @@ import * as TakeBackImport from "./TakeBackImport.command.ts"
  */
 export const ImportCommand = S.Union([
   MatchColumn.Command,
+  WithdrawAct.Command,
   RecordSuggestion.Command,
   EndSuggestionPass.Command,
   ExpireSuggestionPass.Command,
@@ -78,7 +81,9 @@ export declare namespace ImportCommand {
         readonly columns: Columns.Encoded
         readonly saw: number
         readonly opening: number
+        readonly step?: Step.Encoded | undefined
       }
+    | WithdrawAct.Command.Encoded
     | { readonly _tag: "RecordSuggestion"; readonly importId: ImportKey.Encoded }
     | EndSuggestionPass.Command.Encoded
     | ExpireSuggestionPass.Command.Encoded

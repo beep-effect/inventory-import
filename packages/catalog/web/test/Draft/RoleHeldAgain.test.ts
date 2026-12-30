@@ -234,7 +234,7 @@ const scene = Effect.gen(function* () {
       ...fieldColumnsOf([]),
       sku: ColumnAt.make({ index: column })
     }).pipe(Effect.orDie)
-    yield* colleague.MatchColumn({ importId, columns, saw, opening: 0 }).pipe(Effect.orDie)
+    yield* colleague.MatchColumn({ importId, columns, saw, opening: 0, step: O.none() }).pipe(Effect.orDie)
   })
   /** Her page opened again as an editor. */
   const editorAgain = delivered(ana)

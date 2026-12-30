@@ -40,6 +40,7 @@ export declare namespace ChoiceCommand {
         readonly columns: string
         readonly saw: number
         readonly opening: number
+        readonly step?: string | undefined
       }
     | DecideRow.Command.Encoded
     | UndoRowStep.Command.Encoded

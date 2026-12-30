@@ -16,6 +16,7 @@ import type * as ConfirmImport from "./commands/ConfirmImport.command.ts"
 import { ImportCommand } from "./commands/ImportCommand.union.ts"
 import type * as MatchColumn from "./commands/MatchColumn.command.ts"
 import { ImportEvent } from "./events/ImportEvent.union.ts"
+import { actToken, isWithdrawn } from "./values/WithdrawnActs.value.ts"
 
 /** One step of an import: the states around a command, and the events it recorded. */
 type Transition = {
@@ -118,8 +119,8 @@ export const TheRestNameEveryChangeToo: Rule = ({ before, after, command }) =>
 
 /**
  * Every change has a number of its own: each raises the import's number by exactly one, and nothing else moves it.
- * A recorded suggestion, the end of its pass, a pass's deadline, a confirm's items marked written and a take-back's
- * walk recorded leave the number as it was.
+ * A recorded suggestion, the end of its pass, a pass's deadline, a confirm's items marked written, a take-back's
+ * walk recorded and a withdrawn step leave the number as it was.
  *
  * @category properties
  */
@@ -136,7 +137,8 @@ export const EveryChangeHasItsOwnNumber: Rule = ({ before, after, command }) =>
         "ExpireSuggestionPass",
         "MarkItemsWritten",
         "MarkItemsTakenBack",
-        "AuthorizeConfirmPlanExpiry"
+        "AuthorizeConfirmPlanExpiry",
+        "WithdrawAct"
       ])(command)
         ? 0
         : 1)
@@ -275,6 +277,50 @@ export const EveryEventSaysWhose: Asked = Effect.fn("Import.EveryEventSaysWhose"
  * @category properties
  */
 export const AMatchIsOfThisOpening: Rule = ofAMatch(({ before, command }) => command.opening === before.confirms)
+
+/**
+ * A match its sender withdrew is never recorded: nobody records one whose step they withdrew in this opening.
+ *
+ * @category properties
+ */
+export const AWithdrawnStepIsNeverMatched: Asked = Effect.fn("Import.AWithdrawnStepIsNeverMatched")(function* ({
+  before,
+  command
+}): Effect.fn.Return<boolean, never, CurrentActor> {
+  if (!ImportCommand.guards.MatchColumn(command) || !ImportState.guards.Open(before) || O.isNone(command.step)) {
+    return true
+  }
+  const actor = yield* CurrentActor
+  return !isWithdrawn({ withdrawn: before.withdrawn, act: { by: actor.memberId, step: command.step.value } })
+})
+
+/**
+ * A withdrawn step stays withdrawn while the import is open: a withdrawal adds its sender's step to those before it,
+ * and nothing else changes them.
+ *
+ * @category properties
+ */
+export const AWithdrawnStepStaysWithdrawn: Asked = Effect.fn("Import.AWithdrawnStepStaysWithdrawn")(function* ({
+  before,
+  after,
+  command
+}): Effect.fn.Return<boolean, never, CurrentActor> {
+  if (!ImportState.guards.Open(before) || !ImportState.guards.Open(after)) return true
+  if (!ImportCommand.guards.WithdrawAct(command)) return after.withdrawn === before.withdrawn
+  const actor = yield* CurrentActor
+  return after.withdrawn === before.withdrawn + actToken({ by: actor.memberId, step: command.step })
+})
+
+/**
+ * Every confirm ends an opening for good: it raises the import's count of confirms by one, and nothing else moves it.
+ * A step withdrawn before a confirm is forgotten after it, because the choice names an opening that never comes back.
+ *
+ * @category properties
+ */
+export const EveryConfirmEndsItsOpening: Rule = ({ before, after, command }) =>
+  !ImportState.isAnyOf(["Open", "Imported", "TakenBack"])(before)
+  || !ImportState.isAnyOf(["Open", "Imported", "TakenBack"])(after)
+  || after.confirms === before.confirms + (ImportCommand.guards.ConfirmImport(command) ? 1 : 0)
 
 /**
  * A recorded suggestion writes nothing: an open import stays open, with its matching and its change number as

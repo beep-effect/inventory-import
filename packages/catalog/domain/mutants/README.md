@@ -3,12 +3,12 @@
 What the proofs and the stories of the review are worth is measured by breaking the model on purpose and seeing
 whether anything notices. A **mutant** is one change to the model's source, made in a copy of the package:
 
-- **check**: one check of a `decide` removed (`if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})` goes), 133 of them;
+- **check**: one check of a `decide` removed (`if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})` goes), 176 of them;
 - **field**: one field of an event or a refusal given a wrong value (`by: actor.memberId` becomes
-  `by: actor.organizationId`), 126;
-- **nothing**: an accepted act made to record nothing (`return []` before the events), 15.
+  `by: actor.organizationId`), 164;
+- **nothing**: an accepted act made to record nothing (`return []` before the events), 25.
 
-They cover the import's seven commands (`src/Import/commands/<Tag>.command.ts`, each with its `decide`), the item's
+They cover the import's eight commands (`src/Import/commands/<Tag>.command.ts`, each with its `decide`), the item's
 four (`src/Item/commands/<Tag>.command.ts`, against `test/Item.prove.test.ts`) and the four decisions
 (`src/Review/{DecideRow,UndoRowStep,DecideGroup,UndoGroup}.command.ts`, each with its decision's `decide`; six name
 a helper of a row's state in `src/Row/Row.state.ts`). A check that every `decide` opens with lives once, in
@@ -195,6 +195,12 @@ Two more came with the cap on an agent's role, neither run yet, so each is kept 
 made to leave the person's role as it is (`actor-agent-cap`), against the story of an editor's agent held at viewer,
 and `RecordSuggestion` made to record the lowered role in place of the person's own (`suggestion-f-role`), against the
 story of an admin's agent held at editor.
+
+Fourteen more came with the withdrawal of a choice (goals/offline-import-sharing, step 4). Four are the check it adds
+to the two choices it can withdraw, removed (`match-withdrawn`, `row-withdrawn`) or asked for someone other than the
+sender (`match-withdrawn-by`, `row-withdrawn-by`). Ten are `WithdrawAct`'s own: the opening it shares with the import's
+other commands, the step withdrawn already (`withdraw-same`), the withdrawal that records nothing
+(`withdraw-nothing`) and the two fields of its event (`withdraw-f-step`, `withdraw-f-by`).
 
 ## Where they run
 

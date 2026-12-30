@@ -10,6 +10,7 @@ import { $I } from "../../internal/identity.ts"
 import type { Change } from "../../values/Change.value.ts"
 import type { Columns } from "../values/Columns.value.ts"
 import * as ActCounted from "./ActCounted.event.ts"
+import * as ActWithdrawn from "./ActWithdrawn.event.ts"
 import * as ColumnMatched from "./ColumnMatched.event.ts"
 import * as ConfirmPlanFenced from "./ConfirmPlanFenced.event.ts"
 import * as GroupCounted from "./GroupCounted.event.ts"
@@ -67,6 +68,7 @@ import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
 export const ImportEvent = S.Union([
   ImportStaged.Event,
   ColumnMatched.Event,
+  ActWithdrawn.Event,
   ActCounted.Event,
   GroupCounted.Event,
   SuggestionRecorded.Event,
@@ -109,6 +111,7 @@ export declare namespace ImportEvent {
         readonly byName?: string
         readonly operator?: string
       }
+    | ActWithdrawn.Event.Encoded
     | ActCounted.Event.Encoded
     | GroupCounted.Event.Encoded
     | SuggestionRecorded.Event.Encoded
