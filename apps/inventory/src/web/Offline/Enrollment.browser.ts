@@ -19,7 +19,16 @@ import type { SessionView } from "@inventory/access-web/Session/values/SessionVi
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import type { MemberKey } from "@inventory/kernel/Member"
 
-import { choose, enrollmentRefusal, lock, pausedAfter, pausesLate, refusal, selected } from "./Access.rules.ts"
+import {
+  choose,
+  enrollmentRefusal,
+  lock,
+  pausedAfter,
+  pausesLate,
+  preparedRow,
+  refusal,
+  selected
+} from "./Access.rules.ts"
 import { cleanupOwner, disable, resumeCleanup } from "./Cleanup.browser.ts"
 import type { IndexChange } from "./Index.browser.ts"
 import { readIndex, sessionMarker, withIndex } from "./Index.browser.ts"
@@ -115,28 +124,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
       const stored = A.findFirst(index.entries, (entry) => entry.enrollment.scope === claim.scope)
       if (O.exists(stored, (entry) => entry.clearing || entry.account !== claim.account || entry.member !== member))
         return yield* changed()
-      const row = Prepared.make({
-        enrollment,
-        proof,
-        pin,
-        session,
-        member,
-        account: claim.account,
-        cleanupOwner: owner,
-        observed: claim.checkedAt,
-        file: O.flatMap(stored, (entry) => entry.file),
-        // The page of this press just said that nothing is shared where sharing is off.
-        sharingTold: claim.sharing && O.exists(stored, (entry) => entry.sharingTold),
-        revision: O.flatMap(stored, (entry) => entry.revision),
-        pending: O.match(stored, { onNone: () => 0, onSome: (entry) => entry.pending }),
-        sharedFile: O.flatMap(stored, (entry) => entry.sharedFile),
-        pressing: O.exists(stored, (entry) => entry.pressing),
-        handover: O.flatMap(stored, (entry) => entry.handover),
-        leaving: O.exists(stored, (entry) => entry.leaving),
-        paused: O.exists(stored, (entry) => entry.paused),
-        clearing: false,
-        locked: false
-      })
+      const row = preparedRow({ claim, cleanupOwner: owner, enrollment, member, proof, session, stored })
       yield* eligible(row)
       yield* put(choose({ index, row: lock(row) }))
       return row

@@ -72,6 +72,42 @@ export const choose = ({ index, row }: { readonly index: OfflineIndex; readonly 
   })
 
 /**
+ * The membership as an explicit press on Prepare saves it: the new proof, and what the stored row knows of its file.
+ *
+ * **Details**
+ *
+ * The page of that press says that nothing is shared where sharing is off. A file told before that it will be shared
+ * loses the promise then, and never gains it here.
+ *
+ * @category constructors
+ */
+export const preparedRow = (
+  input: Pick<Prepared, "enrollment" | "proof" | "session" | "member" | "cleanupOwner"> & {
+    readonly claim: OfflineClaim.Granted
+    readonly stored: O.Option<Prepared>
+  }
+): Prepared => {
+  const { claim, stored, ...answered } = input
+  return Prepared.make({
+    ...answered,
+    pin: answered.proof.publicKey,
+    account: claim.account,
+    observed: claim.checkedAt,
+    file: O.flatMap(stored, (entry) => entry.file),
+    sharingTold: claim.sharing && O.exists(stored, (entry) => entry.sharingTold),
+    revision: O.flatMap(stored, (entry) => entry.revision),
+    pending: O.match(stored, { onNone: () => 0, onSome: (entry) => entry.pending }),
+    sharedFile: O.flatMap(stored, (entry) => entry.sharedFile),
+    pressing: O.exists(stored, (entry) => entry.pressing),
+    handover: O.flatMap(stored, (entry) => entry.handover),
+    leaving: O.exists(stored, (entry) => entry.leaving),
+    paused: O.exists(stored, (entry) => entry.paused),
+    clearing: false,
+    locked: false
+  })
+}
+
+/**
  * A lock is sticky. Resetting the clock or restoring a session marker cannot reopen it.
  *
  * @category constructors
