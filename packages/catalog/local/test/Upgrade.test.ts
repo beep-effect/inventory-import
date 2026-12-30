@@ -1,7 +1,7 @@
 /**
  * A browser that already holds a private file must reach the tables of the inventory's copy and of sharing without
  * losing it. The real commands write the file, and its rows go into a database of the earlier version before the newer
- * steps run. No step changes the tables of the file, so an earlier release left the same rows.
+ * steps run. No step changes a row of the file, so an earlier release left the same rows.
  *
  * @packageDocumentation
  */
@@ -69,13 +69,13 @@ const leftBehind = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArra
   ])
 })
 
-for (const version of [1, 2, 3])
+for (const version of [1, 2, 3, 4])
   it.effect(
     `keeps the private file and its unsent edit from version ${version}`,
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Scope.Scope> {
       const [before, after] = A.splitAt(migrations, version)
       const old = yield* openAt(migrations)
-      const saved = yield* stageDraft().pipe(Effect.provideContext(old))
+      const saved = yield* stageDraft.pipe(Effect.provideContext(old))
       const draft = yield* Effect.fromOption(saved)
       const rows = yield* leftBehind().pipe(Effect.provideContext(old))
       const upgraded = yield* openAt([
@@ -83,7 +83,7 @@ for (const version of [1, 2, 3])
         [...A.flatten(A.takeRight(before, 1)), ...rows],
         ...after
       ])
-      expect(Context.get(upgraded, Database).applied).toBe(4)
+      expect(Context.get(upgraded, Database).applied).toBe(5)
       const kept = yield* runDraft(Command.cases.Read.make({})).pipe(Effect.provideContext(upgraded))
       assertSome(kept.draft, draft)
       assertNone(kept.sharing)

@@ -59,5 +59,11 @@ export const migrations = [
     opening integer not null constraint "sharedChoice_opening_natural" check (opening >= 0),
     intent text not null, delivery text not null, primary key (draft, seq)
   )`
+  ],
+  // A workbook's draft has reader 2. A build without this step refuses the whole database as newer, and leaves it as
+  // it is, before it would call that draft damaged.
+  [
+    'alter table "privateDraft" drop constraint "privateDraft_reader_known"',
+    'alter table "privateDraft" add constraint "privateDraft_reader_known" check (reader in (1, 2))'
   ]
 ]

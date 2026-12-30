@@ -1,5 +1,5 @@
 /**
- * A private CSV is the reader's immutable head and numbered pieces, with an ordered history of local presses.
+ * A private draft is the reader's immutable head and numbered pieces, with an ordered history of local presses.
  * Only an active prefix is pending. Undo keeps the rest available for Redo on this device.
  *
  * @packageDocumentation
@@ -40,11 +40,12 @@ import { FileKind } from "@inventory/catalog-domain/values/SpreadsheetTable.valu
 import { $I } from "./internal/identity.ts"
 
 /**
- * An immutable private CSV ready to review
+ * An immutable private file ready to review
  *
  * **Details**
  *
- * A complete CSV and the private identity shared by its saved file and local records.
+ * What the reader gave for a complete CSV, or for one sheet of a workbook, and the private identity shared by its
+ * saved file and local records. The name's ending says nothing: a workbook named `.csv` is read as a workbook.
  *
  * @see {@link Source.Encoded} for the shape copied between runtimes.
  * @category models
@@ -59,9 +60,8 @@ export class Source extends S.Opaque<Source, { readonly brand: unique symbol }>(
       S.makeFilter(
         ({ id, start, chunks }) =>
           id !== start.key &&
-          FileKind.is.Csv(start.head.kind) &&
-          /\.csv$/iu.test(start.head.fileName) &&
-          O.isNone(start.head.sheet) &&
+          // Only a workbook has sheets, and the draft names the one that was read.
+          FileKind.is.Csv(start.head.kind) === O.isNone(start.head.sheet) &&
           A.every(chunks, (piece) => A.every(piece.rows, (row) => row.rowNumber > start.head.headerRowNumber)) &&
           O.isNone(
             chunkProblem({
@@ -71,10 +71,10 @@ export class Source extends S.Opaque<Source, { readonly brand: unique symbol }>(
               chunks
             })
           ),
-        { expected: "a complete CSV with increasing row numbers" }
+        { expected: "a complete CSV or one sheet of a workbook, with increasing row numbers" }
       )
     )
-    .pipe($I.annotate("Source", { description: "An immutable private CSV ready to review" }))
+    .pipe($I.annotate("Source", { description: "An immutable private file ready to review" }))
 ) {
   /** Reconstitute the domain input without ever applying an edit to a source cell. */
   static readonly table = (source: Source): StagedTable =>
@@ -180,7 +180,7 @@ export declare namespace Intent {
 }
 
 /**
- * A private CSV and the decisions made on it
+ * A private file and the decisions made on it
  *
  * **Details**
  *
@@ -196,7 +196,7 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
     revision: S.Natural.annotateKey({ description: "Increases for edits, Undo and Redo" }),
     pending: S.Array(Intent).annotateKey({ description: "Unsent actions, oldest first" }),
     redo: S.Array(Intent).annotateKey({ description: "Cancelled presses, next to restore first" })
-  }).pipe($I.annotate("Draft", { description: "A private CSV and the decisions made on it" }))
+  }).pipe($I.annotate("Draft", { description: "A private file and the decisions made on it" }))
 ) {
   /** Derive the same table, mapping and saved decisions the online Review function accepts. */
   static readonly inputs = (draft: Draft) => {
@@ -222,7 +222,7 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
 
 export declare namespace Draft {
   /**
-   * A CSV and history with no Effect values crossing the wire.
+   * A file and history with no Effect values crossing the wire.
    *
    * @see {@link Draft} for validation when reading this representation.
    * @category models
@@ -397,6 +397,112 @@ export declare namespace KeptBecause {
 }
 
 /**
+ * Full: the browser had no room left, also after the reserve was given up. Unreadable: the stored draft is damaged and
+ * was left as it is. Refused: any other reason
+ *
+ * @see {@link RefusedBecause.Encoded} for the words as they are written
+ * @category models
+ */
+export const RefusedBecause = LiteralKit(["Full", "Unreadable", "Refused"]).pipe(
+  $I.annotate("RefusedBecause", {
+    description:
+      "Full: the browser had no room left, also after the reserve was given up. Unreadable: the stored draft is damaged and was left as it is. Refused: any other reason"
+  })
+)
+export type RefusedBecause = typeof RefusedBecause.Type
+export declare namespace RefusedBecause {
+  /**
+   * The encoded value of `RefusedBecause`, written out.
+   *
+   * @see {@link RefusedBecause} for what each word means
+   * @category models
+   */
+  export type Encoded = "Full" | "Unreadable" | "Refused"
+}
+
+/**
+ * Newer: a later version of the app saved the database. NotUpgraded: a step to this version did not finish, or the list
+ * of steps cannot be followed. NotOpened: any other refusal
+ *
+ * @see {@link UnopenedBecause.Encoded} for the words as they are written
+ * @category models
+ */
+export const UnopenedBecause = LiteralKit(["Newer", "NotUpgraded", "NotOpened"]).pipe(
+  $I.annotate("UnopenedBecause", {
+    description:
+      "Newer: a later version of the app saved the database. NotUpgraded: a step to this version did not finish, or the list of steps cannot be followed. NotOpened: any other refusal"
+  })
+)
+export type UnopenedBecause = typeof UnopenedBecause.Type
+export declare namespace UnopenedBecause {
+  /**
+   * The encoded value of `UnopenedBecause`, written out.
+   *
+   * @see {@link UnopenedBecause} for what each word means
+   * @category models
+   */
+  export type Encoded = "Newer" | "NotUpgraded" | "NotOpened"
+}
+
+/**
+ * Why the worker could not open the saved work, or stopped serving it
+ *
+ * **Details**
+ *
+ * Posted to the page that started the worker, just before the word `Unavailable`. Nothing that was saved is changed.
+ *
+ * **Gotchas**
+ *
+ * Trying again never helps with `Newer`. It may not help with `NotUpgraded` either, so promise nothing.
+ *
+ * @see {@link Unopened.Encoded} for the shape copied between runtimes.
+ * @category models
+ */
+export class Unopened extends S.Opaque<Unopened, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Unopened", { because: UnopenedBecause }).pipe(
+    $I.annotate("Unopened", { description: "Why the worker could not open the saved work, or stopped serving it" })
+  )
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
+export declare namespace Unopened {
+  /**
+   * The refusal copied to the page.
+   *
+   * @see {@link Unopened} for validation when reading this representation.
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "Unopened"
+    readonly because: UnopenedBecause.Encoded
+  }
+}
+
+/**
+ * Writing: edits are saved. Reading: the browser had no room to open the saved work for writing, so only the last save
+ * is shown
+ *
+ * @see {@link OwnerAccess.Encoded} for the words as they are written
+ * @category models
+ */
+export const OwnerAccess = LiteralKit(["Writing", "Reading"]).pipe(
+  $I.annotate("OwnerAccess", {
+    description:
+      "Writing: edits are saved. Reading: the browser had no room to open the saved work for writing, so only the last save is shown"
+  })
+)
+export type OwnerAccess = typeof OwnerAccess.Type
+export declare namespace OwnerAccess {
+  /**
+   * The encoded value of `OwnerAccess`, written out.
+   *
+   * @see {@link OwnerAccess} for what each word means
+   * @category models
+   */
+  export type Encoded = "Writing" | "Reading"
+}
+
+/**
  * The active browser enrollment
  *
  * **Details**
@@ -416,6 +522,11 @@ export class Enrollment extends S.Opaque<Enrollment, { readonly brand: unique sy
 ) {
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
   static readonly channel = (item: Enrollment) => `csv-v1-${item.scope}-${item.grant}`
+  /**
+   * The IndexedDB database of 8 MB that a full disk gives up first. It lies beside the saved work and must be deleted
+   * with it.
+   */
+  static readonly reserve = (scope: string) => `/pglite/private-csv-${scope}-reserve`
 }
 export declare namespace Enrollment {
   /**
@@ -489,11 +600,23 @@ export declare namespace Request {
  * share it. `kept` says why a press changed nothing. `Delivered` is told to every tab each time a delivery saved a
  * step, and answers no request: its `tab` is the worker and its `id` is new.
  *
+ * `Failed` changed nothing that was saved. After `Full` the last save can still be read, and the next command that
+ * changes something is tried from the start.
+ *
  * @see {@link Reply.Encoded} for the shape copied between runtimes.
  * @category models
  */
 export const Reply = S.Union([
-  S.TaggedStruct("Owner", { enrollment: Enrollment, owner: Uuid, applied: S.Natural }),
+  S.TaggedStruct("Owner", {
+    enrollment: Enrollment,
+    owner: Uuid,
+    applied: S.Natural,
+    access: OwnerAccess.pipe(
+      S.withConstructorDefault(Effect.succeed("Writing" as const)),
+      S.withDecodingDefaultTypeKey(Effect.succeed("Writing" as const)),
+      S.annotateKey({ description: "Whether edits are saved when the worker announces itself" })
+    )
+  }),
   S.TaggedStruct("Saved", {
     ...envelope,
     draft: S.OptionFromNullOr(Draft),
@@ -512,7 +635,14 @@ export const Reply = S.Union([
     coverage: Coverage,
     items: S.Array(ItemFields).annotateKey({ description: "The stored items found, in no particular order" })
   }),
-  S.TaggedStruct("Failed", { ...envelope })
+  S.TaggedStruct("Failed", {
+    ...envelope,
+    because: RefusedBecause.pipe(
+      S.withConstructorDefault(Effect.succeed("Refused" as const)),
+      S.withDecodingDefaultTypeKey(Effect.succeed("Refused" as const)),
+      S.annotateKey({ description: "Why nothing was saved or read" })
+    )
+  })
 ]).pipe(
   S.toTaggedUnion("_tag"),
   $I.annotate("Reply", { description: "A versioned worker response" }),
@@ -535,6 +665,7 @@ export declare namespace Reply {
         readonly enrollment: Enrollment.Encoded
         readonly owner: string
         readonly applied: number
+        readonly access?: OwnerAccess.Encoded
       }
     | {
         readonly _tag: "Saved"
@@ -573,6 +704,7 @@ export declare namespace Reply {
         readonly owner: string
         readonly tab: string
         readonly id: string
+        readonly because?: RefusedBecause.Encoded
       }
 }
 

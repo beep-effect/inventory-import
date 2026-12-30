@@ -14,14 +14,18 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
 
-import { Start } from "./Draft.schema.ts"
+import { Enrollment, Start, Unopened } from "./Draft.schema.ts"
 import { InventoryReplica } from "./internal/inventoryReplica.ts"
 import { migrations } from "./internal/migrations.ts"
 import { serve } from "./internal/owner.ts"
 import { privateProbe } from "./internal/privateProbe.ts"
+import { unopenedBecause } from "./internal/refusal.ts"
 
 // The worker shares a DOM project with the page. Its dedicated port is the only authority for a request.
 declare function postMessage(message: string, transfer: ReadonlyArray<MessagePort>): void
+
+/** With 4 MB a save on a full disk was still refused in a real browser. With 8 MB it was stored. */
+const reserveBytes = 8_000_000
 
 const denied = () => DatabaseFailure.make({ during: "Transaction" })
 const check = (write: boolean) =>
@@ -52,6 +56,11 @@ const probe = Effect.fn("PrivateDraft.probe")(function* (
       yield* check(false)
     })
   )
+  // The storage is proved without it. A browser with less room than that can still work, and each start asks again.
+  if (Start.guards.WriteProbe(start))
+    yield* db.keepReserve.pipe(
+      Effect.ignoreCause({ log: "Warn", message: "There was no room for the reserve, so a full disk refuses a save" })
+    )
 })
 
 self.onmessage = (event: MessageEvent<unknown>) => {
@@ -61,7 +70,8 @@ self.onmessage = (event: MessageEvent<unknown>) => {
     const database = Database.layer({
       dataDir: `idb://private-csv-${enrollment.scope}`,
       migrations,
-      beforeOpen: check(false)
+      beforeOpen: check(false),
+      reserve: { name: Enrollment.reserve(enrollment.scope), bytes: reserveBytes }
     })
     const layer = InventoryReplica.layer.pipe(
       Layer.provide(Digest.layerWebCrypto),
@@ -78,7 +88,10 @@ self.onmessage = (event: MessageEvent<unknown>) => {
         Layer.build,
         Effect.scoped,
         Effect.matchCause({
-          onFailure: () => self.postMessage("Unavailable"),
+          onFailure: (cause) => {
+            self.postMessage(Unopened.make({ because: unopenedBecause(cause) }))
+            self.postMessage("Unavailable")
+          },
           onSuccess: () => self.postMessage("Verified")
         })
       )

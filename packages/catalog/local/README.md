@@ -1,6 +1,6 @@
 # @inventory/catalog-local
 
-Keep private CSV drafts and their pending actions together in one browser worker, beside a copy of the
+Keep private file drafts, from a CSV or a workbook, and their pending actions together in one browser worker, beside a copy of the
 organization's inventory where the server offers one.
 
 ## Use
@@ -15,6 +15,40 @@ answers each permission challenge over the worker’s dedicated port. Only the w
 serves the channel. Address `Command.cases.Read` to the announced owner.
 Use `Draft.inputs` on the saved draft to restore the review table, mapping and decisions.
 Each change carries the revision on screen. Undo and Redo move the boundary between pending and cancelled actions.
+
+## When something could not be opened or saved
+
+Each answer names its reason in one word. None carries a value, a statement or a file name.
+
+| Where | Word | What was found |
+| --- | --- | --- |
+| `Unopened.because`, sent by the worker just before `Unavailable` | `Newer` | A newer build saved this work. Opening it again with this build does not help |
+| | `NotUpgraded` | The upgrade failed and was rolled back, or the list of versions could not be read |
+| | `NotOpened` | Anything else, also a page that refused the permission |
+| `Failed.because`, the answer to a request | `Full` | The browser had no room, also after the rescue below. Nothing of the change was stored |
+| | `Refused` | The change is out of date or not allowed, or the browser refused it for another reason |
+| | `Unreadable` | The stored draft is damaged. Its rows stay, and every request for it gets this answer |
+| `Owner.access` | `Reading` | The last save can be read. The disk was full when the worker last looked |
+
+A page made before these words existed reads an answer as it did. An answer without them decodes as `Refused` and
+`Writing`.
+
+### The rescue of a save
+
+Preparing a browser stores a reserve of 8 MB in a database of its own, named by `Enrollment.reserve(scope)`. A start that
+can write makes it when it is missing. A reserve that does not fit refuses neither: work goes on without one.
+
+When a change finds the disk full, the worker asks the page again whether it may write, stops the feed and the sender,
+discards the engine, deletes the reserve, opens the last save and tries the change once more. Only then it answers. The
+Web Lock is held throughout, and nothing the person saved is deleted to make room.
+
+- After a rescue that saved, the feed and the sender start again by themselves. The feed goes on from its last stored
+  place, and a request that may have gone out is sent again under its own id.
+- After one that did not, both wait until a change is saved. Questions are answered from the last save, opened for
+  reading only. Every later change is tried again.
+- The reserve is not made again until the next start, because the next change may need its room.
+
+To remove a membership's data from the browser, delete `Enrollment.reserve(scope)` too.
 
 ## The copy of the inventory
 
@@ -101,12 +135,14 @@ The two public modules expose typed commands and the worker connection. Only the
 ## Verify
 
 Run `bun run test` here to exercise a real PGlite database with ordered chunks, manual matching, edits,
-stale revisions, failed transactions and branching history. The copy is read with the real client from a Shape server
+stale revisions, failed transactions, a full disk and branching history. The full disk there is a stand-in that rolls a
+refused save back. What happens to the files is tested in the driver. The copy is read with the real client from a Shape server
 the tests answer by hand. The sender runs against a server in memory that loses, delays and repeats answers. Run `bun run check` to check the worker and tests.
 
 ## Related docs
 
 - [Inventory copy goal](../../../goals/inventory-comparison-feed/SPEC.md)
 - [Sharing goal](../../../goals/offline-import-sharing/SPEC.md)
+- [Readiness goal](../../../goals/offline-import-readiness/SPEC.md)
 - [Private draft goal](../../../goals/offline-import-draft/SPEC.md)
 - [Worker and database boundary](../../../explorations/ideal-architecture/decisions/2026-12-21-local-import-database-boundary.md)

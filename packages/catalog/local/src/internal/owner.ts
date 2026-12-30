@@ -6,7 +6,9 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as FiberHandle from "effect/FiberHandle"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import type * as S from "effect/Schema"
@@ -26,6 +28,9 @@ import { keepSending } from "./draftSender.ts"
 import { execute } from "./draftStore.ts"
 import { keepCurrent } from "./inventoryFeed.ts"
 import { InventoryReplica } from "./inventoryReplica.ts"
+import type { Refusal } from "./refusal.ts"
+import { refusedBecause } from "./refusal.ts"
+import { withRescue } from "./rescue.ts"
 
 type Guard = Effect.Effect<void, DatabaseFailure>
 
@@ -34,7 +39,7 @@ const denied = () => DatabaseFailure.make({ during: "Transaction" })
 const answer = Effect.fnUntraced(function* (input: {
   readonly request: Request
   readonly guard: Guard
-}): Effect.fn.Return<Reply, DatabaseFailure, Database | InventoryReplica> {
+}): Effect.fn.Return<Reply, Refusal, Database | InventoryReplica> {
   const { request, guard } = input
   const { enrollment, owner, tab, id, command } = request
   const route = { enrollment, owner, tab, id }
@@ -50,9 +55,56 @@ const answer = Effect.fnUntraced(function* (input: {
 /** Whether a command only asks. Every other one may give the delivery something to send. */
 const onlyAsks = (command: Request["command"]): boolean => Command.guards.Read(command) || Compare.is(command)
 
+interface WorkBeside {
+  /** Ends the feed and the sender, and waits until neither can write any more. */
+  readonly pause: Effect.Effect<void>
+  /** Starts both unless they run, and tells the sender that there may be something to send. */
+  readonly resume: Effect.Effect<void>
+}
+
+/** The feed when it is offered, and the sender when the page names whose drafts it may send. Neither runs yet. */
+const workBeside = Effect.fnUntraced(function* (input: {
+  readonly start: Extract<Start, { readonly _tag: "Serve" }>
+  readonly origin: string
+  readonly check: (write: boolean) => Guard
+  readonly tell: (sharing: SharedDraft) => Effect.Effect<void>
+}): Effect.fn.Return<WorkBeside, never, Database | InventoryReplica | HttpClient.HttpClient | Scope.Scope> {
+  const { check, origin, start, tell } = input
+  const wake = yield* Queue.sliding<void>(1)
+  const running = yield* FiberHandle.make<void>()
+  const reading = keepCurrent({ origin, scope: start.enrollment.scope, guard: check(false) })
+  const sending = keepSending({ check, wake, saved: tell })
+  const sender = yield* start.sharesAs.pipe(
+    O.map((sharesAs) => Layer.build(deliveryLayer({ origin, sharesAs }))),
+    Effect.transposeOption,
+    Effect.map(O.map((server) => Effect.provideContext(sending, server)))
+  )
+  const services = yield* Effect.context<Database | InventoryReplica | HttpClient.HttpClient>()
+  const both = Effect.all([...(start.feed ? [reading] : []), ...O.toArray(sender)], {
+    concurrency: "unbounded",
+    discard: true
+  }).pipe(Effect.provideContext(services))
+  return {
+    pause: FiberHandle.clear(running),
+    resume: FiberHandle.run(running, both, { onlyIfMissing: true }).pipe(
+      Effect.andThen(Queue.offer(wake, undefined)),
+      Effect.asVoid
+    )
+  }
+})
+
 /**
  * Serve one enrollment until the scope closes, keep its copy of the inventory current when the feed is offered, and
  * send its shared draft when the page names whose it is.
+ *
+ * **Details**
+ *
+ * The feed and the sender write to the same database as the person. They run only while it stores changes: both stop
+ * before the engine is replaced, and start again once a change of the person was saved. The feed goes on from its last
+ * stored place, and the sender from what the saved record says was sent.
+ *
+ * The reserve is made here when it is missing, and not again until the next start. Straight after a rescue the next
+ * change needs its room.
  *
  * @category programs
  */
@@ -69,7 +121,7 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
   Database | InventoryReplica | HttpClient.HttpClient | Scope.Scope
 > {
   const { check, origin, start } = input
-  const { enrollment, feed } = start
+  const { enrollment } = start
   yield* check(false)
   const db = yield* Database
   const owner = SecureRandom.uuidV4Unsafe()
@@ -78,10 +130,18 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
     (open) => Effect.sync(() => open.close())
   )
   const inbox = yield* Queue.unbounded<Request>()
-  const hello = Reply.cases.Owner.make({ enrollment, owner, applied: db.applied })
-  const ready = yield* Reply.encodeEffect(hello)
+  const greeting = Effect.gen(function* () {
+    const access = yield* db.access
+    const hello = { enrollment, owner, applied: db.applied }
+    return yield* Reply.encodeEffect(
+      Reply.cases.Owner.make({ ...hello, access: O.contains(access, "Writing") ? "Writing" : "Reading" })
+    )
+  })
+  const first = yield* greeting
+  // What the last request found. While a rescue runs, a tab is told how things stood before it.
+  const ready = MutableRef.make(first)
   channel.onmessage = (event: MessageEvent<unknown>) => {
-    if (event.data === "Discover") channel.postMessage(ready)
+    if (event.data === "Discover") channel.postMessage(MutableRef.get(ready))
     else
       O.map(Request.decodeUnknownOption(event.data), (value) => {
         if (
@@ -92,36 +152,43 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
           Queue.offerUnsafe(inbox, value)
       })
   }
-  channel.postMessage(ready)
-  input.announce(ready)
-  if (feed) yield* keepCurrent({ origin, scope: enrollment.scope, guard: check(false) }).pipe(Effect.forkScoped)
-  const wake = yield* Queue.sliding<void>(1)
-  if (O.isSome(start.sharesAs)) {
-    const server = yield* Layer.build(deliveryLayer({ origin, sharesAs: start.sharesAs.value }))
-    const saved = Effect.fnUntraced(function* (sharing: SharedDraft): Effect.fn.Return<void> {
-      const id = Uuid.make(SecureRandom.uuidV4Unsafe())
-      const delivered = Reply.cases.Delivered.make({ enrollment, owner, tab: owner, id, sharing })
-      // The step is saved already. A tab that was not told of it reads it with its next request.
-      yield* Reply.encodeEffect(delivered).pipe(
-        Effect.map((wire) => channel.postMessage(wire)),
-        Effect.catchTag("SchemaError", () => Effect.logWarning("The tabs were not told how far the shared draft is"))
-      )
-    })
-    yield* keepSending({ check, wake, saved }).pipe(Effect.provideContext(server), Effect.forkScoped)
+  channel.postMessage(first)
+  input.announce(first)
+  const tell = Effect.fnUntraced(function* (sharing: SharedDraft): Effect.fn.Return<void> {
+    const id = Uuid.make(SecureRandom.uuidV4Unsafe())
+    const delivered = Reply.cases.Delivered.make({ enrollment, owner, tab: owner, id, sharing })
+    // The step is saved already. A tab that was not told of it reads it with its next request.
+    yield* Reply.encodeEffect(delivered).pipe(
+      Effect.map((wire) => channel.postMessage(wire)),
+      Effect.catchTag("SchemaError", () => Effect.logWarning("The tabs were not told how far the shared draft is"))
+    )
+  })
+  const beside = yield* workBeside({ start, origin, check, tell })
+  const access = yield* db.access
+  if (O.contains(access, "Writing")) {
+    yield* beside.resume
+    yield* db.keepReserve.pipe(
+      Effect.ignoreCause({ log: "Debug", message: "There was no room for the reserve. The next start tries again" }),
+      Effect.forkScoped
+    )
   }
   for (;;) {
     const request = yield* Queue.take(inbox)
     const { command, id, tab } = request
+    const changes = !onlyAsks(command)
     const guard = Effect.suspend(() =>
-      request.owner === owner && request.enrollment.grant === enrollment.grant
-        ? check(!onlyAsks(command))
-        : Effect.fail(denied())
+      request.owner === owner && request.enrollment.grant === enrollment.grant ? check(changes) : Effect.fail(denied())
     )
-    const result = yield* answer({ request, guard }).pipe(
-      Effect.catchCause(() => Effect.succeed(Reply.cases.Failed.make({ enrollment, owner, id, tab })))
+    const attempt = answer({ request, guard })
+    const result = yield* withRescue({ attempt, changes, guard, pause: beside.pause }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.succeed(Reply.cases.Failed.make({ enrollment, owner, id, tab, because: refusedBecause(cause) }))
+      )
     )
+    const now = yield* greeting
+    MutableRef.set(ready, now)
     const wire = yield* Reply.encodeEffect(result)
     channel.postMessage(wire)
-    if (Reply.guards.Saved(result) && !onlyAsks(command)) yield* Queue.offer(wake, undefined)
+    if (changes && Reply.guards.Saved(result)) yield* beside.resume
   }
 })

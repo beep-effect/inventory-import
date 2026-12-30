@@ -2,7 +2,7 @@
   "name": "@inventory/catalog-local",
   "version": "0.0.0",
   "private": true,
-  "description": "Keep private CSV drafts and their pending actions together in one browser worker.",
+  "description": "Keep private file drafts and their pending actions together in one browser worker.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -37,6 +37,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"

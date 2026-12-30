@@ -60,7 +60,11 @@ const chunks = [
 ]
 const read = Command.cases.Read.make({})
 const request = (command: Command) => Request.make({ enrollment, tab, owner, id: SecureRandom.uuidV4Unsafe(), command })
-const kept = (input: Parameters<typeof execute>[0]) => Effect.map(execute(input), ({ draft }) => draft)
+const kept = (input: Parameters<typeof execute>[0]) =>
+  execute(input).pipe(
+    Effect.map(({ draft }) => draft),
+    Effect.catchTag("DraftUnreadable", Effect.die)
+  )
 const run = (command: Command) => kept({ request: request(command), guard: Effect.void })
 const edit = (revision: number) => (value: string) =>
   Command.cases.Apply.make({
@@ -122,7 +126,6 @@ it.layer(Database.layer({ dataDir: "memory://", migrations, beforeOpen: Effect.v
       const missing = yield* Source.decodeEffect({ id, start, chunks: [] }).pipe(Effect.isFailure)
       expect(missing).toBe(true)
       for (const head of [
-        { ...start.head, fileName: "workbook.xlsx" },
         { ...start.head, headerRowNumber: 2 },
         { ...start.head, sheet: "Sheet1" }
       ]) {
@@ -151,7 +154,7 @@ it.layer(Database.layer({ dataDir: "memory://", migrations, beforeOpen: Effect.v
           })
         })
       )
-      yield* execute({ request: map, guard: Effect.void })
+      yield* kept({ request: map, guard: Effect.void })
       yield* run(Command.cases.Continue.make({ id, revision: 1 }))
       yield* reject([
         Command.cases.Continue.make({ id, revision: 2 }),
