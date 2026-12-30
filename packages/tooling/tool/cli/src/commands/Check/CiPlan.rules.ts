@@ -78,6 +78,8 @@ export const partitionWorkspaces = (input: {
 /**
  * Tasks of workspaces a partition does not hold whose reach also keeps one of its own tasks, for the extra step that
  * task carries: the documentation site's static reference, the grid's typing and the app's kit and Result controls.
+ * The static reference is read from what the `build` task wrote, so that task runs with it; the other two steps build
+ * what they open themselves, and start no turbo task.
  */
 const partitionExtraTargets: ReadonlyArray<{
   readonly partitionId: PartitionId
@@ -115,13 +117,41 @@ const workSelection = PartitionWork.match({
   Started: () => O.none()
 })
 
+/** What a change reaches of one task of a partition: nothing of it, each workspace that has it, or those named. */
+interface TaskReach {
+  readonly task: string
+  readonly kept: boolean
+  readonly everyWorkspace: boolean
+  readonly workspaces: ReadonlyArray<string>
+}
+
+/**
+ * The workspaces an allocation's tasks run for: none, which is each of them, when a kept task is reached whole or the
+ * kept tasks reach every workspace that has one of them. A workspace the change removed is not one turbo can be asked
+ * for, though it still reaches what depended on it.
+ */
+const workspacesOf = (input: {
+  readonly kept: ReadonlyArray<TaskReach>
+  readonly holding: ReadonlyArray<string>
+  readonly removed: ReadonlyArray<string>
+}): O.Option<ReadonlyArray<string>> => {
+  if (A.some(input.kept, ({ everyWorkspace }) => everyWorkspace)) return O.none()
+  const reached = A.filter(
+    input.holding,
+    (name) => !A.contains(input.removed, name) && A.some(input.kept, ({ workspaces }) => A.contains(workspaces, name))
+  )
+  return reached.length === input.holding.length ? O.none() : O.some(reached)
+}
+
 const allocationForKeptTasks = (input: {
   readonly partitionId: PartitionId
   readonly allocation: Allocation
-  readonly allTasks: ReadonlyArray<string>
-  readonly kept: ReadonlyArray<string>
+  readonly reaches: ReadonlyArray<TaskReach>
+  readonly workspaces: ReadonlyArray<ProfilePackage>
+  readonly removed: ReadonlyArray<string>
 }): Result.Result<Allocation, LeftOut> => {
-  if (!A.isReadonlyArrayNonEmpty(input.kept)) {
+  const kept = A.filter(input.reaches, (reach) => reach.kept)
+  if (!A.isReadonlyArrayNonEmpty(kept)) {
     return Result.fail(
       LeftOut.make({
         partition: input.partitionId,
@@ -131,19 +161,25 @@ const allocationForKeptTasks = (input: {
       })
     )
   }
-  const allKept = input.kept.length === input.allTasks.length
+  const tasks = A.map(kept, ({ task }) => task)
+  const holding = A.dedupe(
+    A.map(
+      A.filter(input.workspaces, (pkg) => A.some(tasks, (task) => A.contains(pkg.scripts, task))),
+      (pkg) => pkg.name
+    )
+  )
+  const allKept = kept.length === input.reaches.length
   return Result.succeed(
     Allocation.make({
       partition: input.partitionId,
-      why: allKept
-        ? input.allocation.why
-        : `runs ${A.join(input.kept, ", ")}: declared task inputs read a changed file.`,
-      tasks: allKept ? O.none() : O.some(input.kept)
+      why: allKept ? input.allocation.why : `runs ${A.join(tasks, ", ")}: declared task inputs read a changed file.`,
+      tasks: allKept ? O.none() : O.some(tasks),
+      workspaces: workspacesOf({ kept, holding, removed: input.removed })
     })
   )
 }
 
-const partitionTaskReached = (input: {
+const partitionTaskReach = (input: {
   readonly partitionId: PartitionId
   readonly selection: PackageSelection
   readonly change: ChangeRead.Read
@@ -152,18 +188,9 @@ const partitionTaskReached = (input: {
   readonly settingKinds: ReadonlyArray<TaskKind>
   readonly settingTouches: ReadonlyArray<SettingTouch>
   readonly task: string
-}): boolean => {
+}): TaskReach => {
   const { partitionId, selection, change, workspaces, lockNames, settingKinds, settingTouches, task } = input
-  if (O.exists(taskKindOfPartitionTask(task), (kind) => A.contains(settingKinds, kind))) return true
-  if (selectionHitsTouchForTask({ packages: change.packages, selection, touches: settingTouches, task })) return true
-  const targets = [
-    ...A.map(
-      A.filter(workspaces, (pkg) => A.contains(pkg.scripts, task)),
-      (pkg) => ({ workspace: pkg.name, task })
-    ),
-    ...extraTaskTargets({ partitionId, task })
-  ]
-  return A.some(targets, (target) =>
+  const reaches = (target: { readonly workspace: string; readonly task: string }): boolean =>
     workspaceTaskReached({
       workspace: target.workspace,
       task: target.task,
@@ -172,7 +199,21 @@ const partitionTaskReached = (input: {
       lockNames,
       specs: change.taskSpecs
     })
+  const bySettings =
+    O.exists(taskKindOfPartitionTask(task), (kind) => A.contains(settingKinds, kind)) ||
+    selectionHitsTouchForTask({ packages: change.packages, selection, touches: settingTouches, task })
+  if (bySettings) return { task, kept: true, everyWorkspace: true, workspaces: [] }
+  const own = A.map(
+    A.filter(workspaces, (pkg) => A.contains(pkg.scripts, task) && reaches({ workspace: pkg.name, task })),
+    (pkg) => pkg.name
   )
+  const byExtra = A.some(extraTaskTargets({ partitionId, task }), reaches)
+  return {
+    task,
+    kept: byExtra || A.isReadonlyArrayNonEmpty(own),
+    everyWorkspace: byExtra && task === "build",
+    workspaces: own
+  }
 }
 
 /** What a plan asks of its change once, for every partition: each job's profile, and what its settings reach. */
@@ -197,11 +238,10 @@ const codeTaskPartition = (input: {
   const { change, settingReach, partition, allocation } = input
   const selection = workSelection(partition.work)
   if (O.isNone(selection)) return Result.succeed(allocation)
-  const allTasks = partitionTasks(partition)
   const workspaces = partitionWorkspaces({ packages: change.packages, selection: selection.value })
   const lockNames = LockReach.guards.Workspaces(change.lock) ? change.lock.names : A.empty<string>()
-  const kept = A.filter(allTasks, (task) =>
-    partitionTaskReached({
+  const reaches = A.map(partitionTasks(partition), (task) =>
+    partitionTaskReach({
       partitionId: partition.id,
       selection: selection.value,
       change,
@@ -212,7 +252,13 @@ const codeTaskPartition = (input: {
       task
     })
   )
-  return allocationForKeptTasks({ partitionId: partition.id, allocation, allTasks, kept })
+  return allocationForKeptTasks({
+    partitionId: partition.id,
+    allocation,
+    reaches,
+    workspaces,
+    removed: change.removed
+  })
 }
 
 /** The allocation of one partition by a job's profile rule, or its leaving out with the profile's reason. */
@@ -528,11 +574,30 @@ export const planFor = (input: {
 /** The partitions a plan allocates, by id. */
 const held = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.allocated, (entry) => entry.partition)
 
+/** The workspaces one allocation of a partition runs for and another does not. */
+const workspacesMissing = (input: { readonly want: Allocation; readonly have: Allocation }): ReadonlyArray<PlanGap> => {
+  const { want, have } = input
+  const gap = (workspace: O.Option<string>): PlanGap =>
+    PlanGap.cases.LeftOutWorkspace.make({ partition: want.partition, workspace })
+  return O.match(have.workspaces, {
+    onNone: () => [],
+    onSome: (held) =>
+      O.match(want.workspaces, {
+        onNone: () => [gap(O.none())],
+        onSome: (wanted) =>
+          A.map(
+            A.filter(wanted, (name) => !A.contains(held, name)),
+            (name) => gap(O.some(name))
+          )
+      })
+  })
+}
+
 /**
  * The check an allocated job runs before its work: the plan it derived again from its own event and change (`derived`),
  * compared with the plan it was given (`plan`). A gap is the asking partition missing from the given plan, a partition the plan
- * derived again allocates and the given one does not, or a task the derived plan requires inside an allocated
- * partition that the given plan left out. None when the plan holds.
+ * derived again allocates and the given one does not, or a task or a workspace the derived plan requires inside an
+ * allocated partition that the given plan left out. None when the plan holds.
  *
  * @category getters
  */
@@ -553,24 +618,25 @@ export const leftOut = (input: {
   )
   const tasksOf = (alloc: Allocation): O.Option<ReadonlyArray<string>> =>
     O.orElse(alloc.tasks, () => partitionIn(input.table)(alloc.partition).pipe(O.map(partitionTasks)))
-  const missingTasks = A.flatMap(input.derived.allocated, (want): ReadonlyArray<PlanGap> =>
+  const tasksMissing = (pair: { readonly want: Allocation; readonly have: Allocation }): ReadonlyArray<PlanGap> =>
+    O.match(O.all({ wantTasks: tasksOf(pair.want), haveTasks: tasksOf(pair.have) }), {
+      onNone: () => A.empty<PlanGap>(),
+      onSome: ({ wantTasks, haveTasks }) =>
+        A.map(
+          A.filter(wantTasks, (task) => !A.contains(haveTasks, task)),
+          (task) => PlanGap.cases.LeftOutTask.make({ partition: pair.want.partition, task })
+        )
+    })
+  const narrower = A.flatMap(input.derived.allocated, (want): ReadonlyArray<PlanGap> =>
     O.match(
       A.findFirst(input.plan.allocated, (have) => have.partition === want.partition),
       {
         onNone: () => A.empty<PlanGap>(),
-        onSome: (have) =>
-          O.match(O.all({ wantTasks: tasksOf(want), haveTasks: tasksOf(have) }), {
-            onNone: () => A.empty<PlanGap>(),
-            onSome: ({ wantTasks, haveTasks }) =>
-              A.map(
-                A.filter(wantTasks, (task) => !A.contains(haveTasks, task)),
-                (task) => PlanGap.cases.LeftOutTask.make({ partition: want.partition, task })
-              )
-          })
+        onSome: (have) => [...tasksMissing({ want, have }), ...workspacesMissing({ want, have })]
       }
     )
   )
-  return [...missing, ...withWork, ...missingTasks]
+  return [...missing, ...withWork, ...narrower]
 }
 
 const heaviestFirst = Order.mapInput(Order.flip(Order.Number), (partition: Partition) => partition.weight)
@@ -626,6 +692,18 @@ const partitionIn = (table: ReadonlyArray<Partition>) => (id: PartitionId) =>
 const nameIn = (table: ReadonlyArray<Partition>) => (id: PartitionId) =>
   O.match(partitionIn(table)(id), { onNone: () => id, onSome: (partition) => partition.name })
 
+/** What an allocation runs of its partition, as a person reads it: nothing to say when it runs all of it. */
+const narrowedTo = (entry: Allocation): string =>
+  O.exists(entry.workspaces, A.isReadonlyArrayEmpty)
+    ? "its steps beside turbo alone"
+    : A.join(
+        A.getSomes([
+          O.map(entry.tasks, (tasks) => `tasks: ${A.join(tasks, ", ")}`),
+          O.map(entry.workspaces, (names) => `workspaces: ${A.join(names, ", ")}`)
+        ]),
+        "; "
+      )
+
 /**
  * The plan as a person reads it: a heading with the event and the count, each partition it allocates with its job's
  * name, required name, weight and reason, and each it leaves out with its reason.
@@ -639,14 +717,11 @@ export const planLines = (input: {
   const { plan, table } = input
   const total = plan.allocated.length + plan.leftOut.length
   const runs = A.map(plan.allocated, (entry) => {
-    const taskNote = O.match(entry.tasks, {
-      onNone: () => "",
-      onSome: (tasks) => ` [tasks: ${A.join(tasks, ", ")}]`
-    })
+    const note = Str.isEmpty(narrowedTo(entry)) ? "" : ` [${narrowedTo(entry)}]`
     return O.match(partitionIn(table)(entry.partition), {
-      onNone: () => `  runs      ${entry.partition}: ${entry.why}${taskNote}`,
+      onNone: () => `  runs      ${entry.partition}: ${entry.why}${note}`,
       onSome: (partition) =>
-        `  runs      ${partition.name} [${partition.id}, ${partition.required}, ${partition.weight} s]: ${entry.why}${taskNote}`
+        `  runs      ${partition.name} [${partition.id}, ${partition.required}, ${partition.weight} s]: ${entry.why}${note}`
     })
   })
   const skips = A.map(
@@ -881,6 +956,14 @@ export const skippedFor = (input: {
 const folderFilter = (folder: string): string => `./${folder}/**`
 
 /**
+ * The turbo filters of the workspaces a plan names, one `--filter=<name>` each.
+ *
+ * @category formatting
+ */
+export const workspaceFilters = (names: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.map(names, (name) => `--filter=${name}`)
+
+/**
  * The turbo filters of a selection of workspaces: none for every workspace, `--filter=<name>` for each named one and
  * `--filter=!<name>` for each left out, as words handed to turbo with no shell between.
  *
@@ -888,11 +971,11 @@ const folderFilter = (folder: string): string => `./${folder}/**`
  */
 export const packageFilters: (selection: PackageSelection) => ReadonlyArray<string> = PackageSelection.match({
   All: (): ReadonlyArray<string> => [],
-  Named: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=${name}`),
+  Named: ({ packages }): ReadonlyArray<string> => workspaceFilters(packages),
   Under: ({ folders, except, packages: added }): ReadonlyArray<string> => [
     ...A.map(folders, (folder) => `--filter=${folderFilter(folder)}`),
     ...A.map(except, (name) => `--filter=!${name}`),
-    ...A.map(added, (name) => `--filter=${name}`)
+    ...workspaceFilters(added)
   ],
   AllBut: ({ packages, folders }): ReadonlyArray<string> => [
     ...A.map(packages, (name) => `--filter=!${name}`),
@@ -1152,14 +1235,11 @@ export const planSummaryMarkdown = (input: {
     ", "
   )
   const allocatedRows = A.map(plan.allocated, (entry) => {
-    const taskNote = O.match(entry.tasks, {
-      onNone: () => "",
-      onSome: (tasks) => ` (tasks: ${A.join(tasks, ", ")})`
-    })
+    const note = Str.isEmpty(narrowedTo(entry)) ? "" : ` (${narrowedTo(entry)})`
     return O.match(partitionIn(table)(entry.partition), {
-      onNone: () => `| ${escapeCell(entry.partition)} | - | - | ${escapeCell(`${entry.why}${taskNote}`)} |`,
+      onNone: () => `| ${escapeCell(entry.partition)} | - | - | ${escapeCell(`${entry.why}${note}`)} |`,
       onSome: (partition) =>
-        `| ${escapeCell(partition.name)} (\`${partition.id}\`) | ${escapeCell(stageOf({ lawsInPlan, partition }))} | ${partition.required} | ${escapeCell(`${entry.why}${taskNote}`)} |`
+        `| ${escapeCell(partition.name)} (\`${partition.id}\`) | ${escapeCell(stageOf({ lawsInPlan, partition }))} | ${partition.required} | ${escapeCell(`${entry.why}${note}`)} |`
     })
   })
   const leftOutSection = A.isReadonlyArrayEmpty(plan.leftOut)

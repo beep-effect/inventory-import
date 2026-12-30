@@ -867,9 +867,8 @@ layer(here)("turbo's results, shared between machines", (it) => {
       expect(A.flatMap(task, (one) => O.toArray(one.cache))).toEqual([false])
       const inputs = A.flatMap(task, (one) => one.inputs.pipe(O.toArray, A.flatten))
       const dependsOn = A.flatMap(task, (one) => one.dependsOn.pipe(O.toArray, A.flatten))
-      // Beside git's ignore rules and the formatter's settings, which the writer no longer reads, the inputs are exactly the CLI's files reached: a file
-      // left out is a change to the writer that is replayed, one more is a change that runs every package's check,
-      // tests and build again.
+      // Beside git's ignore rules the inputs are exactly the CLI's files reached: a file left out is a change to the
+      // writer that is replayed, one more is a change that runs every package's check, tests and build again.
       expect(
         A.sort(
           A.flatMap(inputs, (entry) => (typeof entry === "string" ? [entry] : entry.globs)),
@@ -877,7 +876,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
         )
       ).toEqual(
         A.sort(
-          A.map([".gitignore", ".oxfmtrc.json", ...seen], (file) => `$TURBO_ROOT$/${file}`),
+          A.map([".gitignore", ...seen], (file) => `$TURBO_ROOT$/${file}`),
           Str.Order
         )
       )

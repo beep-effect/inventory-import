@@ -20,6 +20,7 @@ import { workRun } from "../src/commands/Ci/CiWork.rules.ts"
 const runOf = (input: {
   readonly id: PartitionId
   readonly tasks?: ReadonlyArray<string>
+  readonly workspaces?: ReadonlyArray<string>
   readonly force?: boolean
   readonly shortProperties?: boolean
 }): O.Option<ToolRun> =>
@@ -27,6 +28,7 @@ const runOf = (input: {
     workRun({
       partition,
       tasks: input.tasks ?? partitionTasks(partition),
+      workspaces: O.fromUndefinedOr(input.workspaces),
       force: input.force ?? false,
       shortProperties: input.shortProperties ?? false
     })
@@ -48,6 +50,15 @@ describe("workRun", () => {
         })
       )
     )
+  })
+
+  it("runs for the workspaces the plan names, in place of the table's", () => {
+    const filtersOf = (id: PartitionId) =>
+      O.map(runOf({ id, workspaces: ["@x/a", "@x/b"] }), (run) =>
+        A.filter(run.args, (word) => Str.startsWith("--filter")(word))
+      )
+    expect(filtersOf("rest-modeling")).toEqual(O.some(["--filter=@x/a", "--filter=@x/b"]))
+    expect(filtersOf("slow-grid")).toEqual(O.some(["--filter=@x/a", "--filter=@x/b"]))
   })
 
   it("runs a turbo partition's tasks on its workspaces, with its part of the slow tests, and forces when asked", () => {

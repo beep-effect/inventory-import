@@ -1391,7 +1391,7 @@ layer(here)("CI's check", (it) => {
       // The package checks start from the partition table, through `ci work`.
       const packages = A.flatMap(partitions, (partition) =>
         PartitionWork.guards.Packages(partition.work)
-          ? workRun({ partition, tasks: [], force: true, shortProperties: false }).pipe(
+          ? workRun({ partition, tasks: [], workspaces: O.none(), force: true, shortProperties: false }).pipe(
               O.map(({ args, env }) => ({
                 run: A.join(args, " "),
                 env

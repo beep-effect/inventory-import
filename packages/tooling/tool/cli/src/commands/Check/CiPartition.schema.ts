@@ -7,6 +7,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -1160,6 +1161,15 @@ export class Allocation extends S.Opaque<Allocation, { readonly brand: unique sy
         description: "The turbo tasks this partition runs; null runs every task and extra of the partition"
       }),
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    workspaces: S.NonEmptyString.pipe(
+      S.Array,
+      S.annotateKey({
+        description:
+          "The workspaces of the partition its tasks run for; without it they run for each, and an empty list starts no turbo run and leaves the extras"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("Allocation", { description: "A partition a run allocates, and why" }))
 ) {}
@@ -1175,6 +1185,7 @@ export declare namespace Allocation {
     readonly partition: PartitionId.Encoded
     readonly why: string
     readonly tasks: ReadonlyArray<string> | null
+    readonly workspaces?: ReadonlyArray<string>
   }
 }
 
@@ -1253,7 +1264,7 @@ export declare namespace CiPlan {
  *
  * `NotHeld`: the plan does not allocate the partition whose job asks; `LeftOutWithWork`: the plan, derived again from
  * the same event and change, allocates a partition the published plan does not; `LeftOutTask`: the plan allocates
- * the partition with fewer tasks than the derived plan gives it.
+ * the partition with fewer tasks than the derived plan gives it; `LeftOutWorkspace`: with fewer workspaces.
  *
  * @see {@link PlanGap.Encoded} for the input alternatives including `NotHeld.Encoded` and `LeftOutWithWork.Encoded`
  * @see {@link CiPlan} for the plan being checked for gaps
@@ -1265,6 +1276,13 @@ export const PlanGap = S.TaggedUnion({
   LeftOutTask: {
     partition: PartitionId,
     task: S.NonEmptyString.pipe(S.annotateKey({ description: "The task left out of the partition" }))
+  },
+  LeftOutWorkspace: {
+    partition: PartitionId,
+    workspace: S.NonEmptyString.pipe(
+      S.OptionFromNullOr,
+      S.annotateKey({ description: "The workspace left out of the partition; null when it needs each of its own" })
+    )
   }
 }).pipe(
   $I.annotate("PlanGap", { description: "What a published plan gets wrong for one partition's job" }),
@@ -1279,7 +1297,9 @@ export const PlanGap = S.TaggedUnion({
       LeftOutWithWork: ({ partition }) =>
         `the plan this run was given leaves out ${partition}, which the same event and change give work: a check that would not run`,
       LeftOutTask: ({ partition, task }) =>
-        `the plan this run was given leaves out task ${task} of ${partition}, which the same event and change give work: a check that would not run`
+        `the plan this run was given leaves out task ${task} of ${partition}, which the same event and change give work: a check that would not run`,
+      LeftOutWorkspace: ({ partition, workspace }) =>
+        `the plan this run was given leaves out ${O.getOrElse(workspace, () => "some workspaces")} of ${partition}, which the same event and change give work: a check that would not run`
     })
   }))
 )
@@ -1356,12 +1376,36 @@ export declare namespace PlanGap {
     }
   }
   /**
+   * Narrows `PlanGap` to records whose `_tag` is `"LeftOutWorkspace"`. Read the decoded payload from `partition` and
+   * `workspace`.
+   *
+   * @category models
+   */
+  export type LeftOutWorkspace = Extract<PlanGap, { readonly _tag: "LeftOutWorkspace" }>
+  /**
+   * The wire representation of the `LeftOutWorkspace` case of `PlanGap` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace LeftOutWorkspace {
+    /**
+     * The `LeftOutWorkspace` case of `PlanGap` in its serialized form, with `partition` and `workspace`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "LeftOutWorkspace"
+      readonly partition: PartitionId.Encoded
+      readonly workspace: string | null
+    }
+  }
+  /**
    * The encoded form accepted by the `PlanGap` schema.
    *
    * @see {@link PlanGap} for the schema that distinguishes the cases including `NotHeld.Encoded` and `LeftOutWithWork.Encoded`
    * @category models
    */
-  export type Encoded = NotHeld.Encoded | LeftOutWithWork.Encoded | LeftOutTask.Encoded
+  export type Encoded = NotHeld.Encoded | LeftOutWithWork.Encoded | LeftOutTask.Encoded | LeftOutWorkspace.Encoded
 }
 
 /**

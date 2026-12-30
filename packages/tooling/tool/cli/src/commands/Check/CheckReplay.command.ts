@@ -20,7 +20,7 @@ import { readEntries, readLine, readLines } from "../../Text.schema.ts"
 import { gitBlob, lockAt, packagesAt } from "./CheckChange.task.ts"
 import { profileFacts } from "./CheckProfile.command.ts"
 import type { TaskRead } from "./CheckProfile.schema.ts"
-import { ChangeRead, LockReach, lockfile, unionPackages } from "./CheckProfile.schema.ts"
+import { ChangeRead, LockReach, lockfile, removedWorkspaces, unionPackages } from "./CheckProfile.schema.ts"
 import type { CheckRun } from "./CheckReplay.schema.ts"
 import {
   CheckRunsPage,
@@ -87,7 +87,8 @@ const planForDiff = Effect.fnUntraced(function* (input: {
     taskReads: input.taskReads,
     taskSpecs: input.taskSpecs,
     changedFiles: input.changedFiles,
-    lock
+    lock,
+    removed: removedWorkspaces({ head: atHead, base: atBase })
   })
   const plan = planFor({ event: "pull_request", change, table: partitions })
   return {

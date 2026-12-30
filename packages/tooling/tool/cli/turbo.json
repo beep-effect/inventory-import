@@ -2154,6 +2154,7 @@
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/.oxfmtrc.json",
         "$TURBO_ROOT$/packages/access/domain/tsconfig.json",
         "$TURBO_ROOT$/packages/access/domain/src/AccessState.memory.ts",
         "$TURBO_ROOT$/packages/access/domain/src/internal/groupsAudit.ts"
