@@ -167,6 +167,8 @@ let handover: Prepared["handover"] = O.none()
 let askedOpening = 0
 // The server answered this page's own check, and the connection was not lost since.
 let reachable = false
+// The network came back while a cell held typed text. A check opens the page again, and the text would go with it.
+let recheckDue = false
 // Whether the server offers sharing under this page's grant.
 let offered = false
 // One read of the shared import at a time, and whether a look that came while it was under way still has to ask.
@@ -176,6 +178,8 @@ let lookedAgain = false
 let shownResult = false
 // The record and the revision under which the copy could not go. Only a change of either is worth a new attempt.
 let staying = O.none<{ readonly record: SharedDraft; readonly revision: number }>()
+// Another tab had a press under way when this page last read the browser's index.
+let pressedElsewhere = false
 // The review cells a person typed into and has not left. What they hold is saved nowhere yet.
 let typed = HashMap.empty<TypedCell["row"], TypedCell["holds"]>()
 let wasShared = false
@@ -193,11 +197,13 @@ const retire = () => {
   handover = O.none()
   askedOpening = 0
   reachable = false
+  recheckDue = false
   offered = false
   looking = false
   lookedAgain = false
   shownResult = false
   staying = O.none()
+  pressedElsewhere = false
   typed = HashMap.empty()
   wasShared = false
   O.map(live, (owner) => owner.close())
@@ -308,6 +314,8 @@ const publish = (input: {
   readonly message: O.Option<string>
 }) => {
   show(View.Workspace({ ...input, access: accessNow(input.access), busy: false, retry: O.none() }))
+  // The answer to a press came before its draft was on screen, so the list could not name that press yet.
+  nameOmitted()
   goOn()
 }
 
@@ -445,7 +453,10 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
   if (mode === "Recheck" || mode === "Resume") remember()
   // Reopen last save is the explicit discard action on an unlocked workspace.
   if (mode === "Local" && O.isSome(workspace())) waiting = O.none()
+  // The last save opens without a check, so one that is due stays due.
+  const isStillDue = mode === "Local" && recheckDue
   retire()
+  recheckDue = isStillDue
   show(View.Opening())
   const token = generation
   const denied = (problem: OfflineRefusal) => {
@@ -458,6 +469,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     if (mode !== "Local") checked = O.some(enrollment.grant)
     watching = O.some(enrollment)
     showHandover(access.row.handover)
+    pressedElsewhere = access.row.pressing
     wasShared = O.isSome(handover)
     // Reopening the last save asks for no new check, and a page checked before may still read the import.
     reachable = O.contains(checked, enrollment.grant)
@@ -894,8 +906,17 @@ const letCopyGo = () => {
   )
 }
 
+/** Makes the check that waited for the typed text. A change that waits for Retry goes first. */
+const recheckLate = (): boolean => {
+  const rests = O.exists(workspace(), ({ busy, retry }) => !busy && O.isNone(retry))
+  if (!recheckDue || !rests || isTyping()) return false
+  openWorkspace("Recheck")
+  return true
+}
+
 /** What the page does by itself once the draft on screen rests. Each step finds the page busy if one before it began. */
 const goOn = () => {
+  if (recheckLate()) return
   refresh()
   compareNew()
   shareNew()
@@ -958,6 +979,12 @@ export const forgetWorkspace = () => {
  */
 export const enterWorkspace = (page: Window) => openWorkspace(page.navigator.onLine ? "OnlineEntry" : "Local")
 
+// The press that stopped the copy from going may have saved nothing. Then neither the record nor the revision changes.
+const notePress = (isPressing: boolean) => {
+  if (pressedElsewhere && !isPressing) staying = O.none()
+  pressedElsewhere = isPressing
+}
+
 const observeIndex = (value: O.Option<string>) => {
   const latest = O.flatMap(value, OfflineIndex.Text.decodeOption)
   const same = O.flatMap(latest, selected)
@@ -985,6 +1012,10 @@ const observeIndex = (value: O.Option<string>) => {
   same.pipe(
     O.flatMap((row) => row.revision),
     O.map(notice)
+  )
+  same.pipe(
+    O.exists(({ pressing }) => pressing),
+    notePress
   )
   reportOpening()
   letCopyGo()
@@ -1039,10 +1070,13 @@ export const startPage = (page: Window) => {
     if (event.persisted) enter()
   })
   page.addEventListener("online", () => {
-    if (O.isSome(workspace())) openWorkspace("Recheck")
+    if (O.isNone(workspace())) return
+    if (isTyping()) recheckDue = true
+    else openWorkspace("Recheck")
   })
   page.addEventListener("offline", () => {
     reachable = false
+    recheckDue = false
     localRegistry.set(sending, false)
   })
   const look = () => {
@@ -1059,6 +1093,8 @@ export const startPage = (page: Window) => {
   })
   page.setInterval(() => inspect(false), 500)
   page.setInterval(() => {
+    // A cell may hold its saved value again without being left.
+    if (recheckLate()) return
     compareAgain(page)
     if (isOpenOnline()) look()
   }, comparisonPace)

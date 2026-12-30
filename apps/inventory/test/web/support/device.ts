@@ -168,6 +168,8 @@ interface Tab {
   readonly close: () => void
   /** The browser says that the connection is gone. */
   readonly disconnect: () => void
+  /** The browser says that the connection is back. */
+  readonly reconnect: () => void
   /** The person looks at the tab again. */
   readonly look: () => void
   /** The page stays open and untouched until its next round of questions. */
@@ -701,6 +703,7 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
     close: () => page.dispatchEvent(new Event("pagehide")),
     look: () => page.dispatchEvent(new Event("focus")),
     disconnect: () => page.dispatchEvent(new Event("offline")),
+    reconnect: () => page.dispatchEvent(new Event("online")),
     round: () => A.forEach(rounds, (act) => act()),
     isSeen: (now) => {
       MutableRef.set(seen, now)
