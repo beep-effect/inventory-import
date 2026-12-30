@@ -260,6 +260,32 @@ describe("an upload that ended before its finish", () => {
   )
 })
 
+describe("an upload that finished before its import can be read", () => {
+  // Breaks when the wait for the import settles the choice, pauses the sharing or sends the file again.
+  it.effect("keeps the choice and sends it once the import can be read", () =>
+    alone(
+      Effect.gen(function* () {
+        const device = yield* Kept
+        const before = yield* device.kept
+        yield* delivered([])
+        const server = yield* DeliveryServer
+        const { imports } = yield* server.state
+        // The save of the finish is lost, so the next begin is what says that the upload finished.
+        yield* device.change(() => before)
+        const id = yield* types({ field: "name", value: "Walnut" })
+        yield* server.change((state) => ({ ...state, imports: HashMap.empty() }))
+        yield* delivered([]).pipe(Effect.map(reads({ kind: "Stopped", why: "NotFound" })))
+        yield* kinds().pipe(Effect.map(reads(["Unsent"])))
+        yield* server.change((state) => ({ ...state, imports }))
+        yield* delivered([]).pipe(Effect.map(reads(settled)))
+        yield* accepted().pipe(Effect.map(reads([id])))
+        const { attempts } = yield* server.state
+        expect(HashMap.size(attempts)).toBe(1)
+      })
+    )
+  )
+})
+
 describe("a second value in the same row", () => {
   // Breaks when the read does not have to hold the choice accepted before, or the command carries only its own cell.
   it.effect("builds on the first, even from a read as old as it may be", () =>

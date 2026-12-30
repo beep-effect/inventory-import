@@ -42,7 +42,10 @@ description: Where the worker's record and sender differ from the plan, and what
 
 - `MatchColumn` answers no change number. The adapter reads it from the review after the match, and takes 0 where the
   columns were the same.
-- Step 3's upload attempts are not in `main` either. The adapter follows the contract of step 2.
+- The upload answers as step 3 built it, by reading and by a test of its endpoint with the draft's rules. No run has
+  sent a file from the worker to a real server.
+- `Finished` can come before the import can be read. The sender keeps the import's ID, and a read that finds nothing
+  settles nothing. A later run reads again.
 - No page passes `sharesAs`. Step 6 decides when to, and until then no draft leaves a device.
 
 ## The withdrawal

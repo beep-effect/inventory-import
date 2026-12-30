@@ -32,5 +32,8 @@ the binding answers, stores the pending row and then asks the model once more ho
 
 - If the server stops between storing the row and asking again, and the upload ended in that moment, its row stays. The
   model refuses every finish of it, so it cannot become an import. The organization's departure deletes it.
+- An upload still under way when the migration `20261229224741_upload_attempt` runs has no binding row. A begin sent again
+  then gets a new ID, and the file must be sent again. Settle this before deployments resume: seed the bindings of the
+  pending uploads, or compare the stored ID with the bound one.
 - A begin now makes two calls to the model and one more write to D1 than before.
 - The new refusal of `BeginUpload` (`UploadEnded`) has stories. It has no mutant yet, because step 4 owns that file.
