@@ -167,8 +167,10 @@ let askedOpening = 0
 let reachable = false
 // Whether the server offers sharing under this page's grant.
 let offered = false
-// One read of the shared import at a time, and whether the last one found a confirm whose Result is still being written.
+// One read of the shared import at a time, and whether a look that came while it was under way still has to ask.
 let looking = false
+let lookedAgain = false
+// Whether the last read found a confirm whose Result is still being written.
 let awaited = false
 // The stored Result, with every choice it lacks, was drawn on this page.
 let shownResult = false
@@ -191,6 +193,7 @@ const retire = () => {
   reachable = false
   offered = false
   looking = false
+  lookedAgain = false
   awaited = false
   shownResult = false
   staying = O.none()
@@ -787,9 +790,11 @@ const showImport = Result.match({
 
 /** Read the shared import once: whoever confirmed it, its stored Result is shown here. */
 const lookAtImport = () => {
+  if (looking) lookedAgain = true
   if (!reachable || looking) return
   O.map(sharedImport(), (which) => {
     looking = true
+    lookedAgain = false
     const token = generation
     run(
       readSharedImport(which).pipe(
@@ -810,8 +815,10 @@ const lookAtImport = () => {
           if (token !== generation) return
           looking = false
           // The copy may have gone while the server was asked, and another file may be an import of its own by now.
-          if (O.exists(sharedImport(), ({ importId }) => importId === which.importId)) showImport(found)
-          else lookAtImport()
+          const isSame = O.exists(sharedImport(), ({ importId }) => importId === which.importId)
+          if (isSame) showImport(found)
+          // The answer may be older than the look that came meanwhile.
+          if (!isSame || lookedAgain) lookAtImport()
         })
       )
     )

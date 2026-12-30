@@ -23,11 +23,12 @@ import { SharingCommand } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
 
 import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
-import { draftOwner as member, openDevice, openTab, typed } from "../support/device.ts"
+import { closeTabs, draftOwner as member, openDevice, openTab, typed } from "../support/device.ts"
 import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
 import { settle, until } from "../support/root.ts"
 
 afterEach(() => {
+  closeTabs()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
