@@ -186,6 +186,22 @@ describe("the page of an import that a colleague confirmed first", () => {
     })
   )
 
+  // Breaks when a choice nobody was asked about is said to have waited for the person's decision.
+  it.effect(
+    "tells a choice that was never sent from one that waited for an answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const closed = ChoiceHold.make({
+        shown: O.none(),
+        why: HoldReason.cases.ImportClosed.make({ standing: "Imported" })
+      })
+      const late = ChoiceDelivery.cases.Unsent.make({ held: O.some(closed) })
+      const unread = yield* drawn({ delivery: late, confirmed: "Copy gone" })
+      expect(unread).toContain("It was not sent before the import was confirmed.")
+      const asked = yield* drawn({ delivery: answerable, confirmed: "Copy gone" })
+      expect(asked).toContain("It was waiting for your decision when the import was confirmed.")
+    })
+  )
+
   // Breaks when the page says the copy goes while it stays.
   it.effect(
     "says why the copy stays for a viewer and for a choice without an answer",

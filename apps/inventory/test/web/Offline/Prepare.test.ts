@@ -105,8 +105,11 @@ it.live(
     const never = "never shares your work"
     const off = yield* preparing({ inventory: 204, sharing: 404 })
     expect(off.after).toContain(never)
+    expect(off.after).toContain("If the browser clears its data, the server has no copy to restore.")
     const on = yield* preparing({ inventory: 204, sharing: 204 })
     expect(on.after).not.toContain(never)
+    expect(on.after).not.toContain("If the browser clears its data, the server has no copy to restore.")
+    expect(on.after).toContain("Until your import is shared, the server has no copy to restore")
     expect(on.after).toContain("shared with colleagues who can see imports, once you are online")
   })
 )

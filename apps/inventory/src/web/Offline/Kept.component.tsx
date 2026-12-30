@@ -42,6 +42,19 @@ export function Kept({ inventory, sharing }: KeptProps) {
   )
 }
 
+type KeptCopyProps = Pick<KeptProps, "sharing">
+
+/**
+ * What a browser that clears its data costs the person: with sharing, only what the server has not received.
+ *
+ * @category constructors
+ */
+export function KeptCopy({ sharing }: KeptCopyProps) {
+  return sharing
+    ? "Until your import is shared, the server has no copy to restore if the browser clears its data. A choice the import has not received is lost with it."
+    : "If the browser clears its data, the server has no copy to restore."
+}
+
 /**
  * The person chooses only once the page can say what this browser would keep.
  *

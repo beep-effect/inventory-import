@@ -14,6 +14,7 @@ import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEve
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
+import { HoldReason } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
 import type { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { plural } from "@inventory/catalog-domain/Words.rules"
 import type { Draft } from "@inventory/catalog-local/Draft"
@@ -49,7 +50,8 @@ const undoTooLate = "This choice reached the import. Your undo did not reach it 
 const omittedBecause = ChoiceDelivery.match({
   Unsent: ({ held }) =>
     O.some(
-      O.isSome(held)
+      // Read back only after the confirm, a choice is held because the import is closed: nobody was asked about it.
+      O.exists(held, ({ why }) => !HoldReason.guards.ImportClosed(why))
         ? "It was waiting for your decision when the import was confirmed."
         : "It was not sent before the import was confirmed."
     ),
