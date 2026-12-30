@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -130,6 +131,31 @@ const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
         })
   )
 }
+
+/**
+ * The notes without the rows they name, for a file whose notes name more rows than one stored value holds. Each keeps
+ * its sentence, which counts its rows itself. A total row's note keeps its rows: the review reads them.
+ *
+ * **Example** (Keep the sentence of a note about most of a sheet)
+ *
+ * ```ts
+ * import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+ * import { withoutRowLists } from "@inventory/catalog-domain/Staging/Staging.rules"
+ *
+ * const blank = StagedNote.make({
+ *   kind: "BlankRows",
+ *   level: "Info",
+ *   message: "Skipped 2 blank rows: rows 3 and 4.",
+ *   rows: [3, 4]
+ * })
+ * withoutRowLists([blank])[0]?.message // => "Skipped 2 blank rows: rows 3 and 4."
+ * withoutRowLists([blank])[0]?.rows // => []
+ * ```
+ *
+ * @category converting
+ */
+export const withoutRowLists = (notes: ReadonlyArray<StagedNote>): ReadonlyArray<StagedNote> =>
+  A.map(notes, (note) => (NoteKind.is.TotalRow(note.kind) ? note : StagedNote.make(Struct.assign(note, { rows: [] }))))
 
 const isWarning = (note: { readonly level: "Info" | "Warning" }): boolean => note.level === "Warning"
 
