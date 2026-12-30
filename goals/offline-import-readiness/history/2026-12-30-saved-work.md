@@ -38,6 +38,29 @@ Written on 2026-12-30 for the sessions that build [step 5](../PLAN.md#step-5-the
 - A disk that is full before the log could be shortened leaves the long log. A rescue may then find too little room to open the last save for writing. The change is refused as `Full`, and the last save stays readable.
 - When the second try fails for a reason other than room, the feed and the sender also wait for the next saved change.
 
+## What a real browser did
+
+Read on 2026-12-29 at commit `67c1c6a48b`, with nothing changed beside it, one run of each. Chromium 159.0.8154.112, headless, on Linux, with the origin's limit lowered to 0.5 MB above what was stored. Four walks ran side by side on a shared machine, and programs waited for memory 4 to 5% of the time, so the times are rough. The page is the measuring command's own, not the app's.
+
+| Tried on a full disk | Alone | Beside 20,000 copied items and a feed |
+| --- | --- | --- |
+| An edit, with the reserve | Saved in 0.9 s. 21.3 MB stored before, 10.6 after | Saved in 0.8 s. 26.4 MB before, 17.4 after |
+| A changed inventory after it, with room again | | Copied, so the feed had started again |
+| An edit, the reserve gone | Refused, and the worker said `Full` | The same |
+| Reading the last save, also after a reload | The last saved revision | The same |
+| The refused edit again, with room | Saved once, as the next revision | The same |
+| A new browser | Reads that revision | The same |
+
+| First save of a CSV on a full disk | Ended | Took |
+| --- | --- | --- |
+| 5,000 rows | Saved, and read after a reload and in a new browser | 1.8 s |
+| 50,000 rows | The same | 8.3 s |
+
+- The browser named every refusal `QuotaExceededError`.
+- A throwaway build noted where each refusal arrived. With 50,000 rows it came as a defect and no failure, which is how a disk that fills at a statement before `COMMIT` looks to the driver. Without the driver's handling of that, this save would have had no rescue. With the feed, the feed's own write met the full disk first, and the person's edit made the room.
+- A workbook of 5,000 rows was saved in 1.2 s, edited ten times and read in a new browser at revision 10 with its ten edits. It went to the worker directly, because the app's own path does not take a workbook yet. Undo after that restart was not tried.
+- No run here was refused after a rescue of a first save, so nothing is known about a file too large for the reserve.
+
 ## For step 7
 
 `bun run beep app offline-measure space` now walks through the rescue: an edit on a full disk with the reserve, a changed inventory after it, an edit with the reserve gone, reading the last save, the same after a reload, the refused edit again with room, and a new browser. `--items 0` does it without a feed, and `--rows 5000` saves a first file of 5,000 rows on a full disk. The earlier attempts at [dropping the copied inventory](2026-12-29-first-readings.md#what-a-full-disk-does-to-a-save) are gone from the command, because the decision for a reserve answered them.
