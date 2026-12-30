@@ -2040,7 +2040,6 @@
         "$TURBO_ROOT$/packages/client/src/{Api,Model,Tab}.atoms.ts",
         "$TURBO_ROOT$/packages/review/src/Region/{RegionTable,ReviewRegion}.atoms.ts",
         "$TURBO_ROOT$/packages/review/src/Grid/ReviewGrid.atoms.ts",
-        "$TURBO_ROOT$/explorations/ideal-architecture/decisions/2026-12-03-an-unsafe-assert-approval-names-its-decision.md",
         "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**",
         "$TURBO_ROOT$/.agents/skills/effect-first-development/references/module-index/**"
       ]
@@ -2177,7 +2176,7 @@
       ]
     },
     // The slow companion tests read the access project and both navigation examples. Those that make a package or an
-    // experiment in a temporary repository copy the root's lint profiles into it, and check what they made against the
+    // experiment in a temporary repository copy the root's profiles and a few files of others into it, and check what they made against the
     // packages its templates import (the kit, the languages and the roles), which this package does not depend on. The
     // templates are text, so no law on imports sees those.
     "test:slow": {
@@ -2187,6 +2186,11 @@
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/.oxfmtrc.json",
         "$TURBO_ROOT$/.oxlintrc.*.jsonc",
+        "$TURBO_ROOT$/tsconfig.config.json",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/apps/inventory/tsconfig.public.json",
+        "$TURBO_ROOT$/apps/inventory/public/theme-init.js",
+        "$TURBO_ROOT$/packages/foundation/typing/unsafe-assert/{package.json,tsconfig.json,src/**}",
         "$TURBO_ROOT$/packages/access/domain/tsconfig.json",
         "$TURBO_ROOT$/packages/access/domain/src/AccessState.memory.ts",
         "$TURBO_ROOT$/packages/access/domain/src/internal/groupsAudit.ts"

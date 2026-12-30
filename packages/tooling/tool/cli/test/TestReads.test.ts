@@ -163,7 +163,8 @@ describe("laws test-reads", () => {
     { ending: "int", scripts: ["test"], task: "test" },
     { ending: "int", scripts: ["test", "test:slow"], task: "test:slow" },
     { ending: "fold", scripts: ["test", "fold", "fold:second"], task: "fold" },
-    { ending: "prove", scripts: ["test", "prove"], task: "prove" }
+    { ending: "prove", scripts: ["test", "prove"], task: "prove" },
+    { ending: "explore", scripts: ["test", "explore"], task: "explore" }
   ])(
     "holds a .$ending.test.ts of a workspace with $scripts to $task",
     Effect.fnUntraced(function* ({ ending, scripts, task }): Effect.fn.Return<void, RepoError, Scope.Scope> {

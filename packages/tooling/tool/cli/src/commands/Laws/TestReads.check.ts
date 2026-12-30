@@ -203,6 +203,7 @@ const apart: ReadonlyArray<{
   { runs: (file) => /\.(?:slow|int)\.test\./u.test(file), scripts: scriptIn(/^test:slow(?::|$)/u) },
   { runs: Str.includes(".prove.test."), scripts: scriptIn(/^prove$/u) },
   { runs: Str.includes(".verify.test."), scripts: scriptIn(/^verify$/u) },
+  { runs: Str.includes(".explore.test."), scripts: scriptIn(/^explore$/u) },
   { runs: Str.includes(".fold.test."), scripts: scriptIn(/^fold(?::|$)/u) },
   { runs: Str.includes(".live.test."), scripts: scriptIn(/^test:live$/u) },
   { runs: Str.includes(".hosted.test."), scripts: scriptIn(/^test:reference$/u) }

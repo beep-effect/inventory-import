@@ -90,8 +90,8 @@ not. Four reviews of the branch and a new law found the kinds below. All that we
 | The app's migrations and seeds | `@inventory/access-host`, `@inventory/catalog-host`, `@inventory/knowledge-host` and `@inventory/model-app` (slow tests), and `@beep/infra` (seeds) | Runs those tests |
 | The catalog screens' sample files, and two decisions | `@inventory/app`, `@inventory/ontology` | Runs those tests |
 | What a started command or worker is made of, and two files that register a server with an agent | `@beep/agent-record`, `@beep/duckdb` | Runs those tests; for one command of a hundred files, only on the three that decide its answer |
-| The packages that experiments' templates import (the kit, the languages and the roles), and the root's lint profiles | `@beep/repo-cli` (the slow tests that make a package or an experiment) | Runs those tests |
-| Eight source files of the client, the review and the catalog screens, and one decision | `@beep/repo-cli` (fast tests) | Runs those tests |
+| The packages that experiments' templates import (the kit, the languages and the roles), and the root files they copy | `@beep/repo-cli` (the slow tests that make a package or an experiment) | Runs those tests |
+| Eight source files of the client, the review and the catalog screens | `@beep/repo-cli` (fast tests) | Runs those tests |
 | Files that seven packages export from their `test` folder, such as `@inventory/client/TestWorld` | Every workspace that imports them | Runs every dependant's tasks, as for a file of `src` |
 
 One of them the narrower plan had made worse: a change to `TestWorld` used to run the app's tests and no longer did. The
@@ -107,9 +107,13 @@ while the test runs. The last review found those by logging every file about 90 
 hand. It did not log every test, so more may be undeclared. The night runs everything and would find a miss there, a day
 late.
 
-One read is left undeclared on purpose. A slow test of the CLI copies the whole checkout and runs the commit hooks in it,
-so it reads every documentation page. It would then run for each pull request of documents alone. It used to depend on
-one page's title and no longer does, and the root laws check the generated pages on every change.
+A pull request of documents that changes one of the two decisions the ontology's tests read counts as code, as one that
+changes their older decision log did before.
+
+Two reads are left undeclared on purpose. A fast test of the CLI reads one decision, and passes whatever becomes of it.
+A slow test of the CLI copies the whole checkout and runs the commit hooks in it, so it reads every documentation page.
+It would then run for each pull request of documents alone. It used to depend on one page's title and no longer does,
+and the root laws check the generated pages on every change.
 
 ## A workflow that is no longer on the list
 

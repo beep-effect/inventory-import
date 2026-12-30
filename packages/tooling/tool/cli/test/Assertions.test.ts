@@ -840,8 +840,10 @@ describe("laws assertions", () => {
           return yield* repo.text(repo.resolve(import.meta.dirname, "../../../../..", own))
         })
       )
-      expect(text).toContain("state: answered")
-      const said = yield* inTree(R.set(boundBaseline, own, text), inRepository(citing(own)))
+      // Answered whatever later becomes of it: a change to the decision alone does not run this test.
+      const answered = Str.replace(/^state: .*$/mu, "state: answered")(text)
+      expect(answered).toContain("state: answered")
+      const said = yield* inTree(R.set(boundBaseline, own, answered), inRepository(citing(own)))
       expect(said).toContain(
         `err:   ${boundHead} ${own}, answered, whose text holds neither the path ${bound} nor the reason. Add to ${own}: the path ${bound} and the reason, word for word ${spacing}${asStaged}`
       )
