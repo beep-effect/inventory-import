@@ -25,7 +25,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { removedHere } from "../Draft/Draft.runtime.ts"
 import { importPageViewOf, importTableOf, importViewOf, removalOf } from "./ImportView.atoms.ts"
 import { followStatus, importReviewOf } from "./Imports.atoms.ts"
-import { readAgainByItself } from "./ReadAgain.rules.ts"
+import { viewReadAgain } from "./ReadAgain.rules.ts"
 
 /**
  * What the page follows while the address names no import: nothing.
@@ -75,7 +75,8 @@ export const followRemovalOf = perKey(
 
 /**
  * Mounted by the page while the address names an import: a read of it that could not be made (the network, the server's
- * own failure) is made again by itself every half minute, and at once when the connection is back.
+ * own failure, an answer the connection broke off) is made again by itself every half minute, and at once when the
+ * connection is back.
  *
  * @category constructors
  */
@@ -83,14 +84,14 @@ export const readAgainWhenBackOf = perKey((id: ImportId) =>
   Atom.readable((get): void => {
     get.mount(
       askedAgainWhenBack({
-        mayPass: readAgainByItself,
+        mayPass: viewReadAgain,
         read: importPageViewOf(id),
         askAgain: (registry) => importViewOf(id).askAgain(registry, O.none())
       })
     )
     get.mount(
       askedAgainWhenBack({
-        mayPass: readAgainByItself,
+        mayPass: viewReadAgain,
         read: importTableOf(id),
         askAgain: (registry) => importTableOf(id).askAgain(registry, O.none())
       })

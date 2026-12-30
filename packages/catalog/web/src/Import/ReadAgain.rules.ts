@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import { isTransient } from "@inventory/client/SayError.rules"
+import { isBrokenOff, isTransient } from "@inventory/client/SayError.rules"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 /**
@@ -18,11 +18,19 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 export const readAgainByItself = (error: unknown): boolean => isTransient(error) || StorageUnavailable.is(error)
 
 /**
+ * Whether the import page's own read of an import, its view, its rows or its review, is made again by itself: those of
+ * `readAgainByItself`, and an answer the connection broke off, which another try can bring whole.
+ *
+ * @category predicates
+ */
+export const viewReadAgain = (error: unknown): boolean => readAgainByItself(error) || isBrokenOff(error)
+
+/**
  * When an import that could not be read is read again by itself; empty for a failure that would only be met again.
  *
  * @category formatting
  */
 export const readAgainSentence = (error: unknown): string =>
-  readAgainByItself(error)
+  viewReadAgain(error)
     ? " It is read again by itself every half minute, and at once when the connection comes back."
     : ""

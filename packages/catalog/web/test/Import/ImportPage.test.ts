@@ -13,6 +13,9 @@ import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -28,6 +31,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import type { PressStanding } from "@inventory/catalog-contract/Import/values/PressStanding.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportNotFound as ModelImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import { State } from "@inventory/catalog-domain/Import/Import.state"
 import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
@@ -89,13 +93,19 @@ vi.mock("../../src/Review/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "TH
 vi.mock("../../src/Result/ResultStep.screen.tsx", () => ({ ResultStep: () => "THE RESULT" }))
 vi.mock("../../src/Upload/UploadStep.screen.tsx", () => ({ UploadStep: () => "THE UPLOAD" }))
 
-type Refusal = ImportNotFound | HttpApiError.InternalServerErrorProblem | StorageUnavailable
+type Refusal =
+  | ImportNotFound
+  | HttpApiError.InternalServerErrorProblem
+  | StorageUnavailable
+  | HttpClientError.HttpClientError
 type PageAnswer = { readonly answer: Effect.Effect<ImportView, Refusal>; readonly reads: number }
 type PageWorld = {
   readonly registry: AtomRegistry.AtomRegistry
   readonly server: MutableRef.MutableRef<PageAnswer>
   /** What the server answers when it is asked what became of a press. */
   readonly press: MutableRef.MutableRef<Effect.Effect<PressStanding>>
+  /** What the server answers when it is asked for the import's rows. */
+  readonly rows: MutableRef.MutableRef<Effect.Effect<StagedTable, Refusal>>
 }
 
 /** A page on one import, whose reads answer as the test says. */
@@ -113,6 +123,7 @@ const pageWith = Effect.fnUntraced(function* ({
     reads: 0
   })
   const press = MutableRef.make<Effect.Effect<PressStanding>>(Effect.succeed("NotReceived"))
+  const rows: PageWorld["rows"] = MutableRef.make(Effect.succeed(emptyTable))
   const registry = yield* registryOnTestClock({
     ...registryStart,
     endpoints: {
@@ -123,7 +134,7 @@ const pageWith = Effect.fnUntraced(function* ({
             server.current = { ...server.current, reads: server.current.reads + 1 }
             return answersAfter("2 millis")(server.current.answer)
           }),
-        table: () => Effect.succeed(emptyTable)
+        table: () => Effect.suspend(() => MutableRef.get(rows))
       }
     },
     signedIn: O.some(session.signedIn),
@@ -134,7 +145,7 @@ const pageWith = Effect.fnUntraced(function* ({
   // The page is drawn: it reads the import and its rows, and follows what it mounts.
   registry.mount(importPageViewOf(id))
   registry.mount(importTableOf(id))
-  return { registry, server, press }
+  return { registry, server, press, rows }
 })
 
 // A legacy import has no model record. A refused watch must leave its stored result alone. Its review stays unanswered
@@ -201,6 +212,14 @@ const notFound = Effect.fail(
     organizationId: OrganizationId.make("org_prairie")
   })
 )
+/** The server handled the request, and the connection broke its answer off. */
+const brokenOff = Effect.suspend(() => {
+  const request = HttpClientRequest.get("/api/v1/imports")
+  const response = HttpClientResponse.fromWeb(request, new Response("", { status: 200 }))
+  const cause = new TypeError("network error")
+  const reason = new HttpClientError.DecodeError({ request, response, cause })
+  return Effect.fail(new HttpClientError.HttpClientError({ reason }))
+})
 const line = "This import could not be read again"
 const couldNot = "This import could not be opened"
 const gone = "This import is not here any more"
@@ -540,6 +559,33 @@ describe("the import page", () => {
         yield* readsAnswer
         expect(AsyncResult.isSuccess(t.registry.get(importViewOf(id)))).toBe(true)
       }
+    })
+  )
+
+  it.effect(
+    "reads an answer the connection broke off again by itself, the import's own and its rows', and says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+      const t = yield* world(brokenOff)
+      t.rows.current = brokenOff
+      t.registry.mount(readAgainWhenBackOf(id))
+      // The first try and the two quick ones after it.
+      yield* readsAnswer
+      yield* TestClock.adjust("2100 millis")
+      yield* readsAnswer
+      yield* TestClock.adjust("2100 millis")
+      yield* readsAnswer
+      const failed = yield* drawn(t.registry)
+      expect([says(failed), Str.includes("It is read again by itself every half minute")(failed)]).toEqual([
+        [couldNot],
+        true
+      ])
+      expect(t.server.current.reads).toBe(3)
+      t.server.current = { ...t.server.current, answer: pageStart }
+      t.rows.current = Effect.succeed(emptyTable)
+      yield* TestClock.adjust("31 seconds")
+      yield* readsAnswer
+      const back = yield* drawn(t.registry)
+      expect(says(back)).toEqual(["THE REVIEW"])
     })
   )
 
