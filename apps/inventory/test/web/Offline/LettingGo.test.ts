@@ -362,6 +362,75 @@ describe("the copy of a draft whose import was removed online", () => {
       expect(saysRemoved()).toBe(false)
     })
   )
+
+  /** Someone takes the confirm back, opens the import again and removes it. Then the viewer may edit again and resumes. */
+  const removeAndResume = Effect.fnUntraced(function* (input: {
+    readonly device: Device
+    readonly tab: Tab
+  }): Effect.fn.Return<void> {
+    const { device, tab } = input
+    MutableRef.set(device.removed, true)
+    tab.look()
+    yield* until(() => tab.runtime.localRegistry.get(tab.runtime.removedOnline))
+    assertNone(outcomeOn(tab))
+    MutableRef.set(device.site, { kind: "Granted", role: "editor", sharing: true })
+    tab.runtime.resumeSharing()
+    yield* tab.opened
+    yield* rest
+    expect([pageOf(tab), tab.runtime.localRegistry.get(tab.runtime.removedOnline)]).toEqual(["Draft", true])
+    assertNone(outcomeOn(tab))
+  })
+
+  // Breaks when a Result read in the online Review still lets the copy go after the import is gone.
+  it.live(
+    "stays after Resume although the online Review had shown its Result",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      // The worker heard of the confirm already, so nothing keeps the copy until the import is read again.
+      MutableRef.update(
+        device.shared,
+        O.map((record) => SharedDraft.make(Struct.assign(record, { opening: 1 })))
+      )
+      MutableRef.set(device.imported, O.none())
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => O.exists(device.row(), ({ handover }) => O.isSome(handover)))
+      const { noteImport } = yield* Effect.promise(() => import("../../../src/web/Offline/Handover.browser.ts"))
+      yield* noteImport({ member, importId, opening: 1, resultShown: true })
+      tab.hearIndex()
+      yield* rest
+      yield* removeAndResume({ device, tab })
+      expect([isKept(device), letGoes(device), device.erased]).toEqual([true, 0, []])
+      // The online tab still shows the old Result and notes it once more.
+      yield* noteImport({ member, importId, opening: 1, resultShown: true })
+      tab.hearIndex()
+      yield* rest
+      expect([isKept(device), letGoes(device), device.erased]).toEqual([true, 0, []])
+    })
+  )
+
+  // Breaks when the Result drawn before the removal stays, and the next typed value deletes the draft and itself.
+  it.live(
+    "stays with a value typed after Resume although its Result was drawn here",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => O.isSome(outcomeOn(tab)))
+      yield* rest
+      yield* removeAndResume({ device, tab })
+      const record = device.shared.pipe(MutableRef.get, O.getOrThrow)
+      const value = SharedChoice.make({
+        id: SecureRandom.uuidV4Unsafe(),
+        opening: 1,
+        delivery: ChoiceDelivery.cases.Unsent.make({})
+      })
+      lastWorker(device).tell(SharedDraft.make(Struct.assign(record, { choices: [value] })))
+      yield* rest
+      expect([isKept(device), letGoes(device), device.erased]).toEqual([true, 0, []])
+      expect(O.map(MutableRef.get(device.shared), ({ choices }) => choices)).toEqual(O.some([value]))
+    })
+  )
 })
 
 describe("the file chosen after a copy went", () => {

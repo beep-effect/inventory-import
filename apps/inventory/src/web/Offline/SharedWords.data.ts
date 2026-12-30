@@ -99,12 +99,21 @@ export const nextFileNote =
   "You can choose another file here once this import is confirmed and its Result was read on this device."
 
 /**
- * What the person reads once sharing is on, of a file they chose while it was off.
+ * What the person reads once sharing is on, of a file they were told is never shared: they chose it, or prepared this
+ * browser again, while sharing was off.
  *
  * @category constants
  */
 export const chosenUnshared =
-  "On this device only. The file was chosen while sharing was off, so it stays on this device."
+  "On this device only. Sharing was off when you chose this file or last prepared this browser, so it stays on this device. To share the file, turn off offline access, which deletes this copy and its changes. Then prepare this browser and choose the file again."
+
+/**
+ * What the person reads while sharing is off, of a file they chose under the words that it will be shared.
+ *
+ * @category constants
+ */
+export const sharedOnceOn =
+  "On this device only. Sharing is off now. This file is shared once sharing is on again and you are online."
 
 /**
  * What the person reads once the server said that the shared import is gone.

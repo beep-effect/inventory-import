@@ -39,7 +39,7 @@ import { comparisonPace } from "./Comparing.data.ts"
 import { compareRound } from "./Comparing.rules.ts"
 import { recheck } from "./Enrollment.browser.ts"
 import { record, recordPress, recordSharing, restore, wasToldOfSharing } from "./Files.browser.ts"
-import { noteImport } from "./Handover.browser.ts"
+import { forgetResult, noteImport } from "./Handover.browser.ts"
 import { indexKey } from "./Index.data.ts"
 import { letGo } from "./LettingGo.browser.ts"
 import type { Operation, Owner, Saved } from "./Owner.browser.ts"
@@ -50,7 +50,7 @@ import { readSharedImport } from "./SharedImport.browser.ts"
 import type { OmittedLine, Outcome } from "./SharedOutcome.rules.ts"
 import { confirmsOf, isBeingWritten, omittedLines, storedResult } from "./SharedOutcome.rules.ts"
 import { copyGoneNote } from "./SharedWords.data.ts"
-import { hasUncertain, heldBack, importOf, withOpening, withPause } from "./Sharing.rules.ts"
+import { hasUncertain, heldBack, importOf, withOpening, withPause, withoutResult } from "./Sharing.rules.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import type { Prepared } from "./values/Prepared.value.ts"
@@ -762,11 +762,20 @@ const sharedImport = () =>
     O.map(({ importId, state }) => ({ importId, member: state.access.row.member }))
   )
 
+// The copy here is the only one now. A Result read before belongs to nothing, and must not let the copy go.
+const showRemoved = () => {
+  localRegistry.set(removedOnline, true)
+  forgetOutcome()
+  awaited = false
+  shownResult = false
+  handover = O.map(handover, withoutResult)
+}
+
 /** What an answered read or a failed one changes on the page. Only the server's own word says that the import is gone. */
 const showImport = Result.match({
   onSuccess: showOutcome,
   onFailure: (problem: OfflineRefusal | ImportNotFound) => {
-    if (ImportNotFound.is(problem)) localRegistry.set(removedOnline, true)
+    if (ImportNotFound.is(problem)) showRemoved()
   }
 })
 
@@ -782,6 +791,13 @@ const lookAtImport = () => {
           noteImport({ ...which, opening: confirmsOf(view), resultShown: false }).pipe(
             Effect.ignore({ log: "Debug", message: "The page did not save how often the import was confirmed." })
           )
+        ),
+        Effect.tapError((problem) =>
+          ImportNotFound.is(problem)
+            ? forgetResult(which).pipe(
+                Effect.ignore({ log: "Debug", message: "The page did not save that the import is gone." })
+              )
+            : Effect.void
         ),
         Effect.result,
         Effect.map((found) => {
@@ -817,9 +833,13 @@ const wasShownHere = (record: SharedDraft) =>
   shownResult &&
   O.exists(localRegistry.get(outcome), ({ gone, view }) => !gone && O.contains(importOf(record), view.id))
 
-/** The record of a draft whose Result was read here or in the online Review, unless its copy could not go before. */
+/**
+ * The record of a draft whose Result was read here or in the online Review, unless its copy could not go before. None
+ * once the import was removed online, for the copy is all that is left of the work.
+ */
 const mayGo = () =>
   shared().pipe(
+    O.filter(() => !localRegistry.get(removedOnline)),
     O.filter((record) => {
       const wasRead = wasShownHere(record) || O.exists(handover, ({ resultRead }) => resultRead)
       return wasRead && !hasUncertain(record) && !O.exists(staying, Eq.equals(record))

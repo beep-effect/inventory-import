@@ -126,3 +126,10 @@ export const withPause = (access: Access): Access => ({
  */
 export const heldBack = (input: { readonly access: Access; readonly shared: O.Option<SharedDraft> }): Access =>
   O.exists(input.shared, ({ sharing }) => sharing.paused) ? withPause(input.access) : input.access
+
+/**
+ * What this browser knows of an import once the server said that it is gone: no Result of it counts as read.
+ *
+ * @category converting
+ */
+export const withoutResult = (known: Handover): Handover => Handover.make(Struct.assign(known, { resultRead: false }))

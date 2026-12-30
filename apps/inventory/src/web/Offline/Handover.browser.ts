@@ -18,6 +18,7 @@ import type { MemberKey } from "@inventory/kernel/Member"
 
 import type { IndexChange } from "./Index.browser.ts"
 import { readIndex, withIndex } from "./Index.browser.ts"
+import { withoutResult } from "./Sharing.rules.ts"
 import { Handover } from "./values/Handover.value.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
 import type { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
@@ -38,7 +39,8 @@ const isOf =
  *
  * **Details**
  *
- * While sharing is off the device can send none of them, so none holds Import back.
+ * Where sharing was off when the offline workspace last checked, the device can send none of them, so none holds Import
+ * back.
  *
  * @category programs
  */
@@ -60,6 +62,23 @@ export const deviceDraft = (which: Which): Effect.Effect<O.Option<DeviceChoices>
     )
   )
 
+/** Writes what changed about the import on the rows of this member that became it, and nothing where nothing did. */
+const rewrite = (
+  input: Which & { readonly change: (found: { readonly known: Handover; readonly row: Prepared }) => Handover }
+): Effect.Effect<void, OfflineRefusal> =>
+  withIndex(
+    Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
+      const noted = A.map(index.entries, (row) =>
+        isOf(input)(row)
+          ? Prepared.make(
+              Struct.assign(row, { handover: O.map(row.handover, (known) => input.change({ known, row })) })
+            )
+          : row
+      )
+      if (!Eq.equals(noted, index.entries)) yield* put(OfflineIndex.make({ active: index.active, entries: noted }))
+    })
+  )
+
 /**
  * Writes down what the online page read of the import: how often it was confirmed, and that its stored Result was shown.
  *
@@ -70,25 +89,31 @@ export const deviceDraft = (which: Which): Effect.Effect<O.Option<DeviceChoices>
  *
  * @category programs
  */
-export const noteImport = (
-  input: Which & { readonly opening: number; readonly resultShown: boolean }
-): Effect.Effect<void, OfflineRefusal> =>
-  withIndex(
-    Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
-      const noted = A.map(index.entries, (row) => {
-        if (!isOf(input)(row)) return row
-        const complete = input.resultShown && row.pending === 0 && !row.pressing
-        const handover = O.map(row.handover, (known) =>
-          Handover.make({
-            importId: known.importId,
-            omitted: known.omitted,
-            offered: known.offered,
-            opening: Num.max(known.opening, input.opening),
-            resultRead: known.resultRead || (complete && known.omitted === 0)
-          })
-        )
-        return Prepared.make(Struct.assign(row, { handover }))
-      })
-      if (!Eq.equals(noted, index.entries)) yield* put(OfflineIndex.make({ active: index.active, entries: noted }))
-    })
-  )
+export const noteImport = ({
+  importId,
+  member,
+  opening,
+  resultShown
+}: Which & { readonly opening: number; readonly resultShown: boolean }): Effect.Effect<void, OfflineRefusal> =>
+  rewrite({
+    importId,
+    member,
+    change: ({ known, row }) => {
+      const complete = resultShown && row.pending === 0 && !row.pressing && known.omitted === 0
+      return Handover.make(
+        Struct.assign(known, {
+          opening: Num.max(known.opening, opening),
+          resultRead: known.resultRead || complete
+        })
+      )
+    }
+  })
+
+/**
+ * Forgets that the Result of an import was read here, once the server said that the import is gone. The copy on this
+ * device is then the only one, and a Result read before must not let it go.
+ *
+ * @category programs
+ */
+export const forgetResult = (which: Which): Effect.Effect<void, OfflineRefusal> =>
+  rewrite({ ...which, change: ({ known }) => withoutResult(known) })

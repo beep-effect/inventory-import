@@ -110,6 +110,6 @@ it.live(
     expect(on.after).not.toContain(never)
     expect(on.after).not.toContain("If the browser clears its data, the server has no copy to restore.")
     expect(on.after).toContain("Until your import is shared, the server has no copy to restore")
-    expect(on.after).toContain("shared with colleagues who can see imports, once you are online")
+    expect(on.after).toContain("A file you choose from now on is shared with colleagues who can see imports")
   })
 )

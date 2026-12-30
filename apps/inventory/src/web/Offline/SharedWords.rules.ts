@@ -35,6 +35,7 @@ import {
   closedWords,
   deliveryWords,
   lateWords,
+  sharedOnceOn,
   uploadKeyReused
 } from "./SharedWords.data.ts"
 import { unsettled } from "./Sharing.rules.ts"
@@ -284,7 +285,7 @@ export const staysOnline = ({ state, removed }: { readonly state: SharingState; 
   removed ? "" : leftOnline(state)
 
 /**
- * Whether a draft stays on this device although sharing is offered: its file was chosen while sharing was off.
+ * Whether a draft stays on this device although sharing is offered: the person was told that it is never shared.
  *
  * @category predicates
  */
@@ -302,16 +303,15 @@ export const sharingSentence = (input: {
   /** Whether this page may send now. */
   readonly sending: boolean
   readonly state: SharingState
-  /** Whether the file was chosen under the words that it will be shared. */
+  /** Whether the file was chosen under the words that it will be shared, and nothing said otherwise since. */
   readonly told: boolean
 }): string => {
   const { offered, paused, sending, state, told } = input
   const isShared = SharingState.guards.Shared(state)
   if (!offered) {
     if (isShared) return "Shared with colleagues. Sharing is off now, so nothing more is sent."
-    return SharingState.guards.Private(state)
-      ? "This device only · Never shared"
-      : "Sharing is off now, so nothing more is sent."
+    if (!SharingState.guards.Private(state)) return "Sharing is off now, so nothing more is sent."
+    return told ? sharedOnceOn : "This device only · Never shared"
   }
   if (staysPrivate({ state, told })) return `${chosenUnshared}${paused ? changesPaused : ""}`
   if (paused) return pausedSentence(state)
@@ -331,16 +331,17 @@ const undoReaches = ({ shared, id }: { readonly shared: SharedDraft; readonly id
     (choice) => choice.id === id && ChoiceDelivery.isAnyOf(["Accepted", "Dropped"])(choice.delivery)
   )
 
-const wasRefused = ({ shared, id }: { readonly shared: SharedDraft; readonly id: string }): boolean =>
-  A.some(shared.choices, (choice) => choice.id === id && ChoiceDelivery.guards.Refused(choice.delivery))
+const hasRefused = ({ choices }: SharedDraft): boolean =>
+  A.some(choices, ({ delivery }) => ChoiceDelivery.guards.Refused(delivery))
 
 /**
  * Whether Undo is offered: there is a press, the import does not have it yet, and Redo could bring it back from here.
  *
  * **Details**
  *
- * An edit undone while the draft waits on Match could not be redone there, so it keeps its place until Review. One that
- * the import refused can be undone there too, for nothing else settles it and the later choices wait for it.
+ * An edit undone while the draft waits on Match could not be redone there, so it keeps its place until Review. While the
+ * import refuses any choice, Undo is offered there too: nothing else settles that one, the later choices wait for it, and
+ * Undo reaches it only through them.
  *
  * @category predicates
  */
@@ -355,8 +356,7 @@ export const mayUndo = ({
     O.match(shared, {
       onNone: () => true,
       onSome: (record) =>
-        (draft.reviewing || Change.guards.Match(change) || wasRefused({ shared: record, id })) &&
-        undoReaches({ shared: record, id })
+        (draft.reviewing || Change.guards.Match(change) || hasRefused(record)) && undoReaches({ shared: record, id })
     })
   )
 
@@ -381,7 +381,8 @@ export const savedSentence = (input: { readonly draft: Draft; readonly shared: O
  * **Details**
  *
  * `left` choices can still get in, so they hold Import back. Once none is left, the rest came too late for a confirm.
- * While sharing is off none of them can get in.
+ * Where sharing was off when the offline workspace last checked, the notice names no cause: a confirm may have come first,
+ * and sharing may be on again.
  *
  * @category formatting
  */
@@ -393,8 +394,8 @@ export const deviceDraftSentence = (input: {
   const { left, offered, omitted } = input
   if (!offered)
     return {
-      title: `Sharing is off, so this import may lack ${plural(omitted, "choice or undo", "choices or undos")} made on this device`,
-      text: "Nothing more is sent from this device. The offline workspace names each one."
+      title: `This import may lack ${plural(omitted, "choice or undo", "choices or undos")} made on this device`,
+      text: "The offline workspace names each one. Sharing was off when it last checked."
     }
   return left > 0
     ? {

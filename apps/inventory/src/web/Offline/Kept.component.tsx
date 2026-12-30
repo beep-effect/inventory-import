@@ -18,7 +18,7 @@ interface KeptProps {
 
 const neverShares = "This rehearsal never shares your work, even after you reconnect."
 const willShare =
-  "Your import is shared with colleagues who can see imports, once you are online and your access is confirmed. Nothing is added to the inventory until someone confirms it in the online Review."
+  "A file you choose from now on is shared with colleagues who can see imports, once you are online and your access is confirmed. Nothing is added to the inventory until someone confirms it in the online Review."
 
 /**
  * Everything a prepared browser keeps and shares, said before the person chooses.

@@ -71,15 +71,23 @@ describe("where the draft is", () => {
 
   // Breaks when a page without sharing says anything else than before.
   it("says that a draft is never shared only where sharing is not offered and nothing was sent", () => {
-    expect(says({ offered: false, state: own })).toBe("This device only · Never shared")
+    expect(says({ offered: false, state: own, told: false })).toBe("This device only · Never shared")
     expect(says({ offered: false, state: sharedNow })).toMatch(/^Shared with colleagues/)
     expect(says({ offered: false, state: uploading })).not.toContain("Never shared")
     expect(says({ state: own })).not.toContain("Never shared")
   })
 
+  // Breaks when a file that is shared by itself once sharing is on again is said to be private for good.
+  it("says that a file chosen while sharing was on is shared once it is on again", () => {
+    expect(says({ offered: false, state: own })).toBe(
+      "On this device only. Sharing is off now. This file is shared once sharing is on again and you are online."
+    )
+  })
+
   // Breaks when a file chosen while sharing was off is said to be shared later, or a pause to hold its sending.
   it("says that a file chosen while sharing was off stays on this device", () => {
-    const stays = "On this device only. The file was chosen while sharing was off, so it stays on this device."
+    const stays =
+      "On this device only. Sharing was off when you chose this file or last prepared this browser, so it stays on this device. To share the file, turn off offline access, which deletes this copy and its changes. Then prepare this browser and choose the file again."
     expect(says({ state: own, told: false })).toBe(stays)
     expect(says({ state: own, told: false, paused: true })).toBe(
       `${stays} Changes are paused because your access changed.`
@@ -361,11 +369,11 @@ describe("what the online Review says of this device's choices", () => {
     expect(deviceDraftSentence({ left: 2, omitted: 2, offered: true }).title).toContain("2 choices or undos")
   })
 
-  // Breaks when choices that nothing sends any more are said to have come too late for a confirm.
-  it("says that sharing is off instead of a confirm that never was", () => {
+  // Breaks when the notice names a cause it does not know, or says that sharing is off after it was turned on again.
+  it("names no cause where sharing was off when the offline workspace last checked", () => {
     expect(deviceDraftSentence({ left: 0, omitted: 2, offered: false })).toEqual({
-      title: "Sharing is off, so this import may lack 2 choices or undos made on this device",
-      text: "Nothing more is sent from this device. The offline workspace names each one."
+      title: "This import may lack 2 choices or undos made on this device",
+      text: "The offline workspace names each one. Sharing was off when it last checked."
     })
   })
 })
@@ -373,11 +381,14 @@ describe("what the online Review says of this device's choices", () => {
 describe("Undo", () => {
   const offers = Effect.fnUntraced(function* (input: {
     readonly reviewing: boolean
-    readonly delivery: ChoiceDelivery
+    readonly deliveries: ReadonlyArray<ChoiceDelivery>
     readonly undo: boolean
   }): Effect.fn.Return<void> {
-    const draft = yield* draftWith({ reviewing: input.reviewing, presses: [typeQuantity("3846")] })
-    expect(mayUndo({ draft, shared: O.some(recordOf({ draft, deliveries: [input.delivery] })) })).toBe(input.undo)
+    const draft = yield* draftWith({
+      reviewing: input.reviewing,
+      presses: A.map(input.deliveries, () => typeQuantity("3846"))
+    })
+    expect(mayUndo({ draft, shared: O.some(recordOf({ draft, deliveries: input.deliveries })) })).toBe(input.undo)
   })
 
   // Breaks when Undo is offered for a choice that only the online Review can take back.
@@ -385,12 +396,16 @@ describe("Undo", () => {
     "is offered until the import has the choice",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const sent = yield* frozen()
-      yield* offers({ reviewing: true, delivery: unsent, undo: true })
-      yield* offers({ reviewing: true, delivery: ChoiceDelivery.cases.Sent.make({ sent }), undo: true })
-      yield* offers({ reviewing: true, delivery: ChoiceDelivery.cases.Accepted.make({ sent, change: 2 }), undo: false })
+      yield* offers({ reviewing: true, deliveries: [unsent], undo: true })
+      yield* offers({ reviewing: true, deliveries: [ChoiceDelivery.cases.Sent.make({ sent })], undo: true })
       yield* offers({
         reviewing: true,
-        delivery: ChoiceDelivery.cases.Dropped.make({ recorded: O.none() }),
+        deliveries: [ChoiceDelivery.cases.Accepted.make({ sent, change: 2 })],
+        undo: false
+      })
+      yield* offers({
+        reviewing: true,
+        deliveries: [ChoiceDelivery.cases.Dropped.make({ recorded: O.none() })],
         undo: false
       })
     })
@@ -401,7 +416,17 @@ describe("Undo", () => {
     "reaches a refused edit on Match too, as its reason tells the person to undo it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const refused = ChoiceDelivery.cases.Refused.make({ sent: yield* frozen(), reason: WithdrawnSince.make({}) })
-      yield* offers({ reviewing: false, delivery: refused, undo: true })
+      yield* offers({ reviewing: false, deliveries: [refused], undo: true })
+    })
+  )
+
+  // Breaks when only the newest press counts: the refused one under it could then never be undone.
+  it.effect(
+    "reaches a refused edit under a later one on Match",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const refused = ChoiceDelivery.cases.Refused.make({ sent: yield* frozen(), reason: WithdrawnSince.make({}) })
+      yield* offers({ reviewing: false, deliveries: [refused, unsent], undo: true })
+      yield* offers({ reviewing: false, deliveries: [unsent, unsent], undo: false })
     })
   )
 
@@ -409,7 +434,7 @@ describe("Undo", () => {
   it.effect(
     "keeps an edit while the shared draft waits on Match",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      yield* offers({ reviewing: false, delivery: unsent, undo: false })
+      yield* offers({ reviewing: false, deliveries: [unsent], undo: false })
       const draft = yield* draftWith({ reviewing: false, presses: [typeQuantity("3846")] })
       expect(mayUndo({ draft, shared: O.none() })).toBe(true)
     })

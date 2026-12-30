@@ -212,11 +212,31 @@ describe("the share nobody presses", () => {
       yield* checkAgain(tab)
       expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(true)
       expect([seen(tab), shares(device)]).toEqual([editing, []])
-      expect(statusOf(tab)).toBe(
-        "On this device only. The file was chosen while sharing was off, so it stays on this device."
+      expect(statusOf(tab)).toContain(
+        "Sharing was off when you chose this file or last prepared this browser, so it stays on this device."
       )
       const again = yield* reload(tab)
       expect([seen(again), shares(device)]).toEqual([editing, []])
+    })
+  )
+
+  // Breaks when a file that is shared by itself later reads "Never shared" while the setting is off.
+  it.live(
+    "is asked for a file chosen while sharing was on, after sharing was off for a while",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice({ empty: true })
+      const tab = yield* openTab({ online: false })
+      yield* choose(tab)
+      MutableRef.set(device.site, { ...editor, sharing: false })
+      yield* checkAgain(tab)
+      expect(statusOf(tab)).toBe(
+        "On this device only. Sharing is off now. This file is shared once sharing is on again and you are online."
+      )
+      expect(shares(device)).toEqual([])
+      MutableRef.set(device.site, editor)
+      yield* checkAgain(tab)
+      yield* until(() => A.isReadonlyArrayNonEmpty(shares(device)))
+      expect(statusOf(tab)).toContain("It will be shared with colleagues who can see imports.")
     })
   )
 
