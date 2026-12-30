@@ -74,7 +74,9 @@ const rowsFlag = Flag.Int("rows").pipe(
   Flag.filter(Num.between({ minimum: 1, maximum: maxStagedRows }), () => `Give a row count from 1 to ${maxStagedRows}.`)
 )
 const workbookFlag = Flag.Boolean("workbook").pipe(
-  Flag.withDescription("Write a workbook instead of a CSV. It is read and reviewed, and not saved"),
+  Flag.withDescription(
+    "Write a workbook instead of a CSV. It is saved with the worker alone, without the app's own file check"
+  ),
   Flag.withDefault(false)
 )
 const fullFlag = Flag.Boolean("full").pipe(
@@ -97,7 +99,7 @@ const fileCommand = Command.make(
   examples([
     { words: "--rows 50000", does: "Measures a CSV of 50,000 short rows" },
     { words: "--rows 50000 --full", does: "Measures a CSV of 50,000 rows just under the reader's 10 MiB" },
-    { words: "--rows 5000 --workbook", does: "Measures reading and reviewing a workbook of 5,000 rows" }
+    { words: "--rows 5000 --workbook", does: "Measures a workbook of 5,000 rows, saved and read back in a new browser" }
   ])
 )
 

@@ -113,15 +113,15 @@ const firstSession = Effect.fnUntraced(function* (input: {
   const review = phase({ phase: "Review", ask: Ask.cases.Review.make({}) })
   const read = yield* untilRefused([phase({ phase: "Read", ask: Ask.cases.Read.make({}) })])
   if (!endedWell(read)) return read
-  // The local package holds a CSV only, so a workbook is read and reviewed and never saved.
-  if (kind === "Workbook") {
-    const seen = yield* untilRefused([review])
-    return A.appendAll(read, seen)
-  }
   yield* required({ session, ask: Ask.cases.Enroll.make({ feed: false }) })
   yield* required({ session, ask: Ask.cases.Open.make({}) })
+  // The app's own path from a chosen file to a draft takes no workbook yet, so one is saved with the worker alone.
+  const saving = {
+    Csv: phase({ phase: "Choose", ask: Ask.cases.Choose.make({}) }),
+    Workbook: phase({ phase: "Keep", ask: Ask.cases.Keep.make({}) })
+  }
   const saved = yield* untilRefused([
-    phase({ phase: "Choose", ask: Ask.cases.Choose.make({}) }),
+    saving[kind],
     review,
     phase({ phase: "FirstEdit", ask: Ask.cases.Edit.make({ nth: 0 }) }),
     measured({ session, phase: "NineMoreEdits", run: editsMore(session) })
@@ -167,7 +167,7 @@ export const readingOf = Effect.fn("OfflineMeasure.readingOf")(function* (input:
   const session = yield* opened({ profile, path })
   const first = yield* firstSession({ kind, session })
   yield* session.close
-  const again = kind === "Csv" && endedWell(first) ? yield* reopening({ profile, path }) : []
+  const again = endedWell(first) ? yield* reopening({ profile, path }) : []
   const conditionsThen = yield* machine(session.version)
   return FileReading.make({
     kind,

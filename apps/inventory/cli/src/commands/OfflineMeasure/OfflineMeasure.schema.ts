@@ -21,7 +21,8 @@ const took = S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it
  * **Details**
  *
  * `Read` runs the reader alone. `Choose` is the app's own path from a chosen file to a saved draft, so it keeps the
- * file and reads it again. `Open` starts the database worker and reads the saved draft.
+ * file and reads it again. `Keep` reads a file and saves it with the worker alone, for a workbook, which the app's path
+ * does not take yet. `Open` starts the database worker and reads the saved draft.
  *
  * @see {@link Ask.Encoded} for the message handed to the page
  * @category models
@@ -31,6 +32,7 @@ export const Ask = S.TaggedUnion({
   Open: {},
   Read: {},
   Choose: {},
+  Keep: {},
   Review: {},
   Edit: { nth: S.Natural.annotateKey({ description: "Which data row to edit, from 0" }) },
   Look: {},
@@ -52,7 +54,7 @@ export declare namespace Ask {
    */
   export type Encoded =
     | { readonly _tag: "Enroll"; readonly feed: boolean }
-    | { readonly _tag: "Open" | "Read" | "Choose" | "Review" | "Look" }
+    | { readonly _tag: "Open" | "Read" | "Choose" | "Keep" | "Review" | "Look" }
     | { readonly _tag: "Edit"; readonly nth: number }
     | { readonly _tag: "Compare"; readonly sku: string }
 }
@@ -132,7 +134,7 @@ export declare namespace Outcome {
  * @see {@link Phase.Encoded} for the words
  * @category models
  */
-export const Phase = LiteralKit(["Read", "Choose", "Review", "FirstEdit", "NineMoreEdits", "Reopen"]).pipe(
+export const Phase = LiteralKit(["Read", "Choose", "Keep", "Review", "FirstEdit", "NineMoreEdits", "Reopen"]).pipe(
   $I.annotate("Phase", { description: "The phases of a reading, in the order they run" })
 )
 export type Phase = typeof Phase.Type
