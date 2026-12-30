@@ -41,6 +41,7 @@ import {
   coveredPathsOf
 } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
+import { NO_RECORD_ENDING } from "../src/commands/Check/CheckSummary.task.ts"
 import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
 import { PartitionReach } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
@@ -1873,6 +1874,53 @@ describe("the facts kept of a run's turbo times", () => {
         ])
         expect(lines[0]).toContain("repos/o/r/actions/runs/9/attempts/2/jobs")
         expect(read).toEqual(RunTimes.make({ jobs: [JobTimes.make({ artifact, tasks: [] })], missing: [] }))
+      })
+    )
+  )
+
+  it.effect("are the summaries beside the file of a check that left none, and missing where that file is alone", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const some = { job: "Fleet / One + Another", artifact: "turbo-runs-web" }
+        const none = { job: "Fleet / A third", artifact: "turbo-runs-laws" }
+        const gh = repoRunLayer(
+          Effect.fnUntraced(function* (
+            _: string,
+            args: ReadonlyArray<string>
+          ): Effect.fn.Return<ReturnType<typeof toolAnswer>, RepoError> {
+            const dir = args[A.findFirstIndex(args, (arg) => arg === "--dir").pipe(O.getOrThrow) + 1] ?? ""
+            const files = [
+              [some.artifact, "3a.json", json({ execution: { command: "turbo run lint" }, tasks: [] })],
+              [some.artifact, `web${NO_RECORD_ENDING}`, "{}"],
+              [none.artifact, `laws${NO_RECORD_ENDING}`, "{}"]
+            ]
+            yield* Effect.forEach(
+              files,
+              ([folder = "", name = "", text = ""]) => repo.write(repo.join(dir, folder, name), text),
+              {
+                concurrency: 1,
+                discard: true
+              }
+            )
+            return toolAnswer({ code: 0, stdout: "", stderr: "", bytes: new Uint8Array() })
+          }, Effect.orDie)
+        )
+        const built = yield* Layer.build(RelevanceTimesLive.pipe(Layer.provide(gh))).pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ XDG_CACHE_HOME: repo.join(repo.root, "cache") })
+          )
+        )
+        const read = yield* Context.get(built, RelevanceTimes).read({
+          attempt: AttemptRef.make({ repository: "o/r", id: 9, attempt: 1 }),
+          jobs: [some, none],
+          changed: []
+        })
+        expect(read).toEqual(
+          RunTimes.make({ jobs: [JobTimes.make({ artifact: some.artifact, tasks: [] })], missing: [none.artifact] })
+        )
       })
     )
   )

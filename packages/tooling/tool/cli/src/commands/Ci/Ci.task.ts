@@ -30,6 +30,7 @@ import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
 import { LedgerPart, packageFolders } from "../Laws/internal/ledger.ts"
+import { ghAgain } from "./Census.task.ts"
 import {
   baseCandidates,
   ghWarning,
@@ -473,7 +474,8 @@ export const referenceStep = Effect.fn("Ci.reference")(function* (
 
 /**
  * `ci security <base> [<pr>]`: fallow's security candidates on the lines changed since `base`, as Markdown in the
- * run's summary and, given a pull request, in its sticky comment, written over the one before.
+ * run's summary and, given a pull request, in its sticky comment, written over the one before. Reading the comments
+ * and writing over one are tried again when GitHub does not answer; adding one is not, since it could be added twice.
  *
  * @category programs
  */
@@ -507,9 +509,10 @@ export const securityStep = Effect.fn("Ci.security")(function* (input: {
   if (O.isNone(input.pr)) return
   const pr = input.pr.value
   const repository = yield* runnerSetting("GITHUB_REPOSITORY")
-  const comments = yield* github.comments(IssueRef.make({ repository, number: pr }))
+  const comments = yield* github.comments(IssueRef.make({ repository, number: pr })).pipe(ghAgain)
   yield* O.match(stickyComment(comments), {
-    onSome: (comment) => github.editComment(CommentEdit.make({ repository, id: comment.id, body: markdown })),
+    onSome: (comment) =>
+      github.editComment(CommentEdit.make({ repository, id: comment.id, body: markdown })).pipe(ghAgain),
     onNone: () => github.addComment(NewComment.make({ repository, number: pr, body: markdown }))
   })
 })
