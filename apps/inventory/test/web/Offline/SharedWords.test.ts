@@ -84,11 +84,22 @@ describe("where the draft is", () => {
     )
   })
 
-  // Breaks when a file chosen while sharing was off is said to be shared later, or a pause to hold its sending.
+  // Breaks when a file whose person has to press Resume first is said to be shared by itself.
+  it("says that a paused file waits for Resume sharing once sharing is on again", () => {
+    expect(says({ offered: false, state: own, paused: true })).toBe(
+      "On this device only. Sharing is off now. Your access changed, so this file is not shared by itself. Once sharing is on again and you may edit, press Resume sharing."
+    )
+    expect(says({ offered: false, state: own, told: false, paused: true })).toBe("This device only · Never shared")
+  })
+
+  // Breaks when a file chosen while sharing was off is said to be shared later, a pause to hold its sending, or a
+  // person who may not prepare this browser is told to.
   it("says that a file chosen while sharing was off stays on this device", () => {
     const stays =
-      "On this device only. Sharing was off when you chose this file or last prepared this browser, so it stays on this device. To share the file, turn off offline access, which deletes this copy and its changes. Then prepare this browser and choose the file again."
-    expect(says({ state: own, told: false })).toBe(stays)
+      "On this device only. Sharing was off when you chose this file or at a time you prepared this browser since, so it stays on this device."
+    expect(says({ state: own, told: false })).toBe(
+      `${stays} To share the file, turn off offline access, which deletes this copy and its changes. Then prepare this browser and choose the file again.`
+    )
     expect(says({ state: own, told: false, paused: true })).toBe(
       `${stays} Changes are paused because your access changed.`
     )

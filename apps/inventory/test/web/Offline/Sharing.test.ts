@@ -213,7 +213,7 @@ describe("the share nobody presses", () => {
       expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(true)
       expect([seen(tab), shares(device)]).toEqual([editing, []])
       expect(statusOf(tab)).toContain(
-        "Sharing was off when you chose this file or last prepared this browser, so it stays on this device."
+        "Sharing was off when you chose this file or at a time you prepared this browser since, so it stays on this device."
       )
       const again = yield* reload(tab)
       expect([seen(again), shares(device)]).toEqual([editing, []])
