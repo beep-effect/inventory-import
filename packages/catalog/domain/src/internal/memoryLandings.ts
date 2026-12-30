@@ -474,7 +474,7 @@ export const takeBackStep = (input: Landing): CatalogState => {
       )
       const outcomes = A.map(state.outcomes, (row): MemOutcome => {
         // Whatever a later confirm said of the row. One that still has a write standing is not taken back.
-        const gone = A.some(going, samePlace(row)) || (A.some(undone, samePlace(row)) && !A.some(stays, samePlace(row)))
+        const gone = !A.some(stays, samePlace(row)) && (A.some(going, samePlace(row)) || A.some(undone, samePlace(row)))
         return row.organizationId === organizationId && row.importId === importId && gone
           ? Struct.assign(row, {
               outcome: "TakenBack",
