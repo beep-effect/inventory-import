@@ -182,6 +182,30 @@ describe("what an import created and fixed, in its view", () => {
     )
 
     it.effect(
+      "a row whose created item goes while its edited replace of another stands keeps its outcome",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, Needs | CatalogMemoryRef> {
+        const imports = yield* importsEndpoints
+        yield* fiveStored
+        const { replaced } = yield* crateRow
+        const { id } = yield* stage(tableOf({ fileName: "pine.csv", lines: A.take(fiveLines, 1) })).pipe(as(marcus))
+        const sku = "PNE-0001"
+        const created = PlannedRow.cases.Ready.make({
+          ...Struct.pick(replaced, ["rowNumber", "part", "name", "changes"]),
+          sku,
+          item: ItemFields.make(Struct.assign(replaced.item, { sku }))
+        })
+        yield* rowLanded({ id, row: created })
+        yield* imports.reopen({ params: { id } }).pipe(as(marcus))
+        yield* rowLanded({ id, row: replaced })
+        yield* crateEdited
+        const read = yield* crateTakenBack(id)
+        expect(read).toEqual(O.some("Updated"))
+        const { items } = yield* Effect.flatMap(CatalogMemoryRef, Ref.get)
+        expect(A.some(items, ({ item }) => item.sku === sku)).toBe(false)
+      })
+    )
+
+    it.effect(
       "a row whose created item was edited, then replaced, keeps its outcome: the item is still there",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, Needs | CatalogMemoryRef> {
         const imports = yield* importsEndpoints
