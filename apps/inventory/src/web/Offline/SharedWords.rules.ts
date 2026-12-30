@@ -34,8 +34,7 @@ import {
   closedUndoWords,
   closedWords,
   deliveryWords,
-  lateChoiceWords,
-  lateUndoWords,
+  lateWords,
   uploadKeyReused
 } from "./SharedWords.data.ts"
 import { unsettled } from "./Sharing.rules.ts"
@@ -209,7 +208,7 @@ const reasonOf = ({ draft, delivery }: { readonly draft: Draft; readonly deliver
       `${refusalSentence(delivery.reason)} Undo takes back your newest choice first. Undo until this one is gone, then make the later ones again.`
     )
   if (ChoiceDelivery.guards.Dropped(delivery))
-    return O.some(O.isSome(delivery.recorded) ? lateUndoWords : lateChoiceWords)
+    return O.some(O.isSome(delivery.recorded) ? lateWords.undo : lateWords.choice)
   return ChoiceDelivery.guards.Accepted(delivery) && delivery.change === 0
     ? O.some("The import already read that way.")
     : O.map(holdOf(delivery), (hold) =>
