@@ -19,6 +19,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Hex from "effect/encoding/Hex"
 import * as HttpEffect from "effect/http/HttpEffect"
@@ -222,7 +223,7 @@ const serving = (input: {
     if (SharingCommand.guards.Resume(command))
       MutableRef.update(
         shared,
-        O.map((now) => ({ ...now, sharing: { ...now.sharing, paused: false } }))
+        O.map((now) => Struct.assign(now, { sharing: Struct.assign(now.sharing, { paused: false }) }))
       )
     say(Reply.cases.Saved.make({ enrollment, owner, id, tab, draft: O.some(draft), sharing: MutableRef.get(shared) }))
   }
@@ -388,7 +389,12 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
     navigator: { onLine: input.online },
     setInterval: () => 0
   })
-  runtime.startPage(page as unknown as Window)
+  // Only this tab's start sees its own window. Everything after it shares the device's.
+  const shared = window
+  vi.stubGlobal("window", page)
+  const own = window
+  vi.stubGlobal("window", shared)
+  runtime.startPage(own)
   const rests = runtime.View.$match({
     Opening: () => false,
     Locked: () => true,
