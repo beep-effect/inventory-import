@@ -16,6 +16,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -62,7 +63,7 @@ import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import { operation } from "../../../src/web/Offline/Owner.browser.ts"
 import { OfflineIndex, cutoff } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
-import { until } from "./root.ts"
+import { settle, until } from "./root.ts"
 
 const origin = "http://127.0.0.1:3124"
 
@@ -144,6 +145,8 @@ interface Device {
   readonly erase: (scope: ProgressScope) => Effect.Effect<void, string>
   /** The shared import as the server has it, or none while it cannot be read. */
   readonly imported: MutableRef.MutableRef<O.Option<ImportView>>
+  /** How many reads of the shared import have ended on a page, whatever they found. */
+  readonly importsRead: MutableRef.MutableRef<number>
   /** Whether the server says that the import is gone, where it has none. */
   readonly removed: MutableRef.MutableRef<boolean>
   /** Whether the browser draws the page. It draws nothing of a hidden one. */
@@ -179,6 +182,8 @@ const device = MutableRef.make<
   O.Option<Device & { readonly fetch: typeof fetch; readonly storage: Pick<Storage, "getItem"> }>
 >(O.none())
 const locks = MutableRef.make(MutableHashMap.empty<string, Semaphore.Semaphore>())
+/** How many holders and waiters the browser's index has now. */
+const indexClaims = MutableRef.make(0)
 
 /** One holder at a time for each name, as the browser's Web Locks do. */
 const hold = (asked: LockAsked) =>
@@ -190,7 +195,13 @@ const hold = (asked: LockAsked) =>
       O.orElseSome(() => Semaphore.makeUnsafe(1))
     )
     const lock = names.pipe(MutableHashMap.get(asked.name), O.getOrThrow)
-    return Effect.acquireRelease(Effect.as(lock.take(1), true), () => lock.release(1))
+    const held = Effect.acquireRelease(Effect.as(lock.take(1), true), () => lock.release(1))
+    if (asked.name !== indexKey) return held
+    const claim = Effect.acquireRelease(
+      Effect.sync(() => MutableRef.update(indexClaims, Num.increment)),
+      () => Effect.sync(() => MutableRef.update(indexClaims, Num.decrement))
+    )
+    return Effect.andThen(claim, held)
   })
 vi.mock("@inventory/client/Locks.browser", () => ({ holdLock: (asked: LockAsked) => hold(asked) }))
 
@@ -514,6 +525,7 @@ export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?
     return MutableRef.getAndSet(eraseFails, false) ? Effect.fail("the browser") : Effect.void
   }
   const imported = MutableRef.make(O.none<ImportView>())
+  const importsRead = MutableRef.make(0)
   const removed = MutableRef.make(false)
   const draws = MutableRef.make(true)
   const bytes = yield* Effect.promise(() => sample.arrayBuffer())
@@ -611,6 +623,7 @@ export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?
     erase,
     eraseFails,
     imported,
+    importsRead,
     removed,
     draws,
     draftId,
@@ -625,11 +638,24 @@ export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?
   return opened
 })
 
+const openPages: Array<EventTarget> = []
+
+/** Closes every tab a test left open, so that an answer that comes late changes nothing in the next test's browser. */
+export const closeTabs = (): void =>
+  A.forEach(openPages.splice(0), (page) => {
+    page.dispatchEvent(new Event("pagehide"))
+  })
+
 /** Opens a tab on the device, or reloads one: `online` as the browser says it is. */
 export const openTab = Effect.fnUntraced(function* (input: { readonly online: boolean }): Effect.fn.Return<Tab> {
   vi.resetModules()
+  const { fetch, importsRead, row, storage } = device.pipe(MutableRef.get, O.getOrThrow)
+  const reading = yield* Effect.promise(() => import("../../../src/web/Offline/SharedImport.browser.ts"))
+  const { readSharedImport } = reading
+  vi.spyOn(reading, "readSharedImport").mockImplementation((which) =>
+    readSharedImport(which).pipe(Effect.ensuring(Effect.sync(() => MutableRef.update(importsRead, Num.increment))))
+  )
   const runtime = yield* Effect.promise(() => import("../../../src/web/Offline/Offline.runtime.ts"))
-  const { fetch, row, storage } = device.pipe(MutableRef.get, O.getOrThrow)
   vi.stubGlobal("fetch", fetch)
   const seen = MutableRef.make(true)
   class PageDocument extends EventTarget {
@@ -653,6 +679,7 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
       return 0
     }
   })
+  openPages.push(page)
   // Only this tab's start sees its own window. Everything after it shares the device's.
   const shared = window
   vi.stubGlobal("window", page)
@@ -683,4 +710,34 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
       page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
     }
   }
+})
+
+/** How often a page of this browser asked the server for the shared import. */
+export const readsOf = ({ asked }: Pick<Device, "asked">): number =>
+  A.countBy(asked, ({ path }) => Str.includes("/imports/")(path))
+
+/**
+ * Waits until every read of the shared import the pages asked for has ended, more than `after` of them, and they have
+ * written down what it says. The index has one writer at a time, so a page may wait for it as long as another takes.
+ */
+export const answered = Effect.fnUntraced(function* (input: {
+  readonly after: number
+  readonly device: Device
+}): Effect.fn.Return<void> {
+  const { after, device } = input
+  yield* until(() => readsOf(device) > after && MutableRef.get(device.importsRead) === readsOf(device))
+  yield* settle
+  yield* until(() => MutableRef.get(indexClaims) === 0)
+  yield* Effect.replicateEffect(settle, 20, { discard: true })
+})
+
+/** Does what makes a page ask for the shared import once more, and waits until it has read the answer. */
+export const asks = Effect.fnUntraced(function* (input: {
+  readonly act: () => void
+  readonly device: Device
+}): Effect.fn.Return<void> {
+  const { act, device } = input
+  const after = readsOf(device)
+  act()
+  yield* answered({ after, device })
 })
