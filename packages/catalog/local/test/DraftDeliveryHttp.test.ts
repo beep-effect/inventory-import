@@ -34,8 +34,10 @@ import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.
 import { AttemptAnswer } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
+import { columnsAfter } from "@inventory/catalog-domain/Delivery/ColumnPick.rules"
 import { ChoiceCommand, FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import { SendAnswer } from "@inventory/catalog-domain/Delivery/values/SendAnswer.value"
 import { ImportReviewRead } from "@inventory/catalog-domain/Draft/values/ImportReviewRead.value"
@@ -48,6 +50,7 @@ import {
   WithdrawnSince
 } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 
 import type { DraftDeliveryShape, StopReason } from "../src/internal/draftDelivery.ts"
@@ -360,15 +363,16 @@ describe("a choice", () => {
 })
 
 describe("a match that was recorded", () => {
-  const match = FrozenCommand.make({
-    id: newRequest(),
-    command: MatchColumn.Command.make({ importId, columns: "{}", saw: 0, opening: 0 })
-  })
-
   // Breaks when what the read after it says is taken for the import's refusal of the match.
   it.effect(
     "stays unsettled when the import is gone from the read after it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Scope.Scope> {
+      const source = yield* draftSource
+      const head = StagedHead.make(source.start.head)
+      const [{ columns: read }] = columnsAfter({ head, picks: [] })
+      const columns = yield* ColumnsText.encodeEffect(read)
+      const command = MatchColumn.Command.make({ importId, columns, saw: 0, opening: 0 })
+      const match = FrozenCommand.make({ id: newRequest(), command })
       const matched = ends(Exit.succeed(committed(null)))
       const gone = ends(Exit.fail(ImportNotFound.make({ reason: NoImportThere })))
       const { delivery } = yield* talking((heard) =>
