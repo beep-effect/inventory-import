@@ -18,11 +18,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
+import type { ProfilePackage } from "./CheckProfile.schema.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
-import type { CiPlan, Partition, PartitionId } from "./CiPartition.schema.ts"
+import type { Allocation, CiPlan, Partition, PartitionId } from "./CiPartition.schema.ts"
 import { PartitionReach, PartitionWork, checksInJob } from "./CiPartition.schema.ts"
 import { partitions, previousPartitionNames } from "./CiPartitions.data.ts"
-import { allocates } from "./CiPlan.rules.ts"
+import { allocates, partitionOf, partitionTasks, partitionWorkspaces, selectionOf } from "./CiPlan.rules.ts"
+import type { TaskSpec } from "./TaskInputs.schema.ts"
+import { waitedFor } from "./TaskInputs.schema.ts"
 
 interface ReplayTarget {
   readonly job: ProfileJob
@@ -119,11 +122,12 @@ export const jobCheckNames: R.ReadonlyRecord<ProfileJob, A.NonEmptyReadonlyArray
  *
  * One check GitHub recorded on a commit.
  *
- * @see {@link CheckRun.Encoded} for fields such as `name` and `conclusion`
+ * @see {@link CheckRun.Encoded} for fields such as `id` and `name`
  * @category models
  */
 export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol }>()(
   S.Struct({
+    id: S.Int.pipe(S.annotateKey({ description: "The job's id, which names its log" })),
     name: S.String.pipe(S.annotateKey({ description: "The job's name" })),
     conclusion: S.String.pipe(
       S.annotateKey({ description: "How it ended: success, failure, skipped, cancelled; none while it runs" }),
@@ -140,10 +144,11 @@ export declare namespace CheckRun {
   /**
    * The encoded value of `CheckRun`, written out.
    *
-   * @see {@link CheckRun} for the schema that checks fields such as `name` and `conclusion`
+   * @see {@link CheckRun} for the schema that checks fields such as `id` and `name`
    * @category models
    */
   export interface Encoded {
+    readonly id: number
     readonly name: string
     readonly conclusion: string | null
     readonly completed_at: string | null
@@ -196,22 +201,22 @@ const byEnd = Order.mapInput(O.makeOrder(DateTime.Order), (run: CheckRun) => run
 const Ended = LiteralKit(["success", "failure", "timed_out"])
 const Red = Ended.pick(["failure", "timed_out"])
 
+/** The run of one partition or earlier check name that ended latest on a commit. */
+const lastCheck = (options: { readonly runs: ReadonlyArray<CheckRun>; readonly name: string }): O.Option<CheckRun> =>
+  A.last(
+    A.sort(
+      A.filter(options.runs, (run) => A.contains(checksInJob(run.name), options.name) && O.isSome(run.completed_at)),
+      byEnd
+    )
+  )
+
 /**
  * How one partition or earlier check name ended latest on a commit, among completed runs that contain that name.
  */
 const lastCheckConclusion = (options: {
   readonly runs: ReadonlyArray<CheckRun>
   readonly name: string
-}): O.Option<string> =>
-  O.flatMap(
-    A.last(
-      A.sort(
-        A.filter(options.runs, (run) => A.contains(checksInJob(run.name), options.name) && O.isSome(run.completed_at)),
-        byEnd
-      )
-    ),
-    (run) => run.conclusion
-  )
+}): O.Option<string> => O.flatMap(lastCheck(options), (run) => run.conclusion)
 
 const isInconclusive = (conclusion: string): boolean => conclusion !== "success" && conclusion !== "skipped"
 
@@ -238,6 +243,172 @@ export const lastConclusion = (options: {
       O.orElse(A.findFirst(latest, Ended.is.success), () => A.last(latest))
     )
   )
+}
+
+/**
+ * What is known of the tasks that failed in a red check the plan would run a part of
+ *
+ * **Details**
+ *
+ * `NotAsked`: the check was not red, or the plan runs all of its partitions whole or none. `Unread`: its log is gone, or names no task of
+ * turbo's, as when a step beside turbo failed; a person looks at it. `Read` holds the failed tasks that nothing the plan
+ * runs holds: none when it would have run each.
+ *
+ * @see {@link FailedTasks.Encoded} for the input alternatives including `NotAsked.Encoded` and `Unread.Encoded`
+ * @category models
+ */
+export const FailedTasks = S.TaggedUnion({
+  NotAsked: {},
+  Unread: {},
+  Read: {
+    leftOut: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "Each failed task the plan leaves out, as workspace#task" })
+    )
+  }
+}).pipe(
+  $I.annotate("FailedTasks", {
+    description: "What is known of the tasks that failed in a red check the plan would run a part of"
+  })
+)
+
+export type FailedTasks = typeof FailedTasks.Type
+
+export declare namespace FailedTasks {
+  /**
+   * Narrows `FailedTasks` to records whose `_tag` is `"NotAsked"`.
+   *
+   * @category models
+   */
+  export type NotAsked = Extract<FailedTasks, { readonly _tag: "NotAsked" }>
+  /**
+   * The wire representation of the `NotAsked` case of `FailedTasks` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace NotAsked {
+    /**
+     * The `NotAsked` case of `FailedTasks` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "NotAsked"
+    }
+  }
+  /**
+   * Narrows `FailedTasks` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
+  export type Unread = Extract<FailedTasks, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `FailedTasks` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Unread {
+    /**
+     * The `Unread` case of `FailedTasks` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Unread"
+    }
+  }
+  /**
+   * Narrows `FailedTasks` to records whose `_tag` is `"Read"`. Read the decoded payload from `leftOut`.
+   *
+   * @category models
+   */
+  export type Read = Extract<FailedTasks, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `FailedTasks` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Read {
+    /**
+     * The `Read` case of `FailedTasks` in its serialized form, with `leftOut`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Read"
+      readonly leftOut: ReadonlyArray<string>
+    }
+  }
+  /**
+   * The encoded form accepted by the `FailedTasks` schema.
+   *
+   * @see {@link FailedTasks} for the schema that distinguishes the cases including `NotAsked.Encoded` and `Unread.Encoded`
+   * @category models
+   */
+  export type Encoded = NotAsked.Encoded | Unread.Encoded | Read.Encoded
+}
+
+/**
+ * The turbo tasks an allocation runs, by turbo's id: its partition's own, less those the plan left out, and every task
+ * those wait for, which turbo runs first and whose failure is the job's.
+ */
+const runBy = (input: {
+  readonly entry: Allocation
+  readonly packages: ReadonlyArray<ProfilePackage>
+  readonly specs: ReadonlyArray<TaskSpec>
+}): ReadonlyArray<string> =>
+  O.match(partitionOf({ table: partitions, partition: input.entry.partition }), {
+    onNone: () => A.empty<string>(),
+    onSome: (partition) => {
+      const { tasks, workspaces } = input.entry
+      const names = O.getOrElse(workspaces, () =>
+        A.map(
+          A.flatMap(O.toArray(selectionOf(partition)), (selection) =>
+            partitionWorkspaces({ packages: input.packages, selection })
+          ),
+          (pkg) => pkg.name
+        )
+      )
+      const kept = O.getOrElse(tasks, () => partitionTasks(partition))
+      const { packages, specs } = input
+      return A.flatMap(names, (workspace) =>
+        A.flatMap(kept, (task) => A.fromIterable(waitedFor({ workspace, task, packages, specs })))
+      )
+    }
+  })
+
+/** A line of a job's log on which turbo names the tasks that failed, and none a task printed under its own name. */
+const failedLine = /^\S+\s[^@:]*Failed:\s/u
+
+/** A task of a workspace as turbo writes it. */
+const taskId = /@[\w.-]+\/[\w.-]+#[\w:-]+/gu
+
+/**
+ * What a job's log says of the tasks that failed, against all that a plan runs.
+ *
+ * **Details**
+ *
+ * A log is a whole job's, and a job may have held several checks, or a check whose work has moved to other partitions
+ * since. So a failed task is left out only when no partition the plan allocates would run it.
+ *
+ * @category getters
+ */
+export const failedTasksOf = (input: {
+  readonly log: string
+  readonly plan: CiPlan
+  readonly packages: ReadonlyArray<ProfilePackage>
+  readonly specs: ReadonlyArray<TaskSpec>
+}): FailedTasks => {
+  const failed = A.dedupe(
+    A.flatMap(
+      A.filter(Str.split("\n")(input.log), (line) => failedLine.test(line)),
+      (line: string) => O.getOrElse(Str.match(taskId)(line), () => A.empty<string>())
+    )
+  )
+  if (!A.isReadonlyArrayNonEmpty(failed)) return FailedTasks.cases.Unread.make({})
+  const runs = A.flatMap(input.plan.allocated, (entry) =>
+    runBy({ entry, packages: input.packages, specs: input.specs })
+  )
+  return FailedTasks.cases.Read.make({ leftOut: A.difference(failed, runs) })
 }
 
 /**
@@ -273,7 +444,15 @@ export class ReplayRow extends S.Opaque<ReplayRow, { readonly brand: unique symb
       }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
-    )
+    ),
+    narrowedJob: S.Int.pipe(
+      S.annotateKey({
+        description: "The job's id, when the plan keeps the check for some of its tasks or workspaces alone"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    failed: FailedTasks.pipe(S.withConstructorDefault(Effect.succeed(FailedTasks.cases.NotAsked.make({}))))
   }).pipe($I.annotate("ReplayRow", { description: "A job's past result beside today's profile" }))
 ) {}
 
@@ -292,6 +471,8 @@ export declare namespace ReplayRow {
     readonly skips: boolean
     readonly conclusion: string | null
     readonly resolvedBy?: string
+    readonly narrowedJob?: number
+    readonly failed: FailedTasks.Encoded
   }
 }
 
@@ -326,6 +507,22 @@ export class ReplayLine extends S.Opaque<ReplayLine, { readonly brand: unique sy
           "The commit of each red check the profile would skip that passed on a later commit with no change reaching it, as #pull@commit, once for each check"
       }),
       S.withConstructorDefault(Effect.succeed([]))
+    ),
+    partRed: S.Array(S.String).pipe(
+      S.annotateKey({
+        description: "Each red check the profile runs a part of and whose failed task it leaves out, with that task"
+      }),
+      S.withConstructorDefault(Effect.succeed([]))
+    ),
+    partUnread: S.Array(S.String).pipe(
+      S.annotateKey({
+        description: "Each red check the profile runs a part of and whose failed task no log names, for a look"
+      }),
+      S.withConstructorDefault(Effect.succeed([]))
+    ),
+    partHeld: S.Int.pipe(
+      S.annotateKey({ description: "How many red checks the profile runs a part of, with every failed task in it" }),
+      S.withConstructorDefault(Effect.succeed(0))
     )
   }).pipe($I.annotate("ReplayLine", { description: "How many runs of a job would be skipped, and the misses" }))
 ) {}
@@ -344,7 +541,21 @@ export declare namespace ReplayLine {
     readonly wouldSkip: number
     readonly skippedRed: ReadonlyArray<string>
     readonly skippedFlake: ReadonlyArray<string>
+    readonly partRed: ReadonlyArray<string>
+    readonly partUnread: ReadonlyArray<string>
+    readonly partHeld: number
   }
+}
+
+/** The run of a check name that ended latest on a commit, when it ended with a conclusion. */
+const ended = (options: { readonly runs: ReadonlyArray<CheckRun>; readonly name: string }) =>
+  O.flatMap(lastCheck(options), ({ id, conclusion }) => O.map(conclusion, (said) => ({ id, conclusion: said })))
+
+/** Whether a plan runs some of what the partitions hold and not all: it leaves one out, or runs a part of one. */
+const keepsAPart = (input: { readonly plan: CiPlan; readonly ids: ReadonlyArray<PartitionId> }): boolean => {
+  const kept = A.filter(input.plan.allocated, (entry) => A.contains(input.ids, entry.partition))
+  const whole = A.filter(kept, ({ tasks, workspaces }) => O.isNone(tasks) && O.isNone(workspaces))
+  return A.isReadonlyArrayNonEmpty(kept) && whole.length < input.ids.length
 }
 
 /**
@@ -360,9 +571,9 @@ export const commitReplayRows = (input: {
   readonly runs: ReadonlyArray<CheckRun>
 }): ReadonlyArray<ReplayRow> =>
   A.flatMap(replayTargets, (target) =>
-    O.match(lastCheckConclusion({ runs: input.runs, name: target.name }), {
+    O.match(ended({ runs: input.runs, name: target.name }), {
       onNone: () => A.empty<ReplayRow>(),
-      onSome: (conclusion) =>
+      onSome: ({ id, conclusion }) =>
         A.of(
           ReplayRow.make({
             pull: input.pull,
@@ -370,7 +581,8 @@ export const commitReplayRows = (input: {
             job: target.job,
             check: O.some(target.name),
             skips: !A.some(target.ids, (id) => allocates({ plan: input.plan, partition: id })),
-            conclusion: O.some(conclusion)
+            conclusion: O.some(conclusion),
+            narrowedJob: Red.is(conclusion) && keepsAPart({ plan: input.plan, ids: target.ids }) ? O.some(id) : O.none()
           })
         )
     })
@@ -426,6 +638,9 @@ export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<Repla
   A.map(ProfileJob.literals, (job) => {
     const ended = A.filter(rows, (row) => row.job === job && (isRedRow(row) || isGreen(row)))
     const skipped = A.filter(ended, (row) => row.skips)
+    const parts = A.flatMap(ended, (row) =>
+      FailedTasks.guards.Read(row.failed) ? [{ row, leftOut: row.failed.leftOut }] : []
+    )
     const refOf = (row: ReplayRow) => `#${row.pull}@${Str.slice(0, 8)(row.commit)}`
     return ReplayLine.make({
       job,
@@ -439,9 +654,21 @@ export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<Repla
       skippedFlake: A.map(
         A.filter(skipped, (row) => isRedRow(row) && O.isSome(row.resolvedBy)),
         refOf
-      )
+      ),
+      partRed: A.flatMap(parts, ({ row, leftOut }) => A.map(leftOut, (task) => `${refOf(row)} ${task}`)),
+      partUnread: A.map(
+        A.filter(ended, (row) => FailedTasks.guards.Unread(row.failed)),
+        refOf
+      ),
+      partHeld: A.filter(parts, ({ leftOut }) => !A.isReadonlyArrayNonEmpty(leftOut)).length
     })
   })
+
+/** A count of a line's commits in words, with the commits: nothing when there is none. */
+const counted =
+  (words: string) =>
+  (commits: ReadonlyArray<string>): string =>
+    A.isReadonlyArrayNonEmpty(commits) ? `; ${commits.length} ${words} (${A.join(A.dedupe(commits), ", ")})` : ""
 
 /**
  * A line as the command prints it: the counts are of checks, and each commit is named once.
@@ -452,7 +679,6 @@ export const replaySentence = (line: ReplayLine): string => {
   const base = `${line.job}: ${line.ended} runs, ${line.red} red; ${line.wouldSkip} would be skipped, ${line.skippedRed.length} of them red${
     A.isReadonlyArrayNonEmpty(line.skippedRed) ? ` (${A.join(A.dedupe(line.skippedRed), ", ")})` : ""
   }`
-  return A.isReadonlyArrayNonEmpty(line.skippedFlake)
-    ? `${base}; ${line.skippedFlake.length} flake${line.skippedFlake.length === 1 ? "" : "s"} cleared by a later pass (${A.join(A.dedupe(line.skippedFlake), ", ")})`
-    : base
+  const held = line.partHeld === 0 ? "" : `; ${line.partHeld} red would run in part, with every task that failed`
+  return `${base}${counted(line.skippedFlake.length === 1 ? "flake cleared by a later pass" : "flakes cleared by a later pass")(line.skippedFlake)}${held}${counted("failed tasks left out of the part that would run")(line.partRed)}${counted("red would run in part, their failed task not read")(line.partUnread)}`
 }

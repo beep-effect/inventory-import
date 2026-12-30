@@ -57,7 +57,9 @@ jobs:
   # requests, merge groups, and merge-queue pushes onto main allocate each partition and task its change reaches, by
   # the profile rule and declared `turbo.json` inputs; `laws-root` runs on every change, documents included; non-queue
   # pushes and nights allocate every partition. Within one job, short partitions are packed onto one runner by weight up
-  # to that job's ceiling, and a partition with a recorded reason to run alone keeps a runner of its own. Each job
+  # to that job's ceiling, and a partition with a recorded reason to run alone keeps a runner of its own. On the queue's
+  # push to main the plan first asks the shared cache, and partitions whose every result is stored share a few runners,
+  # those with a reason to run alone too: `ci work` runs a runner's partitions one after another. Each job
   # below takes its matrix from this job's outputs and derives the plan again before its work (`ci plan --verify`), so
   # a plan that left out a partition with work fails the run. A job the plan gives no work is skipped, and the required
   # name that waits for it says so.
@@ -139,6 +141,17 @@ jobs:
         env:
           MAIN: ${{ steps.tested.outputs.main }}
         run: echo "$MAIN"
+      # Read only, and on the queue's push to main alone, whose results its group has just written: the plan asks which
+      # of them are stored. A step that fails leaves the cache unset, and the plan packs the run as any other.
+      - name: The shared cache the plan asks
+        if: ${{ env.QUEUE_PUSH == 'true' }}
+        continue-on-error: true
+        env:
+          API: ${{ vars.TURBO_CACHE_API }}
+          TEAM: ${{ vars.TURBO_CACHE_TEAM }}
+          TOKEN: ${{ secrets.TURBO_CACHE_READ_TOKEN }}
+          MODE: local:rw,remote:r
+        run: bun run beep ci shared-cache
       # The change is read against `HEAD^1`, in every job and workflow that asks: a pull request's run checks out
       # GitHub's merge of the branch into main, and that merge's first parent is the main it was made on. The event's
       # `base.sha` can be a main one or two merges older (#220: 263 of main's files counted as a documents-only pull
@@ -330,7 +343,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.times }}
+          name: ${{ matrix.times }}${{ github.run_attempt != '1' && format('-attempt-{0}', github.run_attempt) || '' }}
           path: .turbo/runs/*.json
           include-hidden-files: true
           if-no-files-found: warn
@@ -348,6 +361,8 @@ jobs:
   # nothing to the shared cache); the group writes its results over what was there: a result a pull request replayed
   # from a workstation is made again on CI before the queue merges it. The queue pushes to main the commit its group
   # passed, so that push replays every task; a push to main the queue did not make forces and writes as a group does.
+  # A runner of that push may hold several partitions whose results the plan found stored. One lost since then is made
+  # again there, within the timeouts of the row's partitions added.
   parts:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'parts') }}
@@ -490,7 +505,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.times }}
+          name: ${{ matrix.times }}${{ github.run_attempt != '1' && format('-attempt-{0}', github.run_attempt) || '' }}
           path: .turbo/runs/*.json
           include-hidden-files: true
           if-no-files-found: warn
@@ -560,7 +575,8 @@ jobs:
   # imports. The two sets of the fold, the searches (the access model's, and every other model's) and the other
   # models' sample of mutants each keep a runner of their own: on one runner, a cold fold beside the catalog's sample
   # loaded four cores 12 to 14 deep, and on a slow runner two of its properties passed their 600 s limit. The proofs
-  # follow the catalog's sample, once it has ended. Their results are in the shared cache with everything else,
+  # follow the catalog's sample, once it has ended. On the queue's push to main those whose every result is stored share
+  # a runner, one after another. Their results are in the shared cache with everything else,
   # written by merge groups (and a push to main the queue did not make) and the workstation, so a pull request that
   # leaves those files alone, or whose commit passed them locally, replays them in seconds. The search is the
   # exception: its hash holds `CI` (under CI it writes no lock), so it replays what a merge group wrote and never a
@@ -631,7 +647,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.times }}
+          name: ${{ matrix.times }}${{ github.run_attempt != '1' && format('-attempt-{0}', github.run_attempt) || '' }}
           path: .turbo/runs/*.json
           include-hidden-files: true
           if-no-files-found: warn

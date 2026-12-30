@@ -145,6 +145,35 @@ export const packingCeilings: { readonly [Job in MatrixJob]: number } = {
   reason: 170
 }
 
+// decision: jobs-that-only-fetch-results-share-runners-on-main
+/**
+ * The most seconds of `replay` that partitions which only fetch stored results are packed onto one runner up to.
+ *
+ * **Details**
+ *
+ * With a setup of 45 seconds a row this full takes about three minutes, so a runner half as slow again still ends it
+ * within the 300 seconds a job is held to.
+ *
+ * @category constants
+ */
+export const replayCeiling = 130
+
+/**
+ * The tasks turbo runs again on every run, by id, whose time each partition's `replay` holds: the check of the installed
+ * patches, the generated tests and the app's one live test.
+ *
+ * **Gotchas**
+ *
+ * A partition that plans any other task turbo never stores is taken to do work, and keeps the runner its weight gives it.
+ *
+ * @category constants
+ */
+export const replayedWork: ReadonlyArray<string> = [
+  "@inventory/patches#patches:installed",
+  "@inventory/patches#generated:write",
+  "@inventory/app#test:live"
+]
+
 const repoCli = "@beep/repo-cli"
 const catalogDomain = "@inventory/catalog-domain"
 const accessDomain = "@inventory/access-domain"
@@ -285,6 +314,12 @@ export const previousPartitionNames: ReadonlyArray<{
  * longest law where that takes longer. Two parts whose weights fit under the ceiling share a runner, and each keeps
  * the changes that reach it.
  *
+ * **Details**
+ *
+ * `replay` is a median of pushes that fetched every result: turbo's time (about 11 seconds where the generated tests are
+ * written, one to three elsewhere) and the steps beside it. A part whose work is mostly such steps has none, nor have the
+ * laws, whose reasons to run alone are the memory one process takes.
+ *
  * @category constants
  */
 export const partitions: ReadonlyArray<Partition> = [
@@ -299,7 +334,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-rest-longest", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
     weight: 170, // Estimate until the next census.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(14)
   }),
   Partition.make({
     id: "rest-catalog-domain",
@@ -312,7 +348,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-rest-catalog-domain", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
     weight: 80, // Estimate until the next census.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(14)
   }),
   Partition.make({
     id: "cli-tests-second",
@@ -327,7 +364,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-cli-tests-second", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
     weight: 170, // Estimate until the next census.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(15)
   }),
   Partition.make({
     id: "cli-tests-third",
@@ -342,7 +380,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-cli-tests-third", concurrency: 3, workers: 3 }),
     reach: profiled("rest"),
     weight: 60, // Estimate until the next census.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(14)
   }),
   Partition.make({
     id: "rest-drivers",
@@ -359,7 +398,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-rest-drivers" }),
     reach: profiled("rest"),
     weight: 150, // Estimate until the next census.
-    alone: O.some("its driver checks need headroom on a dedicated runner as new drivers land")
+    alone: O.some("its driver checks need headroom on a dedicated runner as new drivers land"),
+    replay: O.some(20)
   }),
   Partition.make({
     id: "rest-modeling-heavy",
@@ -374,7 +414,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-rest-modeling-heavy", concurrency: 2, workers: 2 }),
     reach: profiled("rest"),
     weight: 165, // Estimate until the next census.
-    alone: O.some("its slowest modeling checks need their own runner under the ceiling")
+    alone: O.some("its slowest modeling checks need their own runner under the ceiling"),
+    replay: O.some(17)
   }),
   Partition.make({
     id: "rest-modeling",
@@ -391,7 +432,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-rest-modeling" }),
     reach: profiled("rest"),
     weight: 170, // Estimate until the next census.
-    alone: O.some("its modeling checks stay off other runners so the rest stage balances cleanly")
+    alone: O.some("its modeling checks stay off other runners so the rest stage balances cleanly"),
+    replay: O.some(17)
   }),
   Partition.make({
     id: "rest-others",
@@ -417,7 +459,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-rest" }),
     reach: profiled("rest"),
     weight: 150, // Estimate until the next census.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(20)
   }),
   Partition.make({
     id: "rest-short",
@@ -430,7 +473,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-rest-short" }),
     reach: profiled("rest"),
     weight: 70, // Median of four forced hosted runs.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(15)
   }),
   Partition.make({
     id: "rest-docs",
@@ -443,7 +487,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-rest-docs" }),
     reach: profiled("rest"),
     weight: 155, // Derived: the model of the published modules (about 105), the pages and their browser test (about 50).
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(31)
   }),
   Partition.make({
     id: "rest-app",
@@ -456,7 +501,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-rest-app", concurrency: 2, workers: 3 }),
     reach: profiled("rest"),
     weight: 170, // Estimate until the next census.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(38)
   }),
   Partition.make({
     id: "rest-app-companions",
@@ -470,7 +516,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-rest-app-companions", workers: 2 }),
     reach: profiled("rest"),
     weight: 150, // Estimate: 86 in a forced merge group, before the infrastructure package, whose tests take 90 there.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(15)
   }),
   Partition.make({
     id: "rest-agent-record",
@@ -484,7 +531,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-rest-agent-record", concurrency: 2, workers: 4 }),
     reach: profiled("rest"),
     weight: 130, // Estimate until the next census.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(15)
   }),
   Partition.make({
     id: "laws-promises",
@@ -549,6 +597,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([
       law("record-counts"),
       law("model-inputs"),
+      law("test-reads"),
       law("collections"),
       law("deprecated"),
       law("literal-case"),
@@ -627,7 +676,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: packageChecks({ times: "turbo-runs-web", workers: 3 }),
     reach: profiled("web"),
     weight: 78, // Its hosted work at one test worker, scaled to three workers, with the generated tests' one task.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(14)
   }),
   Partition.make({
     id: "slow-grid",
@@ -642,7 +692,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: slowTests({ times: "turbo-runs-slow" }),
     reach: profiled("slow"),
     weight: 171, // Estimate: slow tests (~115 s) plus the data grid (~56 s).
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(74)
   }),
   Partition.make({
     id: "slow-cli-access",
@@ -657,7 +708,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: slowTests({ times: "turbo-runs-slow-cli-access" }),
     reach: profiled("slow"),
     weight: 178, // From the hosted times of both tasks, each beside other work.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(2)
   }),
   Partition.make({
     id: "slow-app-map-attack",
@@ -672,7 +724,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: slowTests({ times: "turbo-runs-slow-app-map-attack" }),
     reach: profiled("slow"),
     weight: 95, // From the two merge groups that ran it with nothing beside it: 86 and 95.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(3)
   }),
   Partition.make({
     id: "slow-others",
@@ -687,7 +740,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: slowTests({ times: "turbo-runs-slow-others", workers: 3 }),
     reach: profiled("slow"),
     weight: 160, // From its files' median hosted times on three workers.
-    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
+    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers"),
+    replay: O.some(12)
   }),
   Partition.make({
     id: "slow-app-first",
@@ -702,7 +756,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: slowTests({ times: "turbo-runs-slow-2", workers: 3 }),
     reach: profiled("slow"),
     weight: 156, // From its files' median hosted times on three workers.
-    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
+    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers"),
+    replay: O.some(2)
   }),
   Partition.make({
     id: "slow-app-third",
@@ -717,7 +772,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: slowTests({ times: "turbo-runs-slow-3", workers: 3 }),
     reach: profiled("slow"),
     weight: 152, // From its files' median hosted times on three workers.
-    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
+    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers"),
+    replay: O.some(2)
   }),
   Partition.make({
     id: "slow-app-fourth",
@@ -732,7 +788,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: slowTests({ times: "turbo-runs-slow-4", workers: 3 }),
     reach: profiled("slow"),
     weight: 156, // From its files' median hosted times on three workers.
-    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
+    alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers"),
+    replay: O.some(2)
   }),
   Partition.make({
     id: "two-reviewers",
@@ -781,7 +838,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: modelPart({ times: "turbo-runs-prove", propertyRuns: "Full" }),
     reach: profiled("prove"),
     weight: 45, // Measured hosted work. Above 50 it no longer fits beside mutants-catalog and takes a runner more.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(2)
   }),
   Partition.make({
     id: "verify",
@@ -799,7 +857,8 @@ export const partitions: ReadonlyArray<Partition> = [
     ),
     reach: profiled("verify"),
     weight: 200, // Median of six forced hosted runs, four of them on the slowest processor.
-    alone: O.some("the catalog's search is one test file, and the smaller models' searches run beside it")
+    alone: O.some("the catalog's search is one test file, and the smaller models' searches run beside it"),
+    replay: O.some(2)
   }),
   Partition.make({
     id: "verify-access",
@@ -814,7 +873,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: modelPart({ times: "turbo-runs-verify-access", propertyRuns: "Full" }),
     reach: profiled("verify"),
     weight: 175, // Median of six forced hosted runs, with the long walks beside the search in a test file of their own.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(2)
   }),
   Partition.make({
     id: "fold",
@@ -824,7 +884,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: modelPart({ times: "turbo-runs-fold", propertyRuns: "Full" }),
     reach: profiled("fold"),
     weight: 178, // Estimate until the next census.
-    alone: O.some("the fold and the sample of mutants were given runners apart for their load")
+    alone: O.some("the fold and the sample of mutants were given runners apart for their load"),
+    replay: O.some(2)
   }),
   Partition.make({
     id: "fold-second",
@@ -834,7 +895,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: modelPart({ times: "turbo-runs-fold-second", propertyRuns: "Full" }),
     reach: profiled("fold"),
     weight: 173, // Estimate until the next census.
-    alone: O.some("the fold's two sets run on separate runners so neither competes for the other's cores")
+    alone: O.some("the fold's two sets run on separate runners so neither competes for the other's cores"),
+    replay: O.some(2)
   }),
   Partition.make({
     id: "mutants",
@@ -849,7 +911,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: modelPart({ times: "turbo-runs-mutants", propertyRuns: "Full", workers: O.some(2) }),
     reach: profiled("fold"),
     weight: 165, // Estimate until the next census.
-    alone: O.some("the fold and the sample of mutants were given runners apart for their load")
+    alone: O.some("the fold and the sample of mutants were given runners apart for their load"),
+    replay: O.some(3)
   }),
   Partition.make({
     id: "mutants-catalog",
@@ -864,7 +927,8 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: modelPart({ times: "turbo-runs-mutants-catalog", propertyRuns: "Full", workers: O.some(2) }),
     reach: profiled("fold"),
     weight: 140, // Median of twelve merge groups. The proofs that share its runner start when it ends.
-    alone: O.none()
+    alone: O.none(),
+    replay: O.some(2)
   }),
   Partition.make({
     id: "reason",

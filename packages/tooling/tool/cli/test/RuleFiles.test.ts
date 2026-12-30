@@ -30,6 +30,7 @@ const decidesNothing: ReadonlyArray<readonly [string, string]> = A.map(
   [
     ["Cli.errors.ts", "the error a failed read carries; a read that fails runs every job"],
     ["internal/identity.ts", "the identifiers schemas are annotated with"],
+    ["Tool.schema.ts", "the shape of a tool's run, with no tool named in it"],
     ["Door.data.ts", "the examples of a command's help"],
     ["Report.schema.ts", "how the model-inputs law prints its findings, not the glob match the profile uses"],
     ["Specifier.schema.ts", "the model-inputs law's reading of a test's imports, not the glob match"],
@@ -48,6 +49,9 @@ const decidesNothing: ReadonlyArray<readonly [string, string]> = A.map(
  */
 const routers: ReadonlyArray<string> = [`${cli}commands/Check/Check.command.ts`]
 
+/** The rule files no other one imports: the two commands the workflows and the hooks ask by name. */
+const entries: ReadonlyArray<string> = [`${cli}commands/Check/Check.command.ts`, `${cli}commands/Ci/CiPlan.command.ts`]
+
 /** A relative specifier resolved against the file that writes it, from the repository's root. */
 const resolved = (file: string) => (specifier: string) => {
   const folders = A.dropRight(Str.split("/")(file), 1)
@@ -58,6 +62,22 @@ const resolved = (file: string) => (specifier: string) => {
     "/"
   )
 }
+
+/** What some files of the CLI import from beside them, from the repository's root. */
+const importedBy = Effect.fnUntraced(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const each = yield* Effect.forEach(
+    files,
+    (file) =>
+      Effect.map(repo.text(repo.join(repo.root, file)), (source) =>
+        A.map(A.filter(readImports({ file, source }), Str.startsWith(".")), resolved(file))
+      ),
+    { concurrency: 1 }
+  )
+  return A.flatten(each)
+})
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
@@ -107,19 +127,15 @@ describe("the rule files", () => {
     it.effect(
       "and each module named as deciding nothing is still imported by one, so the list of them never goes stale",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
-        const repo = yield* Repo
-        const imported = yield* Effect.forEach(
-          A.filter(ruleFiles, (file) => !A.contains(routers, file)),
-          Effect.fnUntraced(function* (file): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
-            const source = yield* repo.text(repo.join(repo.root, file))
-            return A.map(
-              A.filter(readImports({ file, source }), (specifier) => Str.startsWith(".")(specifier)),
-              resolved(file)
-            )
-          }),
-          { concurrency: 1 }
-        )
-        for (const [path] of decidesNothing) expect(A.contains(A.flatten(imported), path), path).toBe(true)
+        const imported = yield* importedBy(A.filter(ruleFiles, (file) => !A.contains(routers, file)))
+        for (const [path] of decidesNothing) expect(A.contains(imported, path), path).toBe(true)
+      })
+    )
+    it.effect(
+      "and each rule file is imported by another, or asked by name, so one that stopped deciding leaves the list",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+        const imported = yield* importedBy(ruleFiles)
+        expect(A.filter(ruleFiles, (file) => !A.contains(imported, file))).toEqual(entries)
       })
     )
   })

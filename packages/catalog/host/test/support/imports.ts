@@ -14,7 +14,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 
-import { editor } from "./database.ts"
+import { editor } from "./editor.ts"
 
 export const head = StagedHead.make({
   fileName: "fixture.csv",

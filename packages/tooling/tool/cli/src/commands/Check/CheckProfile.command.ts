@@ -39,6 +39,7 @@ import {
   documentsOnly,
   lockfile,
   profileOfRead,
+  removedWorkspaces,
   unionPackages
 } from "./CheckProfile.schema.ts"
 import { lockReach } from "./LockReach.rules.ts"
@@ -312,6 +313,7 @@ export const readChange = Effect.fn("Check.profile.readChange")(function* (
   return ChangeRead.cases.Read.make({
     base: from.value,
     packages: unionPackages(facts.success.packages, based.success),
+    removed: removedWorkspaces({ head: facts.success.packages, base: based.success }),
     taskReads: facts.success.taskReads,
     taskSpecs: facts.success.taskSpecs,
     changedFiles: changed.value,

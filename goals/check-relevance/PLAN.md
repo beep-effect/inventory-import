@@ -19,7 +19,7 @@ The report comes first, by Benjamin's choice: it records the reading every later
 | 3 | Tasks by declared inputs in the plan: each task kind's inputs declared, and the plan allocating inside a partition by them, replayed first | a change to one package's tests runs no build or proof it does not reach | ci-plan step 3b; step 2; check-selection step 1 before the merge group skips by task | done [task inputs](history/2026-12-15-step-3-task-inputs.md) |
 | 4 | The preview and the Fallow audit allocated by the plan | a documents-only pull request starts one runner | ci-plan step 3b | done [live proof](history/2026-12-15-step-4-live-proof.md) |
 | 5 | The weekly report in the nightly workflow, and its issue | the line kept | step 0 | done [weekly report](history/2026-12-15-step-5-weekly-report.md) |
-| 6 | The "after" reading against the line, over at least 20 merged pull requests, and the closing note | the goal's proof | steps 2 to 5; check-selection steps 1, 2 and 5 | todo |
+| 6 | The "after" reading against the line, over at least 20 merged pull requests, and the closing note | the goal's proof | steps 2 to 5; check-selection steps 1, 2 and 5 | doing [before the cuts](history/2026-12-30-running-less-that-a-change-cannot-fail.md) |
 
 ## Blocker
 

@@ -220,6 +220,17 @@ copied tests included, with no override.
   `against`, or `unknown` for a decision without them, and `bun run beep decisions list --against <packet>` prints the
   decisions taken against the recommendation, then those it cannot tell, then those that agree. Its tests are
   `packages/tooling/tool/cli/test/DecisionsChoice.test.ts`.
+- **A test's task reads every file its tests read in another workspace** (`test-reads:check`,
+  `bun run beep laws test-reads`; [check-relevance](../goals/check-relevance/SPEC.md)): the plan of a pull request and
+  turbo's cache both go by what a task declares, so a test that reads an undeclared file is left out, or replayed, when
+  that file changes. From the tests each `test`, `test:slow`, `prove`, `verify` and `fold` task runs, the law follows the
+  relative imports and takes every tracked file they import or name outside the workspace: `new URL("../a",
+  import.meta.url)`, `import.meta.glob("../a/*")`, or a path given with `import.meta.dirname`. Each must be read by the
+  task or by one it waits for. A folder named stands for every file under it. It also holds each file a package exports
+  from outside `src`, a fixture in its `test` folder for one, to that package's `transit`, which its dependants' tasks
+  wait for. It does not see a path written from the root or built in another way, a file read by a command the test
+  starts (`bun run beep`), or a config's reads: declare those by hand. Its tests are
+  `packages/tooling/tool/cli/test/TestReads.test.ts`.
 - **A typed value is decoded or proved** (Benjamin, 2026-11-30 and 2026-12-01; `docs/standards/schema-first.md`,
   SF-11; goals/reference-grade, step 5): no property named `disableChecks` outside a schema's decode, that is the
   `decode` of `S.decodeTo`, `S.decode` or a `SchemaTransformation`, in any code file under `apps/` and `packages/`

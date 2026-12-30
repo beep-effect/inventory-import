@@ -483,3 +483,90 @@ export const workspaceTaskReached = (input: {
     task: input.task,
     visited: HashSet.empty<string>()
   }).reached
+
+interface TaskOfWorkspace {
+  readonly workspace: string
+  readonly task: string
+}
+
+/** What a task and every task it waits for are asked with: every workspace, and what every `turbo.json` declares. */
+interface TaskFacts extends TaskOfWorkspace {
+  readonly packages: ReadonlyArray<WorkspaceTaskPackage>
+  readonly specs: ReadonlyArray<TaskSpec>
+}
+
+/**
+ * A task and every task it waits for, at any depth, by turbo's ids: what turbo runs, or replays, when it is asked for
+ * the first alone.
+ *
+ * **Example** (Naming the check a type-check waits for)
+ *
+ * ```ts
+ * import * as HashSet from "effect/HashSet"
+ * import * as O from "effect/Option"
+ * import { TaskDep, TaskSpec, waitedFor } from "./TaskInputs.schema.ts"
+ *
+ * const check = TaskSpec.make({
+ *   owner: O.none(),
+ *   task: "check",
+ *   inputs: [],
+ *   dependsOn: [TaskDep.cases.Local.make({ task: "db:check" })],
+ *   hasExplicitInputs: true,
+ *   hasExplicitDeps: true,
+ *   extendsParent: false
+ * })
+ * const packages = [{ name: "@shop/app", dir: "apps/shop", dependencies: [] }]
+ * const ids = waitedFor({ workspace: "@shop/app", task: "check", packages, specs: [check] })
+ * HashSet.has(ids, "@shop/app#db:check") // => true
+ * ```
+ *
+ * @category getters
+ */
+export const waitedFor = (input: TaskFacts): HashSet.HashSet<string> => {
+  const packageNames = HashSet.fromIterable(A.map(input.packages, (pkg) => pkg.name))
+  const neededBy = ({ workspace, task }: TaskOfWorkspace): ReadonlyArray<TaskOfWorkspace> => {
+    const matchingPackages = A.filter(input.packages, (pkg) => pkg.name === workspace)
+    return A.flatMap(resolveTaskSpecs({ workspace, task, specs: input.specs }), ({ dependsOn }) =>
+      A.flatMap(dependsOn, (dep) => targetsOfDep({ workspace, matchingPackages, packageNames, dep }))
+    )
+  }
+  const visit = (step: { readonly found: HashSet.HashSet<string>; readonly one: TaskOfWorkspace }) => {
+    const id = `${step.one.workspace}#${step.one.task}`
+    if (HashSet.has(step.found, id)) return step.found
+    return A.reduce(neededBy(step.one), HashSet.add(step.found, id), (found, one): HashSet.HashSet<string> =>
+      visit({ found, one })
+    )
+  }
+  return visit({ found: HashSet.empty<string>(), one: input })
+}
+
+/**
+ * Whether a task, or one it waits for, reads a file: `workspaceTaskReached` for one task asked of many files, its rules
+ * made ready once.
+ *
+ * **Example** (Asking what a test reads)
+ *
+ * ```ts
+ * import { readsFile } from "./TaskInputs.schema.ts"
+ *
+ * const packages = [{ name: "@shop/app", dir: "apps/shop", dependencies: [] }]
+ * const reads = readsFile({ workspace: "@shop/app", task: "test", packages, specs: [] })
+ * reads("apps/shop/test/Cart.test.ts") // => true
+ * reads("docs/shop.md") // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const readsFile = (input: TaskFacts): ((file: string) => boolean) => {
+  const readers = A.flatMap(A.fromIterable(waitedFor(input)), (id) => {
+    const workspace = Str.replace(/#.*$/u, "")(id)
+    const task = Str.slice(workspace.length + 1)(id)
+    const resolved = resolveTaskSpecs({ workspace, task, specs: input.specs })
+    const own = A.filter(input.packages, (pkg) => pkg.name === workspace)
+    return A.flatMap(own, ({ dir }): ReadonlyArray<(file: string) => boolean> => [
+      (file) => file === `${dir}/package.json`,
+      ...A.map(resolved, ({ inputs }) => rulesTake({ rules: inputs, dir }))
+    ])
+  })
+  return (file) => A.some(readers, (reads) => reads(file))
+}

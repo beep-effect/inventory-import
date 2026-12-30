@@ -38,6 +38,7 @@ class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
     name: S.optionalKey(S.String),
     if: S.optionalKey(S.String),
     run: S.optionalKey(S.String),
+    "continue-on-error": S.optionalKey(S.Boolean),
     env: S.optionalKey(S.Record(S.String, S.Union([S.String, S.Finite])))
   })
 ) {}
@@ -52,7 +53,7 @@ class Job extends S.Opaque<Job, { readonly brand: unique symbol }>()(
 ) {}
 
 class Workflow extends S.Opaque<Workflow, { readonly brand: unique symbol }>()(
-  S.Struct({ jobs: S.Record(S.String, Job) })
+  S.Struct({ env: S.optionalKey(S.Record(S.String, S.String)), jobs: S.Record(S.String, Job) })
 ) {}
 
 /** Read the workflow GitHub runs, including the inputs of a manual dispatch. */
@@ -138,9 +139,12 @@ const runsTurbo = (step: Step) =>
 
 const isSharedCache = (step: Step) => step.run === "bun run beep ci shared-cache"
 
+/** The step that lets the plan ask which results are stored. It is the plan's alone, beside the one for its laws. */
+const isAskedCache = (step: Step) => step.name === "The shared cache the plan asks"
+
 /** What a job does with the shared cache: its environment, and its cache step, which comes before any turbo step. */
 const cacheOf = (job: Job) => {
-  const steps = job.steps ?? []
+  const steps = A.filter(job.steps ?? [], (step) => !isAskedCache(step))
   const cache = A.findFirst(steps, isSharedCache)
   return {
     environment: job.environment,
@@ -413,6 +417,32 @@ layer(here)("the shared cache in ci.yml", (it) => {
       }
       for (const name of readOnlyShared)
         expect(O.map(R.get(jobs, name), cacheOf), name).toEqual(O.some(expectedReadOnly))
+    })
+  )
+
+  it.effect(
+    "the plan asks what is stored on the queue's push alone, read only, and goes on when the cache cannot be set",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const { env, jobs } = yield* ciWorkflow()
+      const asking = R.toEntries(R.filter(jobs, (job) => A.some(job.steps ?? [], isAskedCache)))
+      expect(A.map(asking, ([name]) => name)).toEqual(["plan"])
+      const plan = yield* R.get(jobs, "plan").pipe(Effect.fromOption, Effect.orDie)
+      const [asked, planned] = A.filter(plan.steps ?? [], (step) => isAskedCache(step) || step.name === "The plan")
+      expect(asked).toEqual({
+        name: "The shared cache the plan asks",
+        if: "${{ env.QUEUE_PUSH == 'true' }}",
+        run: "bun run beep ci shared-cache",
+        env: readOnlySettings,
+        "continue-on-error": true
+      })
+      expect(planned?.name).toBe("The plan")
+      for (const { run, github } of runs) {
+        const queuePush = evaluate({ github })(env?.["QUEUE_PUSH"] ?? "")
+        const starts = O.flatMap(queuePush, (value) =>
+          evaluate({ env: { QUEUE_PUSH: String(value) } })(asked?.if ?? "")
+        )
+        expect(starts, run).toEqual(O.some(run === "the merge queue's push to main"))
+      }
     })
   )
 

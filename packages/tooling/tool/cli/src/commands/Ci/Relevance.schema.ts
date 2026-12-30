@@ -280,9 +280,10 @@ export declare namespace TurboRunTimes {
  *
  * **Details**
  *
- * What a run's kept times say of one task for the pull request the run belongs to: its id and name, the changed paths
+ * What a run's kept times say of one task for the change the run is judged by: its id and name, the changed paths
  * turbo hashed for it (from the root), the tasks it waits for, whether turbo replayed it, whether its turbo run was
- * forced, and when it ran. The paths kept are only those the pull request changed, so the record stays small.
+ * forced, and when it ran. The paths kept are only those the change holds, so the record stays small. The change is the
+ * pull request's, or for a push that brought several merges, that of them all.
  *
  * @see {@link TaskFacts.Encoded} for fields such as `taskId` and `task`
  * @category models
@@ -360,12 +361,13 @@ export declare namespace JobTimes {
  *
  * **Gotchas**
  *
- * Raise it with any change to what that computation answers for the same times and paths. Facts kept by another version
- * are read again from GitHub; without the change the old answers would be reused for as long as they are kept.
+ * Raise it with any change to what that computation answers for the same times and paths, or to which paths a run is
+ * judged by. Facts kept by another version are read again from GitHub; without the change the old answers would be
+ * reused for as long as they are kept.
  *
  * @category constants
  */
-export const runTimesVersion = 2
+export const runTimesVersion = 3
 
 /**
  * The kept times read for one run attempt, as the cache keeps them
@@ -592,12 +594,44 @@ export declare namespace EventRelevance {
 }
 
 /**
+ * Another merge a pull request's push brought, whose paths judge the push's run too
+ *
+ * @see {@link BroughtMerge.Encoded} for the `number` and `pathsWhole` fields
+ * @category models
+ */
+export class BroughtMerge extends S.Opaque<BroughtMerge, { readonly brand: unique symbol }>()(
+  S.Struct({
+    number: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "Its pull request's number" })),
+    pathsWhole: S.Boolean.pipe(S.annotateKey({ description: "Whether every path it changed was read" }))
+  }).pipe(
+    $I.annotate("BroughtMerge", {
+      description: "Another merge a pull request's push brought, whose paths judge the push's run too"
+    })
+  )
+) {}
+
+export declare namespace BroughtMerge {
+  /**
+   * `BroughtMerge` on the wire.
+   *
+   * @see {@link BroughtMerge} for the schema that checks the `number` and `pathsWhole` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly number: number
+    readonly pathsWhole: boolean
+  }
+}
+
+/**
  * One merged pull request's billed minutes and the part its change could not fail
  *
  * **Details**
  *
  * `pathsWhole` is false when GitHub gave fewer paths than the pull request changes, and then the plan runs every job,
- * as it does for a change it cannot read. `jobsUnmapped` names the jobs the partition table does not hold, counted as
+ * as it does for a change it cannot read. `broughtWith` holds the other merges its push brought: the push's run is
+ * counted here alone and judged by the paths of them all, and where those of one were not all read, every job of that
+ * run counts as reached. `jobsUnmapped` names the jobs the partition table does not hold, counted as
  * reached; `timesUnread` the reached jobs whose kept times were not found, whose minutes count as reached.
  *
  * @see {@link PullRelevance.Encoded} for fields such as `number` and `changeClass`
@@ -609,6 +643,7 @@ export class PullRelevance extends S.Opaque<PullRelevance, { readonly brand: uni
     changeClass: PullChangeClass.pipe(S.annotateKey({ description: "What its paths make it" })),
     files: count("The paths read for it"),
     pathsWhole: S.Boolean.pipe(S.annotateKey({ description: "Whether every changed path was read" })),
+    broughtWith: S.Array(BroughtMerge).pipe(S.annotateKey({ description: "The other merges its push brought" })),
     events: S.Array(EventRelevance).pipe(S.annotateKey({ description: "Each event's runs and minutes" })),
     jobsUnmapped: S.Array(S.String).pipe(
       S.annotateKey({ description: "Job names the partition table does not hold, counted as reached" })
@@ -636,6 +671,7 @@ export declare namespace PullRelevance {
     readonly changeClass: PullChangeClass.Encoded
     readonly files: number
     readonly pathsWhole: boolean
+    readonly broughtWith: ReadonlyArray<BroughtMerge.Encoded>
     readonly events: ReadonlyArray<EventRelevance.Encoded>
     readonly jobsUnmapped: ReadonlyArray<string>
     readonly timesUnread: number

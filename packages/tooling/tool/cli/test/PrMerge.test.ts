@@ -16,10 +16,14 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -27,15 +31,21 @@ import * as Struct from "effect/Struct"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { toolAnswer } from "../src/Repo.service.ts"
+import { TurboRun } from "../src/commands/Check/CheckSummary.schema.ts"
 import { MergeCheck } from "../src/commands/Pr/MergeCheck.service.ts"
 import { MergeGitHub, MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
 import {
   TESTED_MAIN_STEP,
+  WORK_STEP,
   earlierAttempts,
+  jobKey,
   jobStateOf,
+  keptTasksOf,
+  mainRedFor,
   mainRunOf,
   mendsOf,
   mergeVerdict,
+  readingsWanted,
   requiredHold,
   requiredStateOf,
   runsToRead,
@@ -1132,6 +1142,9 @@ describe("how main stands, from its push runs newest first", () => {
     }),
     jobs
   })
+  /** How main stands when no job's kept times were read. */
+  const standing = (runs: Parameters<typeof mainRunOf>[0]["spoken"]) =>
+    mainRunOf({ spoken: runs, kept: HashMap.empty() })
   const redOf = (run: MainRun) =>
     MainRun.match(run, {
       None: () => ({ runId: 0, red: A.empty<string>() }),
@@ -1148,15 +1161,15 @@ describe("how main stands, from its push runs newest first", () => {
     const journey = ended("Two reviewers on one draft")
     const red = spoken(1)([...code, journey("failure"), summary("failure")])
     const hidden = [spoken(3)(documents), spoken(2)(documents), red]
-    expect(redOf(mainRunOf(hidden))).toEqual({ runId: 1, red: ["Fleet / Two reviewers on one draft"] })
+    expect(redOf(standing(hidden))).toEqual({ runId: 1, red: ["Fleet / Two reviewers on one draft"] })
     // A push of code whose plan leaves the journey out says as little of it, and one that skips it no more.
-    expect(redOf(mainRunOf([spoken(4)([...code, journey("skipped")]), ...hidden]))).toEqual({
+    expect(redOf(standing([spoken(4)([...code, journey("skipped")]), ...hidden]))).toEqual({
       runId: 1,
       red: ["Fleet / Two reviewers on one draft"]
     })
     // It is cleared where it passes, whichever job the plan packs it into.
     const packed = ended("The CLI's tests + Two reviewers on one draft")("success")
-    expect(redOf(mainRunOf([spoken(5)(documents), spoken(4)([...code, packed]), ...hidden]))).toEqual({
+    expect(redOf(standing([spoken(5)(documents), spoken(4)([...code, packed]), ...hidden]))).toEqual({
       runId: 5,
       red: []
     })
@@ -1165,8 +1178,8 @@ describe("how main stands, from its push runs newest first", () => {
   it("keeps a packed job red until each of the checks it held has passed", () => {
     const both = spoken(1)([...code, ended("The model's proofs + A sample")("failure")])
     const first = spoken(2)([...code, ended("The model's proofs")("success")])
-    expect(redOf(mainRunOf([first, both])).runId).toBe(1)
-    expect(redOf(mainRunOf([spoken(3)([...code, ended("A sample")("success")]), first, both]))).toEqual({
+    expect(redOf(standing([first, both])).runId).toBe(1)
+    expect(redOf(standing([spoken(3)([...code, ended("A sample")("success")]), first, both]))).toEqual({
       runId: 3,
       red: []
     })
@@ -1174,48 +1187,48 @@ describe("how main stands, from its push runs newest first", () => {
 
   it("keeps a red domain check in sight until the domains pass again", () => {
     const older = spoken(1)([plan("success")("skipped"), domains("failure"), endedJob])
-    expect(redOf(mainRunOf([spoken(3)(documents), spoken(2)(documents), older]))).toEqual({
+    expect(redOf(standing([spoken(3)(documents), spoken(2)(documents), older]))).toEqual({
       runId: 1,
       red: ["Fleet / Domain verification"]
     })
-    expect(redOf(mainRunOf([spoken(3)(documents), spoken(2)(code), older]))).toEqual({ runId: 3, red: [] })
+    expect(redOf(standing([spoken(3)(documents), spoken(2)(code), older]))).toEqual({ runId: 3, red: [] })
   })
 
   it("names the newest run's own red first, whatever an older one holds", () => {
     const red = spoken(3)([...code, ended("The documentation laws")("failure")])
-    expect(redOf(mainRunOf([red, spoken(2)([domains("failure")])]))).toEqual({
+    expect(redOf(standing([red, spoken(2)([domains("failure")])]))).toEqual({
       runId: 3,
       red: ["Fleet / The documentation laws"]
     })
-    expect(redOf(mainRunOf([]))).toEqual({ runId: 0, red: [] })
+    expect(redOf(standing([]))).toEqual({ runId: 0, red: [] })
   })
 
   it("keeps a red plan of code in sight until the domains it never reached pass", () => {
     const unplanned = spoken(1)([plan("failure")("skipped"), domains("skipped"), ended("matrix.name")("skipped")])
-    expect(redOf(mainRunOf([spoken(2)(documents), unplanned]))).toEqual({
+    expect(redOf(standing([spoken(2)(documents), unplanned]))).toEqual({
       runId: 1,
       red: ["Fleet / The plan of this run"]
     })
-    expect(redOf(mainRunOf([spoken(2)(code), unplanned]))).toEqual({ runId: 2, red: [] })
+    expect(redOf(standing([spoken(2)(code), unplanned]))).toEqual({ runId: 2, red: [] })
   })
 
   it("clears a law that failed on documents alone where that law passes again: in a plan job, or in its own", () => {
     const red = spoken(1)([plan("failure")("failure"), domains("skipped"), summary("failure")])
-    expect(redOf(mainRunOf([red]))).toEqual({
+    expect(redOf(standing([red]))).toEqual({
       runId: 1,
       red: ["Fleet / The plan of this run", "Fleet / Check, test and build"]
     })
-    expect(redOf(mainRunOf([spoken(2)(documents), red]))).toEqual({ runId: 2, red: [] })
-    expect(redOf(mainRunOf([spoken(2)(code), red]))).toEqual({ runId: 2, red: [] })
+    expect(redOf(standing([spoken(2)(documents), red]))).toEqual({ runId: 2, red: [] })
+    expect(redOf(standing([spoken(2)(code), red]))).toEqual({ runId: 2, red: [] })
     // The laws' own job, red on a push of code, is mended by documents alone too.
     const law = spoken(1)([plan("success")("skipped"), domains("success"), { ...endedJob, conclusion: "failure" }])
-    expect(redOf(mainRunOf([spoken(2)(documents), law]))).toEqual({ runId: 2, red: [] })
+    expect(redOf(standing([spoken(2)(documents), law]))).toEqual({ runId: 2, red: [] })
     // A plan that passed without running the laws proves none of them.
-    expect(redOf(mainRunOf([spoken(2)([plan("success")("skipped"), domains("success")]), law])).runId).toBe(1)
+    expect(redOf(standing([spoken(2)([plan("success")("skipped"), domains("success")]), law])).runId).toBe(1)
   })
 
   it("asks an older run nothing by the two names that only add up its jobs", () => {
-    expect(redOf(mainRunOf([spoken(2)(documents), spoken(1)([...code, summary("failure")])]))).toEqual({
+    expect(redOf(standing([spoken(2)(documents), spoken(1)([...code, summary("failure")])]))).toEqual({
       runId: 2,
       red: []
     })
@@ -1223,18 +1236,40 @@ describe("how main stands, from its push runs newest first", () => {
 
   it("leaves out the night's jobs that only report", () => {
     const reading = ended("Reading for the weekly CI relevance report, step 2")("cancelled")
-    expect(redOf(mainRunOf([spoken(1)([...code, reading])]))).toEqual({ runId: 1, red: [] })
+    expect(redOf(standing([spoken(1)([...code, reading])]))).toEqual({ runId: 1, red: [] })
   })
 
   it("asks nothing of a push before a green night, which ran every check since", () => {
     const pushes = A.map([9, 7, 3], (runId) => night({ runId, attempt: 1, state: "failure" }))
-    const kept = (last: O.Option<RunAttempt>) =>
-      A.map(sinceNight({ attempts: pushes, night: last }), (run) => run.runId)
-    expect(kept(O.some(night({ runId: 5, attempt: 1, state: "success" })))).toEqual([9, 7])
+    const kept = (...nights: Parameters<typeof sinceNight>[0]["nights"]) =>
+      A.map(sinceNight({ attempts: pushes, nights }), (run) => run.runId)
+    expect(kept(spoken(5)(code))).toEqual([9, 7])
     // The newest push speaks for itself, and a red night clears nothing.
-    expect(kept(O.some(night({ runId: 12, attempt: 1, state: "success" })))).toEqual([9])
-    expect(kept(O.some(night({ runId: 5, attempt: 1, state: "failure" })))).toEqual([9, 7, 3])
-    expect(kept(O.none())).toEqual([9, 7, 3])
+    expect(kept(spoken(12)(code))).toEqual([9])
+    const redNight = [...code, ended("The model's proofs")("failure")]
+    expect(kept(spoken(5)(redNight))).toEqual([9, 7, 3])
+    expect(kept()).toEqual([9, 7, 3])
+    // Nor does it take back what a green one before it cleared.
+    expect(kept(spoken(8)(redNight), spoken(5)(code))).toEqual([9, 7])
+    // One that failed only where it reports is as good as green, as it is where the gate reads the night itself.
+    const report = ended("Fallow similar code, part 4 of 8")("failure")
+    expect(kept(spoken(5)([...code, report]))).toEqual([9, 7])
+    // One that failed and lists no red job says nothing: GitHub gives such a run when it cannot read the workflow.
+    const failed = night({ runId: 5, attempt: 1, state: "failure" })
+    expect(kept({ attempt: failed, jobs: [] })).toEqual([9, 7, 3])
+    expect(kept({ attempt: failed, jobs: code })).toEqual([9, 7, 3])
+    // A cancelled one shows the jobs it never came to as skipped, which says nothing.
+    const cut = { attempt: night({ runId: 5, attempt: 1, state: "cancelled" }), jobs: [ended("The laws")("skipped")] }
+    expect(kept(cut)).toEqual([9, 7, 3])
+  })
+
+  it("is red where the newest run ended red and lists no red job", () => {
+    const failed = { attempt: night({ runId: 4, attempt: 1, state: "failure" }), jobs: [] }
+    const red = ["the run itself, which lists no red job"]
+    expect(redOf(standing([failed]))).toEqual({ runId: 4, red })
+    expect(redOf(standing([{ ...failed, jobs: code }]))).toEqual({ runId: 4, red })
+    // A later green push says nothing of what it would have checked.
+    expect(redOf(standing([spoken(5)(code), failed]))).toEqual({ runId: 4, red })
   })
 
   it("reads back to the oldest red run, and the newest alone when none is", () => {
@@ -1247,6 +1282,258 @@ describe("how main stands, from its push runs newest first", () => {
     ])
     expect(read([])).toEqual([])
   })
+})
+
+/** One turbo run's summary, as turbo writes it: each task with its exit code, or with no end when turbo never came to it. */
+const turboRun = (tasks: Readonly<Record<string, number | null>>): TurboRun.Encoded => {
+  const failed = A.length(A.filter(R.values(tasks), (exitCode) => exitCode !== 0))
+  return {
+    execution: { exitCode: failed === 0 ? 0 : 1, attempted: R.size(tasks), failed },
+    tasks: A.map(R.toEntries(tasks), ([taskId, exitCode]) => ({ taskId, directory: "", execution: { exitCode } }))
+  }
+}
+
+describe("a red job at its turbo work, and the later green jobs of its checks", () => {
+  const DRIVERS = "Check, test and build (drivers but github-actions)"
+  const SCREENS = "Check and test the catalog's screens"
+  const GRID = "Slow tests (app-map, small packages and the data grid)"
+  const TYPING = "Type on the data grid"
+  type Steps = ReadonlyArray<{ readonly name: string; readonly conclusion: string }>
+  /** A job of `parts`: how its turbo work ended, and the steps beside it. */
+  const part = (fields: {
+    readonly name: string
+    readonly conclusion: string
+    readonly work: string
+    readonly beside?: Steps
+  }) => ({
+    name: `Fleet / ${fields.name}`,
+    status: "completed",
+    conclusion: fields.conclusion,
+    steps: [
+      { name: "Set up job", conclusion: "success" },
+      { name: WORK_STEP, conclusion: fields.work },
+      ...O.getOrElse(O.fromUndefinedOr(fields.beside), (): Steps => [])
+    ]
+  })
+  const redAtWork = (name: string) => part({ name, conclusion: "failure", work: "failure" })
+  const green = (name: string) => part({ name, conclusion: "success", work: "success" })
+  const spoken = (runId: number) => (jobs: ReadonlyArray<typeof endedJob>) => ({
+    attempt: night({
+      runId,
+      attempt: 1,
+      state: A.every(jobs, (job) => job.conclusion === "success") ? "success" : "failure"
+    }),
+    jobs
+  })
+  type Tasks = { readonly failed?: ReadonlyArray<string>; readonly passed?: ReadonlyArray<string> }
+  /** What was read of one job's kept times, or, with no tasks named, that they could not be read. */
+  const read = (at: { readonly runId: number; readonly name: string; readonly tasks?: Tasks }) =>
+    [
+      jobKey({ runId: at.runId, attempt: 1, name: `Fleet / ${at.name}` }),
+      O.map(O.fromUndefinedOr(at.tasks), ({ failed = [], passed = [] }) => ({ failed, passed }))
+    ] as const
+  type Given = {
+    readonly spoken: Parameters<typeof mainRunOf>[0]["spoken"]
+    readonly kept: ReadonlyArray<ReturnType<typeof read>>
+  }
+  /** The run that speaks for main, its red jobs, and those that unread times keep red. */
+  const stands = (given: Given) =>
+    MainRun.match(mainRunOf({ spoken: given.spoken, kept: HashMap.fromIterable(given.kept) }), {
+      None: () => ({ runId: 0, red: A.empty<string>(), unread: A.empty<string>() }),
+      Found: ({ runId, jobs, unread }) => ({
+        runId,
+        red: A.map(
+          A.filter(jobs, (job) => job.state === "Red"),
+          (job) => job.name
+        ),
+        unread
+      })
+    })
+  const wanted = (given: Given) =>
+    A.map(
+      readingsWanted({ spoken: given.spoken, kept: HashMap.fromIterable(given.kept) }),
+      ({ runId, name }) => `${runId} ${name}`
+    )
+  const redDrivers = { runId: 1, name: DRIVERS, tasks: { failed: ["@beep/tika#test"], passed: ["@beep/csv#test"] } }
+  const mended = (runId: number) => ({ runId, red: [], unread: [] })
+  const stillRed = (name: string) => ({ runId: 1, red: [`Fleet / ${name}`], unread: [] })
+
+  it("stay red behind a green one the plan gave another workspace, and clear where the failed task passed", () => {
+    const runs = [spoken(2)([green(DRIVERS)]), spoken(1)([redAtWork(DRIVERS)])]
+    const elsewhere = read({ runId: 2, name: DRIVERS, tasks: { passed: ["@beep/csv#test"] } })
+    expect(stands({ spoken: runs, kept: [read(redDrivers), elsewhere] })).toEqual(stillRed(DRIVERS))
+    const there = read({ runId: 2, name: DRIVERS, tasks: { passed: ["@beep/tika#test"] } })
+    expect(stands({ spoken: runs, kept: [read(redDrivers), there] })).toEqual(mended(2))
+  })
+
+  it("clear once every failed task passed, in as many later jobs as it takes, a red one among them", () => {
+    const failed = ["@beep/tika#check", "@beep/tika#test"]
+    const kept = [
+      read({ runId: 1, name: DRIVERS, tasks: { failed } }),
+      read({ runId: 2, name: DRIVERS, tasks: { passed: A.take(failed, 1) } }),
+      read({ runId: 3, name: DRIVERS, tasks: { passed: A.drop(failed, 1) } })
+    ]
+    const older = [spoken(2)([green(DRIVERS)]), spoken(1)([redAtWork(DRIVERS)])]
+    expect(stands({ spoken: older, kept })).toEqual(stillRed(DRIVERS))
+    expect(stands({ spoken: [spoken(3)([green(DRIVERS)]), ...older], kept })).toEqual(mended(3))
+    // The push that mended these tasks broke another, and the push that mended that one ran it alone.
+    const broke = read({ runId: 3, name: DRIVERS, tasks: { failed: ["@beep/csv#test"], passed: failed } })
+    const alone = read({ runId: 4, name: DRIVERS, tasks: { passed: ["@beep/csv#test"] } })
+    const runs = [spoken(4)([green(DRIVERS)]), spoken(3)([redAtWork(DRIVERS)]), ...older]
+    expect(stands({ spoken: runs, kept: [...A.take(kept, 2), broke, alone] })).toEqual(mended(4))
+    // The one between them could not be read, which changes nothing once a later one shows every task passed.
+    expect(stands({ spoken: runs, kept: [...A.take(kept, 1), broke, alone] })).toEqual(mended(4))
+  })
+
+  it("clear a packed job by the check whose task failed, without the other check it held", () => {
+    const packed = `${DRIVERS} + ${SCREENS}`
+    const red = spoken(1)([redAtWork(packed)])
+    const failed = read({ ...redDrivers, name: packed })
+    const drivers = read({ runId: 2, name: DRIVERS, tasks: { passed: ["@beep/tika#test"] } })
+    expect(stands({ spoken: [spoken(2)([green(DRIVERS)]), red], kept: [failed, drivers] })).toEqual(mended(2))
+    const screens = read({ runId: 2, name: SCREENS, tasks: { passed: ["@beep/csv#test"] } })
+    expect(stands({ spoken: [spoken(2)([green(SCREENS)]), red], kept: [failed, screens] })).toEqual(stillRed(packed))
+  })
+
+  it("owe a step that failed beside the turbo work, until a step of its name succeeds in a job of the check", () => {
+    const typed = (conclusion: string) => (typing: string) =>
+      part({ name: GRID, conclusion, work: "success", beside: [{ name: TYPING, conclusion: typing }] })
+    const red = spoken(1)([typed("failure")("failure")])
+    const skipped = [spoken(2)([typed("success")("skipped")]), red]
+    expect(stands({ spoken: skipped, kept: [] })).toEqual(stillRed(GRID))
+    expect(stands({ spoken: [spoken(3)([typed("success")("success")]), ...skipped], kept: [] })).toEqual(mended(3))
+    // The step alone is owed, so no kept times are asked for.
+    expect(wanted({ spoken: skipped, kept: [] })).toEqual([])
+  })
+
+  it("stay red when stopped at a step after the work, since the steps after it never ran and none says so", () => {
+    const APP = "Check, test and build of the app"
+    const packed = `${GRID} + ${APP}`
+    const VERIFY = "Verify kit and Result controls in Chromium"
+    const stopped = (conclusion: string) => (ends: readonly [string, string]) =>
+      part({
+        name: packed,
+        conclusion,
+        work: "success",
+        beside: A.zipWith([VERIFY, TYPING], ends, (name, end) => ({ name, conclusion: end }))
+      })
+    const verified = part({
+      name: APP,
+      conclusion: "success",
+      work: "success",
+      beside: [
+        { name: VERIFY, conclusion: "success" },
+        { name: TYPING, conclusion: "skipped" }
+      ]
+    })
+    const untold = { ...stillRed(packed), unread: [`Fleet / ${packed}`] }
+    const cancelled = spoken(1)([stopped("cancelled")(["cancelled", "skipped"])])
+    expect(stands({ spoken: [spoken(3)([verified]), cancelled], kept: [] })).toEqual(untold)
+    // A lost runner leaves the step it was at with no end, and every step after it.
+    const ends = (conclusion: string) => spoken(1)([stopped(conclusion)(["skipped", "skipped"])])
+    // One cancelled between two steps shows none as cancelled: those it never came to read as skipped.
+    expect(stands({ spoken: [spoken(3)([verified]), ends("cancelled")], kept: [] })).toEqual(untold)
+    const lost = spoken(1)([stopped("failure")(["", ""])])
+    expect(stands({ spoken: [spoken(3)([verified]), lost], kept: [] })).toEqual(untold)
+  })
+
+  it("owe their checks by name alone when they failed before their work, as a job of the laws does", () => {
+    const setUp = spoken(1)([part({ name: DRIVERS, conclusion: "failure", work: "skipped" })])
+    expect(stands({ spoken: [spoken(2)([endedJob]), setUp], kept: [] })).toEqual(stillRed(DRIVERS))
+    const runs = [spoken(2)([green(DRIVERS)]), setUp]
+    expect(stands({ spoken: runs, kept: [] })).toEqual(mended(2))
+    expect(wanted({ spoken: runs, kept: [] })).toEqual([])
+    const law = [spoken(2)([endedJob]), spoken(1)([{ ...endedJob, conclusion: "failure" }])]
+    expect(stands({ spoken: law, kept: [] })).toEqual(mended(2))
+    expect(wanted({ spoken: law, kept: [] })).toEqual([])
+  })
+
+  it("stay red, and say so, where kept times cannot be read: the red job's, a later one's, or a stopped job's", () => {
+    const unread = { ...stillRed(DRIVERS), unread: [`Fleet / ${DRIVERS}`] }
+    const runs = [spoken(2)([green(DRIVERS)]), spoken(1)([redAtWork(DRIVERS)])]
+    const later = read({ runId: 2, name: DRIVERS, tasks: { passed: ["@beep/tika#test"] } })
+    expect(stands({ spoken: runs, kept: [read({ runId: 1, name: DRIVERS }), later] })).toEqual(unread)
+    expect(stands({ spoken: runs, kept: [read(redDrivers), read({ runId: 2, name: DRIVERS })] })).toEqual(unread)
+    // Times that name no failure, though the work failed, are not the times of what failed.
+    const passing = read({ runId: 1, name: DRIVERS, tasks: { passed: ["@beep/tika#test"] } })
+    expect(stands({ spoken: runs, kept: [passing, later] })).toEqual(unread)
+    const stopped = spoken(1)([part({ name: DRIVERS, conclusion: "cancelled", work: "cancelled" })])
+    const cut = [spoken(2)([green(DRIVERS)]), stopped]
+    expect(stands({ spoken: cut, kept: [] })).toEqual(unread)
+    expect(wanted({ spoken: cut, kept: [] })).toEqual([])
+  })
+
+  it("name a new night as the way out of a red night whose mend has landed", () => {
+    const refusal = mainRedFor({
+      main: MainRun.cases.None.make({}),
+      night: MainRun.cases.Found.make({ runId: 7, head: MAIN_A, jobs: [red(DRIVERS)], unread: [], older: false }),
+      number: 452,
+      mends: []
+    }).pipe(O.getOrElse(() => ""))
+    expect(refusal).toContain("`gh run rerun 7 --failed` clears it")
+    expect(refusal).toContain("If its mend has landed, `gh workflow run ci.yml --ref main` asks for a night")
+  })
+
+  it("name the ways out in the gate's refusal of an older red run, and which job nobody can tell mended", () => {
+    const refusal = (found: { readonly unread: ReadonlyArray<string>; readonly older: boolean }) =>
+      mainRedFor({
+        main: MainRun.cases.Found.make({ runId: 1, head: MAIN_A, jobs: [red(DRIVERS)], ...found }),
+        night: MainRun.cases.None.make({}),
+        number: 452,
+        mends: []
+      }).pipe(O.getOrElse(() => ""))
+    const older = refusal({ unread: [], older: true })
+    expect(older).toContain("a green night clears it, and `gh workflow run ci.yml --ref main` asks for one now")
+    expect(older).toContain("if it was a flake, `gh run rerun 1 --failed` does")
+    expect(older).not.toContain("cannot be told")
+    expect(refusal({ unread: [DRIVERS], older: true })).toContain(`What "${DRIVERS}" still owes cannot be told`)
+    // The newest run speaks for itself, so no night clears it: a merge mends it, or a rerun when it was a flake.
+    const newest = refusal({ unread: [], older: false })
+    expect(newest).not.toContain("green night")
+    expect(newest).toContain("If it was a flake, `gh run rerun 1 --failed` clears it")
+    const spokenRed = spoken(1)([redAtWork(DRIVERS)])
+    const olderOf = (given: Given["spoken"]) =>
+      MainRun.match(mainRunOf({ spoken: given, kept: HashMap.empty() }), {
+        None: () => false,
+        Found: (run) => run.older
+      })
+    expect([olderOf([spokenRed]), olderOf([spoken(2)([green(SCREENS)]), spokenRed])]).toEqual([false, true])
+  })
+
+  it("ask for the red job's times first, then the later green ones of its checks, and for none twice", () => {
+    const runs = [
+      spoken(4)([endedJob]),
+      spoken(3)([green(`${DRIVERS} + ${SCREENS}`)]),
+      spoken(2)([green(DRIVERS), green(SCREENS)]),
+      spoken(1)([redAtWork(DRIVERS), redAtWork(GRID)])
+    ]
+    expect(wanted({ spoken: runs, kept: [] })).toEqual([`1 Fleet / ${DRIVERS}`])
+    const first = [read(redDrivers)]
+    const second = [`3 Fleet / ${DRIVERS} + ${SCREENS}`, `2 Fleet / ${DRIVERS}`]
+    expect(wanted({ spoken: runs, kept: first })).toEqual(second)
+    const both = [
+      ...first,
+      read({ runId: 3, name: `${DRIVERS} + ${SCREENS}` }),
+      read({ runId: 2, name: DRIVERS, tasks: {} })
+    ]
+    expect(wanted({ spoken: runs, kept: both })).toEqual([])
+    expect(wanted({ spoken: runs, kept: [read({ runId: 1, name: DRIVERS })] })).toEqual([])
+    // A newest run that is red speaks for itself.
+    expect(wanted({ spoken: [spoken(5)([redAtWork(SCREENS)]), ...runs], kept: [] })).toEqual([])
+  })
+
+  it.effect(
+    "read turbo's summaries: a task with an end of 0 passed, one with another or none failed, in any run of the job",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const runs = yield* Effect.forEach(
+        [turboRun({ "a#test": 0, "b#test": 1, "c#test": null, "d#build": 0 }), turboRun({ "a#test": 0, "d#build": 2 })],
+        (run) => TurboRun.FromJson.decodeEffect(json(run)),
+        { concurrency: 1 }
+      )
+      expect(keptTasksOf(runs)).toEqual({ failed: ["b#test", "c#test", "d#build"], passed: ["a#test"] })
+      expect(keptTasksOf([])).toEqual({ failed: [], passed: [] })
+    })
+  )
 })
 
 describe("the attempt that speaks for main, of its runs newest first and their attempts latest first", () => {
@@ -1423,7 +1710,24 @@ describe("what the service reads of main, one call at a time", () => {
       ])
       const main = yield* read
       expect(main).toEqual({ runId: 5, red: [] })
-      expect(A.filter(MutableRef.get(asked), Str.startsWith("jobs"))).toEqual(["jobs 5"])
+      expect(A.filter(MutableRef.get(asked), Str.startsWith("jobs"))).toEqual(["jobs 4", "jobs 5"])
+    })
+  )
+
+  it.effect(
+    "keeps a red push cleared by a green night when the next night is red for another reason, and reads no night before that green one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { read, asked } = mainWith([
+        { id: 7, conclusion: "success", domains: "success" },
+        { id: 6, event: "schedule", conclusion: "failure", domains: "success" },
+        { id: 5, event: "schedule", conclusion: "success", domains: "success" },
+        { id: 4, event: "schedule", conclusion: "success", domains: "success" },
+        { id: 3, conclusion: "failure", laws: "success", domains: "failure" },
+        { id: 2, event: "schedule", conclusion: "success", domains: "success" }
+      ])
+      const main = yield* read
+      expect(main).toEqual({ runId: 7, red: [] })
+      expect(A.filter(MutableRef.get(asked), Str.startsWith("jobs"))).toEqual(["jobs 6", "jobs 5", "jobs 7"])
     })
   )
 
@@ -1435,6 +1739,193 @@ describe("what the service reads of main, one call at a time", () => {
       expect(cut).toEqual({ runId: 5, red: ["Fleet / The root laws"] })
       const waited = yield* mainWith([{ id: 5, conclusion: "cancelled", domains: "success", held: false }, older]).read
       expect(waited).toEqual({ runId: 4, red: [] })
+    })
+  )
+})
+
+describe("the kept turbo times the service reads for main", () => {
+  const DRIVERS = "Check, test and build (drivers but github-actions)"
+  const ARTIFACT = "turbo-runs-rest-drivers"
+  const FAILED = "@beep/tika#test"
+  /** GitHub holding push runs, newest first, each with one job, and what turbo kept of it; none for times expired. */
+  const pushes = (
+    runs: ReadonlyArray<{
+      readonly id: number
+      readonly conclusion: string
+      readonly kept: O.Option<string>
+      /** The check its one job holds; the drivers' where none is named. */
+      readonly check?: string
+      /** The attempt that speaks, with the artifacts the run holds by the minute each was uploaded. */
+      readonly rerun?: { readonly attempt: number; readonly held: ReadonlyArray<readonly [string, number]> }
+    }>
+  ) => {
+    const downloads = MutableRef.make(A.empty<string>())
+    const page = {
+      workflow_runs: A.map(runs, ({ id, conclusion, rerun }) => ({
+        id,
+        head_sha: MAIN_A,
+        run_attempt: rerun?.attempt ?? 1,
+        status: "completed",
+        conclusion
+      }))
+    }
+    const nameOf = (run: { readonly check?: string }) => `Fleet / ${run.check ?? DRIVERS}`
+    const viewed = (run: { readonly conclusion: string; readonly check?: string }) => ({
+      jobs: [
+        {
+          name: nameOf(run),
+          status: "completed",
+          conclusion: run.conclusion,
+          steps: [{ name: WORK_STEP, conclusion: run.conclusion }]
+        }
+      ]
+    })
+    const answered = (fields: { readonly code: number; readonly stdout: string; readonly stderr: string }) =>
+      toolAnswer({ ...fields, bytes: new TextEncoder().encode(fields.stdout) })
+    const said = (value: unknown) => answered({ code: 0, stdout: json(value), stderr: "" })
+    const runOf = (id: string) => O.getOrThrow(A.findFirst(runs, (run) => `${run.id}` === id))
+    const minute = (at: number) => `2026-12-29T10:${Str.padStart(2, "0")(`${at}`)}:00Z`
+    /** What a rerun's job and artifact listings say: the job of the attempt that speaks ran from 10:20 to 10:30. */
+    const listed = (asking: string) => {
+      const [, after = ""] = Str.split("/actions/runs/")(asking)
+      const run = runOf(A.headNonEmpty(Str.split("/")(after)))
+      const lines = Str.includes("/jobs?")(asking)
+        ? [json({ name: nameOf(run), started_at: minute(20), completed_at: minute(30) })]
+        : A.map(run.rerun?.held ?? [], ([name, at]) => json({ name, created_at: minute(at) }))
+      return answered({ code: 0, stdout: A.join(lines, "\n"), stderr: "" })
+    }
+    const github = MergeGitHubLive.pipe(
+      Layer.provide(
+        Layer.unwrap(
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem
+            const path = yield* Path.Path
+            const downloaded = Effect.fnUntraced(function* (
+              args: ReadonlyArray<string>
+            ): Effect.fn.Return<ReturnType<typeof answered>> {
+              MutableRef.update(downloads, A.append(A.join(A.appendAll(A.take(args, 3), A.drop(args, 5)), " ")))
+              const { kept } = runOf(args[2] ?? "")
+              if (O.isNone(kept)) return answered({ code: 1, stdout: "", stderr: "no valid artifacts found" })
+              yield* fs.writeFileString(path.join(args[4] ?? "", "run.json"), kept.value).pipe(Effect.orDie)
+              return answered({ code: 0, stdout: "", stderr: "" })
+            })
+            return repoRunLayer((_, args) => {
+              const [first = "", second = "", id = ""] = args
+              if (second === "download") return downloaded(args)
+              if (first !== "api") return Effect.succeed(said(viewed(runOf(id))))
+              if (Str.includes("/actions/runs/")(second)) return Effect.succeed(listed(second))
+              return Effect.succeed(
+                said(
+                  Str.includes("event=push&")(second) && Str.endsWith("page=1")(second) ? page : { workflow_runs: [] }
+                )
+              )
+            })
+          })
+        )
+      )
+    )
+    /** Asks how main stands twice, as the gate does around a check here. */
+    const asking = Effect.gen(function* () {
+      const built = yield* Layer.build(github)
+      const { mainRun } = Context.get(built, MergeGitHub)
+      yield* mainRun
+      const main = yield* mainRun
+      return MainRun.match(main, {
+        None: () => ({ runId: 0, unread: A.empty<string>() }),
+        Found: ({ runId, unread }) => ({ runId, unread })
+      })
+    })
+    return { read: inTree({}, asking), downloads }
+  }
+  const asked = (runId: number) => `run download ${runId} --name ${ARTIFACT}`
+  const redRun = { id: 1, conclusion: "failure", kept: O.some(json(turboRun({ [FAILED]: 1, "@beep/csv#test": 0 }))) }
+  const passedRun = (id: number) => (task: string) => ({
+    id,
+    conclusion: "success",
+    kept: O.some(json(turboRun({ [task]: 0 })))
+  })
+
+  it.effect(
+    "are the red job's and then each later green one's, once however often the gate asks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const other = pushes([passedRun(2)("@beep/csv#test"), redRun])
+      const narrowed = yield* other.read
+      expect(narrowed).toEqual({ runId: 1, unread: [] })
+      expect(MutableRef.get(other.downloads)).toEqual([asked(1), asked(2)])
+      const mending = pushes([passedRun(2)(FAILED), redRun])
+      const mended = yield* mending.read
+      expect(mended).toEqual({ runId: 2, unread: [] })
+      expect(MutableRef.get(mending.downloads)).toEqual([asked(1), asked(2)])
+    })
+  )
+
+  it.effect(
+    "are those of the attempt that speaks, and nobody's where the run holds two of one name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const rerunWith = (held: ReadonlyArray<readonly [string, number]>) =>
+        pushes([passedRun(2)(FAILED), { ...redRun, rerun: { attempt: 2, held } }])
+      const again = rerunWith([
+        [ARTIFACT, 5],
+        [`${ARTIFACT}-attempt-2`, 29]
+      ])
+      const mended = yield* again.read
+      expect(mended).toEqual({ runId: 2, unread: [] })
+      expect(MutableRef.get(again.downloads)).toEqual([`${asked(1)}-attempt-2`, asked(2)])
+      // A job the attempt did not run again keeps the times of the attempt it ran in.
+      const once = rerunWith([[ARTIFACT, 29]])
+      yield* once.read
+      expect(MutableRef.get(once.downloads)).toEqual([asked(1), asked(2)])
+      // Runs made before the names told attempts apart.
+      const twice = rerunWith([
+        [ARTIFACT, 5],
+        [ARTIFACT, 29]
+      ])
+      const untold = yield* twice.read
+      expect(untold).toEqual({ runId: 1, unread: [`Fleet / ${DRIVERS}`] })
+      expect(MutableRef.get(twice.downloads)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "are not missed of a later job that keeps none, one of browser journeys alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const journeys = "Browser accounts and handoff"
+      const third = "The CLI's tests, the third of three sets"
+      const packed = { ...redRun, check: `${journeys} + ${third}` }
+      const later = { ...passedRun(2)("none"), check: journeys }
+      const left = yield* pushes([later, packed]).read
+      expect(left).toEqual({ runId: 1, unread: [] })
+    })
+  )
+
+  it.effect(
+    "are not asked for while no run is red, nor of a red run no later one shares a check with",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const green = pushes([passedRun(2)(FAILED), passedRun(1)(FAILED)])
+      const nothingRed = yield* green.read
+      expect(nothingRed).toEqual({ runId: 2, unread: [] })
+      expect(MutableRef.get(green.downloads)).toEqual([])
+      const alone = pushes([redRun])
+      const nothingLater = yield* alone.read
+      expect(nothingLater).toEqual({ runId: 1, unread: [] })
+      expect(MutableRef.get(alone.downloads)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "leave main red, and fail nothing, when GitHub holds none or a summary does not read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const passedLater = passedRun(2)(FAILED)
+      const reads = yield* Effect.forEach(
+        [
+          [passedLater, { ...redRun, kept: O.none() }],
+          [{ ...passedLater, kept: O.none() }, redRun],
+          [passedLater, { ...redRun, kept: O.some("{") }]
+        ],
+        (runs) => pushes(runs).read,
+        { concurrency: 1 }
+      )
+      expect(reads).toEqual(A.replicate({ runId: 1, unread: [`Fleet / ${DRIVERS}`] }, 3))
     })
   )
 })
