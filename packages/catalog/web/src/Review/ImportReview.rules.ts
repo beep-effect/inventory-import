@@ -381,6 +381,28 @@ export const toRegionProblem: {
 )
 
 /**
+ * The problem still open on a row after its typed values were checked again.
+ *
+ * **Details**
+ *
+ * The check reads the typed values and never asks keep-or-replace. A row whose own problem is that question keeps
+ * it, with its stored values, until the person answers: a typed value settles nothing about the stored item.
+ *
+ * @category getters
+ */
+export const openAfterRecheck = (input: {
+  readonly checked: O.Option<RegionProblem>
+  readonly row: ReviewRow
+  readonly cells: R.ReadonlyRecord<string, string>
+}): O.Option<RegionProblem> =>
+  O.orElse(input.checked, () =>
+    O.filter(
+      ReviewRow.problemOf(input.row),
+      ({ kind }) => ProblemKindId.is.Changed(kind) && !O.exists(R.get(input.cells, storedChoice), isStoredAnswer)
+    )
+  )
+
+/**
  * A row's reason on screen: its first problem's sentence and, when the row has more, how many more wait behind it
  * (`ReviewedRow.reasons` holds one sentence per problem). They come up one at a time as each is settled.
  *

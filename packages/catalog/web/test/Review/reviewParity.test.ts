@@ -28,6 +28,7 @@ import {
 } from "@inventory/catalog-domain/Review/Review.rules"
 import { storedChoice } from "@inventory/catalog-web/Review/ImportReview.data"
 import {
+  openAfterRecheck,
   regionKinds,
   regionRivalGroups,
   toRegionDecisions,
@@ -86,13 +87,10 @@ const screen: {
   const input = { ...noHistory, table, choices: [], storedItems }
   const check = recheckRow({ ...input, formatters: englishReviewFormatters })
   const recheck = (asked: { readonly row: ReviewRow; readonly cells: R.ReadonlyRecord<string, string> }) => {
-    const checked = check({ id: asked.row.id, values: asked.cells })
-    const answered = asked.cells[storedChoice] === "Keep" || asked.cells[storedChoice] === "Replace"
-    if (O.exists(checked, ({ problem }) => problem.kind === "Changed") && answered)
-      return ReviewRow.problemOf(asked.row)
-    return O.map(checked, ({ problem, rivalGroups }) =>
+    const checked = O.map(check({ id: asked.row.id, values: asked.cells }), ({ problem, rivalGroups }) =>
       toRegionProblem(problem, { withoutRivals: false, groups: regionRivalGroups(rivalGroups), stored: [] })
     )
+    return openAfterRecheck({ checked, row: asked.row, cells: asked.cells })
   }
   // As the review step holds them: the server's shape, and the region's state restored from the region's shape.
   let decisions: SavedDecisions = firstDecisions({ table, choices: [], mode, itemsOf: itemsOfRow })
@@ -608,6 +606,16 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         expect(current.rows[0]?.update).toBe(answer === "Replace")
         s.press({ type: "Undo" as const })
         expect(s.agree().current.rows[0]?.status).toBe("Needs")
+        // A value typed on the row settles nothing about the stored item: it waits, with both values, until answered.
+        s.press({ type: "Edit" as const, rowId: "row-2", column: "quantityOnHand", value: "7" })
+        const typed = s.agree().views[0]
+        assertDefined(typed)
+        expect(typed.status).toBe("Needs")
+        expect(O.flatMap(RowView.openProblem(typed), (problem) => Problem.columnOf(problem))).toEqual(
+          O.some(storedChoice)
+        )
+        s.press({ type: "Edit" as const, rowId: "row-2", column: storedChoice, value: answer })
+        expect(s.agree().current.rows[0]?.status).toBe(answer === "Keep" ? "Already" : "Ready")
       }
     })
   )
