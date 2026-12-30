@@ -12,6 +12,8 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 
+import { sql } from "drizzle-orm"
+
 import type { Builders, DatabaseShape } from "@beep/pglite/Database"
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
 
@@ -37,25 +39,15 @@ export class Disk extends Context.Service<Disk, DiskShape>()($I.id("Disk")) {}
 
 const refusedAsFull = () => DatabaseFailure.make({ during: "Transaction", because: "Full" })
 
-/** The same builders, which say when one of them is asked for a change. */
-const watched = (input: { readonly tx: Builders; readonly changes: () => void }): Builders => {
-  const { changes, tx } = input
-  return {
-    select: tx.select.bind(tx),
-    get insert() {
-      changes()
-      return tx.insert.bind(tx)
-    },
-    get update() {
-      changes()
-      return tx.update.bind(tx)
-    },
-    get delete() {
-      changes()
-      return tx.delete.bind(tx)
-    }
-  }
-}
+/** Whether the transaction changed a row: PostgreSQL numbers a transaction only when it first writes. */
+const hasChanged = Effect.fnUntraced(function* (tx: Builders): Effect.fn.Return<boolean, DatabaseFailure> {
+  const written = sql<boolean>`pg_current_xact_id_if_assigned() IS NOT NULL`
+  const rows = yield* tx
+    .select({ written })
+    .from(sql`(SELECT 1) AS once`)
+    .pipe(Effect.mapError(() => DatabaseFailure.make({ during: "Transaction" })))
+  return A.some(rows, (row) => row.written)
+})
 
 const database = Effect.gen(function* (): Effect.fn.Return<DatabaseShape, never, Database | Disk> {
   const real = yield* Database
@@ -92,15 +84,13 @@ const database = Effect.gen(function* (): Effect.fn.Return<DatabaseShape, never,
     run: (tx: Builders) => Effect.Effect<T, E, Env>
   ): Effect.fn.Return<T, DatabaseFailure, Env> {
     const opened = yield* MutableRef.get(disk.access).pipe(Effect.fromOption, Effect.mapError(refusedAsFull))
-    const changed = MutableRef.make(false)
     const refused = MutableRef.make(false)
-    const store = Effect.suspend(() => {
-      MutableRef.set(refused, changed.current && (disk.full.current || opened === "Reading"))
-      return refused.current ? Effect.fail(refusedAsFull()) : Effect.void
+    const store = Effect.fnUntraced(function* (tx: Builders): Effect.fn.Return<void, DatabaseFailure> {
+      const changed = yield* hasChanged(tx)
+      MutableRef.set(refused, changed && (disk.full.current || opened === "Reading"))
+      if (refused.current) return yield* refusedAsFull()
     })
-    const done = real.transaction((tx) =>
-      run(watched({ tx, changes: () => MutableRef.set(changed, true) })).pipe(Effect.tap(store))
-    )
+    const done = real.transaction((tx) => run(tx).pipe(Effect.tap(() => store(tx))))
     return yield* done.pipe(
       Effect.mapError((failure) => {
         if (refused.current && opened === "Writing") MutableRef.set(disk.access, O.none())

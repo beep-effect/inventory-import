@@ -257,7 +257,7 @@ const failed = (input: {
 const reasonFor = (isFull: boolean): DatabaseFailure["because"] => (isFull ? "Full" : "Refused")
 const refusalOf = (files: O.Option<SavedFiles>) =>
   files.pipe(
-    O.flatMap((held) => held.refusedAsFull),
+    O.flatMap((held: SavedFiles) => held.refusedAsFull),
     O.map(reasonFor)
   )
 
