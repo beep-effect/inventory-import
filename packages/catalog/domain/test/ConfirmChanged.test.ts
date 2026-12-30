@@ -55,6 +55,7 @@ describe("a Confirm refused for a changed stored item", () => {
       itemsOf: itemsOfRow,
       choices: [],
       createdIds: [],
+      takenKeys: [],
       suggestions: [],
       storedItems: fields(stock),
       decisions: {

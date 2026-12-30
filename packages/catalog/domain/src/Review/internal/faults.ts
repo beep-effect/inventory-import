@@ -136,7 +136,7 @@ const discontinuedFault = (cell: {
  * })
  * const after = review({
  *   table, formatters: English.formatters, choices: [], decisions: {},
- *   storedItems: [], createdIds: [], suggestions: [], itemsOf: itemsOfRow
+ *   storedItems: [], takenKeys: [], createdIds: [], suggestions: [], itemsOf: itemsOfRow
  * })
  *
  * const reasons = after.rows[0]?.reasons ?? []
@@ -168,7 +168,7 @@ export const fault: {
    *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
    * })
    * const context = makeContext({
-   *   table, formatters: English.formatters, choices: [], storedItems: [], suggestions: [], itemsOf: () => []
+   *   table, formatters: English.formatters, choices: [], storedItems: [], takenKeys: [], suggestions: [], itemsOf: () => []
    * })
    * const row = O.getOrThrow(A.head(context.rows))
    * const after = fault("sku", row.file)(context)
@@ -199,7 +199,7 @@ export const fault: {
    *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
    * })
    * const context = makeContext({
-   *   table, formatters: English.formatters, choices: [], storedItems: [], suggestions: [], itemsOf: () => []
+   *   table, formatters: English.formatters, choices: [], storedItems: [], takenKeys: [], suggestions: [], itemsOf: () => []
    * })
    * const row = O.getOrThrow(A.head(context.rows))
    * const after = fault(context, "sku", row.file)

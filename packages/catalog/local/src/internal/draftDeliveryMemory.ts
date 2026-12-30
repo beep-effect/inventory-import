@@ -667,6 +667,7 @@ const reviewOf = (held: ServerImport): ImportReviewRead => {
   const { reads } = outOfForce({
     table: headTable(start),
     storedItems: [],
+    takenKeys: [],
     createdIds: [],
     suggestions: [],
     itemsOf: itemsOfRow,
@@ -725,6 +726,7 @@ const reviewOf = (held: ServerImport): ImportReviewRead => {
       rows: rowCount
     }),
     storedItems: [],
+    takenKeys: [],
     createdIds: [],
     suggestions: []
   })

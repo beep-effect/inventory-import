@@ -375,6 +375,13 @@ const lostConnection = RpcClientError.RpcClientError.make({
   })
 })
 
+/** An answer that came and could not be read, as the RPC client says of one cut off or over its limit. */
+const unread = RpcClientError.RpcClientError.make({
+  reason: RpcClientError.RpcClientDefect.make({ message: "Error decoding HTTP response", cause: undefined })
+})
+
+const neverRead = Stream.fail(unread)
+
 /** What the stub's `watch` answers. */
 type WatchAnswer = Stream.Stream<number, WatchError>
 
@@ -474,6 +481,45 @@ describe("a watched read whose connection was lost", () => {
       window.dispatchEvent(new Event("online"))
       yield* tick("1 second")
       expect([t.server.current.times, AsyncResult.value(t.read())]).toEqual([2, O.some(7)])
+      t.stop()
+    })
+  )
+
+  it.effect(
+    "whose answer cannot be read is asked for twice more, and then only when somebody asks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* watchedWorld(neverRead)
+      const tick = (by: Duration.Input) => TestClock.adjust(by)
+      // Other answers of the server do not hurry it.
+      yield* tick("1 second")
+      serverAnswered(200)
+      yield* settle
+      expect(t.server.current.times).toBe(1)
+      yield* tick("4 seconds")
+      expect(t.server.current.times).toBe(3)
+      window.dispatchEvent(new Event("online"))
+      serverAnswered(200)
+      yield* tick("5 minutes")
+      expect([t.server.current.times, t.failures()]).toEqual([3, 3])
+      t.stop()
+    })
+  )
+
+  it.effect(
+    "counts the answers that cannot be read from the last one that was",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* watchedWorld(neverRead)
+      const tick = (by: Duration.Input) => TestClock.adjust(by)
+      yield* tick("3 seconds")
+      expect(t.server.current.times).toBe(2)
+      // Read once, then cut off again: the two tries are there again.
+      const readOnce = Stream.concat(Stream.make(7), neverRead)
+      t.server.current = { ...t.server.current, answer: readOnce }
+      yield* tick("2 seconds")
+      expect([t.server.current.times, AsyncResult.value(t.read())]).toEqual([3, O.some(7)])
+      t.server.current = { ...t.server.current, answer: neverRead }
+      yield* tick("5 minutes")
+      expect(t.server.current.times).toBe(5)
       t.stop()
     })
   )

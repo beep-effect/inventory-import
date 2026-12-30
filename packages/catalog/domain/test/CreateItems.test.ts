@@ -521,6 +521,7 @@ const manyConfirmed = Effect.fnUntraced(function* (input: {
       itemsOf: itemsOfRow,
       choices: [],
       createdIds: [],
+      takenKeys: [],
       suggestions: [],
       decisions: {},
       storedItems: []

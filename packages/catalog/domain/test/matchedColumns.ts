@@ -178,6 +178,7 @@ export const read = (input: {
     table: given.table,
     storedItems: given.storedItems,
     createdIds: [],
+    takenKeys: [],
     suggestions: [],
     itemsOf: itemsOfRow,
     columnsAt: given.columnsAt,

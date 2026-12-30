@@ -489,6 +489,7 @@ export const importsEndpoints = Effect.gen(function* () {
             choices,
             decisions,
             storedItems,
+            takenKeys: [],
             createdIds,
             itemsOf,
             suggestions
@@ -780,6 +781,7 @@ export const importsEndpoints = Effect.gen(function* () {
             choices: reviewed.choices,
             decisions: reviewed.decisions,
             storedItems: A.map(items, fieldsOf),
+            takenKeys: [],
             createdIds: reviewed.createdIds,
             itemsOf,
             suggestions: reviewed.suggestions

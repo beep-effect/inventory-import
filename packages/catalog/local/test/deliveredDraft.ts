@@ -141,6 +141,7 @@ const cellOf = ({ kept, field }: { readonly kept: KeptDraft; readonly field: Fie
     choices,
     decisions,
     storedItems: [],
+    takenKeys: [],
     createdIds: [],
     suggestions: [],
     itemsOf: itemsOfRow

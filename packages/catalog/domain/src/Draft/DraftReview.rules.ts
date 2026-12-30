@@ -81,6 +81,7 @@ export const reviewDraft = (input: {
       const current = review({
         formatters: englishReviewFormatters,
         ...compared,
+        takenKeys: [],
         table,
         choices,
         decisions,

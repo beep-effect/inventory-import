@@ -124,13 +124,14 @@ export const cellReads = (input: {
   readonly column: string
 }): O.Option<string> => {
   const { read, table, row, column } = input
-  const { choices, storedItems, createdIds, suggestions } = read
+  const { choices, storedItems, takenKeys, createdIds, suggestions } = read
   const shown = review({
     formatters: englishReviewFormatters,
     table,
     choices,
     decisions: R.fromIterableWith(read.decisions, (held) => [held.row, held.decision]),
     storedItems,
+    takenKeys,
     createdIds,
     suggestions,
     itemsOf: itemsOfRow
@@ -271,12 +272,13 @@ export const lostHold = (
   input: MatchAgainst & { readonly table: StagedTable; readonly columns: FieldColumns }
 ): O.Option<ChoiceHold> => {
   const { draft, read, allowed, field, mine, table, columns } = input
-  const { storedItems, createdIds, suggestions } = read
+  const { storedItems, takenKeys, createdIds, suggestions } = read
   const at = columnsNow(read)
   const next = MatchingColumns.make({ matching: at.matching + 1, change: read.place.change + 1, columns })
   const { takenBack } = outOfForce({
     table,
     storedItems,
+    takenKeys,
     createdIds,
     suggestions,
     itemsOf: itemsOfRow,
