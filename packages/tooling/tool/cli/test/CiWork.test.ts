@@ -23,6 +23,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
 import { ToolRun } from "../src/Tool.schema.ts"
 import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
@@ -161,10 +162,17 @@ describe("ciWorkStep", () => {
   }
 
   /** Each tool as it starts and as it ends, in order, where the tool of `fails` exits 1. */
-  const worked = (input: { readonly partitions: ReadonlyArray<PartitionId>; readonly fails: string }) =>
+  const worked = (input: {
+    readonly partitions: ReadonlyArray<PartitionId>
+    readonly fails: string
+    /** Whether the tool that fails writes turbo's record first. */
+    readonly records?: boolean
+  }) =>
     inTree(
       {},
       Effect.gen(function* () {
+        const repo = yield* Repo
+        const folder = repo.join(repo.root, ".turbo/runs")
         const events = yield* Ref.make(A.empty<string>())
         const spawner = ChildProcessSpawner.make(
           Effect.fnUntraced(function* (command): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle> {
@@ -173,6 +181,7 @@ describe("ciWorkStep", () => {
               O.match({ onNone: () => "", onSome: lineOf })
             )
             yield* Ref.update(events, A.append(`start ${line}`))
+            if (input.records === true) yield* repo.write(repo.join(folder, "3a.json"), "{}").pipe(Effect.orDie)
             // The tool gives way before it ends, so a second one would start here were any to run beside it.
             const exitCode = Effect.yieldNow.pipe(
               Effect.repeat({ times: 20 }),
@@ -200,7 +209,13 @@ describe("ciWorkStep", () => {
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
           Effect.result
         )
-        return { passed: Result.isSuccess(ended), events: yield* Ref.get(events), said: yield* printedSince(mark) }
+        const left = yield* repo.entries(folder)
+        return {
+          passed: Result.isSuccess(ended),
+          events: yield* Ref.get(events),
+          said: yield* printedSince(mark),
+          left: A.map(left, (entry) => entry.name)
+        }
       })
     )
 
@@ -221,6 +236,16 @@ describe("ciWorkStep", () => {
       expect(passed).toBe(false)
       expect(said).toContain("ci work mutants: failed, turbo exited 1")
       expect(said).not.toContain("ci work fold: failed")
+    })
+  )
+
+  it.effect(
+    "leaves a file for a partition that failed without a record of turbo's, and none for one that has its record",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
+      const died = yield* worked({ partitions: ["mutants", "fold"], fails: "mutants:sample" })
+      expect(died.left).toEqual(["mutants.no-record.json"])
+      const recorded = yield* worked({ partitions: ["mutants"], fails: "mutants:sample", records: true })
+      expect(recorded).toMatchObject({ passed: false, left: ["3a.json"] })
     })
   )
 })

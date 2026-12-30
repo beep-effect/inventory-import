@@ -19,6 +19,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { NO_RECORD_ENDING } from "../Check/CheckSummary.task.ts"
 
 /** What `gh run download` says when the run holds none of the artifacts named: GitHub no longer has them. */
 const noneHeld = (said: string): boolean =>
@@ -40,26 +41,29 @@ interface ArtifactsAsk<Summary> {
 interface HeldArtifact<Summary> {
   readonly artifact: string
   readonly summaries: ReadonlyArray<Summary>
+  /** Whether a check of the job failed and left no summary, so the summaries do not tell all that failed. */
+  readonly partial: boolean
 }
 
-/** Every turbo summary in a folder and the folders under it. */
+/** Every turbo summary in a folder and the folders under it, and whether a check that failed left none. */
 const summariesIn = Effect.fnUntraced(function* <Summary>(input: {
   readonly dir: string
   readonly summary: ArtifactsAsk<Summary>["summary"]
-}): Effect.fn.Return<ReadonlyArray<Summary>, RepoError, FileSystem.FileSystem | Path.Path> {
+}): Effect.fn.Return<Omit<HeldArtifact<Summary>, "artifact">, RepoError, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const names = yield* fs
     .readDirectory(input.dir, { recursive: true })
     .pipe(Effect.mapError(RepoError.fromPathError(input.dir)))
-  return yield* Effect.forEach(
-    A.filter(names, Str.endsWith(".json")),
+  const summaries = yield* Effect.forEach(
+    A.filter(names, (name) => Str.endsWith(".json")(name) && !Str.endsWith(NO_RECORD_ENDING)(name)),
     (name) => {
       const file = path.join(input.dir, name)
       return fs.readFileString(file).pipe(Effect.flatMap(input.summary), Effect.mapError(RepoError.fromPathError(file)))
     },
     { concurrency: 1 }
   )
+  return { summaries, partial: A.some(names, Str.endsWith(NO_RECORD_ENDING)) }
 })
 
 /**
@@ -120,7 +124,7 @@ export const timesArtifacts = Effect.fn("Ci.timesArtifacts")(function* <Summary>
       return yield* Effect.forEach(
         A.flatten(placed),
         ({ artifact, at }) =>
-          Effect.map(summariesIn({ dir: at, summary: ask.summary }), (summaries) => ({ artifact, summaries })),
+          Effect.map(summariesIn({ dir: at, summary: ask.summary }), (held) => ({ artifact, ...held })),
         { concurrency: 1 }
       )
     })

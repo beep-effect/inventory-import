@@ -24,6 +24,14 @@ import { err, out } from "../../Report.schema.ts"
 import { CheckFinding, FixLine, TurboLogLine, TurboRun } from "./CheckSummary.schema.ts"
 
 /**
+ * How the file ends that `ci work` leaves beside turbo's records for a check that failed and left none: it is uploaded
+ * with them, and says that the job's kept times do not tell all that failed.
+ *
+ * @category constants
+ */
+export const NO_RECORD_ENDING = ".no-record.json"
+
+/**
  * The newest turbo run names sort in creation order; only JSON run records count.
  *
  * @category programs
@@ -32,7 +40,10 @@ export const checkRuns = Effect.fn("Check.runs")(function* (): Effect.fn.Return<
   const repo = yield* Repo
   const entries = yield* repo.entries(repo.join(repo.root, ".turbo/runs"))
   return A.sort(
-    A.filter(entries, (entry) => !entry.directory && Str.endsWith(".json")(entry.name)),
+    A.filter(
+      entries,
+      (entry) => !entry.directory && Str.endsWith(".json")(entry.name) && !Str.endsWith(NO_RECORD_ENDING)(entry.name)
+    ),
     (a: Entry, b: Entry) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0)
   )
 })
