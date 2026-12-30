@@ -21,7 +21,8 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { editor, stores } from "./support/database.ts"
+import { stores } from "./support/database.ts"
+import { editor } from "./support/editor.ts"
 import { audit, head, startDraft } from "./support/imports.ts"
 
 layer(stores)("D1 download line", (it) => {

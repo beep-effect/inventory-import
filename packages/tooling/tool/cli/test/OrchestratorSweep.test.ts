@@ -221,6 +221,22 @@ describe("orchestrator sweep", () => {
     expect(A.map(report.rows, (row) => row.introduced)).toStrictEqual([[], ["Lint"]])
   })
 
+  it("reads a check as inherited only where main's red job holds no check beside it, since a shared one does not say which failed", () => {
+    const inheritedOf = (input: { readonly name: string; readonly onMain: ReadonlyArray<string> }) =>
+      onlyRow(
+        swept({
+          heads: [SweepHead.make({ pull: pullOf({ number: 14 }), runs: [runOf({ id: 141, conclusion: "failure" })] })],
+          jobs: [[141, [jobOf({ name: input.name, conclusion: "failure" })]]],
+          mainPush: mainWith(A.map(input.onMain, (name) => [name, "Red"] as const))
+        }).rows
+      ).inherited
+    const both = "Fleet / Types + Lint"
+    expect(inheritedOf({ name: "Fleet / Lint", onMain: [both] })).toStrictEqual([])
+    expect(inheritedOf({ name: both, onMain: [both] })).toStrictEqual([both])
+    expect(inheritedOf({ name: both, onMain: ["Fleet / Lint", "Fleet / Types"] })).toStrictEqual([both])
+    expect(inheritedOf({ name: "Fleet / Lint + Tests", onMain: ["Fleet / Lint"] })).toStrictEqual([])
+  })
+
   it("leaves a red required name out beside the red job it adds up, since a push to main has no such job", () => {
     const summary = jobOf({ name: "Fleet / Check, test and build", conclusion: "failure" })
     const cause = jobOf({ name: "Fleet / Types", conclusion: "failure" })

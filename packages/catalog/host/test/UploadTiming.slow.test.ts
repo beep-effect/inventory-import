@@ -29,7 +29,8 @@ import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { uploadPieceDuration } from "@inventory/catalog-host/UploadMetrics"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { databaseServices, editor } from "./support/database.ts"
+import { databaseServices } from "./support/database.ts"
+import { editor } from "./support/editor.ts"
 import { head } from "./support/imports.ts"
 
 export interface WriteControlShape {

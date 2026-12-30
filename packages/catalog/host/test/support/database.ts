@@ -21,10 +21,10 @@ import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { ItemPagesD1 } from "@inventory/catalog-host/ItemPagesD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
 import { UploadAttemptsD1 } from "@inventory/catalog-host/UploadAttemptsD1"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noOperator, noVerdict } from "@inventory/kernel/SessionLookup"
+
+import { editor } from "./editor.ts"
 
 /** The production migrations and the same seed as the app's D1 tests. */
 const database = D1Test.layer(
@@ -46,15 +46,6 @@ export const stores = Layer.mergeAll(
   ItemRowStoreD1,
   UploadAttemptsD1
 ).pipe(Layer.provideMerge(databaseServices))
-
-/** The seeded editor who owns the catalog fixtures. */
-export const editor = Member.make({
-  id: MemberId.make("mem_marcus"),
-  name: "Marcus Oyelaran",
-  role: "editor",
-  organizationId: OrganizationId.make("org_prairie"),
-  organizationName: "Example Works (test)"
-})
 
 /** `items` as the editor's import `importId` made them, one to a row of its file from row 2. */
 export const importedItems = Effect.fnUntraced(function* (input: {

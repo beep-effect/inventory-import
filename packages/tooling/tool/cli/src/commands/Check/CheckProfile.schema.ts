@@ -206,8 +206,10 @@ export const ruleFiles: ReadonlyArray<string> = A.map(
     "commands/Check/LockReach.rules.ts",
     "commands/Ci/CiPlan.command.ts",
     "commands/Ci/CiPlan.task.ts",
+    "commands/Ci/CiReplays.rules.ts",
+    "commands/Ci/CiReplays.schema.ts",
+    "commands/Ci/CiReplays.task.ts",
     "commands/Ci/WorkflowCoverage.rules.ts",
-    "commands/Ci/Census.schema.ts",
     "commands/Ci/Ci.schema.ts",
     "commands/Ci/Runner.service.ts",
     "commands/Laws/ModelInputs.check.ts",
@@ -222,10 +224,24 @@ export const ruleFiles: ReadonlyArray<string> = A.map(
 )
 
 /**
+ * The workflows that ask for a plan: the one that runs `ci plan` and hands it to its jobs, and the one that calls it
+ * with the event the plan reads. A test holds the list true: a workflow that asks, calls one that asks or is called by
+ * one is on it.
+ *
+ * **Details**
+ *
+ * Any other workflow decides no skip. A change to it runs what reads it: every root law, and the tests that name the
+ * workflows among their inputs.
+ *
+ * @category constants
+ */
+export const askingWorkflows: ReadonlyArray<string> = [".github/workflows/ci.yml", ".github/workflows/fleet-ci.yml"]
+
+/**
  * The always-run list, the only one. `Install`: the root manifest, the shared compiler and turbo
  * settings, turbo's global inputs (the tool pins, bun's settings, the patches bun applies to installed packages) and
- * the Alchemy packages kept as files. `Rules`: the workflows that ask for a profile, and the rule files. A
- * workspace's own manifest is on no list: it is a change to that workspace, read on the union of the base's graph and
+ * the Alchemy packages kept as files. `Rules`: the workflows that ask for a plan, the action that sets
+ * up their tools, and the rule files. A workspace's own manifest is on no list: it is a change to that workspace, read on the union of the base's graph and
  * the change's (`unionPackages`), so a branch that drops an edge or a script is still judged by what `main` had.
  *
  * @category constants
@@ -239,7 +255,8 @@ export const alwaysRun: ReadonlyArray<AlwaysRunPath> = [
   file("bunfig.toml", "Install"),
   folder("vendor/", "Install"),
   folder("packages/patches/", "Install"),
-  folder(".github/workflows/", "Rules"),
+  ...A.map(askingWorkflows, file("Rules")),
+  folder(".github/actions/setup-fleet-tools/", "Rules"),
   ...A.map(ruleFiles, file("Rules"))
 ]
 
@@ -571,8 +588,8 @@ export const rootSettings: ReadonlyArray<RootSetting> = [
   }),
   setting({
     path: ".oxfmtrc.json",
-    kinds: ["Format", "Types", "Test", "Build", "Laws"],
-    why: "formatter config read by format:check, the CLI's tests and root laws, and still an input of generated:write (check, test, build)"
+    kinds: ["Format", "Laws"],
+    why: "formatter config read by format:check, root laws and the CLI's tests, which name it among their inputs"
   }),
   setting({
     path: "oxfmt.scratchpad.config.ts",
@@ -1530,6 +1547,20 @@ export const unionPackages: {
 )
 
 /**
+ * The names of the workspaces a base has and a change does not: removed or renamed.
+ *
+ * @category getters
+ */
+export const removedWorkspaces = (input: {
+  readonly head: ReadonlyArray<ProfilePackage>
+  readonly base: ReadonlyArray<ProfilePackage>
+}): ReadonlyArray<string> =>
+  A.map(
+    A.filter(input.base, (old) => !A.some(input.head, (pkg) => pkg.name === old.name)),
+    (old) => old.name
+  )
+
+/**
  * The named workspaces and every workspace they depend on, at any depth, in the order they are reached.
  *
  * @category getters
@@ -1973,7 +2004,13 @@ export const skipsWork = (profile: ChangeProfile): boolean =>
  * @category models
  */
 export const ChangeRead = S.TaggedUnion({
-  Read: changeFields,
+  Read: {
+    ...changeFields,
+    removed: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The workspaces the base has and the change does not, by name" }),
+      S.withConstructorDefault(Effect.succeed([]))
+    )
+  },
   Unread: {
     why: S.NonEmptyString.pipe(S.annotateKey({ description: "What could not be read, in words" }))
   }
@@ -1998,7 +2035,7 @@ export declare namespace ChangeRead {
   export namespace Read {
     /**
      * The `Read` case of `ChangeRead` in its serialized form, with `base`, `packages`, `taskReads`, `taskSpecs`,
-     * `changedFiles`, `lock`.
+     * `changedFiles`, `lock`, `removed`.
      *
      * @category models
      */
@@ -2010,6 +2047,7 @@ export declare namespace ChangeRead {
       readonly taskSpecs: ReadonlyArray<TaskSpec.Encoded>
       readonly changedFiles: ReadonlyArray<string>
       readonly lock: LockReach.Encoded
+      readonly removed: ReadonlyArray<string>
     }
   }
   /**

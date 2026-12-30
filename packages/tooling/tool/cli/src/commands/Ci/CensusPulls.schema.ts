@@ -110,6 +110,7 @@ export declare namespace PullsQuery {
 const opened = {
   number: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The pull request's number" })),
   headRefName: S.String.pipe(S.annotateKey({ description: "The branch it merges from" })),
+  baseRefName: S.String.pipe(S.annotateKey({ description: "The branch it merges into" })),
   createdAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it was opened" }))
 }
 
@@ -161,6 +162,7 @@ export declare namespace PullRequestRead {
   export interface Encoded {
     readonly number: number
     readonly headRefName: string
+    readonly baseRefName: string
     readonly createdAt: string
     readonly closedAt: string | null
     readonly mergedAt: string | null
@@ -284,6 +286,7 @@ export declare namespace PullRequestNode {
   export interface Encoded {
     readonly number: number
     readonly headRefName: string
+    readonly baseRefName: string
     readonly createdAt: string
     readonly updatedAt: string
     readonly closedAt: string | null

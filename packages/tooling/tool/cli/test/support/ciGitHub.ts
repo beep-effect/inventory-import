@@ -90,6 +90,7 @@ export const ciGitHubStandIn = (input: {
   )
   const repository: CiGitHubShape["repository"] = answer("repository")(dies("repository")())
   const runsIn: CiGitHubShape["runsIn"] = answer("runsIn")(dies("runsIn"))
+  const pushedCommits: CiGitHubShape["pushedCommits"] = answer("pushedCommits")(() => Effect.succeed(A.empty<string>()))
   const runsCount: CiGitHubShape["runsCount"] = answer("runsCount")(() => Effect.succeed(0))
   const jobsOf: CiGitHubShape["jobsOf"] = answer("jobsOf")(dies("jobsOf"))
   const attemptJobs: CiGitHubShape["attemptJobs"] = answer("attemptJobs")(dies("attemptJobs"))
@@ -109,6 +110,7 @@ export const ciGitHubStandIn = (input: {
     closeIssue,
     repository,
     runsIn,
+    pushedCommits,
     runsCount,
     jobsOf,
     attemptJobs,
@@ -167,7 +169,7 @@ export const jobOf = (fields: {
   })
 
 /**
- * A pull request as the census reads it: on `branch` (`topic` unless the test says otherwise), opened at `opened`
+ * A pull request as the census reads it: on `branch` (`topic` unless the test says otherwise) into `into` (`main`), opened at `opened`
  * (the last day of November unless it says otherwise), closed and merged when the test says so, with these paths
  * (one source file unless it says otherwise) and a count of its files that is the paths' own unless the test gives one.
  * A merged one's commit is `merge-<number>`.
@@ -175,6 +177,7 @@ export const jobOf = (fields: {
 export const pullOf = (fields: {
   readonly number: number
   readonly branch?: string
+  readonly into?: string
   readonly opened?: string
   readonly closed?: string
   readonly merged?: string
@@ -194,6 +197,7 @@ export const pullOf = (fields: {
   const node = PullRequestNode.make({
     number: fields.number,
     headRefName: O.getOrElse(O.fromUndefinedOr(fields.branch), () => "topic"),
+    baseRefName: O.getOrElse(O.fromUndefinedOr(fields.into), () => "main"),
     createdAt: opened,
     updatedAt: opened,
     closedAt: O.map(O.fromUndefinedOr(fields.closed), at),
@@ -211,6 +215,7 @@ export const pullOf = (fields: {
 export const mergedPullOf = (fields: {
   readonly number: number
   readonly paths: ReadonlyArray<string>
+  readonly into?: string
   readonly merged?: string
   readonly fileCount?: number
 }): PullRequestRead => {

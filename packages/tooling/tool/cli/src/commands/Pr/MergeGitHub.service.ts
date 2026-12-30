@@ -1,6 +1,7 @@
 /**
  * What the merge gate asks GitHub, through `gh`: the pull request, its own run of CI on its head with that run's jobs
- * and the `main` it tested, `main`'s last finished push run and its last finished nightly run, whether the pull request's base has a merge queue, a wait
+ * and the `main` it tested, `main`'s last finished push run and its last finished nightly run, the turbo times kept of
+ * `main`'s jobs where they decide whether a red one is mended, whether the pull request's base has a merge queue, a wait
  * for a run, where the pull request stands in the merge queue, and the merge or the enqueue. Every call the gate makes
  * to GitHub goes through this one service, so a test stands in for it and no test merges anything.
  *
@@ -21,12 +22,18 @@
  */
 
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Path from "effect/Path"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -40,11 +47,21 @@ import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { collapsedLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { TurboRun } from "../Check/CheckSummary.schema.ts"
+import { partitions } from "../Check/CiPartitions.data.ts"
+import { timesArtifactOf } from "../Ci/Relevance.rules.ts"
+import type { TimesOfJob } from "../Ci/TimesArtifacts.task.ts"
+import { timesArtifactNames, timesArtifacts } from "../Ci/TimesArtifacts.task.ts"
+import type { JobRef, KeptReadings, KeptTasks } from "./PrMerge.rules.ts"
 import {
   earlierAttempts,
   isCompleted,
+  jobKey,
   jobStateOf,
+  keptTasksOf,
   mainRunOf,
+  passedEveryCheck,
+  readingsWanted,
   requiredStateOf,
   runsToRead,
   settled,
@@ -70,8 +87,10 @@ export interface MergeGitHubShape {
   /**
    * `main`'s push run of `ci.yml` that speaks for it (`speakingAttempt`), read at the attempt that settled: a rerun
    * still running, or cancelled before its jobs began, speaks through the attempt before it. When that run is green, an
-   * older one speaks while a check that failed in it has not passed since (`mainRunOf`), as far back as `RUNS_PAGE` runs
-   * or the last green night (`sinceNight`).
+   * older one speaks while what failed in it has not passed since (`mainRunOf`), as far back as `RUNS_PAGE` runs or the
+   * last green night (`sinceNight`). The turbo times jobs kept are read only for that: of a job red at its turbo work
+   * that a later job shares a check with, then of those later jobs, each once. Times that cannot be read fail
+   * nothing: they mend nothing, and the job is named in `unread`.
    */
   readonly mainRun: Effect.Effect<MainRun, RepoError>
   /**
@@ -282,6 +301,9 @@ class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()
 /** The runs one page of `main`'s finished runs asks for. */
 const RUNS_PAGE = 20
 
+/** What starts a night: the schedule, and a person or an agent who asks for one. */
+const NIGHT_EVENTS = ["schedule", "workflow_dispatch"]
+
 /** A workflow run as GitHub's REST list gives it. */
 class MergeRestRunOnWire extends S.Opaque<MergeRestRunOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -335,10 +357,12 @@ type Decoded<Sch extends S.Decoder<unknown>> = Effect.Effect<Sch["Type"], RepoEr
  *
  * @category layers
  */
-export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effect(
+export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo | FileSystem.FileSystem | Path.Path> = Layer.effect(
   MergeGitHub,
   Effect.gen(function* () {
     const repo = yield* Repo
+    const services = yield* Effect.context<Repo | FileSystem.FileSystem | Path.Path>()
+    const remembered = yield* Ref.make<KeptReadings>(HashMap.empty())
     const gh = ghOf(repo)
 
     const decoded: {
@@ -509,7 +533,7 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
 
     // A run's id grows with each run made, so the larger of the two is the later night.
     const speakingNight: Effect.Effect<O.Option<RunAttempt>, RepoError> = Effect.forEach(
-      ["schedule", "workflow_dispatch"],
+      NIGHT_EVENTS,
       (event) => Stream.runHead(spokenOn(event)),
       { concurrency: 1 }
     ).pipe(
@@ -523,14 +547,118 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       )
     )
 
-    /** The push runs to read: the night is asked for only when a run before the newest ended red. */
+    /**
+     * The nights made after a push run, each with its jobs, back to the last in which every check passed: one before
+     * that push cannot say that what failed in it passes, and one before a green night adds nothing.
+     */
+    const nightsAfter = (oldest: RunAttempt) =>
+      Effect.forEach(
+        NIGHT_EVENTS,
+        (event) =>
+          spokenOn(event).pipe(
+            Stream.takeWhile((night) => night.runId > oldest.runId),
+            Stream.mapEffect(withJobs),
+            Stream.takeUntil(passedEveryCheck),
+            Stream.runCollect
+          ),
+        { concurrency: 1 }
+      ).pipe(Effect.map(A.flatten))
+
+    /** The push runs to read: the nights are asked for only when a run before the newest ended red. */
     const pushesToRead = Effect.fnUntraced(function* (
       attempts: ReadonlyArray<RunAttempt>
     ): Effect.fn.Return<ReadonlyArray<RunAttempt>, RepoError> {
       const back = runsToRead(attempts)
-      if (back.length < 2) return back
-      const night = yield* speakingNight
-      return runsToRead(sinceNight({ attempts: back, night }))
+      const oldest = A.last(back)
+      if (back.length < 2 || O.isNone(oldest)) return back
+      const nights = yield* nightsAfter(oldest.value)
+      return runsToRead(sinceNight({ attempts: back, nights }))
+    })
+
+    /** What jobs of one run kept of their turbo times, by artifact; nothing when the download fails, which is said. */
+    const downloaded = (ask: { readonly runId: number; readonly artifacts: A.NonEmptyReadonlyArray<string> }) =>
+      timesArtifacts({
+        run: ask.runId,
+        repository: O.none(),
+        artifacts: ask.artifacts,
+        summary: (text) => Effect.option(TurboRun.FromJson.decodeEffect(text))
+      }).pipe(
+        Effect.map(A.map(({ artifact, summaries }) => ({ artifact, tasks: O.map(O.all(summaries), keptTasksOf) }))),
+        Effect.catch((cause) => Effect.as(Console.error(cause.message), [])),
+        Effect.provideContext(services)
+      )
+
+    /** The artifacts the jobs named uploaded, in one attempt of a run; none for each when that cannot be read. */
+    const uploaded = (ask: {
+      readonly attempt: Pick<JobRef, "runId" | "attempt">
+      readonly jobs: ReadonlyArray<TimesOfJob>
+    }) =>
+      timesArtifactNames({
+        run: ask.attempt.runId,
+        attempt: ask.attempt.attempt,
+        repository: O.none(),
+        jobs: ask.jobs
+      }).pipe(
+        Effect.catch((cause) => Effect.as(Console.error(cause.message), A.empty<TimesOfJob>())),
+        Effect.provideContext(services)
+      )
+
+    /**
+     * What was read of the kept times of the jobs named, all of one attempt, in one download. A job that keeps no times,
+     * as one of browser journeys alone, passed no task that anyone could owe.
+     */
+    const readRun = Effect.fnUntraced(function* (
+      jobs: A.NonEmptyReadonlyArray<JobRef>
+    ): Effect.fn.Return<KeptReadings> {
+      const [first] = jobs
+      const named = A.map(jobs, (job) => ({
+        job,
+        artifact: timesArtifactOf({ name: job.name, table: partitions })
+      }))
+      const wanted = A.flatMap(named, ({ job, artifact }) =>
+        artifact.pipe(
+          O.map((name) => ({ job: job.name, artifact: name })),
+          O.toArray
+        )
+      )
+      const names = yield* uploaded({ attempt: first, jobs: wanted })
+      const artifacts = A.dedupe(A.map(names, ({ artifact }) => artifact))
+      const held = A.isReadonlyArrayNonEmpty(artifacts) ? yield* downloaded({ runId: first.runId, artifacts }) : []
+      const readingOf = (job: string) =>
+        A.findFirst(names, (one) => one.job === job).pipe(
+          O.flatMap(({ artifact }) => A.findFirst(held, (one) => one.artifact === artifact)),
+          O.flatMap(({ tasks }) => tasks)
+        )
+      return HashMap.fromIterable(
+        A.map(named, ({ job, artifact }) => {
+          const reading = artifact.pipe(
+            O.match({
+              onNone: () => O.some<KeptTasks>({ failed: [], passed: [] }),
+              onSome: () => readingOf(job.name)
+            })
+          )
+          return [jobKey(job), reading] as const
+        })
+      )
+    })
+
+    /**
+     * The kept times `mainRunOf` needs, read until it needs no more: the red jobs' first, then the later ones'.
+     * Those that could be read are remembered, so the gate asked again reads no artifact twice.
+     */
+    const keptFor = Effect.fnUntraced(function* (
+      spoken: Parameters<typeof mainRunOf>[0]["spoken"]
+    ): Effect.fn.Return<KeptReadings> {
+      let kept = yield* Ref.get(remembered)
+      let wanted = readingsWanted({ spoken, kept })
+      while (A.isReadonlyArrayNonEmpty(wanted)) {
+        const byRun = R.values(A.groupBy(wanted, ({ runId, attempt }) => `${runId}-${attempt}`))
+        const readings = yield* Effect.forEach(byRun, readRun, { concurrency: 4 })
+        kept = A.reduce(readings, kept, (all, some) => HashMap.union(all, some))
+        wanted = readingsWanted({ spoken, kept })
+      }
+      yield* Ref.update(remembered, HashMap.union(HashMap.filter(kept, O.isSome)))
+      return kept
     })
 
     const mainRun: MergeGitHubShape["mainRun"] = spokenOn("push").pipe(
@@ -538,13 +666,13 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       Stream.runCollect,
       Effect.flatMap(pushesToRead),
       Effect.flatMap(Effect.forEach(withJobs, { concurrency: 4 })),
-      Effect.map(mainRunOf),
+      Effect.flatMap((spoken) => Effect.map(keptFor(spoken), (kept) => mainRunOf({ spoken, kept }))),
       Effect.withSpan("MergeGitHub.mainRun")
     )
 
     const nightRun: MergeGitHubShape["nightRun"] = speakingNight.pipe(
       Effect.flatMap((night) => night.pipe(O.toArray, Effect.forEach(withJobs, { concurrency: 1 }))),
-      Effect.map(mainRunOf),
+      Effect.map((spoken) => mainRunOf({ spoken, kept: HashMap.empty() })),
       Effect.withSpan("MergeGitHub.nightRun")
     )
 

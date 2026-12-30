@@ -7,10 +7,11 @@
  * **Details**
  *
  * A job is reached when the plan, asked as for a pull request with the pull request's paths, allocates one of the
- * partitions its name holds; that is the plan's rule today, over the workspaces of the checkout the report runs in. A
- * task is reached when a changed path is among the files turbo hashed for it in that run, or a task it waits for is
- * reached; a task turbo's summary leaves out, because it has no script, is read as the plan reads it. A task listed by
- * name as reading the whole tree counts as reached and is shown apart.
+ * partitions its name holds; that is the plan's rule today, over the workspaces of the checkout the report runs in. The
+ * run of a push that brought several merges is judged by the paths of them all. A task is reached when a changed path is
+ * among the files turbo hashed for it in that run, or a task it waits for is reached; a task turbo's summary leaves out,
+ * because it has no script, is read as the plan reads it. A task listed by name as reading the whole tree counts as
+ * reached and is shown apart.
  *
  * @packageDocumentation
  */
@@ -51,6 +52,7 @@ import { partialText } from "./CensusQuota.rules.ts"
 import { CallPlan } from "./CensusQuota.schema.ts"
 import type { JobTimes, LocalRelevance, RunTimes, TurboRunTimes } from "./Relevance.schema.ts"
 import {
+  BroughtMerge,
   Causes,
   DocumentsCost,
   EventRelevance,
@@ -113,7 +115,8 @@ const isMainPush = (run: WorkflowRun): boolean => run.event === CiEvent.Enum.pus
  * **Details**
  *
  * A push run is the merge's when it checked the merge's own commit, so merges that land seconds apart never take each
- * other's. Where one push brought several merges, the last of them has the run and the others have none.
+ * other's. Where one push brought several merges, the last of them has the run and the others have none, so its
+ * minutes count once; {@link mergesBroughtWith} names the others, whose paths judge the run too.
  *
  * @category getters
  */
@@ -235,6 +238,81 @@ export const runsByPull = (input: {
   )
 }
 
+/**
+ * How long after a merge the push that brought it may have made its run: 10 minutes.
+ *
+ * **Details**
+ *
+ * GitHub makes the run seconds after the merge, and a few minutes after it at worst. A merge with no run in that time is
+ * joined to no push, so one GitHub never made a run for is not read as part of whatever `main` is given hours later.
+ *
+ * @category constants
+ */
+export const broughtWithin = Duration.minutes(10)
+
+const byMade = Order.mapInput(DateTime.Order, (run: WorkflowRun) => run.created_at)
+
+/**
+ * The other merges each push brought, by the number of the pull request that has the push's run, the last of them. A
+ * push that brought one merge has no entry.
+ *
+ * **Details**
+ *
+ * A merge whose own commit no push run checked was brought by the next push run on `main` made within
+ * {@link broughtWithin} of it.
+ *
+ * **Gotchas**
+ *
+ * The pull requests given must reach back before the first merge that is judged, or a merge the same push brought just
+ * before it is missed. The runs hold ended ones alone, so `pushed` names the commit of every push run on `main`: a merge
+ * whose own push still runs, or is run again, was brought by no other. One that landed before such a merge may have come
+ * with its push, so it is joined to no later one.
+ *
+ * @see {@link changesOfPull} for the change the push's run is judged by
+ * @category getters
+ */
+export const mergesBroughtWith = (input: {
+  readonly runs: ReadonlyArray<WorkflowRun>
+  readonly pulls: ReadonlyArray<PullRequestRead>
+  readonly pushed: ReadonlyArray<string>
+}): HashMap.HashMap<number, ReadonlyArray<PullRequestRead>> => {
+  const pushes = A.sort(A.filter(input.runs, isMainPush), byMade)
+  const ended = HashSet.fromIterable(A.flatMap(pushes, (run) => O.toArray(run.head_sha)))
+  const checked = HashSet.union(HashSet.fromIterable(input.pushed), ended)
+  const merges = numbersByCommit(input.pulls)
+  // When each merge landed whose own push run has not ended.
+  const awaited = A.flatMap(input.pulls, (pull) =>
+    O.exists(pull.mergeCommit, (commit) => HashSet.has(checked, commit) && !HashSet.has(ended, commit))
+      ? O.toArray(pull.mergedAt)
+      : []
+  )
+  const pushAfter = (merged: DateTime.Utc) =>
+    A.findFirst(pushes, (run) =>
+      DateTime.between(run.created_at, { minimum: merged, maximum: DateTime.addDuration(merged, broughtWithin) })
+    ).pipe(
+      O.filter(
+        (run) => !A.some(awaited, (landed) => DateTime.between(landed, { minimum: merged, maximum: run.created_at }))
+      )
+    )
+  const intoMain = A.filter(input.pulls, (pull) => pull.baseRefName === "main")
+  const brought = A.flatMap(intoMain, (pull) =>
+    O.all({ commit: pull.mergeCommit, merged: pull.mergedAt }).pipe(
+      O.filter(({ commit }) => !HashSet.has(checked, commit)),
+      O.flatMap(({ merged }) => pushAfter(merged)),
+      O.flatMap((run) => run.head_sha),
+      O.flatMap((commit) => HashMap.get(merges, commit)),
+      O.map((last) => ({ last, pull })),
+      O.toArray
+    )
+  )
+  return HashMap.fromIterable(
+    A.map(
+      R.values(A.groupBy(brought, (one) => String(one.last))),
+      (group) => [group[0].last, A.map(group, (one) => one.pull)] as const
+    )
+  )
+}
+
 /** The partitions that answer for a job an earlier layout of the table named. */
 type Heirs = (previous: (typeof previousPartitionNames)[number]) => ReadonlyArray<PartitionId>
 
@@ -345,33 +423,109 @@ export const forcedJob = (input: {
     (partition) => partition.runner.forced
   )
 
+/** What the plan reads of a checkout to allocate partitions: its workspaces, their tasks' inputs and the table. */
+interface PlanRead {
+  readonly packages: ReadonlyArray<ProfilePackage>
+  readonly taskReads: ReadonlyArray<TaskRead>
+  readonly taskSpecs: ReadonlyArray<TaskSpec>
+  readonly table: ReadonlyArray<Partition>
+}
+
 /**
- * The partitions the plan allocates for a pull request's change, asked as a pull request is, over the workspaces and
- * task inputs given. A change whose paths were not all read is unread, and the plan runs everything for it.
+ * The change a run is judged by: its paths, whether all of them were read, the partitions the plan allocates for it,
+ * and what it reaches beyond the facts of the tasks that ran.
+ *
+ * @see {@link judgedChangeOf} for the change some pull requests make together
+ * @category models
+ */
+export interface JudgedChange {
+  readonly paths: ReadonlyArray<string>
+  readonly whole: boolean
+  readonly allocated: ReadonlyArray<PartitionId>
+  readonly reach: TaskReach
+}
+
+/** The numbers of some pull requests, as a sentence names them. */
+const numbersText = (pulls: ReadonlyArray<{ readonly number: number }>): string =>
+  A.join(
+    A.map(pulls, (pull) => `#${pull.number}`),
+    ", "
+  )
+
+/**
+ * The change some pull requests make together, one of them or the several one push brought: the paths of all of them,
+ * and the partitions the plan allocates for those, asked as a pull request is, over the workspaces and task inputs
+ * given.
+ *
+ * **Details**
+ *
+ * Where the paths of one of them were not all read, the change is not whole: it is unread, and the plan runs everything
+ * for it.
  *
  * @category getters
  */
-export const allocatedForPull = (input: {
-  readonly pull: PullRequestRead
-  readonly packages: ReadonlyArray<ProfilePackage>
-  readonly taskReads: ReadonlyArray<TaskRead>
-  readonly taskSpecs?: ReadonlyArray<TaskSpec>
-  readonly table: ReadonlyArray<Partition>
-}): ReadonlyArray<PartitionId> => {
-  const change = pathsWhole(input.pull)
+export const judgedChangeOf = (
+  input: PlanRead & { readonly pulls: A.NonEmptyReadonlyArray<PullRequestRead> }
+): JudgedChange => {
+  const { packages, taskReads, taskSpecs } = input
+  const paths = A.dedupe(A.flatMap(input.pulls, (pull) => pull.paths))
+  const cut = A.filter(input.pulls, (pull) => !pathsWhole(pull))
+  const whole = !A.isReadonlyArrayNonEmpty(cut)
+  const change = whole
     ? ChangeRead.cases.Read.make({
-        base: `#${input.pull.number}`,
-        packages: input.packages,
-        taskReads: input.taskReads,
-        taskSpecs: input.taskSpecs ?? A.empty<TaskSpec>(),
-        changedFiles: input.pull.paths
+        base: numbersText(input.pulls),
+        packages,
+        taskReads,
+        taskSpecs,
+        changedFiles: paths
       })
-    : ChangeRead.cases.Unread.make({ why: `the paths of #${input.pull.number} were not all read` })
-  return A.map(
-    planFor({ event: CiEvent.Enum.pull_request, change, table: input.table }).allocated,
-    (entry) => entry.partition
-  )
+    : ChangeRead.cases.Unread.make({ why: `the paths of ${numbersText(cut)} were not all read` })
+  const plan = planFor({ event: CiEvent.Enum.pull_request, change, table: input.table })
+  return {
+    paths,
+    whole,
+    allocated: A.map(plan.allocated, (entry) => entry.partition),
+    reach: taskReachOf({ changed: paths, packages, taskSpecs })
+  }
 }
+
+/**
+ * The changes a merged pull request's runs are judged by: its own, and for the push its merge made, that of every merge
+ * the push brought. `broughtWith` holds the others of those, none for a push that brought this one alone.
+ *
+ * @see {@link changeOfRun} for the one a run is judged by
+ * @category models
+ */
+export interface PullChanges {
+  readonly own: JudgedChange
+  readonly push: JudgedChange
+  readonly broughtWith: ReadonlyArray<PullRequestRead>
+}
+
+/**
+ * The changes a merged pull request's runs are judged by, given the other merges its push brought.
+ *
+ * @see {@link mergesBroughtWith} for those other merges
+ * @category getters
+ */
+export const changesOfPull = (
+  input: PlanRead & { readonly pull: PullRequestRead; readonly broughtWith: ReadonlyArray<PullRequestRead> }
+): PullChanges => {
+  const { pull, broughtWith } = input
+  const own = judgedChangeOf({ ...input, pulls: [pull] })
+  const push = A.isReadonlyArrayNonEmpty(broughtWith)
+    ? judgedChangeOf({ ...input, pulls: A.prepend(broughtWith, pull) })
+    : own
+  return { own, push, broughtWith }
+}
+
+/**
+ * The change one run of a merged pull request is judged by: the push's for its push run, its own for every other.
+ *
+ * @category getters
+ */
+export const changeOfRun = (input: { readonly changes: PullChanges; readonly run: WorkflowRun }): JudgedChange =>
+  input.run.event === CiEvent.Enum.push ? input.changes.push : input.changes.own
 
 /**
  * Whether every path a pull request changes was read.
@@ -907,27 +1061,22 @@ const timesOfJob = (input: {
  * **Details**
  *
  * A cancelled run's minutes count, as the census counts them, and are shown apart; its jobs are judged as any other.
- * When not every changed path was read, no task is judged and every job counts as reached.
+ * Its push run is judged by the paths of every merge the push brought ({@link changeOfRun}). When not every path a run is
+ * judged by was read, no task of it is judged and every job counts as reached.
  *
  * @category getters
  */
 export const pullRelevanceOf = (input: {
   readonly pull: PullRequestRead
   readonly runs: ReadonlyArray<RunParts>
-  readonly allocated: ReadonlyArray<PartitionId>
-  readonly packages: ReadonlyArray<ProfilePackage>
-  readonly taskSpecs: ReadonlyArray<TaskSpec>
+  readonly changes: PullChanges
   readonly table: ReadonlyArray<Partition>
 }): PullRelevance => {
-  const whole = pathsWhole(input.pull)
-  const reach = taskReachOf({
-    changed: input.pull.paths,
-    packages: input.packages,
-    taskSpecs: input.taskSpecs
-  })
+  const { changes } = input
   const judged = A.map(input.runs, (one): JudgedRun => {
+    const { whole, allocated, reach } = changeOfRun({ changes, run: one.read.run })
     const parts = A.map(one.read.jobs, (job) => {
-      const verdict = jobVerdict({ name: job.name, allocated: input.allocated, table: input.table })
+      const verdict = jobVerdict({ name: job.name, allocated, table: input.table })
       return jobPart({
         job,
         verdict,
@@ -963,7 +1112,10 @@ export const pullRelevanceOf = (input: {
     number: input.pull.number,
     changeClass: classOf(input.pull),
     files: input.pull.paths.length,
-    pathsWhole: whole,
+    pathsWhole: changes.own.whole,
+    broughtWith: A.map(changes.broughtWith, (pull) =>
+      BroughtMerge.make({ number: pull.number, pathsWhole: pathsWhole(pull) })
+    ),
     events,
     jobsUnmapped: A.dedupe(A.flatMap(allParts, (part) => O.toArray(part.unmapped))),
     timesUnread: Num.sumAll(A.map(allParts, (part) => part.timesUnread)),
@@ -1095,11 +1247,26 @@ const eventMinutes = ({ pull, event }: { readonly pull: PullRelevance; readonly 
 const causeOf = ({ pull, pick }: { readonly pull: PullRelevance; readonly pick: (causes: Causes) => number }): number =>
   Num.sumAll(A.map(pull.events, (event) => pick(event.causes)))
 
-/** The notes of a pull request's row: paths not all read, jobs not in the table, unmapped root files, times not found. */
+/** The other merges a pull request's push brought, and those of them whose paths were not all read. */
+const broughtNotes = (pull: PullRelevance): ReadonlyArray<string> => {
+  const cut = A.filter(pull.broughtWith, (one) => !one.pathsWhole)
+  return [
+    ...(A.isReadonlyArrayNonEmpty(pull.broughtWith) ? [`its push also brought ${numbersText(pull.broughtWith)}`] : []),
+    ...(A.isReadonlyArrayNonEmpty(cut)
+      ? [`paths of ${numbersText(cut)} not all read: every job of the push counted reached`]
+      : [])
+  ]
+}
+
+/**
+ * The notes of a pull request's row: paths not all read, the other merges its push brought, jobs not in the table,
+ * unmapped root files, times not found.
+ */
 const notesOf = (pull: PullRelevance): string =>
   A.join(
     [
       ...(pull.pathsWhole ? [] : ["paths not all read: every job counted reached"]),
+      ...broughtNotes(pull),
       ...(A.isReadonlyArrayNonEmpty(pull.jobsUnmapped) ? [`not in the table: ${A.join(pull.jobsUnmapped, ", ")}`] : []),
       ...(A.isReadonlyArrayNonEmpty(pull.unmappedRootFiles)
         ? [`unmapped root files: ${A.join(pull.unmappedRootFiles, ", ")}`]
@@ -1348,11 +1515,13 @@ export const relevanceIssueBody = (input: {
   )
 
 /**
- * The calls a read of kept times costs for one run: one to list its artifacts and one for each artifact asked for.
+ * The calls a read of kept times costs for one run: one to list its artifacts and one for each artifact asked for, and
+ * past a run's first attempt two more, which tell the artifacts its latest attempt uploaded.
  *
  * @category getters
  */
-export const timesCalls = (artifacts: ReadonlyArray<string>): number => 1 + artifacts.length
+export const timesCalls = (asked: { readonly attempt: number; readonly artifacts: number }): number =>
+  1 + asked.artifacts + (asked.attempt > 1 ? 2 : 0)
 
 /**
  * What the read of kept times does with its calls, as the census's plan says it: the runs not kept are read oldest

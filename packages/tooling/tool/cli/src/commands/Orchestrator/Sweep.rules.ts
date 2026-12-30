@@ -6,8 +6,10 @@
  * **Details**
  *
  * Must not break: a run on a head speaks only while it is the newest of its workflow there, so a hold run cancelled by
- * a later label or edit is superseded, never red. A red job is inherited only when the same job is red on `main`'s
- * last push run; a red run whose jobs were not read is counted introduced, since nothing shows it is `main`'s.
+ * a later label or edit is superseded, never red. A red job is inherited only when `main`'s
+ * last push run shows every check it holds red, in jobs that held no check beside those; a red run whose jobs were not
+ * read is counted introduced, since nothing shows it is `main`'s. Where both runs packed the same checks into one job,
+ * neither says which failed: it is counted inherited, and shows itself introduced once `main` is mended.
  *
  * @packageDocumentation
  */
@@ -23,7 +25,7 @@ import * as Str from "effect/String"
 
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
-import { bareJobName } from "../Check/CiPartition.schema.ts"
+import { bareJobName, checksInJob } from "../Check/CiPartition.schema.ts"
 import { requiredNames } from "../Ci/Census.rules.ts"
 import type { WorkflowJob } from "../Ci/Census.schema.ts"
 import { Conclusion } from "../Ci/Census.schema.ts"
@@ -224,10 +226,17 @@ export const sweepRowOf = (ask: {
       })
     )
   )
-  const normalizedMainRed = HashSet.map(ask.mainRed, bareJobName)
-  const inherited = A.filter(readJobs, (name) => HashSet.has(normalizedMainRed, bareJobName(name)))
+  // The plan packs checks onto runners as each run needs. Main's red job that held a check beside others does not say
+  // which of them failed, so it shows this one inherited only when this one holds them all.
+  const mainChecks = ask.mainRed.pipe(A.fromIterable, A.map(checksInJob))
+  const isInherited = (name: string) => {
+    const checks = checksInJob(name)
+    const shown = A.flatten(A.filter(mainChecks, (held) => A.every(held, (check) => A.contains(checks, check))))
+    return A.every(checks, (check) => A.contains(shown, check))
+  }
+  const inherited = A.filter(readJobs, isInherited)
   const introduced = A.appendAll(
-    A.filter(readJobs, (name) => !HashSet.has(normalizedMainRed, bareJobName(name))),
+    A.filter(readJobs, (name) => !isInherited(name)),
     A.map(unexplained, (run) => `${run.name} (run ${run.id})`)
   )
   const cancelled = workflowNames(A.filter(latest, inState("Cancelled")))

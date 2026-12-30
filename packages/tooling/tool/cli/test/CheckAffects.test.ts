@@ -150,14 +150,15 @@ describe("check affects, on a small graph", () => {
     )
     expect(AffectsVerdict.affectsRun(verdict(["packages/other/package.json"], {}))).toBe(false)
   })
-  it("selects what decides a skip: a workflow and the rule files", () => {
+  it("selects what decides a skip: a workflow that asks for a plan and the rule files", () => {
     for (const file of [
       ".github/workflows/ci.yml",
-      ".github/workflows/deploy.yml",
+      ".github/workflows/fleet-ci.yml",
       "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
     ]) {
       expect(matchesOf(verdict([file], {}))[0]?.why, file).toMatch(/^a skip is decided by /)
     }
+    expect(matchesOf(verdict([".github/workflows/deploy.yml"], {}))).toEqual([])
   })
   it("runs and says why when a subject names no workspace, so a rename never turns the job off", () => {
     const answer = verdict(["packages/leaf/src/Rule.ts"], { subjects: ["@x/web", "@x/renamed"] })

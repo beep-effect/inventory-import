@@ -41,6 +41,7 @@ import {
   TaskRead,
   alwaysRun,
   alwaysRunMatch,
+  askingWorkflows,
   changeProfile,
   changeTaskScope,
   documents,
@@ -58,7 +59,7 @@ import {
 } from "../src/commands/Check/CheckProfile.schema.ts"
 import { LeftOutReason, MatrixJob, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
-import { jobOf } from "../src/commands/Check/CiPlan.rules.ts"
+import { jobOf, planFor } from "../src/commands/Check/CiPlan.rules.ts"
 import {
   TaskDep,
   TaskInputRule,
@@ -84,7 +85,9 @@ describe("the always-run list", () => {
     expect(label("turbo.json")).toBe("turbo.json")
     expect(label("vendor/alchemy/a.tgz")).toBe("vendor/")
     expect(label("packages/catalog/domain/package.json")).toBe("none")
-    expect(label(".github/workflows/fallow.yml")).toBe(".github/workflows/")
+    expect(label(".github/workflows/fleet-ci.yml")).toBe(".github/workflows/fleet-ci.yml")
+    expect(label(".github/actions/setup-fleet-tools/action.yml")).toBe(".github/actions/setup-fleet-tools/")
+    expect(label(".github/workflows/fallow.yml")).toBe("none")
     expect(label("packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts")).toBe(
       "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
     )
@@ -267,8 +270,8 @@ describe("the profile of a change", () => {
         ChangeKind.cases.Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "Install" })
       )
     }
-    expect(profile("fold", [".github/workflows/deploy.yml"]).sentence).toBe(
-      "runs: .github/workflows/deploy.yml changed since 12345678, and a skip is decided by .github/workflows/."
+    expect(profile("fold", [".github/workflows/ci.yml"]).sentence).toBe(
+      "runs: .github/workflows/ci.yml changed since 12345678, and a skip is decided by .github/workflows/ci.yml."
     )
   })
   it("runs every job on a path it does not know: a root file, a new top folder, data in a documents folder", () => {
@@ -421,10 +424,8 @@ describe("the profile of a change", () => {
     for (const job of ["slow", "prove", "verify", "fold", "reason", "fallow"] as const) {
       expect(profile(job, [".oxlintrc.json"]).run, job).toBe(false)
     }
-    for (const job of ["rest", "web", "slow"] as const) {
-      expect(profile(job, [".oxfmtrc.json"]).run, job).toBe(true)
-    }
-    for (const job of ["prove", "verify", "fold", "reason", "fallow"] as const) {
+    expect(profile("rest", [".oxfmtrc.json"]).run).toBe(true)
+    for (const job of ["web", "slow", "prove", "verify", "fold", "reason", "fallow"] as const) {
       expect(profile(job, [".oxfmtrc.json"]).run, job).toBe(false)
     }
     expect(profile("rest", [".fallowrc.jsonc"]).run).toBe(true)
@@ -788,6 +789,91 @@ layer(here)("on this repository", (it) => {
       expect(documentsOnly(rest)).toBe(false)
       expect(reason.run).toBe(false)
       expect(web.run).toBe(false)
+    })
+  )
+  it.effect(
+    "a workflow that asks for a plan, calls one that asks or is used by one, and each action they use, runs everything",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const names = yield* repo.files(repo.join(repo.root, ".github/workflows"))
+      const files = yield* Effect.forEach(
+        names,
+        (file) =>
+          repo.text(file).pipe(
+            Effect.map((text) => ({
+              path: repo.relative(repo.root)(file),
+              lines: A.filter(Str.split("\n")(text), (line) => !/^\s*#/.test(line))
+            }))
+          ),
+        { concurrency: 1 }
+      )
+      // A workflow or an action of this repository, by its path or by its name on main.
+      const usedBy = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
+        A.getSomes(
+          A.map(lines, (line) =>
+            Str.match(/uses: (?:\.\/|beep-effect\/inventory-import\/)(\.github\/[^@\s]+)/)(line).pipe(
+              O.flatMap((found) => A.get(found, 1))
+            )
+          )
+        )
+      const asks = A.map(
+        A.filter(files, (file) =>
+          A.some(file.lines, (line) => /beep (?:ci plan|check (?:profile|affects|changed))\b/.test(line))
+        ),
+        ({ path }) => path
+      )
+      expect(asks).toEqual([".github/workflows/fleet-ci.yml"])
+      const usedOf = (paths: ReadonlyArray<string>) =>
+        A.flatMap(files, ({ path, lines }) => (A.contains(paths, path) ? usedBy(lines) : []))
+      const tied = (paths: ReadonlyArray<string>): ReadonlyArray<string> => {
+        const callers = A.flatMap(files, ({ path, lines }) =>
+          A.some(usedBy(lines), (used) => A.contains(paths, used)) ? [path] : []
+        )
+        // An action is shared by workflows that ask nothing, so the callers of a workflow alone are followed.
+        const next = A.filter(A.dedupe([...paths, ...callers, ...usedOf(paths)]), isWorkflow)
+        return next.length === paths.length ? next : tied(next)
+      }
+      const isWorkflow = Str.startsWith(".github/workflows/")
+      const workflows = tied(asks)
+      const actions = A.filter(usedOf(workflows), (path) => !isWorkflow(path))
+      expect(A.sort(workflows, Str.Order)).toEqual(askingWorkflows)
+      expect(A.dedupe(actions)).toEqual([".github/actions/setup-fleet-tools"])
+      for (const path of [...workflows, ...A.map(actions, (action) => `${action}/action.yml`)]) {
+        expect(
+          O.map(alwaysRunMatch(path), (entry) => entry.kind),
+          path
+        ).toEqual(O.some("Rules"))
+      }
+    })
+  )
+  it.effect(
+    "any other workflow still reaches every root law and each test that reads the workflows, and no screen or proof",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const facts = yield* profileFacts()
+      const plan = planFor({
+        event: "pull_request",
+        change: ChangeRead.cases.Read.make({
+          base: "1234567890abcdef",
+          ...facts,
+          changedFiles: [".github/workflows/fleet-fallow.yml"]
+        }),
+        table: partitions
+      })
+      const ids = A.map(plan.allocated, (entry) => entry.partition)
+      for (const law of partitionsOf("laws")) expect(ids, law.id).toContain(law.id)
+      for (const [id, task] of [
+        ["rest-longest", "test"],
+        ["cli-tests-second", "test:second"],
+        ["cli-tests-third", "test:third"],
+        ["rest-app-companions", "test"]
+      ] as const) {
+        const tasks = A.findFirst(plan.allocated, (entry) => entry.partition === id).pipe(
+          O.map((entry) => O.getOrElse(entry.tasks, () => [task]))
+        )
+        expect(O.getOrElse(tasks, A.empty<string>), id).toContain(task)
+      }
+      for (const id of ["web", "prove", "verify", "fold", "reason", "two-reviewers", "preview"] as const)
+        expect(ids, id).not.toContain(id)
     })
   )
   it.effect(

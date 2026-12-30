@@ -15,7 +15,7 @@ import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import type { ToolFailed } from "../../Tool.schema.ts"
 import { runTool } from "../../Tool.task.ts"
-import { plannedTasks } from "../Check/CheckPackages.command.ts"
+import { plannedWork } from "../Check/CheckPackages.command.ts"
 import type { PartitionId } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import { journeysOf, partitionOf, partitionTasks } from "../Check/CiPlan.rules.ts"
@@ -34,8 +34,12 @@ const partitionWork = Effect.fn("Ci.work.partition")(function* (input: {
   const partition = found.value
   if (A.isReadonlyArrayNonEmpty(journeysOf(partition)))
     return yield* Console.log(`ci work ${id}: ${partition.name}: browser journeys, each a step of the workflow`)
-  const tasks = yield* plannedTasks({ part: id, whole: partitionTasks(partition) })
-  const run = workRun({ partition, tasks, force, shortProperties })
+  const { tasks, workspaces } = yield* plannedWork({ part: id, whole: partitionTasks(partition) })
+  if (O.exists(workspaces, A.isReadonlyArrayEmpty))
+    return yield* Console.log(
+      `ci work ${id}: ${partition.name}: the change reaches no task of its workspaces, only the steps that follow`
+    )
+  const run = workRun({ partition, tasks, workspaces, force, shortProperties })
   if (O.isNone(run))
     return yield* RepoError.make({
       path: id,

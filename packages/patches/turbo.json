@@ -26,10 +26,9 @@
     // every package, compares each file with the one there and writes what differs, in seconds.
     // A waiting task takes this one's hash into its own, so the inputs are the CLI files that write the tests (the ones
     // `GeneratedTests.task.ts` reaches by its imports, and the workspace packages they import, through their
-    // `transit`), git's ignore rules and the formatter's settings, which the writer no longer reads, and no package's
-    // sources: a package's own are in the hash of its own tasks already, and named here they would give every
-    // package's check, tests and build a new hash on any edit. It is this folder's task for the reason
-    // `patches:installed` is. `TurboCache.test.ts` holds the list to the imports.
+    // `transit`), git's ignore rules, and no package's sources: a package's own are in the hash of its own tasks
+    // already, and named here they would give every package's check, tests and build a new hash on any edit. It is this
+    // folder's task for the reason `patches:installed` is. `TurboCache.test.ts` holds the list to the imports.
     "generated:write": {
       "dependsOn": [
         "@inventory/patches#patches:installed",
@@ -41,7 +40,6 @@
       "cache": false,
       "inputs": [
         "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/.oxfmtrc.json",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/Cli.errors.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.rules.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Docs/Examples.schema.ts",

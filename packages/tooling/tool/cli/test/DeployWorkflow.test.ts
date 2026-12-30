@@ -36,7 +36,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { nightRedLabel, recoveredLabel } from "../src/commands/Ci/Ci.rules.ts"
 import { fallowGroups } from "../src/commands/Ci/FallowGroups.data.ts"
 import { scanParts } from "../src/commands/Ci/SimilarCode.task.ts"
-import { TESTED_MAIN_STEP } from "../src/commands/Pr/PrMerge.rules.ts"
+import { TESTED_MAIN_STEP, WORK_STEP } from "../src/commands/Pr/PrMerge.rules.ts"
 import { backfillWaitSource, modelRuntimeSource, workflowsFolder } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 
@@ -932,6 +932,34 @@ layer(here)("the deploy workflow", (it) => {
       expect(O.flatMap(asked, (index) => O.fromUndefinedOr(steps[index + 1]?.name))).toEqual(
         O.some(`${TESTED_MAIN_STEP}\${{ steps.tested.outputs.main }}`)
       )
+    })
+  )
+
+  it.effect(
+    "the jobs given a check's turbo tasks alone run them in the step the merge gate reads, and keep their times after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const source = yield* text("fleet-ci.yml")
+      const ci = yield* S.decodeUnknownEffect(
+        S.Struct({
+          jobs: S.Record(
+            S.String,
+            S.Struct({
+              steps: S.Array(S.Struct({ name: S.optionalKey(S.String), if: S.optionalKey(S.String) })).pipe(
+                S.optionalKey
+              )
+            })
+          )
+        })
+      )(parse(source))
+      const working = A.flatMap(R.toEntries(ci.jobs), ([job, { steps = [] }]) => {
+        const after = A.dropWhile(steps, (step) => step.name !== WORK_STEP)
+        const keeps = A.filter(after, (step) => step.name === "Keep turbo's times")
+        return A.isReadonlyArrayNonEmpty(after) ? [{ job, kept: A.map(keeps, (step) => step.if) }] : []
+      })
+      expect(working).toEqual([
+        { job: "parts", kept: ["${{ !cancelled() }}"] },
+        { job: "model", kept: ["${{ !cancelled() }}"] }
+      ])
     })
   )
 

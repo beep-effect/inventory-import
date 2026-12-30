@@ -28,11 +28,10 @@ import { Drizzle } from "@beep/d1/Drizzle"
 import { activity } from "@inventory/access-host/Activity.table"
 import { TraceId } from "@inventory/kernel/Ids"
 
-const app = new URL("../../../../apps/inventory/", import.meta.url)
 const Database = D1Test.layer(
   D1TestOptions.make({
-    migrations: new URL("migrations/", app),
-    seeds: [new URL("seeds/organizations.sql", app)]
+    migrations: new URL("../../../../apps/inventory/migrations/", import.meta.url),
+    seeds: [new URL("../../../../apps/inventory/seeds/organizations.sql", import.meta.url)]
   })
 )
 
