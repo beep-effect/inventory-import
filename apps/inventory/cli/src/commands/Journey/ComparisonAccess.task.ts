@@ -1,0 +1,263 @@
+/**
+ * Who may read the inventory's copy: two organizations that store the same SKU, a member removed while an answer is
+ * held, and what the Prepare page says before it knows whether a copy would be kept.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
+import type { Page, Route } from "playwright-core"
+
+import { offlineScopeHeader } from "@inventory/access-host/OfflineMember"
+
+import { feedPaths } from "../../../../src/server/ComparisonFeed.data.ts"
+import { changeCost, compared, connected, importOne, insert, verifiedAfter } from "./ComparisonScreens.task.ts"
+import type { FeedServices, Stand } from "./ComparisonStand.task.ts"
+import type { StepThrew } from "./Journey.errors.ts"
+import { JourneyFailed } from "./Journey.errors.ts"
+import { hidden, privateCounts, privateIndex, removeMember, setRole } from "./OfflineAccess.task.ts"
+import type { Profile } from "./OfflineBrowser.task.ts"
+import { switchTo } from "./OfflineCleanup.task.ts"
+import { ensure } from "./OfflineProbe.task.ts"
+import type { Rehearsal } from "./OfflineScreens.task.ts"
+import { prepare, press, screen, selectFile, signIn, visible } from "./OfflineScreens.task.ts"
+import { step } from "./Sample.task.ts"
+
+type Failure = JourneyFailed | StepThrew
+
+const dana = "Dana Whitfield"
+const elena = "Elena Sokolova"
+const marcus = "Marcus Oyelaran"
+
+/** Prepare the browser for the organization open on the site. Gives the mark the server knows that membership by. */
+const preparedMark = (run: Rehearsal) => (page: Page) =>
+  Effect.fnUntraced(function* (name: string): Effect.fn.Return<string, Failure> {
+    yield* prepare(run)({ page, member: dana, name, signedIn: true })
+    const index = yield* privateIndex(page)
+    const current = A.findFirst(index.entries, ({ enrollment }) => O.contains(index.active, enrollment.grant))
+    if (O.isNone(current)) return yield* JourneyFailed.make({ message: "The prepared membership is not the open one." })
+    yield* step(() => page.goto(run.origin))
+    return current.value.enrollment.scope
+  })
+
+interface Answer {
+  readonly status: number
+  readonly text: string
+  /** Where the next read goes on from. None on a refusal. */
+  readonly next: O.Option<string>
+}
+
+/** One part of the copy, through the browser's own cache. Only the header names the membership. */
+const partRead = Effect.fnUntraced(function* ({
+  page,
+  mark,
+  place
+}: {
+  readonly page: Page
+  readonly mark: string
+  readonly place: string
+}): Effect.fn.Return<Answer, Failure> {
+  const { status, text, handle, offset } = yield* step(() =>
+    page.evaluate(
+      ({ path, header, mark }) => {
+        const request = new XMLHttpRequest()
+        request.open("GET", path, false)
+        request.setRequestHeader(header, mark)
+        request.send()
+        return {
+          status: request.status,
+          text: request.responseText,
+          handle: request.getResponseHeader("electric-handle"),
+          offset: request.getResponseHeader("electric-offset")
+        }
+      },
+      { path: feedPaths.shape + "?" + place, header: offlineScopeHeader, mark }
+    )
+  )
+  return { status, text, next: O.map(O.fromNullOr(handle), (handle) => `offset=${offset}&handle=${handle}`) }
+})
+
+/** The whole copy from the one address everybody starts at. The first answer lacks what changed after it was made. */
+const copyRead = (page: Page) =>
+  Effect.fnUntraced(function* (mark: string): Effect.fn.Return<Answer, Failure> {
+    let answer = yield* partRead({ page, mark, place: "offset=-1" })
+    let { text } = answer
+    while (O.isSome(answer.next) && !Str.includes('"up-to-date"')(answer.text)) {
+      answer = yield* partRead({ page, mark, place: answer.next.value })
+      text += answer.text
+    }
+    return Struct.assign(answer, { text })
+  })
+
+/** The answer holds the item at `own` cost and never at `other`. */
+const holdsOnly = (answer: { readonly status: number; readonly text: string }) =>
+  Effect.fnUntraced(function* (cost: {
+    readonly own: string
+    readonly other: string
+  }): Effect.fn.Return<void, JourneyFailed> {
+    const has = (text: string) => Str.includes(text)(answer.text)
+    yield* ensure("An organization's copy held another organization's cost, or lacked its own.")(
+      answer.status === 200 && has(insert.sku) && has(cost.own) && !has(cost.other)
+    )
+  })
+
+/**
+ * One browser asks for the same address as a member of two organizations in turn, and each answer holds that
+ * organization's item alone.
+ *
+ * @category programs
+ */
+export const twoOrganizations = ({
+  run,
+  stand,
+  admin
+}: {
+  readonly run: Rehearsal
+  readonly stand: Stand
+  readonly admin: Page
+}) =>
+  Effect.fnUntraced(function* (input: {
+    readonly cost: string
+    readonly owner: Profile
+  }): Effect.fn.Return<void, Failure, FeedServices | FileSystem.FileSystem | Scope.Scope> {
+    const other = "21.07"
+    const session = yield* connected(run)(input.owner)
+    yield* signIn(run)({ page: session.page, member: elena })
+    yield* step(() => session.page.goto(run.origin + "/people"))
+    yield* setRole(session.page)({ member: dana, role: "Editor" })
+    yield* session.close
+    yield* step(() => admin.goto(run.origin))
+    yield* switchTo(admin)("Sample Supply")
+    yield* importOne(run)(admin)({ name: "stored-elsewhere", sku: insert.sku, cost: O.some(other) })
+    yield* stand.relay
+    const read = copyRead(admin)
+    const there = yield* preparedMark(run)(admin)("16-second-organization")
+    const second = yield* read(there)
+    yield* holdsOnly(second)({ own: other, other: input.cost })
+    yield* switchTo(admin)("Example Works")
+    const here = yield* preparedMark(run)(admin)("17-first-organization")
+    const first = yield* read(here)
+    yield* holdsOnly(first)({ own: input.cost, other })
+    const foreign = yield* read(there)
+    yield* ensure("The other organization's copy was given while this one was open.")(
+      foreign.status === 403 && Str.isEmpty(foreign.text)
+    )
+    yield* switchTo(admin)("Sample Supply")
+    const again = yield* read(there)
+    yield* holdsOnly(again)({ own: other, other: input.cost })
+    yield* switchTo(admin)("Example Works")
+    yield* run.mark("Two organizations read their own copy at one address")
+  })
+
+/**
+ * A member is removed while the site holds an answer to them. The change that ends the wait is refused, the open page
+ * never shows it, and opening the page again removes what the browser kept.
+ *
+ * @category programs
+ */
+export const removedWhileHeld = ({
+  run,
+  stand,
+  admin
+}: {
+  readonly run: Rehearsal
+  readonly stand: Stand
+  readonly admin: Page
+}) =>
+  Effect.fnUntraced(function* (
+    member: Profile
+  ): Effect.fn.Return<{ readonly status: number }, Failure, FeedServices | Scope.Scope> {
+    const session = yield* connected(run)(member)
+    const { page } = session
+    yield* prepare(run)({ page, member: marcus, name: "13-member" })
+    yield* session.navigate
+    yield* visible(page)("Choose a synthetic CSV")
+    yield* selectFile(page)(run.clean)
+    yield* verifiedAfter(page)("")
+    yield* compared(page)({ ready: 23, decide: 1, already: 1, pending: 0 })
+    yield* screen(run)(page)("14-member-review")
+    yield* step(() => admin.goto(run.origin + "/people"))
+    yield* step(() => admin.getByRole("button", { name: "Remove " + marcus, exact: true }).waitFor())
+    // Electric holds a live read for about 20 seconds. Start from one that has just begun.
+    const held = yield* step(() =>
+      page.waitForRequest((request) => {
+        const url = new URL(request.url())
+        return url.pathname === feedPaths.shape && url.searchParams.get("live") === "true"
+      })
+    )
+    let answered = false
+    page.on("response", (response) => {
+      if (response.request() === held) answered = true
+    })
+    yield* removeMember(run)(admin)(marcus)
+    yield* ensure("The held read was answered before the inventory changed.")(!answered)
+    yield* changeCost(run)(admin)("19.15")
+    yield* stand.relay
+    const answer = yield* step(() => held.response())
+    if (answer === null) return yield* JourneyFailed.make({ message: "The held read ended without an answer." })
+    const text = yield* step(() => answer.text())
+    yield* ensure("The held answer was released to a removed member.")(
+      answer.status() === 403 && !Str.includes(insert.sku)(text)
+    )
+    yield* ensure("The page still open for the removed member showed the change.")(
+      (yield* step(() => page.getByText("$19.15").count())) === 0
+    )
+    // An open page asks about access again when it is focused, reconnected or opened again, not when the feed refuses.
+    yield* session.navigate
+    yield* hidden(page)(/This membership ended/)
+    const kept = yield* privateCounts(page)
+    yield* ensure("The removed member's browser still held a copy.")(
+      kept.enrolled === 0 && kept.files === 0 && kept.databases === 0
+    )
+    yield* screen(run)(page)("15-removed")
+    yield* session.close
+    return { status: answer.status() }
+  })
+
+/**
+ * The Prepare page asks for no consent before it can say what the browser would keep, and offers to ask again when
+ * the question fails.
+ *
+ * @category programs
+ */
+export const prepareCases = (run: Rehearsal) =>
+  Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void, Failure> {
+    let asked = O.none<Route>()
+    yield* step(() =>
+      page.route(
+        "**" + feedPaths.available,
+        (route) => {
+          asked = O.some(route)
+        },
+        { times: 1 }
+      )
+    )
+    const consent = page.getByRole("button", { name: "Prepare this browser", exact: true })
+    yield* step(() => page.goto(run.origin + "/prepare-offline-import"))
+    const checking = page.getByRole("button", { name: "Checking what this browser would keep…", exact: true })
+    yield* step(() => checking.waitFor())
+    yield* ensure("The page let the member press on before it knew what the browser would keep.")(
+      (yield* step(() => checking.isDisabled())) && (yield* step(() => consent.count())) === 0
+    )
+    yield* screen(run)(page)("00-checking-the-feed")
+    if (O.isNone(asked))
+      return yield* JourneyFailed.make({ message: "The page did not ask whether a feed is offered." })
+    const route = asked.value
+    yield* step(() => route.abort())
+    yield* visible(page)("The app could not find out what this browser would keep.")
+    yield* ensure("The page let the member prepare after the question failed.")(
+      (yield* step(() => consent.count())) === 0
+    )
+    yield* screen(run)(page)("00-check-failed")
+    yield* press(page)("Check again")
+    yield* visible(page)("It will also keep a copy of the organization’s stored items, with their costs and vendors")
+    yield* step(() => consent.waitFor())
+    yield* screen(run)(page)("00-asked-again")
+  })

@@ -241,6 +241,21 @@ const start = feedPaths.shape + "?offset=-1"
 
 describe("the inventory feed", () => {
   it.effect(
+    "lets a browser wait for its first change, before Electric has given it a cursor",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      vi.stubEnv("MODE", "offline-rehearsal")
+      const { asked, prepare, read } = yield* openSite()
+      const scope = yield* prepare(dana)
+      const response = yield* read({
+        path: feedPaths.shape + "?cursor=&handle=h-1&live=true&offset=0_inf",
+        scope
+      })
+      expect(response.status).toBe(200)
+      expect(A.map(MutableRef.get(asked), (url) => new URL(url).searchParams.get("cursor"))).toEqual([""])
+    })
+  )
+
+  it.effect(
     "asks Electric for the session's own organization and hides what the answer would let others do",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       vi.stubEnv("MODE", "offline-rehearsal")

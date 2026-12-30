@@ -114,6 +114,37 @@ export const setRole = (page: Page) =>
     yield* step(() => picker.filter({ hasText: change.role }).waitFor())
   })
 
+/**
+ * Remove a synthetic membership on the open People page and verify the server's roster no longer holds it.
+ *
+ * @category programs
+ */
+export const removeMember = (run: Rehearsal) => (page: Page) =>
+  Effect.fnUntraced(function* (member: string): Effect.fn.Return<void, Failure> {
+    const person = page.getByRole("row").filter({ hasText: member })
+    yield* step(() => person.getByRole("button", { name: "Remove " + member, exact: true }).click())
+    // People hides the row optimistically. Wait for the write and a fresh roster before reconnecting.
+    const { write } = yield* Effect.all(
+      {
+        write: step(() =>
+          page.waitForResponse(
+            (response) =>
+              /^(DELETE|POST)$/.test(response.request().method()) && new URL(response.url()).origin === run.origin
+          )
+        ),
+        confirmed: step(() =>
+          page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click()
+        )
+      },
+      { concurrency: "unbounded" }
+    )
+    yield* ensure("The local removal request failed.")(write.ok())
+    yield* step(() => person.waitFor({ state: "hidden" }))
+    yield* step(() => page.reload())
+    yield* step(() => page.getByLabel("Role of " + dana, { exact: true }).waitFor())
+    yield* ensure("The fresh roster still contains the removed member.")((yield* step(() => person.count())) === 0)
+  })
+
 // A failed database open must not give Retry a way around a connected permission check.
 const retryEntry = (run: Rehearsal) =>
   Effect.fnUntraced(function* (editor: Profile): Effect.fn.Return<void, Failure, Scope.Scope> {
@@ -164,7 +195,7 @@ const interruptStaging = (run: Rehearsal) =>
 const rollBackClock = (run: Rehearsal) =>
   Effect.fnUntraced(function* (page: Page): Effect.fn.Return<number, Failure, Scope.Scope> {
     const twin = yield* step(() => page.context().newPage())
-    yield* captureFailure({ page: twin, folder: run.folder, otherTab: true })
+    yield* captureFailure({ page: twin, folder: run.folder, picture: "failure-other-tab" })
     yield* step(() => twin.goto(run.origin + "/offline-import/"))
     yield* reviewed(twin)(held)
     const now = yield* Clock.currentTimeMillis
@@ -281,28 +312,7 @@ export const accessCases = (run: Rehearsal) =>
     yield* picture(same.page)("34-restored")
     yield* step(() => same.context.setOffline(true))
     yield* step(() => same.page.waitForFunction(() => !navigator.onLine))
-    const person = manager.page.getByRole("row").filter({ hasText: marcus })
-    yield* step(() => person.getByRole("button", { name: "Remove " + marcus, exact: true }).click())
-    // People hides the row optimistically. Wait for the write and a fresh roster before reconnecting.
-    const { write } = yield* Effect.all(
-      {
-        write: step(() =>
-          manager.page.waitForResponse(
-            (response) =>
-              /^(DELETE|POST)$/.test(response.request().method()) && new URL(response.url()).origin === run.origin
-          )
-        ),
-        confirmed: step(() =>
-          manager.page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click()
-        )
-      },
-      { concurrency: "unbounded" }
-    )
-    yield* ensure("The local removal request failed.")(write.ok())
-    yield* step(() => person.waitFor({ state: "hidden" }))
-    yield* step(() => manager.page.reload())
-    yield* step(() => manager.page.getByLabel("Role of " + dana, { exact: true }).waitFor())
-    yield* ensure("The fresh roster still contains the removed member.")((yield* step(() => person.count())) === 0)
+    yield* removeMember(run)(manager.page)(marcus)
     yield* run.mark("Removal persisted in the local roster")
     const { answer } = yield* Effect.all(
       {

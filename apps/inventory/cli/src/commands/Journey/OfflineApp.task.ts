@@ -55,9 +55,44 @@ const countsIn = (file: string) =>
     catch: StepThrew.fromCause
   }).pipe(Effect.flatMap(SharedCounts.decodeUnknownEffect), Effect.catchTag("SchemaError", StepThrew.fromCause))
 
+/** Changes of every organization that the relay has not yet had acknowledged and pruned. */
+class Outbox extends S.Opaque<Outbox, { readonly brand: unique symbol }>()(
+  S.Struct({
+    waiting: S.Int.annotateKey({ description: "Entries of the change log" })
+  }).pipe($I.annotate("Outbox", { description: "What the change log of the isolated local database still holds" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+
+const outboxIn = (file: string) =>
+  Effect.try({
+    try: () => {
+      using db = new DatabaseSync(file, { readOnly: true })
+      return db.prepare("SELECT count(*) AS waiting FROM changeLogEntry").get()
+    },
+    catch: StepThrew.fromCause
+  }).pipe(
+    Effect.flatMap(Outbox.decodeUnknownEffect),
+    Effect.map(({ waiting }) => waiting),
+    Effect.catchTag("SchemaError", StepThrew.fromCause)
+  )
+
+/** Names the change log anew, as the migration that makes it does on a replaced database. Gives how many logs. */
+const renewSourceIn = (file: string) =>
+  Effect.try({
+    try: () => {
+      using db = new DatabaseSync(file, { timeout: 5000 })
+      return Number(db.prepare("UPDATE changeLogHead SET source = lower(hex(randomblob(16)))").run().changes)
+    },
+    catch: StepThrew.fromCause
+  })
+
 /**
  * Start the journey's local Worker and expose a repeatable read of its shared records. The local D1 provider
  * keeps one SQLite file per database beside its own metadata. Refuse an ambiguous or missing database.
+ *
+ * `outbox` counts the changes the inventory feed's relay has still to take. `renewSource` is an injected fault: it
+ * writes to the database file itself, and stands for a database that was replaced.
  *
  * @category programs
  */
@@ -124,11 +159,14 @@ export const offlineApp = Effect.gen(function* () {
   yield* seedLocalPeople(origin).pipe(Effect.mapError(({ message }) => JourneyFailed.make({ message })))
   const directory = `${home}/state/local/d1/cloudflare-runtime-D1DatabaseObject`
   // An edit to the stack makes Alchemy reload with a fresh database. Never report the old one's counts.
-  const counts = Effect.gen(function* () {
+  const database = Effect.gen(function* () {
     const names = yield* fs.readDirectory(directory).pipe(StepThrew.mapError())
     const databases = A.filter(names, (name) => /^[0-9a-f]{64}\.sqlite$/.test(name))
     if (databases.length !== 1) return yield* StepThrew.make({ thrown: "Expected one isolated local D1 database" })
-    return yield* countsIn(`${directory}/${databases[0]}`)
+    return `${directory}/${databases[0]}`
   })
-  return { origin, counts, exited }
+  const counts = database.pipe(Effect.flatMap(countsIn))
+  const outbox = database.pipe(Effect.flatMap(outboxIn))
+  const renewSource = database.pipe(Effect.flatMap(renewSourceIn))
+  return { origin, counts, outbox, renewSource, exited }
 }).pipe(Effect.withSpan("Journey.offlineApp"))

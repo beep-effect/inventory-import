@@ -669,11 +669,13 @@ export const heldStores = () => {
     HeldItems,
     Effect.gen(function* () {
       const real = yield* HeldItems
-      const ofImport: HeldItemsShape["ofImport"] = Effect.fn("HeldItems.ofImport")(
-        (key: Parameters<HeldItemsShape["ofImport"]>[0]) =>
-          readingItems.open.pipe(Effect.andThen(takeBackRead.await), Effect.andThen(real.ofImport(key)))
+      const replaced: HeldItemsShape["replaced"] = Effect.fn("HeldItems.replaced")(
+        (page: Parameters<HeldItemsShape["replaced"]>[0]) =>
+          readingItems.open.pipe(Effect.andThen(takeBackRead.await), Effect.andThen(real.replaced(page)))
       )
-      return HeldItems.of({ ofImport })
+      const created: HeldItemsShape["created"] = real.created
+      const putAside: HeldItemsShape["putAside"] = real.putAside
+      return HeldItems.of({ replaced, created, putAside })
     })
   )
   const gated = Layer.mergeAll(gatedDraftRows, gatedBatches, gatedItems, plansReadAfter(itemWriter.await)).pipe(

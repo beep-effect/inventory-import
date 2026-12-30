@@ -27,10 +27,9 @@ import { runEvidence } from "../src/commands/Journey/ImportSample.command.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import type { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
-import { Journey } from "../src/commands/Journey/Journey.service.ts"
-import { onlyRecheck } from "../src/commands/Journey/OfflineBrowser.task.ts"
+import { onlyRecheck, trafficOf } from "../src/commands/Journey/OfflineBrowser.task.ts"
 import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
-import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
+import { built, cliOf, journeyServices, noTools, ranIn } from "./support/folder.ts"
 
 const journey = cliOf(journeyCommand)
 
@@ -43,11 +42,38 @@ it("counts a permission request carrying row data as unexpected traffic", () => 
   expect(onlyRecheck(null)).toBe(false)
 })
 
+describe("a request of the private page", () => {
+  const origin = "http://127.0.0.1:4456"
+  const read = (address: string) => ({ method: "GET", url: new URL(address, origin), navigation: false, body: null })
+  const shape = read("/api/inventory-comparison/shape?offset=-1&live=true&handle=1-2&cursor=3")
+  const head = read("/api/inventory-comparison/head")
+
+  it("is unexpected when it reads the inventory feed where none is offered", () => {
+    expect(A.map([shape, head], trafficOf({ origin, feed: false }))).toEqual(["unexpected", "unexpected"])
+  })
+
+  it("is counted apart when it reads the inventory feed that the site offers", () => {
+    expect(A.map([shape, head], trafficOf({ origin, feed: true }))).toEqual(["feed", "feed"])
+  })
+
+  it("is unexpected when a read of the feed carries more than its place, or goes elsewhere", () => {
+    const carrying = [
+      read("/api/inventory-comparison/shape?offset=-1&sku=SHH-9574"),
+      read("/api/inventory-comparison/head?sku=SHH-9574"),
+      { ...shape, method: "POST", body: "SHH-9574" },
+      { ...read("/api/inventory-comparison/relay"), method: "POST" },
+      { ...shape, url: new URL("http://127.0.0.1:4457/api/inventory-comparison/shape?offset=-1") },
+      read("/api/catalog/items")
+    ]
+    expect(A.dedupe(A.map(carrying, trafficOf({ origin, feed: true })))).toEqual(["unexpected"])
+  })
+})
+
 /** `journey <args>` with `CHROME_PATH` as given and the real Journey service on the app's folder. */
 const played = (input: { readonly args: ReadonlyArray<string>; readonly chrome: string }) =>
   ranIn({
     tree: {},
-    run: journey(["journey", ...input.args]).pipe(built(Journey.layer)),
+    run: journey(["journey", ...input.args]).pipe(built(journeyServices)),
     tools: noTools,
     env: R.singleton("CHROME_PATH", input.chrome)
   })
@@ -96,7 +122,10 @@ describe("journey, run through its command line", () => {
     })
   )
 
-  for (const name of ["two-reviewers", "take-back-kept", "import-series", "ui-verification", "offline-import-draft"]) {
+  for (const name of [
+    ...["two-reviewers", "take-back-kept", "import-series", "ui-verification", "offline-import-draft"],
+    "inventory-comparison-feed"
+  ]) {
     it.effect(
       `${name} refuses a missing browser before starting a stack`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {

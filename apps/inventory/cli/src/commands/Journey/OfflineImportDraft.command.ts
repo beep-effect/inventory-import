@@ -15,7 +15,6 @@ import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { Page } from "playwright-core"
 
@@ -23,10 +22,9 @@ import * as Utf8 from "@beep/text/Utf8"
 
 import { App } from "../../App.service.ts"
 import { example } from "../../Door.data.ts"
-import { beginEvidence, publishEvidence } from "./Evidence.task.ts"
+import { publishEvidence } from "./Evidence.task.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
-import { Journey, journeyFailures } from "./Journey.service.ts"
 import { accessCases, privateIndex } from "./OfflineAccess.task.ts"
 import { offlineApp } from "./OfflineApp.task.ts"
 import type { Profile } from "./OfflineBrowser.task.ts"
@@ -35,6 +33,7 @@ import { builtOffline } from "./OfflineBuild.task.ts"
 import { cleanupCases } from "./OfflineCleanup.task.ts"
 import { ensure, stateOf, verifyEdit } from "./OfflineProbe.task.ts"
 import { disconnected, fullDisk, matchManually, reconnect, saveEdit, takeOver } from "./OfflineRecovery.task.ts"
+import { beginRehearsal, rehearsalFailures } from "./OfflineRehearsal.task.ts"
 import type { Rehearsal } from "./OfflineScreens.task.ts"
 import { cold, edit, prepare, press, reviewed, screen, selectFile, visible } from "./OfflineScreens.task.ts"
 import { upgradeCases } from "./OfflineUpgrade.task.ts"
@@ -109,14 +108,9 @@ const unprepared = (run: Rehearsal) =>
   })
 
 const play = Effect.gen(function* () {
-  const executablePath = yield* (yield* Journey).browser
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
-  const folder = app.file("../../.scratch/shots", name, "run-" + SecureRandom.uuidV4Unsafe())
-  yield* fs.makeDirectory(folder, { recursive: true }).pipe(JourneyFailed.mapError())
-  yield* Console.log("Evidence in " + folder)
-  const checkpoint = yield* beginEvidence(folder)
-  const mark = (name: string) => checkpoint(name).pipe(Effect.andThen(Console.log(name)))
+  const { executablePath, folder, mark } = yield* beginRehearsal(name)
   const clean = app.file("public/samples/items_clean.csv")
   const renamed = folder + "/manual.csv"
   const csv = yield* fs.readFileString(clean).pipe(JourneyFailed.mapError())
@@ -294,13 +288,9 @@ const play = Effect.gen(function* () {
  *
  * @category commands
  */
-export const offlineImportDraftCommand = Command.make(name, {}, () => {
-  const { BrowserMissing, StepThrew, JourneyFailed } = journeyFailures({
-    name,
-    stepMessage: () => "A local browser step failed. See the last recorded checkpoint."
-  })
-  return play.pipe(Effect.scoped, Effect.catchTags({ BrowserMissing, StepThrew, JourneyFailed }))
-}).pipe(
+export const offlineImportDraftCommand = Command.make(name, {}, () =>
+  play.pipe(Effect.scoped, Effect.catchTags(rehearsalFailures(name)))
+).pipe(
   Command.withDescription("Reopen a synthetic inventory CSV offline and verify the private edit history"),
   example({
     words: "",

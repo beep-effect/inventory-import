@@ -144,7 +144,7 @@ export const takeOver = (run: Rehearsal) =>
     yield* collide(page)
     yield* run.mark("Duplicate key refused")
     const other = yield* step(() => context.newPage())
-    yield* captureFailure({ page: other, folder: run.folder, otherTab: true })
+    yield* captureFailure({ page: other, folder: run.folder, picture: "failure-other-tab" })
     yield* step(() => other.goto(run.origin + "/offline-import/"))
     yield* reviewed(other)(edited)
     const initial = yield* stateOf(other)
