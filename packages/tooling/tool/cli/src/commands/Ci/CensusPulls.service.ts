@@ -57,7 +57,7 @@ const pullsQuery = `query($owner: String!, $name: String!, $after: String) {
     pullRequests(first: 50, after: $after, orderBy: {field: UPDATED_AT, direction: DESC}) {
       pageInfo { hasNextPage endCursor }
       nodes {
-        number headRefName createdAt updatedAt closedAt mergedAt mergeCommit { oid }
+        number headRefName baseRefName createdAt updatedAt closedAt mergedAt mergeCommit { oid }
         files(first: 100) { totalCount pageInfo { hasNextPage endCursor } nodes { path } }
       }
     }

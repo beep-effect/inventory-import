@@ -79,6 +79,9 @@ export class NightListing extends S.Opaque<NightListing, { readonly brand: uniqu
       S.annotateKey({ description: "The pull requests updated since shortly before the window began" })
     ),
     runs: S.Array(WorkflowRun).pipe(S.annotateKey({ description: "Every run the listing gave" })),
+    pushed: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The commit of every push run on main, those not ended when it was listed too" })
+    ),
     printed: S.Boolean.pipe(
       S.annotateKey({ description: "Whether a step of the night printed the report" }),
       S.withConstructorDefault(Effect.succeed(false))
@@ -102,6 +105,7 @@ export declare namespace NightListing {
     readonly span: CensusSpan.Encoded
     readonly pulls: ReadonlyArray<PullRequestRead.Encoded>
     readonly runs: ReadonlyArray<WorkflowRun.Encoded>
+    readonly pushed: ReadonlyArray<string>
     readonly printed: boolean
   }
 }

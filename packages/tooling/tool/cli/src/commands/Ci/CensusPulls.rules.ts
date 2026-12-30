@@ -288,6 +288,7 @@ export const pullRequestRead = (input: {
   PullRequestRead.make({
     number: input.node.number,
     headRefName: input.node.headRefName,
+    baseRefName: input.node.baseRefName,
     createdAt: input.node.createdAt,
     closedAt: input.node.closedAt,
     mergedAt: input.node.mergedAt,

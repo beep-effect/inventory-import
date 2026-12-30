@@ -244,7 +244,7 @@ export const runsByPull = (input: {
  * **Details**
  *
  * GitHub makes the run seconds after the merge, and a few minutes after it at worst. A merge with no run in that time is
- * joined to no push, so one into another branch than `main` is not read as part of whatever `main` is given hours later.
+ * joined to no push, so one GitHub never made a run for is not read as part of whatever `main` is given hours later.
  *
  * @category constants
  */
@@ -264,8 +264,8 @@ const byMade = Order.mapInput(DateTime.Order, (run: WorkflowRun) => run.created_
  * **Gotchas**
  *
  * The pull requests given must reach back before the first merge that is judged, or a merge the same push brought just
- * before it is missed. A pull request does not say which branch it merged into, so one merged into another branch
- * minutes before a push is read as part of it.
+ * before it is missed. The runs hold ended ones alone, so `pushed` names the commit of every push run on `main`: a merge
+ * whose own push still runs, or is run again, was brought by no other.
  *
  * @see {@link changesOfPull} for the change the push's run is judged by
  * @category getters
@@ -273,15 +273,17 @@ const byMade = Order.mapInput(DateTime.Order, (run: WorkflowRun) => run.created_
 export const mergesBroughtWith = (input: {
   readonly runs: ReadonlyArray<WorkflowRun>
   readonly pulls: ReadonlyArray<PullRequestRead>
+  readonly pushed: ReadonlyArray<string>
 }): HashMap.HashMap<number, ReadonlyArray<PullRequestRead>> => {
   const pushes = A.sort(A.filter(input.runs, isMainPush), byMade)
-  const checked = HashSet.fromIterable(A.flatMap(pushes, (run) => O.toArray(run.head_sha)))
+  const checked = HashSet.fromIterable([...input.pushed, ...A.flatMap(pushes, (run) => O.toArray(run.head_sha))])
   const merges = numbersByCommit(input.pulls)
   const pushAfter = (merged: DateTime.Utc) =>
     A.findFirst(pushes, (run) =>
       DateTime.between(run.created_at, { minimum: merged, maximum: DateTime.addDuration(merged, broughtWithin) })
     )
-  const brought = A.flatMap(input.pulls, (pull) =>
+  const intoMain = A.filter(input.pulls, (pull) => pull.baseRefName === "main")
+  const brought = A.flatMap(intoMain, (pull) =>
     O.all({ commit: pull.mergeCommit, merged: pull.mergedAt }).pipe(
       O.filter(({ commit }) => !HashSet.has(checked, commit)),
       O.flatMap(({ merged }) => pushAfter(merged)),

@@ -129,6 +129,8 @@ interface WindowRead {
   readonly span: CensusSpan
   readonly pulls: ReadonlyArray<PullRequestRead>
   readonly listing: ListedWindow
+  /** The commit of every push run on `main`, those not ended when it was listed too. */
+  readonly pushed: ReadonlyArray<string>
 }
 
 /** Input to the listing of a window: the window and its repository, and how far before it the runs are listed from. */
@@ -447,6 +449,7 @@ const readWindow = Effect.fn("Relevance.readWindow")(function* (
   input: ReadWindowInput
 ): Effect.fn.Return<WindowRead, RepoError, CiGitHub | CensusPullsGitHub> {
   const pullsGitHub = yield* CensusPullsGitHub
+  const github = yield* CiGitHub
   const now = yield* DateTime.now
   const { repository, span } = input.query
   const before = DateTime.subtract(span.since, beforeWindow)
@@ -460,14 +463,16 @@ const readWindow = Effect.fn("Relevance.readWindow")(function* (
     })
   })
   // The pull requests come from GraphQL and the runs from REST, which GitHub counts apart, so both are read at once.
-  const { pulls, listing } = yield* Effect.all(
+  const { pulls, listing, pushed } = yield* Effect.all(
     {
       pulls: pullsGitHub.pullRequestsSince(PullsQuery.make({ repository, since: before, files: "Every" })),
-      listing: listedWindow({ query, budget: input.budget })
+      listing: listedWindow({ query, budget: input.budget }),
+      // The listing holds ended runs alone, and a merge whose own push still runs was brought by no other.
+      pushed: github.pushedCommits(query).pipe(ghAgain)
     },
-    { concurrency: 2 }
+    { concurrency: 3 }
   )
-  return { repository, span, pulls, listing }
+  return { repository, span, pulls, listing, pushed }
 })
 
 /** The report of a window whose every run is read, with this host's local runs of it beside it. */
@@ -504,7 +509,7 @@ const plannedFor = (input: {
   readonly facts: PlanFacts
 }): ReadonlyArray<PlannedPull> => {
   const { facts, window } = input
-  const brought = mergesBroughtWith({ runs: window.listing.runs, pulls: window.pulls })
+  const brought = mergesBroughtWith({ runs: window.listing.runs, pulls: window.pulls, pushed: window.pushed })
   return A.map(input.merged, (pull) => ({
     pull,
     changes: changesOfPull({
@@ -739,9 +744,9 @@ const keepNight = Effect.fn("Relevance.keepNight")(function* (input: {
 }): Effect.fn.Return<void, never, NightListings> {
   if (O.isNone(input.night.ask)) return
   const listings = yield* NightListings
-  const { span, pulls, listing } = input.window
+  const { span, pulls, listing, pushed } = input.window
   const ask = input.night.ask.value
-  yield* listings.keep(NightListing.make({ ask, span, pulls, runs: listing.runs, printed: input.printed }))
+  yield* listings.keep(NightListing.make({ ask, span, pulls, runs: listing.runs, pushed, printed: input.printed }))
 })
 
 /** The window of a step: the night's, with no call to GitHub, when a step before it listed one; else listed and kept. */
@@ -752,8 +757,8 @@ const weeklyWindow = Effect.fn("Relevance.weeklyWindow")(function* (input: {
 }): Effect.fn.Return<WindowRead, RepoError, CiGitHub | CensusPullsGitHub | NightListings> {
   const { night, quota } = input
   if (O.isSome(night.kept)) {
-    const { span, pulls, runs } = night.kept.value
-    return { repository: input.read.query.repository, span, pulls, listing: { runs, calls: 0, quota } }
+    const { span, pulls, runs, pushed } = night.kept.value
+    return { repository: input.read.query.repository, span, pulls, pushed, listing: { runs, calls: 0, quota } }
   }
   const window = yield* readWindow(input.read)
   yield* keepNight({ night, window, printed: false })

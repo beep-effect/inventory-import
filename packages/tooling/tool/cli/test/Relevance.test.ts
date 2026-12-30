@@ -235,8 +235,9 @@ describe("the runs of a merged pull request", () => {
     const broughtBy = (input: {
       readonly pulls: ReadonlyArray<PullRequestRead>
       readonly runs: ReadonlyArray<WorkflowRun>
+      readonly pushed?: ReadonlyArray<string>
     }) =>
-      mergesBroughtWith(input).pipe(
+      mergesBroughtWith({ pushed: [], ...input }).pipe(
         HashMap.toEntries,
         A.map(([last, others]) => [last, A.map(others, (pull) => pull.number)])
       )
@@ -255,6 +256,17 @@ describe("the runs of a merged pull request", () => {
         runOf({ ...push, id: 1, made: "2026-12-01T11:59:52Z", commit: "merge-6" })
       ]
       expect(broughtBy({ pulls, runs })).toStrictEqual([[8, [7]]])
+    })
+
+    it("joins no merge whose own push run has not ended, and none into another branch", () => {
+      const pulls = [
+        mergedPullOf({ number: 7, paths: ["a.ts"], merged: "2026-12-01T12:00:00Z" }),
+        mergedPullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:00:30Z" }),
+        mergedPullOf({ number: 9, paths: ["c.ts"], merged: "2026-12-01T12:00:10Z", into: "topic-8" })
+      ]
+      const runs = [runOf({ ...push, id: 2, made: "2026-12-01T12:00:32Z", commit: "merge-8" })]
+      expect(broughtBy({ pulls, runs, pushed: ["merge-8", "merge-7"] })).toStrictEqual([])
+      expect(broughtBy({ pulls, runs, pushed: ["merge-8"] })).toStrictEqual([[8, [7]]])
     })
 
     it("joins no merge that landed long before the push, was never merged or whose push is not read", () => {
@@ -1583,26 +1595,34 @@ describe("ci relevance-weekly", () => {
         const code = mergedPullOf({ number: 7, paths: ["packages/a/src/a.ts"], merged: "2026-12-04T11:59:59Z" })
         const docs = mergedPullOf({ number: 8, paths: ["docs/a.md"], merged: "2026-12-04T12:00:00Z" })
         const push = runOf({ id: 21, made: "2026-12-04T12:00:02Z", event: "push", branch: "main", commit: "merge-8" })
-        const result = yield* runWeeklyCase({
-          now: "2026-12-05T03:17:00Z",
-          vars: {},
-          runs: [push],
-          pulls: [docs, code],
-          jobsByRun: { "21": [jobFor({ name: "Check, test and build of the app", seconds: 600 })] },
-          timesByRun: {},
-          openIssues: [],
-          options: { since: O.some(at("2026-12-04T12:00:00Z")) },
-          readTimes: Effect.fn("RelevanceTimes.read")((ask: Parameters<RelevanceTimesShape["read"]>[0]) =>
-            Ref.update(asked, A.append(ask)).pipe(Effect.as(RunTimes.make({ jobs: [], missing: ask.artifacts })))
-          )
-        })
+        const reported = (pushed: ReadonlyArray<string>) =>
+          runWeeklyCase({
+            github: { pushedCommits: () => Effect.succeed(pushed) },
+            now: "2026-12-05T03:17:00Z",
+            vars: {},
+            runs: [push],
+            pulls: [docs, code],
+            jobsByRun: { "21": [jobFor({ name: "Check, test and build of the app", seconds: 600 })] },
+            timesByRun: {},
+            openIssues: [],
+            options: { since: O.some(at("2026-12-04T12:00:00Z")) },
+            readTimes: Effect.fn("RelevanceTimes.read")((ask: Parameters<RelevanceTimesShape["read"]>[0]) =>
+              Ref.update(asked, A.append(ask)).pipe(Effect.as(RunTimes.make({ jobs: [], missing: ask.artifacts })))
+            )
+          }).pipe(Effect.map(({ out }) => A.join(A.map(out, String), "\n")))
+        const printed = yield* reported(["merge-8"])
         const asks = yield* Ref.get(asked)
         expect(A.map(asks, (ask) => [ask.attempt.id, ask.artifacts, ask.changed])).toStrictEqual([
           [21, ["turbo-runs-rest-app"], ["docs/a.md", "packages/a/src/a.ts"]]
         ])
-        const printed = A.join(A.map(result.out, String), "\n")
         expect(printed).toContain("its push also brought #7; 1 reached jobs without kept times")
         expect(printed).not.toContain("| #7 ")
+        // The code merge's own push run has not ended, so nothing of it is listed yet, and no other push brought it.
+        yield* Ref.set(asked, A.empty())
+        const early = yield* reported(["merge-8", "merge-7"])
+        expect(early).not.toContain("also brought")
+        const askedEarly = yield* Ref.get(asked)
+        expect(askedEarly).toStrictEqual([])
       })
     )
   )
