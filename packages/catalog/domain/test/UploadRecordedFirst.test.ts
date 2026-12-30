@@ -27,7 +27,13 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
+import { nextDelivery } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
+import { begun, started } from "@inventory/catalog-domain/Delivery/DraftSharing.rules"
+import { NextDelivery } from "@inventory/catalog-domain/Delivery/values/NextDelivery.value"
+import { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/UploadCommands.port"
@@ -103,6 +109,20 @@ const { rows, ...head } = stagedTableOf({
 const startOf = (key: string) => ({
   payload: { key: UploadKey.make(key), head: UploadHead.make(head), rowCount: 1, chunkCount: 1 }
 })
+
+/** A draft whose file is being shared for the first time. */
+const sharing = started({
+  draft: SharedDraft.make({
+    draftId: Uuid.make("5c0e7a34-1b62-4d8f-a3c9-27e4f8b61d05"),
+    sharing: Sharing.make({ state: SharingState.cases.Private.make({}) }),
+    choices: []
+  }),
+  key: UploadKey.make("3f2b8c1e-5d47-4a90-9b6e-0c8a7d21f4b3")
+})
+
+/** The key a draft's file is sent under next, or none when it is not to be sent. */
+const keyOf = (draft: SharedDraft): O.Option<UploadKey> =>
+  O.map(O.liftPredicate(nextDelivery(draft), NextDelivery.guards.Upload), ({ key }) => key)
 
 type Failures = FileProblem | Forbidden | UploadKeyReused | StorageUnavailable
 type Needs = Effect.Services<typeof importsEndpoints> | SentFacts | ImportStore
@@ -217,6 +237,46 @@ layer(Layer.merge(world, SecureRandom.layerWebCrypto), { buildPerTest: true })("
       expect(late.stands).toBe(ended)
       const row = yield* store.findUpload(late.id, marcus)
       assertNone(row)
+    })
+  )
+
+  // Breaks when the key a device sends the file under next is not bound to one new upload: the file would be refused,
+  // answered for the upload that ended, or stored once for each time the device asked.
+  it.effect.each(["Discarded", "Expired"] as const)(
+    "a file whose upload ended as %s is sent again as one new upload, also after the device lost its last save",
+    Effect.fnUntraced(function* (ended: UploadStanding): Effect.fn.Return<void, Failures, Needs> {
+      const imports = yield* importsEndpoints
+      const store = yield* ImportStore
+      const { standings } = yield* SentFacts
+      const asked = Effect.fnUntraced(function* (
+        draft: SharedDraft
+      ): Effect.fn.Return<
+        { readonly draft: SharedDraft; readonly id: ImportId },
+        Failures,
+        Effect.Services<typeof importsEndpoints>
+      > {
+        const key = yield* Effect.fromOption(keyOf(draft)).pipe(Effect.orDie)
+        const answer = yield* imports.beginUpload(startOf(key)).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+        return { draft: begun({ draft, key, answer }), id: answer.id }
+      })
+      const upload = Effect.fnUntraced(function* (): Effect.fn.Return<
+        { readonly first: ImportId; readonly second: ImportId },
+        Failures,
+        Effect.Services<typeof importsEndpoints>
+      > {
+        yield* Ref.set(standings, [ended])
+        const first = yield* asked(sharing)
+        yield* Ref.set(standings, [UploadStanding.Enum.Uploading])
+        const second = yield* asked(first.draft)
+        expect(second.draft.sharing.state).toMatchObject({ kind: "Uploading", uploadId: O.some(second.id) })
+        return { first: first.id, second: second.id }
+      })
+      const once = yield* upload()
+      expect(once.second).not.toBe(once.first)
+      const fromTheOldSave = yield* upload()
+      expect(fromTheOldSave).toEqual(once)
+      const row = yield* store.findUpload(once.second, marcus)
+      yield* Effect.fromOption(row).pipe(Effect.orDie)
     })
   )
 

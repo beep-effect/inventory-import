@@ -23,7 +23,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { editBuild, matchBuild } from "@inventory/catalog-domain/Delivery/ChoiceCommand.rules"
 import {
@@ -33,15 +33,16 @@ import {
   frozen,
   held,
   holdOf,
+  isInImport,
   nextDelivery,
   takeBackAnswered,
-  withdrawn
+  withdrawn,
+  withdrawnFromNothing
 } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
 import { columnsAfter } from "@inventory/catalog-domain/Delivery/ColumnPick.rules"
 import { begun, finished, notTaken, paused } from "@inventory/catalog-domain/Delivery/DraftSharing.rules"
 import { editTakeBack, matchTakeBack } from "@inventory/catalog-domain/Delivery/TakeBack.rules"
 import { ChoiceBuild } from "@inventory/catalog-domain/Delivery/values/ChoiceBuild.value"
-import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { ChoiceHold } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
 import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import type { NextDeliveryKind } from "@inventory/catalog-domain/Delivery/values/NextDelivery.value"
@@ -144,7 +145,6 @@ type NextOf<Kind extends NextDeliveryKind> = Extract<NextDelivery, { readonly ki
 
 const sameNext = S.toEquivalence(NextDelivery)
 
-const newKey = () => UploadKey.make(SecureRandom.uuidV4Unsafe())
 const newId = () => FrozenCommand.fields.id.make(SecureRandom.uuidV4Unsafe())
 
 /** The draft as it is saved now, or none when the person has paused it or let it go since the run read it. */
@@ -167,8 +167,7 @@ const upload = Effect.fnUntraced(function* (input: {
   const delivery = yield* DraftDelivery
   const record = yield* DraftRecord
   const answer = yield* delivery.begin(UploadStart.make(Struct.assign(start, { key })))
-  const nextKey = newKey()
-  yield* record.change({ draftId, step: (draft) => begun({ draft, key, answer, nextKey }) })
+  yield* record.change({ draftId, step: (draft) => begun({ draft, key, answer }) })
   if (!UploadStanding.is.Bound(answer.stands) && !UploadStanding.is.Uploading(answer.stands)) return O.none()
   yield* Effect.forEach(chunks, (chunk) => delivery.put({ uploadId: answer.id, chunk }), {
     concurrency: 1,
@@ -181,10 +180,6 @@ const upload = Effect.fnUntraced(function* (input: {
   yield* record.change({ draftId, step: (draft) => finished({ draft, key, importId }) })
   return O.none()
 })
-
-/** Whether the import has the choice, one whose take-back came after a confirm included. */
-const isInImport = (delivery: ChoiceDelivery): boolean =>
-  ChoiceDelivery.guards.Accepted(delivery) || (ChoiceDelivery.guards.Dropped(delivery) && O.isSome(delivery.recorded))
 
 /** What every field reads on the device just before the next choice: by the headings and the choices accepted so far. */
 const deviceColumns = (kept: KeptDraft): FieldColumns => {
@@ -296,7 +291,7 @@ const takeBack = Effect.fnUntraced(function* (input: {
   const commandId = newId()
   const built = yield* Change.match(found.value.made, {
     Match: ({ choice }): Effect.Effect<ChoiceBuild, DeliveryStopped | S.SchemaError> =>
-      matchTakeBack({ ...against, choice }),
+      matchTakeBack({ ...against, choice, step: takeBackStep(commandId) }),
     Edit: ({ row, patch, observed }): Effect.Effect<ChoiceBuild, DeliveryStopped | S.SchemaError> =>
       Effect.flatMap(delivery.under({ importId, change }), (under) =>
         editTakeBack({ ...against, row, patch, observed, step: takeBackStep(commandId), under })
@@ -352,7 +347,22 @@ const withdraw = Effect.fnUntraced(function* (input: {
   const { choice: id, sent, withdrawal: withdrawalId } = next
   const delivery = yield* DraftDelivery
   const record = yield* DraftRecord
-  const answer = yield* delivery.cancel({ id: withdrawalId, importId: sent.command.importId, step: id })
+  const { importId } = sent.command
+  const asked = yield* delivery.cancel({ id: withdrawalId, importId, step: id }).pipe(
+    Effect.asSome,
+    Effect.catchIf(
+      ({ why }) => StopReason.is.NotFound(why),
+      () => Effect.succeedNone
+    )
+  )
+  if (O.isNone(asked)) {
+    yield* record.change({
+      draftId: kept.draft.draftId,
+      step: (draft) => withdrawnFromNothing({ draft, id, withdrawalId })
+    })
+    return O.none()
+  }
+  const answer = asked.value
   if (answer === "Closed") {
     const sharing = yield* stillSharing(kept.draft.draftId)
     return O.isSome(sharing) ? yield* send({ kept: sharing.value, next }) : O.none()
@@ -439,7 +449,9 @@ export const deliverDraft = Effect.fn("PrivateDraft.deliver")(function* (
       Effect.fnUntraced(function* ({ why }): Effect.fn.Return<DeliveryRun, DatabaseFailure> {
         if (!StopReason.is.NotPermitted(why)) return DeliveryRun.cases.Stopped.make({ why })
         yield* record.change({ draftId, step: paused })
-        return DeliveryRun.cases.Rested.make({ why: "Paused" })
+        // A newer run may own the draft by now, and then the pause was not saved.
+        const owned = yield* record.read(draftId)
+        return O.isNone(owned) ? DeliveryRun.cases.Gone.make({}) : DeliveryRun.cases.Rested.make({ why: "Paused" })
       })
     )
   )

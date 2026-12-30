@@ -6,7 +6,7 @@
 
 import * as S from "effect/Schema"
 
-import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen } from "../../Import/Import.rejection.ts"
+import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen, WithdrawnSince } from "../../Import/Import.rejection.ts"
 import {
   DecidedBeforeTheConfirm,
   GroupedAfter,
@@ -38,6 +38,7 @@ export const ChoiceRefusal = S.Union([
   DecidedSince,
   PutBackSince,
   NoLongerThere,
+  WithdrawnSince,
   UndoneSince,
   NotYourStep,
   GroupedAfter,
@@ -65,6 +66,7 @@ export declare namespace ChoiceRefusal {
     | { readonly _tag: "DecidedSince"; readonly by: string; readonly change: number }
     | { readonly _tag: "PutBackSince"; readonly by: string; readonly change: number }
     | { readonly _tag: "NoLongerThere" }
+    | { readonly _tag: "WithdrawnSince" }
     | { readonly _tag: "UndoneSince"; readonly by: string; readonly change: number }
     | { readonly _tag: "NotYourStep"; readonly otherAuthor?: boolean }
     | { readonly _tag: "GroupedAfter"; readonly last: number }

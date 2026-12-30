@@ -1,6 +1,6 @@
 /**
- * Tabs ask the one worker that holds the lock, over real channels. Only that worker reads the network, and only when
- * the server offers the feed.
+ * Tabs ask the one worker that holds the lock, over real channels. Only that worker uses the network: it reads when the
+ * server offers the feed, and sends a draft when it was told for whom and the person shared it.
  *
  * @packageDocumentation
  */
@@ -26,8 +26,11 @@ import * as TestClock from "effect/testing/TestClock"
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
 
 import { Coverage } from "@inventory/catalog-contract/Comparison/values/Coverage.value"
-import { Command, Compare, Enrollment, Reply, Request, Start } from "@inventory/catalog-local/Draft"
+import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import type { Source } from "@inventory/catalog-local/Draft"
+import { Command, Compare, Enrollment, Reply, Request, SharingCommand, Start } from "@inventory/catalog-local/Draft"
 
+import { memberHeader, uploadsPath } from "../src/internal/draftDeliveryHttp.ts"
 import { InventoryReplica } from "../src/internal/inventoryReplica.ts"
 import { migrations } from "../src/internal/migrations.ts"
 import { serve } from "../src/internal/owner.ts"
@@ -86,16 +89,29 @@ interface Running {
   readonly access: Ref.Ref<Effect.Effect<void, DatabaseFailure>>
   readonly first: Tab
   readonly second: Tab
+  /** What the worker told every tab about a delivery, in order. */
+  readonly delivered: Queue.Queue<SharedDraft>
 }
 
 /** One worker serving two tabs. */
 const running = Effect.fnUntraced(function* (offered: {
   readonly feed?: boolean
+  readonly sharesAs?: O.Option<string>
 }): Effect.fn.Return<Running, never, Services> {
   const enrollment = Enrollment.make({ scope: Str.repeat("a", 64), grant: SecureRandom.uuidV4Unsafe() })
   const server = yield* feedServer(2)
   const access = yield* Ref.make<Effect.Effect<void, DatabaseFailure>>(Effect.void)
   const ready = yield* Queue.unbounded<Reply.Encoded>()
+  const delivered = yield* Queue.unbounded<SharedDraft>()
+  const everyTab = yield* Effect.acquireRelease(
+    Effect.sync(() => new BroadcastChannel(Enrollment.channel(enrollment))),
+    (held) => Effect.sync(() => held.close())
+  )
+  everyTab.onmessage = (event: MessageEvent<unknown>) => {
+    O.map(Reply.decodeUnknownOption(event.data), (reply) => {
+      if (Reply.guards.Delivered(reply)) Queue.offerUnsafe(delivered, reply.sharing)
+    })
+  }
   yield* serve({
     start: Start.cases.Serve.make({ enrollment, ...offered }),
     origin: "https://inventory.test",
@@ -105,7 +121,7 @@ const running = Effect.fnUntraced(function* (offered: {
   const owner = yield* Queue.take(ready)
   const first = yield* openTab({ enrollment, owner })
   const second = yield* openTab({ enrollment, owner })
-  return { server, access, first, second }
+  return { server, access, first, second, delivered }
 })
 
 it.layer(open())("The feed offered", (it) => {
@@ -153,6 +169,63 @@ it.layer(open())("The feed not offered", (it) => {
       const request = yield* Queue.poll(server.asked)
       assertNone(request)
       expect(MutableRef.get(server.heads)).toBe(0)
+    })
+  )
+})
+
+const share = ({ id }: Source) => SharingCommand.cases.Share.make({ id })
+
+/** Five minutes in which a second tab reads the draft, and whatever would be sent has time to go. */
+const waits = Effect.fnUntraced(function* (tab: Tab): Effect.fn.Return<void, Failure, Services> {
+  for (const _ of A.range(1, 5)) {
+    yield* TestClock.adjust("1 minute")
+    const seen = yield* tab.ask(Command.cases.Read.make({}))
+    expect(Reply.guards.Saved(seen)).toBe(true)
+  }
+})
+
+it.layer(open())("Sharing not offered", (it) => {
+  // Breaks when the worker sends for a page that did not say whose drafts it may send.
+  it.effect(
+    "sends nothing of a draft that is shared",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
+      const { first, second, server } = yield* running({})
+      const source = yield* draftSource
+      yield* first.ask(Command.cases.Stage.make({ source }))
+      const answer = yield* first.ask(share(source))
+      expect(answer).toMatchObject({ sharing: { value: { sharing: { state: { kind: "Uploading" } } } } })
+      yield* waits(second)
+      const request = yield* Queue.poll(server.asked)
+      assertNone(request)
+    })
+  )
+})
+
+it.layer(open())("Sharing offered", (it) => {
+  // Breaks when a draft goes out before the person shared it, when a tab has to wait for the server to answer a
+  // delivery, or when the tabs are not told that it paused.
+  it.effect(
+    "sends only what is shared, answers tabs meanwhile and tells them of a pause",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services> {
+      const { delivered, first, second, server } = yield* running({ sharesAs: O.some("ana/org_prairie") })
+      const source = yield* draftSource
+      yield* first.ask(Command.cases.Stage.make({ source }))
+      yield* waits(second)
+      const early = yield* Queue.poll(server.asked)
+      assertNone(early)
+      yield* first.ask(share(source))
+      const { refuse, request, url } = yield* server.next
+      expect(request.method).toBe("POST")
+      expect(url.pathname).toBe(uploadsPath)
+      expect(request.headers.get(memberHeader)).toBe("ana/org_prairie")
+      const meanwhile = yield* second.ask(Command.cases.Read.make({}))
+      expect(meanwhile).toMatchObject({ sharing: { value: { sharing: { paused: false } } } })
+      refuse(403)
+      const told = yield* Queue.take(delivered).pipe(Effect.repeat({ until: ({ sharing }) => sharing.paused }))
+      expect(told.draftId).toBe(source.id)
+      yield* waits(second)
+      const again = yield* Queue.poll(server.asked)
+      assertNone(again)
     })
   )
 })

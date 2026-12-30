@@ -56,5 +56,6 @@ export const modelColumnPick = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<MatchColumn.Command, S.SchemaError> {
   const { importId, state, head, field, column } = input
   const columns = yield* ColumnsText.decodeEffect(state.columns)
-  return yield* columnPick({ importId, opening: state.confirms, at: atOf({ state, columns }), head, field, column })
+  const at = atOf({ state, columns })
+  return yield* columnPick({ importId, opening: state.confirms, at, head, field, column, step: O.none() })
 })

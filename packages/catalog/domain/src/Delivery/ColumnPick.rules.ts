@@ -101,8 +101,9 @@ export const columnPick = Effect.fnUntraced(function* (input: {
   readonly head: StagedHead
   readonly field: Field
   readonly column: O.Option<number>
+  readonly step: MatchColumn.Command["step"]
 }): Effect.fn.Return<MatchColumn.Command, S.SchemaError> {
-  const { importId, opening, at } = input
+  const { importId, opening, at, step } = input
   const columns = yield* ColumnsText.encodeEffect(columnsPicked(input))
-  return MatchColumn.Command.make({ importId, columns, saw: at.matching, opening })
+  return MatchColumn.Command.make({ importId, columns, saw: at.matching, opening, step })
 })

@@ -32,6 +32,7 @@ import { ScopeHead } from "@inventory/catalog-contract/Comparison/values/SourceC
 
 import { $I } from "./identity.ts"
 import { InventoryReplica } from "./inventoryReplica.ts"
+import { pause } from "./pause.ts"
 import { ShapeMessage } from "./shapeMessage.ts"
 
 /**
@@ -214,8 +215,6 @@ const rebuilds = flow(
   Cause.findErrorOption<FeedStopped | DatabaseFailure>,
   O.exists((error) => FeedStopped.is(error) && error.rebuild)
 )
-
-const pause = (failures: number) => Duration.seconds(Num.min(60, 2 ** Num.min(failures, 6)))
 
 /**
  * Keeps the copy current and never fails. Any stop, a defect included, ends that reading for good and starts another

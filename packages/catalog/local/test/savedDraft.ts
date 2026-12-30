@@ -18,10 +18,13 @@ import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import type { Draft } from "@inventory/catalog-local/Draft"
 import { Change, Command, Enrollment, Request, Source } from "@inventory/catalog-local/Draft"
 
+import type { Outcome } from "../src/internal/draftStore.ts"
 import { execute } from "../src/internal/draftStore.ts"
 
 export const enrollment = Enrollment.make({ scope: Str.repeat("a", 64), grant: SecureRandom.uuidV4Unsafe() })
-const id = SecureRandom.uuidV4Unsafe()
+
+/** The file's id on the device. */
+export const draftId = SecureRandom.uuidV4Unsafe()
 const tab = SecureRandom.uuidV4Unsafe()
 const owner = SecureRandom.uuidV4Unsafe()
 const labels = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand"]
@@ -42,14 +45,14 @@ const cells = A.map(["SHH-9574", "Oak", "packaging", "EA", "12.33", "3845"], (te
 const chunks = [{ seq: 0, rows: [{ rowNumber: 2, cells }] }]
 
 /** Sends one command to the draft's store with an open permission. */
-export const runDraft = (command: Command): Effect.Effect<O.Option<Draft>, DatabaseFailure, Database> =>
+export const runDraft = (command: Request["command"]): Effect.Effect<Outcome, DatabaseFailure, Database> =>
   execute({
     request: Request.make({ enrollment, tab, owner, id: SecureRandom.uuidV4Unsafe(), command }),
     guard: Effect.void
   })
 
 /** The file itself, before anyone edited it. */
-export const draftSource = Source.decodeEffect({ id, start, chunks })
+export const draftSource = Source.decodeEffect({ id: draftId, start, chunks })
 
 /** Saves the file with one edit that was never sent, and returns the draft as it is stored. */
 export const stageDraft = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -61,7 +64,7 @@ export const stageDraft = Effect.fnUntraced(function* (): Effect.fn.Return<
   yield* runDraft(Command.cases.Stage.make({ source }))
   yield* runDraft(
     Command.cases.Apply.make({
-      id,
+      id: draftId,
       revision: 0,
       change: Change.cases.Edit.make({
         row: RowId.make("row-2"),
@@ -70,5 +73,6 @@ export const stageDraft = Effect.fnUntraced(function* (): Effect.fn.Return<
       })
     })
   )
-  return yield* runDraft(Command.cases.Read.make({}))
+  const { draft } = yield* runDraft(Command.cases.Read.make({}))
+  return draft
 })

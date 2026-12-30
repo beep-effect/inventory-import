@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
@@ -21,6 +22,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import type { RequestId } from "@inventory/kernel/Ids"
 
+import { WithdrawnSince } from "../Import/Import.rejection.ts"
 import { ChoiceDelivery } from "./values/ChoiceDelivery.value.ts"
 import type { ShownImport } from "./values/ChoiceHold.value.ts"
 import { ChoiceHold, HoldReason } from "./values/ChoiceHold.value.ts"
@@ -76,8 +78,9 @@ const deliveryOf = ({ draft, id }: { readonly draft: SharedDraft; readonly id: U
     ({ delivery }) => delivery
   )
 
-/** True while a command is out whose outcome is unknown, or was refused and may still be withdrawn. */
-const isOut = (choice: SharedChoice): boolean => !isSettled(choice) && !isUnmade(choice.delivery)
+/** The choice as it was made, with another delivery. */
+const withDelivery = (input: { readonly choice: SharedChoice; readonly delivery: ChoiceDelivery }): SharedChoice =>
+  SharedChoice.make(Struct.assign(input.choice, { delivery: input.delivery }))
 
 /** The draft with one choice's delivery worked out from the one it has. An id it does not hold changes nothing. */
 const moved = (input: {
@@ -88,7 +91,7 @@ const moved = (input: {
   SharedDraft.make(
     Struct.assign(input.draft, {
       choices: A.map(input.draft.choices, (choice) =>
-        choice.id === input.id ? SharedChoice.make({ id: choice.id, delivery: input.to(choice.delivery) }) : choice
+        choice.id === input.id ? withDelivery({ choice, delivery: input.to(choice.delivery) }) : choice
       )
     })
   )
@@ -223,24 +226,35 @@ const droppedDelivery = (delivery: ChoiceDelivery): ChoiceDelivery => {
  *
  * **Details**
  *
- * `opening` is how often the import has been confirmed. Every choice and take-back that still waits is dropped and
- * stays in the record to be named. A choice made afterwards counts from the new opening. An opening the draft knows
- * already changes nothing. While a sent command has no settled outcome nothing changes either: were it recorded after
- * all, its Undo from before the confirm would go out under the new opening.
+ * `opening` is how often the import has been confirmed. A choice or take-back that still waits is dropped if the
+ * choice was made under an older opening, and stays in the record to be named. A choice made afterwards counts from
+ * the new opening, also while an older one is still refused or uncertain. That one is settled by its own answer. If a
+ * take-back is owed for it then, the choice's opening is what keeps the take-back from going out under the new one.
  *
  * @category converting
  */
 export const dropped = ({ draft, opening }: { readonly draft: SharedDraft; readonly opening: number }): SharedDraft =>
-  opening <= draft.opening || A.some(draft.choices, isOut)
-    ? draft
-    : SharedDraft.make(
-        Struct.assign(draft, {
-          opening,
-          choices: A.map(draft.choices, ({ id, delivery }) =>
-            SharedChoice.make({ id, delivery: droppedDelivery(delivery) })
-          )
-        })
+  SharedDraft.make(
+    Struct.assign(draft, {
+      opening: Num.max(opening, draft.opening),
+      choices: A.map(draft.choices, (choice) =>
+        choice.opening < opening ? withDelivery({ choice, delivery: droppedDelivery(choice.delivery) }) : choice
       )
+    })
+  )
+
+/**
+ * The draft once an online review showed how often the import has been confirmed.
+ *
+ * **Details**
+ *
+ * It says which opening the next choice is made under. A choice that waits keeps its own, older one: the next
+ * delivery drops it by name. An older opening than the draft's changes nothing.
+ *
+ * @category converting
+ */
+export const reopened = ({ draft, opening }: { readonly draft: SharedDraft; readonly opening: number }): SharedDraft =>
+  SharedDraft.make(Struct.assign(draft, { opening: Num.max(opening, draft.opening) }))
 
 /** The draft once a refusal says that the import was confirmed after the refused command was made. */
 const droppedSince = (input: {
@@ -270,6 +284,17 @@ export const held = (input: {
           isUnmade(delivery) ? unmadeWith({ delivery, held: O.some(input.hold), allowed: delivery.allowed }) : delivery
       })
     : input.draft
+
+/**
+ * How often the import had been confirmed when a choice was made, or none for a choice the draft does not hold.
+ *
+ * @category getters
+ */
+export const openingOf = ({ draft, id }: { readonly draft: SharedDraft; readonly id: string }): O.Option<number> =>
+  O.map(
+    A.findFirst(draft.choices, (choice) => choice.id === id),
+    ({ opening }) => opening
+  )
 
 /**
  * What a choice waits for the person with, or none.
@@ -378,9 +403,16 @@ const recorded = ({
     Refused: ({ sent }): ChoiceDelivery => accepted({ sent, change })
   })
 
-/** The choice was stopped before it was recorded. Only a choice being withdrawn can learn that. */
-const stopped = (delivery: ChoiceDelivery): ChoiceDelivery =>
-  ChoiceDelivery.guards.Cancelling(delivery) ? Cancelled.make({}) : delivery
+/**
+ * The choice was stopped before it was recorded, and never will be. A device that has lost its own record of the
+ * withdrawal shows the choice as refused, so that the ones after it are not held up.
+ */
+const stopped = (delivery: ChoiceDelivery): ChoiceDelivery => {
+  if (ChoiceDelivery.guards.Cancelling(delivery)) return Cancelled.make({})
+  return ChoiceDelivery.guards.Sent(delivery)
+    ? Refused.make({ sent: delivery.sent, reason: WithdrawnSince.make({}) })
+    : delivery
+}
 
 /** True when the refusal holds for every later copy of the command too: a confirm has closed what it was made on. */
 const isFinal = (reason: ChoiceRefusal): boolean =>
@@ -522,6 +554,38 @@ export const withdrawn = (input: {
 }
 
 /**
+ * The draft once the server answered a withdrawal with a definite "there is no such import".
+ *
+ * **Details**
+ *
+ * No copy of the choice can be recorded any more, so it is settled as cancelled. A lost answer proves nothing of the
+ * kind and must never lead here.
+ *
+ * @category converting
+ */
+export const withdrawnFromNothing = (input: {
+  readonly draft: SharedDraft
+  readonly id: Uuid
+  readonly withdrawalId: RequestId
+}): SharedDraft =>
+  moved({
+    ...input,
+    to: (delivery) =>
+      ChoiceDelivery.guards.Cancelling(delivery) && delivery.withdrawal.id === input.withdrawalId
+        ? Cancelled.make({})
+        : delivery
+  })
+
+/**
+ * Whether the import has the choice, one whose take-back came after a confirm included. Undo then belongs to the
+ * shared review.
+ *
+ * @category predicates
+ */
+export const isInImport = (delivery: ChoiceDelivery): boolean =>
+  ChoiceDelivery.guards.Accepted(delivery) || (ChoiceDelivery.guards.Dropped(delivery) && O.isSome(delivery.recorded))
+
+/**
  * What Undo does to a choice.
  *
  * **Details**
@@ -566,7 +630,7 @@ export const chosen = ({ draft, id }: { readonly draft: SharedDraft; readonly id
     ? draft
     : SharedDraft.make(
         Struct.assign(draft, {
-          choices: A.append(draft.choices, SharedChoice.make({ id, delivery: Unsent.make({}) }))
+          choices: A.append(draft.choices, SharedChoice.make({ id, opening: draft.opening, delivery: Unsent.make({}) }))
         })
       )
 
