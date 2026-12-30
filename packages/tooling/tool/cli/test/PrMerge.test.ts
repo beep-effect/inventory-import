@@ -1936,6 +1936,17 @@ describe("the kept turbo times the service reads for main", () => {
   )
 
   it.effect(
+    "are mended by the next job that kept its own, past one that passed and lost them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const lost = { ...passedRun(2)(FAILED), kept: O.none() }
+      const waiting = yield* pushes([lost, redRun]).read
+      expect(waiting).toEqual({ runId: 1, unread: [`Fleet / ${DRIVERS}`] })
+      const mended = yield* pushes([passedRun(3)(FAILED), lost, redRun]).read
+      expect(mended).toEqual({ runId: 3, unread: [] })
+    })
+  )
+
+  it.effect(
     "leave main red, and fail nothing, when GitHub holds none, a summary does not read or a check left none",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const passedLater = passedRun(2)(FAILED)
