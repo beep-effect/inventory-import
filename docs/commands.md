@@ -508,7 +508,6 @@ The repository's rules over its own source
 | `bun run beep laws metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset |
 | `bun run beep laws misused-spread` | No class instance, iterable or string is spread where the spread loses what it copies, in any code file git would commit outside .agents, the scratchpad included, read from every file's types: a class instance is copied with Struct.assign (`docs/standards/misused-spread.md`) |
 | `bun run beep laws model-inputs` | Every file a model, an Api, an aggregate or a decision reaches through its relative imports is an input of each task that reads it (`verify`, the mutants, `prove`), the mutants' tasks also walking from each package's `mutants/mutants.json` and every file it names, and no relative import names no file |
-| `bun run beep laws test-reads` | Every tracked file the tests of a workspace import or name by a relative path outside it (`new URL`, `import.meta.glob`, `import.meta.dirname`) is read by the task that runs them, or by one it waits for |
 | `bun run beep laws module-folders` | Every file of a package with module folders sits in a module its `package.json` lists, the context's own root files excepted, and every test in test/<Module>/ (`docs/architecture.md`) |
 | `bun run beep laws module-headers` | Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one |
 | `bun run beep laws native-arrays` | Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call: every list method the type-check's `preferEffectArray` leaves alone (`docs/standards/idioms.md`, ID-3) |
@@ -548,6 +547,7 @@ The repository's rules over its own source
 | `bun run beep laws tags` | No _tag is told apart or built by hand in our own code and every test, with no file excepted |
 | `bun run beep laws test-asserts` | A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws test-bodies` | A test body that runs a generator is Effect.fnUntraced(function* () { … }), never an arrow giving back Effect.gen(…), but in the files its ledger lists (`docs/laws.md`) |
+| `bun run beep laws test-reads` | Every tracked file the tests of a workspace import or name by a relative path outside it (`new URL`, `import.meta.glob`, `import.meta.dirname`) is read by the task that runs them, or by one it waits for |
 | `bun run beep laws throw` | No throw statement is written, in any code file git would commit or its doc comments' examples |
 | `bun run beep laws tracked-ignored` | Git must never track ignored files, generated examples, Encoded tests, documentation outputs or Turbo and Fallow caches. Cached laws omit reserved outputs even if an ignore rule changes. |
 | `bun run beep laws try` | No try statement is written, in any code file git would commit or its doc comments' examples |

@@ -2088,15 +2088,19 @@
     // Every file a workspace's tests import or name in another workspace is read by the task that runs them, and every
     // file a package exports from outside its source by that package's `transit` (`beep laws test-reads`). It reads the
     // code, the manifests, what the tasks declare and which files git lists in a folder a test names, so every file of
-    // a workspace is an input.
+    // a workspace that git would commit is an input: what a build, a run or a stack leaves behind is left out by name.
     "test-reads:check": {
       "inputs": [
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json",
         "$TURBO_ROOT$/{apps,packages}/**",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
-        "!$TURBO_ROOT$/packages/**/{dist,.alchemy,.turbo}/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
+        "!$TURBO_ROOT$/**/{dist,dist-ssr,.cloudflare,.wrangler,.alchemy,.turbo,.scratch,.data,.mutants,__pycache__}/**",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
+        "!$TURBO_ROOT$/**/*.{log,local,pyc,tsbuildinfo}",
+        "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "src/**"
       ],
@@ -2174,9 +2178,10 @@
     },
     // The slow companion tests read the access project and both navigation examples. Those that make a package or an
     // experiment in a temporary repository copy the root's lint profiles into it, and check what they made against the
-    // kit, which this package does not depend on.
+    // packages its templates import (the kit, the languages and the roles), which this package does not depend on. The
+    // templates are text, so no law on imports sees those.
     "test:slow": {
-      "dependsOn": ["transit", "@inventory/ui#transit"],
+      "dependsOn": ["transit", "@beep/locale#transit", "@inventory/kernel#transit", "@inventory/ui#transit"],
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/tsconfig.base.json",

@@ -83,14 +83,14 @@ No merged pull request, of 2,407, changed a lockfile entry and nothing else. The
 ## What a replay cannot show
 
 A replay finds a miss only where a check was red. A narrower plan trusts each task to name what it reads, and some did
-not. Three reviews of the branch and a new law found the kinds below. All that were found are declared now.
+not. Four reviews of the branch and a new law found the kinds below. All that were found are declared now.
 
 | What was read and not declared | By the tests of | What the plan now does |
 | --- | --- | --- |
 | The app's migrations and seeds | `@inventory/access-host`, `@inventory/catalog-host`, `@inventory/knowledge-host` and `@inventory/model-app` (slow tests), and `@beep/infra` (seeds) | Runs those tests |
 | The catalog screens' sample files, and two decisions | `@inventory/app`, `@inventory/ontology` | Runs those tests |
 | What a started command or worker is made of, and two files that register a server with an agent | `@beep/agent-record`, `@beep/duckdb` | Runs those tests; for one command of a hundred files, only on the three that decide its answer |
-| The kit, and the root's lint profiles | `@beep/repo-cli` (the slow tests that make a package or an experiment) | Runs those tests |
+| The packages that experiments' templates import (the kit, the languages and the roles), and the root's lint profiles | `@beep/repo-cli` (the slow tests that make a package or an experiment) | Runs those tests |
 | Eight source files of the client, the review and the catalog screens, and one decision | `@beep/repo-cli` (fast tests) | Runs those tests |
 | Files that seven packages export from their `test` folder, such as `@inventory/client/TestWorld` | Every workspace that imports them | Runs every dependant's tasks, as for a file of `src` |
 
