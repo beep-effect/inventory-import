@@ -125,6 +125,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
         cleanupOwner: owner,
         observed: claim.checkedAt,
         file: O.flatMap(stored, (entry) => entry.file),
+        sharingTold: O.exists(stored, (entry) => entry.sharingTold),
         revision: O.flatMap(stored, (entry) => entry.revision),
         pending: O.match(stored, { onNone: () => 0, onSome: (entry) => entry.pending }),
         sharedFile: O.flatMap(stored, (entry) => entry.sharedFile),

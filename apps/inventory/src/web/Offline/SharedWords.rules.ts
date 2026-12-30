@@ -28,7 +28,7 @@ import type { Draft } from "@inventory/catalog-local/Draft"
 import { Change } from "@inventory/catalog-local/Draft"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 
-import { closedWords, deliveryWords, uploadKeyReused } from "./SharedWords.data.ts"
+import { changesPaused, chosenUnshared, closedWords, deliveryWords, uploadKeyReused } from "./SharedWords.data.ts"
 import { unsettled } from "./Sharing.rules.ts"
 
 /** The value as the person reads it: an empty cell has words of its own. */
@@ -241,6 +241,14 @@ const onceOnline = (sending: boolean): string =>
   sending ? "" : " Nothing is sent until you are online and your access is confirmed."
 
 /**
+ * Whether a draft stays on this device although sharing is offered: its file was chosen while sharing was off.
+ *
+ * @category predicates
+ */
+export const staysPrivate = ({ state, told }: { readonly state: SharingState; readonly told: boolean }): boolean =>
+  !told && SharingState.guards.Private(state)
+
+/**
  * Where the draft is and who can see it.
  *
  * @category formatting
@@ -251,8 +259,10 @@ export const sharingSentence = (input: {
   /** Whether this page may send now. */
   readonly sending: boolean
   readonly state: SharingState
+  /** Whether the file was chosen under the words that it will be shared. */
+  readonly told: boolean
 }): string => {
-  const { offered, paused, sending, state } = input
+  const { offered, paused, sending, state, told } = input
   const isShared = SharingState.guards.Shared(state)
   if (!offered) {
     if (isShared) return "Shared with colleagues. Sharing is off now, so nothing more is sent."
@@ -260,6 +270,7 @@ export const sharingSentence = (input: {
       ? "This device only · Never shared"
       : "Sharing is off now, so nothing more is sent."
   }
+  if (staysPrivate({ state, told })) return `${chosenUnshared}${paused ? changesPaused : ""}`
   if (paused)
     return isShared
       ? "Shared with colleagues. Sending is paused because your access changed."

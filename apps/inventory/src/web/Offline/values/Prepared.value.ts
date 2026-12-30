@@ -39,6 +39,14 @@ export class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol
     }),
     observed: S.DateTimeUtcFromMillis.annotateKey({ description: "Latest observed device time" }),
     file: S.OptionFromNullOr(Uuid).annotateKey({ description: "Private saved file, including one still being read" }),
+    sharingTold: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.annotateKey({
+        description:
+          "The person chose the file where the page said that it will be shared. Without this it stays private"
+      })
+    ),
     revision: S.OptionFromNullOr(S.Natural).annotateKey({
       description: "Absent until every numbered piece is durable"
     }),
@@ -97,6 +105,7 @@ export declare namespace Prepared {
     readonly session: string | null
     readonly observed: number
     readonly file: string | null
+    readonly sharingTold?: boolean
     readonly revision: number | null
     readonly pending: number
     readonly sharedFile?: string | null

@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -22,6 +23,7 @@ import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values
 import { SharingCommand } from "@inventory/catalog-local/Draft"
 
 import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
+import { sharingSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
 import type { SiteAnswer } from "../support/device.ts"
 import { draftAccount, draftOwner, openDevice, openTab, typed } from "../support/device.ts"
 import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
@@ -72,6 +74,23 @@ const lastWorker = (device: Device) => O.getOrThrow(A.last(device.workers))
 
 /** The page loaded again: only what the browser keeps is left. */
 const reload = (tab: Tab) => Effect.andThen(Effect.sync(tab.close), openTab({ online: true }))
+
+const choose = Effect.fnUntraced(function* (tab: Tab): Effect.fn.Return<void> {
+  tab.runtime.chooseFile(new File(["sku\nSHH-9574\n"], "items_clean.csv"))
+  yield* until(() => Eq.equals(seen(tab), editing))
+})
+
+/** What the page says of where the draft is. */
+const statusOf = ({ runtime }: Tab) =>
+  O.map(O.liftPredicate(runtime.localRegistry.get(runtime.view), runtime.View.$is("Workspace")), ({ access }) =>
+    sharingSentence({
+      offered: access.sharing,
+      paused: access.paused,
+      sending: runtime.localRegistry.get(runtime.sending),
+      state: SharingState.cases.Private.make({}),
+      told: runtime.localRegistry.get(runtime.sharingTold)
+    })
+  ).pipe(O.getOrThrow)
 
 const checkAgain = Effect.fnUntraced(function* (tab: Tab): Effect.fn.Return<void> {
   tab.runtime.openWorkspace("Recheck")
@@ -176,6 +195,41 @@ describe("the share nobody presses", () => {
       const tab = yield* openTab({ online })
       expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(false)
       expect(shares(device)).toEqual([])
+    })
+  )
+
+  // Breaks when a file chosen under "Never shared" is shared by itself later, or the page says that it will be.
+  it.live(
+    "is not asked for a file chosen while sharing was off, once sharing is on",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice({ empty: true })
+      MutableRef.set(device.site, { ...editor, sharing: false })
+      const tab = yield* openTab({ online: true })
+      yield* choose(tab)
+      expect(statusOf(tab)).toBe("This device only · Never shared")
+      MutableRef.set(device.site, editor)
+      yield* checkAgain(tab)
+      expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(true)
+      expect([seen(tab), shares(device)]).toEqual([editing, []])
+      expect(statusOf(tab)).toBe(
+        "On this device only. The file was chosen while sharing was off, so it stays on this device."
+      )
+      const again = yield* reload(tab)
+      expect([seen(again), shares(device)]).toEqual([editing, []])
+    })
+  )
+
+  // Breaks when the choice of a file under the words that it will be shared does not count.
+  it.live(
+    "is asked for a file chosen offline while sharing was on, once the page is connected",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice({ empty: true })
+      const tab = yield* openTab({ online: false })
+      yield* choose(tab)
+      expect(shares(device)).toEqual([])
+      yield* reload(tab)
+      yield* until(() => A.isReadonlyArrayNonEmpty(shares(device)))
+      expect(shares(device)).toHaveLength(1)
     })
   )
 

@@ -22,8 +22,9 @@ import { Command, Source } from "@inventory/catalog-local/Draft"
 import { readLocalCsv } from "@inventory/catalog-web/Reading/LocalCsv.rules"
 import { loadFile, saveFile } from "@inventory/review/SavedProgress/SavedFile.browser"
 
+import { selected } from "./Access.rules.ts"
 import { fileScope } from "./Cleanup.browser.ts"
-import { updateRow } from "./Index.browser.ts"
+import { readIndex, updateRow } from "./Index.browser.ts"
 import { forgetCopy } from "./LettingGo.browser.ts"
 import type { Owner, Saved } from "./Owner.browser.ts"
 import { operation } from "./Owner.browser.ts"
@@ -115,6 +116,15 @@ export const recordPress = (expected: Enrollment) =>
     })
   })
 
+/**
+ * Whether the person chose the saved file under the words that it will be shared, as the browser holds it now.
+ *
+ * @category programs
+ */
+export const wasToldOfSharing = readIndex.pipe(
+  Effect.map((index) => O.exists(selected(index), ({ sharingTold }) => sharingTold))
+)
+
 // Reject other sizes before reading any bytes and verify the contents before retaining a Blob.
 const checkSample = Effect.fn("Offline.checkSample")(function* (file: File): Effect.fn.Return<void, FileProblem> {
   const refused = () =>
@@ -135,13 +145,14 @@ const checkSample = Effect.fn("Offline.checkSample")(function* (file: File): Eff
   if (!A.some(samples, (entry) => entry.content === expected)) return yield* Effect.fail(refused())
 })
 
-const keepFile = (input: { readonly expected: Enrollment; readonly file: File }) =>
+// `sharing` is what the page said beside the file choice, which outlives a later change of the server's setting.
+const keepFile = (input: { readonly expected: Enrollment; readonly file: File; readonly sharing: boolean }) =>
   updateRow({
     expected: input.expected,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
       if (O.isSome(row.file)) return yield* busy()
       const file = SecureRandom.uuidV4Unsafe()
-      const marked = Prepared.make(Struct.assign(row, { file: O.some(file) }))
+      const marked = Prepared.make(Struct.assign(row, { file: O.some(file), sharingTold: input.sharing }))
       yield* keep(marked)
       const scope = fileScope({ row, file })
       yield* saveFile(scope, input.file).pipe(Effect.mapError(storage))
@@ -158,7 +169,7 @@ const forgetMissing = (item: Prepared) =>
     expected: item.enrollment,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
       if (O.isSome(row.revision) || O.isNone(row.file) || !O.contains(item.file, row.file.value)) return yield* busy()
-      const cleared = Prepared.make(Struct.assign(row, { file: O.none<string>() }))
+      const cleared = Prepared.make(Struct.assign(row, { file: O.none<string>(), sharingTold: false }))
       yield* keep(cleared)
       return cleared
     })
@@ -199,7 +210,7 @@ const selectFile = Effect.fnUntraced(function* ({
   if (O.isNone(file)) return row
   if (O.isSome(existing)) return yield* busy()
   yield* checkSample(file.value)
-  return yield* keepFile({ expected, file: file.value })
+  return yield* keepFile({ expected, file: file.value, sharing: authorized.sharing })
 })
 
 const stageIncomplete = Effect.fnUntraced(function* ({

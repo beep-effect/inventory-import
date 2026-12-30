@@ -37,7 +37,7 @@ import { disable, resumeCleanup } from "./Cleanup.browser.ts"
 import { comparisonPace } from "./Comparing.data.ts"
 import { compareRound } from "./Comparing.rules.ts"
 import { recheck } from "./Enrollment.browser.ts"
-import { record, recordPress, recordSharing, restore } from "./Files.browser.ts"
+import { record, recordPress, recordSharing, restore, wasToldOfSharing } from "./Files.browser.ts"
 import { noteImport } from "./Handover.browser.ts"
 import { indexKey } from "./Index.data.ts"
 import { letGo } from "./LettingGo.browser.ts"
@@ -94,6 +94,14 @@ export const comparison = Atom.make<O.Option<Comparison>>(O.none()).pipe(Atom.ke
  * @category constants
  */
 export const sharing = Atom.make<O.Option<SharedDraft>>(O.none()).pipe(Atom.keepAlive)
+
+/**
+ * Whether the person chose the file on screen under the words that it will be shared. One chosen while sharing was off
+ * stays private, also once sharing is on.
+ *
+ * @category constants
+ */
+export const sharingTold = Atom.make(false).pipe(Atom.keepAlive)
 
 /**
  * Whether this page's worker may send now. It names whom it sends for only after the server answered this page, and
@@ -179,6 +187,7 @@ const retire = () => {
   live = O.none()
   localRegistry.set(sending, false)
   localRegistry.set(sharing, O.none())
+  localRegistry.set(sharingTold, false)
   localRegistry.set(kept, O.none())
 }
 const shared = () => localRegistry.get(sharing)
@@ -305,6 +314,8 @@ const read = (input: {
     if (token === generation) say("Reading rows on this device · " + rows)
   }
   return restore({ ...input, progress }).pipe(
+    Effect.bindTo("draft"),
+    Effect.bind("told", () => wasToldOfSharing),
     Effect.match({
       onFailure: (error) => {
         if (token !== generation) return
@@ -312,7 +323,7 @@ const read = (input: {
           publish({ access, draft: O.none(), message: O.some(error.problem + " " + error.todo) })
         } else hide(error)
       },
-      onSuccess: (draft) => {
+      onSuccess: ({ draft, told }) => {
         if (token !== generation) return
         // A reconnect may have interrupted a press or followed a quota refusal. Never repeat it.
         // A fresh durable revision wins, including a press that committed before its reply was lost.
@@ -324,6 +335,7 @@ const read = (input: {
             O.exists(draft, (saved) => saved.source.id === command.id && saved.revision === command.revision)
         )
         waiting = O.none()
+        localRegistry.set(sharingTold, told)
         keepReport({ expected: access.row.enrollment, read: true })
         const isGone = O.isNone(draft) && wasShared
         if (isGone) forgetShared()
@@ -638,9 +650,11 @@ const isPrivate = O.match({
   onSome: (record: SharedDraft) => SharingState.guards.Private(record.sharing.state)
 })
 
-// The person agreed at the file choice, so nobody presses Share. A press that waits for a retry goes first.
+// The person agreed at the file choice, so nobody presses Share. A file chosen while sharing was off was promised to
+// stay private. A press that waits for a retry goes first.
 const shareNew = () => {
-  if (askedToShare || !localRegistry.get(sending) || !isPrivate(shared())) return
+  const isDue = localRegistry.get(sending) && localRegistry.get(sharingTold) && isPrivate(shared())
+  if (askedToShare || !isDue) return
   pressable().pipe(
     O.filter(() => !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
     O.map(({ draft }) => {

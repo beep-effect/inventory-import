@@ -76,6 +76,21 @@ export const nextFileNote =
   "You can choose another file here once this import is confirmed and its Result was read on this device."
 
 /**
+ * What the person reads once sharing is on, of a file they chose while it was off.
+ *
+ * @category constants
+ */
+export const chosenUnshared =
+  "On this device only. The file was chosen while sharing was off, so it stays on this device."
+
+/**
+ * Added while a file that is never sent waits for the person's access.
+ *
+ * @category constants
+ */
+export const changesPaused = " Changes are paused because your access changed."
+
+/**
  * What the person reads before choosing a file that will be shared.
  *
  * @category constants

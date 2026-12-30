@@ -35,12 +35,13 @@ import {
   say,
   send,
   sending,
-  sharing
+  sharing,
+  sharingTold
 } from "./Offline.runtime.ts"
 import { SharedChoices } from "./SharedChoices.component.tsx"
 import { SharedOutcome } from "./SharedOutcome.component.tsx"
 import { fileChoiceNote, keptWords, nextFileNote } from "./SharedWords.data.ts"
-import { savedSentence, sharingSentence } from "./SharedWords.rules.ts"
+import { savedSentence, sharingSentence, staysPrivate } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
 function saveMessage({ message, busy, draft, shared }: Workspace & { readonly shared: O.Option<SharedDraft> }) {
@@ -96,13 +97,16 @@ function SharingStatus({ state }: { readonly state: Workspace }) {
   const { access, busy, draft } = state
   const now = stateOf(useAtomValue(sharing))
   const canSend = useAtomValue(sending)
+  const told = useAtomValue(sharingTold)
   if (access.sharing && O.isNone(draft)) return null
   return (
     <>
-      <span>{sharingSentence({ offered: access.sharing, paused: access.paused, sending: canSend, state: now })}</span>
+      <span>
+        {sharingSentence({ offered: access.sharing, paused: access.paused, sending: canSend, state: now, told })}
+      </span>
       {access.sharing && access.paused ? (
         <Button variant="outline" size="sm" disabled={busy} onClick={resumeSharing}>
-          Resume sharing
+          {staysPrivate({ state: now, told }) ? "Resume changes" : "Resume sharing"}
         </Button>
       ) : null}
       {SharingState.guards.Shared(now) ? <SharedImport importId={now.importId} offered={access.sharing} /> : null}

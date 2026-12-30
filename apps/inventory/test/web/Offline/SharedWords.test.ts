@@ -50,7 +50,8 @@ describe("where the draft is", () => {
     readonly paused?: boolean
     readonly sending?: boolean
     readonly state: SharingState
-  }) => sharingSentence({ offered: true, paused: false, sending: true, ...input })
+    readonly told?: boolean
+  }) => sharingSentence({ offered: true, paused: false, sending: true, told: true, ...input })
   const own = SharingState.cases.Private.make({})
   const uploading = SharingState.cases.Uploading.make({
     key: UploadKey.make(SecureRandom.uuidV4Unsafe()),
@@ -64,6 +65,16 @@ describe("where the draft is", () => {
     expect(says({ offered: false, state: sharedNow })).toMatch(/^Shared with colleagues/)
     expect(says({ offered: false, state: uploading })).not.toContain("Never shared")
     expect(says({ state: own })).not.toContain("Never shared")
+  })
+
+  // Breaks when a file chosen while sharing was off is said to be shared later, or a pause to hold its sending.
+  it("says that a file chosen while sharing was off stays on this device", () => {
+    const stays = "On this device only. The file was chosen while sharing was off, so it stays on this device."
+    expect(says({ state: own, told: false })).toBe(stays)
+    expect(says({ state: own, told: false, paused: true })).toBe(
+      `${stays} Changes are paused because your access changed.`
+    )
+    expect(says({ offered: false, state: own, told: false })).toBe("This device only · Never shared")
   })
 
   // Breaks when the page says that something is on its way while nothing is sent.

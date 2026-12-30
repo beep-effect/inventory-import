@@ -406,8 +406,11 @@ const serving = (input: {
   return { worker, stop }
 }
 
-/** The browser's row for an editor with this draft, and the server that signed it. */
-export const preparedRow = Effect.fnUntraced(function* (input: { readonly draftId: string }): Effect.fn.Return<{
+/** The browser's row for an editor with this draft, or with no file yet, and the server that signed it. */
+export const preparedRow = Effect.fnUntraced(function* (input: {
+  readonly draftId: string
+  readonly empty?: boolean
+}): Effect.fn.Return<{
   readonly row: Prepared
   readonly site: Device["site"]
   readonly respond: ReturnType<typeof answering>["respond"]
@@ -432,8 +435,9 @@ export const preparedRow = Effect.fnUntraced(function* (input: { readonly draftI
     pin: publicKey,
     session: O.none(),
     observed,
-    file: O.some(input.draftId),
-    revision: O.some(0),
+    file: O.liftPredicate(input.draftId, () => input.empty !== true),
+    sharingTold: input.empty !== true,
+    revision: O.liftPredicate(0, () => input.empty !== true),
     pending: 0,
     locked: false,
     clearing: false
@@ -445,12 +449,16 @@ export const preparedRow = Effect.fnUntraced(function* (input: { readonly draftI
 export const typed = ({ draftId }: Pick<Device, "draftId">) =>
   operation(Command.cases.Continue.make({ id: draftId, revision: 0 }))
 
-/** Opens a browser whose draft was prepared and saved by an editor, before any tab is open. */
-export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Device> {
+/**
+ * Opens a browser whose draft was prepared and saved by an editor, before any tab is open. An empty one is prepared too,
+ * and no file was chosen in it.
+ */
+export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?: boolean }): Effect.fn.Return<Device> {
+  const empty = input?.empty === true
   const draftId = SecureRandom.uuidV4Unsafe()
   const prepared = yield* draftOf(draftId)
-  const draft = MutableRef.make(O.some(prepared))
-  const { respond, row, site } = yield* preparedRow({ draftId })
+  const draft = MutableRef.make(O.liftPredicate(prepared, () => !empty))
+  const { respond, row, site } = yield* preparedRow({ draftId, empty })
   const { enrollment } = row
   const index = OfflineIndex.make({ active: O.some(enrollment.grant), entries: [row] })
   const written = yield* OfflineIndex.Text.encodeEffect(index).pipe(Effect.orDie)
