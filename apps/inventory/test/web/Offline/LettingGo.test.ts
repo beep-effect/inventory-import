@@ -18,9 +18,9 @@ import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/va
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import { SharingCommand } from "@inventory/catalog-local/Draft"
 
-import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
+import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { confirmedImport } from "../support/confirmedImport.ts"
-import { draftOwner as member, openDevice, openTab } from "../support/device.ts"
+import { draftOwner as member, openDevice, openTab, typed } from "../support/device.ts"
 import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
 import { settle, until } from "../support/root.ts"
 
@@ -211,6 +211,59 @@ describe("the copy of a draft whose import was confirmed", () => {
       yield* until(() => isGone(device))
       second.hearIndex()
       yield* until(() => pageOf(second) === "File choice")
+    })
+  )
+
+  // Breaks when the copy goes while another tab waits for the answer to a press, whose choice would go with it.
+  it.live(
+    "stays while another tab has a press under way",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.draws, false)
+      const first = yield* openTab({ online: true })
+      yield* until(() => O.isSome(outcomeOn(first)))
+      const second = yield* openTab({ online: false })
+      const gate = device.holdRequest()
+      second.runtime.send(typed(device))
+      yield* gate.reached
+      MutableRef.set(device.draws, true)
+      first.look()
+      yield* rest
+      expect([isKept(device), letGoes(device)]).toEqual([true, 0])
+    })
+  )
+
+  // Breaks when a change that was not saved is thrown away with the copy, before the person retried it.
+  it.live(
+    "stays while a change of this tab waits for Retry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.draws, false)
+      const tab = yield* openTab({ online: true })
+      yield* until(() => O.isSome(outcomeOn(tab)))
+      yield* tab.opened
+      device.hasRoom(false)
+      tab.runtime.send(typed(device))
+      yield* tab.opened
+      device.hasRoom(true)
+      MutableRef.set(device.draws, true)
+      tab.look()
+      yield* rest
+      expect([isKept(device), letGoes(device)]).toEqual([true, 0])
+    })
+  )
+
+  // Breaks when the browser's index is not asked again, so that a tab with an old view of it deletes the draft.
+  it.live(
+    "stays when the index does not say that the Result was read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      const { letGo } = yield* Effect.promise(() => import("../../../src/web/Offline/LettingGo.browser.ts"))
+      const { enrollment } = O.getOrThrow(device.row())
+      const draft = device.draft.pipe(MutableRef.get, O.getOrThrow)
+      const owner = { share: () => Effect.fail(OfflineRefusal.make({ reason: "Save" })) }
+      const went = yield* letGo({ expected: enrollment, owner, draft, resultShown: false })
+      expect([went, isKept(device)]).toEqual([false, true])
     })
   )
 })

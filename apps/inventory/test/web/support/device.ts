@@ -34,7 +34,7 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import type { KeptBecause } from "@inventory/catalog-local/Draft"
-import { Draft, Enrollment, Reply, Request, SharingCommand, Start } from "@inventory/catalog-local/Draft"
+import { Command, Draft, Enrollment, Reply, Request, SharingCommand, Start } from "@inventory/catalog-local/Draft"
 import type { LockAsked } from "@inventory/client/Locks.browser"
 import { MemberKey } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
@@ -43,6 +43,7 @@ import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { cleanupOwner } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
+import { operation } from "../../../src/web/Offline/Owner.browser.ts"
 import { OfflineIndex, cutoff } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import { until } from "./root.ts"
@@ -385,6 +386,10 @@ export const preparedRow = Effect.fnUntraced(function* (input: { readonly draftI
   })
   return { row, site, respond }
 })
+
+/** A press on the draft as it was prepared. */
+export const typed = ({ draftId }: Pick<Device, "draftId">) =>
+  operation(Command.cases.Continue.make({ id: draftId, revision: 0 }))
 
 /** Opens a browser whose draft was prepared and saved by an editor, before any tab is open. */
 export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Device> {

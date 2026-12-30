@@ -19,12 +19,11 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import { Command, SharingCommand } from "@inventory/catalog-local/Draft"
+import { SharingCommand } from "@inventory/catalog-local/Draft"
 
 import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
-import { operation } from "../../../src/web/Offline/Owner.browser.ts"
 import type { SiteAnswer } from "../support/device.ts"
-import { draftAccount, draftOwner, openDevice, openTab } from "../support/device.ts"
+import { draftAccount, draftOwner, openDevice, openTab, typed } from "../support/device.ts"
 import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
 import { until } from "../support/root.ts"
 
@@ -452,7 +451,6 @@ const heldViewer = Effect.fnUntraced(function* (device: Device): Effect.fn.Retur
   MutableRef.set(device.site, editor)
   return { late, other, answer }
 })
-const typed = (device: Device) => operation(Command.cases.Continue.make({ id: device.draftId, revision: 0 }))
 
 describe("a late pause that comes while the other tab is busy", () => {
   // Breaks when a pause heard before the draft is on screen is forgotten.
