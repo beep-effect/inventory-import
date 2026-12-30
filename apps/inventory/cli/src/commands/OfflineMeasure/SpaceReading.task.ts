@@ -195,12 +195,29 @@ const saveFile = Effect.fnUntraced(function* (
   return MutableRef.get(attempts)
 })
 
+/** Edits on a full disk with no reserve left, and says which edit was the last one tried. */
+const editUntilRefused = Effect.fnUntraced(function* (input: {
+  readonly limits: Pick<Limited, "attempt" | "fill">
+  readonly edit: (nth: number) => Effect.Effect<Outcome, JourneyFailed>
+}): Effect.fn.Return<number, JourneyFailed | StepThrew> {
+  const { edit, limits } = input
+  let nth = 1
+  let last: Outcome
+  do {
+    nth += 1
+    yield* limits.fill
+    last = yield* limits.attempt({ tried: "Save an edit when full, the reserve gone", run: edit(nth) })
+  } while (nth <= mostEditsUntilFull && Outcome.guards.Done(last))
+  return nth
+})
+
 const play = Effect.fnUntraced(function* (
   input: Walk & { readonly items: number; readonly release: Effect.Effect<void> }
 ): Effect.fn.Return<ReadonlyArray<Attempt>, JourneyFailed | StepThrew> {
   const { items, release, session } = input
   yield* required({ session, ask: Ask.cases.Choose.make({}) })
-  const { attempt, attempts, fill, unlimited } = yield* limited(input)
+  const limits = yield* limited(input)
+  const { attempt, attempts, fill, unlimited } = limits
   const edit = (nth: number) => asked({ session, ask: Ask.cases.Edit.make({ nth }) })
   const copied = items > 0
 
@@ -213,18 +230,12 @@ const play = Effect.fnUntraced(function* (
     yield* release
     yield* attempt({ tried: "Copy a changed inventory after the rescue", run: copyHolds({ session, items: 0 }) })
   }
-  let nth = 1
-  let last: Outcome
-  do {
-    nth += 1
-    yield* fill
-    last = yield* attempt({ tried: "Save an edit when full, the reserve gone", run: edit(nth) })
-  } while (nth <= mostEditsUntilFull && Outcome.guards.Done(last))
+  const refused = yield* editUntilRefused({ limits, edit })
   yield* attempt({ tried: "Read the draft when full, the reserve gone", run: lookAt(session) })
   yield* reloaded(input)
   yield* attempt({ tried: "Read the draft when full, after a reload", run: lookAt(session) })
   yield* unlimited
-  yield* attempt({ tried: "Save the refused edit again with room", run: edit(nth) })
+  yield* attempt({ tried: "Save the refused edit again with room", run: edit(refused) })
   return MutableRef.get(attempts)
 })
 

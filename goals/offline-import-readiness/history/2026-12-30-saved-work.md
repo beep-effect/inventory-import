@@ -60,6 +60,7 @@ Read on 2026-12-29 at commit `67c1c6a48b`, with nothing changed beside it, one r
 - The browser named every refusal `QuotaExceededError`.
 - A throwaway build noted where each refusal arrived. With 50,000 rows it came as a defect and no failure, which is how a disk that fills at a statement before `COMMIT` looks to the driver. Without the driver's handling of that, this save would have had no rescue. With the feed, the feed's own write met the full disk first, and the person's edit made the room.
 - A workbook of 5,000 rows was saved in 1.2 s, edited ten times and read in a new browser at revision 10 with its ten edits. It went to the worker directly, because the app's own path does not take a workbook yet. Undo after that restart was not tried.
+- The driver's full-disk tests use a stand-in for the browser's locks, because the pinned Node has none.
 - No run here was refused after a rescue of a first save, so nothing is known about a file too large for the reserve.
 
 ## For step 7
