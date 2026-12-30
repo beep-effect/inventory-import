@@ -23,7 +23,7 @@ description: What the withdrawal of a choice does and does not do, what was seen
 ## What step 5 has to know
 
 - `MatchColumn` takes an optional `step`, and only a match sent with one can be withdrawn. The two rules that make a
-  match, `ColumnPick.rules.ts` and `TakeBack.rules.ts` in `packages/catalog/domain/src/Delivery/`, do not set it yet.
+  match, `ColumnPick.rules.ts` and `TakeBack.rules.ts` in `packages/catalog/domain/src/Delivery/`, set it since step 5.
 - A new command ID on a choice that was recorded is answered `WithdrawnSince` too. Only the original command ID reads
   the receipt.
 - A closed import answers the withdrawal with `NotOpen`, and one that is gone with `ImportNotFound`. Neither says what

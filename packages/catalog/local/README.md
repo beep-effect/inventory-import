@@ -71,7 +71,8 @@ that was shared earlier. `SharingCommand` has what the person decides. Each comm
 | `LetGo` | Deletes the draft, its choices and their delivery from the device. The copied inventory stays |
 
 `Saved` answers with `sharing`, the state of the file and of each choice. `kept` says why a command changed nothing:
-`AlreadyShared` for the Undo of a choice the import has, `Uncertain` for letting go while an outcome is not known,
+`AlreadyShared` for the Undo of a choice the import has, `AlreadySo` for the Undo of one the import recorded nothing for
+because it read that way before, `Uncertain` for letting go while an outcome is not known,
 `NotShared` for a draft only this device has. Undo of a choice that was never sent stays on the device, and Redo brings
 it back.
 
@@ -85,10 +86,12 @@ server must refuse a session that is anyone else's.
 | Request | Path |
 | --- | --- |
 | Begin an upload, send a piece, finish it | `POST /api/v1/imports/uploads`, `PUT …/<id>/chunks`, `POST …/<id>/finish` |
-| Read the review, send a choice or its take-back | The model's member API at `/api/model/catalog/member` |
+| Read the review, send a choice, withdraw it or take it back | The model's member API at `/api/model/catalog/member` |
 
-The model has no command yet that withdraws a choice. Until it has, an Undo of an uncertain choice waits and
-the choice stays uncertain.
+An Undo of an uncertain choice withdraws it under the choice's own id, and then sends the choice once more under its
+first request id. The answer to that says which came first: a withdrawn choice is cancelled, and one the import had
+recorded is taken back. An upload that expired or was discarded starts again under a key made from its own id, so a
+device that lost its last save still makes one import of the file.
 
 ## Boundaries
 
