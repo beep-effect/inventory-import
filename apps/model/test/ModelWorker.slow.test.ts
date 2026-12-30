@@ -15,6 +15,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 /** HTTP requests through the model Worker with a real site-issued session cookie. */
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -191,13 +192,19 @@ describe("the model's Worker", () => {
               headers: { cookie, "x-page-member": `${vic.memberId}/${vic.organizationId}` }
             })
             .pipe(Effect.result)
-          assertFailure(
-            refused,
-            NotSignedIn.make({
-              detail: AccessReason.cases.AnotherMember.make({}),
-              cause: "AnotherMember"
+          const anotherMember = NotSignedIn.make({
+            detail: AccessReason.cases.AnotherMember.make({}),
+            cause: "AnotherMember"
+          })
+          assertFailure(refused, anotherMember)
+          // A choice from a shared draft takes this path. Its page names the member the draft was made for.
+          const { columns, importId } = input
+          const choice = yield* member
+            .MatchColumn(MatchColumn.Command.make({ importId, columns, saw: 0, opening: 0 }), {
+              headers: { cookie, "x-page-member": `${vic.memberId}/${vic.organizationId}` }
             })
-          )
+            .pipe(Effect.result)
+          assertFailure(choice, anotherMember)
           const read = yield* member.ImportStatus.get(input.importId, {
             headers: { cookie, "x-page-member": `${dana.memberId}/${dana.organizationId}` },
             atLeast: []

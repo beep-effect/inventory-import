@@ -54,6 +54,15 @@ export const runDraft = (command: Request["command"]): Effect.Effect<Outcome, Da
 /** The file itself, before anyone edited it. */
 export const draftSource = Source.decodeEffect({ id: draftId, start, chunks })
 
+const others = A.map(["SHH-9574", "Elm", "packaging", "EA", "12.33", "3845"], (text) => ({ text }))
+
+/** A second file, whose one row has another name. */
+export const otherSource = Source.decodeEffect({
+  id: SecureRandom.uuidV4Unsafe(),
+  start: { ...start, key: SecureRandom.uuidV4Unsafe() },
+  chunks: [{ seq: 0, rows: [{ rowNumber: 2, cells: others }] }]
+})
+
 /** Saves the file with one edit that was never sent, and returns the draft as it is stored. */
 export const stageDraft = Effect.fnUntraced(function* (): Effect.fn.Return<
   O.Option<Draft>,
