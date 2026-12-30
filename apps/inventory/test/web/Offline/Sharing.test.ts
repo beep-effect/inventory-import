@@ -26,11 +26,12 @@ import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { sharingSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
 import { confirmedImport } from "../support/confirmedImport.ts"
 import type { SiteAnswer } from "../support/device.ts"
-import { draftAccount, draftOwner, openDevice, openTab, typed } from "../support/device.ts"
+import { answered, closeTabs, draftAccount, draftOwner, openDevice, openTab, typed } from "../support/device.ts"
 import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
 import { settle, until } from "../support/root.ts"
 
 afterEach(() => {
+  closeTabs()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
@@ -617,10 +618,12 @@ describe("a press that could not be saved", () => {
       yield* notSaved({ device, tab })
       tab.runtime.openWorkspace("Local")
       yield* tab.opened
+      yield* answered({ device, after: 0 })
       MutableRef.set(device.imported, O.some(confirmedImport({ stored: true, status: "Imported" })))
+      const outcome = () => tab.runtime.localRegistry.get(tab.runtime.outcome)
       tab.look()
-      yield* Effect.replicateEffect(settle, 20, { discard: true })
-      const found = tab.runtime.localRegistry.get(tab.runtime.outcome)
+      yield* until(() => O.isSome(outcome()))
+      const found = outcome()
       expect(O.map(found, ({ result }) => result.importedBy)).toEqual(O.some("Lee Marsh"))
     })
   )
@@ -740,6 +743,7 @@ describe("signing out", () => {
       const before = yield* lost
       expect(before).toEqual({ files: 0, decisions: 0 })
       const isRemoved = () => O.exists(device.row(), ({ handover }) => O.exists(handover, ({ removed }) => removed))
+      yield* answered({ device, after: 0 })
       MutableRef.set(device.removed, true)
       tab.look()
       yield* until(isRemoved)
