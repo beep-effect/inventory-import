@@ -29,7 +29,8 @@ export const stage = Effect.fn("Offline.stage")(function* (input: {
   const source = yield* Source.makeEffect({ id: SecureRandom.uuidV4Unsafe(), start, chunks }).pipe(
     Effect.mapError(OfflineRefusal.because("Storage"))
   )
-  return yield* input.owner.send(operation(Command.cases.Stage.make({ source })))
+  const { draft } = yield* input.owner.send(operation(Command.cases.Stage.make({ source })))
+  return draft
 })
 
 /**

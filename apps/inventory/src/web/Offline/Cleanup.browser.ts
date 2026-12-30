@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -171,21 +172,26 @@ export const cleanupOwner = Effect.fn("Offline.cleanupOwner")(function* ({
   return Hex.encode(new Uint8Array(hash))
 })
 
-const ownedBy = (session: SessionView) => (entry: Prepared) =>
+interface Departing {
+  readonly email: O.Option<AccountEmail>
+}
+
+const ownedBy = (session: Departing) => (entry: Prepared) =>
   cleanupOwner({ email: session.email, account: entry.account }).pipe(
     Effect.map((owner) => owner === entry.cleanupOwner)
   )
 
 /**
- * Include switched-away memberships found through the signed account handle.
+ * What signing out would lose: the files and choices that only this browser is known to have. It includes switched-away
+ * memberships, found through the signed account handle.
  *
  * @category programs
  */
-export const privateProgress = (session: SessionView) =>
+export const privateProgress = (session: Departing) =>
   readIndex.pipe(
     Effect.flatMap((index) => Effect.filter(index.entries, ownedBy(session))),
     Effect.map((rows) => ({
-      files: A.countBy(rows, (row) => O.isSome(row.file)),
+      files: A.countBy(rows, (row) => O.isSome(row.file) && !Eq.equals(row.file, row.sharedFile)),
       decisions: A.reduce(rows, 0, (count, row) => count + row.pending)
     }))
   )

@@ -45,16 +45,18 @@ const utf8 = new TextEncoder()
 
 /**
  * Bind the signing key to the local stage and origin so a replacement isolate honors the existing pin. A grant says
- * `feed` where this server also serves the inventory feed.
+ * `feed` where this server also serves the inventory feed, and `sharing` where a draft prepared offline may be shared.
  *
  * @category constructors
  */
 export const offlineHandler = Effect.fnUntraced(function* ({
   origin,
-  feed
+  feed,
+  sharing
 }: {
   readonly origin: string
   readonly feed: boolean
+  readonly sharing: boolean
 }): Effect.fn.Return<
   O.Option<(request: HttpServerRequest.HttpServerRequest) => Effect.Effect<HttpServerResponse.HttpServerResponse>>,
   never,
@@ -181,7 +183,8 @@ export const offlineHandler = Effect.fnUntraced(function* ({
           sessionEnds,
           deadline: DateTime.min(sessionEnds, DateTime.addDuration(checkedAt, "24 hours")),
           role: actor.role,
-          feed
+          feed,
+          sharing
         })
       )
     }).pipe(Effect.provideService(CurrentActor, member.value))

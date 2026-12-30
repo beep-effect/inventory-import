@@ -147,14 +147,15 @@ export const DocsRoute = import.meta.env.DEV
   : Layer.empty
 
 /**
- * The offline rehearsal's site: its loopback origin, where the build was given one, and the feed's settings, where the
- * inventory feed is offered.
+ * The offline rehearsal's site: its loopback origin, where the build was given one, the feed's settings, where the
+ * inventory feed is offered, and whether a draft prepared offline may be shared.
  *
  * @category models
  */
 export interface OfflineSite {
   readonly origin: O.Option<string>
   readonly feed: O.Option<ComparisonFeedSettings>
+  readonly sharing: boolean
 }
 
 const offlineOrigin = (site: OfflineSite | undefined) => O.flatMap(O.fromUndefinedOr(site), ({ origin }) => origin)
@@ -213,7 +214,12 @@ export const makeRoutes = <E, R>(options: {
       ? Layer.empty
       : O.match(offlineOrigin(options.offlinePreview), {
           onNone: () => Layer.empty,
-          onSome: (origin) => offlineAccessRoute({ origin, feed: O.isSome(offeredFeed(options.offlinePreview)) })
+          onSome: (origin) =>
+            offlineAccessRoute({
+              origin,
+              feed: O.isSome(offeredFeed(options.offlinePreview)),
+              sharing: options.offlinePreview?.sharing === true
+            })
         }),
     Models.pipe(
       Effect.map((models) => mcpRouteWith(O.some(models.catalogMcp))),

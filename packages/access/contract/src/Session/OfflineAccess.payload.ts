@@ -60,7 +60,8 @@ const checked = {
  *
  * **Details**
  *
- * A grant or explicit removal. All wire times are Unix milliseconds. A grant without `feed` offers no inventory feed.
+ * A grant or explicit removal. All wire times are Unix milliseconds. A grant without `feed` offers no inventory feed, and
+ * one without `sharing` lets nothing be sent from the device.
  *
  * @see {@link OfflineClaim.Encoded} for the signed JSON fields
  *
@@ -78,6 +79,11 @@ export const OfflineClaim = S.TaggedUnion({
       S.withConstructorDefault(Effect.succeed(false)),
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
       S.annotateKey({ description: "Whether the server offers the inventory feed" })
+    ),
+    sharing: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.annotateKey({ description: "Whether a draft prepared offline may be shared" })
     )
   },
   Removed: checked
@@ -121,6 +127,7 @@ export declare namespace OfflineClaim {
       readonly deadline: number
       readonly role: Role.Encoded
       readonly feed?: boolean
+      readonly sharing?: boolean
     }
   }
 

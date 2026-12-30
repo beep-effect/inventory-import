@@ -154,7 +154,8 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
 
   const offlineSite = {
     origin: O.fromUndefinedOr(env.OFFLINE_IMPORT_PREVIEW),
-    feed: ComparisonFeedSettings.decodeJsonOption(env.INVENTORY_FEED)
+    feed: ComparisonFeedSettings.decodeJsonOption(env.INVENTORY_FEED),
+    sharing: env.INVENTORY_SHARING === "on"
   }
 
   const app = makeApp({

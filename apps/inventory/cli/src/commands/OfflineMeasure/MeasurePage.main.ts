@@ -36,7 +36,7 @@ import { $I } from "../../../../src/internal/identity.ts"
 import { choose as chooseMembership } from "../../../../src/web/Offline/Access.rules.ts"
 import { restore } from "../../../../src/web/Offline/Files.browser.ts"
 import { withIndex } from "../../../../src/web/Offline/Index.browser.ts"
-import type { Operation, Owner } from "../../../../src/web/Offline/Owner.browser.ts"
+import type { Operation, Owner, Saved } from "../../../../src/web/Offline/Owner.browser.ts"
 import { connect, operation } from "../../../../src/web/Offline/Owner.browser.ts"
 import type { Access } from "../../../../src/web/Offline/Permission.browser.ts"
 import { authorize } from "../../../../src/web/Offline/Permission.browser.ts"
@@ -55,7 +55,7 @@ declare global {
   }
 }
 
-type Draft = O.Option.Value<Effect.Success<ReturnType<Owner["send"]>>>
+type Draft = O.Option.Value<Saved["draft"]>
 
 class NotReady extends S.TaggedError<NotReady, { readonly brand: unique symbol }>($I.id("NotReady"))(
   "NotReady",
@@ -143,7 +143,7 @@ const keep = (draft: Draft) => {
 
 const look = Effect.gen(function* () {
   const { owner } = yield* held({ ref: connected, reason: "The worker is not open" })
-  const draft = yield* owner.send(operation({ _tag: "Read" }))
+  const { draft } = yield* owner.send(operation({ _tag: "Read" }))
   return O.match(draft, { onNone: () => Seen.make({}), onSome: keep })
 })
 
@@ -157,6 +157,8 @@ const open = Effect.gen(function* () {
   const owner = yield* connect({
     enrollment: row.enrollment,
     feed,
+    sharesAs: O.none(),
+    sharing: constVoid,
     changed: constVoid,
     takeover: constVoid,
     denied: constVoid
@@ -178,16 +180,16 @@ const read = Effect.gen(function* () {
 })
 
 // The one place that times the save alone, inside the app's own path from a chosen file to a draft.
-const timing = (owner: Owner) => {
+const timing = (owner: Pick<Owner, "send">) => {
   const saving = MutableRef.make(O.none<number>())
-  const send = Effect.fnUntraced(function* (asked: Operation): Effect.fn.Return<O.Option<Draft>, OfflineRefusal> {
+  const send = Effect.fnUntraced(function* (asked: Operation): Effect.fn.Return<Saved, OfflineRefusal> {
     const start = yield* Clock.currentTimeMillis
-    const draft = yield* owner.send(asked)
+    const answer = yield* owner.send(asked)
     const took = yield* since(start)
     if (asked.command._tag === "Stage") MutableRef.set(saving, O.some(took))
-    return draft
+    return answer
   })
-  return { saving, owner: { send, compare: owner.compare, close: owner.close } }
+  return { saving, owner: { send } }
 }
 
 const choose = Effect.gen(function* () {
@@ -230,7 +232,7 @@ const edit = Effect.fnUntraced(function* (nth: number): Effect.fn.Return<Seen, O
     O.map((cell) => cell.text),
     O.getOrElse(() => "")
   )
-  const after = yield* owner.send(
+  const { draft: after } = yield* owner.send(
     operation({
       _tag: "Apply",
       id: draft.source.id,
