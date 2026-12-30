@@ -9,6 +9,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -25,7 +26,7 @@ import type { Journey } from "../Journey/Journey.service.ts"
 import { journeyFailures } from "../Journey/Journey.service.ts"
 import { readingOf } from "./FileReading.task.ts"
 import { FileReading, SpaceReading } from "./OfflineMeasure.schema.ts"
-import { spaceReading } from "./SpaceReading.task.ts"
+import { SpaceWalk, spaceReading } from "./SpaceReading.task.ts"
 import { syntheticFile } from "./SyntheticFile.rules.ts"
 
 const name = "offline-measure"
@@ -109,18 +110,30 @@ const itemsFlag = Flag.Int("items").pipe(
   Flag.withDefault(20_000)
 )
 
+const firstFileFlag = rowsFlag.pipe(
+  Flag.withDescription("Save a first CSV of so many rows on the full disk, instead of editing the sample. No feed"),
+  Flag.optional
+)
+
 const spaceCommand = Command.make(
   "space",
-  { items: itemsFlag },
-  Effect.fn("OfflineMeasure.space")(function* ({ items }): Effect.fn.Return<void, Failure, Services> {
-    const reading = yield* spaceReading(items)
+  { items: itemsFlag, rows: firstFileFlag },
+  Effect.fn("OfflineMeasure.space")(function* ({ items, rows }): Effect.fn.Return<void, Failure, Services> {
+    const walk = rows.pipe(
+      O.match({
+        onNone: () => SpaceWalk.Edits({ items }),
+        onSome: (count) => SpaceWalk.FirstFile({ rows: count })
+      })
+    )
+    const reading = yield* spaceReading(walk)
     yield* printed(SpaceReading.encodeJson(reading))
   }, Effect.catchTags(failures()))
 ).pipe(
   Command.withDescription("Fill the browser's storage and print what saving, reading and reloading do then"),
   examples([
     { words: "", does: "Prints what a save does when full, with a copied inventory and its feed" },
-    { words: "--items 0", does: "Prints the same without a feed" }
+    { words: "--items 0", does: "Prints the same without a feed" },
+    { words: "--rows 5000", does: "Prints what the first save of a CSV of 5,000 rows does when full" }
   ])
 )
 

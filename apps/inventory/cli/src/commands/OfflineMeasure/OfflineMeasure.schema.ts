@@ -339,6 +339,7 @@ export class SpaceReading extends S.Opaque<SpaceReading, { readonly brand: uniqu
   S.Struct({
     record: S.tag("SpaceReading"),
     items: S.Natural.annotateKey({ description: "Items in the copied inventory" }),
+    rows: count("Rows of the file first saved on the full disk, none when the clean sample was edited"),
     conditions: Conditions,
     attempts: S.Array(Attempt).annotateKey({ description: "What was tried, in order" })
   }).pipe(
@@ -359,6 +360,7 @@ export declare namespace SpaceReading {
   export interface Encoded {
     readonly record: "SpaceReading"
     readonly items: number
+    readonly rows?: number
     readonly conditions: Conditions.Encoded
     readonly attempts: ReadonlyArray<Attempt.Encoded>
   }

@@ -40,4 +40,4 @@ Written on 2026-12-30 for the sessions that build [step 5](../PLAN.md#step-5-the
 
 ## For step 7
 
-`bun run beep app offline-measure space` now walks through the rescue: an edit on a full disk with the reserve, a changed inventory after it, an edit with the reserve gone, reading the last save, the same after a reload, the refused edit again with room, and a new browser. `--items 0` does it without a feed. The earlier attempts at [dropping the copied inventory](2026-12-29-first-readings.md#what-a-full-disk-does-to-a-save) are gone from the command, because the decision for a reserve answered them.
+`bun run beep app offline-measure space` now walks through the rescue: an edit on a full disk with the reserve, a changed inventory after it, an edit with the reserve gone, reading the last save, the same after a reload, the refused edit again with room, and a new browser. `--items 0` does it without a feed, and `--rows 5000` saves a first file of 5,000 rows on a full disk. The earlier attempts at [dropping the copied inventory](2026-12-29-first-readings.md#what-a-full-disk-does-to-a-save) are gone from the command, because the decision for a reserve answered them.
