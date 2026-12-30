@@ -8,7 +8,7 @@
  * **Details**
  *
  * One download costs about one call of GitHub's core quota to list the run's artifacts and one for each artifact
- * named. The facts are kept under the cache home, `XDG_CACHE_HOME` when it names a folder, `$HOME/.cache` when not, at
+ * named, and two more for a run that ran again, to tell its latest attempt's artifacts from the ones before. The facts are kept under the cache home, `XDG_CACHE_HOME` when it names a folder, `$HOME/.cache` when not, at
  * `beep/ci-relevance/<owner>/<name>/<run id>-<attempt>.json`. A run whose artifacts GitHub no longer holds is kept as
  * missing, so it is not asked again; a download that failed for any other reason is not kept. Facts kept by an earlier
  * version of the computation (`runTimesVersion`) are not given, and the next read writes over them.
@@ -36,14 +36,15 @@ import { attemptStoreOf } from "./CensusCache.service.ts"
 import { taskFactsOf } from "./Relevance.rules.ts"
 import type { TaskFacts } from "./Relevance.schema.ts"
 import { JobTimes, KeptSummary, RunTimes, TurboRunTimes, runTimesVersion } from "./Relevance.schema.ts"
-import { timesArtifacts } from "./TimesArtifacts.task.ts"
+import type { TimesOfJob } from "./TimesArtifacts.task.ts"
+import { timesArtifactNames, timesArtifacts } from "./TimesArtifacts.task.ts"
 
 /** What a read of a run's kept times is given. */
 interface TimesAsk {
   /** The run attempt. */
   readonly attempt: AttemptRef
-  /** The artifacts to read, one for each reached job that keeps times. */
-  readonly artifacts: ReadonlyArray<string>
+  /** The reached jobs that keep times, each with its artifact's name on a first attempt. */
+  readonly jobs: ReadonlyArray<TimesOfJob>
   /** The paths the run is judged by, from the root: its pull request's, or those of every merge its push brought. */
   readonly changed: ReadonlyArray<string>
 }
@@ -116,24 +117,40 @@ export const RelevanceTimesLive: Layer.Layer<RelevanceTimes, never, Repo | FileS
       const read: RelevanceTimesShape["read"] = Effect.fn("RelevanceTimes.read")(function* (
         ask: TimesAsk
       ): Effect.fn.Return<RunTimes, RepoError> {
-        const held = A.isReadonlyArrayNonEmpty(ask.artifacts)
+        const repository = O.some(ask.attempt.repository)
+        const uploaded = yield* timesArtifactNames({
+          run: ask.attempt.id,
+          attempt: ask.attempt.attempt,
+          repository,
+          jobs: ask.jobs
+        }).pipe(Effect.provideContext(services))
+        const artifacts = A.dedupe(A.map(uploaded, ({ artifact }) => artifact))
+        const held = A.isReadonlyArrayNonEmpty(artifacts)
           ? yield* timesArtifacts({
               run: ask.attempt.id,
-              repository: O.some(ask.attempt.repository),
-              artifacts: ask.artifacts,
+              repository,
+              artifacts,
               summary: (text) =>
                 Effect.map(TurboRunTimes.FromJson.decodeEffect(text), (run) =>
                   taskFactsOf({ run, changed: ask.changed })
                 )
             }).pipe(Effect.provideContext(services))
           : []
-        const jobs = A.map(held, ({ artifact, summaries: facts }) =>
-          JobTimes.make({ artifact, tasks: A.flatten(facts) })
+        // A later attempt's artifact has a name of its own; the facts are kept under the name the job's has on a first.
+        const jobs = A.flatMap(ask.jobs, ({ job, artifact }) =>
+          A.findFirst(uploaded, (one) => one.job === job).pipe(
+            O.flatMap((own) => A.findFirst(held, (one) => one.artifact === own.artifact)),
+            O.map(({ summaries: facts }) => JobTimes.make({ artifact, tasks: A.flatten(facts) })),
+            O.toArray
+          )
         )
-        const found = A.map(held, ({ artifact }) => artifact)
+        const found = A.map(jobs, ({ artifact }) => artifact)
         const times = RunTimes.make({
           jobs,
-          missing: A.filter(ask.artifacts, (artifact) => !A.contains(found, artifact))
+          missing: A.filter(
+            A.map(ask.jobs, ({ artifact }) => artifact),
+            (artifact) => !A.contains(found, artifact)
+          )
         })
         yield* keep({ attempt: ask.attempt, times })
         return times

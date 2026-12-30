@@ -265,7 +265,8 @@ const byMade = Order.mapInput(DateTime.Order, (run: WorkflowRun) => run.created_
  *
  * The pull requests given must reach back before the first merge that is judged, or a merge the same push brought just
  * before it is missed. The runs hold ended ones alone, so `pushed` names the commit of every push run on `main`: a merge
- * whose own push still runs, or is run again, was brought by no other.
+ * whose own push still runs, or is run again, was brought by no other. One that landed before such a merge may have come
+ * with its push, so it is joined to no later one.
  *
  * @see {@link changesOfPull} for the change the push's run is judged by
  * @category getters
@@ -276,11 +277,22 @@ export const mergesBroughtWith = (input: {
   readonly pushed: ReadonlyArray<string>
 }): HashMap.HashMap<number, ReadonlyArray<PullRequestRead>> => {
   const pushes = A.sort(A.filter(input.runs, isMainPush), byMade)
-  const checked = HashSet.fromIterable([...input.pushed, ...A.flatMap(pushes, (run) => O.toArray(run.head_sha))])
+  const ended = HashSet.fromIterable(A.flatMap(pushes, (run) => O.toArray(run.head_sha)))
+  const checked = HashSet.union(HashSet.fromIterable(input.pushed), ended)
   const merges = numbersByCommit(input.pulls)
+  // When each merge landed whose own push run has not ended.
+  const awaited = A.flatMap(input.pulls, (pull) =>
+    O.exists(pull.mergeCommit, (commit) => HashSet.has(checked, commit) && !HashSet.has(ended, commit))
+      ? O.toArray(pull.mergedAt)
+      : []
+  )
   const pushAfter = (merged: DateTime.Utc) =>
     A.findFirst(pushes, (run) =>
       DateTime.between(run.created_at, { minimum: merged, maximum: DateTime.addDuration(merged, broughtWithin) })
+    ).pipe(
+      O.filter(
+        (run) => !A.some(awaited, (landed) => DateTime.between(landed, { minimum: merged, maximum: run.created_at }))
+      )
     )
   const intoMain = A.filter(input.pulls, (pull) => pull.baseRefName === "main")
   const brought = A.flatMap(intoMain, (pull) =>
@@ -1503,11 +1515,13 @@ export const relevanceIssueBody = (input: {
   )
 
 /**
- * The calls a read of kept times costs for one run: one to list its artifacts and one for each artifact asked for.
+ * The calls a read of kept times costs for one run: one to list its artifacts and one for each artifact asked for, and
+ * past a run's first attempt two more, which tell the artifacts its latest attempt uploaded.
  *
  * @category getters
  */
-export const timesCalls = (artifacts: ReadonlyArray<string>): number => 1 + artifacts.length
+export const timesCalls = (asked: { readonly attempt: number; readonly artifacts: number }): number =>
+  1 + asked.artifacts + (asked.attempt > 1 ? 2 : 0)
 
 /**
  * What the read of kept times does with its calls, as the census's plan says it: the runs not kept are read oldest

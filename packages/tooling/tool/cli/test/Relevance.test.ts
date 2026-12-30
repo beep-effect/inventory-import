@@ -31,7 +31,7 @@ import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
 import {
   HistoryRun,
@@ -125,7 +125,7 @@ import { Runner } from "../src/commands/Ci/Runner.service.ts"
 import { endedLine, note, at as recordAt, startedLine } from "./support/checkRecord.ts"
 import { at, ciGitHubStandIn, jobOf, mergedPullOf, pullOf, runOf } from "./support/ciGitHub.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
-import { inTree, json } from "./support/tree.ts"
+import { inTree, json, repoRunLayer } from "./support/tree.ts"
 
 /** A job that ran for the seconds given from ten o'clock. */
 const jobFor = (fields: { readonly name: string; readonly seconds: number }): WorkflowJob =>
@@ -267,6 +267,19 @@ describe("the runs of a merged pull request", () => {
       const runs = [runOf({ ...push, id: 2, made: "2026-12-01T12:00:32Z", commit: "merge-8" })]
       expect(broughtBy({ pulls, runs, pushed: ["merge-8", "merge-7"] })).toStrictEqual([])
       expect(broughtBy({ pulls, runs, pushed: ["merge-8"] })).toStrictEqual([[8, [7]]])
+    })
+
+    it("joins no merge to a later push while the one that may have brought it has not ended", () => {
+      const pulls = [
+        mergedPullOf({ number: 7, paths: ["a.ts"], merged: "2026-12-01T12:00:00Z" }),
+        mergedPullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:00:05Z" }),
+        mergedPullOf({ number: 9, paths: ["c.md"], merged: "2026-12-01T12:04:00Z" })
+      ]
+      const pushed = ["merge-9", "merge-8"]
+      const nine = runOf({ ...push, id: 3, made: "2026-12-01T12:04:02Z", commit: "merge-9" })
+      const eight = runOf({ ...push, id: 2, made: "2026-12-01T12:00:07Z", commit: "merge-8" })
+      expect(broughtBy({ pulls, runs: [nine], pushed })).toStrictEqual([])
+      expect(broughtBy({ pulls, runs: [nine, eight], pushed })).toStrictEqual([[8, [7]]])
     })
 
     it("joins no merge that landed long before the push, was never merged or whose push is not read", () => {
@@ -1607,13 +1620,16 @@ describe("ci relevance-weekly", () => {
             openIssues: [],
             options: { since: O.some(at("2026-12-04T12:00:00Z")) },
             readTimes: Effect.fn("RelevanceTimes.read")((ask: Parameters<RelevanceTimesShape["read"]>[0]) =>
-              Ref.update(asked, A.append(ask)).pipe(Effect.as(RunTimes.make({ jobs: [], missing: ask.artifacts })))
+              Ref.update(asked, A.append(ask)).pipe(
+                Effect.as(RunTimes.make({ jobs: [], missing: A.map(ask.jobs, (one) => one.artifact) }))
+              )
             )
           }).pipe(Effect.map(({ out }) => A.join(A.map(out, String), "\n")))
         const printed = yield* reported(["merge-8"])
         const asks = yield* Ref.get(asked)
-        expect(A.map(asks, (ask) => [ask.attempt.id, ask.artifacts, ask.changed])).toStrictEqual([
-          [21, ["turbo-runs-rest-app"], ["docs/a.md", "packages/a/src/a.ts"]]
+        const app = { job: "Check, test and build of the app", artifact: "turbo-runs-rest-app" }
+        expect(A.map(asks, (ask) => [ask.attempt.id, ask.jobs, ask.changed])).toStrictEqual([
+          [21, [app], ["docs/a.md", "packages/a/src/a.ts"]]
         ])
         expect(printed).toContain("its push also brought #7; 1 reached jobs without kept times")
         expect(printed).not.toContain("| #7 ")
@@ -1818,5 +1834,46 @@ describe("the facts kept of a run's turbo times", () => {
           assertSome(own, RunTimes.make({ version: runTimesVersion, jobs: [], missing: ["a"] }))
         })
       )
+  )
+
+  it.effect("are read from the artifact a rerun's own attempt uploaded, and kept under the job's usual name", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const asked = yield* Ref.make(A.empty<string>())
+        const artifact = "turbo-runs-web"
+        const job = "Fleet / Check and test the catalog's screens"
+        const said = (stdout: string) =>
+          toolAnswer({ code: 0, stdout, stderr: "", bytes: new TextEncoder().encode(stdout) })
+        const minute = (at: number) => `2026-12-29T10:${at}:00Z`
+        const gh = repoRunLayer((_, args) => {
+          const line = A.join(args, " ")
+          const answer = Str.includes("/jobs?")(line)
+            ? json({ name: job, started_at: minute(20), completed_at: minute(30) })
+            : Str.includes("/artifacts?")(line)
+              ? json({ name: `${artifact}-attempt-2`, created_at: minute(29) })
+              : ""
+          return Ref.update(asked, A.append(line)).pipe(Effect.as(said(answer)))
+        })
+        const built = yield* Layer.build(RelevanceTimesLive.pipe(Layer.provide(gh))).pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ XDG_CACHE_HOME: repo.join(repo.root, "cache") })
+          )
+        )
+        const read = yield* Context.get(built, RelevanceTimes).read({
+          attempt: AttemptRef.make({ repository: "o/r", id: 9, attempt: 2 }),
+          jobs: [{ job, artifact }],
+          changed: []
+        })
+        const lines = yield* Ref.get(asked)
+        expect(A.filter(lines, Str.startsWith("run download 9"))).toEqual([
+          expect.stringMatching(new RegExp(`--name ${artifact}-attempt-2$`, "u"))
+        ])
+        expect(lines[0]).toContain("repos/o/r/actions/runs/9/attempts/2/jobs")
+        expect(read).toEqual(RunTimes.make({ jobs: [JobTimes.make({ artifact, tasks: [] })], missing: [] }))
+      })
+    )
   )
 })

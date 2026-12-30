@@ -20,7 +20,7 @@ import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine, readLines } from "../../Text.schema.ts"
 import { gitBlob, lockAt, packagesAt } from "./CheckChange.task.ts"
 import { profileFacts } from "./CheckProfile.command.ts"
-import type { TaskRead } from "./CheckProfile.schema.ts"
+import type { ProfilePackage, TaskRead } from "./CheckProfile.schema.ts"
 import { ChangeRead, LockReach, lockfile, removedWorkspaces, unionPackages } from "./CheckProfile.schema.ts"
 import type { CheckRun } from "./CheckReplay.schema.ts"
 import {
@@ -77,7 +77,11 @@ const planForDiff = Effect.fnUntraced(function* (input: {
   readonly taskSpecs: ReadonlyArray<TaskSpec>
   readonly blobText: (blob: string) => Effect.Effect<string, RepoError>
 }): Effect.fn.Return<
-  { readonly plan: CiPlan; readonly selection: ReturnType<typeof verificationSelection> },
+  {
+    readonly plan: CiPlan
+    readonly packages: ReadonlyArray<ProfilePackage>
+    readonly selection: ReturnType<typeof verificationSelection>
+  },
   RepoError,
   Repo
 > {
@@ -97,6 +101,7 @@ const planForDiff = Effect.fnUntraced(function* (input: {
   const plan = planFor({ event: "pull_request", change, table: partitions })
   return {
     plan,
+    packages,
     selection: verificationSelection({ plan, change })
   }
 })
@@ -226,9 +231,10 @@ const resolveFlakes = Effect.fnUntraced(function* (input: {
 /** What the log of a red check the plan keeps a part of says of its failed tasks. One log is one call to GitHub. */
 const readFailed = Effect.fnUntraced(function* (input: {
   readonly plan: CiPlan
+  readonly packages: ReadonlyArray<ProfilePackage>
   readonly row: ReplayRow
 }): Effect.fn.Return<ReplayRow, never, Repo> {
-  const { plan, row } = input
+  const { plan, packages, row } = input
   if (O.isNone(row.narrowedJob)) return row
   const repo = yield* Repo
   const log = yield* repo
@@ -238,7 +244,7 @@ const readFailed = Effect.fnUntraced(function* (input: {
     O.filter(({ code }) => code === 0),
     O.match({
       onNone: () => FailedTasks.cases.Unread.make({}),
-      onSome: ({ stdout }) => failedTasksOf({ log: stdout, plan, ids: rowTargetIds(row) })
+      onSome: ({ stdout }) => failedTasksOf({ log: stdout, plan, packages })
     })
   )
   return ReplayRow.make(Struct.assign(row, { failed }))
@@ -319,7 +325,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
       const base = yield* readLine(merge)
       const diff = yield* runGit(["diff", "--no-renames", "--name-only", "-z", base, commit, "--"])
       const changedFiles = yield* readEntries(diff)
-      const { plan, selection } = yield* planForDiff({
+      const { plan, packages, selection } = yield* planForDiff({
         base,
         head: commit,
         changedFiles,
@@ -329,7 +335,7 @@ export const checkReplay = Effect.fn("Check.replay")(function* (options: {
       })
       const rows = yield* Effect.forEach(
         commitReplayRows({ pull, commit, plan, runs }),
-        (row) => readFailed({ plan, row }),
+        (row) => readFailed({ plan, packages, row }),
         { concurrency: 1 }
       )
       return O.some({ pull, commit, runs, plan, rows, selection })

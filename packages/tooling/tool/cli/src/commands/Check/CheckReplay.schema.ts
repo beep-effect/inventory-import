@@ -18,11 +18,12 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
+import type { ProfilePackage } from "./CheckProfile.schema.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
-import type { CiPlan, Partition, PartitionId } from "./CiPartition.schema.ts"
+import type { Allocation, CiPlan, Partition, PartitionId } from "./CiPartition.schema.ts"
 import { PartitionReach, PartitionWork, checksInJob } from "./CiPartition.schema.ts"
 import { partitions, previousPartitionNames } from "./CiPartitions.data.ts"
-import { allocates } from "./CiPlan.rules.ts"
+import { allocates, partitionOf, partitionTasks, partitionWorkspaces, selectionOf } from "./CiPlan.rules.ts"
 
 interface ReplayTarget {
   readonly job: ProfileJob
@@ -247,9 +248,9 @@ export const lastConclusion = (options: {
  *
  * **Details**
  *
- * `NotAsked`: the check was not red, or the plan runs all of it or none. `Unread`: its log is gone, or names no task of
- * turbo's, as when a step beside turbo failed; a person looks at it. `Read` holds the failed tasks that the plan's part
- * leaves out: none when it would have run each.
+ * `NotAsked`: the check was not red, or the plan runs all of its partitions whole or none. `Unread`: its log is gone, or names no task of
+ * turbo's, as when a step beside turbo failed; a person looks at it. `Read` holds the failed tasks that nothing the plan
+ * runs holds: none when it would have run each.
  *
  * @see {@link FailedTasks.Encoded} for the input alternatives including `NotAsked.Encoded` and `Unread.Encoded`
  * @category models
@@ -344,6 +345,28 @@ export declare namespace FailedTasks {
   export type Encoded = NotAsked.Encoded | Unread.Encoded | Read.Encoded
 }
 
+/** The turbo tasks an allocation runs, by turbo's id: its partition's own, less those the plan left out. */
+const runBy = (input: {
+  readonly entry: Allocation
+  readonly packages: ReadonlyArray<ProfilePackage>
+}): ReadonlyArray<string> =>
+  O.match(partitionOf({ table: partitions, partition: input.entry.partition }), {
+    onNone: () => A.empty<string>(),
+    onSome: (partition) => {
+      const { tasks, workspaces } = input.entry
+      const names = O.getOrElse(workspaces, () =>
+        A.map(
+          A.flatMap(O.toArray(selectionOf(partition)), (selection) =>
+            partitionWorkspaces({ packages: input.packages, selection })
+          ),
+          (pkg) => pkg.name
+        )
+      )
+      const kept = O.getOrElse(tasks, () => partitionTasks(partition))
+      return A.flatMap(names, (name) => A.map(kept, (task) => `${name}#${task}`))
+    }
+  })
+
 /** A line of a job's log on which turbo names the tasks that failed, and none a task printed under its own name. */
 const failedLine = /^\S+\s[^@:]*Failed:\s/u
 
@@ -351,14 +374,19 @@ const failedLine = /^\S+\s[^@:]*Failed:\s/u
 const taskId = /@[\w.-]+\/[\w.-]+#[\w:-]+/gu
 
 /**
- * What a job's log says of the tasks that failed, against the part of the check a plan keeps in the partitions `ids`.
+ * What a job's log says of the tasks that failed, against all that a plan runs.
+ *
+ * **Details**
+ *
+ * A log is a whole job's, and a job may have held several checks, or a check whose work has moved to other partitions
+ * since. So a failed task is left out only when no partition the plan allocates would run it.
  *
  * @category getters
  */
 export const failedTasksOf = (input: {
   readonly log: string
   readonly plan: CiPlan
-  readonly ids: ReadonlyArray<PartitionId>
+  readonly packages: ReadonlyArray<ProfilePackage>
 }): FailedTasks => {
   const failed = A.dedupe(
     A.flatMap(
@@ -367,15 +395,8 @@ export const failedTasksOf = (input: {
     )
   )
   if (!A.isReadonlyArrayNonEmpty(failed)) return FailedTasks.cases.Unread.make({})
-  const kept = A.filter(input.plan.allocated, (entry) => A.contains(input.ids, entry.partition))
-  const holds = (id: string) =>
-    A.some(
-      kept,
-      ({ tasks, workspaces }) =>
-        (O.isNone(tasks) || A.some(tasks.value, (task) => Str.endsWith(`#${task}`)(id))) &&
-        (O.isNone(workspaces) || A.some(workspaces.value, (workspace) => Str.startsWith(`${workspace}#`)(id)))
-    )
-  return FailedTasks.cases.Read.make({ leftOut: A.filter(failed, (id) => !holds(id)) })
+  const runs = A.flatMap(input.plan.allocated, (entry) => runBy({ entry, packages: input.packages }))
+  return FailedTasks.cases.Read.make({ leftOut: A.difference(failed, runs) })
 }
 
 /**
@@ -518,12 +539,11 @@ export declare namespace ReplayLine {
 const ended = (options: { readonly runs: ReadonlyArray<CheckRun>; readonly name: string }) =>
   O.flatMap(lastCheck(options), ({ id, conclusion }) => O.map(conclusion, (said) => ({ id, conclusion: said })))
 
-/** Whether a plan keeps some of the partitions and no one of them whole. */
+/** Whether a plan runs some of what the partitions hold and not all: it leaves one out, or runs a part of one. */
 const keepsAPart = (input: { readonly plan: CiPlan; readonly ids: ReadonlyArray<PartitionId> }): boolean => {
   const kept = A.filter(input.plan.allocated, (entry) => A.contains(input.ids, entry.partition))
-  return (
-    A.isReadonlyArrayNonEmpty(kept) && A.every(kept, ({ tasks, workspaces }) => O.isSome(tasks) || O.isSome(workspaces))
-  )
+  const whole = A.filter(kept, ({ tasks, workspaces }) => O.isNone(tasks) && O.isNone(workspaces))
+  return A.isReadonlyArrayNonEmpty(kept) && whole.length < input.ids.length
 }
 
 /**

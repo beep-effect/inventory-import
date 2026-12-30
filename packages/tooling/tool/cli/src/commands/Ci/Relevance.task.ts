@@ -99,6 +99,7 @@ import { RelevanceTimes } from "./RelevanceTimes.service.ts"
 import { Runner } from "./Runner.service.ts"
 import type { TimeLimit } from "./TimeLimit.task.ts"
 import { noLimit, timeLimit } from "./TimeLimit.task.ts"
+import type { TimesOfJob } from "./TimesArtifacts.task.ts"
 
 /** What `ci relevance` is given on its command line. */
 interface RelevanceOptions {
@@ -167,12 +168,12 @@ interface PlannedPull {
 }
 
 /**
- * A run of a merged pull request whose kept times are wanted: the artifacts of its reached jobs that keep times, and
+ * A run of a merged pull request whose kept times are wanted: its reached jobs that keep times, with their artifacts, and
  * the paths it is judged by.
  */
 interface TimesWanted {
   readonly read: RunRead
-  readonly artifacts: ReadonlyArray<string>
+  readonly jobs: ReadonlyArray<TimesOfJob>
   readonly changed: ReadonlyArray<string>
 }
 
@@ -286,12 +287,12 @@ const firstByRun = <Value>(idOf: (value: Value) => number) => {
   }
 }
 
-/** The artifacts of a run's jobs the partitions given reach that keep times, each once. */
+/** A run's jobs the partitions given reach that keep times, with their artifacts, each artifact once. */
 const reachedArtifacts = (input: {
   readonly jobs: ReadonlyArray<WorkflowJob>
   readonly allocated: ReadonlyArray<PartitionId>
-}): ReadonlyArray<string> =>
-  A.dedupe(
+}): ReadonlyArray<TimesOfJob> =>
+  A.dedupeWith(
     A.flatMap(
       A.filter(
         input.jobs,
@@ -299,8 +300,13 @@ const reachedArtifacts = (input: {
           O.isSome(job.started_at) &&
           jobVerdict({ name: job.name, allocated: input.allocated, table: partitions }) === "Reached"
       ),
-      (job: WorkflowJob) => O.toArray(timesArtifactOf({ name: job.name, table: partitions }))
-    )
+      (job: WorkflowJob) =>
+        timesArtifactOf({ name: job.name, table: partitions }).pipe(
+          O.map((artifact) => ({ job: job.name, artifact })),
+          O.toArray
+        )
+    ),
+    (one, other) => one.artifact === other.artifact
   )
 
 /** Reached jobs' kept turbo times artifacts wanted for a set of merged pull requests. */
@@ -315,8 +321,8 @@ const wantedTimes = (input: {
         (one: RunRead): ReadonlyArray<TimesWanted> => {
           const { paths, whole, allocated } = changeOfRun({ changes, run: one.run })
           // Facts are kept for good and hold the changed paths each task read, so none are made from a list cut short.
-          const artifacts = whole ? reachedArtifacts({ jobs: one.jobs, allocated }) : A.empty<string>()
-          return A.isReadonlyArrayNonEmpty(artifacts) ? [{ read: one, artifacts, changed: paths }] : []
+          const jobs = whole ? reachedArtifacts({ jobs: one.jobs, allocated }) : A.empty<TimesOfJob>()
+          return A.isReadonlyArrayNonEmpty(jobs) ? [{ read: one, jobs, changed: paths }] : []
         }
       )
     ),
@@ -372,6 +378,10 @@ export const budgetedDownload = (input: {
  */
 const downloadsAtOnce = 8
 
+/** What a read of a run's kept times costs. */
+const costOf = (want: TimesWanted): number =>
+  timesCalls({ attempt: want.read.run.run_attempt, artifacts: want.jobs.length })
+
 /** Reads cached or fresh turbo times up to the configured quota budget, while the time allows. */
 const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
   readonly repository: string
@@ -399,7 +409,7 @@ const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
     A.sort(Order.mapInput(DateTime.Order, (want: TimesWanted) => want.read.run.created_at))
   )
   const plan = timesPlanOf({
-    calls: A.map(misses, (want) => timesCalls(want.artifacts)),
+    calls: A.map(misses, costOf),
     remaining: input.quotaRemaining,
     budget: input.budget,
     spent: input.made
@@ -412,10 +422,10 @@ const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
       budgetedDownload({
         spent,
         allowed: plan.allowed,
-        cost: timesCalls(want.artifacts),
+        cost: costOf(want),
         read: timesService.read({
           attempt: attemptOf({ repository: input.repository, run: want.read.run }),
-          artifacts: want.artifacts,
+          jobs: want.jobs,
           changed: want.changed
         })
       }).pipe(

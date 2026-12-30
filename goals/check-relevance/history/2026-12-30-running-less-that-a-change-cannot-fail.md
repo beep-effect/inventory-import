@@ -79,6 +79,20 @@ The kinds of change the replay had to hold:
 
 No merged pull request, of 2,407, changed a lockfile entry and nothing else. The tests of the plan hold that case.
 
+## What a replay cannot show
+
+A replay finds a miss only where a check was red. A narrower plan trusts each task to name what it reads, and some did
+not. The slow tests of `@inventory/access-host`, `@inventory/catalog-host`, `@inventory/knowledge-host` and
+`@inventory/model-app` build the app's own database from its migrations and seeds, and none of the four names those
+files or depends on the app. With a migration that drops a trigger, two tests of the catalog's host failed, and the
+narrower plan had left them out. They used to run beside the data grid's own step, whatever they named.
+
+A scan of every workspace's tests for a file of another place found those four and four more: `@beep/infra` (the seeds),
+`@beep/agent-record` (the ingest driver's worker), `@beep/duckdb` (a command it starts) and `@inventory/ontology` (two
+decisions). All eight now name what they read. The scan looked for written paths, so one built while a test runs could
+be missed, and nothing refuses a new test that reads a file it does not name. The night runs everything and would find
+it, a day late.
+
 ## A workflow that is no longer on the list
 
 A change to `fleet-fallow.yml` alone still reaches every root law and each test that reads the workflows, and starts no

@@ -183,9 +183,10 @@ export interface TimesOfJob {
 export const timesArtifactNames = Effect.fn("Ci.timesArtifactNames")(function* (asked: {
   readonly run: number
   readonly attempt: number
+  readonly repository: O.Option<string>
   readonly jobs: ReadonlyArray<TimesOfJob>
 }): Effect.fn.Return<ReadonlyArray<TimesOfJob>, RepoError, Repo> {
-  const { run, attempt, jobs } = asked
+  const { run, attempt, repository, jobs } = asked
   if (attempt === 1 || !A.isReadonlyArrayNonEmpty(jobs)) return jobs
   const repo = yield* Repo
   const listed = Effect.fnUntraced(function* <Line>(ask: {
@@ -193,7 +194,8 @@ export const timesArtifactNames = Effect.fn("Ci.timesArtifactNames")(function* (
     readonly jq: string
     readonly line: (text: string) => Effect.Effect<Line, S.SchemaError>
   }): Effect.fn.Return<ReadonlyArray<Line>, RepoError> {
-    const path = `repos/{owner}/{repo}/actions/runs/${run}/${ask.path}?per_page=100`
+    const name = O.getOrElse(repository, () => "{owner}/{repo}")
+    const path = `repos/${name}/actions/runs/${run}/${ask.path}?per_page=100`
     const answer = yield* repo.run("gh", ["api", path, "--paginate", "--jq", ask.jq], { stdin: "" })
     if (answer.code !== 0)
       return yield* RepoError.make({
