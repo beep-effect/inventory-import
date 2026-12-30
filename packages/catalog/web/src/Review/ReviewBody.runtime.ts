@@ -21,6 +21,7 @@ import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
 import { deviceWaitingOf } from "./DeviceChoices.atoms.ts"
 import { actOnItsWayOf, liveReviewReadyOf, liveReviewWaitingOf } from "./LiveReview.atoms.ts"
+import { holdUntilRead } from "./ReviewConfirm.atoms.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
 /** Takes the person to a line: where a press of Import stopped, or the next one once that is settled. */
@@ -63,8 +64,8 @@ export const importBlocked = (input: {
 }
 
 /**
- * Confirms the review when it is ready with nothing waiting and reads the change the import's press names; otherwise
- * asks for the import again.
+ * Confirms the review when it is ready with nothing waiting and reads the change the import's press names. Where the
+ * two read different changes nothing is sent, and the screen says so while the import is asked for again.
  *
  * @category programs
  */
@@ -83,5 +84,5 @@ export const commitReview = (input: {
     press: O.flatMap(importViewOf(id).peek(registry), (view) => view.press)
   })
   if (O.exists(aligned, ({ read, press }) => read.place.change === press.seen)) return input.pressConfirm()
-  importViewOf(id).askAgain(registry, O.none())
+  holdUntilRead({ registry, id })
 }

@@ -45,7 +45,7 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import { tabQueueOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { reviewQueueKey } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { QueuedActRefused } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
-import type { HeldBack } from "@inventory/catalog-web/Draft/values/HeldBack.value"
+import { HeldBack } from "@inventory/catalog-web/Draft/values/HeldBack.value"
 import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
 import {
@@ -791,7 +791,10 @@ const pressing = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
   const member = yield* model.memberAs(owner)
   const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
     Effect.map(member.ImportReview(...args), (read) =>
-      Struct.assign(read, { place: Struct.assign(read.place, { change: 3 }) })
+      Struct.assign(read, {
+        place: Struct.assign(read.place, { change: 3 }),
+        press: Struct.assign(read.press, { seen: 3 })
+      })
     )
   // A decision pressed here is sent and never answered.
   const DecideRow: MemberClient["DecideRow"] = () => Effect.never
@@ -959,25 +962,67 @@ describe("Import pressed while this tab still has a decision to save", () => {
     })
   )
 
-  it.effect.each([
-    { side: "behind", id: importNo(75), by: -1 },
-    { side: "ahead of", id: importNo(76), by: 1 }
-  ])(
-    "with the import's view $side the review read, asks for the view again and confirms only once the two agree",
-    Effect.fnUntraced(function* ({ by, id }): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+  // Nothing is ever dropped without a word: the page says nothing was imported and why, and the button waits.
+  const isRead = HeldBack.make({ read: true, said: O.none() })
+  const beingRead = HeldBack.make({ read: false, said: O.none() })
+
+  it.effect(
+    "with the import's view behind the review read, says so, asks for the view again and confirms once the two agree",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(75)
       const t = yield* pressing(id)
       t.queue(ReviewActEntry.Collection.empty)
-      t.page.registry.set(importViewOf(id), t.viewed({ change: 0, seen: t.change + by }))
+      t.page.registry.set(importViewOf(id), t.viewed({ change: t.change - 1, seen: t.change - 1 }))
       const asked = t.page.gets.length
       t.pressImport()
       yield* settle
       expect([t.page.confirms.length, t.page.gets.length]).toEqual([0, asked + 1])
+      expect([t.page.confirming(), t.page.heldBack()]).toEqual([true, O.some(beingRead)])
       const newer = yield* Effect.fromOption(A.last(t.page.gets))
-      yield* Deferred.succeed(newer, t.viewed({ change: 1, seen: t.change }))
+      yield* Deferred.succeed(newer, t.viewed({ change: t.change, seen: t.change }))
       yield* settle
+      expect([t.page.confirming(), t.page.heldBack()]).toEqual([false, O.some(isRead)])
       t.pressImport()
       yield* settle
       expect(t.page.confirms.length).toBe(1)
+    })
+  )
+
+  it.effect(
+    "with the review read behind the import's view, gives the button back with words where no newer review comes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const id = importNo(76)
+      const t = yield* pressing(id)
+      t.queue(ReviewActEntry.Collection.empty)
+      t.page.registry.set(importViewOf(id), t.viewed({ change: t.change + 1, seen: t.change + 1 }))
+      t.pressImport()
+      yield* settle
+      expect([t.page.confirms.length, t.page.confirming(), t.page.heldBack()]).toEqual([0, true, O.some(beingRead)])
+      yield* Effect.repeat(TestClock.adjust("2 seconds").pipe(Effect.andThen(settle)), { times: 5 })
+      expect([t.page.confirms.length, t.page.confirming(), t.page.heldBack()]).toEqual([
+        0,
+        false,
+        O.some(HeldBack.make({ read: true, said: O.some("Try again in a moment.") }))
+      ])
+    })
+  )
+
+  it.effect(
+    "with a view that names no press, says that nothing was imported and to try again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const id = importNo(78)
+      const t = yield* pressing(id)
+      t.queue(ReviewActEntry.Collection.empty)
+      t.page.registry.set(importViewOf(id), t.page.atChange({ change: t.change, press: O.none() }))
+      const asked = t.page.gets.length
+      t.pressImport()
+      yield* settle
+      expect([t.page.confirms.length, t.page.gets.length, t.page.confirming(), t.page.heldBack()]).toEqual([
+        0,
+        asked + 1,
+        false,
+        O.some(HeldBack.make({ read: true, said: O.some("Try again in a moment.") }))
+      ])
     })
   )
 
@@ -986,7 +1031,7 @@ describe("Import pressed while this tab still has a decision to save", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const t = yield* pressing(importNo(77))
       t.queue(ReviewActEntry.Collection.empty)
-      const behind = t.viewed({ change: 0, seen: t.change - 1 })
+      const behind = t.viewed({ change: t.change - 1, seen: t.change - 1 })
       t.page.registry.set(importViewOf(importNo(77)), behind)
       const asked = t.page.gets.length
       t.pressImport()
@@ -1000,7 +1045,7 @@ describe("Import pressed while this tab still has a decision to save", () => {
       yield* settle
       expect([t.page.confirms.length, t.page.gets.length]).toEqual([0, asked + 2])
       const newer = yield* Effect.fromOption(A.last(t.page.gets))
-      yield* Deferred.succeed(newer, t.viewed({ change: 1, seen: t.change }))
+      yield* Deferred.succeed(newer, t.viewed({ change: t.change, seen: t.change }))
       yield* settle
       t.pressImport()
       yield* settle

@@ -12,6 +12,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -27,8 +28,10 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import { CommitRejection, DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
+import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
 import { ImportPlace } from "@inventory/catalog-contract/Import/values/ImportPlace.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { registryOf } from "@inventory/client/Api.atoms"
@@ -221,7 +224,7 @@ const release = (refused: Refused): void => {
  * What ends a held-back confirm where no newer picture comes: the reads failed, never answer, or answer from rows that
  * have not caught up. The picture is asked for again a few times, and then the button is the person's again, whatever
  * the reads did. The server still refuses a press on the picture it refused before. Where the import's view and the
- * review then stand at different changes, a press sends nothing and asks for the view again (`commitReview`).
+ * review then stand at different changes, a press sends nothing and is held back the same way (`holdUntilRead`).
  */
 const followHeld = Effect.fnUntraced(function* (refused: Refused): Effect.fn.Return<void> {
   const { registry, id, since } = refused
@@ -262,6 +265,39 @@ const heldBackBy = (input: {
     ConfirmHold.make(Struct.assign(now, { out: false, heldUntil: until, heldBack: O.some(heldBack) }))
   )
   if (newer) catalogRuntime().runFork(followHeld({ registry, id, since, until, reason: error.reason }))
+}
+
+/**
+ * A press of Import that is not sent, because the import's view and the review on screen read different changes, or
+ * one of them names none. The view is asked for again, and the screen says that nothing was imported and why, as for a
+ * confirm the server held back: the button waits until both reach the newer of the two changes, and the person then
+ * presses again on what is shown. Pressed while it waits, only the view is asked for again.
+ *
+ * @category programs
+ */
+export const holdUntilRead = (input: { readonly registry: AtomRegistry.AtomRegistry; readonly id: ImportId }): void => {
+  const { registry, id } = input
+  const since = DateTime.subtract(apiNow(registry), { milliseconds: 1 })
+  importViewOf(id).askAgain(registry, O.none())
+  if (registry.get(confirmingOf(id))) return
+  // Said where no newer picture of the import explains why nothing was sent.
+  const tryAgainSoon = registry.get(readerWording).say(ReviewFailure.cases.Retry.make({}), reviewFailures)
+  const read = O.all({
+    viewed: O.flatMap(importViewOf(id).peek(registry), (view) => view.press),
+    review: importReviewOf(id).peek(registry)
+  })
+  O.match(read, {
+    onNone: () => {
+      const heldBack = O.some(HeldBack.make({ read: true, said: O.some(tryAgainSoon) }))
+      registry.update(holdOf(id), (now) => ConfirmHold.make(Struct.assign(now, { heldBack })))
+    },
+    onSome: ({ viewed, review }) => {
+      const until = ImportPlace.make({ change: Num.max(viewed.seen, review.place.change) })
+      const heldBack = O.some(HeldBack.make({ read: false, said: O.none() }))
+      registry.update(holdOf(id), (now) => ConfirmHold.make(Struct.assign(now, { heldUntil: until, heldBack })))
+      catalogRuntime().runFork(followHeld({ registry, id, since, until, reason: tryAgainSoon }))
+    }
+  })
 }
 
 /**
