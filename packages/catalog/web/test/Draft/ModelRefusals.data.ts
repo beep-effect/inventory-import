@@ -27,7 +27,8 @@ export const metOnlyOverApiV1 = [
   "NotImported",
   "NotWhatWasShown",
   "PlanBehind",
-  "StillBeingTakenBack"
+  "StillBeingTakenBack",
+  "UploadEnded"
 ] as const
 
 /**

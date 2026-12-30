@@ -45,6 +45,8 @@ import { ItemQuery } from "./Item/values/ItemQuery.value.ts"
 import { StagingOutcome } from "./Staging/FileProblem.read.ts"
 import { StagedTable } from "./Staging/Staged.read.ts"
 import { UploadChunk, UploadDiscard, UploadStart } from "./Staging/Upload.payload.ts"
+import { AttemptAnswer } from "./Staging/UploadAttempt.read.ts"
+import { UploadKeyReused } from "./Staging/UploadAttempt.rejection.ts"
 import { $I } from "./internal/identity.ts"
 import { ConfirmId } from "./values/ConfirmId.id.ts"
 import { ImportId } from "./values/ImportId.id.ts"
@@ -161,13 +163,13 @@ export class ImportsApi extends HttpApiGroup.make("imports")
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("beginUpload", "/uploads", {
       payload: UploadStart,
-      success: StagingOutcome(S.Struct({ id: ImportId.annotateKey({ description: "The upload's id" }) })),
-      error: Forbidden
+      success: StagingOutcome(AttemptAnswer),
+      error: [Forbidden, UploadKeyReused]
     })
       .annotate(OpenApi.Summary, "Start an upload with the file's head")
       .annotate(
         OpenApi.Description,
-        "A file arrives in pieces, so a large one never blocks a screen or a request: begin with the file's head, send the rows in chunks, then finish. A begin sent again with the same `key` (a retry after a lost answer) is the same upload, not a second one. Until it finishes nothing reads it, so a cancelled or failed upload leaves nothing anyone could confirm. Answers 200 with a `StagingOutcome`: the upload's id, or the file's problem (`FileProblem`) as data the screen shows; its errors are only what is not about the file. A start the browser's reader would never send (no rows, more than 50,000, more than 200 columns, or pieces that cannot carry its rows) is a bad request (400) naming the field: the reader says the same of the file in words before anything is sent (`stagingProblem`). Needs the editor role."
+        "A file arrives in pieces, so a large one never blocks a screen or a request: begin with the file's head, send the rows in chunks, then finish. A begin sent again with the same `key` (a retry after a lost answer) is answered for the first upload, however that one stands by then, and never starts a second one. The same `key` with another file's start is refused (409). Until it finishes nothing reads it, so a cancelled or failed upload leaves nothing anyone could confirm. Answers 200 with a `StagingOutcome`: the upload's id and how it stands, or the file's problem (`FileProblem`) as data the screen shows; its errors are only what is not about the file. A start the browser's reader would never send (no rows, more than 50,000, more than 200 columns, or pieces that cannot carry its rows) is a bad request (400) naming the field: the reader says the same of the file in words before anything is sent (`stagingProblem`). Needs the editor role."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.put("putChunk", "/uploads/:id/chunks", {

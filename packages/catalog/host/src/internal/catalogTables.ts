@@ -26,6 +26,7 @@ import { itemRow } from "../ItemRow.table.ts"
 import { itemRowCopy } from "../ItemRowCopy.table.ts"
 import { projectionMarker } from "../ProjectionMarker.table.ts"
 import { teamChannel } from "../TeamChannel.table.ts"
+import { uploadAttempt } from "../UploadAttempt.table.ts"
 
 /**
  * The stored tables keyed by the names of their row codecs.
@@ -54,5 +55,6 @@ export const catalogTables = {
   importBatchRow,
   importOutcomeRow,
   importChangeRow,
-  importLineRow
+  importLineRow,
+  uploadAttempt
 }

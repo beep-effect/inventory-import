@@ -68,7 +68,9 @@
     "./ImportBatchRow.table": "./src/ImportBatchRow.table.ts",
     "./ImportOutcomeRow.table": "./src/ImportOutcomeRow.table.ts",
     "./ImportChangeRow.table": "./src/ImportChangeRow.table.ts",
-    "./ImportLineRow.table": "./src/ImportLineRow.table.ts"
+    "./ImportLineRow.table": "./src/ImportLineRow.table.ts",
+    "./UploadAttempt.table": "./src/UploadAttempt.table.ts",
+    "./UploadAttemptsD1": "./src/UploadAttempts.adapter.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",

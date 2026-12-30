@@ -7,6 +7,7 @@
 
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Digest from "effect/crypto/Digest"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import type * as HttpApiGroup from "effect/http-api/HttpApiGroup"
@@ -108,7 +109,7 @@ const ImportHandlers = HttpApiBuilder.group(
     const endpoints = { ...(yield* importsEndpoints), ...(yield* teamChannelEndpoints) }
     return handlers.handleAll(finishingWrites(endpoints, Api.groups.imports.endpoints))
   })
-)
+).pipe(Layer.provide(Digest.layerWebCrypto))
 const AssistantHandlers = HttpApiBuilder.group(
   Api,
   "assistant",

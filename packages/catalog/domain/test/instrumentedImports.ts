@@ -47,7 +47,6 @@ export const instrumentedImports = Layer.effect(
           MutableRef.get(importStore).decisions(...args)
         )
         const recordDownload: ImportStoreShape["recordDownload"] = imports.recordDownload
-        const startedUpload: ImportStoreShape["startedUpload"] = imports.startedUpload
         const beginUpload: ImportStoreShape["beginUpload"] = imports.beginUpload
         const findUpload: ImportStoreShape["findUpload"] = imports.findUpload
         const putChunk: ImportStoreShape["putChunk"] = imports.putChunk
@@ -65,7 +64,6 @@ export const instrumentedImports = Layer.effect(
         const failed: ImportStoreShape["failed"] = imports.failed
         return ImportStore.of({
           recordDownload,
-          startedUpload,
           beginUpload,
           findUpload,
           putChunk,

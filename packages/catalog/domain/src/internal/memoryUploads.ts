@@ -44,7 +44,7 @@ export const memoryUploads = ({
   random
 }: TwinParts): Pick<
   ImportStoreShape,
-  "startedUpload" | "beginUpload" | "findUpload" | "putChunk" | "uploadChunks" | "finishUpload" | "discardUpload"
+  "beginUpload" | "findUpload" | "putChunk" | "uploadChunks" | "finishUpload" | "discardUpload"
 > => {
   const uploadOf: {
     (actor: Member, id: string): (state: CatalogState) => O.Option<MemUpload>
@@ -74,14 +74,6 @@ export const memoryUploads = ({
       (upload) => upload.organizationId === actor.organizationId && upload.actorId === actor.id && upload.key === key
     )
   )
-
-  const startedUpload: ImportStoreShape["startedUpload"] = Effect.fn("ImportStore.startedUpload")(function* (asked: {
-    readonly key: UploadKey
-    readonly actor: Member
-  }): Effect.fn.Return<O.Option<ImportId>> {
-    const state = yield* Ref.get(ref)
-    return O.map(startedBy(state, asked.actor, asked.key), (upload) => upload.id)
-  })
 
   const beginUploadBy: {
     (
@@ -310,5 +302,5 @@ export const memoryUploads = ({
     )
     return perform(actor, self)
   })
-  return { startedUpload, beginUpload, findUpload, putChunk, uploadChunks, finishUpload, discardUpload }
+  return { beginUpload, findUpload, putChunk, uploadChunks, finishUpload, discardUpload }
 }

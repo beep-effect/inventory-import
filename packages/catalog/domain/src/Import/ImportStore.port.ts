@@ -58,14 +58,6 @@ export interface ImportStoreShape {
     readonly fact: DownloadFact
   }) => Effect.Effect<boolean, StorageUnavailable>
   /**
-   * The unfinished upload this member already began under `key`, if there is one: the id a repeated begin names, so
-   * the record of its beginning is found again and not made twice.
-   */
-  readonly startedUpload: (asked: {
-    readonly key: UploadKey
-    readonly actor: Member
-  }) => Effect.Effect<O.Option<ImportId>, StorageUnavailable>
-  /**
    * Starts an upload: stores the file's head and how many rows will follow, and answers its id. A begin with a key
    * the same person already used answers that upload instead of starting a second. The upload takes `id` where the
    * caller gives one (the id it recorded the upload's beginning under), and a fresh id otherwise. A head too large to
