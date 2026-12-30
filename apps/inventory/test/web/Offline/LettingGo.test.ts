@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
@@ -13,6 +14,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { afterEach, vi } from "vitest"
 
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
@@ -60,6 +62,7 @@ const isGone = (device: Device) =>
   device.draft.pipe(MutableRef.get, O.isNone) &&
   O.exists(device.row(), ({ file, leaving, revision }) => O.isNone(file) && O.isNone(revision) && !leaving)
 const letGoes = (device: Device) => A.countBy(device.commands, SharingCommand.guards.LetGo)
+const lastWorker = (device: Device) => O.getOrThrow(A.last(device.workers))
 const outcomeOn = ({ runtime }: Tab) => runtime.localRegistry.get(runtime.outcome)
 const pageOf = ({ runtime }: Tab) => {
   const now = runtime.localRegistry.get(runtime.view)
@@ -167,6 +170,39 @@ describe("the copy of a draft whose import was confirmed", () => {
     })
   )
 
+  // Breaks when the page takes the worker's word for done and erases the file of a draft that stayed.
+  it.live(
+    "stays when a choice is sent just before the worker is asked, and goes once that one is answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const waiting = ChoiceDelivery.cases.Unsent.make({})
+      const device = yield* confirmed({ deliveries: [waiting], stored: true })
+      const frame = device.holdFrame()
+      const tab = yield* openTab({ online: true })
+      yield* frame.reached
+      yield* tab.opened
+      yield* rest
+      const asked = device.holdRequest()
+      yield* frame.release
+      yield* asked.reached
+      const record = device.shared.pipe(MutableRef.get, O.getOrThrow)
+      const worker = lastWorker(device)
+      const tell = (delivery: ChoiceDelivery) =>
+        worker.tell(
+          SharedDraft.make({
+            draftId: record.draftId,
+            sharing: record.sharing,
+            choices: A.map(record.choices, ({ id, opening }) => SharedChoice.make({ id, opening, delivery }))
+          })
+        )
+      tell(ChoiceDelivery.cases.Sent.make({ sent: yield* frozen() }))
+      yield* asked.release
+      yield* rest
+      expect([pageOf(tab), isKept(device), letGoes(device), device.erased]).toEqual(["Draft", true, 1, []])
+      tell(tooLate)
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+    })
+  )
+
   // Breaks when a member who may only look deletes the draft.
   it.live(
     "stays for a viewer, who still reads the Result",
@@ -264,6 +300,81 @@ describe("the copy of a draft whose import was confirmed", () => {
       const owner = { share: () => Effect.fail(OfflineRefusal.make({ reason: "Save" })) }
       const went = yield* letGo({ expected: enrollment, owner, draft, resultShown: false })
       expect([went, isKept(device)]).toEqual([false, true])
+    })
+  )
+})
+
+describe("the file chosen after a copy went", () => {
+  const nextImport = ImportId.make(SecureRandom.uuidV4Unsafe())
+
+  /** The online Review of this browser shows the Result, so that the copy goes before this page has done its own part. */
+  const readOnline = Effect.fnUntraced(function* (input: {
+    readonly device: Device
+    readonly tab: Tab
+  }): Effect.fn.Return<void, OfflineRefusal> {
+    const { device, tab } = input
+    yield* until(() => O.exists(device.row(), ({ handover }) => O.isSome(handover)))
+    const { noteImport } = yield* Effect.promise(() => import("../../../src/web/Offline/Handover.browser.ts"))
+    yield* noteImport({ member, importId, opening: 1, resultShown: true })
+    tab.hearIndex()
+    yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+  })
+
+  /** Chooses another file and has it shared as an import of its own, which nobody confirmed. */
+  const shareNext = Effect.fnUntraced(function* (input: {
+    readonly device: Device
+    readonly tab: Tab
+  }): Effect.fn.Return<void> {
+    const { device, tab } = input
+    tab.runtime.chooseFile(new File(["sku\nSHH-9574\n"], "items_clean.csv"))
+    yield* until(() => pageOf(tab) === "Draft")
+    yield* tab.opened
+    const { source } = device.draft.pipe(MutableRef.get, O.getOrThrow)
+    const sharing = Sharing.make({ state: SharingState.cases.Shared.make({ importId: nextImport }), paused: false })
+    const worker = lastWorker(device)
+    worker.tell(SharedDraft.make({ draftId: source.id, sharing, choices: [] }))
+    yield* until(() =>
+      O.exists(device.row(), ({ handover }) => O.exists(handover, (known) => known.importId === nextImport))
+    )
+  })
+  const staysWhole = (input: { readonly device: Device; readonly tab: Tab }) => {
+    const { device, tab } = input
+    expect([pageOf(tab), device.draft.pipe(MutableRef.get, O.isSome), letGoes(device)]).toEqual(["Draft", true, 1])
+    assertNone(outcomeOn(tab))
+  }
+
+  // Breaks when a drawing that ends after the copy went counts as the Result of the next import.
+  it.live(
+    "stays when the Result of the import before it is drawn late",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      const frame = device.holdFrame()
+      const tab = yield* openTab({ online: true })
+      yield* frame.reached
+      yield* readOnline({ device, tab })
+      yield* frame.release
+      yield* rest
+      MutableRef.set(device.imported, O.none())
+      yield* shareNext({ device, tab })
+      yield* rest
+      staysWhole({ device, tab })
+    })
+  )
+
+  // Breaks when the answer about one import is shown as the Result of another.
+  it.live(
+    "stays when the import before it is answered late",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      const answer = device.holdImport()
+      const tab = yield* openTab({ online: true })
+      yield* answer.reached
+      yield* readOnline({ device, tab })
+      MutableRef.set(device.imported, O.none())
+      yield* shareNext({ device, tab })
+      yield* answer.release
+      yield* rest
+      staysWhole({ device, tab })
     })
   )
 })

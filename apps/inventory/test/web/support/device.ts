@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
 import * as Str from "effect/String"
@@ -32,9 +33,20 @@ import { vi } from "vitest"
 import { OfflineAnswer, OfflineClaim, OfflineRequest } from "@inventory/access-contract/Session/OfflineAccess.payload"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { confirmBlock } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
+import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import type { KeptBecause } from "@inventory/catalog-local/Draft"
-import { Command, Draft, Enrollment, Reply, Request, SharingCommand, Start } from "@inventory/catalog-local/Draft"
+import {
+  Command,
+  Draft,
+  Enrollment,
+  Reply,
+  Request,
+  SharingCommand,
+  Source,
+  Start
+} from "@inventory/catalog-local/Draft"
 import type { LockAsked } from "@inventory/client/Locks.browser"
 import { MemberKey } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
@@ -107,6 +119,10 @@ interface Device {
   readonly holdRequest: () => Gate
   /** Holds the worker's next answer to a request, once it has done what was asked. */
   readonly holdReply: () => Gate
+  /** Holds the server's next answer about the shared import once it is given. */
+  readonly holdImport: () => Gate
+  /** Holds the next frame the browser draws. */
+  readonly holdFrame: () => Gate
   /** Says whether the browser has room left to save anything. */
   readonly hasRoom: (room: boolean) => void
   /** Why the worker says that a press changed nothing. */
@@ -176,25 +192,32 @@ vi.mock("@inventory/review/SavedProgress/SavedFile.browser", () => ({
     Effect.suspend(() => device.pipe(MutableRef.get, O.getOrThrow).erase(scope))
 }))
 
+const piecesOf = (key: string) => ({
+  start: {
+    key,
+    head: {
+      fileName: sample.name,
+      kind: "Csv" as const,
+      sheet: null,
+      headerRowNumber: 1,
+      columns: [{ index: 0, label: "sku", letter: "A" }],
+      notes: []
+    },
+    rowCount: 1,
+    chunkCount: 1
+  },
+  chunks: [{ seq: 0, rows: [{ rowNumber: 2, cells: [{ text: "SHH-9574" }] }] }]
+})
+
+// Node has no worker that reads a spreadsheet. The pieces are the ones it would answer for the one file here.
+vi.mock("@inventory/catalog-web/Reading/LocalCsv.rules", () => ({
+  readLocalCsv: ({ key }: { readonly key: string }) =>
+    S.decodeEffect(Source)({ id: SecureRandom.uuidV4Unsafe(), ...piecesOf(key) }).pipe(Effect.orDie)
+}))
+
 const draftOf = (id: string) =>
   S.decodeEffect(Draft)({
-    source: {
-      id,
-      start: {
-        key: SecureRandom.uuidV4Unsafe(),
-        head: {
-          fileName: sample.name,
-          kind: "Csv",
-          sheet: null,
-          headerRowNumber: 1,
-          columns: [{ index: 0, label: "sku", letter: "A" }],
-          notes: []
-        },
-        rowCount: 1,
-        chunkCount: 1
-      },
-      chunks: [{ seq: 0, rows: [{ rowNumber: 2, cells: [{ text: "SHH-9574" }] }] }]
-    },
+    source: { id, ...piecesOf(SecureRandom.uuidV4Unsafe()) },
     reviewing: true,
     revision: 0,
     pending: [],
@@ -262,6 +285,45 @@ const importAnswer = O.match({
 
 type Listener = (event: Pick<MessageEvent<unknown>, "data" | "ports">) => void
 
+/** Why a copy may not go, by the worker's own rule. */
+const staysBecause = O.match({
+  onNone: () => O.some<KeptBecause>("NotShared"),
+  onSome: (record: SharedDraft): O.Option<KeptBecause> =>
+    SharingState.isAnyOf(["Private", "Uploading"])(record.sharing.state)
+      ? O.some("NotShared")
+      : O.filterMap(confirmBlock(record), ({ uncertain }) =>
+          uncertain > 0 ? Result.succeed<KeptBecause>("Uncertain") : Result.failVoid
+        )
+})
+
+/** Does what a command asks of the kept draft, and answers why it changed nothing. */
+const carryOut = (input: {
+  readonly command: Request["command"]
+  readonly draft: Device["draft"]
+  readonly shared: Device["shared"]
+}): O.Option<KeptBecause> => {
+  const { command, draft, shared } = input
+  if (Command.guards.Stage(command)) {
+    const { source } = command
+    MutableRef.set(draft, O.some(Draft.make({ source, reviewing: false, revision: 0, pending: [], redo: [] })))
+  }
+  if (SharingCommand.guards.Resume(command))
+    MutableRef.update(
+      shared,
+      O.map((now) => Struct.assign(now, { sharing: Struct.assign(now.sharing, { paused: false }) }))
+    )
+  if (!SharingCommand.guards.LetGo(command)) return O.none()
+  const stays = shared.pipe(MutableRef.get, staysBecause)
+  O.match(stays, {
+    onNone: () => {
+      MutableRef.set(draft, O.none())
+      MutableRef.set(shared, O.none())
+    },
+    onSome: () => undefined
+  })
+  return stays
+}
+
 /** Serves one enrollment over the real channel, from the one draft and the one sharing record of the device. */
 const serving = (input: {
   readonly start: Extract<Start, { readonly _tag: "Serve" }>
@@ -292,15 +354,7 @@ const serving = (input: {
     hear(command)
     const act = () => {
       if (!MutableRef.get(running)) return
-      if (SharingCommand.guards.Resume(command))
-        MutableRef.update(
-          shared,
-          O.map((now) => Struct.assign(now, { sharing: Struct.assign(now.sharing, { paused: false }) }))
-        )
-      if (SharingCommand.guards.LetGo(command)) {
-        MutableRef.set(draft, O.none())
-        MutableRef.set(shared, O.none())
-      }
+      MutableRef.update(kept, (before) => O.orElse(carryOut({ command, draft, shared }), () => before))
     }
     const send = () => {
       const sharing = MutableRef.get(shared)
@@ -416,6 +470,8 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
   const proofs = turnstile()
   const replies = turnstile()
   const requests = turnstile()
+  const imports = turnstile()
+  const frames = turnstile()
   const reply = (input: { readonly act: () => void; readonly send: () => void }) => {
     fork(requests.pass.pipe(Effect.map(input.act), Effect.andThen(replies.pass), Effect.map(input.send)))
   }
@@ -460,6 +516,7 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
     HttpEffect.toWebHandler
   )
   const serveImport = Effect.suspend(() => imported.pipe(MutableRef.get, importAnswer)).pipe(
+    Effect.tap(imports.pass),
     Effect.map(HttpServerResponse.fromWeb),
     HttpEffect.toWebHandler
   )
@@ -496,7 +553,7 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
   })
   const location = { origin, hostname: "127.0.0.1" }
   const requestAnimationFrame = (drawn: () => void) => {
-    if (MutableRef.get(draws)) queueMicrotask(drawn)
+    if (MutableRef.get(draws)) queueMicrotask(() => fork(frames.pass.pipe(Effect.map(drawn))))
     return 0
   }
   vi.stubGlobal(
@@ -510,6 +567,8 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
     holdProof: proofs.hold,
     holdRequest: requests.hold,
     holdReply: replies.hold,
+    holdImport: imports.hold,
+    holdFrame: frames.hold,
     hasRoom,
     kept,
     workers,

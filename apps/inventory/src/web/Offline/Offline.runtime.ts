@@ -746,8 +746,9 @@ const lookAtImport = () => {
         Effect.map((found) => {
           if (token !== generation) return
           looking = false
-          // The copy may have gone while the server was asked. What was read before stays as it was.
-          if (O.isSome(sharedImport())) O.map(found, showOutcome)
+          // The copy may have gone while the server was asked, and another file may be an import of its own by now.
+          if (O.exists(sharedImport(), ({ importId }) => importId === which.importId)) O.map(found, showOutcome)
+          else lookAtImport()
         })
       )
     )
@@ -769,11 +770,16 @@ const forgetShared = () => {
   )
 }
 
+/** Whether this page drew the stored Result of the very import this draft became. */
+const wasShownHere = (record: SharedDraft) =>
+  shownResult &&
+  O.exists(localRegistry.get(outcome), ({ gone, view }) => !gone && O.contains(importOf(record), view.id))
+
 /** The record of a draft whose Result was read here or in the online Review, unless its copy could not go before. */
 const mayGo = () =>
   shared().pipe(
     O.filter((record) => {
-      const wasRead = shownResult || O.exists(handover, ({ resultRead }) => resultRead)
+      const wasRead = wasShownHere(record) || O.exists(handover, ({ resultRead }) => resultRead)
       return wasRead && !hasUncertain(record) && !O.exists(staying, Eq.equals(record))
     })
   )
@@ -789,7 +795,7 @@ const letCopyGo = () => {
       begin(O.none())
       const token = generation
       run(
-        letGo({ expected: access.row.enrollment, owner, draft, resultShown: shownResult }).pipe(
+        letGo({ expected: access.row.enrollment, owner, draft, resultShown: wasShownHere(record.value) }).pipe(
           Effect.result,
           Effect.flatMap((result) => {
             if (token !== generation) return Effect.void
