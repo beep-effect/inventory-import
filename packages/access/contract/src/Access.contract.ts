@@ -26,7 +26,7 @@ import { DefinedRoleRefused, GroupNotFound, TeamMemberRefused } from "./People/G
 import { DirectoryChangeRefused } from "./People/HeldDirectoryChange.rejection.ts"
 import { OrganizationSetUp } from "./People/OrganizationSetUp.read.ts"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "./People/People.payload.ts"
-import { LastAdmin, PersonNotFound } from "./People/People.rejection.ts"
+import { LastAdmin, OrganizationNotSetUp, PersonNotFound } from "./People/People.rejection.ts"
 import { DefinedRole, DefinedRoleGrant } from "./People/values/DefinedRole.value.ts"
 import { HeldDirectoryChange, HeldDirectoryKey } from "./People/values/HeldDirectoryChange.value.ts"
 import { ListBehind } from "./People/values/ListBehind.value.ts"
@@ -150,35 +150,35 @@ export class PeopleApi extends HttpApiGroup.make("people")
     HttpApiEndpoint.post("add", "/", {
       payload: AddPerson,
       success: [ListBehind, AddPersonOutcome],
-      error: [Forbidden, StorageUnavailable]
+      error: [Forbidden, OrganizationNotSetUp, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Add a person who has signed up, with a role")
       .annotate(
         OpenApi.Description,
-        "Adds a person by the email they signed up with; no email is sent. Answers 200 either way: the person added (or already there with that role), or why not (`AddPersonProblem`: nobody signed up with that email, or they are already a member with another role). An add recorded before the list showed it answers 202 `ListBehind`, with the person and a sentence saying the list follows. Needs the admin role."
+        "Adds a person by the email they signed up with; no email is sent. Answers 200 either way: the person added (or already there with that role), or why not (`AddPersonProblem`: nobody signed up with that email, or they are already a member with another role). An add recorded before the list showed it answers 202 `ListBehind`, with the person and a sentence saying the list follows. Refused with 409 `OrganizationNotSetUp` until an operator has set up the organization. Needs the admin role."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("setRole", "/:memberId/role", {
       params: memberId,
       payload: ChangeRole,
       success: [ListBehind, Person],
-      error: [Forbidden, PersonNotFound, LastAdmin, StorageUnavailable]
+      error: [Forbidden, PersonNotFound, LastAdmin, OrganizationNotSetUp, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Change a person's role")
       .annotate(
         OpenApi.Description,
-        "Changes a member's role. Refused with 409 `LastAdmin` when it would leave the organization with no admin. A change recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
+        "Changes a member's role. Refused with 409 `LastAdmin` when it would leave the organization with no admin, and with 409 `OrganizationNotSetUp` until an operator has set up the organization. A change recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.delete("remove", "/:memberId", {
       params: memberId,
       success: [ListBehind, HttpApiSchema.NoContent],
-      error: [Forbidden, PersonNotFound, LastAdmin, StorageUnavailable]
+      error: [Forbidden, PersonNotFound, LastAdmin, OrganizationNotSetUp, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Remove a person from the organization")
       .annotate(
         OpenApi.Description,
-        "Removes a member from the organization and answers 204 with no body. Refused with 409 `LastAdmin` when it would leave the organization with no admin. A removal recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
+        "Removes a member from the organization and answers 204 with no body. Refused with 409 `LastAdmin` when it would leave the organization with no admin, and with 409 `OrganizationNotSetUp` until an operator has set up the organization. A removal recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
       ),
     HttpApiEndpoint.get("directoryChanges", "/directory-changes", {
       success: S.Array(HeldDirectoryChange.annotateKey({ description: "One held change" })).annotate({

@@ -35,6 +35,7 @@ import { Column } from "./values/Column.value.ts"
 import { CsvFormat } from "./values/CsvFormat.value.ts"
 import { ExtraCell } from "./values/ExtraCell.value.ts"
 import { Note } from "./values/Note.value.ts"
+import { RefusedFile } from "./values/RefusedFile.value.ts"
 import { Row } from "./values/Row.value.ts"
 import { SheetChoice } from "./values/SheetChoice.value.ts"
 import { SheetChoiceReason } from "./values/SheetChoiceReason.value.ts"
@@ -193,9 +194,15 @@ export const dateText = (parts: {
  */
 export const columnLetter = columnLetters
 
+/** Column letters in the spreadsheet's order: Z before AA. */
+const byColumn = Order.combine(Order.mapInput(Order.Number, Str.length), Order.String)
+
 const isBlank = (row: GridRow): boolean => A.every(row.cells, (cell) => CellType.is.Empty(cell.type))
 const filledCount = (row: GridRow): number =>
   A.reduce(row.cells, 0, (n, cell) => (CellType.is.Empty(cell.type) ? n : n + 1))
+/** The place of a row's first cell that holds anything. */
+const firstFilled = (row: GridRow): O.Option<number> =>
+  A.findFirstIndex(row.cells, (cell) => !CellType.is.Empty(cell.type))
 const isNumberLike = S.is(S.String.check(S.isPattern(/^[\s\d.,+\-$€£%()]*$/)))
 const hasDigit = S.is(S.String.check(S.isPattern(/\d/)))
 /** A header cell is words: text that is not a number in disguise. */
@@ -322,49 +329,8 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   }
   const headerRow = header.value
 
-  // Columns run from the header's first named cell to its last; letters stay the file's own.
-  // The header row was chosen for its named cells, so it has a first and a last one.
-  const span = O.all({
-    first: A.findFirstIndex(headerRow.cells, (cell) => !CellType.is.Empty(cell.type)),
-    last: A.findLastIndex(headerRow.cells, (cell) => !CellType.is.Empty(cell.type))
-  })
-  if (O.isNone(span)) return yield* Effect.die(Invariant.make({ message: "the header row has no named cell" }))
-  const firstColumn = span.value.first
-  const lastColumn = span.value.last
-  const headers = A.map(A.take(A.drop(headerRow.cells, firstColumn), lastColumn - firstColumn + 1), (cell, offset) => ({
-    text: cell.text,
-    trimmed: Str.trim(cell.text),
-    letter: columnLetter(firstColumn + offset),
-    offset
-  }))
-  const firstNamed = R.fromEntries(
-    A.filterMap(A.reverse(headers), ({ trimmed, offset }) => {
-      const key = Str.toLowerCase(trimmed)
-      // The original plain-object assignment never indexed the inherited prototype accessor.
-      return Str.isEmpty(key) || key === "__proto__" ? Result.failVoid : Result.succeed([key, offset] as const)
-    })
-  )
-  const described = A.map(headers, ({ text, trimmed, letter, offset }) => {
-    const before = O.filter(R.get(firstNamed, Str.toLowerCase(trimmed)), (first) => first < offset)
-    const unnamed = Str.isEmpty(trimmed)
-    const label = unnamed ? `Column ${letter}` : O.isSome(before) ? `${trimmed} (column ${letter})` : trimmed
-    return {
-      column: Column.make({ index: offset, letter, header: text, label }),
-      duplicate: O.map(
-        before,
-        (first) => `${quote(trimmed)} (columns ${columnLetter(firstColumn + first)} and ${letter})`
-      ),
-      unnamed: unnamed ? O.some(letter) : O.none(),
-      spaced: !unnamed && trimmed !== text ? O.some(quote(text)) : O.none()
-    }
-  })
-  const columns = A.map(described, (header) => header.column)
-  const duplicates = A.getSomes(A.map(described, (header) => header.duplicate))
-  const unnamed = A.getSomes(A.map(described, (header) => header.unnamed))
-  const spaced = A.getSomes(A.map(described, (header) => header.spaced))
   const start = A.findFirstIndex(grid.rows, (row) => row.rowNumber === headerRow.rowNumber)
   if (O.isNone(start)) return yield* Effect.die(Invariant.make({ message: "the header row is not in the grid" }))
-  const width = lastColumn - firstColumn + 1
   const under = A.drop(grid.rows, start.value + 1)
   const tableStart = A.findFirstIndex(
     under,
@@ -406,6 +372,49 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     A.filterMap(body, (row) => (keep(row) ? Result.succeed(row.rowNumber) : Result.failVoid))
   const blankInside = numbered(isBlank)
   const data = A.filter(body, (row) => !isBlank(row))
+
+  // Columns run from the first with a name or a value in the table's rows to the last with a name; letters stay the
+  // file's own. A title above the rows and a second table under them are not the table's, so neither moves its start.
+  // The header row was chosen for its named cells, so it has a first and a last one.
+  const span = O.all({
+    first: firstFilled(headerRow),
+    last: A.findLastIndex(headerRow.cells, (cell) => !CellType.is.Empty(cell.type))
+  })
+  if (O.isNone(span)) return yield* Effect.die(Invariant.make({ message: "the header row has no named cell" }))
+  const firstColumn = A.reduce(A.getSomes(A.map(data, firstFilled)), span.value.first, Num.min)
+  const lastColumn = span.value.last
+  const headers = A.map(A.take(A.drop(headerRow.cells, firstColumn), lastColumn - firstColumn + 1), (cell, offset) => ({
+    text: cell.text,
+    trimmed: Str.trim(cell.text),
+    letter: columnLetter(firstColumn + offset),
+    offset
+  }))
+  const firstNamed = R.fromEntries(
+    A.filterMap(A.reverse(headers), ({ trimmed, offset }) => {
+      const key = Str.toLowerCase(trimmed)
+      // The original plain-object assignment never indexed the inherited prototype accessor.
+      return Str.isEmpty(key) || key === "__proto__" ? Result.failVoid : Result.succeed([key, offset] as const)
+    })
+  )
+  const described = A.map(headers, ({ text, trimmed, letter, offset }) => {
+    const before = O.filter(R.get(firstNamed, Str.toLowerCase(trimmed)), (first) => first < offset)
+    const unnamed = Str.isEmpty(trimmed)
+    const label = unnamed ? `Column ${letter}` : O.isSome(before) ? `${trimmed} (column ${letter})` : trimmed
+    return {
+      column: Column.make({ index: offset, letter, header: text, label }),
+      duplicate: O.map(
+        before,
+        (first) => `${quote(trimmed)} (columns ${columnLetter(firstColumn + first)} and ${letter})`
+      ),
+      unnamed: unnamed ? O.some(letter) : O.none(),
+      spaced: !unnamed && trimmed !== text ? O.some(quote(text)) : O.none()
+    }
+  })
+  const columns = A.map(described, (header) => header.column)
+  const duplicates = A.getSomes(A.map(described, (header) => header.duplicate))
+  const unnamed = A.getSomes(A.map(described, (header) => header.unnamed))
+  const spaced = A.getSomes(A.map(described, (header) => header.spaced))
+  const width = lastColumn - firstColumn + 1
   const rows = A.map(data, (row) =>
     Row.make({
       rowNumber: row.rowNumber,
@@ -413,7 +422,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
         O.match(A.get(row.cells, firstColumn + k), { onNone: () => Cell.empty, onSome: identity })
       ),
       extra: A.filterMap(row.cells, (cell, c) =>
-        !Num.between(c, { minimum: firstColumn, maximum: lastColumn }) && !CellType.is.Empty(cell.type)
+        c > lastColumn && !CellType.is.Empty(cell.type)
           ? Result.succeed(ExtraCell.make({ letter: columnLetter(c), cell }))
           : Result.failVoid
       ),
@@ -425,14 +434,17 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   const short = A.filterMap(data, (row) =>
     row.cells.length < lastColumn + 1 ? Result.succeed(row.rowNumber) : Result.failVoid
   )
+  const extraColumns = A.sort(A.dedupe(A.flatMap(rows, (row) => A.map(row.extra, ({ letter }) => letter))), byColumn)
   const withExtra = rowNumbers((row) => A.isReadonlyArrayNonEmpty(row.extra))
   const hiddenRows = rowNumbers((row) => row.hidden)
-  const totals = rowNumbers((row) =>
+  const startsWithTotal = (cells: ReadonlyArray<Cell>): boolean =>
     O.exists(
-      A.findFirst(row.cells, (cell) => !CellType.is.Empty(cell.type)),
+      A.findFirst(cells, (cell) => !CellType.is.Empty(cell.type)),
       (cell) => CellType.is.Text(cell.type) && totalWord.test(cell.text)
     )
-  )
+  // An unnamed column before the first heading may hold a total's label, or a row number beside it.
+  const beforeNamed = span.value.first - firstColumn
+  const totals = rowNumbers((row) => startsWithTotal(row.cells) || startsWithTotal(A.drop(row.cells, beforeNamed)))
   const spacedCells = rowNumbers((row) =>
     A.some(row.cells, (cell) => CellType.is.Text(cell.type) && cell.text !== Str.trim(cell.text))
   )
@@ -471,10 +483,10 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     )
   )
   const zeroCells = A.map(zeros, ({ text }) => text)
-  const zeroRows = A.map(zeros, ({ row }) => row)
+  const zeroRows = A.dedupe(A.map(zeros, ({ row }) => row))
   const longs = A.fromIterable(cellsMatching((cell) => CellType.is.Number(cell.type) && /^-?\d{16,}/.test(cell.text)))
   const longCells = A.map(longs, ({ cell, ref }) => `${ref} (${cell.text})`)
-  const longRows = A.map(longs, ({ row }) => row)
+  const longRows = A.dedupe(A.map(longs, ({ row }) => row))
 
   const above = A.filter(filled, (row) => row.rowNumber < headerRow.rowNumber)
   const hiddenColumns = A.filter(grid.hiddenColumns, (c) =>
@@ -493,7 +505,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       note({
         kind: "EmptyHeader",
         level: "Warning",
-        message: `${unnamed.length === 1 ? "Column" : "Columns"} ${listOf(unnamed)} ${unnamed.length === 1 ? "has" : "have"} no name in row ${headerRow.rowNumber}; ${unnamed.length === 1 ? "its cells are" : "their cells are"} kept under "Column ${unnamed[0]}".`,
+        message: `${unnamed.length === 1 ? "Column" : "Columns"} ${listOf(unnamed)} ${unnamed.length === 1 ? "has" : "have"} no name in row ${headerRow.rowNumber}; ${unnamed.length === 1 ? "its cells are" : "their cells are"} kept under ${listOf(A.map(unnamed, (letter) => `"Column ${letter}"`))}.`,
         rows: [headerRow.rowNumber]
       })
     ),
@@ -565,7 +577,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       note({
         kind: "ExtraCells",
         level: "Warning",
-        message: `${Rows(withExtra)} ${withExtra.length === 1 ? "has values" : "have values"} beyond the named columns; they are kept apart, not under any column.`,
+        message: `${Rows(withExtra)} ${withExtra.length === 1 ? "has values" : "have values"} beyond the named columns, in ${listOf(extraColumns)}; they are not imported.`,
         rows: withExtra
       })
     ),
@@ -706,17 +718,20 @@ export interface SheetCount {
  * A workbook as the table of one of its sheets, from what is known of every sheet and the grid of the one that is
  * read. `sheet` is the person's choice; without it, or when it names no sheet, the sheet with the most data is read:
  * a visible one when any has data, otherwise a hidden one. Only the chosen
- * sheet's grid is asked for, so a reader need not hold the others.
+ * sheet's grid is asked for, so a reader need not hold the others. A refusal carries every sheet's summary, so another
+ * can be chosen.
  *
  * @category converting
  */
-export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* <E>(input: {
+export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* (input: {
   readonly fileName: string
   readonly sheets: ReadonlyArray<SheetCount>
   readonly sheet: O.Option<string>
   readonly notes: ReadonlyArray<Note>
-  readonly grid: (index: number) => Effect.Effect<{ readonly grid: SheetGrid; readonly notes: ReadonlyArray<Note> }, E>
-}): Effect.fn.Return<SpreadsheetTable, E | FileProblem> {
+  readonly grid: (
+    index: number
+  ) => Effect.Effect<{ readonly grid: SheetGrid; readonly notes: ReadonlyArray<Note> }, FileProblem>
+}): Effect.fn.Return<SpreadsheetTable, RefusedFile> {
   // Each sheet with its place and its summary, so a choice among them carries all three.
   const entries = A.map(input.sheets, (sheet, index) => ({
     index,
@@ -730,13 +745,14 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
   }))
   type Entry = (typeof entries)[number]
   const summaries: Array<SheetSummary> = A.map(entries, (entry) => entry.summary)
+  const refused = (problem: FileProblem) => RefusedFile.make({ problem, sheets: O.some(summaries) })
   const withData = A.filter(entries, (entry) => entry.sheet.filledCells > 0)
   const visibleWithData = A.filter(withData, (entry) => XlsxSheetState.is.visible(entry.sheet.visibility))
   // The first of the sheets holding the most cells.
   const largest = A.max(Order.mapInput(Order.Number, (entry: Entry) => entry.sheet.filledCells))
   const asked = O.flatMap(input.sheet, (name) => A.findFirst(entries, (entry) => entry.sheet.name === name))
   if (!A.isReadonlyArrayNonEmpty(withData)) {
-    return yield* Effect.fail(fileProblem.noValues({ fileName: input.fileName, where: "on any sheet" }))
+    return yield* Effect.fail(refused(fileProblem.noValues({ fileName: input.fileName, where: "on any sheet" })))
   }
   const chosen = O.getOrElse(asked, () =>
     largest(A.isReadonlyArrayNonEmpty(visibleWithData) ? visibleWithData : withData)
@@ -753,8 +769,11 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
       : visibleWithData.length === 1
         ? "OnlySheetWithData"
         : "MostData"
-  const read = yield* input.grid(index)
-  const layout = yield* layoutSheet({ fileName: input.fileName, sheetName: O.some(sheet.name), grid: read.grid })
+  const read = yield* Effect.mapError(input.grid(index), refused)
+  const layout = yield* Effect.mapError(
+    layoutSheet({ fileName: input.fileName, sheetName: O.some(sheet.name), grid: read.grid }),
+    refused
+  )
   const explanation = SheetChoiceReason.match(reason, {
     ChosenByPerson: () => "You chose this sheet.",
     OnlySheetWithData: () => "It is the only sheet with data.",
@@ -813,7 +832,7 @@ export const describeWorkbook = Effect.fn("SheetLayout.describeWorkbook")(functi
   readonly sheets: ReadonlyArray<WorkbookSheet>
   readonly sheet: O.Option<string>
   readonly notes: ReadonlyArray<Note>
-}): Effect.fn.Return<SpreadsheetTable, FileProblem> {
+}): Effect.fn.Return<SpreadsheetTable, RefusedFile> {
   return yield* describeSheets({
     fileName: input.fileName,
     sheets: A.map(input.sheets, (sheet) => ({

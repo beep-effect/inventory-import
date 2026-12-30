@@ -204,7 +204,8 @@ export const ImportBatchesLive = ImportBatches.toLayer(
                   restored: walked.restored,
                   kept: walked.kept,
                   keptReplaced: walked.keptReplaced,
-                  keptRows: walked.keptRows
+                  keptRows: walked.keptRows,
+                  undoneRows: walked.undoneRows
                 })
               })
             )

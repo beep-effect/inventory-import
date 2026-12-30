@@ -448,7 +448,7 @@
       "kind": "Check",
       "file": "src/Staging/values/UploadHead.value.ts",
       "anchors": ["const onePerPlace = "],
-      "old": " &&\n  A.every(columns, (column) => columnLetters(column.index) === column.letter)",
+      "old": " &&\n  O.exists(O.all(A.map(columns, startOf)), (starts) => A.dedupe(starts).length <= 1)",
       "new": "",
       "expect": "Story",
       "trialRules": [],

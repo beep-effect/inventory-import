@@ -24,7 +24,12 @@ import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import type {
+  LastAdmin,
+  OrganizationNotSetUp,
+  PersonNotFound
+} from "@inventory/access-contract/People/People.rejection"
+import type { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
@@ -40,6 +45,7 @@ import { addedBeforeTheList, removedBeforeTheList, roleChangedBeforeTheList } fr
 import {
   missingPersonError,
   notPermittedNow,
+  notSetUpError,
   operatorRefused,
   recordsDisagree,
   sayMemberActRefusal
@@ -77,7 +83,10 @@ const listedAfterAct = (act: {
   readonly actor: Member
   readonly person: Person
   readonly sent: ReturnType<MemberCommandsShape["changeRole"]>
-}): Effect.Effect<O.Option<ReadonlyArray<Person>>, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable> =>
+}): Effect.Effect<
+  O.Option<ReadonlyArray<Person>>,
+  Forbidden | PersonNotFound | LastAdmin | OrganizationNotSetUp | StorageUnavailable
+> =>
   act.sent.pipe(
     sayMemberActRefusal({ actor: act.actor, person: act.person }),
     Effect.flatMap((commits) => act.model.people(commits).pipe(listedAfter))
@@ -87,6 +96,19 @@ const mintMember = Effect.fnUntraced(function* (): Effect.fn.Return<MemberId, ne
   const random = yield* SecureRandom.SecureRandom
   const id = yield* random.uuidV4()
   return MemberId.make(id)
+})
+
+/**
+ * Why the person cannot be added, answered before a command is sent. Where nobody has set up the organization the add
+ * is refused for that instead, so an admin is not told to have someone sign up for an add that would still be refused.
+ */
+const heldBeforeTheAdd = Effect.fnUntraced(function* (held: {
+  readonly model: Pick<MemberCommandsShape, "founded">
+  readonly actor: Member
+  readonly problem: AddPersonProblem
+}): Effect.fn.Return<AddPersonOutcome, OrganizationNotSetUp | StorageUnavailable> {
+  const founded = yield* held.model.founded(held.actor.organizationId)
+  return yield* founded ? Effect.succeed(Result.fail(held.problem)) : Effect.fail(notSetUpError())
 })
 
 /**
@@ -102,20 +124,23 @@ const addOnModel = Effect.fnUntraced(function* (add: {
   readonly email: AddPerson["email"]
   readonly role: Role
   readonly store: Pick<PeopleStoreShape, "membershipOfAccount">
-}): Effect.fn.Return<AddPersonOutcome | ListBehind, Forbidden | StorageUnavailable, SecureRandom.SecureRandom> {
+}): Effect.fn.Return<
+  AddPersonOutcome | ListBehind,
+  Forbidden | OrganizationNotSetUp | StorageUnavailable,
+  SecureRandom.SecureRandom
+> {
   const stored = yield* add.store.membershipOfAccount({
     organization: add.actor.organizationId,
     userId: add.account.userId
   })
   const active = O.filter(stored, (row) => !row.removed)
   if (O.exists(active, (row) => row.role !== add.role)) {
-    return Result.fail(
-      alreadyMember({
-        name: add.account.name,
-        existing: active,
-        organization: add.actor.organizationName
-      })
-    )
+    const problem = alreadyMember({
+      name: add.account.name,
+      existing: active,
+      organization: add.actor.organizationName
+    })
+    return yield* heldBeforeTheAdd({ model: add.model, actor: add.actor, problem })
   }
   const member = yield* O.match(active, {
     onSome: (row) => Effect.succeed(row.memberId),
@@ -139,7 +164,7 @@ const addOnModel = Effect.fnUntraced(function* (add: {
     Effect.catchTags({
       NotPermitted: notPermittedNow(add.actor),
       OperatorNotPermitted: () => operatorRefused(add.actor),
-      OrganizationNotFounded: () => recordsDisagree("People.add"),
+      OrganizationNotFounded: () => Effect.fail(notSetUpError()),
       PersonNotFound: () => recordsDisagree("People.add"),
       AlreadyMember: ({ memberId }) =>
         add.model.people([]).pipe(
@@ -221,7 +246,8 @@ export const organizationSetUp = Effect.fnUntraced(function* (): Effect.fn.Retur
 
 /**
  * Adds the person who signed up with the command's email. Answers the person, or why not as data: nobody signed up
- * with that email, or they are already a member with another role. Already there with the role asked for is the
+ * with that email, or they are already a member with another role. In an organization nobody has set up it is refused
+ * for that, whoever the email names. Already there with the role asked for is the
  * same add: the person comes back and nothing is written. The add is the model's {@link AddMember.Command}. The
  * handler waits up to ten seconds for the list to show the new member. If the list still lags, {@link ListBehind}
  * returns the recorded person and explains the delay. If the list caught up but the member is gone, the handler
@@ -234,15 +260,15 @@ export const addPerson = Effect.fnUntraced(function* (
   command: AddPerson
 ): Effect.fn.Return<
   AddPersonOutcome | ListBehind,
-  Forbidden | StorageUnavailable,
+  Forbidden | OrganizationNotSetUp | StorageUnavailable,
   CurrentActor | PeopleStore | MemberCommands | SecureRandom.SecureRandom
 > {
   yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
-  const account = yield* store.accountByEmail(command.email)
-  if (O.isNone(account)) return command.email.pipe(noAccount, Result.fail) satisfies AddPersonOutcome
   const model = yield* MemberCommands
+  const account = yield* store.accountByEmail(command.email)
+  if (O.isNone(account)) return yield* heldBeforeTheAdd({ model, actor, problem: noAccount(command.email) })
   return yield* addOnModel({
     model,
     actor,
@@ -302,7 +328,7 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   readonly command: ChangeRole
 }): Effect.fn.Return<
   Person | ListBehind,
-  Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
+  Forbidden | PersonNotFound | LastAdmin | OrganizationNotSetUp | StorageUnavailable,
   CurrentActor | PeopleStore | MemberCommands
 > {
   const { actor, before } = yield* adminOver(change.member)
@@ -344,7 +370,7 @@ export const removePerson = Effect.fnUntraced(function* (
   member: MemberId
 ): Effect.fn.Return<
   void | ListBehind,
-  Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
+  Forbidden | PersonNotFound | LastAdmin | OrganizationNotSetUp | StorageUnavailable,
   CurrentActor | PeopleStore | MemberCommands
 > {
   const { actor, store, before } = yield* adminOver(member)
@@ -354,7 +380,7 @@ export const removePerson = Effect.fnUntraced(function* (
   if (O.isNone(account)) {
     // Where nobody has set up the organization the member may well be in it, so they are not said to be missing.
     const founded = yield* model.founded(actor.organizationId)
-    return yield* founded ? missingPerson() : recordsDisagree("People.remove")
+    return yield* founded ? missingPerson() : Effect.fail(notSetUpError())
   }
   const listed = yield* listedAfterAct({
     model,

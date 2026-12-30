@@ -1,0 +1,138 @@
+/**
+ * Synthetic inventory files of a wanted row count or size. The same input always gives the same bytes, and every row
+ * reads as an item, so a run measures the reading and not the repair of a messy file.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
+import * as Str from "effect/String"
+
+import * as Xlsx from "@beep/xlsx/Xlsx"
+import { XlsxCell, XlsxText } from "@beep/xlsx/XlsxCell"
+import type { XlsxStringifyError } from "@beep/xlsx/XlsxError"
+import { XlsxCodecOptions } from "@beep/xlsx/XlsxOptions"
+import { XlsxRow, XlsxSheetInfo, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
+
+import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
+
+import type { MeasuredKind } from "./OfflineMeasure.schema.ts"
+
+const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "reorder_point", "is_active"]
+
+/**
+ * The column a measured edit types in, from 0.
+ *
+ * @category constants
+ */
+export const quantityColumn = 5
+
+/**
+ * A valid SKU for each number below 175 million, no two alike.
+ *
+ * @category converting
+ */
+export const skuOf = (index: number): string => {
+  const letter = (place: number) => String.fromCharCode(65 + (Math.floor(index / 10_000 / place) % 26))
+  return `${letter(676)}${letter(26)}${letter(1)}-${Str.padStart(`${index % 10_000}`, 4, "0")}`
+}
+
+// Letters that do not repeat, so a workbook cannot shrink a long cell to nothing.
+const letters = (input: { readonly seed: number; readonly length: number }): string => {
+  let state = input.seed + 1
+  let text = ""
+  for (let at = 0; at < input.length; at++) {
+    state = (state * 48_271) % 2_147_483_647
+    text += String.fromCharCode(97 + (state % 26))
+  }
+  return text
+}
+
+const rowOf =
+  (extra: number) =>
+  (index: number): ReadonlyArray<string> => {
+    const cells = [
+      skuOf(index),
+      `Oak Foam Insert ${index}`,
+      "packaging",
+      "EA",
+      `${(index % 900) + 1}.25`,
+      `${index % 5000}`,
+      `${index % 400}`,
+      "true"
+    ]
+    return extra === 0 ? cells : A.append(cells, letters({ seed: index, length: extra }))
+  }
+
+interface Shape {
+  readonly rows: number
+  /** Letters in each row's description. None: the file has no such column. */
+  readonly extra: number
+}
+
+const recordsOf = ({ extra, rows }: Shape): ReadonlyArray<ReadonlyArray<string>> => [
+  extra === 0 ? headings : A.append(headings, "description"),
+  ...(rows === 0 ? [] : A.makeBy(rows, rowOf(extra)))
+]
+
+const csv = (shape: Shape): Uint8Array =>
+  new TextEncoder().encode(
+    A.join(
+      A.map(recordsOf(shape), (cells) => A.join(cells, ",") + "\n"),
+      ""
+    )
+  )
+
+const workbook = (shape: Shape): Effect.Effect<Uint8Array, XlsxStringifyError> => {
+  const rows = A.map(recordsOf(shape), (cells, index) =>
+    XlsxRow.make({
+      number: index + 1,
+      cells: A.map(cells, (text, column) => XlsxCell.make({ column, value: XlsxText.make({ text }) }))
+    })
+  )
+  const sheet = XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "Stock" }), rows })
+  return Xlsx.stringify({ sheets: [sheet], dateSystem: "Date1900" }, XlsxCodecOptions.default.write)
+}
+
+/**
+ * What to write: so many rows, either short or as long as the reader's limit for the kind allows.
+ *
+ * @category models
+ */
+export interface Wanted {
+  readonly kind: MeasuredKind
+  readonly rows: number
+  readonly full: boolean
+}
+
+/**
+ * The file's bytes. A full one is made just under the reader's own limit by giving every row a longer description.
+ *
+ * **Details**
+ *
+ * A workbook is compressed, so its size for a length is found by trying: each try is corrected by how far it was off.
+ *
+ * @category constructors
+ */
+export const syntheticFile = Effect.fn("OfflineMeasure.syntheticFile")(function* ({
+  full,
+  kind,
+  rows
+}: Wanted): Effect.fn.Return<Uint8Array, XlsxStringifyError> {
+  const isCsv = kind === "Csv"
+  const write = (extra: number) => (isCsv ? Effect.succeed(csv({ rows, extra })) : workbook({ rows, extra }))
+  if (!full) return yield* write(0)
+  const limit = isCsv ? maxFileBytes.csv : maxFileBytes.xlsx
+  const aim = Math.floor(limit * 0.995)
+  const bare = yield* write(0)
+  let extra = Num.max(1, Math.floor((aim - bare.length) / rows))
+  let bytes = yield* write(extra)
+  for (let tries = 0; tries < 8 && !Num.between({ minimum: limit * 0.99, maximum: limit - 1 })(bytes.length); tries++) {
+    const each = (bytes.length - bare.length) / extra
+    extra = Num.max(1, Math.floor((aim - bare.length) / each))
+    bytes = yield* write(extra)
+  }
+  return bytes
+})

@@ -254,7 +254,8 @@ const actOf: {
         restored: 0,
         kept: taken ? state.kept : 0,
         keptReplaced: 0,
-        keptRows: []
+        keptRows: [],
+        undoneRows: []
       }
       return {
         command: MarkItemsTakenBack.Command.make(input),

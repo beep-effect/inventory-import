@@ -33,7 +33,11 @@ import type {
 } from "@inventory/access-contract/People/Groups.rejection"
 import type { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import type {
+  LastAdmin,
+  OrganizationNotSetUp,
+  PersonNotFound
+} from "@inventory/access-contract/People/People.rejection"
 import type { DefinedRole, DefinedRoleGrant } from "@inventory/access-contract/People/values/DefinedRole.value"
 import type { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import type { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
@@ -131,20 +135,32 @@ export const peopleEndpoints = Effect.gen(function* () {
   })
   const add = Effect.fn("people.add")(function* (request: {
     readonly payload: AddPerson
-  }): Effect.fn.Return<AddPersonOutcome | ListBehind, Forbidden | StorageUnavailable, CurrentActor> {
+  }): Effect.fn.Return<
+    AddPersonOutcome | ListBehind,
+    Forbidden | OrganizationNotSetUp | StorageUnavailable,
+    CurrentActor
+  > {
     return yield* PeopleHandlers.addPerson(request.payload).pipe(Effect.provideContext(ports))
   })
   const setRole = Effect.fn("people.setRole")(function* (request: {
     readonly params: { readonly memberId: MemberId }
     readonly payload: ChangeRole
-  }): Effect.fn.Return<Person | ListBehind, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable, CurrentActor> {
+  }): Effect.fn.Return<
+    Person | ListBehind,
+    Forbidden | PersonNotFound | LastAdmin | OrganizationNotSetUp | StorageUnavailable,
+    CurrentActor
+  > {
     return yield* PeopleHandlers.changeRole({ member: request.params.memberId, command: request.payload }).pipe(
       Effect.provideContext(ports)
     )
   })
   const remove = Effect.fn("people.remove")(function* (request: {
     readonly params: { readonly memberId: MemberId }
-  }): Effect.fn.Return<void | ListBehind, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable, CurrentActor> {
+  }): Effect.fn.Return<
+    void | ListBehind,
+    Forbidden | PersonNotFound | LastAdmin | OrganizationNotSetUp | StorageUnavailable,
+    CurrentActor
+  > {
     return yield* PeopleHandlers.removePerson(request.params.memberId).pipe(Effect.provideContext(ports))
   })
   const held = yield* Effect.serviceOption(HeldDirectoryChanges)

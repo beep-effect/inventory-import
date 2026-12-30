@@ -10,17 +10,18 @@ import { RequestId } from "@inventory/kernel/Ids"
 
 import * as MatchColumn from "../../Import/commands/MatchColumn.command.ts"
 import * as DecideRow from "../../Review/commands/DecideRow.command.ts"
+import * as UndoRowStep from "../../Review/commands/UndoRowStep.command.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The command a choice becomes: a column's match, or a decision on a row
+ * The command a choice becomes: a column's match, a decision on a row, or the undo that takes one back
  *
- * @see {@link ChoiceCommand.Encoded} for the cases tagged `MatchColumn` and `DecideRow`
+ * @see {@link ChoiceCommand.Encoded} for the cases tagged `MatchColumn`, `DecideRow` and `UndoRowStep`
  * @category models
  */
-export const ChoiceCommand = S.Union([MatchColumn.Command, DecideRow.Command]).pipe(
+export const ChoiceCommand = S.Union([MatchColumn.Command, DecideRow.Command, UndoRowStep.Command]).pipe(
   $I.annotate("ChoiceCommand", {
-    description: "The command a choice becomes: a column's match, or a decision on a row"
+    description: "The command a choice becomes: a column's match, a decision on a row, or the undo that takes one back"
   }),
   S.toTaggedUnion("_tag")
 )
@@ -29,7 +30,7 @@ export declare namespace ChoiceCommand {
   /**
    * The `ChoiceCommand` shape as it is encoded.
    *
-   * @see {@link ChoiceCommand} for the schema that checks the cases tagged `MatchColumn` and `DecideRow`
+   * @see {@link ChoiceCommand} for the schema that checks the cases tagged `MatchColumn`, `DecideRow` and `UndoRowStep`
    * @category models
    */
   export type Encoded =
@@ -41,6 +42,7 @@ export declare namespace ChoiceCommand {
         readonly opening: number
       }
     | DecideRow.Command.Encoded
+    | UndoRowStep.Command.Encoded
 }
 
 /**

@@ -811,7 +811,10 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
             kept: walk.kept + walk.keptReplaced
           })
           const stored = yield* decodeOutcomes(findOutcomes(Asked.make({ organizationId, importId })))
-          const after = A.map(stored, (row) => afterWalk(BatchOutcome.make({ ...row }), walk))
+          const after = afterWalk(
+            A.map(stored, (row) => BatchOutcome.make({ ...row })),
+            walk
+          )
           // Every confirm the take-back reversed holds its command id: the press its line says.
           const line = O.flatMap(A.head(reversed), ({ takeBackId, takenBackOperator, takenBackAt }) =>
             O.map(

@@ -56,6 +56,7 @@ import { IssueComment, OpenIssue, RunnerLine } from "../src/commands/Ci/Ci.schem
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
 import { NightListingsLive } from "../src/commands/Ci/NightListings.service.ts"
+import type { TaskReach } from "../src/commands/Ci/Relevance.rules.ts"
 import {
   allocatedForPull,
   billedShares,
@@ -82,10 +83,11 @@ import {
   runsOfPull,
   sumNamedMinutes,
   taskFactsOf,
+  taskReachOf,
   taskVerdicts,
   timesArtifactOf,
   timesPlanOf,
-  unlistedReach,
+  verdictsBySources,
   weeklyReportDayUtc
 } from "../src/commands/Ci/Relevance.rules.ts"
 import {
@@ -129,8 +131,8 @@ const jobFor = (fields: { readonly name: string; readonly seconds: number }): Wo
     completed: at("2026-12-01T10:00:00Z").pipe(DateTime.add({ seconds: fields.seconds }), DateTime.formatIso)
   })
 
-/** No task the summary leaves out is reached. */
-const noneUnlisted = (): boolean => false
+/** Nothing is reached but through the tasks' own facts. */
+const noReach: TaskReach = { unlisted: () => false, beyondInputs: () => false }
 
 /** A timed task's facts, run from `start` to `end` milliseconds unless it never started. */
 const taskOf = (fields: {
@@ -340,6 +342,7 @@ describe("what a job is to a change", () => {
       ["Username and import series", "two-reviewers", O.none()],
       ["The app's slow tests, the first half", "slow-app-third", O.some("turbo-runs-slow-2")],
       ["Check, test and build (all but the two longest)", "rest-short", O.some("turbo-runs-rest")],
+      ["Check, test and build (all but the two longest)", "rest-app-companions", O.some("turbo-runs-rest")],
       ["Check, test and build (drivers)", "rest-app-companions", O.some("turbo-runs-rest-drivers")],
       ["Check, test and build (heaviest modeling)", "rest-drivers", O.some("turbo-runs-rest-modeling-heavy")],
       ["The search of the model", "verify", O.some("turbo-runs-verify")],
@@ -419,7 +422,7 @@ describe("what a task is to a change", () => {
       taskOf({ id: "e#test", globalTouched: ["bun.lock"] }),
       taskOf({ id: "f#test" })
     ]
-    expect(A.map(taskVerdicts({ tasks, forced: false, unlisted: noneUnlisted }), tagOf)).toStrictEqual([
+    expect(A.map(taskVerdicts({ tasks, forced: false, reach: noReach }), tagOf)).toStrictEqual([
       "Reached",
       "Reached",
       "WholeTree",
@@ -432,7 +435,7 @@ describe("what a task is to a change", () => {
 
   it("counts every task not reached in a forced job as a forced run", () => {
     const tasks = [taskOf({ id: "a#test", touched: ["packages/a/x.ts"] }), taskOf({ id: "b#test" })]
-    expect(A.map(taskVerdicts({ tasks, forced: true, unlisted: noneUnlisted }), tagOf)).toStrictEqual([
+    expect(A.map(taskVerdicts({ tasks, forced: true, reach: noReach }), tagOf)).toStrictEqual([
       "Reached",
       "Irrelevant:ForcedRun"
     ])
@@ -476,7 +479,7 @@ describe("what a task is to a change", () => {
         taskVerdicts({
           tasks: over,
           forced: false,
-          unlisted: unlistedReach({ changed, packages, taskSpecs: [transit] })
+          reach: taskReachOf({ changed, packages, taskSpecs: [transit] })
         }),
         tagOf
       )
@@ -492,13 +495,62 @@ describe("what a task is to a change", () => {
     expect(verdictsOver({ changed: ["docs/a.md"], over: gone })).toStrictEqual(["Reached"])
   })
 
+  it("judges the task that writes the generated tests by its inputs, and by sources only where a task that waits ran", () => {
+    const packages = [
+      ProfilePackage.make({ name: "@x/a", dir: "packages/a", dependencies: [], scripts: ["check"] }),
+      ProfilePackage.make({ name: "@x/a-web", dir: "packages/a/web", dependencies: [], scripts: ["check"] })
+    ]
+    const waiting = (replayed: boolean) => [
+      taskOf({ id: "@inventory/patches#generated:write", task: "generated:write" }),
+      taskOf({ id: "@x/b#check", dependencies: ["@inventory/patches#generated:write"], replayed }),
+      taskOf({ id: "@x/c#check" })
+    ]
+    const needless = "Irrelevant:NoCacheResult"
+    const read = ({ path, tasks }: { readonly path: string; readonly tasks: ReadonlyArray<TaskFacts> }) => {
+      const reach = taskReachOf({ changed: [path], packages, taskSpecs: [] })
+      const verdicts = taskVerdicts({ tasks, forced: false, reach })
+      return {
+        judged: A.map(verdicts, tagOf),
+        bySources: A.map(verdictsBySources({ tasks, verdicts, reach }), tagOf)
+      }
+    }
+    for (const path of [
+      "packages/a/src/Item/Item.ts",
+      "packages/a/web/src/Page.tsx",
+      "packages/a/package.json",
+      "packages/a/tsconfig.json",
+      "packages/a/tsconfig.test.json"
+    ]) {
+      expect(read({ path, tasks: waiting(false) }), path).toStrictEqual({
+        judged: [needless, needless, needless],
+        bySources: ["Reached", needless, needless]
+      })
+      // Every task that waits for it was replayed, so nothing read what it wrote.
+      expect(read({ path, tasks: waiting(true) }), path).toStrictEqual({
+        judged: [needless, "Replayed", needless],
+        bySources: [needless, "Replayed", needless]
+      })
+    }
+    for (const path of [
+      "docs/a.md",
+      "packages/a/README.md",
+      "packages/a/test/Item.test.ts",
+      "packages/a/src/env.d.ts",
+      "packages/a/src/notes.md",
+      "vendor/a/src/a.ts",
+      "tsconfig.base.json",
+      "package.json"
+    ])
+      expect(read({ path, tasks: waiting(false) }).bySources, path).toStrictEqual([needless, needless, needless])
+  })
+
   it("follows a reach through a chain of tasks waited for", () => {
     const tasks = [
       taskOf({ id: "c#test", dependencies: ["b#build"] }),
       taskOf({ id: "b#build", dependencies: ["a#build"] }),
       taskOf({ id: "a#build", touched: ["packages/a/x.ts"] })
     ]
-    expect(A.map(taskVerdicts({ tasks, forced: false, unlisted: noneUnlisted }), tagOf)).toStrictEqual([
+    expect(A.map(taskVerdicts({ tasks, forced: false, reach: noReach }), tagOf)).toStrictEqual([
       "Reached",
       "Reached",
       "Reached"
@@ -528,7 +580,7 @@ describe("the sharing of a job's billed minutes", () => {
       times: O.none(),
       timesWanted: true,
       forced: false,
-      unlisted: noneUnlisted
+      reach: noReach
     })
     expect(left.billed).toBe(3)
     expect(left.causes.jobNotReached).toBe(3)
@@ -538,7 +590,7 @@ describe("the sharing of a job's billed minutes", () => {
       times: O.none(),
       timesWanted: false,
       forced: false,
-      unlisted: noneUnlisted
+      reach: noReach
     })
     expect(plan.billed).toBe(1)
     expect(plan.planning).toBe(1)
@@ -560,7 +612,7 @@ describe("the sharing of a job's billed minutes", () => {
       times: O.some(times),
       timesWanted: true,
       forced: false,
-      unlisted: noneUnlisted
+      reach: noReach
     })
     expect(part.billed).toBe(4)
     expect(part.wholeTree).toBe(1)
@@ -579,7 +631,7 @@ describe("the sharing of a job's billed minutes", () => {
       irrelevantSetupApart({
         billed,
         tasks,
-        verdicts: taskVerdicts({ tasks, forced: false, unlisted: noneUnlisted })
+        verdicts: taskVerdicts({ tasks, forced: false, reach: noReach })
       })
     const other = taskOf({ id: "b#check", span: [60_000, 120_000] })
     expect(
@@ -622,7 +674,7 @@ describe("the sharing of a job's billed minutes", () => {
       times: O.none(),
       timesWanted: true,
       forced: false,
-      unlisted: noneUnlisted
+      reach: noReach
     })
     expect(causesTotal(part.causes)).toBe(0)
     expect(part.timesUnread).toBe(1)
@@ -730,6 +782,8 @@ describe("a pull request's relevance and the window's totals", () => {
     expect(O.map(report.totals.shareSetupApart, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.138))
     const at = (words: string) => A.findFirstIndex(lines, Str.includes(words))
     expect(O.map(at("against the 10% line"), Num.increment)).toStrictEqual(at("setup counted as waste only when none"))
+    expect(O.map(report.totals.shareBySources, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.161))
+    expect(O.map(at("setup counted as waste only when none"), Num.increment)).toStrictEqual(at("For information only"))
     expect(report.unmappedRootFiles).toEqual([])
   })
 
@@ -959,7 +1013,7 @@ describe("the local runs", () => {
       pathCount: 1,
       timesFound: 1,
       tasks,
-      unlisted: noneUnlisted
+      reach: noReach
     })
     // Two tasks share the first two minutes; the whole-tree law has the third alone.
     expect(judged.taskMinutes).toBe(3)
@@ -972,7 +1026,7 @@ describe("the local runs", () => {
       pathCount: 0,
       timesFound: 0,
       tasks,
-      unlisted: noneUnlisted
+      reach: noReach
     })
     expect(causesTotal(unrecorded.causes)).toBe(0)
     const local = localRelevanceOf({
@@ -1008,7 +1062,7 @@ describe("the local runs", () => {
       pathCount: 1,
       timesFound: 1,
       tasks,
-      unlisted: noneUnlisted
+      reach: noReach
     })
     const untimed = localRunOf({
       run: stoppedRun("u-1"),
@@ -1016,7 +1070,7 @@ describe("the local runs", () => {
       pathCount: 1,
       timesFound: 0,
       tasks: [],
-      unlisted: noneUnlisted
+      reach: noReach
     })
     expect([timed.stopped, timed.taskMinutes, timed.causes.noCacheResult]).toStrictEqual([1, 1, 1])
     const local = localRelevanceOf({

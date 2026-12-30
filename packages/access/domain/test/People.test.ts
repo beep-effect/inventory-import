@@ -25,7 +25,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { OrganizationSetUp } from "@inventory/access-contract/People/OrganizationSetUp.read"
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { LastAdmin, OrganizationNotSetUp, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
@@ -35,6 +35,7 @@ import { AccessMemoryRef, MembershipLink, MemoryMembership } from "@inventory/ac
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { noAccount } from "@inventory/access-domain/People/AddPerson.rules"
+import { organizationNotSetUpSentence } from "@inventory/access-domain/People/LastAdmin.rules"
 import type { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
 import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
 import {
@@ -89,7 +90,7 @@ const add: {
     email: string
   ) => Effect.Effect<
     Result.Result<Person, AddPersonProblem>,
-    Forbidden | S.SchemaError,
+    Forbidden | OrganizationNotSetUp | S.SchemaError,
     CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
   >
   (
@@ -97,7 +98,7 @@ const add: {
     role: Role
   ): Effect.Effect<
     Result.Result<Person, AddPersonProblem>,
-    Forbidden | S.SchemaError,
+    Forbidden | OrganizationNotSetUp | S.SchemaError,
     CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
   >
 } = dual(
@@ -107,7 +108,7 @@ const add: {
     role: Role
   ): Effect.Effect<
     Result.Result<Person, AddPersonProblem>,
-    Forbidden | S.SchemaError | StorageUnavailable,
+    Forbidden | OrganizationNotSetUp | S.SchemaError | StorageUnavailable,
     CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
   > =>
     AddPerson.decodeEffect({ email, role }).pipe(
@@ -157,7 +158,7 @@ describe("people", () => {
       "keeps the email out of JSON logs for a session, person and failed lookup",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        S.SchemaError | StorageUnavailable | Cause.NoSuchElementError | Forbidden,
+        S.SchemaError | StorageUnavailable | Cause.NoSuchElementError | Forbidden | OrganizationNotSetUp,
         MemberCommands | MemberDirectory | PeopleStore | SecureRandom.SecureRandom
       > {
         const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
@@ -194,6 +195,7 @@ describe("people", () => {
         | Cause.NoSuchElementError
         | AddPersonProblem
         | Result.Result<Person, AddPersonProblem>
+        | OrganizationNotSetUp
         | StorageUnavailable,
         MemberCommands | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
@@ -306,7 +308,13 @@ describe("people", () => {
       "links the account to a distinct membership and opens each chosen organization",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | NotSignedIn | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError | StorageUnavailable,
+        | Forbidden
+        | OrganizationNotSetUp
+        | NotSignedIn
+        | S.SchemaError
+        | AddPersonProblem
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         MemberCommands | MemberDirectory | PeopleStore | SecureRandom.SecureRandom
       > {
         const added = yield* elenaAccount.email.pipe(
@@ -333,7 +341,12 @@ describe("people", () => {
       "names the existing viewer role and leaves one membership and one audit line",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError | StorageUnavailable,
+        | Forbidden
+        | OrganizationNotSetUp
+        | S.SchemaError
+        | AddPersonProblem
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         MemberCommands | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const sam = yield* add("sam@example.test", "viewer").pipe(as(dana), Effect.flatMap(Effect.fromResult))
@@ -419,13 +432,16 @@ describe("people", () => {
         yield* reads(list.pipe(as(priya)), names)
         yield* reads(organizationSetUp().pipe(as(priya)), OrganizationSetUp.cases.NotSetUp.make({}))
 
-        const unavailable = StorageUnavailable.make({ during: "Write" })
-        yield* reads(add("sam@example.test", "editor").pipe(as(dana), Effect.flip), unavailable)
+        const notSetUp = OrganizationNotSetUp.make({ reason: organizationNotSetUpSentence })
+        yield* reads(add("sam@example.test", "editor").pipe(as(dana), Effect.flip), notSetUp)
+        // Neither an email nobody signed up with nor a member with another role is answered before the set-up is.
+        yield* reads(add("nobody@example.test", "editor").pipe(as(dana), Effect.flip), notSetUp)
+        yield* reads(add("marcus@example-works.test", "viewer").pipe(as(dana), Effect.flip), notSetUp)
         const change = changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "viewer" }) })
-        yield* reads(change.pipe(as(dana), Effect.flip), unavailable)
-        yield* reads(removePerson(marcus.member.id).pipe(as(dana), Effect.flip), unavailable)
+        yield* reads(change.pipe(as(dana), Effect.flip), notSetUp)
+        yield* reads(removePerson(marcus.member.id).pipe(as(dana), Effect.flip), notSetUp)
         // Priya has no account, so their removal is settled before a command is sent.
-        yield* reads(removePerson(priya.member.id).pipe(as(dana), Effect.flip), unavailable)
+        yield* reads(removePerson(priya.member.id).pipe(as(dana), Effect.flip), notSetUp)
         // An id the list does not hold is somebody who is not there, whoever set the organization up.
         const nobody = MemberId.make("mem_nobody")
         yield* refusedAs(removePerson(nobody).pipe(as(dana)), PersonNotFound)
@@ -457,6 +473,7 @@ describe("people", () => {
         | Forbidden
         | LastAdmin
         | ListBehind
+        | OrganizationNotSetUp
         | PersonNotFound
         | Person
         | Member
@@ -648,7 +665,13 @@ describe("people", () => {
       "lets one linked admin leave while another remains and records one removal",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | PersonNotFound | LastAdmin | ListBehind | Cause.NoSuchElementError | StorageUnavailable,
+        | Forbidden
+        | PersonNotFound
+        | LastAdmin
+        | ListBehind
+        | OrganizationNotSetUp
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         MemberCommands | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         yield* changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) }).pipe(as(dana))

@@ -75,12 +75,12 @@ import {
   relevanceReportOf,
   runsByPull,
   setupApartText,
+  taskReachOf,
   timesArtifactOf,
   timesCalls,
   timesPlanOf,
   timesPlanText,
-  unfinishedText,
-  unlistedReach
+  unfinishedText
 } from "./Relevance.rules.ts"
 import type { KeptSummary, LocalRelevance, LocalRunRelevance, RunTimes } from "./Relevance.schema.ts"
 import { LocalReport, RelevanceReport } from "./Relevance.schema.ts"
@@ -233,7 +233,7 @@ const localRelevance = Effect.fnUntraced(function* (input: {
         pathCount: O.match(covered, { onNone: () => 0, onSome: (some) => some.count }),
         timesFound: found.length,
         tasks: A.flatten(found),
-        unlisted: unlistedReach({ changed, packages: plan.packages, taskSpecs: plan.taskSpecs })
+        reach: taskReachOf({ changed, packages: plan.packages, taskSpecs: plan.taskSpecs })
       })
     }),
     { concurrency: 1 }

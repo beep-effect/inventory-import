@@ -26,9 +26,11 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -48,6 +50,7 @@ import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportB
 import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import {
+  afterWalk,
   confirmLines,
   formerMember,
   keptChangedSince,
@@ -75,7 +78,7 @@ import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/Import
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ItemWriteSkip, ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
-import { ItemKept } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
+import { ItemKept, TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
@@ -95,6 +98,7 @@ import type { ImportBatchesInput } from "../src/Draft/ImportBatches.projection.t
 import { ImportBatches, ImportBatchesLive } from "../src/Draft/ImportBatches.projection.ts"
 import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
+import { TakeBackStep } from "../src/internal/catalogueSteps.ts"
 import { RowKey } from "../src/values/RowKey.id.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { confirmStock, confirmTable, reviewForConfirm } from "./confirmFixture.ts"
@@ -267,6 +271,10 @@ const walkedEvent = ItemsTakenBack.Event.make({
   keptRows: [ItemKept.make({ row: rowOf(3), why: "ReplacedChangedSince" })],
   by: "ana"
 })
+// The same walk, and one of its steps, as the event store and the saga's journal held them before a walk named its rows.
+const walkedBefore =
+  '{"_tag":"ItemsTakenBack","takeBack":2,"removed":1,"restored":0,"kept":0,"keptReplaced":1,"keptRows":[{"row":"row-3","why":"ReplacedChangedSince"}],"by":"ana"}'
+const removalBefore = '{"_tag":"Remove","item":"org_prairie/AAA-0001","sku":"AAA-0001","after":"c/2/0","row":"row-2"}'
 const takenBackEvent = ImportTakenBack.Event.make({
   change: 2,
   removed: 1,
@@ -720,6 +728,56 @@ describe("ImportBatches, through the handler its Layer builds", () => {
           })
         )
       )
+    })
+  )
+  it.effect(
+    "a take-back recorded before its rows were named decodes with none, and one that names none is stored without them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const event = new TestSchema.Asserts(S.fromJsonString(ItemsTakenBack.Event))
+      yield* event.decoding().succeedEffect(walkedBefore, walkedEvent)
+      yield* event.encoding().succeedEffect(walkedEvent, walkedBefore)
+      const walk = yield* S.decodeEffect(S.fromJsonString(TakeBackWalk))(walkedBefore)
+      expect(walk.undoneRows).toEqual([])
+      const step = yield* S.decodeEffect(S.fromJsonString(TakeBackStep))(removalBefore)
+      expect(step.named).toBe(false)
+      yield* new TestSchema.Asserts(S.fromJsonString(TakeBackStep)).encoding().succeedEffect(step, removalBefore)
+    })
+  )
+  it("a row the walk both undid and kept reads kept; one it only undid reads taken back, whatever it read", () => {
+    const row = rowOf(4)
+    const found = outcome({ rowNumber: 4, outcome: "Already", reason: "" })
+    const keptRows = [ItemKept.make({ row, why: "ReplacedChangedSince" })]
+    const read = A.flatMap(
+      [
+        { keptRows, undoneRows: [row] },
+        { keptRows: [], undoneRows: [row] },
+        { keptRows: [], undoneRows: [] }
+      ],
+      (walk) => A.map(afterWalk([found], walk), ({ outcome, reason }) => [outcome, reason])
+    )
+    expect(read).toEqual([
+      ["Already", OutcomeReason.cases.KeptChangedSince.make({ sku: found.sku })],
+      ["TakenBack", ""],
+      ["Already", ""]
+    ])
+  })
+  it.effect(
+    "a row the walk names is stored as taken back though the last confirm found it there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+      const named = ItemsTakenBack.Event.make(Struct.assign(walkedEvent, { undoneRows: [rowOf(4)] }))
+      const stored = yield* handed(
+        [stagedInput],
+        [confirmedInput],
+        [writtenInput],
+        [tookBackInput],
+        [ofImport(named, 5)]
+      )
+      expect(
+        O.map(
+          outcomesOf(stored),
+          A.map(({ outcome }) => outcome)
+        )
+      ).toEqual(O.some(["TakenBack", "Updated", "TakenBack", "NotImported"]))
     })
   )
   it("a row a take-back kept says why in his words: the SKU had changed since, so it was kept", () => {

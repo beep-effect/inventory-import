@@ -9,6 +9,8 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import * as English from "@beep/locale/English"
+
 import { englishReason, englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -38,7 +40,7 @@ import { act, changedOf, labelOf } from "@inventory/review/Draft/Act.rules"
 import { result } from "@inventory/review/Draft/Confirm.rules"
 import { count } from "@inventory/review/Draft/Counts.rules"
 import { restored, saved } from "@inventory/review/Draft/DraftStart.rules"
-import { columnFor } from "@inventory/review/Draft/DraftWords.rules"
+import { columnFor, kindsOf, putBackSentence } from "@inventory/review/Draft/DraftWords.rules"
 import { waitingGroups } from "@inventory/review/Draft/Groups.rules"
 import { fixableBy } from "@inventory/review/Draft/Standing.rules"
 import { viewRows } from "@inventory/review/Draft/Standing.rules"
@@ -413,6 +415,39 @@ describe("the screen and the server apply decisions the same way", () => {
 })
 
 const heading = "sku,name,category,uom,unit_cost"
+
+describe("a row put back while its rival is kept, on the import's own rows", () => {
+  it.effect(
+    "stays out here and on the server, and the message says so and names the kept row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const table = yield* stage(
+        new File([`${heading}\nABC-0001,One,packaging,EA,1.00\nABC-0001,Two,packaging,EA,2.00\n`], "items.csv")
+      )
+      const s = screen(table, "Propose", [])
+      const [first, second] = A.map(s.derive().rows, ({ id }) => id)
+      assertDefined(first)
+      assertDefined(second)
+      s.press({ type: "Keep" as const, rowId: first })
+      s.press({ type: "LeaveOut" as const, rowIds: [first] })
+      s.press({ type: "LeaveOut" as const, rowIds: [second] })
+      const told = (rowId: string) => {
+        s.press({ type: "PutBack" as const, rowId })
+        const said = putBackSentence(English.words)
+        return A.map(
+          A.filter(s.agree().views, ({ row }) => row.id === rowId),
+          (view) => [view.status, said({ view, kinds: kindsOf(regionKinds), words: defaultReviewWords })]
+        )
+      }
+      expect(told(first)).toEqual([["Ready", "Row put back"]])
+      expect(told(second)).toEqual([
+        [
+          "Out",
+          "Row 3 stays out. SKU ABC-0001 is also on row 2 with different values. Row 2 was kept, so this row is left out."
+        ]
+      ])
+    })
+  )
+})
 
 describe("a row discontinued yet active, on the screen", () => {
   it.effect(

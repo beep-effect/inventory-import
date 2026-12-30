@@ -612,7 +612,7 @@ export const walkedOnce: {
       restored: walk.restored,
       kept: walk.kept + walk.keptReplaced
     })
-    const outcomes = now.outcomes.pipe(HashMap.get(write.importId), O.map(A.map(afterWalk(walk))))
+    const outcomes = now.outcomes.pipe(HashMap.get(write.importId), O.map(afterWalk(walk)))
     // The take-back's command id, which every confirm it reversed holds: the press its line says.
     const takeBack = O.flatMap(A.head(reversed), (batch) => batch.takeBack)
     const line = O.flatMap(takeBack, (undo) =>

@@ -28,6 +28,7 @@ import { parse } from "yaml"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { requiredNames } from "../src/commands/Ci/Census.rules.ts"
 import { workflowsFolder } from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
@@ -43,6 +44,8 @@ class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
 
 class Job extends S.Opaque<Job, { readonly brand: unique symbol }>()(
   S.Struct({
+    name: S.optionalKey(S.String),
+    if: S.optionalKey(S.String),
     environment: S.optionalKey(S.String),
     steps: S.Array(Step).pipe(S.optionalKey)
   })
@@ -332,6 +335,28 @@ const expectedOn = (run: Run) => (name: string) => {
 }
 
 const byName = Str.Order
+
+layer(here)("the two required names of fleet-ci.yml", (it) => {
+  it.effect(
+    "start on every run but a push to main, where nothing waits for them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const { jobs } = yield* ciWorkflow()
+      for (const required of requiredNames) {
+        const job = yield* Effect.fromOption(A.findFirst(R.values(jobs), (one) => one.name === required)).pipe(
+          Effect.orDie
+        )
+        // Without `always()` GitHub skips the job when one it waits for is red, and a skipped required job counts as passed.
+        expect(job.if, required).toMatch(/^\$\{\{ always\(\) && /)
+        const condition = Str.replace("always()", "always")(job.if ?? "")
+        for (const { run, github } of runs) {
+          const starts = evaluate({ github, always: true })(condition)
+          const toMain = github.event_name === "push" && github.ref === "refs/heads/main"
+          expect(O.map(starts, truthy), `${required}, ${run}`).toEqual(O.some(!toMain))
+        }
+      }
+    })
+  )
+})
 
 layer(here)("the shared cache in prepare-release.yml", (it) => {
   it.effect(
