@@ -44,8 +44,8 @@ export class ShapeQuestion extends S.Opaque<ShapeQuestion, { readonly brand: uni
     handle: S.optionalKey(place).pipe(S.annotateKey({ description: "The Shape the place belongs to" })),
     // literal-case: Electric's own spelling of its parameter.
     live: S.optionalKey(S.Literal("true")).pipe(S.annotateKey({ description: "Wait for the next change" })),
-    cursor: S.optionalKey(S.String.check(S.isPattern(/^\d{1,20}$/))).pipe(
-      S.annotateKey({ description: "What Electric gave the last request that waited" })
+    cursor: S.optionalKey(S.String.check(S.isPattern(/^\d{0,20}$/))).pipe(
+      S.annotateKey({ description: "What Electric gave the last request that waited; empty on the first that waits" })
     ),
     expired_handle: S.optionalKey(place).pipe(S.annotateKey({ description: "A Shape Electric no longer has" })),
     "cache-buster": S.optionalKey(S.String.check(S.isPattern(/^[\w.-]{1,64}$/))).pipe(

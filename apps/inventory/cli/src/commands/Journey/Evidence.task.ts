@@ -118,19 +118,27 @@ export const publishEvidence = Effect.fn("journey.publishEvidence")(function* ({
  *
  * @category programs
  */
-export const captureFailure = (input: { readonly page: Page; readonly folder: string; readonly otherTab?: boolean }) =>
+export const captureFailure = ({
+  page,
+  folder,
+  picture = "failure"
+}: {
+  readonly page: Page
+  readonly folder: string
+  readonly picture?: string
+}) =>
   Effect.addFinalizer((exit) =>
     Exit.match(exit, {
       onSuccess: () => Effect.void,
       onFailure: () =>
-        input.page.isClosed()
+        page.isClosed()
           ? Effect.void
           : step(() =>
-              input.page.screenshot({
-                path: `${input.folder}/${input.otherTab === true ? "failure-other-tab" : "failure"}.png`,
+              page.screenshot({
+                path: `${folder}/${picture}.png`,
                 timeout: 3000,
                 animations: "disabled",
-                mask: [input.page.locator("input, textarea, [contenteditable=true]")]
+                mask: [page.locator("input, textarea, [contenteditable=true]")]
               })
             ).pipe(
               Effect.catch(() => Console.warn("The failure screenshot was unavailable.")),

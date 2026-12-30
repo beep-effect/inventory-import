@@ -25,7 +25,7 @@ import { differences, sampleFile, seenLines } from "./ImportSample.rules.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import { Journey } from "./Journey.service.ts"
-import { itemsLine, step, stepLimit } from "./Sample.task.ts"
+import { itemSaved, itemsLine, step, stepLimit } from "./Sample.task.ts"
 import { activityRow, openItemsTab } from "./TakeBack.command.ts"
 import { itemsListed, takeBackWords } from "./TakeBack.rules.ts"
 import { lateWords, noBrowser, stoppedWords } from "./TwoReviewers.rules.ts"
@@ -48,7 +48,7 @@ const changeCost = Effect.fn("journey.kept.changeCost")(function* (input: {
   if (original === editedCost) return yield* JourneyFailed.make({ message: "The sample already has the edited cost" })
   yield* step(() => cost(page).fill(editedCost))
   yield* step(() => page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click())
-  yield* step(() => page.getByText(`Saved ${sku}`, { exact: true }).waitFor({ timeout: stepLimit }))
+  yield* itemSaved(page)(sku)
   return id
 })
 

@@ -16,6 +16,13 @@ import { RelayOutcome } from "@inventory/catalog-domain/Comparison/values/RelayO
 import type { FeedSecrets } from "./Feed.schema.ts"
 
 /**
+ * Said where a command needs the feed and it does not answer.
+ *
+ * @category constants
+ */
+export const feedAbsent = "The inventory feed is not up. Start it with bun run beep app feed up."
+
+/**
  * The variables the feed's compose file asks for.
  *
  * @category converting

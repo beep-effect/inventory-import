@@ -27,8 +27,7 @@ import {
   seenLines
 } from "../src/commands/Journey/ImportSample.rules.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
-import { Journey } from "../src/commands/Journey/Journey.service.ts"
-import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
+import { built, cliOf, journeyServices, noTools, ranIn } from "./support/folder.ts"
 
 /** What the journey reads on the messy sample against a fresh Dev stack. */
 const seen: Seen = {
@@ -139,7 +138,7 @@ describe("preview credentials", () => {
       for (const name of ["import-sample", "take-back"]) {
         const ran = yield* ranIn({
           tree: {},
-          run: journey(["journey", name, "--origin", "https://example.org", "--preview"]).pipe(built(Journey.layer)),
+          run: journey(["journey", name, "--origin", "https://example.org", "--preview"]).pipe(built(journeyServices)),
           tools: noTools,
           env: {}
         })
@@ -164,7 +163,7 @@ describe("import-sample, run through its command line", () => {
         const ran = yield* ranIn({
           tree: {},
           run: journey(["journey", "import-sample", "--origin", "http://localhost:1337", ...flags]).pipe(
-            built(Journey.layer)
+            built(journeyServices)
           ),
           tools: noTools,
           env: R.singleton("CHROME_PATH", "/nope")

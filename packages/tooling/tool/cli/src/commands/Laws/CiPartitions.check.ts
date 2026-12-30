@@ -423,6 +423,7 @@ interface Holding {
 /** Browser journey commands kept for local or manual verification and excluded from CI partition coverage. */
 const localOnlyJourneys: R.ReadonlyRecord<string, string> = {
   ImportSample: "local sample-import verification run by hand or by the qa agent",
+  InventoryComparisonFeed: "local inventory feed verification in Docker run by hand or by the qa agent",
   ItemEditor: "local item-editor verification run by hand or by the qa agent",
   OfflineImportDraft: "local offline draft verification run by hand or by the qa agent",
   TakeBack: "local take-back verification run by hand or by the qa agent",
