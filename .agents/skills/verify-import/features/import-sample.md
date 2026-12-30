@@ -51,6 +51,6 @@ exercise the built-in sample button, or use `journey take-back` when the invento
 ## Check repeated imports on a disposable site
 
 Run `bun run beep app journey import-series` with Chromium available. It launches its own empty Dev stack,
-imports the built-in sample, uploads two fresh copies, and takes back a fourth import. A separate browser
+imports the built-in sample, uploads a fresh copy, and takes back a third import. A separate browser
 checks the inventory count and reloads the original TJF-4602 to compare its stored identity. The final
-465 items disappear when the stack exits. Open the printed evidence folder to inspect each attempt.
+310 items disappear when the stack exits. Open the printed evidence folder to inspect each attempt.

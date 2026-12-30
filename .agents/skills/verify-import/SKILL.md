@@ -16,7 +16,7 @@ Cleanup, Helpers, and a feature map in [`features/`](features/README.md). Its fi
 ## Two ways to run it
 
 - **On a fresh database** (the default): `bun run beep app journey import-series`. It starts its own empty stack, puts
-  the seeded test accounts in their organizations, drives the sample file as [Drive](#drive) describes, goes on to three
+  the seeded test accounts in their organizations, drives the sample file as [Drive](#drive) describes, goes on to two
   more imports and a take-back, and stops the stack. Run step 1 of Launch first, skip the rest of Launch and Doctor,
   then look at the evidence and confirm with `leftovers stacks` that nothing is left.
 - **On a stack you keep running**, to look at a screen by hand or to drive one journey against it: Launch, Doctor,
@@ -91,7 +91,7 @@ bun run beep app journey import-sample --origin <origin>               # the sam
 bun run beep app journey import-sample --origin <origin> --repeatable  # it was, or you do not know
 ```
 
-`import-series` runs the first form on its fresh stack, then the second one twice. Both make the checks below. The
+`import-series` runs the first form on its fresh stack, then the second one, then `take-back`. Both make the checks below. The
 second uploads a copy of the sample with its own name and fresh SKUs, and also checks that Items grew by 155.
 
 It opens Chromium (the one `CHROME_PATH` names, or the system's), and does what a person does: on the first screen it
@@ -110,7 +110,7 @@ What it checks: the Review's outcomes add up to its All, and All is the rows rea
 counted Ready; the Result step's Imported (and Updated) is what the confirm said; the Result step's Not imported,
 Imported, Updated and Already there add up to its All, which is the rows read; and no page threw.
 
-`import-series` ends with `import-series PASS  0 → 155 → 310 → 465 → 620 → 465, TJF-4602 preserved. Evidence in <folder>`.
+`import-series` ends with `import-series PASS  0 → 155 → 310 → 465 → 310, TJF-4602 preserved. Evidence in <folder>`.
 
 A FAIL is a finding. Report it with the evidence; never change the journey to make it pass.
 
