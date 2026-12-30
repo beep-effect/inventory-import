@@ -18,6 +18,7 @@ Written on 2026-12-30 for the sessions that build [step 5](../PLAN.md#step-5-the
 ## For step 5
 
 - The page still ignores `Unopened`, `Failed.because` and `Owner.access`. It goes on hearing `Unavailable` and a refused request as before.
+- `SavedWork.browser.ts` in the app saves a file already read, a workbook too, and hears why the worker refused. Only the measuring command uses it so far.
 - `Unopened` is posted just before `Unavailable`, on the worker's own port and not on the channel.
 - Sign-out and turning offline access off must also delete the database that `Enrollment.reserve(scope)` names. Until then 8 MB of random bytes stay behind. They hold nothing of the person's. The journey's `privateCounts` leaves the reserve out of its count until then. Count it once the cleanup deletes it.
 - `Owner.access` says how things stood after the last request. It changes to `Writing` after the first change that is saved, not when room appears.

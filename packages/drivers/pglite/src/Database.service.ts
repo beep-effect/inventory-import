@@ -21,7 +21,6 @@ import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 
 import { PGlite } from "@electric-sql/pglite"
 import * as Pg from "drizzle-orm/effect-pglite"
@@ -250,7 +249,7 @@ interface Session {
   readonly applied: number
   readonly db: Pg.EffectPgDatabase
   /** Runs on the one connection, between two transactions. */
-  readonly shorten: Effect.Effect<void, SqlError.SqlError>
+  readonly shorten: Effect.Effect<void, DatabaseFailure>
   readonly scope: Scope.Closeable
   /** None for a database that is not kept in IndexedDB. */
   readonly files: O.Option<SavedFiles>
@@ -278,27 +277,34 @@ const refusalOf = (files: O.Option<SavedFiles>) =>
 // for that only while the log is short.
 const longestLog = 1_000_000
 
-const shortenOn = (sql: SqlClient.SqlClient): Session["shorten"] =>
-  sql`
+const shortenOn = Effect.fn("Database.shorten")(function* (input: {
+  readonly sql: SqlClient.SqlClient
+  readonly files: Session["files"]
+}): Effect.fn.Return<void, DatabaseFailure> {
+  const { files, sql } = input
+  const refused = () => failed({ during: "Transaction", because: refusalOf(files) })
+  const long = yield* sql`
     SELECT 1 AS found FROM pg_control_checkpoint()
     WHERE pg_wal_lsn_diff(pg_current_wal_lsn(), redo_lsn) > ${longestLog}
-  `.pipe(Effect.flatMap((long) => (A.isReadonlyArrayEmpty(long) ? Effect.void : sql`CHECKPOINT`)))
+  `.pipe(Effect.mapError(refused))
+  if (A.isReadonlyArrayNonEmpty(long)) yield* sql`CHECKPOINT`.pipe(Effect.mapError(refused))
+})
 
 const upgraded = Effect.fn("Database.upgraded")(
   function* (
-    input: Pick<Location, "migrations"> & Pick<Session, "access">
+    input: Pick<Location, "migrations"> & Pick<Session, "access" | "files">
   ): Effect.fn.Return<
     Pick<Session, "applied" | "db" | "shorten">,
     unknown,
     PgliteClient.PgliteClient | SqlClient.SqlClient
   > {
-    const { access, migrations } = input
+    const { access, files, migrations } = input
     const changes = yield* PgliteMigrator.run({ loader: migrate(migrations) })
     const sql = yield* SqlClient.SqlClient
     // PostgreSQL refuses every change from here on. Nothing is copied, so a change would only seem to be saved.
     if (access === "Reading") yield* sql`SET default_transaction_read_only = on`
     const db = yield* Pg.makeWithDefaults({ jit: false, paramsInErrors: false })
-    return { db, applied: changes.length, shorten: shortenOn(sql) }
+    return { db, applied: changes.length, shorten: shortenOn({ sql, files }) }
   },
   Effect.catchCause(() => Effect.fail(upgradeFailed()))
 )
@@ -316,7 +322,10 @@ const begin = Effect.fn("Database.begin")(function* (input: {
     : O.none()
   const opened = yield* Layer.buildWithScope(connection({ dataDir, files }), scope).pipe(
     Effect.flatMap((client) =>
-      admit(migrations.length).pipe(Effect.andThen(upgraded({ access, migrations })), Effect.provideContext(client))
+      admit(migrations.length).pipe(
+        Effect.andThen(upgraded({ access, files, migrations })),
+        Effect.provideContext(client)
+      )
     ),
     Effect.mapError(({ during }) => failed({ during, because: refusalOf(files) })),
     Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause)))
@@ -396,8 +405,7 @@ const shortenLogOn = Effect.fn("Database.shortenLog")(function* (
   const held = yield* Ref.get(current)
   const session = usable(held)
   if (O.isNone(session) || session.value.access === "Reading") return
-  const { files, shorten } = session.value
-  yield* shorten.pipe(Effect.mapError(() => failed({ during: "Transaction", because: refusalOf(files) })))
+  yield* session.value.shorten
 })
 
 const noReserve = { keep: Effect.void, giveUp: Effect.void }

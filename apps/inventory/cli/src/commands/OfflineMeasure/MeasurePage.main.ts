@@ -27,8 +27,6 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
-import type { RefusedBecause } from "@inventory/catalog-local/Draft"
-import { Enrollment, Reply, Source } from "@inventory/catalog-local/Draft"
 import { readLocalFile } from "@inventory/catalog-web/Reading/LocalFile.rules"
 import type { LocalFile } from "@inventory/catalog-web/Reading/values/LocalFile.value"
 import { MemberKey } from "@inventory/kernel/Member"
@@ -41,6 +39,7 @@ import type { Operation, Owner } from "../../../../src/web/Offline/Owner.browser
 import { connect, operation } from "../../../../src/web/Offline/Owner.browser.ts"
 import type { Access } from "../../../../src/web/Offline/Permission.browser.ts"
 import { authorize } from "../../../../src/web/Offline/Permission.browser.ts"
+import { hearRefusals, stage } from "../../../../src/web/Offline/SavedWork.browser.ts"
 import { cutoff } from "../../../../src/web/Offline/values/OfflineIndex.value.ts"
 import type { OfflineRefusal } from "../../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { Prepared } from "../../../../src/web/Offline/values/Prepared.value.ts"
@@ -69,7 +68,7 @@ const connected = MutableRef.make(O.none<{ readonly owner: Owner; readonly acces
 const saved = MutableRef.make(O.none<Draft>())
 const table = MutableRef.make(O.none<StagedTable>())
 /** The worker's own word for its last refusal. The app's page does not pass it on yet. */
-const refusedBecause = MutableRef.make(O.none<RefusedBecause>())
+const refusedBecause = MutableRef.make(O.none<string>())
 
 const held = <T>(input: { readonly ref: MutableRef.MutableRef<O.Option<T>>; readonly reason: string }) =>
   Effect.suspend(() => input.ref.pipe(MutableRef.get, Effect.fromOption)).pipe(
@@ -150,11 +149,10 @@ const look = Effect.gen(function* () {
 const open = Effect.gen(function* () {
   const access = yield* authorize({ expected: O.none(), write: false })
   const { feed, row } = access
-  new BroadcastChannel(Enrollment.channel(row.enrollment)).onmessage = (event: MessageEvent<unknown>) =>
-    Reply.decodeUnknownOption(event.data).pipe(
-      O.filter(Reply.guards.Failed),
-      O.map(({ because }) => MutableRef.set(refusedBecause, O.some(because)))
-    )
+  hearRefusals({
+    enrollment: row.enrollment,
+    heard: (because) => MutableRef.set(refusedBecause, O.some(because))
+  })
   const owner = yield* connect({
     enrollment: row.enrollment,
     feed,
@@ -212,12 +210,11 @@ const keepAlone = Effect.gen(function* () {
   const { owner } = yield* held({ ref: connected, reason: "The worker is not open" })
   const file = yield* chosenFile
   const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
-  const { chunks, start } = yield* readLocalFile({ file, sheet: O.none(), key, onProgress: constVoid })
-  const source = yield* Source.makeEffect({ id: SecureRandom.uuidV4Unsafe(), start, chunks })
-  const draft = yield* owner.send(operation({ _tag: "Stage", source }))
+  const found = yield* readLocalFile({ file, sheet: O.none(), key, onProgress: constVoid })
+  const draft = yield* stage({ owner, file: found })
   return yield* Effect.fromOption(draft).pipe(
     Effect.mapBoth({
-      onSuccess: (found) => Struct.assign(keep(found), { rows: O.some(found.source.start.rowCount) }),
+      onSuccess: (kept) => Struct.assign(keep(kept), { rows: O.some(kept.source.start.rowCount) }),
       onFailure: NotReady.because("No draft was saved")
     })
   )
