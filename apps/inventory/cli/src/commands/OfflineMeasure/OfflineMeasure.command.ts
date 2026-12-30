@@ -102,8 +102,8 @@ const fileCommand = Command.make(
 )
 
 const itemsFlag = Flag.Int("items").pipe(
-  Flag.withDescription("How many items the copied inventory holds"),
-  Flag.filter(Num.between({ minimum: 1, maximum: 20_000 }), () => "Give 1 to 20,000 items."),
+  Flag.withDescription("How many items the copied inventory holds. With 0 there is no feed"),
+  Flag.filter(Num.between({ minimum: 0, maximum: 20_000 }), () => "Give 0 to 20,000 items."),
   Flag.withDefault(20_000)
 )
 
@@ -115,8 +115,11 @@ const spaceCommand = Command.make(
     yield* printed(SpaceReading.encodeJson(reading))
   }, Effect.catchTags(failures()))
 ).pipe(
-  Command.withDescription("Fill the browser's storage and print what saving and dropping the copied inventory do"),
-  example({ words: "", does: "Prints what a save does when full, before and after the copied inventory is dropped" })
+  Command.withDescription("Fill the browser's storage and print what saving, reading and reloading do then"),
+  examples([
+    { words: "", does: "Prints what a save does when full, with a copied inventory and its feed" },
+    { words: "--items 0", does: "Prints the same without a feed" }
+  ])
 )
 
 /**

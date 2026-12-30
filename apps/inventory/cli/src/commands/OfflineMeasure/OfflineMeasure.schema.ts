@@ -328,7 +328,7 @@ export declare namespace Attempt {
 }
 
 /**
- * What saving and releasing the copied inventory did when storage was full
+ * What saving, reading and reloading did when storage was full
  *
  * @see {@link SpaceReading.Encoded} for the record as it is printed
  * @category models
@@ -341,7 +341,7 @@ export class SpaceReading extends S.Opaque<SpaceReading, { readonly brand: uniqu
     attempts: S.Array(Attempt).annotateKey({ description: "What was tried, in order" })
   }).pipe(
     $I.annotate("SpaceReading", {
-      description: "What saving and releasing the copied inventory did when storage was full"
+      description: "What saving, reading and reloading did when storage was full"
     })
   )
 ) {

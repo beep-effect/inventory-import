@@ -954,7 +954,7 @@ Measure what a file costs the offline import, in Chromium on this Linux machine
 | --- | --- |
 | `bun run beep app offline-measure sample` | Measure the clean 25-row sample and print one record as JSON |
 | `bun run beep app offline-measure file` | Measure a synthetic file of a given row count and print one record as JSON |
-| `bun run beep app offline-measure space` | Fill the browser's storage and print what saving and dropping the copied inventory do |
+| `bun run beep app offline-measure space` | Fill the browser's storage and print what saving, reading and reloading do then |
 
 ## `bun run beep knowledge`
 

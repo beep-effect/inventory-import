@@ -30,6 +30,21 @@ import { syntheticInventory } from "./SyntheticInventory.task.ts"
 const moreEdits = 9
 
 /**
+ * Load the page, also a second time in the same browser, and choose the file on it.
+ *
+ * @category programs
+ */
+export const loaded = Effect.fn("OfflineMeasure.loaded")(function* (input: {
+  readonly session: Session
+  readonly path: string
+}): Effect.fn.Return<void, JourneyFailed | StepThrew> {
+  const { path, session } = input
+  yield* session.navigate
+  yield* step(() => session.page.waitForFunction(() => "offlineMeasure" in window))
+  yield* step(() => session.page.locator("input[type=file]").setInputFiles(path))
+})
+
+/**
  * Open the page in a session and give it the file, as a person's choice does.
  *
  * @category programs
@@ -39,9 +54,7 @@ export const opened = Effect.fn("OfflineMeasure.opened")(function* (input: {
   readonly path: string
 }): Effect.fn.Return<Session, JourneyFailed | StepThrew, Scope.Scope> {
   const session = yield* input.profile.open(false)
-  yield* session.navigate
-  yield* step(() => session.page.waitForFunction(() => "offlineMeasure" in window))
-  yield* step(() => session.page.locator("input[type=file]").setInputFiles(input.path))
+  yield* loaded({ session, path: input.path })
   return session
 })
 
