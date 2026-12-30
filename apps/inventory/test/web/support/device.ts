@@ -100,6 +100,8 @@ interface Device {
   readonly holdAnswer: () => Gate
   /** Holds the next check of the browser's storage. */
   readonly holdProof: () => Gate
+  /** Holds the worker's next answer to a request, once it has done what was asked. */
+  readonly holdReply: () => Gate
   /** Says whether the browser has room left to save anything. */
   readonly hasRoom: (room: boolean) => void
   /** Why the worker says that a press changed nothing. */
@@ -239,8 +241,9 @@ const serving = (input: {
   readonly workers: Device["workers"]
   readonly hear: (command: Request["command"]) => void
   readonly post: (message: Parameters<Listener>[0]) => void
+  readonly reply: (send: () => void) => void
 }) => {
-  const { draft, hear, kept, post, shared, start, workers } = input
+  const { draft, hear, kept, post, reply, shared, start, workers } = input
   const { enrollment } = start
   const owner = SecureRandom.uuidV4Unsafe()
   const running = MutableRef.make(true)
@@ -262,17 +265,21 @@ const serving = (input: {
         shared,
         O.map((now) => Struct.assign(now, { sharing: Struct.assign(now.sharing, { paused: false }) }))
       )
-    say(
-      Reply.cases.Saved.make({
-        enrollment,
-        owner,
-        id,
-        tab,
-        draft: O.some(draft),
-        sharing: MutableRef.get(shared),
-        kept: MutableRef.get(kept)
-      })
-    )
+    reply(() => {
+      const sharing = MutableRef.get(shared)
+      if (!MutableRef.get(running)) return
+      say(
+        Reply.cases.Saved.make({
+          enrollment,
+          owner,
+          id,
+          tab,
+          draft: O.some(draft),
+          sharing,
+          kept: MutableRef.get(kept)
+        })
+      )
+    })
   }
   channel.onmessage = (event: MessageEvent<unknown>) => {
     if (!serves()) return
@@ -353,6 +360,10 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
   const fork = Effect.runForkWith(services)
   const answers = turnstile()
   const proofs = turnstile()
+  const replies = turnstile()
+  const reply = (send: () => void) => {
+    fork(replies.pass.pipe(Effect.map(send)))
+  }
   const bytes = yield* Effect.promise(() => sample.arrayBuffer())
   const hash = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes))
   const meta = { content: sample.size + "-" + Hex.encode(new Uint8Array(hash)) }
@@ -370,7 +381,7 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
         fork(proofs.pass.pipe(Effect.map(() => post({ data: "Verified", ports: [] }))))
         return
       }
-      const { stop, worker } = serving({ start, draft, shared, kept, workers, hear, post })
+      const { stop, worker } = serving({ start, draft, shared, kept, workers, hear, post, reply })
       workers.push(worker)
       MutableRef.set(this.#stop, stop)
     }
@@ -422,6 +433,7 @@ export const openDevice = Effect.fnUntraced(function* (): Effect.fn.Return<Devic
     asked,
     holdAnswer: answers.hold,
     holdProof: proofs.hold,
+    holdReply: replies.hold,
     hasRoom,
     kept,
     workers,

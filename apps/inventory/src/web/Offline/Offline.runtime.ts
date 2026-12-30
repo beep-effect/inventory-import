@@ -32,7 +32,7 @@ import { disable, resumeCleanup } from "./Cleanup.browser.ts"
 import { comparisonPace } from "./Comparing.data.ts"
 import { compareRound } from "./Comparing.rules.ts"
 import { recheck } from "./Enrollment.browser.ts"
-import { record, recordSharing, restore } from "./Files.browser.ts"
+import { record, recordPress, recordSharing, restore } from "./Files.browser.ts"
 import { indexKey } from "./Index.data.ts"
 import type { Operation, Owner, Saved } from "./Owner.browser.ts"
 import { connect, operation } from "./Owner.browser.ts"
@@ -109,6 +109,8 @@ let waiting = O.none<{ readonly scope: string; readonly action: Operation }>()
 // The grant the server answered for since this page was opened. Another one may show the draft, and sends nothing.
 let checked = O.none<string>()
 let notified = O.none<number>()
+// A pause another tab saved under this page's grant. Only a new grant can end it.
+let pausedElsewhere = false
 let takeover = false
 let generation = 0
 let comparing = false
@@ -119,6 +121,7 @@ const retire = () => {
   comparing = false
   watching = O.none()
   notified = O.none()
+  pausedElsewhere = false
   takeover = false
   O.map(live, (owner) => owner.close())
   live = O.none()
@@ -126,7 +129,7 @@ const retire = () => {
   localRegistry.set(kept, O.none())
 }
 const shared = () => localRegistry.get(sharing)
-const accessNow = (access: Access) => heldBack({ access, shared: shared() })
+const accessNow = (access: Access) => (pausedElsewhere ? withPause(access) : heldBack({ access, shared: shared() }))
 // Stored costs and vendors leave the page with the access that showed them.
 const forgetComparison = () => {
   comparedScope = O.none()
@@ -265,6 +268,7 @@ const read = (input: {
             O.exists(draft, (saved) => saved.source.id === command.id && saved.revision === command.revision)
         )
         waiting = O.none()
+        keepReport({ expected: access.row.enrollment, read: true })
         const message = O.map(retry, () => "Not saved. Your last change is still in this tab.")
         show(View.Workspace({ access: accessNow(access), draft, message, busy: false, retry }))
         refresh()
@@ -292,20 +296,23 @@ const notice = (revision: number) => {
   refresh()
 }
 
-// The atom follows every report at once. The page's own record follows once the first read may have been drawn.
-const heard = (input: { readonly expected: Enrollment; readonly report: O.Option<SharedDraft> }) => {
-  const { expected, report } = input
-  localRegistry.set(sharing, report)
-  if (O.isNone(live) || O.isNone(report)) return
-  O.map(workspace(), (state) => show(View.Workspace({ ...state, access: accessNow(state.access) })))
+const keepReport = (input: { readonly expected: Enrollment; readonly read: boolean }) =>
   run(
-    recordSharing({ expected, latest: shared }).pipe(
+    recordSharing({ ...input, latest: shared }).pipe(
       Effect.ignore({
         log: "Debug",
         message: "The page did not save the worker's pause. The next read copies it again."
       })
     )
   )
+
+// The atom follows every report at once. The page's own record follows once the first read may have been drawn.
+const heard = (input: { readonly expected: Enrollment; readonly report: O.Option<SharedDraft> }) => {
+  const { expected, report } = input
+  localRegistry.set(sharing, report)
+  if (O.isNone(live) || O.isNone(report)) return
+  O.map(workspace(), (state) => show(View.Workspace({ ...state, access: accessNow(state.access) })))
+  keepReport({ expected, read: false })
 }
 
 // A press on Resume ended the page's own pause in the recheck before this. The worker's ends here, before any read
@@ -463,20 +470,24 @@ const press = (input: {
 }) => {
   const { held, saving, retry } = input
   const { access, draft, owner } = held
+  const { enrollment } = access.row
   const token = generation
   const save = Effect.gen(function* () {
+    if (O.isSome(shared())) yield* recordPress(enrollment)
     const { failed, message, saved } = yield* reconciled({
       owner,
       saving,
       unsaved: ({ revision }) => O.isSome(retry) && revision === draft.revision
     })
     if (token !== generation) return
+    // The answer's own report is on the page by now and names the choice of this press.
+    keepReport({ expected: enrollment, read: true })
     if (failed) {
       show(View.Workspace({ access: accessNow(access), draft: O.some(draft), busy: false, message, retry }))
       return
     }
     if (O.isNone(saved.draft)) return yield* OfflineRefusal.make({ reason: "Storage" })
-    yield* record({ expected: access.row.enrollment, draft: saved.draft.value, sharing: saved.sharing })
+    yield* record({ expected: enrollment, draft: saved.draft.value, sharing: saved.sharing })
     if (generation !== token) return
     localRegistry.set(kept, saved.kept)
     publish({ access, draft: saved.draft, message })
@@ -589,8 +600,10 @@ const observeIndex = (value: O.Option<string>) => {
   }
   const problem = enrollmentRefusal({ saved: same, expected: watching.value })
   if (O.isSome(problem)) return hide(problem.value)
-  if (O.exists(same, (row) => row.paused))
-    O.map(workspace(), (state) => show(View.Workspace({ ...state, access: withPause(state.access) })))
+  if (O.exists(same, (row) => row.paused)) {
+    pausedElsewhere = true
+    O.map(workspace(), (state) => show(View.Workspace({ ...state, access: accessNow(state.access) })))
+  }
   same.pipe(
     O.flatMap((row) => row.revision),
     O.map(notice)

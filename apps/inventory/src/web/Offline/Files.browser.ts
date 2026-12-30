@@ -92,17 +92,38 @@ export const record = (input: {
  *
  * @category programs
  */
-export const recordSharing = (input: { readonly expected: Enrollment; readonly latest: () => Saved["sharing"] }) =>
+export const recordSharing = (input: {
+  readonly expected: Enrollment
+  readonly latest: () => Saved["sharing"]
+  /** Whether the draft was read since the last press began, so that `latest` names every choice of this browser. */
+  readonly read: boolean
+}) =>
   update({
     expected: input.expected,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
       const latest = input.latest()
       if (O.isNone(latest)) return row
       const paused = row.paused || latest.value.sharing.paused
-      const next = Prepared.make(
-        Struct.assign(row, { pending: unsettled(latest.value), sharedFile: fileOnServer(latest.value), paused })
-      )
+      const pressing = row.pressing && !input.read
+      const sharedFile = pressing ? O.none() : fileOnServer(latest.value)
+      const next = Prepared.make(Struct.assign(row, { pending: unsettled(latest.value), sharedFile, paused, pressing }))
       if (!Eq.equals(next, row)) yield* keep(next)
+      return next
+    })
+  })
+
+/**
+ * Count the file of a shared draft again before a press goes to the worker. Where its reply is lost, nothing else tells
+ * the sign-out of a choice that only this browser has. {@link recordSharing} ends it once the draft was read again.
+ *
+ * @category programs
+ */
+export const recordPress = (expected: Enrollment) =>
+  update({
+    expected,
+    run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
+      const next = Prepared.make(Struct.assign(row, { sharedFile: O.none<string>(), pressing: true }))
+      yield* keep(next)
       return next
     })
   })

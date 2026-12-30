@@ -120,6 +120,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
         revision: O.flatMap(stored, (entry) => entry.revision),
         pending: O.match(stored, { onNone: () => 0, onSome: (entry) => entry.pending }),
         sharedFile: O.flatMap(stored, (entry) => entry.sharedFile),
+        pressing: O.exists(stored, (entry) => entry.pressing),
         paused: O.exists(stored, (entry) => entry.paused),
         clearing: false,
         locked: false

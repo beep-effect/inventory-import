@@ -402,8 +402,66 @@ describe("a viewer's answer that comes after another tab has checked again", () 
   )
 })
 
+/** A viewer's answer held in one tab, while another one was granted an editor's. */
+const heldViewer = Effect.fnUntraced(function* (device: Device): Effect.fn.Return<{
+  readonly late: Tab
+  readonly other: Tab
+  readonly answer: ReturnType<Device["holdAnswer"]>
+}> {
+  const late = yield* openTab({ online: true })
+  const other = yield* openTab({ online: false })
+  MutableRef.set(device.site, viewer)
+  const answer = yield* checkSlowly({ device, tab: late })
+  MutableRef.set(device.site, editor)
+  return { late, other, answer }
+})
+const typed = (device: Device) => operation(Command.cases.Continue.make({ id: device.draftId, revision: 0 }))
+
+describe("a late pause that comes while the other tab is busy", () => {
+  // Breaks when a pause heard before the draft is on screen is forgotten.
+  it.live(
+    "shows in a tab that is still opening its worker",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const { answer, late, other } = yield* heldViewer(device)
+      const reply = device.holdReply()
+      other.runtime.openWorkspace("Recheck")
+      yield* reply.reached
+      yield* answer.release
+      yield* late.opened
+      expect(isPaused(device)).toBe(true)
+      other.hearIndex()
+      yield* reply.release
+      yield* other.opened
+      expect(seen(other)).toEqual(readOnly)
+    })
+  )
+
+  // Breaks when the end of a press draws with the access the press began with.
+  it.live(
+    "still shows when a press ends that was under way",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const { answer, late, other } = yield* heldViewer(device)
+      yield* checkAgain(other)
+      const reply = device.holdReply()
+      other.runtime.send(typed(device))
+      yield* reply.reached
+      yield* answer.release
+      yield* late.opened
+      other.hearIndex()
+      yield* reply.release
+      yield* other.opened
+      expect(seen(other)).toEqual(readOnly)
+      // The person's own Resume gives a new grant, and nothing of the old one is remembered.
+      other.runtime.resumeSharing()
+      yield* other.opened
+      expect(seen(other)).toEqual(editing)
+    })
+  )
+})
+
 describe("a press that could not be saved", () => {
-  const typed = (device: Device) => operation(Command.cases.Continue.make({ id: device.draftId, revision: 0 }))
   const retry = ({ runtime }: Tab) =>
     O.some(runtime.localRegistry.get(runtime.view)).pipe(
       O.filter(runtime.View.$is("Workspace")),
@@ -512,6 +570,78 @@ describe("signing out", () => {
       yield* checkAgain(tab)
       const later = yield* lost
       expect(later).toEqual({ files: 0, decisions: 0 })
+    })
+  )
+
+  const sharedDevice = Effect.fnUntraced(function* (): Effect.fn.Return<{
+    readonly device: Device
+    readonly tab: Tab
+  }> {
+    const device = yield* openDevice()
+    MutableRef.set(device.shared, O.some(sharedWith({ device, paused: false, deliveries: [] })))
+    const tab = yield* openTab({ online: true })
+    yield* until(() => O.exists(device.row(), ({ sharedFile }) => O.isSome(sharedFile)))
+    return { device, tab }
+  })
+
+  // Breaks when the file is not counted before a press goes out: its choice is then erased without a question.
+  it.live(
+    "asks when the reply to a saved press was lost and the next check has no answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* sharedDevice()
+      const before = yield* lost
+      expect(before).toEqual({ files: 0, decisions: 0 })
+      const reply = device.holdReply()
+      tab.runtime.send(typed(device))
+      yield* reply.reached
+      MutableRef.set(device.site, { kind: "NoAnswer" })
+      yield* checkAgain(tab)
+      yield* reply.release
+      expect(["Locked", "Offline"]).toContain(seen(tab))
+      const after = yield* lost
+      expect(after).toEqual({ files: 1, decisions: 0 })
+    })
+  )
+
+  // Breaks when a report from before the press says again that the server has everything, or when none does after it.
+  it.live(
+    "counts the file until a press has ended, whatever the sender reports meanwhile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* sharedDevice()
+      const reply = device.holdReply()
+      tab.runtime.send(typed(device))
+      yield* reply.reached
+      const unsent = ChoiceDelivery.cases.Unsent.make({})
+      lastWorker(device).tell(sharedWith({ device, paused: false, deliveries: [unsent] }))
+      yield* until(() => O.exists(device.row(), ({ pending }) => pending === 1))
+      const during = yield* lost
+      expect(during).toEqual({ files: 1, decisions: 1 })
+      lastWorker(device).tell(sharedWith({ device, paused: false, deliveries: [] }))
+      yield* until(() => O.exists(device.row(), ({ pending }) => pending === 0))
+      const settled = yield* lost
+      expect(settled).toEqual({ files: 1, decisions: 0 })
+      yield* reply.release
+      yield* tab.opened
+      yield* until(() => O.exists(device.row(), ({ sharedFile }) => O.isSome(sharedFile)))
+      const after = yield* lost
+      expect(after).toEqual({ files: 0, decisions: 0 })
+    })
+  )
+
+  // Breaks when only the end of a press lets the file go: one interrupted press then asks at every sign-out.
+  it.live(
+    "stops counting the file once the draft was read again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* sharedDevice()
+      const reply = device.holdReply()
+      tab.runtime.send(typed(device))
+      yield* reply.reached
+      tab.runtime.openWorkspace("Local")
+      yield* reply.release
+      yield* tab.opened
+      yield* until(() => O.exists(device.row(), ({ sharedFile }) => O.isSome(sharedFile)))
+      const after = yield* lost
+      expect(after).toEqual({ files: 0, decisions: 0 })
     })
   )
 })
