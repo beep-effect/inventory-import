@@ -18,22 +18,29 @@ import { DatabaseFailure } from "@beep/pglite/Database"
 
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { FileKind } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 
 import { Draft, Intent, Source } from "../Draft.schema.ts"
+import { DraftUnreadable } from "./draftUnreadable.ts"
 import { privateDraft } from "./privateDraft.ts"
 import { privatePiece } from "./privatePiece.ts"
 import { privatePress } from "./privatePress.ts"
 
 const refused = () => DatabaseFailure.make({ during: "Transaction" })
 const query = Effect.mapError(refused)
+const unreadable = () => DraftUnreadable.make({})
+const stored = Effect.mapError(unreadable)
+
+/** Which reader made the rows. An earlier version refuses a number it does not know, before it reads the draft. */
+const readerOf = FileKind.match({ Csv: () => 1, Xlsx: () => 2 })
 
 const sourceFrom = Effect.fnUntraced(function* (input: {
   readonly tx: Builders
   readonly id: Uuid
   readonly head: string
-}): Effect.fn.Return<Source, DatabaseFailure | S.SchemaError> {
+}): Effect.fn.Return<Source, DatabaseFailure | DraftUnreadable> {
   const { tx, id, head } = input
-  const start = yield* Source.Head.decodeEffect(head)
+  const start = yield* Source.Head.decodeEffect(head).pipe(stored)
   const pieces = yield* tx
     .select()
     .from(privatePiece)
@@ -41,9 +48,11 @@ const sourceFrom = Effect.fnUntraced(function* (input: {
     .orderBy(asc(privatePiece.seq))
     .pipe(query)
   if (!A.every(pieces, (piece, index) => piece.seq === index && piece.body.length <= maxChunkChars))
-    return yield* refused()
-  const chunks = yield* Effect.forEach(pieces, ({ body }) => Source.Piece.decodeEffect(body), { concurrency: 1 })
-  return yield* Source.makeEffect({ id, start, chunks }).pipe(query)
+    return yield* unreadable()
+  const chunks = yield* Effect.forEach(pieces, ({ body }) => Source.Piece.decodeEffect(body), {
+    concurrency: 1
+  }).pipe(stored)
+  return yield* Source.makeEffect({ id, start, chunks }).pipe(stored)
 })
 
 /**
@@ -54,7 +63,7 @@ const sourceFrom = Effect.fnUntraced(function* (input: {
 export const readSource = Effect.fn("PrivateDraft.readSource")(function* (input: {
   readonly tx: Builders
   readonly id: Uuid
-}): Effect.fn.Return<O.Option<Source>, DatabaseFailure | S.SchemaError> {
+}): Effect.fn.Return<O.Option<Source>, DatabaseFailure | DraftUnreadable> {
   const { tx, id } = input
   const heads = yield* tx.select().from(privateDraft).where(eq(privateDraft.id, id)).pipe(query)
   const head = A.head(heads)
@@ -67,13 +76,13 @@ const opensOnMatch = (draft: Draft): boolean =>
   draft.reviewing && A.isReadonlyArrayNonEmpty(Draft.inputs(draft).missing)
 
 /**
- * The whole draft as it is stored, or none when there is none. A history that does not follow is refused.
+ * The whole draft as it is stored, or none when there is none. A history that does not follow cannot be read.
  *
  * @category getters
  */
 export const readDraft = Effect.fn("PrivateDraft.read")(function* (
   tx: Builders
-): Effect.fn.Return<O.Option<Draft>, DatabaseFailure | S.SchemaError> {
+): Effect.fn.Return<O.Option<Draft>, DatabaseFailure | DraftUnreadable> {
   const heads = yield* tx.select().from(privateDraft).pipe(query)
   const head = A.head(heads)
   if (O.isNone(head)) return O.none()
@@ -85,7 +94,9 @@ export const readDraft = Effect.fn("PrivateDraft.read")(function* (
     .where(eq(privatePress.draft, id))
     .orderBy(asc(privatePress.seq))
     .pipe(query)
-  const history = yield* Effect.forEach(rows, ({ body }) => Intent.FromJson.decodeEffect(body), { concurrency: 1 })
+  const history = yield* Effect.forEach(rows, ({ body }) => Intent.FromJson.decodeEffect(body), {
+    concurrency: 1
+  }).pipe(stored)
   if (
     heads.length !== 1 ||
     cursor > rows.length ||
@@ -106,14 +117,14 @@ export const readDraft = Effect.fn("PrivateDraft.read")(function* (
         )
     )
   )
-    return yield* refused()
+    return yield* unreadable()
   const draft = yield* Draft.makeEffect({
     source,
     revision,
     reviewing,
     pending: A.take(history, cursor),
     redo: A.drop(history, cursor)
-  }).pipe(query)
+  }).pipe(stored)
   return O.some(opensOnMatch(draft) ? Draft.make(Struct.assign(draft, { reviewing: false })) : draft)
 })
 
@@ -130,7 +141,10 @@ export const stage = Effect.fn("PrivateDraft.stage")(function* (input: {
   const head = yield* Source.Head.encodeEffect(source.start)
   const empty = Draft.make({ source, revision: 0, reviewing: false, pending: [], redo: [] })
   const reviewing = A.isReadonlyArrayEmpty(Draft.inputs(empty).missing)
-  yield* tx.insert(privateDraft).values({ id: source.id, head, reviewing }).pipe(query)
+  yield* tx
+    .insert(privateDraft)
+    .values({ id: source.id, head, reviewing, reader: readerOf(source.start.head.kind) })
+    .pipe(query)
   for (const piece of source.chunks) {
     const body = yield* Source.Piece.encodeEffect(piece)
     if (body.length > maxChunkChars) return yield* refused()

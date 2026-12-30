@@ -14,14 +14,19 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
 
-import { Start } from "./Draft.schema.ts"
+import type { UnopenedBecause } from "./Draft.schema.ts"
+import { Enrollment, Start, Unopened } from "./Draft.schema.ts"
 import { InventoryReplica } from "./internal/inventoryReplica.ts"
 import { migrations } from "./internal/migrations.ts"
 import { serve } from "./internal/owner.ts"
 import { privateProbe } from "./internal/privateProbe.ts"
+import { unopenedBecause } from "./internal/refusal.ts"
 
 // The worker shares a DOM project with the page. Its dedicated port is the only authority for a request.
 declare function postMessage(message: string, transfer: ReadonlyArray<MessagePort>): void
+
+/** With 4 MB a save on a full disk was still refused in a real browser. With 8 MB it was stored. */
+const reserveBytes = 8_000_000
 
 const denied = () => DatabaseFailure.make({ during: "Transaction" })
 const check = (write: boolean) =>
@@ -52,14 +57,25 @@ const probe = Effect.fn("PrivateDraft.probe")(function* (
       yield* check(false)
     })
   )
+  // The storage is proved without it. A browser with less room than that can still work, and each start asks again.
+  if (Start.guards.WriteProbe(start))
+    yield* db.keepReserve.pipe(
+      Effect.ignoreCause({ log: "Warn", message: "There was no room for the reserve, so a full disk refuses a save" })
+    )
 })
+
+const refuse = (because: UnopenedBecause) => {
+  self.postMessage(Unopened.make({ because }))
+  self.postMessage("Unavailable")
+}
 
 const open = (start: Start) => {
   const { enrollment } = start
   const database = Database.layer({
     dataDir: `idb://private-csv-${enrollment.scope}`,
     migrations,
-    beforeOpen: check(false)
+    beforeOpen: check(false),
+    reserve: { name: Enrollment.reserve(enrollment.scope), bytes: reserveBytes }
   })
   const layer = InventoryReplica.layer.pipe(
     Layer.provide(Digest.layerWebCrypto),
@@ -76,7 +92,7 @@ const open = (start: Start) => {
       Layer.build,
       Effect.scoped,
       Effect.matchCause({
-        onFailure: () => self.postMessage("Unavailable"),
+        onFailure: (cause) => cause.pipe(unopenedBecause, refuse),
         onSuccess: () => self.postMessage("Verified")
       })
     )
@@ -86,5 +102,5 @@ const open = (start: Start) => {
 self.onmessage = (event: MessageEvent<unknown>) => {
   self.onmessage = null
   // Without an answer the page would wait for an owner until its time runs out.
-  O.match(Start.decodeUnknownOption(event.data), { onNone: () => self.postMessage("Unavailable"), onSome: open })
+  O.match(Start.decodeUnknownOption(event.data), { onNone: () => refuse("NotOpened"), onSome: open })
 }

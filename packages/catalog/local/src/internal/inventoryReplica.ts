@@ -36,6 +36,7 @@ import { comparisonRow } from "./comparisonRow.ts"
 import { $I } from "./identity.ts"
 import type { ItemRow, MarkerRow } from "./shapeMessage.ts"
 import { FeedKind, FeedRow, ShapeMessage } from "./shapeMessage.ts"
+import { shortenLog } from "./shortenLog.ts"
 
 /** Whether this browser may still read the organization. Asked again inside every transaction. */
 type Guard = Effect.Effect<void, DatabaseFailure>
@@ -409,7 +410,7 @@ export class InventoryReplica extends Context.Service<InventoryReplica, Inventor
         batch,
         guard
       }): Effect.fn.Return<boolean, DatabaseFailure> {
-        return yield* guarded({ guard, run: (tx) => applyBatch({ tx, batch, guard }) })
+        return yield* guarded({ guard, run: (tx) => applyBatch({ tx, batch, guard }) }).pipe(Effect.tap(shortenLog(db)))
       })
       const settle: InventoryReplicaShape["settle"] = Effect.fn("InventoryReplica.settle")(function* ({
         head,
@@ -422,6 +423,7 @@ export class InventoryReplica extends Context.Service<InventoryReplica, Inventor
         const whole = yield* complete(seen).pipe(Effect.provideService(Digest.Digest, crypto), query)
         if (!whole) return "Broken"
         yield* guarded({ guard, run: (tx) => publish({ tx, look: seen, at }) })
+        yield* shortenLog(db)
         return "Verified"
       })
       const discard: InventoryReplicaShape["discard"] = Effect.fn("InventoryReplica.discard")(
