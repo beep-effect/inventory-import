@@ -4,9 +4,9 @@
  * @packageDocumentation
  */
 
-import { useAtomValue } from "@effect/atom-react"
+import { useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Atom from "effect/reactivity/Atom"
 
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
@@ -33,6 +33,7 @@ import {
   focusArrived,
   forgetWorkspace,
   kept,
+  localRegistry,
   openWorkspace,
   questionLeft,
   removedOnline,
@@ -230,17 +231,20 @@ function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
   )
 }
 
-// A link takes no focus by an attribute. React calls this as the link appears, and again once the wish for it comes.
-const focusLink = (link: HTMLAnchorElement | null) => {
-  if (P.isNotNull(link)) link.focus()
-}
+// A link takes no focus by an attribute. The page holds its link here, and the link takes the focus once it is both on
+// the page and wished for, whichever comes first.
+const onlineLink = Atom.make<O.Option<HTMLAnchorElement>>(O.none()).pipe(Atom.keepAlive)
+const linkToFocus = Atom.make((get) => (get(questionLeft) ? get(onlineLink) : O.none<HTMLAnchorElement>()))
+const holdLink = (link: HTMLAnchorElement | null) => localRegistry.set(onlineLink, O.fromNullOr(link))
+const focusLink = O.map((link: HTMLAnchorElement) => link.focus())
 
 /** The site offers offline import no more, and this browser holds no file to finish. */
-function NoNewFiles({ focused }: { readonly focused: boolean }) {
+function NoNewFiles() {
+  useAtomSubscribe(linkToFocus, focusLink, { immediate: true })
   return (
     <div className="flex max-w-xl flex-col items-start gap-3 px-4 py-6 text-sm sm:px-9">
       <p>{noNewFilesNote}</p>
-      <a ref={focused ? focusLink : undefined} className="underline underline-offset-4" href="/" onFocus={focusArrived}>
+      <a ref={holdLink} className="underline underline-offset-4" href="/" onFocus={focusArrived}>
         Import online
       </a>
     </div>
@@ -262,7 +266,7 @@ function DraftOrUpload({ state }: { readonly state: Workspace }) {
         noNewFiles={access.noNewFiles}
       />
     )
-  if (access.noNewFiles && O.isNone(draft)) return <NoNewFiles focused={hasLeft} />
+  if (access.noNewFiles && O.isNone(draft)) return <NoNewFiles />
   return O.isNone(draft) ? (
     <OfflineUpload
       choose={chooseFile}

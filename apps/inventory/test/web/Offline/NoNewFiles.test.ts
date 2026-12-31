@@ -56,6 +56,18 @@ it.effect(
   })
 )
 
+// Breaks when the wish for the focus is read only as the link appears: a file can be gone before its removal is told.
+it.effect(
+  "gives the link the focus where the question is left after the page was drawn",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const draw = yield* drawn
+    draw()
+    localRegistry.set(questionLeft, true)
+    expect(focusedText()).toEqual(O.some("Import online"))
+    expect(localRegistry.get(questionLeft)).toBe(false)
+  })
+)
+
 // Breaks when the link takes the focus of a person who only opened the page.
 it.effect(
   "leaves the focus alone where no question was left",

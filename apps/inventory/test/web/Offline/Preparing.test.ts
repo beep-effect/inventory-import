@@ -143,7 +143,7 @@ const written = (index: OfflineIndex) =>
 const nothingPrepared = Effect.suspend(() => written(OfflineIndex.empty))
 /** What another tab writes in the record while the page's files are on their way. */
 const checkedIn = ({ row, scope }: { readonly row: Prepared; readonly scope: string }) => {
-  const next = Enrollment.make({ ...row.enrollment, scope, grant: SecureRandom.uuidV4Unsafe() })
+  const next = Enrollment.make(Struct.assign(row.enrollment, { scope, grant: SecureRandom.uuidV4Unsafe() }))
   const entry = Prepared.make(Struct.assign(row, { enrollment: next }))
   return written(OfflineIndex.make({ active: O.some(next.grant), entries: [entry] }))
 }
