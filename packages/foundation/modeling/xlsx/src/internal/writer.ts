@@ -63,6 +63,10 @@ const needsExcelEscape = (unit: number): boolean =>
 
 const needsXmlReference = (unit: number): boolean => unit === 0x09 || unit === 0x0a || unit === 0x0d
 
+// Every unit the rules below can change. A text with none of them is written whole: going through a long text letter by
+// letter costs seconds in a workbook of a few megabytes.
+const mayNeedEscape = /[\u0000-\u001f"&<>_\ud800-\udfff\ufffe\uffff]/
+
 /**
  * Text for an element. `&`, `<` and `>` become entities. With `cell`, a character XML cannot hold becomes Excel's
  * `_xHHHH_`, as does a carriage return, and an underscore that would read as such an escape is escaped itself;
@@ -72,7 +76,7 @@ const escaped: {
   (cell: boolean): (text: string) => string
   (text: string, cell: boolean): string
 } = dual(2, (text: string, cell: boolean): string => {
-  if (Str.isEmpty(text)) return ""
+  if (!mayNeedEscape.test(text)) return text
   const charUnit = (i: number): number => O.getOrElse(Str.charCodeAt(text, i), () => 0)
   const loneSurrogate = ({ i, unit }: { readonly i: number; readonly unit: number }): boolean =>
     (highSurrogate(unit) && !lowSurrogate(charUnit(i + 1))) || (lowSurrogate(unit) && !highSurrogate(charUnit(i - 1)))

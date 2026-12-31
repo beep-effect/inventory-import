@@ -114,6 +114,40 @@ describe("a workbook written and read back", () => {
     })
   )
 
+  // Each alone in otherwise plain text: one that is written as it stands is lost, or breaks the part it is in.
+  it.effect.each([
+    ["an ampersand", "a & b"],
+    ["an opening angle bracket", "a < b"],
+    ["an underscore that starts an escape", "a _x0041_ b"],
+    ["a carriage return", "a \r b"],
+    ["a control character", "a \u001f b"],
+    ["a lone first half of a pair", "a \ud800 b"],
+    ["a lone second half of a pair", "a \udfff b"],
+    ["the last but one unit", "a \ufffe b"],
+    ["the last unit", "a \uffff b"]
+  ] as const)(
+    "keeps %s in a cell, and a quote in the name of its sheet",
+    Effect.fnUntraced(function* ([, text]): Effect.fn.Return<void, XlsxStringifyError | XlsxParseError> {
+      const name = 'a " b'
+      const cell = XlsxCell.make({ column: 0, value: XlsxText.make({ text }) })
+      const workbook = XlsxWorkbook.make({
+        sheets: [
+          XlsxWorksheet.make({
+            info: XlsxSheetInfo.make({ name }),
+            rows: [XlsxRow.make({ number: 1, cells: [cell] })]
+          })
+        ]
+      })
+      const bytes = yield* Xlsx.stringify(workbook, XlsxWriteOptions.default)
+      const { workbook: read } = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
+      const seen = A.map(read.sheets, ({ info, rows }) => [
+        info.name,
+        A.flatMap(rows, (row) => A.map(row.cells, (one) => one.value))
+      ])
+      expect(seen).toEqual([[name, [cell.value]]])
+    })
+  )
+
   it.effect(
     "keeps text XML cannot hold as it is, numbers to the last digit, and every kind of value",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, XlsxStringifyError | XlsxParseError> {
