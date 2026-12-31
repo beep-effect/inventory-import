@@ -42,8 +42,8 @@ const worker = (input: {
   readonly answers: ReadonlyArray<Answer>
   /** Whether a first save that is sent once more is answered in time. */
   readonly savesAgain?: true
-  /** What the page has instead of an answer to a first save. By default another worker took over. */
-  readonly unsaid?: typeof late
+  /** What the page has instead of an answer to a first save. */
+  readonly unsaid: typeof late
 }) => {
   const stages = MutableRef.make<ReadonlyArray<string>>([])
   const reads = MutableRef.make(0)
@@ -66,7 +66,7 @@ const worker = (input: {
       const { source } = command
       MutableRef.set(staged, O.some(Draft.make({ source, reviewing: false, revision: 0, pending: [], redo: [] })))
       MutableRef.update(stages, A.append(id))
-      if (input.savesAgain !== true || MutableRef.get(stages).length === 1) return yield* input.unsaid ?? late
+      if (input.savesAgain !== true || MutableRef.get(stages).length === 1) return yield* input.unsaid
       return staged.pipe(MutableRef.get, saved)
     }
     const read = MutableRef.getAndUpdate(reads, Num.increment)
@@ -93,7 +93,11 @@ it.live(
   "waits for a first save that outlasts the wait for its reply",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
     const device = yield* openDevice({ empty: true })
-    const { owner, reads } = worker({ device, answers: [nothing, () => late, () => late, Effect.succeed] })
+    const { owner, reads } = worker({
+      device,
+      answers: [nothing, () => late, () => late, Effect.succeed],
+      unsaid: late
+    })
     const restored = yield* opens({ owner, file: O.some(new File(["sku\nA-1\n"], "yard.csv")) })
     expect([O.isSome(restored.draft), MutableRef.get(reads), device.erased]).toEqual([true, 4, []])
     expect(O.exists(device.row(), ({ revision }) => O.contains(revision, 0))).toBe(true)
@@ -106,7 +110,7 @@ it.live(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
     const device = yield* openDevice()
     const kept = MutableRef.get(device.draft)
-    const { owner, reads } = worker({ device, answers: [nothing, () => Effect.succeed(kept)] })
+    const { owner, reads } = worker({ device, answers: [nothing, () => Effect.succeed(kept)], unsaid: late })
     const restored = yield* opens({ owner, file: O.none() })
     expect([restored.draft, restored.asks, MutableRef.get(reads)]).toEqual([kept, O.none(), 2])
   })
@@ -124,7 +128,7 @@ it.live(
   "lets the file go when a late first save saved nothing, twice",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, Restored> {
     const device = yield* openDevice({ empty: true })
-    const busy = worker({ device, answers: [nothing, nothing, nothing] })
+    const busy = worker({ device, answers: [nothing, nothing, nothing], unsaid: late })
     const problem = yield* opens({ owner: busy.owner, file: yard() }).pipe(Effect.flip)
     expect(problem).toMatchObject({ kind: "Incomplete", todo: "Free some space, then choose the file again." })
     expect([sentAs(busy), device.erased.length]).toEqual([{ times: 2, ids: 1 }, 1])
@@ -137,7 +141,7 @@ it.live(
   "keeps the draft of a late first save that is saved at the second try",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
     const device = yield* openDevice({ empty: true })
-    const slow = worker({ device, answers: [nothing, nothing], savesAgain: true })
+    const slow = worker({ device, answers: [nothing, nothing], savesAgain: true, unsaid: late })
     const restored = yield* opens({ owner: slow.owner, file: yard() })
     expect([O.isSome(restored.draft), sentAs(slow), device.erased]).toEqual([true, { times: 2, ids: 1 }, []])
   })

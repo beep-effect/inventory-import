@@ -7,14 +7,17 @@
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 
 import { afterEach, vi } from "vitest"
 
 import { Command } from "@inventory/catalog-local/Draft"
 
-import type { Owner } from "../../../src/web/Offline/Owner.browser.ts"
+import type { Owner, Saved } from "../../../src/web/Offline/Owner.browser.ts"
+import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { openDevice } from "../support/device.ts"
 import { settle, until } from "../support/root.ts"
 
@@ -26,7 +29,13 @@ afterEach(() => {
 type Device = Effect.Success<ReturnType<typeof openDevice>>
 
 /** Connects one tab to the worker of this browser with the page's own code, and closes it with the test. */
-const connected = Effect.fnUntraced(function* (device: Device) {
+const connected = Effect.fnUntraced(function* (
+  device: Device
+): Effect.fn.Return<
+  { readonly owner: Owner; readonly read: Effect.Effect<Saved, OfflineRefusal> },
+  OfflineRefusal,
+  Scope.Scope
+> {
   const { connect, operation } = yield* Effect.promise(() => import("../../../src/web/Offline/Owner.browser.ts"))
   const { enrollment } = O.getOrThrow(device.row())
   const nothing = () => undefined
@@ -48,7 +57,7 @@ const connected = Effect.fnUntraced(function* (device: Device) {
 // Breaks when the page waits a hundred seconds or less: a wide file is saved and no tab can ever open it.
 it.effect(
   "takes an answer that comes after a hundred seconds",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | Saved, Scope.Scope> {
     const device = yield* openDevice()
     const { read } = yield* connected(device)
     const answer = device.holdReply()
@@ -57,14 +66,14 @@ it.effect(
     yield* TestClock.adjust("100 seconds")
     yield* answer.release
     const saved = yield* Fiber.join(reading)
-    expect(O.isSome(saved.draft)).toBe(true)
+    expect(saved.draft).toEqual(MutableRef.get(device.draft))
   })
 )
 
 // Breaks when the wait has no end, when its end is called a change by another tab, or when the page asks once more.
 it.effect(
   "says after three minutes that the device did not finish, and asks once",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | Saved, Scope.Scope> {
     const device = yield* openDevice()
     const { read } = yield* connected(device)
     const answer = device.holdReply()
@@ -80,7 +89,7 @@ it.effect(
 // file that its next connection is reading.
 it.effect(
   "says nothing of the device once the connection was closed",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | Saved, Scope.Scope> {
     const device = yield* openDevice()
     const { owner, read } = yield* connected(device)
     const answer = device.holdReply()
@@ -96,7 +105,7 @@ it.effect(
 // Breaks when a new worker is not heard during the wait. The clock stands still, so that nothing else can end it.
 it.effect(
   "ends the wait at once when another worker takes over",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | Saved, Scope.Scope> {
     const device = yield* openDevice()
     const first = yield* connected(device)
     const second = yield* connected(device)

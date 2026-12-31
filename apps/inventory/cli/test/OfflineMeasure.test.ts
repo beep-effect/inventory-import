@@ -260,7 +260,7 @@ it.effect(
 // Breaks when a run that reached nothing prints an empty record, as if there had been something to measure.
 it.effect(
   "fails as it did when the browser fails before the first phase",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Success<ReturnType<typeof runParts>>> {
     const never = () => Effect.fail(crashed)
     const failure = yield* runParts({ parts: [never], last: never }).pipe(Effect.flip)
     expect(failure).toBe(crashed)
@@ -270,7 +270,7 @@ it.effect(
 // Breaks when a refused phase ends the run before the first save from another tab, which needs none of the others.
 it.effect(
   "measures the last part also after a refused phase",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, JourneyFailed | StepThrew> {
     const { phases, stopped } = yield* runParts({
       parts: [
         part({ phase: "Choose", outcome: refused, end: Effect.void }),

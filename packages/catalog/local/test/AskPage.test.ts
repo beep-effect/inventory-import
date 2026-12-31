@@ -52,7 +52,7 @@ it.effect(
 // Breaks when the wait has no end: a page that hangs would hold the lock for every other tab.
 it.effect(
   "takes a minute of silence for a no",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
     const asked = yield* page
     const waiting = yield* askPage(false).pipe(Effect.flip, Effect.forkChild)
     const { asks, port } = yield* Queue.take(asked)
