@@ -18,6 +18,7 @@ import { afterEach, beforeEach, vi } from "vitest"
 
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { askImportAgain, importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
+import { followSuggestionPassOf } from "@inventory/catalog-web/Review/ReviewSuggestions.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
 import { importId } from "../support/catalog.ts"
@@ -357,5 +358,23 @@ it.effect(
     yield* page.land
     // Breaks when the first failure is remembered as still waiting for its review.
     expect(page.viewed()).toBe(viewed + 2)
+  })
+)
+
+it.effect(
+  "is asked for once when a pass of suggestions ends, and shows them",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* Effect.acquireRelease(
+      Effect.sync(() => page.registry.mount(followSuggestionPassOf(importId))),
+      (unmount) => Effect.sync(unmount)
+    )
+    yield* page.land
+    yield* page.suggested
+    // Breaks when the end of a pass refreshes the review and tells its keys as well, or does neither.
+    expect(page.asked()).toBe(2)
+    yield* page.land
+    expect([page.asked(), shown(page.registry).waiting]).toEqual([2, false])
   })
 )
