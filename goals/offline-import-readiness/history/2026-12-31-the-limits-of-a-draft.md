@@ -54,7 +54,7 @@ For 50,000 rows of 145 columns the worker needed about 40 seconds, and the page 
 | [One answer of the worker](../../../apps/inventory/src/web/Offline/Owner.browser.ts) | 30 seconds | 3 minutes |
 | [The worker's question to the page](../../../packages/catalog/local/src/internal/askPage.ts) | 10 seconds | 1 minute |
 
-A tab that waited in vain says "This device did not finish in time. Nothing was removed from this device. Retry." For a first save, where that is not known, it says that it could not be confirmed that the file was saved, and to choose it again. The question is asked once and not repeated, for a repeated save would only add to the wait.
+A tab that waited in vain says "This device did not finish in time. Retry to see what is saved here." A first save says the same, because the save may still land. The record keeps the file, and the page stays locked with Retry, which opens what was saved. So the sign-out counts the file, and the person's choice to share it is kept. The question is asked once and not repeated, for a repeated save would only add to the wait. A save that left no draft is sent once more, but only while this browser still names that file. Another tab may have let it go during the wait.
 
 ### The widest file with the new limits
 
@@ -82,7 +82,9 @@ Followed in the code, not seen in a run:
 - A sign-out in another tab locks the page and ends its worker.
 - The access check goes on every half second.
 
-**A known limit.** A question to the page that ran out of time looks like a refusal. To tell them apart, the driver's error and the worker's message would each need a new word, which a tab of an older build could not read. With a minute to answer it should be rare.
+**A known limit.** While a page resumes, a connection that gets no answer cannot be closed for up to three minutes. A sign-out in another tab waits that long for the database's lock. The orchestrator's review found this in the code. It was not seen in a run.
+
+**Another known limit.** A question to the page that ran out of time looks like a refusal. To tell them apart, the driver's error and the worker's message would each need a new word, which a tab of an older build could not read. With a minute to answer it should be rare.
 
 ## Memory: a draft kept for each edited row
 
@@ -124,7 +126,7 @@ The first save of the second one had ended in "Your saved work could not be open
 
 ## A full disk
 
-One refused file now takes back [the whole copy](../../../packages/drivers/pglite/src/internal/savedFiles.ts). In a stand-in for the browser's storage, a save that was reported as refused came back after a reload, for the files stored before the refused one stayed. Whether a browser ever refuses a single file that way was not verified.
+One refused file now takes back [the whole copy](../../../packages/drivers/pglite/src/internal/savedFiles.ts). In a stand-in for the browser's storage, a save that was reported as refused came back after a reload, for the files stored before the refused one stayed. The browser throws when the same copy goes on to remove a file, and that is now heard as well. Whether a browser ever refuses a single file that way was not verified.
 
 ## Known limit: a draft that will not open
 
