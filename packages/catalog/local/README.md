@@ -131,11 +131,20 @@ device that lost its last save still makes one import of the file.
 
 ## How large a draft can be
 
-The largest files read so far are a CSV of 50,000 long rows, 10,458,077 bytes, and a workbook of 50,000 rows. In
-Chromium on one Linux machine an edit of either took 12 to 14 seconds until the page rested, and the page's process
-held up to 2.6 GB. A CSV of 50,000 rows and 145 columns, within every limit, could not be saved. See
-[the readings](../../../goals/offline-import-readiness/history/2026-12-31-the-page-measured.md). They are readings of
-one machine, not a promise for others.
+The number of cells decides. These are single readings in Chromium on one Linux machine, not a promise for others:
+
+| Draft | An edit, until the page rests | Most memory of the page's process |
+| --- | --- | --- |
+| 5,000 rows of 8 columns | 1.4 s | 1.0 GB |
+| 3,000 rows of 180 columns, every cell filled | 5 s | 1.8 GB |
+| 50,000 long rows, a CSV of 10,458,077 bytes | 14 s | 2.6 GB |
+| 50,000 rows of 15 columns beside 20,000 copied items | 20 s | 3.3 GB |
+| 50,000 rows of 145 columns, most cells empty | 74 s | 4.5 GB |
+
+A tab waits three minutes for one answer of the worker, and the worker one minute for the page to say that it may still
+store. A file is refused when 500 of its rows hold more than 1,500,000 characters. See
+[the first readings](../../../goals/offline-import-readiness/history/2026-12-31-the-page-measured.md) and
+[what limits a draft](../../../goals/offline-import-readiness/history/2026-12-31-the-limits-of-a-draft.md).
 
 ## Boundaries
 
