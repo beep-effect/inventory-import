@@ -16,8 +16,6 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import type * as Scope from "effect/Scope"
 
-import { throwInTest } from "@beep/test-throw"
-
 interface Row {
   readonly value: unknown
   readonly bytes: number
@@ -49,6 +47,9 @@ interface Disk {
 interface Spoiled {
   readonly throws: boolean
 }
+
+/** Throws as the platform does, with a `DOMException` of its own: nothing can copy a function. */
+const refusedAtOnce = () => structuredClone(() => undefined)
 
 const spoiled = () => new DOMException("The file was not stored", "UnknownError")
 
@@ -141,7 +142,7 @@ class TransactionTwin extends Told {
 
   /** Throws once it has ended, as the browser's does. */
   abort(): void {
-    if (MutableRef.getAndSet(this.#ended, true)) throwInTest(new DOMException("It has ended", "InvalidStateError"))
+    if (MutableRef.getAndSet(this.#ended, true)) refusedAtOnce()
     setImmediate(() => this.tell("abort"))
   }
 
@@ -166,7 +167,7 @@ class TransactionTwin extends Told {
           MutableRef.getAndSet(O.none()),
           O.match({
             onNone: store,
-            onSome: ({ throws }) => (throws ? throwInTest(spoiled()) : this.#refuse())
+            onSome: ({ throws }) => (throws ? refusedAtOnce() : this.#refuse())
           })
         )
       },
