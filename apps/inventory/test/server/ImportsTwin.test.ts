@@ -558,7 +558,7 @@ it.effect(
         Effect.provideService(
           DraftStore,
           Struct.assign(Context.get(services, DraftStore), {
-            compared: comparedWith({ drafts: Context.get(services, DraftStore), read: () => storedNow })
+            ...comparedWith({ drafts: Context.get(services, DraftStore), read: () => storedNow })
           })
         ),
         Effect.provideContext(services),

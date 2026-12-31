@@ -15,13 +15,13 @@ import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowR
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { unitsToDecimal } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 
 import { ColumnsAt, MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
 import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import { Review, carryDecisions, itemsOfRow, needsAtStart, review, ruleFixes } from "../Review/Review.rules.ts"
-import type { DraftCompared } from "./DraftStore.port.ts"
+import type { TableToReview } from "../Review/values/ReviewTable.value.ts"
+import type { ComparedForReview } from "./DraftStore.port.ts"
 import { choicesAt } from "./ReviewChoices.rules.ts"
 import { DraftFact } from "./values/DraftFact.value.ts"
 import type { DraftRead } from "./values/DraftRead.value.ts"
@@ -62,7 +62,7 @@ const columnsUpTo = ({
 export const reviewDraft = (input: {
   readonly written: DraftRead
   readonly facts: ReadonlyArray<DraftFact>
-  readonly compared: DraftCompared
+  readonly compared: ComparedForReview
 }) => {
   const { compared, written } = input
   const columnsAt = columnsUpTo(input)
@@ -117,7 +117,7 @@ const nothingReviewed = Review.make({
  *
  * @category getters
  */
-export const needsAtStartOf = (table: O.Option<StagedTable>): number =>
+export const needsAtStartOf = (table: O.Option<TableToReview>): number =>
   O.match(table, {
     onNone: () => nothingReviewed.counts.needs,
     onSome: (file) => needsAtStart({ table: file, itemsOf: itemsOfRow })

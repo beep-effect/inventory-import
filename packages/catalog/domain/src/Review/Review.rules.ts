@@ -50,8 +50,6 @@ import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.v
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { decimalUnits, unitsToDecimal } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { categoryFromWord } from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
@@ -83,6 +81,7 @@ import { proposeFor } from "./internal/proposals.ts"
 import { DateField } from "./values/DateField.value.ts"
 import { ProblemKindId } from "./values/ProblemKindId.value.ts"
 import { Proposal } from "./values/Proposal.value.ts"
+import type { RowToReview, TableToReview } from "./values/ReviewTable.value.ts"
 import { RowItem } from "./values/RowItem.value.ts"
 import { RowPart } from "./values/RowPart.value.ts"
 import { RuleFixMode } from "./values/RuleFixMode.value.ts"
@@ -183,7 +182,7 @@ const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowP
  * @category models
  */
 export type ItemsOfRow = (input: {
-  readonly row: StagedRow
+  readonly row: RowToReview
   readonly file: R.ReadonlyRecord<Field, string>
 }) => ReadonlyArray<RowItem>
 
@@ -1290,7 +1289,7 @@ const alreadyStored = (input: {
  */
 export const review = (input: {
   readonly formatters: Formatters
-  readonly table: StagedTable
+  readonly table: TableToReview
   readonly choices: ReadonlyArray<MappingChoice>
   readonly decisions: SavedDecisions
   /** The organization's items that share a SKU with a row of the file, whole; any other of them may be here too. */
@@ -1657,7 +1656,7 @@ export const review = (input: {
  */
 export const recheckRow = (input: {
   readonly formatters: Formatters
-  readonly table: StagedTable
+  readonly table: TableToReview
   readonly choices: ReadonlyArray<MappingChoice>
   readonly storedItems: ReadonlyArray<ItemFields>
   readonly takenKeys: ReadonlyArray<string>
@@ -1743,7 +1742,7 @@ export const recheckRow = (input: {
  * @category getters
  */
 export const firstDecisions = (input: {
-  readonly table: StagedTable
+  readonly table: TableToReview
   readonly choices: ReadonlyArray<MappingChoice>
   readonly mode: RuleFixMode
   readonly itemsOf: ItemsOfRow
@@ -1780,7 +1779,7 @@ export const needsAtStart = ({
   table,
   itemsOf
 }: {
-  readonly table: StagedTable
+  readonly table: TableToReview
   readonly itemsOf: ItemsOfRow
 }): number =>
   review({
@@ -1802,7 +1801,7 @@ export const needsAtStart = ({
  * @category combinators
  */
 export const carryDecisions = (input: {
-  readonly table: StagedTable
+  readonly table: TableToReview
   readonly choices: ReadonlyArray<MappingChoice>
   readonly decisions: SavedDecisions
   readonly mode: RuleFixMode

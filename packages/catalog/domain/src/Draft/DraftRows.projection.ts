@@ -79,8 +79,8 @@ import type { ImportKey } from "../values/ImportKey.id.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
 import { needsAtStartOf } from "./DraftReview.rules.ts"
-import type { DraftCompared } from "./DraftStore.port.ts"
-import { DraftStore } from "./DraftStore.port.ts"
+import type { ComparedForReview } from "./DraftStore.port.ts"
+import { DraftStore, noFile } from "./DraftStore.port.ts"
 import { matchedLine, matchedLineId, removedLine, reopenedLine } from "./ImportActivity.rules.ts"
 import { ImportActs } from "./ImportActs.stream.ts"
 import { formerMember } from "./ImportBatches.rules.ts"
@@ -435,9 +435,9 @@ const foldAt = (facts: ReadonlyArray<DraftFact>) => {
  * held, by `outOfForceWithoutFile`.
  */
 const foundOf: {
-  (compared: DraftCompared): (known: Known) => OutOfForce
-  (known: Known, compared: DraftCompared): OutOfForce
-} = dual(2, (known: Known, compared: DraftCompared): OutOfForce => {
+  (compared: ComparedForReview): (known: Known) => OutOfForce
+  (known: Known, compared: ComparedForReview): OutOfForce
+} = dual(2, (known: Known, compared: ComparedForReview): OutOfForce => {
   const made = DecisionsMade.make({
     own: R.map(known.own, (own) => own.made),
     groups: A.map(known.groups, (group) => ({
@@ -458,7 +458,7 @@ const foundOf: {
  * names "no file", of no rows and no columns.
  */
 const fileSays = (
-  compared: DraftCompared
+  compared: ComparedForReview
 ): { readonly fileName: string; readonly rowCount: number; readonly columns: ReadonlyArray<StagedColumn> } =>
   O.match(compared.table, {
     onNone: () => ({ fileName: "no file", rowCount: 0, columns: [] }),
@@ -629,7 +629,7 @@ const shapingOf = (known: Known): ((row: string) => O.Option<{ readonly holds: n
 /** What a match recorded at `change`, of matching `matching`, took back: read from the facts made before it. */
 const namedAt = (input: {
   readonly facts: ReadonlyArray<DraftFact>
-  readonly compared: DraftCompared
+  readonly compared: ComparedForReview
   readonly match: DraftFact.Matched
 }): ReadonlyArray<TakenBack> =>
   A.filterMap(
@@ -646,7 +646,7 @@ const namedAt = (input: {
 const matchedLineOf = (input: {
   readonly importId: string
   readonly facts: ReadonlyArray<DraftFact>
-  readonly compared: DraftCompared
+  readonly compared: ComparedForReview
   readonly names: R.ReadonlyRecord<string, string>
   readonly match: DraftFact.Matched
   readonly takenBack: ReadonlyArray<TakenBack>
@@ -691,6 +691,30 @@ const matchedLineOf = (input: {
   )
 }
 
+/** The inputs whose own line or start is made from the file: what needs settling at the start, its name, its rows. */
+const saysFile = (input: DraftRowsInput): boolean =>
+  eventGuards.ImportStaged(input.event) ||
+  eventGuards.ImportReopened(input.event) ||
+  eventGuards.ImportRemoved(input.event)
+
+/**
+ * Whether the file can change what a batch writes: an input of it says something of the file, or the import has two
+ * matchings once the batch's facts are added.
+ *
+ * **Details**
+ *
+ * The matchings are counted in the facts, never told from the kind of event: a group's late count or rows can move the
+ * place past a match an earlier batch brought, and that match is read for what it took back then. A match whose columns
+ * do not read is counted too, so the file is read once too often and never once too seldom. With fewer than two,
+ * `outOfForce` finds over any file what `outOfForceWithoutFile` finds, so the batch is written against no file.
+ */
+const readsFile = (input: {
+  readonly stored: ReadonlyArray<DraftFact>
+  readonly batch: ReadonlyArray<DraftRowsInput>
+}): boolean =>
+  A.some(input.batch, saysFile) ||
+  matchedOf([...input.stored, ...A.flatMap(input.batch, factsOf(input.stored))]).length > 1
+
 /**
  * What one import's batch writes: for each input in order, the facts it adds, the touched rows, its act on a row, what
  * the matches whose place it passed took back, Activity, and the place after it.
@@ -707,7 +731,7 @@ export const writesOf = (input: {
   readonly organizationId: O.Option<string>
   readonly names: R.ReadonlyRecord<string, string>
   readonly stored: ReadonlyArray<DraftFact>
-  readonly compared: DraftCompared
+  readonly compared: ComparedForReview
   readonly batch: ReadonlyArray<DraftRowsInput>
 }): ReadonlyArray<DraftWrite> => {
   const [end, placed] = A.mapAccum(
@@ -872,7 +896,8 @@ export const DraftRowsLive = DraftRows.toLayer(
       )
       return R.getSomes(R.fromEntries(found))
     })
-    // Inputs none of which is written yet, read against the store once and written as one batch.
+    // Inputs none of which is written yet, read against the store once and written as one batch. The file is the
+    // largest thing an import holds, so it is read only for a batch it can change the writes of.
     const writeUnwritten = Effect.fn("DraftRows.writeUnwritten")(function* (
       batch: ReadonlyArray<DraftRowsInput>
     ): Effect.fn.Return<void, StorageUnavailable> {
@@ -881,10 +906,14 @@ export const DraftRowsLive = DraftRows.toLayer(
       const importId = first.value.key.id
       const stored = yield* store.facts(importId)
       const event = first.value.event
-      const compared = yield* store.compared({
-        importId,
-        staging: eventGuards.ImportStaged(event) ? O.some(event) : O.none()
-      })
+      const compared = readsFile({ stored, batch })
+        ? yield* store.compared({
+            importId,
+            staging: eventGuards.ImportStaged(event) ? O.some(event) : O.none(),
+            // The batch's own matchings are not stored yet, and what they take back is worked out from the file.
+            matchings: A.map(matchedOf(A.flatMap(batch, factsOf(stored))), (fact) => fact.columns)
+          })
+        : noFile
       const organizationId = yield* store.organizationOf(importId)
       const names = yield* namesNow({
         organizationId: O.orElse(organizationId, () =>

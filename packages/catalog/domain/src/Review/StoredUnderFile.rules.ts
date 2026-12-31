@@ -15,6 +15,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
@@ -26,9 +27,74 @@ import * as Utf8 from "@beep/text/Utf8"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 
-import { reviewText } from "./CellRules.rules.ts"
+import { isBlanked, reviewText } from "./CellRules.rules.ts"
+import type { RowToReview, TableToReview } from "./values/ReviewTable.value.ts"
+
+/**
+ * The SKU key a cell of the file names, by the text a review reads of it as a SKU: a cell shown as `00123` that holds
+ * `123` names `00123`.
+ *
+ * @category converting
+ */
+export const skuKeyOfCell = (cell: StagedCell): string => skuKey({ sku: reviewText(O.some(cell), "sku") })
+
+/**
+ * The SKU keys among those held that a cell of these rows names, whatever its column.
+ *
+ * **When to use**
+ *
+ * Use on each piece of a stored file as it is read, and split the keys by all it found with `keysSplitBy`. Use
+ * `keysUnderFile` when the whole file is in memory.
+ *
+ * **Details**
+ *
+ * A marker names no key: a cell that names a stored SKU keeps its text.
+ *
+ * @category getters
+ */
+export const keysNamedIn = (input: {
+  readonly rows: ReadonlyArray<RowToReview>
+  readonly keys: HashSet.HashSet<string>
+}): ReadonlyArray<string> => {
+  if (HashSet.isEmpty(input.keys)) return []
+  // Only the cells a key is held for are kept: a stored import can hold 50,000 rows of twenty cells.
+  const named = MutableHashSet.empty<string>()
+  for (const { cells } of input.rows) {
+    for (const cell of cells) {
+      if (isBlanked(cell)) continue
+      const key = skuKeyOfCell(cell)
+      if (HashSet.has(input.keys, key)) MutableHashSet.add(named, key)
+    }
+  }
+  return A.fromIterable(named)
+}
+
+/**
+ * Split SKU keys into those a file names and the others, each in the order given.
+ *
+ * **Example** (Keep the order of the keys, not of the file)
+ *
+ * ```ts
+ * import { keysSplitBy } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
+ *
+ * keysSplitBy({ keys: ["AAA-0001", "BBB-0002", "CCC-0003"], named: ["CCC-0003", "AAA-0001"] })
+ * // => { under: ["AAA-0001", "CCC-0003"], others: ["BBB-0002"] }
+ * ```
+ *
+ * @category getters
+ */
+export const keysSplitBy = (input: {
+  readonly keys: ReadonlyArray<string>
+  readonly named: ReadonlyArray<string>
+}): { readonly under: ReadonlyArray<string>; readonly others: ReadonlyArray<string> } => {
+  const named = HashSet.fromIterable(input.named)
+  const [under, others] = A.partition(input.keys, (key) =>
+    HashSet.has(named, key) ? Result.succeed(key) : Result.fail(key)
+  )
+  return { under, others }
+}
 
 /**
  * Split SKU keys into those a cell of the file names, whatever its column, and the others, each in the order given.
@@ -50,24 +116,14 @@ import { reviewText } from "./CellRules.rules.ts"
  * @category getters
  */
 export const keysUnderFile = (input: {
-  readonly table: O.Option<StagedTable>
+  readonly table: O.Option<TableToReview>
   readonly keys: ReadonlyArray<string>
 }): { readonly under: ReadonlyArray<string>; readonly others: ReadonlyArray<string> } => {
-  const held = MutableHashSet.fromIterable(input.keys)
-  // Only the cells a key is held for are kept: a stored import can hold 50,000 rows of twenty cells.
-  const named = MutableHashSet.empty<string>()
-  for (const { rows } of O.toArray(input.table)) {
-    for (const { cells } of rows) {
-      for (const cell of cells) {
-        const key = skuKey({ sku: reviewText(O.some(cell), "sku") })
-        if (MutableHashSet.has(held, key)) MutableHashSet.add(named, key)
-      }
-    }
-  }
-  const [under, others] = A.partition(input.keys, (key) =>
-    MutableHashSet.has(named, key) ? Result.succeed(key) : Result.fail(key)
-  )
-  return { under, others }
+  const rows = O.match(input.table, { onNone: A.empty<RowToReview>, onSome: (table) => table.rows })
+  return keysSplitBy({
+    keys: input.keys,
+    named: keysNamedIn({ rows, keys: HashSet.fromIterable(input.keys) })
+  })
 }
 
 /**
@@ -85,7 +141,7 @@ export const keysUnderFile = (input: {
  * @category getters
  */
 export const storedUnderFile = (input: {
-  readonly table: O.Option<StagedTable>
+  readonly table: O.Option<TableToReview>
   readonly storedItems: ReadonlyArray<ItemFields>
 }): { readonly storedItems: ReadonlyArray<ItemFields>; readonly takenKeys: ReadonlyArray<string> } => {
   const { under, others } = keysUnderFile({ table: input.table, keys: A.map(input.storedItems, skuKey) })

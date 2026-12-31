@@ -15,14 +15,13 @@ import * as Str from "effect/String"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
-import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 import { NoteKind } from "../Reading/values/NoteKind.value.ts"
-import { filledAt, isTotalCell } from "./CellRules.rules.ts"
+import { filledText, isBlanked, isFilledAt, isTotalCell, keptCellAt } from "./CellRules.rules.ts"
+import type { RowToReview, TableToReview } from "./values/ReviewTable.value.ts"
 
 /**
  * Maps and keeps the values that exist. Effect 4's `A.filterMap` takes a Result, not an Option.
@@ -87,6 +86,25 @@ export const headingWords: Record<Field, ReadonlyArray<string>> = {
   vendors: ["vendors", "vendorsjson", "vendor", "suppliers"]
 }
 
+const answersTo = (input: { readonly field: Field; readonly heading: string }): boolean =>
+  A.contains(headingWords[input.field], headingKey(input.heading))
+
+/**
+ * Whether a heading names a field of an item, whichever, as `matchColumns` compares them.
+ *
+ * **Example** (Compare without case, spaces or punctuation)
+ *
+ * ```ts
+ * import { namesField } from "@inventory/catalog-domain/Review/Mapping.rules"
+ *
+ * namesField("Unit Cost ($)") // => true
+ * namesField("List price") // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const namesField = (heading: string): boolean => A.some(fields, (field) => answersTo({ field, heading }))
+
 /**
  * The rows that add the file up: the ones the reader named, and any row with a cell that says only "Total", and of
  * those only the rows with no SKU. A row with a SKU is an item, whatever its name: an item called "Total" is counted.
@@ -95,16 +113,18 @@ export const headingWords: Record<Field, ReadonlyArray<string>> = {
  * @category getters
  */
 export const totalRowNumbers = (input: {
-  readonly table: StagedTable
+  readonly table: TableToReview
   readonly skuColumn: O.Option<number>
 }): ReadonlyArray<number> => {
   const { table, skuColumn } = input
   const noted = A.flatMap(table.notes, (note: StagedNote): ReadonlyArray<number> =>
     NoteKind.is.TotalRow(note.kind) ? note.rows : []
   )
-  const noSku = (row: StagedRow): boolean => !O.exists(skuColumn, (index) => O.isSome(filledAt(row, index)))
+  const noSku = (row: RowToReview): boolean => !O.exists(skuColumn, (index) => isFilledAt({ row, index }))
+  // A cell that says "Total" always keeps its text, so a marker never stands for one.
+  const saysTotal = (row: RowToReview): boolean => A.some(row.cells, (cell) => !isBlanked(cell) && isTotalCell(cell))
   return A.map(
-    A.filter(table.rows, (row) => noSku(row) && (A.contains(noted, row.rowNumber) || A.some(row.cells, isTotalCell))),
+    A.filter(table.rows, (row) => noSku(row) && (A.contains(noted, row.rowNumber) || saysTotal(row))),
     (row) => row.rowNumber
   )
 }
@@ -131,7 +151,7 @@ const pickedColumn = Picked.$match({
  * @category getters
  */
 export const matchColumns = (input: {
-  readonly table: StagedTable
+  readonly table: TableToReview
   readonly choices: ReadonlyArray<MappingChoice>
 }): ReadonlyArray<ColumnMatch> => {
   const { table } = input
@@ -141,7 +161,7 @@ export const matchColumns = (input: {
     const choice = A.findLast(input.choices, (candidate) => candidate.field === field)
     const byName = A.findFirst(
       table.columns,
-      (column) => A.contains(headingWords[field], headingKey(column.label)) && !A.contains(taken, column.index)
+      (column) => answersTo({ field, heading: column.label }) && !A.contains(taken, column.index)
     )
     return O.match(choice, {
       // A person's choice of no column, or of one the file no longer has, leaves the field unmatched.
@@ -167,7 +187,7 @@ export const matchColumns = (input: {
   )
   const totals = totalRowNumbers({ table, skuColumn })
   const itemRows = A.filter(table.rows, (row) => !A.contains(totals, row.rowNumber))
-  const pick = (column: StagedColumn): ColumnPick =>
+  const pick = ({ column, field }: { readonly column: StagedColumn; readonly field: Field }): ColumnPick =>
     ColumnPick.make({
       index: column.index,
       header: column.label,
@@ -175,7 +195,7 @@ export const matchColumns = (input: {
         A.dedupe(
           A.filterMap(
             itemRows,
-            Filter.fromPredicateOption((row) => filledAt(row, column.index))
+            Filter.fromPredicateOption((row) => O.flatMap(keptCellAt({ row, index: column.index, field }), filledText))
           )
         ),
         3
@@ -185,8 +205,9 @@ export const matchColumns = (input: {
     picked,
     Picked.$match({
       ByPerson: ({ field, column }): ColumnMatch =>
-        ColumnMatch.cases.Person.make({ field, column: O.some(pick(column)) }),
-      ByHeading: ({ field, column }): ColumnMatch => ColumnMatch.cases.Heading.make({ field, column: pick(column) }),
+        ColumnMatch.cases.Person.make({ field, column: O.some(pick({ field, column })) }),
+      ByHeading: ({ field, column }): ColumnMatch =>
+        ColumnMatch.cases.Heading.make({ field, column: pick({ field, column }) }),
       Unmatched: ({ field }): ColumnMatch => ColumnMatch.cases.None.make({ field })
     })
   )

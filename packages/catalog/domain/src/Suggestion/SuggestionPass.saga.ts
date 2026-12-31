@@ -173,7 +173,8 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
       > {
         const written = yield* drafts.read(importId)
         const facts = yield* drafts.facts(importId)
-        const compared = yield* drafts.compared({ importId })
+        // The columns no field is matched to are what the model is asked about, so the pass reads the whole file.
+        const compared = yield* drafts.comparedInFull({ importId })
         const { current } = reviewDraft({ written, facts, compared })
         const fileName = O.map(written.start, (start) => start.fileName)
         const auditId = yield* random.uuidV4()

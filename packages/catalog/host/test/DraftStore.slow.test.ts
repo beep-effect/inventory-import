@@ -67,6 +67,7 @@ import { VersionedItem } from "@inventory/catalog-domain/Item/values/VersionedIt
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { storedPageOf } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
 import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
+import { CellMarker } from "@inventory/catalog-domain/Review/values/ReviewTable.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
@@ -264,7 +265,17 @@ layer(fixture)("D1 draft comparison", (it) => {
         importId: upload.id,
         staging: O.some({ organizationId, by: MemberId.make("mem_dana") })
       })
-      expect(own.table).toEqual(O.some(StagedTable.make(Struct.assign(heading, { rows: [first, second] }))))
+      expect(O.map(own.table, ({ rows }) => A.map(rows, (row) => [row.rowNumber, ...row.cells]))).toEqual(
+        O.some([
+          [2, CellMarker.Enum.Filled],
+          [3, CellMarker.Enum.Filled]
+        ])
+      )
+      const full = yield* drafts.comparedInFull({
+        importId: upload.id,
+        staging: O.some({ organizationId, by: editor.id })
+      })
+      expect(full.table).toEqual(O.some(StagedTable.make(Struct.assign(heading, { rows: [first, second] }))))
       expect(other).toEqual({
         table: O.none(),
         storedItems: [],
@@ -685,7 +696,17 @@ layer(fixture)("D1 draft comparison", (it) => {
       const importId = yield* namingUpload
       yield* storeItems(importId)
       const mine = { importId, staging: O.some({ organizationId, by: editor.id }) }
-      const given = yield* drafts.compared(mine)
+      const full = yield* drafts.comparedInFull(mine)
+      const presses = pressesOf(full.table)
+      // The staging is not projected, so no matching is stored: the presses' own are named.
+      const matchings = A.map(
+        A.filter(
+          A.flatMap(presses, ({ facts }) => facts),
+          DraftFact.guards.Matched
+        ),
+        (fact) => fact.columns
+      )
+      const given = yield* drafts.compared({ ...mine, matchings })
       // Under a cell of any column, a code shown as FMT-0123 and the import's own item among them; the others by key.
       expect(A.sort(A.map(given.storedItems, skuKey), Order.String)).toEqual([
         "AAA-0001",
@@ -698,13 +719,13 @@ layer(fixture)("D1 draft comparison", (it) => {
 
       const all = yield* imports.items(organizationId)
       const whole = {
-        ...given,
+        ...full,
         storedItems: A.map(all, fieldsOf),
         versioned: A.map(all, (stored) => VersionedItem.make({ stored, version: O.none() })),
         takenKeys: []
       }
       yield* Effect.forEach(
-        pressesOf(given.table),
+        presses,
         Effect.fnUntraced(function* (press): Effect.fn.Return<void> {
           const [asGiven, asWhole] = A.map([given, whole], (compared) => ({
             compared,

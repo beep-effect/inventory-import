@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -19,7 +20,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import type { SQL } from "drizzle-orm"
-import { and, desc, eq, exists, isNotNull, lt, notExists, or, sql } from "drizzle-orm"
+import { and, desc, eq, exists, isNotNull, lt, ne, notExists, or, sql } from "drizzle-orm"
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core"
 
 import type { D1Query, Pending } from "@beep/d1/D1"
@@ -33,12 +34,17 @@ import { activity } from "@inventory/access-host/Activity.table"
 import { organization } from "@inventory/access-host/Organization.table"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
-import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-import type { DraftCompared, DraftStoreShape, NamedItems } from "@inventory/catalog-domain/Draft/DraftStore.port"
-import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import type {
+  ComparedAsked,
+  DraftCompared,
+  DraftComparedInFull,
+  DraftStoreShape,
+  NamedItems
+} from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftStore, noFile } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import type { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
@@ -53,11 +59,13 @@ import { DraftWrite, DraftWriteKind } from "@inventory/catalog-domain/Draft/valu
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import type { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { DraftHead } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
-import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { VersionedItems } from "@inventory/catalog-domain/Item/VersionedItems.port"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
-import { keysUnderFile } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
+import { keptColumns, rowsForReview } from "@inventory/catalog-domain/Review/ReviewTable.rules"
+import { keysNamedIn, keysSplitBy } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
+import { ReviewTable } from "@inventory/catalog-domain/Review/values/ReviewTable.value"
 import { DecodedTable } from "@inventory/catalog-domain/Staging/values/DecodedTable.value"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Change } from "@inventory/catalog-domain/values/Change.value"
@@ -86,6 +94,8 @@ import { $I } from "./internal/identity.ts"
 import { memberNameOf } from "./internal/memberName.ts"
 import { fieldsFromJson, jsonPieces, piece } from "./internal/pieces.ts"
 import { marking, unmarked } from "./internal/projectionMarkers.ts"
+import type { EarlierList, PiecesMoved, StagedPiece } from "./internal/stagedPieces.ts"
+import { ImportScope, UploadAsked, lookedAgain, stagedPieces } from "./internal/stagedPieces.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 type ImportKey = Parameters<DraftStoreShape["read"]>[0]
@@ -95,36 +105,6 @@ const uploadJson = S.fromJsonString(DraftStart.fields.activity)
 const factJson = S.fromJsonString(DraftFact)
 const stepJson = S.fromJsonString(DecisionHistory)
 const partJson = S.fromJsonString(TakenBack)
-
-class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: OrganizationId, importId: S.String }).pipe(
-    $I.annotate("DraftScope", {
-      description: "An import scoped to its organization"
-    })
-  )
-) {}
-
-declare namespace Scope {
-  /** `Scope` as a statement binds it. */
-  export interface Encoded {
-    readonly organizationId: OrganizationId.Encoded
-    readonly importId: string
-  }
-}
-
-class UploadAsked extends S.Opaque<UploadAsked, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: OrganizationId, importId: S.String, by: S.String }).pipe(
-    $I.annotate("UploadAsked", { description: "An unfinished upload of an import, by the member sending it" })
-  )
-) {}
-declare namespace UploadAsked {
-  /** `UploadAsked` as a statement binds it. */
-  export interface Encoded {
-    readonly organizationId: OrganizationId.Encoded
-    readonly importId: string
-    readonly by: string
-  }
-}
 
 class ExpiredAt extends S.Opaque<ExpiredAt, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -238,23 +218,56 @@ class PartRow extends S.Opaque<PartRow, { readonly brand: unique symbol }>()(
   S.Struct({ payload: partJson }).pipe($I.annotate("PartRow", { description: "One part taken back by a match" }))
 ) {}
 
-class UploadPiece extends S.Opaque<UploadPiece, { readonly brand: unique symbol }>()(
-  S.Struct({ rowsJson: StagedRow.pipe(S.Array, S.fromJsonString) }).pipe(
-    $I.annotate("UploadPiece", {
-      description: "The staged rows in one pending upload chunk"
-    })
+/** The head of a stored file, or none for an import staged with none. */
+class HeadRow extends S.Opaque<HeadRow, { readonly brand: unique symbol }>()(
+  S.Struct({ headJson: DraftHead }).pipe(
+    $I.annotate("HeadRow", { description: "The head of a stored file, or none for an import staged with none" })
   )
 ) {}
+declare namespace HeadRow {
+  /** `HeadRow` as a statement answers it. */
+  export interface Encoded {
+    readonly headJson: DraftHead.Encoded
+  }
+}
+
+/** Which pieces are read, and what is kept of each range of their rows. */
+type PiecesRead<Kept> = {
+  readonly pieces: ReadonlyArray<StagedPiece>
+  readonly earlier: EarlierList
+  readonly of: (rows: ReadonlyArray<StagedRow>) => Kept
+}
+/** A stored file: its head, and its rows read a range at a time. */
+type StagedFile = {
+  readonly head: O.Option<StagedHead>
+  readonly read: <Kept>(
+    read: Omit<PiecesRead<Kept>, "pieces">
+  ) => Effect.Effect<ReadonlyArray<Kept>, ScopeError | PiecesMoved>
+}
+/** A file and what is stored beside it, seen at one moment. */
+type Looked = {
+  readonly file: StagedFile
+  readonly matchings: ReadonlyArray<string>
+  readonly keys: ReadonlyArray<string>
+}
+/** What a reader keeps of a file's rows, with the SKU keys held that their cells name. */
+type KeptRows<Kept> = { readonly kept: ReadonlyArray<Kept>; readonly named: ReadonlyArray<string> }
+/** How a reader keeps a file's rows, once its head, the stored matchings and the SKU keys held are known. */
+type KeptOf<Kept> = (looked: {
+  readonly head: StagedHead
+  readonly matchings: ReadonlyArray<string>
+  readonly keys: HashSet.HashSet<string>
+}) => (rows: ReadonlyArray<StagedRow>) => KeptRows<Kept>
+/** A file as a reader kept it, with the SKU keys its cells name and the others. */
+type FileRead<Kept> = {
+  readonly organizationId: OrganizationId
+  readonly head: StagedHead
+  readonly rows: ReadonlyArray<Kept>
+  readonly under: ReadonlyArray<string>
+  readonly others: ReadonlyArray<string>
+}
 
 const asStaged = DraftPlace.make({ change: 0, standing: "Open" })
-const noFile: DraftCompared = {
-  table: O.none(),
-  storedItems: [],
-  versioned: [],
-  takenKeys: [],
-  createdIds: [],
-  suggestions: []
-}
 const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row)
 const projection = "DraftRows"
 /** The projection whose marker guards the delete of an expired upload's rows. */
@@ -322,16 +335,16 @@ export const DraftStoreD1 = Layer.effect(
     })
     const findScope = Effect.fn("DraftStore.findScope")(function* (
       importId: ImportKey
-    ): Effect.fn.Return<O.Option<Scope>, ScopeError> {
+    ): Effect.fn.Return<O.Option<ImportScope>, ScopeError> {
       const owners = yield* findOwners(importId)
       return owners.length === 1
-        ? O.map(A.head(owners), ({ organizationId }) => Scope.make({ organizationId, importId }))
+        ? O.map(A.head(owners), ({ organizationId }) => ImportScope.make({ organizationId, importId }))
         : O.none()
     })
-    const draftOf = (r: Scope.Encoded) =>
+    const draftOf = (r: ImportScope.Encoded) =>
       and(eq(importDraft.organizationId, r.organizationId), eq(importDraft.id, r.importId))
     const startRow = yield* Drizzle.statement({
-      Request: Scope,
+      Request: ImportScope,
       Result: S.Array(
         S.Struct({ ...DraftStart.fields, organizationId: OrganizationId, activity: uploadJson }).pipe(
           S.decodeTo(S.toType(DraftStart), {
@@ -352,7 +365,7 @@ export const DraftStoreD1 = Layer.effect(
           .where(and(draftOf(r), isNotNull(importDraft.draftUploadJson)))
     })
     const decisions = yield* Drizzle.statement({
-      Request: Scope,
+      Request: ImportScope,
       Result: S.Array(storedDecision),
       build: ({ request: r, db }) =>
         db
@@ -372,7 +385,7 @@ export const DraftStoreD1 = Layer.effect(
           )
     })
     const parts = yield* Drizzle.statement({
-      Request: Scope,
+      Request: ImportScope,
       Result: S.Array(PartRow),
       build: ({ request: r, db }) =>
         db
@@ -388,7 +401,7 @@ export const DraftStoreD1 = Layer.effect(
           .orderBy(sql`rowid`)
     })
     const currentPlace = yield* Drizzle.statement({
-      Request: Scope,
+      Request: ImportScope,
       Result: S.Array(DraftPlace),
       build: ({ request: r, db }) =>
         db
@@ -399,21 +412,22 @@ export const DraftStoreD1 = Layer.effect(
           .from(importDraft)
           .where(draftOf(r))
     })
+    /** The import's facts, among all its journal holds. */
+    const factsOf = (r: ImportScope.Encoded) =>
+      and(
+        eq(importDraftFact.organizationId, r.organizationId),
+        eq(importDraftFact.importId, r.importId),
+        eq(importDraftFact.kind, JournalKind.Enum.Fact)
+      )
     const findFacts = SqlSchema.findAll({
-      Request: Scope,
+      Request: ImportScope,
       Result: FactRow,
       execute: (r) =>
         query((db) =>
           db
             .select({ payload: importDraftFact.payload })
             .from(importDraftFact)
-            .where(
-              and(
-                eq(importDraftFact.organizationId, r.organizationId),
-                eq(importDraftFact.importId, r.importId),
-                eq(importDraftFact.kind, JournalKind.Enum.Fact)
-              )
-            )
+            .where(factsOf(r))
             .orderBy(sql`rowid`)
         )
     })
@@ -460,155 +474,202 @@ export const DraftStoreD1 = Layer.effect(
         eq(importUpload.id, r.importId),
         eq(importUpload.actorId, r.by)
       )
-    const upload = yield* Drizzle.statement({
+    /** The head of an upload that is not staged yet, for the member who sends it. */
+    const uploadHead = yield* Drizzle.statement({
       Request: UploadAsked,
-      Result: S.Array(S.Struct({ ...Upload.fields, headJson: StagedHeadJson })),
+      Result: S.Array(HeadRow),
+      build: ({ request: r, db }) =>
+        db.select({ headJson: importUpload.headJson }).from(importUpload).where(uploadBy(r))
+    })
+    /** The head an import was staged with. An import the person removed is no import here. */
+    const stagedHead = yield* Drizzle.statement({
+      Request: ImportScope,
+      Result: S.Array(HeadRow),
       build: ({ request: r, db }) =>
         db
-          .select({
-            id: importUpload.id,
-            fileName: importUpload.fileName,
-            headJson: importUpload.headJson,
-            rowCount: importUpload.rowCount,
-            chunkCount: importUpload.chunkCount
-          })
-          .from(importUpload)
-          .where(uploadBy(r))
+          .select({ headJson: importDraft.headJson })
+          .from(importDraft)
+          .where(and(draftOf(r), ne(importDraft.draftStanding, "Removed")))
     })
-    const uploadPieces = yield* Drizzle.statement({
-      Request: UploadAsked,
-      Result: S.Array(UploadPiece),
+    /** The columns of every matching the import's facts hold, as the text a review reads them from. */
+    const storedMatchings = yield* Drizzle.statement({
+      Request: ImportScope,
+      Result: S.Array(S.Struct({ columns: S.String })),
       build: ({ request: r, db }) =>
         db
-          .select({ rowsJson: importUploadChunk.rowsJson })
-          .from(importUploadChunk)
-          .innerJoin(
-            importUpload,
-            and(
-              eq(importUpload.organizationId, importUploadChunk.organizationId),
-              eq(importUpload.id, importUploadChunk.uploadId)
-            )
-          )
-          .where(
-            and(
-              eq(importUploadChunk.organizationId, r.organizationId),
-              eq(importUploadChunk.uploadId, r.importId),
-              eq(importUpload.actorId, r.by)
-            )
-          )
-          .orderBy(importUploadChunk.seq)
+          .selectDistinct({ columns: sql`json_extract(${importDraftFact.payload}, '$.columns')`.as("columns") })
+          .from(importDraftFact)
+          .where(and(factsOf(r), sql`json_extract(${importDraftFact.payload}, '$._tag') = 'Matched'`))
     })
-
-    const pendingTable = Effect.fn("DraftStore.pendingTable")(function* (input: {
-      readonly scope: Scope
-      readonly by: string
-    }): Effect.fn.Return<O.Option<StagedTable>, D1Error> {
-      const asked = UploadAsked.make(Struct.assign(input.scope, { by: input.by }))
-      const [uploads, chunks] = yield* batch([upload(asked), uploadPieces(asked)])
-      const pending = A.head(uploads)
-      if (O.isNone(pending)) return O.none()
-      return O.some(
-        DecodedTable.make(
-          Struct.assign(pending.value.headJson, { rows: A.flatMap(chunks, ({ rowsJson }) => rowsJson) })
-        )
-      )
+    /** Every item of the organization, in order. */
+    const storedInstances = yield* Drizzle.statement({
+      Request: ImportScope,
+      Result: S.Array(S.Struct({ item: ItemInstance })),
+      build: ({ request: r, db }) =>
+        db
+          .select({ item: itemRow.item })
+          .from(itemRow)
+          .where(eq(itemRow.organizationId, r.organizationId))
+          .orderBy(itemRow.item)
     })
-
-    const findStoredKeys = SqlSchema.findAll({
-      Request: OrganizationId,
-      Result: S.Struct({ item: ItemInstance }),
-      execute: (org) =>
-        query((db) =>
-          db.select({ item: itemRow.item }).from(itemRow).where(eq(itemRow.organizationId, org)).orderBy(itemRow.item)
-        )
-    })
-    /** The SKU key of every item of the organization, in order: an item's instance after its organization's id. */
-    const storedKeys = Effect.fn("DraftStore.storedKeys")(function* (
-      organizationId: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<string>, ScopeError> {
-      const found = yield* findStoredKeys(organizationId)
-      return A.map(found, ({ item }) => Str.slice(organizationId.length + 1)(item))
-    })
+    const pieces = yield* stagedPieces
 
     /** The import's scope: the staging's own when it is staged, else the one organization that owns the import. */
     const scopeOf = Effect.fnUntraced(function* (input: {
       readonly importId: ImportKey
       readonly staged: O.Option<{ readonly organizationId: string }>
-    }): Effect.fn.Return<O.Option<Scope>, ScopeError> {
+    }): Effect.fn.Return<O.Option<ImportScope>, ScopeError> {
       const { importId, staged } = input
       return O.isNone(staged)
         ? yield* findScope(importId)
-        : O.some(Scope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
+        : O.some(ImportScope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
     })
 
     /**
-     * The import's file with the SKU keys its cells name and the others: what a review and its pages of items both
-     * start from. None when the store holds no file.
+     * The upload the staging being projected consumes, when its pieces are not the import's yet: its head and pieces.
      */
-    const fileOf = Effect.fn("DraftStore.fileOf")(function* ({
-      importId,
-      staging
-    }: Parameters<DraftStoreShape["compared"]>[0]): Effect.fn.Return<
-      O.Option<{
-        readonly organizationId: OrganizationId
-        readonly table: O.Option<StagedTable>
-        readonly under: ReadonlyArray<string>
-        readonly others: ReadonlyArray<string>
-      }>,
-      ScopeError | D1Error | StorageUnavailable
-    > {
-      const staged = O.flatten(O.fromUndefinedOr(staging))
-      const scope = yield* scopeOf({ importId, staged })
+    const pendingOf = (input: { readonly scope: ImportScope; readonly by: string }) => {
+      const asked = UploadAsked.make(Struct.assign(input.scope, { by: input.by }))
+      return {
+        statements: [uploadHead(asked), pieces.pending.list(asked)] as const,
+        read: <Kept>(read: Omit<PiecesRead<Kept>, "asked">) => pieces.pending.read({ asked, ...read })
+      }
+    }
+
+    /**
+     * What is stored beside a file and where the file is, seen at one moment: its head, the numbers of its pieces, the
+     * matchings and the SKU key of every item. The file is none when the store holds none.
+     */
+    const lookAt = Effect.fn("DraftStore.lookAt")(function* (input: {
+      readonly scope: ImportScope
+      readonly staged: O.Option<{ readonly by: string }>
+    }): Effect.fn.Return<Looked, D1Error> {
+      const { scope } = input
+      const { organizationId } = scope
+      const stored = [
+        stagedHead(scope),
+        pieces.stored.list(scope),
+        storedMatchings(scope),
+        storedInstances(scope)
+      ] as const
+      const pending = O.map(input.staged, ({ by }) => pendingOf({ scope, by }))
+      const [heads, listed, matchings, items, uploads, waiting] = O.isSome(pending)
+        ? yield* batch([...stored, ...pending.value.statements])
+        : [...(yield* batch(stored)), [], []]
+      const ofImport: StagedFile = {
+        head: O.flatMap(A.head(heads), ({ headJson }) => headJson),
+        read: (read) => pieces.stored.read({ asked: scope, pieces: listed, ...read })
+      }
+      const ofUpload = O.map(pending, ({ read }): StagedFile => ({
+        head: O.flatMap(A.head(uploads), ({ headJson }) => headJson),
+        read: (one) => read({ pieces: waiting, ...one })
+      }))
+      return {
+        // The staging moves the pieces to the import: once the import is there, its own are the ones to read.
+        file: A.isReadonlyArrayEmpty(heads) && O.isSome(ofUpload) ? ofUpload.value : ofImport,
+        matchings: A.map(matchings, ({ columns }) => columns),
+        // An item's instance is its SKU key after its organization's id.
+        keys: A.map(items, ({ item }) => Str.slice(organizationId.length + 1)(item))
+      }
+    })
+
+    /**
+     * The import's file as `kept` keeps it, a range of its rows at a time, with the SKU keys its cells name and the
+     * others: what a review and its pages of items both start from. None when the store holds no file.
+     */
+    const fileOf = Effect.fn("DraftStore.fileOf")(function* <Kept>(input: {
+      readonly asked: ComparedAsked
+      readonly kept: KeptOf<Kept>
+    }): Effect.fn.Return<O.Option<FileRead<Kept>>, ScopeError | StorageUnavailable> {
+      const staged = O.flatten(O.fromUndefinedOr(input.asked.staging))
+      const scope = yield* scopeOf({ importId: input.asked.importId, staged })
       if (O.isNone(scope)) return O.none()
       const { organizationId } = scope.value
-      const draft = yield* imports.find(importId, organizationId)
-      const pending =
-        O.isNone(staged) || O.isSome(draft)
-          ? O.none()
-          : yield* pendingTable({ scope: scope.value, by: staged.value.by })
-      if (O.isNone(pending) && (O.isNone(draft) || O.isNone(draft.value.head))) return O.none()
-      const table = yield* O.match(pending, {
-        onSome: Effect.succeedSome,
-        onNone: () =>
-          O.match(draft, {
-            onSome: (one) => Effect.asSome(imports.table(one, organizationId)),
-            onNone: () => Effect.succeedNone
-          })
+      const look = Effect.fnUntraced(function* (
+        earlier: EarlierList
+      ): Effect.fn.Return<O.Option<FileRead<Kept>>, ScopeError | StorageUnavailable | PiecesMoved> {
+        const { file, keys, matchings } = yield* lookAt({ scope: scope.value, staged })
+        if (O.isNone(file.head)) return O.none()
+        const head = file.head.value
+        // An incoming match or SKU edit can introduce a key before its facts are written. So the keys under every
+        // column's cells are told from the others, whichever act the review is asked about.
+        const ranges = yield* file.read({
+          earlier,
+          of: input.kept({ head, matchings, keys: HashSet.fromIterable(keys) })
+        })
+        const split = keysSplitBy({ keys, named: A.flatMap(ranges, ({ named }) => named) })
+        return O.some({ organizationId, head, rows: A.flatMap(ranges, ({ kept }) => kept), ...split })
       })
-      // An incoming match or SKU edit can introduce a key before its facts are written. So the keys under every
-      // column's cells are told from the others, whichever act the review is asked about.
-      const keys = yield* storedKeys(organizationId)
-      return O.some({ organizationId, table, ...keysUnderFile({ table, keys }) })
+      return yield* lookedAgain(look)
+    })
+
+    /** What a review is compared with: the file as `kept` keeps it and `table` puts it together, and what is stored. */
+    const comparisonOf = Effect.fnUntraced(function* <Kept, Table>(input: {
+      readonly asked: ComparedAsked
+      readonly kept: KeptOf<Kept>
+      readonly table: (read: Pick<FileRead<Kept>, "head" | "rows">) => Table
+    }): Effect.fn.Return<
+      Omit<DraftCompared, "table"> & { readonly table: O.Option<Table> },
+      ScopeError | StorageUnavailable
+    > {
+      const { importId } = input.asked
+      const file = yield* fileOf(input)
+      if (O.isNone(file)) return noFile
+      const { head, organizationId, others, rows, under } = file.value
+      const versioned = yield* versionedItems.among({ organizationId, keys: under })
+      const created = yield* imports.createdRows(importId, organizationId)
+      const storedSuggestions = yield* suggestions.list(importId, organizationId)
+      return {
+        table: O.some(input.table({ head, rows })),
+        storedItems: A.map(versioned, ({ stored }) => fieldsOf(stored)),
+        versioned,
+        takenKeys: others,
+        createdIds: A.map(created, (row) => rowId({ rowNumber: row.rowNumber, part: O.some(row.part) })),
+        suggestions: storedSuggestions
+      }
     })
 
     const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(
-      function* (
-        asked: Parameters<DraftStoreShape["compared"]>[0]
-      ): Effect.fn.Return<DraftCompared, ScopeError | D1Error | StorageUnavailable> {
-        const { importId } = asked
-        const file = yield* fileOf(asked)
-        if (O.isNone(file)) return noFile
-        const { organizationId, others, table, under } = file.value
-        const versioned = yield* versionedItems.among({ organizationId, keys: under })
-        const created = yield* imports.createdRows(importId, organizationId)
-        const storedSuggestions = yield* suggestions.list(importId, organizationId)
-        return {
-          table,
-          storedItems: A.map(versioned, ({ stored }) => fieldsOf(stored)),
-          versioned,
-          takenKeys: others,
-          createdIds: A.map(created, (row) => rowId({ rowNumber: row.rowNumber, part: O.some(row.part) })),
-          suggestions: storedSuggestions
-        }
-      },
+      ({
+        matchings: alsoUnder,
+        ...asked
+      }: Parameters<DraftStoreShape["compared"]>[0]): Effect.Effect<DraftCompared, ScopeError | StorageUnavailable> =>
+        comparisonOf({
+          asked,
+          kept: ({ head, keys, matchings: stored }) => {
+            const matchings = A.appendAll(stored, O.fromUndefinedOr(alsoUnder).pipe(O.toArray, A.flatten))
+            const kept = keptColumns({ columns: head.columns, matchings })
+            return (rows) => {
+              // A cell that names a key held keeps its text, so the rows kept name every key the file's rows do.
+              const forReview = rowsForReview({ rows, kept, keys })
+              return { kept: forReview, named: keysNamedIn({ rows: forReview, keys }) }
+            }
+          },
+          table: ({ head, rows }) => ReviewTable.make(Struct.assign(head, { rows }))
+        }),
       storageRefused({ step: "DraftStore.compared", during: "Read" })
     )
 
+    const comparedInFull: DraftStoreShape["comparedInFull"] = Effect.fn("DraftStore.comparedInFull")(
+      (asked: ComparedAsked): Effect.Effect<DraftComparedInFull, ScopeError | StorageUnavailable> =>
+        comparisonOf({
+          asked,
+          kept:
+            ({ keys }) =>
+            (rows) => ({ kept: rows, named: keysNamedIn({ rows, keys }) }),
+          table: ({ head, rows }) => DecodedTable.make(Struct.assign(head, { rows }))
+        }),
+      storageRefused({ step: "DraftStore.comparedInFull", during: "Read" })
+    )
+
     const itemsNamed: DraftStoreShape["itemsNamed"] = Effect.fn("DraftStore.itemsNamed")(
-      function* (
-        asked: Parameters<DraftStoreShape["itemsNamed"]>[0]
-      ): Effect.fn.Return<O.Option<NamedItems>, ScopeError | D1Error | StorageUnavailable> {
-        const file = yield* fileOf(asked)
+      function* (asked: ComparedAsked): Effect.fn.Return<O.Option<NamedItems>, ScopeError | StorageUnavailable> {
+        const file = yield* fileOf({
+          asked,
+          kept:
+            ({ keys }) =>
+            (rows) => ({ kept: A.empty<never>(), named: keysNamedIn({ rows, keys }) })
+        })
         return O.map(file, ({ organizationId, under }) => ({
           keys: under,
           read: (keys: ReadonlyArray<string>) =>
@@ -1079,7 +1140,7 @@ export const DraftStoreD1 = Layer.effect(
     )
 
     const findUnwritten = SqlSchema.findAll({
-      Request: S.Struct({ ...Scope.fields, places: piece(InputPlace) }),
+      Request: S.Struct({ ...ImportScope.fields, places: piece(InputPlace) }),
       Result: InputPlace,
       execute: ({ organizationId, places }) =>
         query((db) => {
@@ -1234,7 +1295,7 @@ export const DraftStoreD1 = Layer.effect(
         // A staging names its organization; the import's own rows name it for every other write.
         const staged = A.head(A.getSomes(A.map(writes, DraftWrite.startOf)))
         const scope = O.isSome(staged)
-          ? O.some(Scope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
+          ? O.some(ImportScope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
           : yield* findScope(importId)
         if (O.isNone(scope))
           return yield* Effect.die(
@@ -1254,6 +1315,7 @@ export const DraftStoreD1 = Layer.effect(
       organizationOf,
       facts,
       compared,
+      comparedInFull,
       itemsNamed,
       read,
       unwritten,

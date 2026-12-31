@@ -72,7 +72,9 @@ import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackI
 import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { VersionedItem } from "@inventory/catalog-domain/Item/values/VersionedItem.value"
+import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import {
   carryDecisions,
   itemsOfRow,
@@ -80,6 +82,7 @@ import {
   review,
   ruleFixes
 } from "@inventory/catalog-domain/Review/Review.rules"
+import { tableForReview } from "@inventory/catalog-domain/Review/ReviewTable.rules"
 import { storedUnderFile } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/UploadCommands.port"
@@ -118,7 +121,7 @@ const commandsOverTwin = Effect.gen(function* () {
       const { organizationId, draft } = yield* Effect.fromOption(
         A.findFirst(state.drafts, (entry) => entry.draft.id === importId)
       )
-      const table = yield* imports.table(draft, organizationId)
+      const whole = yield* imports.table(draft, organizationId)
       const choices = yield* imports.choices(draft)
       const saved = yield* imports.decisions(importId, organizationId)
       const created = yield* imports.createdRows(importId, organizationId)
@@ -126,6 +129,11 @@ const commandsOverTwin = Effect.gen(function* () {
         A.filter(state.items, (one) => one.organizationId === organizationId),
         (one) => one.item
       )
+      // As the model's own read: a cell no review reads is a marker, so what an endpoint does with the table meets them.
+      const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(matchColumns({ table: whole, choices }))).pipe(
+        Effect.orDie
+      )
+      const table = tableForReview({ table: whole, matchings: [columns], keys: A.map(stored, skuKey) })
       const split = storedUnderFile({ table: O.some(table), storedItems: A.map(stored, fieldsOf) })
       const named = A.map(split.storedItems, skuKey)
       const compared = {

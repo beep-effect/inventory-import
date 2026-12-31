@@ -23,18 +23,17 @@ import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedCo
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 import { $I } from "../../internal/identity.ts"
 import { DateReadings, dateReadings } from "../CellReading.rules.ts"
-import { cellAt, cellValue, filledAt, reviewText } from "../CellRules.rules.ts"
+import { cellValue, isFilledAt, keptCellAt, reviewText } from "../CellRules.rules.ts"
 import { keepSome, matchColumns, totalRowNumbers } from "../Mapping.rules.ts"
 import type { ItemsOfRow } from "../Review.rules.ts"
 import { DateField } from "../values/DateField.value.ts"
+import type { RowToReview, TableToReview } from "../values/ReviewTable.value.ts"
 import { RowItem } from "../values/RowItem.value.ts"
 import { RowPart } from "../values/RowPart.value.ts"
 
@@ -109,13 +108,13 @@ export type Context = {
  */
 export const makeContext = (input: {
   readonly formatters: Formatters
-  readonly table: StagedTable
+  readonly table: TableToReview
   readonly choices: ReadonlyArray<MappingChoice>
   readonly storedItems: ReadonlyArray<ItemFields>
   readonly takenKeys: ReadonlyArray<string>
   readonly itemsOf: ItemsOfRow
   readonly suggestions: ReadonlyArray<Suggestion>
-}): Context & { readonly totals: ReadonlyArray<StagedRow>; readonly unusedColumns: ReadonlyArray<UnusedColumn> } => {
+}): Context & { readonly totals: ReadonlyArray<RowToReview>; readonly unusedColumns: ReadonlyArray<UnusedColumn> } => {
   const mapping = matchColumns(input)
   const columns = ofEachField((field): O.Option<number> =>
     A.findFirst(mapping, (match) => match.field === field).pipe(
@@ -125,10 +124,10 @@ export const makeContext = (input: {
   )
   const totalNumbers = totalRowNumbers({ table: input.table, skuColumn: columns.sku })
   // A field with no column reads as an empty cell, as a cell the row ends before does.
-  const read = (row: StagedRow): R.ReadonlyRecord<Field, string> =>
+  const read = (row: RowToReview): R.ReadonlyRecord<Field, string> =>
     ofEachField((field) =>
       columns[field].pipe(
-        O.flatMap((index) => cellAt(row, index)),
+        O.flatMap((index) => keptCellAt({ row, index, field })),
         reviewText(field)
       )
     )
@@ -201,7 +200,7 @@ export const makeContext = (input: {
       (column) =>
         UnusedColumn.make(
           Struct.assign(column, {
-            filled: A.filter(fileRows, (row) => O.isSome(filledAt(row, column.index))).length
+            filled: A.filter(fileRows, (row) => isFilledAt({ row, index: column.index })).length
           })
         )
     )
