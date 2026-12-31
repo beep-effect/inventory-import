@@ -12,10 +12,11 @@ import * as Struct from "effect/Struct"
 
 import type { D1Error } from "@beep/d1/D1Error"
 
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
+import { DecodedTable } from "@inventory/catalog-domain/Staging/values/DecodedTable.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 
 import type { ImportStoreKit } from "./importKit.ts"
@@ -39,7 +40,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
         const head = yield* Draft.stagedHead(draft)
         const chunks = yield* findChunks(Scope.make({ org: organizationId, id: draft.id }))
         const rows = A.flatMap(chunks, (chunk) => chunk.rowsJson)
-        return StagedTable.make(Struct.assign(head, { rows }))
+        return DecodedTable.make(Struct.assign(head, { rows }))
       },
       storageRefused({ step: "Imports.table", during: "Read" })
     )
