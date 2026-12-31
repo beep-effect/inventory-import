@@ -28,7 +28,7 @@ const draw = Effect.fnUntraced(function* (input: {
   cell.defaultValue = input.saved
   cell.disabled = !input.open
   document.body.replaceChildren(line, cell)
-  yield* Effect.promise(() => Promise.resolve())
+  yield* Effect.callback<void>((resume) => queueMicrotask(() => resume(Effect.void)))
 })
 
 /** The page before the edit, with the new value typed. Gives one look of the wait. */

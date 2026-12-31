@@ -202,7 +202,7 @@ export const editRested = ({ cells, nth, spells, value }: EditAwaited & { readon
   const cell = document.querySelectorAll<HTMLInputElement>(cells)[nth]
   // The attribute is the text the page drew. What was typed is not in it.
   const isSaved = cell?.matches(`:enabled[value="${value}"]`) === true
-  if (status.startsWith("Saved on this device") && !isSaved) return false
+  if (/^Saved on this device\b/.test(status) && !isSaved) return false
   return { at: performance.timeOrigin + performance.now(), status, text: document.body.textContent ?? "" }
 }
 
