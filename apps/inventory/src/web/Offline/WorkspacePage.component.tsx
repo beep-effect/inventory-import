@@ -6,6 +6,7 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
@@ -229,12 +230,17 @@ function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
   )
 }
 
+// A link takes no focus by an attribute. React calls this as the link appears, and again once the wish for it comes.
+const focusLink = (link: HTMLAnchorElement | null) => {
+  if (P.isNotNull(link)) link.focus()
+}
+
 /** The site offers offline import no more, and this browser holds no file to finish. */
-function NoNewFiles() {
+function NoNewFiles({ focused }: { readonly focused: boolean }) {
   return (
     <div className="flex max-w-xl flex-col items-start gap-3 px-4 py-6 text-sm sm:px-9">
       <p>{noNewFilesNote}</p>
-      <a className="underline underline-offset-4" href="/">
+      <a ref={focused ? focusLink : undefined} className="underline underline-offset-4" href="/" onFocus={focusArrived}>
         Import online
       </a>
     </div>
@@ -256,7 +262,7 @@ function DraftOrUpload({ state }: { readonly state: Workspace }) {
         noNewFiles={access.noNewFiles}
       />
     )
-  if (access.noNewFiles && O.isNone(draft)) return <NoNewFiles />
+  if (access.noNewFiles && O.isNone(draft)) return <NoNewFiles focused={hasLeft} />
   return O.isNone(draft) ? (
     <OfflineUpload
       choose={chooseFile}
