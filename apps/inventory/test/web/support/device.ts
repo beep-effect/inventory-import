@@ -172,6 +172,10 @@ interface Device {
   readonly refuses: MutableRef.MutableRef<(command: Request["command"]) => O.Option<RefusedBecause>>
   /** Why the worker cannot open the saved work. */
   readonly unopened: MutableRef.MutableRef<O.Option<UnopenedBecause>>
+  /** Why the worker cannot write the proof that the browser keeps the work, or none where it can. */
+  readonly unproved: MutableRef.MutableRef<O.Option<UnopenedBecause>>
+  /** The nonces of earlier proofs in the private database. One the browser cleared holds none. */
+  readonly nonces: MutableRef.MutableRef<ReadonlyArray<string>>
   /** Whether the worker opened the saved work for writing. */
   readonly access: MutableRef.MutableRef<OwnerAccess>
   /** The scopes whose file was erased, and whether the next erasing ends in a failure after it. */
@@ -662,6 +666,8 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
   const reader = MutableRef.make(readAs([]))
   const refuses = MutableRef.make<(command: Request["command"]) => O.Option<RefusedBecause>>(() => O.none())
   const unopened = MutableRef.make(O.none<UnopenedBecause>())
+  const unproved = MutableRef.make(O.none<UnopenedBecause>())
+  const nonces = MutableRef.make<ReadonlyArray<string>>([enrollment.grant])
   const access = MutableRef.make<OwnerAccess>("Writing")
   const erase = (scope: ProgressScope) => {
     erased.push(scope)
@@ -673,6 +679,22 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
   const removed = MutableRef.make(false)
   const draws = MutableRef.make(true)
 
+  /** Proves the storage by the worker's own rule, and says why it does not. */
+  const proves = (start: Exclude<Start, { readonly _tag: "Serve" }>): O.Option<UnopenedBecause> => {
+    const { grant } = start.enrollment
+    if (Start.guards.WriteProbe(start))
+      return unproved.pipe(
+        MutableRef.get,
+        O.orElse(() => {
+          MutableRef.set(nonces, [grant])
+          return O.none()
+        })
+      )
+    const saved = MutableRef.get(nonces)
+    const isKnown = A.every(saved, (nonce) => Start.guards.LastSaveProbe(start) || nonce === grant)
+    return O.liftPredicate<UnopenedBecause>("NotOpened", () => saved.length !== 1 || !isKnown)
+  }
+
   class PrivateWorker {
     readonly #listener = MutableRef.make<Listener>(() => undefined)
     readonly #stop = MutableRef.make<() => void>(() => undefined)
@@ -682,14 +704,17 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
     postMessage(message: unknown) {
       const start = O.getOrThrow(Start.decodeUnknownOption(structuredClone(message)))
       const post = (message: Parameters<Listener>[0]) => queueMicrotask(() => MutableRef.get(this.#listener)(message))
-      if (!Start.guards.Serve(start)) {
-        const proved = proofs.pass.pipe(Effect.andThen(allowed({ post, check: "CheckRead" })))
-        fork(proved.pipe(Effect.map((ok) => post({ data: ok ? "Verified" : "Unavailable", ports: [] }))))
-        return
-      }
       const refuse = (because: UnopenedBecause) => {
         post({ data: Unopened.make({ because }), ports: [] })
         post({ data: "Unavailable", ports: [] })
+      }
+      if (!Start.guards.Serve(start)) {
+        const asked = proofs.pass.pipe(Effect.andThen(allowed({ post, check: "CheckRead" })))
+        const verified = () => post({ data: "Verified", ports: [] })
+        const answer = (ok: boolean) =>
+          O.match(ok ? proves(start) : O.some<UnopenedBecause>("NotOpened"), { onNone: verified, onSome: refuse })
+        fork(asked.pipe(Effect.map(answer)))
+        return
       }
       unopened.pipe(MutableRef.get, O.match({ onNone: () => this.#serve({ start, post }), onSome: refuse }))
     }
@@ -784,6 +809,8 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
     holdFrame: frames.hold,
     hasRoom,
     kept,
+    unproved,
+    nonces,
     workers,
     commands,
     shared,

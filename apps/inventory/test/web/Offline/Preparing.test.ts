@@ -19,10 +19,12 @@ import { vi } from "vitest"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { changedKey } from "@inventory/access-web/Session/Session.data"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import type { UnopenedBecause } from "@inventory/catalog-local/Draft"
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
 
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
+import type { Access } from "../../../src/web/Offline/Permission.browser.ts"
 import { OfflineIndex } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
@@ -296,6 +298,96 @@ it.live.each<{
     yield* gate.release
     expect((yield* Fiber.join(pressing)).reason).toBe("Locked")
     expect(O.map(device.row(), Struct.pick(["locked", "signingOut"]))).toEqual(O.some(left))
+  })
+)
+
+/** The disk is full: a proof cannot be written, and the nonce of the last one is still there. */
+const withoutRoom = ({ device }: Browser) => MutableRef.set(device.unproved, O.some("NotOpened"))
+
+// Breaks when a check of a prepared browser has to write: with a full disk it would hide the last save, and the edit
+// that could not be saved with it.
+it.live.each<{
+  readonly press: string
+  readonly run: (browser: Browser) => Effect.Effect<Access, OfflineRefusal>
+}>([
+  { press: "a check", run: ({ recheck }) => recheck({ resume: false }) },
+  { press: "an update", run: ({ renew }) => renew(member).pipe(Effect.map(({ access }) => access)) }
+])(
+  "keeps the last save open where $press finds no room to write",
+  Effect.fnUntraced(function* ({ run }): Effect.fn.Return<void, OfflineRefusal> {
+    const browser = yield* preparedBrowser
+    const { device } = browser
+    withoutRoom(browser)
+    const access = yield* run(browser)
+    expect(access.row.file).toEqual(O.some(device.draftId))
+    expect(O.map(device.row(), ({ locked }) => locked)).toEqual(O.some(false))
+    // With room the next check proves by writing again.
+    MutableRef.set(device.unproved, O.none())
+    const again = yield* browser.recheck({ resume: false })
+    expect(MutableRef.get(device.nonces)).toEqual([again.row.enrollment.grant])
+  })
+)
+
+// Breaks when the check takes any database for the last save, or any refusal for a full disk.
+it.live.each<{
+  readonly found: string
+  readonly because: UnopenedBecause
+  readonly nonces: ReadonlyArray<string>
+  readonly reason: string
+}>([
+  { found: "the browser cleared the database", because: "NotOpened", nonces: [], reason: "Storage" },
+  {
+    found: "the database holds more than one proof",
+    because: "NotOpened",
+    nonces: ["one", "two"],
+    reason: "Storage"
+  },
+  { found: "a newer version saved the database", because: "Newer", nonces: ["one"], reason: "Newer" },
+  { found: "the update of the database failed", because: "NotUpgraded", nonces: ["one"], reason: "NotUpgraded" }
+])(
+  "keeps the work locked where nothing can be written and $found",
+  Effect.fnUntraced(function* ({ because, nonces, reason }): Effect.fn.Return<void> {
+    const { device, recheck } = yield* preparedBrowser
+    MutableRef.set(device.unproved, O.some(because))
+    MutableRef.set(device.nonces, nonces)
+    const problem = yield* recheck({ resume: false }).pipe(Effect.flip, Effect.orDie)
+    expect(problem.reason).toBe(reason)
+    expect(O.map(device.row(), ({ locked }) => locked)).toEqual(O.some(true))
+  })
+)
+
+// Breaks when a preparation takes an earlier proof for its own: it would promise to keep work it has no room for.
+it.live(
+  "prepares nothing where there is no room to write",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const browser = yield* preparedBrowser
+    withoutRoom(browser)
+    const problem = yield* browser.prepare({ member, view }).pipe(Effect.flip, Effect.orDie)
+    expect(problem.reason).toBe("Storage")
+    expect(O.map(browser.device.row(), ({ locked }) => locked)).toEqual(O.some(true))
+  })
+)
+
+// Breaks when the last save is shown to somebody who left, or was removed, while it was read.
+it.live.each([
+  { found: "a sign-out was confirmed", left: { signingOut: true, clearing: false }, reason: "Locked" },
+  { found: "the membership was removed", left: { signingOut: false, clearing: true }, reason: "Changed" }
+])(
+  "opens no last save where $found while it was read",
+  Effect.fnUntraced(function* ({ left, reason }): Effect.fn.Return<void> {
+    const browser = yield* preparedBrowser
+    const { device, recheck } = browser
+    withoutRoom(browser)
+    const writing = device.holdProof()
+    const checking = yield* Effect.forkChild(recheck({ resume: false }).pipe(Effect.flip, Effect.orDie))
+    yield* writing.reached
+    const reading = device.holdProof()
+    yield* writing.release
+    yield* reading.reached
+    yield* device.amend((row) => Prepared.make(Struct.assign(row, left)))
+    yield* reading.release
+    expect((yield* Fiber.join(checking)).reason).toBe(reason)
+    expect(O.map(device.row(), ({ locked }) => locked)).toEqual(O.some(true))
   })
 )
 

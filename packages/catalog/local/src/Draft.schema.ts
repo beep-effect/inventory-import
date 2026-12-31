@@ -724,6 +724,9 @@ export declare namespace Reply {
  * `feed` says that the server offers the inventory feed, and `sharesAs` that a shared draft may be sent. Without
  * either the worker makes no network request.
  *
+ * `WriteProbe` stores the grant and `ReadProbe` finds that same grant. `LastSaveProbe` writes nothing and accepts the
+ * grant of any earlier proof, for a browser that was prepared before and has no room to write now.
+ *
  * @see {@link Start.Encoded} for the opening message
  * @category models
  */
@@ -745,7 +748,8 @@ export const Start = S.TaggedUnion({
     )
   },
   WriteProbe: { enrollment: Enrollment },
-  ReadProbe: { enrollment: Enrollment }
+  ReadProbe: { enrollment: Enrollment },
+  LastSaveProbe: { enrollment: Enrollment }
 }).pipe(
   $I.annotate("Start", { description: "Open a private workspace or verify that the browser can reopen it" }),
   withStatics((schema) => ({
@@ -770,4 +774,5 @@ export declare namespace Start {
       }
     | { readonly _tag: "WriteProbe"; readonly enrollment: Enrollment.Encoded }
     | { readonly _tag: "ReadProbe"; readonly enrollment: Enrollment.Encoded }
+    | { readonly _tag: "LastSaveProbe"; readonly enrollment: Enrollment.Encoded }
 }

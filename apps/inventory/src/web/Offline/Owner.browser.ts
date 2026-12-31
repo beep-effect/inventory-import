@@ -63,11 +63,21 @@ const reasonIn = (event: MessageEvent<unknown>) =>
 /**
  * Close the writer, open another worker and verify the exact nonce recorded during preparation.
  *
+ * **Details**
+ *
+ * A browser that was prepared before may have no room to write another nonce. With `acceptsLastSave`, a write that the
+ * storage refused is followed by one proof that only reads: the work opens, and holds the nonce of an earlier proof.
+ *
+ * **Gotchas**
+ *
+ * A first preparation has no work to show, so it never accepts the last save.
+ *
  * @category programs
  */
 export const proveStorage = (input: {
   readonly enrollment: Enrollment
   readonly permission: Effect.Effect<void, OfflineRefusal>
+  readonly acceptsLastSave: boolean
 }) => {
   const run = (start: Start) =>
     Effect.callback<void, OfflineRefusal>((resume) => {
@@ -96,9 +106,14 @@ export const proveStorage = (input: {
       }
       return Effect.sync(() => worker.terminate())
     }).pipe(Effect.timeoutOrElse({ duration: "40 seconds", orElse: () => Effect.fail(unproven()) }))
-  const { enrollment } = input
+  const { acceptsLastSave, enrollment } = input
   return run(Start.cases.WriteProbe.make({ enrollment })).pipe(
-    Effect.andThen(run(Start.cases.ReadProbe.make({ enrollment })))
+    Effect.as(Start.cases.ReadProbe.make({ enrollment })),
+    Effect.catchIf(
+      ({ reason }) => acceptsLastSave && reason === "Storage",
+      () => Effect.succeed(Start.cases.LastSaveProbe.make({ enrollment }))
+    ),
+    Effect.flatMap(run)
   )
 }
 

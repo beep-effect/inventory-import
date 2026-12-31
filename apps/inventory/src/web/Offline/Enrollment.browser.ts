@@ -77,7 +77,13 @@ const eligible = Effect.fn("Offline.eligible")(function* (row: Prepared): Effect
 // hand, for a late answer in another tab may have added a pause meanwhile. A row that carries the note of a sign-out stays
 // locked: a check has taken away a note that was there when it began, so this one was written since, and the tab that wrote
 // it may be closed before it marks the files for removal.
-const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect.fn.Return<Access, OfflineRefusal> {
+const activate = Effect.fn("Offline.activate")(function* ({
+  acceptsLastSave,
+  row
+}: {
+  readonly row: Prepared
+  readonly acceptsLastSave: boolean
+}): Effect.fn.Return<Access, OfflineRefusal> {
   const { enrollment } = row
   const permission = Effect.gen(function* () {
     const current = yield* readIndex.pipe(Effect.map(selected))
@@ -89,7 +95,7 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
   })
   yield* permission
   // The proof asks for the permission too, and says of a refusal only that the storage was not proved.
-  yield* proveStorage({ enrollment, permission }).pipe(Effect.tapError(() => permission))
+  yield* proveStorage({ enrollment, permission, acceptsLastSave }).pipe(Effect.tapError(() => permission))
   yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
       yield* permission
@@ -160,7 +166,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
       return row
     })
   )
-  const access = yield* activate(row)
+  const access = yield* activate({ row, acceptsLastSave: false })
   yield* forgetOlderShells(shell)
   return { access, persistent }
 })
@@ -207,6 +213,8 @@ const isFor = (input: { readonly claim: OfflineClaim; readonly row: Prepared; re
  *
  * An answer for a viewer saves a pause. `resume` ends one, and only the person's own press may ask for it.
  *
+ * A browser with no room to write keeps its work open for reading, as long as the last save can be read.
+ *
  * @category programs
  */
 export const recheck = Effect.fn("Offline.recheck")(function* ({
@@ -245,7 +253,8 @@ export const recheck = Effect.fn("Offline.recheck")(function* ({
     })
   )
   yield* saveAnswer({ row, claim, resume })
-  return yield* activate(row)
+  // Without room the last save can still be read. A lock would hide it, with the edit that could not be saved.
+  return yield* activate({ row, acceptsLastSave: true })
 })
 
 const preparedFor =

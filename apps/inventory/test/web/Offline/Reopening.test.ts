@@ -378,6 +378,34 @@ describe("a device without room", () => {
     })
   )
 
+  // Breaks when a returning connection locks a page that has no room: its check would take the refused edit away.
+  it.live(
+    "keeps a refused edit with its Retry over a reconnect, and saves it once there is room",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      refuses({ device, because: "Full", which: Command.guards.Continue })
+      MutableRef.set(device.unproved, O.some("NotOpened"))
+      MutableRef.set(device.access, "Reading")
+      const pressed = typed(device)
+      tab.runtime.send(pressed)
+      yield* tab.opened
+      tab.reconnect()
+      yield* tab.opened
+      const says = O.some("Not saved. Your last change is still in this tab.")
+      expect(seen(tab)).toEqual({ page: "Draft", says, retry: true, lastSaveOnly: true })
+      const action = retryOf(tab)
+      expect(O.map(action, ({ id }) => id)).toEqual(O.some(pressed.id))
+      MutableRef.set(device.refuses, () => O.none())
+      MutableRef.set(device.access, "Writing")
+      O.map(action, tab.runtime.send)
+      yield* tab.opened
+      expect(seen(tab)).toEqual({ page: "Draft", says: O.none(), retry: false, lastSaveOnly: false })
+      // The page is online now, so the draft is sent on after the edit.
+      expect(A.findLast(device.commands, Command.guards.Continue)).toEqual(O.some(pressed.command))
+    })
+  )
+
   // Breaks when a read that is refused after a refused edit locks the page: the typed value would leave the screen.
   it.live(
     "keeps a refused edit on screen with its Retry, also where not even a read has room",
