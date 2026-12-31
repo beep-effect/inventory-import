@@ -157,6 +157,7 @@ class TransactionTwin extends Told {
         }),
       getKey: (key: string) => this.#ask(() => (this.#rows.pipe(MutableRef.get, HashMap.has(key)) ? key : undefined)),
       put: (value: unknown, ...[key]: ReadonlyArray<string>) => {
+        this.#mustBeOpen()
         const row = { value: structuredClone(value), bytes: bytesOf(value) }
         const store = () =>
           this.#ask(() => {
@@ -171,12 +172,19 @@ class TransactionTwin extends Told {
           })
         )
       },
-      delete: (key: string) =>
-        this.#ask(() => {
+      delete: (key: string) => {
+        this.#mustBeOpen()
+        return this.#ask(() => {
           MutableRef.update(this.#rows, HashMap.remove(key))
-        }),
+        })
+      },
       index: () => ({ openKeyCursor: () => this.#walk() })
     }
+  }
+
+  /** A transaction that has ended takes no more, and says so with a throw. */
+  #mustBeOpen(): void {
+    if (MutableRef.get(this.#ended)) refusedAtOnce()
   }
 
   #walk(): Answer {

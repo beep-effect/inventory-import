@@ -12,9 +12,11 @@
  */
 
 import * as A from "effect/Array"
+import { identity } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 
 import type { PGlite } from "@electric-sql/pglite"
 import { IdbFs } from "@electric-sql/pglite"
@@ -67,8 +69,13 @@ const keepWhole = (engine: object): void => {
   const { removeRemoteEntry, storeRemoteEntry } = engine
   const stores: Remote["storeRemoteEntry"] = (...[store, path, entry, done]) =>
     storeRemoteEntry(store, path, entry, wholeOrNot({ store, done }))
-  const removes: Remote["removeRemoteEntry"] = (...[store, path, done]) =>
-    removeRemoteEntry(store, path, wholeOrNot({ store, done }))
+  // The engine hears a throw of the browser for a file it stores, and not for one it removes.
+  const removes: Remote["removeRemoteEntry"] = (...[store, path, done]) => {
+    const heard = wholeOrNot({ store, done })
+    Result.try({ try: () => removeRemoteEntry(store, path, heard), catch: identity }).pipe(
+      Result.match({ onFailure: heard, onSuccess: identity })
+    )
+  }
   Object.defineProperty(engine, "storeRemoteEntry", { configurable: true, value: stores })
   Object.defineProperty(engine, "removeRemoteEntry", { configurable: true, value: removes })
 }

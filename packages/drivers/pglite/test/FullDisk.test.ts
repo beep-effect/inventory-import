@@ -332,3 +332,26 @@ it.live.each([true, false])(
   }),
   30_000
 )
+
+// Breaks when the engine's transaction has ended before it removes the last file of a refused copy: the browser throws
+// then. The engine does not catch it, so this run ends with an uncaught error, as a browser's worker would.
+it.live(
+  "tells of a refused copy that also removes a file",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
+    const disk = yield* browserTwin
+    yield* opened([first]).pipe(Effect.flatMap(writeAll), Effect.scoped)
+    // The opening stores its own files first. The copy after it holds the migration: a table of many rows has a second
+    // file, which goes with its rows.
+    const arrived = yield* disk.hold
+    const opening = yield* opened([first, ["truncate note"]]).pipe(Effect.scoped, Effect.flip, Effect.forkChild)
+    const store = yield* arrived
+    disk.spoilNext({ throws: true })
+    yield* store
+    const refusal = yield* Fiber.join(opening).pipe(Effect.orDie)
+    expect(refusal.because).toBe("Refused")
+    const again = yield* opened([first])
+    const kept = yield* notes(again)
+    expect(kept).toHaveLength(many.length)
+  }),
+  30_000
+)
