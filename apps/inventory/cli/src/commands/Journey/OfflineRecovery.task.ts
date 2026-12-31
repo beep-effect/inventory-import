@@ -55,8 +55,18 @@ const checkAccess = Effect.fnUntraced(function* (session: Session): Effect.fn.Re
   )
 })
 
-// Once connected the page shares its draft by itself. The journey stops those requests and counts them.
-const expectedTraffic =
+/**
+ * Whether a private page asked for nothing it should not: one permission check once connected and none before, and no
+ * work sent while disconnected.
+ *
+ * **Details**
+ *
+ * Once connected the page shares its draft by itself. The journey stops those requests and counts them, so they are
+ * allowed there.
+ *
+ * @category predicates
+ */
+export const expectedTraffic =
   ({ connected }: { readonly connected: boolean }) =>
   (traffic: Effect.Success<Profile["counts"]>) =>
     traffic.access === (connected ? 1 : 0) &&

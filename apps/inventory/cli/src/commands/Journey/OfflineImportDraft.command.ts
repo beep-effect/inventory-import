@@ -33,7 +33,15 @@ import { offlineProfile } from "./OfflineBrowser.task.ts"
 import { builtOffline } from "./OfflineBuild.task.ts"
 import { cleanupCases } from "./OfflineCleanup.task.ts"
 import { ensure, stateOf, verifyEdit } from "./OfflineProbe.task.ts"
-import { disconnected, fullDisk, matchManually, reconnect, saveEdit, takeOver } from "./OfflineRecovery.task.ts"
+import {
+  disconnected,
+  expectedTraffic,
+  fullDisk,
+  matchManually,
+  reconnect,
+  saveEdit,
+  takeOver
+} from "./OfflineRecovery.task.ts"
 import { beginRehearsal, rehearsalFailures } from "./OfflineRehearsal.task.ts"
 import type { Rehearsal } from "./OfflineScreens.task.ts"
 import { cold, edit, prepare, press, reviewed, screen, selectFile, visible } from "./OfflineScreens.task.ts"
@@ -209,10 +217,7 @@ const play = Effect.gen(function* () {
   const migrations = yield* upgradeCases(run)({ profile, prior: branch.record })
   const finalTraffic = yield* profile.counts
   yield* ensure("Database recovery sent data or attempted an online check.")(
-    finalTraffic.access === 1 &&
-      finalTraffic.sharing === closedTraffic.sharing &&
-      finalTraffic.unexpected === 0 &&
-      finalTraffic.sockets === 0
+    expectedTraffic({ connected: true })(finalTraffic) && finalTraffic.sharing === closedTraffic.sharing
   )
   const after = yield* counts
   yield* ensure("The rehearsal changed shared drafts, chunks, items or activity.")(Eq.equals(before, after))
@@ -265,9 +270,10 @@ const play = Effect.gen(function* () {
       "Undo, cold restart, Redo and a new branch kept their ordered actions.",
       "Rejected upgrade rolled back. A corrected migration ran once and a stale build was refused.",
       "Clock, expiry, viewer, removal, sign-out and interrupted cleanup respected the private scope.",
-      "No work was sent while disconnected. After reconnecting the page tried to share its draft " +
+      "No work was sent while disconnected. One permission recheck per import profile.",
+      "Tries to share the draft after reconnecting, each stopped by the journey before it reached the site: " +
         finalTraffic.sharing +
-        " times. The journey stopped each try, so none reached the site. One permission recheck per import profile.",
+        ".",
       "Shared drafts, uploads, chunks, items and activity unchanged.",
       "Cold Upload " + manualCold.readyMs + " ms. Cold Review " + restoredCold.readyMs + " ms. Edit " + saveMs + " ms.",
       "Renderer RSS at Upload " + atUpload.rendererRssKiB + " KiB and Review " + atReview.rendererRssKiB + " KiB.",
