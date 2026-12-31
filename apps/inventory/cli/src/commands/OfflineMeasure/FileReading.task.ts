@@ -35,7 +35,18 @@ import type { Measured, MeasuredKind, Phase } from "./OfflineMeasure.schema.ts"
 import { FileReading, Outcome, Seen } from "./OfflineMeasure.schema.ts"
 import type { PageSite } from "./PageSite.task.ts"
 import type { Resting } from "./PageWatch.task.ts"
-import { compared, longestWait, requestsSince, resting, showing, statusOf, watchRequests } from "./PageWatch.task.ts"
+import {
+  compared,
+  longestWait,
+  quantityCells,
+  requestsSince,
+  resting,
+  restingEdited,
+  showing,
+  spellsOf,
+  statusOf,
+  watchRequests
+} from "./PageWatch.task.ts"
 
 const moreEdits = 9
 /** Longer than the page's own longest wait: it looks for its worker, saves for three minutes and reads for three. */
@@ -162,10 +173,24 @@ export const withBeside = Effect.fn("OfflineMeasure.withBeside")(function* <R>(i
   return Outcome.cases.Done.make({ took: outcome.took, seen: Seen.make(Struct.assign(outcome.seen, more)) })
 })
 
+/** One act of the person, up to the page at rest after it. */
+type Act = Effect.Effect<Resting, StepThrew>
+
+/** An act after which the status line cannot read as it did before. */
+const untilNews = Effect.fnUntraced(function* (input: {
+  readonly page: Page
+  readonly act: Effect.Effect<unknown, StepThrew>
+}): Effect.fn.Return<Resting, StepThrew> {
+  const { act, page } = input
+  const before = yield* statusOf(page)
+  yield* act
+  return yield* resting({ page, before })
+})
+
 /** Do one thing on the page and wait until it is saved and on screen. */
 const acted = (input: {
   readonly page: Page
-  readonly act: Effect.Effect<unknown, StepThrew>
+  readonly act: Act
   /** What to read once the page rests, inside the limit of the act. */
   readonly also?: (start: number) => Effect.Effect<Partial<Seen>, StepThrew>
   /** Hears when the act began and how the page rested, once it was saved. */
@@ -174,9 +199,7 @@ const acted = (input: {
   const { act, page } = input
   return outcomeOf(
     Effect.fnUntraced(function* (start): Effect.fn.Return<Outcome, StepThrew> {
-      const before = yield* statusOf(page)
-      yield* act
-      const rest = yield* resting({ page, before })
+      const rest = yield* act
       const took = Duration.millis(rest.at - start)
       if (!isSaved(rest)) return Outcome.cases.Refused.make({ took, why: rest.status })
       const seen = yield* seenOf({ page, start, rest })
@@ -187,11 +210,14 @@ const acted = (input: {
   )
 }
 
+const choosing = ({ page, path }: { readonly page: Page; readonly path: string }): Act =>
+  untilNews({ page, act: selectFile(page)(path) })
+
 const chosen = (input: { readonly page: Page; readonly path: string }) => {
   const { page, path } = input
   return acted({
     page,
-    act: selectFile(page)(path),
+    act: choosing({ page, path }),
     also: Effect.fnUntraced(function* (start): Effect.fn.Return<Partial<Seen>, StepThrew> {
       const requests = yield* requestsSince({ page, since: start })
       const save = A.findFirst(requests, ({ kind }) => kind === "Stage")
@@ -200,15 +226,30 @@ const chosen = (input: { readonly page: Page; readonly path: string }) => {
   })
 }
 
+const quantityFor = (nth: number) => `${7000 + nth}`
+
+const typing = ({ nth, page }: { readonly page: Page; readonly nth: number }) =>
+  step(() => page.locator(quantityCells).nth(nth).fill(quantityFor(nth)))
+
+/** Enter saves what was typed into one cell. */
+const editing = Effect.fnUntraced(function* (input: {
+  readonly page: Page
+  readonly nth: number
+}): Effect.fn.Return<Resting, StepThrew> {
+  const { nth, page } = input
+  const spells = yield* spellsOf(page)
+  yield* step(() => page.locator(quantityCells).nth(nth).press("Enter"))
+  return yield* restingEdited({ page, edit: { nth, value: quantityFor(nth), spells } })
+})
+
 const edited = Effect.fnUntraced(function* (input: {
   readonly page: Page
   readonly nth: number
 }): Effect.fn.Return<Outcome> {
   const { nth, page } = input
-  const field = page.locator('input[aria-label^="Quantity on hand for "]').nth(nth)
   // Typing comes first: the time starts with the key that saves.
-  const typed = yield* Effect.result(step(() => field.fill(`${7000 + nth}`)))
-  return yield* acted({ page, act: Effect.fromResult(typed).pipe(Effect.andThen(step(() => field.press("Enter")))) })
+  const typed = yield* Effect.result(typing({ page, nth }))
+  return yield* acted({ page, act: Effect.fromResult(typed).pipe(Effect.andThen(editing({ page, nth }))) })
 })
 
 /** Nine more saves, one after another, as one outcome: the time of all, and the longest wait among them. */
@@ -330,7 +371,10 @@ const firstBrowser = Effect.fnUntraced(function* (
 }, Effect.scoped)
 
 const reopened = (input: { readonly page: Page; readonly origin: string }) =>
-  acted({ page: input.page, act: step(() => input.page.goto(`${input.origin}/offline-import/`)) })
+  acted({
+    page: input.page,
+    act: untilNews({ page: input.page, act: step(() => input.page.goto(`${input.origin}/offline-import/`)) })
+  })
 
 /** A new browser on the same profile, without a network. */
 const nextBrowser = Effect.fnUntraced(function* (input: {
@@ -349,7 +393,7 @@ const nextBrowser = Effect.fnUntraced(function* (input: {
 const actedAcross = Effect.fnUntraced(function* (input: {
   readonly page: Page
   readonly other: Page
-  readonly act: Effect.Effect<unknown, StepThrew>
+  readonly act: Act
 }): Effect.fn.Return<Outcome> {
   const { act, other, page } = input
   let told = O.none<Beside>()
@@ -393,7 +437,6 @@ const twoTabs = Effect.fnUntraced(function* (input: Running): Effect.fn.Return<v
   const first = session.page
   const opening = yield* reopened({ page: first, origin: site.origin })
   const second = yield* step(() => session.context.newPage())
-  const field = second.locator('input[aria-label^="Quantity on hand for "]').nth(10)
   const opened = afterFirst({ first: opening, second: reopened({ page: second, origin: site.origin }) })
   const phases = [
     measured({ session, phase: "SecondTab", run: opened }),
@@ -403,7 +446,7 @@ const twoTabs = Effect.fnUntraced(function* (input: Running): Effect.fn.Return<v
       run: actedAcross({
         page: second,
         other: first,
-        act: step(() => field.fill("7010")).pipe(Effect.andThen(step(() => field.press("Enter"))))
+        act: typing({ page: second, nth: 10 }).pipe(Effect.andThen(editing({ page: second, nth: 10 })))
       })
     })
   ]
@@ -420,7 +463,7 @@ const firstSaveAcross = Effect.fnUntraced(function* (
   yield* awaiting({ site, page: session.page })
   const second = yield* step(() => session.context.newPage())
   yield* awaiting({ site, page: second })
-  const run = actedAcross({ page: second, other: session.page, act: selectFile(second)(path) })
+  const run = actedAcross({ page: second, other: session.page, act: choosing({ page: second, path }) })
   yield* untilRefused({ phases: [measured({ session, phase: "ChooseAcross", run })], reached: input.reached })
   yield* session.close
 }, Effect.scoped)

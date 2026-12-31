@@ -20,7 +20,11 @@ import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowR
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { itemsChangedReason, storedSinceFailure } from "@inventory/catalog-domain/Confirm/ConfirmChanged.rules"
+import {
+  comparedKeysOf,
+  itemsChangedReason,
+  storedSinceFailure
+} from "@inventory/catalog-domain/Confirm/ConfirmChanged.rules"
 import { confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 
@@ -160,8 +164,8 @@ const saidSince = Effect.fnUntraced(function* (input: {
   readonly now: ReadonlyArray<StoredItem>
 }): Effect.fn.Return<O.Option<string>> {
   const shown = yield* digestOf(confirmPicture({ rows: rowsWith(input.before), storedItems: input.before }))
-  const rows = rowsWith(input.now)
-  const failure = yield* storedSinceFailure({ compared: input.now, rows, shown, stagedAt, rowsWith })
+  const keys = comparedKeysOf(rowsWith(input.now))
+  const failure = yield* storedSinceFailure({ compared: input.now, keys, shown, stagedAt, rowsWith })
   return O.map(failure, englishFailure)
 })
 
@@ -195,7 +199,7 @@ describe("a Confirm refused because another import stored an item since", () => 
       const shown = yield* digestOf(confirmPicture({ rows: rowsWith(later), storedItems: A.drop(later, 1) }))
       const failure = yield* storedSinceFailure({
         compared: later,
-        rows: rowsWith(later),
+        keys: comparedKeysOf(rowsWith(later)),
         shown,
         stagedAt: DateTime.add(stagedAt, { seconds: 1 }),
         rowsWith: (items) => {

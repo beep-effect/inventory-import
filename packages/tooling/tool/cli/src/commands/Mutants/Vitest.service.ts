@@ -13,12 +13,14 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { Seconds } from "../../internal/time.ts"
-import { VitestReport } from "./Mutants.schema.ts"
+import { suiteFailures } from "./JUnit.rules.ts"
+import { SuiteFailure, VitestReport } from "./Mutants.schema.ts"
 
 /**
  * Where vitest is, from the root: the repository's own, which `bun install` puts there.
@@ -44,6 +46,10 @@ class VitestRun extends S.Opaque<VitestRun, { readonly brand: unique symbol }>()
 
 const runEvidence = {
   report: S.Option(VitestReport).pipe(S.annotateKey({ description: "The report, when Vitest wrote one" })),
+  failures: S.Array(SuiteFailure).pipe(
+    S.annotateKey({ description: "What failed by the JUnit report, each file by its absolute path; none without one" }),
+    S.withConstructorDefault(Effect.succeed([]))
+  ),
   tail: S.String.pipe(S.annotateKey({ description: "The last characters Vitest printed" }))
 }
 
@@ -90,7 +96,7 @@ export interface VitestShape {
 export class Vitest extends Context.Service<Vitest, VitestShape>()($I.id("Vitest")) {
   /**
    * The repository's vitest, started with node in the copy as its root: its own module cache there, its JSON report in
-   * `result.json` and what its default reporter and the tests printed in `vitest.log`, written as they print it, both
+   * `result.json`, its JUnit report in `junit.xml` (the errors of set-ups, which the JSON one leaves out) and what its default reporter and the tests printed in `vitest.log`, written as they print it, all
    * beside the copy's files. A run past its limit is stopped, with every process it started (it leads a process group
    * of its own), before anything is read, and what it printed until then is kept.
    */
@@ -107,6 +113,7 @@ export class Vitest extends Context.Service<Vitest, VitestShape>()($I.id("Vitest
         request: VitestRun
       ): Effect.fn.Return<VitestAnswer, RepoError> {
         const result = repo.join(request.copy, "result.json")
+        const junit = repo.join(request.copy, "junit.xml")
         const args = [
           entry,
           "run",
@@ -118,7 +125,10 @@ export class Vitest extends Context.Service<Vitest, VitestShape>()($I.id("Vitest
           // log, so a run stopped at its limit says which files finished and which test was still running.
           "--reporter=json",
           "--reporter=default",
+          // A describe block whose set-up failed has its tests skipped in the JSON report, and no error: this one has it.
+          "--reporter=junit",
           `--outputFile.json=${result}`,
+          `--outputFile.junit=${junit}`,
           // Each copy keeps its own module cache: vitest clears a shared one when it sees a workspace other than the
           // one that wrote it, under the repository's own tests running beside the copies.
           `--fsModuleCachePath=${repo.join(request.copy, ".vitest-cache")}`
@@ -137,7 +147,15 @@ export class Vitest extends Context.Service<Vitest, VitestShape>()($I.id("Vitest
         const report = (yield* repo.exists(result))
           ? yield* Effect.option(repo.json(VitestReport)(result))
           : O.none<VitestReport>()
-        const evidence = { report, tail: Str.slice(-400)(log) }
+        const written = (yield* repo.exists(junit)) ? yield* repo.text(junit) : ""
+        const failures = suiteFailures(written)
+        const evidence = {
+          report,
+          failures: A.map(failures, (each) =>
+            SuiteFailure.make(Struct.assign(each, { file: repo.normalize(repo.join(request.copy, each.file)) }))
+          ),
+          tail: Str.slice(-400)(log)
+        }
         return O.isSome(answer)
           ? VitestAnswer.cases.Completed.make({ ...evidence, exit: answer.value.code })
           : VitestAnswer.cases.Stopped.make(evidence)
