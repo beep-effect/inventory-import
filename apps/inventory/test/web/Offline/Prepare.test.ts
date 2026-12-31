@@ -152,7 +152,7 @@ const seenBy = Effect.fnUntraced(function* (input: {
   yield* until(() => A.isReadonlyArrayNonEmpty(page.asked))
   answerAt(page, 0, signedInAs({ who: "Dana", organization: "Prairie", offline: input.offline }), 200)
   yield* until(() => O.isSome(registry.get(session.sessionView).actor))
-  const keeps = atoms.wasPreparedFor(preparedMember)
+  const keeps = atoms.wasPreparedOf(preparedMember)
   registry.mount(keeps)
   yield* until(() => !AsyncResult.isInitial(registry.get(keeps)))
   yield* settle

@@ -37,7 +37,7 @@ export const renewBrowser = Atom.fn((member: MemberKey) => renew(member))
  *
  * @category getters
  */
-export const wasPreparedFor = perKey((member: MemberKey) =>
+export const wasPreparedOf = perKey((member: MemberKey) =>
   Atom.make(
     readIndex.pipe(
       Effect.map((index) => A.some(index.entries, (entry) => entry.member === member && !entry.clearing)),

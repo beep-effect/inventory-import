@@ -10,7 +10,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { MemberKey } from "@inventory/kernel/Member"
 
-import { renewBrowser, wasPreparedFor } from "./Prepare.atoms.ts"
+import { renewBrowser, wasPreparedOf } from "./Prepare.atoms.ts"
 import { PrepareAction } from "./PrepareAction.component.tsx"
 
 interface NotOfferedProps {
@@ -23,7 +23,7 @@ interface NotOfferedProps {
  * @category constructors
  */
 export function NotOffered({ member }: NotOfferedProps) {
-  const kept = AsyncResult.value(useAtomValue(wasPreparedFor(member)))
+  const kept = AsyncResult.value(useAtomValue(wasPreparedOf(member)))
   if (O.isNone(kept)) return null
   if (!kept.value)
     return (

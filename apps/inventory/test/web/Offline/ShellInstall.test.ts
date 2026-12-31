@@ -7,6 +7,7 @@
 
 import { afterEach, describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as MutableRef from "effect/MutableRef"
@@ -38,10 +39,16 @@ interface Registration {
   readonly installing: null
 }
 
+/** A browser call that ends as the effect does. */
+const answers =
+  <Answer>(work: Effect.Effect<Answer>) =>
+  () =>
+    Effect.runPromise(work)
+
 /** A browser whose site answers the list's address with `body`. What it kept and registered is in its calls. */
 const browser = (body: string) => {
   const held = MutableRef.make<ReadonlyArray<Request>>([])
-  const keys = vi.fn(() => Promise.resolve(MutableRef.get(held)))
+  const keys = vi.fn(answers(Effect.sync(() => MutableRef.get(held))))
   const kept = vi.fn().mockResolvedValue(undefined)
   const addAll = vi.fn((requests: ReadonlyArray<Request>) => {
     MutableRef.update(held, A.appendAll(requests))
@@ -56,7 +63,7 @@ const browser = (body: string) => {
     installing: null
   }
   const register = vi.fn().mockResolvedValue(registration)
-  const fetched = vi.fn<typeof fetch>(() => Promise.resolve(new Response(body)))
+  const fetched = vi.fn<typeof fetch>(answers(Effect.sync(() => new Response(body))))
   const location = { origin, href: `${origin}/prepare-offline-import` }
   vi.stubGlobal("location", location)
   vi.stubGlobal(
@@ -152,19 +159,20 @@ describe("prepareShell", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const list = yield* published
       const slow = browser(list)
-      const arrived = Promise.withResolvers<void>()
+      const arrived = yield* Deferred.make<void>()
+      const arrives = arrived.pipe(Deferred.await, answers)
       slow.addAll.mockImplementation((requests) => {
         MutableRef.set(slow.held, requests)
-        return arrived.promise
+        return arrives()
       })
       const waiting = yield* Effect.forkChild(install)
       yield* until(() => slow.addAll.mock.calls.length === 1)
       yield* TestClock.adjust("5 minutes")
-      arrived.resolve()
+      yield* Deferred.succeed(arrived, undefined)
       yield* Fiber.join(waiting)
       expect(slow.register).toHaveBeenCalledTimes(1)
       const stuck = browser(list)
-      stuck.addAll.mockReturnValue(Promise.withResolvers<void>().promise)
+      stuck.addAll.mockImplementation(answers(Effect.never))
       const refused = yield* install.pipe(Effect.flip, Effect.forkChild)
       yield* until(() => stuck.addAll.mock.calls.length === 1)
       yield* TestClock.adjust("10 minutes")
