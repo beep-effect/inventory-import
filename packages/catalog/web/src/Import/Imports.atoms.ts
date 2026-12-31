@@ -394,17 +394,20 @@ export const followedReview = ({ get, id, reached }: ReviewFollower): ((mark: nu
   let waiting = O.none<MarkWaiting>()
   let landsHere = false
   let mounted = true
+  /** Whether the answer landed in this look at the review, and has reached the mark. */
+  const holds = (now: AsyncResult.AsyncResult<WholeReview, unknown>, mark: number): boolean =>
+    landsHere &&
+    MutableRef.get(left).look === reviewLook({ registry, id }) &&
+    AsyncResult.isSuccess(now) &&
+    reached(now.value) >= mark
   const settle = (): void => {
     if (!mounted || O.isNone(waiting)) return
     const now = registry.get(review)
     if (now.waiting || AsyncResult.isInitial(now)) return
     const heard = waiting.value
     waiting = O.none()
-    const { count, look } = MutableRef.get(left)
-    if (count > heard.left) return
-    const heardSince = landsHere && look === reviewLook({ registry, id })
-    const holds = AsyncResult.isSuccess(now) && reached(now.value) >= heard.mark
-    if (!(heardSince && holds)) registry.refresh(review)
+    const askedSince = MutableRef.get(left).count > heard.left
+    if (!askedSince && !holds(now, heard.mark)) registry.refresh(review)
   }
   get.subscribe(
     review,
