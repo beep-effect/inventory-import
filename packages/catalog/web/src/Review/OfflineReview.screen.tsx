@@ -42,6 +42,17 @@ import { InventoryCopy, checkPending, provisionalReasons } from "./OfflineCompar
 import { moneyText } from "./ReviewBody.rules.ts"
 
 /**
+ * A cell with text that was typed and not saved yet.
+ *
+ * @category models
+ */
+export interface TypedCell {
+  readonly row: RowId
+  /** Whether the cell is still on screen with a text that differs from the saved value. */
+  readonly holds: () => boolean
+}
+
+/**
  * Saved values and local actions. The shell retains a failed action for Retry.
  *
  * **Details**
@@ -67,6 +78,10 @@ export interface OfflineReviewProps {
     readonly patch: Extract<Patch, { readonly kind: "Edit" }>
     readonly observed: string
   }) => void
+  /** The person changed the text of a cell and has not left it. */
+  readonly onType: (cell: TypedCell) => void
+  /** The person left the cell, after its value was handed to `edit` if it changed. */
+  readonly onLeave: (row: RowId) => void
 }
 
 const labels = defaultReviewWords
@@ -85,6 +100,8 @@ const col = createColumnHelper<
     readonly pending: boolean
     readonly disabled: boolean
     readonly edit: OfflineReviewProps["edit"]
+    readonly onType: OfflineReviewProps["onType"]
+    readonly onLeave: OfflineReviewProps["onLeave"]
     readonly unsaved: OfflineReviewProps["unsaved"]
   }
 >()
@@ -103,7 +120,7 @@ const columns = col.columns([
     header: fieldLabels.quantityOnHand,
     size: 185,
     cell: ({ row }) => {
-      const { item, disabled, edit, unsaved } = row.original
+      const { item, disabled, edit, onLeave, onType, unsaved } = row.original
       const observed = item.values.quantityOnHand
       const shown = O.isSome(unsaved) && unsaved.value.row === item.id ? unsaved.value.value : observed
       return (
@@ -116,18 +133,25 @@ const columns = col.columns([
             defaultValue={shown}
             maxLength={32767}
             disabled={disabled}
+            onChange={(event) => {
+              const cell = event.currentTarget
+              onType({ row: item.id, holds: () => cell.isConnected && cell.value !== observed })
+            }}
             onKeyDown={(event) => {
               if (event.key === "Escape") event.currentTarget.value = observed
               if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur()
             }}
             onBlur={(event) => {
+              // The page disables the cells while it works. The text stays then, and so does its hold on the draft.
+              if (disabled) return
               const value = event.currentTarget.value
-              if (!disabled && value !== observed)
+              if (value !== observed)
                 edit({
                   row: item.id,
                   observed,
                   patch: Patch.cases.Edit.make({ kind: "Edit", column: "quantityOnHand", value })
                 })
+              onLeave(item.id)
             }}
           />
           {item.values.uom}
@@ -196,7 +220,7 @@ const syncLine = ({ copy, shared }: Pick<OfflineReviewProps, "copy" | "shared">)
  * @category constructors
  */
 export function OfflineReview(props: OfflineReviewProps) {
-  const { table, choices, copy, decisions, edit } = props
+  const { table, choices, copy, decisions, edit, onLeave, onType } = props
   const disabled = props.busy || !props.editable
   const formatters = englishReviewFormatters
   const storedItems = InventoryCopy.$is("Answered")(copy) ? copy.answer.items : []
@@ -209,6 +233,8 @@ export function OfflineReview(props: OfflineReviewProps) {
       pending: checkPending({ copy, row: item }),
       disabled,
       edit,
+      onLeave,
+      onType,
       unsaved: props.unsaved
     })),
     getRowId: (entry) => entry.item.id,

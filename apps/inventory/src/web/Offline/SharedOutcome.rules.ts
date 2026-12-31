@@ -98,14 +98,6 @@ export const storedResult = (view: ImportView): O.Option<ImportResult> =>
   O.filter(view.result, () => ImportStatus.is.Imported(view.status))
 
 /**
- * Whether the import was confirmed and its Result is not stored yet.
- *
- * @category predicates
- */
-export const isBeingWritten = (view: ImportView): boolean =>
-  ImportStatus.is.Imported(view.status) && O.isNone(view.result)
-
-/**
  * How often the import has been confirmed.
  *
  * @category getters

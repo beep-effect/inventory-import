@@ -99,7 +99,11 @@ export const sharingNow: Effect.Effect<SharedDraft, DatabaseFailure, Database> =
 export const shares = Effect.suspend(() => runDraft(SharingCommand.cases.Share.make({ id: draftId })))
 export const pauses = Effect.suspend(() => runDraft(SharingCommand.cases.Pause.make({ id: draftId })))
 export const resumes = Effect.suspend(() => runDraft(SharingCommand.cases.Resume.make({ id: draftId })))
-export const letsGo = Effect.suspend(() => runDraft(SharingCommand.cases.LetGo.make({ id: draftId })))
+/** Lets the draft go as it is now, or once more after it went. */
+export const letsGo = device.pipe(
+  Effect.map(({ draft }) => O.match(draft, { onNone: () => 0, onSome: ({ revision }) => revision })),
+  Effect.flatMap((revision) => runDraft(SharingCommand.cases.LetGo.make({ id: draftId, revision })))
+)
 
 export const stages = Effect.fnUntraced(function* (): Effect.fn.Return<Outcome, Failure, Database> {
   const source = yield* draftSource

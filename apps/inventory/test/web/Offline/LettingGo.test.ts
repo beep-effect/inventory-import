@@ -16,10 +16,11 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { afterEach, vi } from "vitest"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import { SharingCommand } from "@inventory/catalog-local/Draft"
+import { Draft, Intent, SharingCommand } from "@inventory/catalog-local/Draft"
 
 import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { confirmedImport } from "../support/confirmedImport.ts"
@@ -33,7 +34,7 @@ import {
   readsOf,
   typed
 } from "../support/device.ts"
-import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
+import { frozen, sharedImport as importId, typeQuantity } from "../support/offlineDraft.ts"
 import { settle, until } from "../support/root.ts"
 
 afterEach(() => {
@@ -75,8 +76,41 @@ const isGone = (device: Device) =>
 const isRemoved = (device: Device) =>
   O.exists(device.row(), ({ handover }) => O.exists(handover, ({ removed }) => removed))
 const letGoes = (device: Device) => A.countBy(device.commands, SharingCommand.guards.LetGo)
+const isLeaving = (device: Device) => O.exists(device.row(), ({ leaving }) => leaving)
+/** The import as it is while anyone may still confirm it. */
+const openImport = confirmedImport({ stored: false, status: "Open" })
+/** Another tab's press moves the draft on: the worker has it, and no page has heard of it. */
+const movesOn = ({ draft }: Device) =>
+  MutableRef.update(
+    draft,
+    O.map((now) => Draft.make(Struct.assign(now, { revision: now.revision + 1 })))
+  )
+/** The worker saves a typed value as a new choice, and no page has heard of it. */
+const saves = (device: Device) => {
+  const { id } = typed(device)
+  const { draft, shared } = device
+  movesOn(device)
+  const press = Intent.make({
+    id,
+    tab: SecureRandom.uuidV4Unsafe(),
+    revision: 0,
+    after: O.none(),
+    change: typeQuantity("3846")
+  })
+  MutableRef.update(
+    draft,
+    O.map((now) => Draft.make(Struct.assign(now, { pending: A.append(now.pending, press) })))
+  )
+  const choice = SharedChoice.make({ id, opening: 0, delivery: ChoiceDelivery.cases.Unsent.make({}) })
+  MutableRef.update(
+    shared,
+    O.map((now) => SharedDraft.make(Struct.assign(now, { choices: A.append(now.choices, choice) })))
+  )
+}
 const lastWorker = (device: Device) => O.getOrThrow(A.last(device.workers))
 const outcomeOn = ({ runtime }: Tab) => runtime.localRegistry.get(runtime.outcome)
+/** The choices the page names as missing from the import. */
+const missing = (tab: Tab) => O.map(outcomeOn(tab), ({ omitted }) => A.map(omitted, ({ label }) => label))
 const pageOf = ({ runtime }: Tab) => {
   const now = runtime.localRegistry.get(runtime.view)
   return runtime.View.$match(now, {
@@ -238,6 +272,61 @@ describe("the copy of a draft whose import was confirmed", () => {
     })
   )
 
+  // Breaks when the page asks only after an event of its own: the Result of a colleague's confirm then waits for a click.
+  it.live(
+    "goes from a page left open and untouched, once a colleague confirms",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      const server = MutableRef.getAndSet(device.imported, O.some(openImport))
+      const tab = yield* openTab({ online: true })
+      yield* answered({ device, after: 0 })
+      const reads = () => readsOf(device)
+      const before = reads()
+      yield* asks({ device, act: tab.round })
+      expect(reads()).toBe(before + 1)
+      MutableRef.set(device.imported, server)
+      tab.isSeen(false)
+      tab.round()
+      yield* rest
+      tab.isSeen(true)
+      expect([reads(), isKept(device)]).toEqual([before + 1, true])
+      // The copy stays while nothing is drawn, so that only the page's own knowledge ends the questions.
+      MutableRef.set(device.draws, false)
+      tab.round()
+      yield* until(() => O.isSome(outcomeOn(tab)))
+      tab.round()
+      yield* rest
+      expect([reads(), isKept(device)]).toEqual([before + 2, true])
+      MutableRef.set(device.draws, true)
+      tab.look()
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+    })
+  )
+
+  // Breaks when a page without a connection, or one that knows of the removal, keeps asking for the import.
+  it.live(
+    "is not asked about without a connection, nor after the import was removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.imported, O.some(openImport))
+      const tab = yield* openTab({ online: true })
+      yield* answered({ device, after: 0 })
+      const reads = () => readsOf(device)
+      MutableRef.set(device.removed, true)
+      tab.round()
+      yield* until(() => tab.runtime.localRegistry.get(tab.runtime.removedOnline))
+      yield* rest
+      const before = reads()
+      tab.round()
+      yield* rest
+      expect(reads()).toBe(before)
+      const offline = yield* openTab({ online: false })
+      offline.round()
+      yield* rest
+      expect(reads()).toBe(before)
+    })
+  )
+
   // Breaks when only the offline page's own reading counts.
   it.live(
     "goes without a connection when the online Review showed the Result on this device",
@@ -287,6 +376,152 @@ describe("the copy of a draft whose import was confirmed", () => {
       MutableRef.set(device.draws, true)
       yield* asks({ device, act: first.look })
       expect([isKept(device), letGoes(device)]).toEqual([true, 0])
+    })
+  )
+
+  // Breaks when only a changed draft or record is worth another attempt: a press that failed changes neither, and the
+  // page says that the copy goes until a reload.
+  it.live(
+    "goes after another tab's press that saved nothing had stopped it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.draws, false)
+      const first = yield* openTab({ online: true })
+      yield* until(() => O.isSome(outcomeOn(first)))
+      yield* reported({ device, tab: first })
+      const second = yield* openTab({ online: false })
+      const gate = device.holdRequest()
+      second.runtime.send(typed(device))
+      yield* gate.reached
+      first.hearIndex()
+      MutableRef.set(device.draws, true)
+      yield* asks({ device, act: first.look })
+      expect([isKept(device), letGoes(device)]).toEqual([true, 0])
+      yield* gate.release
+      yield* until(() => O.exists(device.row(), ({ pressing }) => !pressing))
+      first.hearIndex()
+      yield* until(() => isGone(device) && pageOf(first) === "File choice")
+    })
+  )
+
+  // Breaks when the worker deletes whatever draft it has: the other tab's choice goes, and the Result never named it.
+  it.live(
+    "stays when another tab saved a choice after the mark, and goes once that choice is named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      const frame = device.holdFrame()
+      const tab = yield* openTab({ online: true })
+      yield* frame.reached
+      yield* reported({ device, tab })
+      const asked = device.holdRequest()
+      yield* frame.release
+      yield* asked.reached
+      expect(isLeaving(device)).toBe(true)
+      saves(device)
+      // The page draws nothing more, so the choice cannot be read.
+      MutableRef.set(device.draws, false)
+      yield* asked.release
+      yield* until(() => !isLeaving(device))
+      yield* rest
+      expect([pageOf(tab), isKept(device), device.erased]).toEqual(["Draft", true, []])
+      expect(O.map(outcomeOn(tab), ({ omitted }) => omitted.length)).toEqual(O.some(1))
+      MutableRef.set(device.draws, true)
+      tab.look()
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+      expect(O.map(outcomeOn(tab), ({ omitted }) => omitted.length)).toEqual(O.some(1))
+    })
+  )
+
+  // Breaks when only a change of the choices is worth another attempt: the page then says that the copy goes, and it
+  // stays until a reload.
+  it.live(
+    "goes after another tab's press that changed no choice had stopped it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      const frame = device.holdFrame()
+      const tab = yield* openTab({ online: true })
+      yield* frame.reached
+      yield* reported({ device, tab })
+      const asked = device.holdRequest()
+      yield* frame.release
+      yield* asked.reached
+      movesOn(device)
+      yield* asked.release
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+      expect(letGoes(device)).toBe(2)
+    })
+  )
+
+  /** A tab that a colleague's confirm reaches while a cell of the review holds a typed text. */
+  const reachedWhileTyping = Effect.fnUntraced(function* (holds: () => boolean): Effect.fn.Return<{
+    readonly device: Device
+    readonly row: RowId
+    readonly tab: Tab
+  }> {
+    const device = yield* confirmed({ deliveries: [], stored: true })
+    const server = MutableRef.getAndSet(device.imported, O.some(openImport))
+    const tab = yield* openTab({ online: true })
+    yield* answered({ device, after: 0 })
+    const row = RowId.make("row-2")
+    tab.runtime.typeInCell({ row, holds })
+    MutableRef.set(device.imported, server)
+    tab.round()
+    yield* until(() => O.isSome(outcomeOn(tab)))
+    yield* rest
+    return { device, row, tab }
+  })
+  const opens = (device: Device) => A.countBy(device.commands, SharingCommand.guards.Opened)
+
+  // Breaks when the page works on its own while a cell holds typed text: the cell is disabled, saves nothing when it is
+  // left, and its text goes with the copy unnamed.
+  it.live(
+    "stays while a person types, and goes once the value they typed is saved and named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, row, tab } = yield* reachedWhileTyping(() => true)
+      expect([opens(device), letGoes(device), isKept(device)]).toEqual([0, 0, true])
+      tab.runtime.send(typed(device))
+      saves(device)
+      tab.runtime.leaveCell(row)
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+      expect(missing(tab)).toEqual(O.some(["Quantity on hand, row 2: 3846"]))
+    })
+  )
+
+  // Breaks when the list is read before the draft with the press is on screen: it says "An earlier choice", and the copy
+  // that could name the value goes.
+  it.live(
+    "names the value typed while an older choice got its answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const uncertain = ChoiceDelivery.cases.Sent.make({ sent: yield* frozen() })
+      const device = yield* confirmed({ deliveries: [uncertain], stored: true })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => O.isSome(outcomeOn(tab)))
+      yield* reported({ device, tab })
+      const row = RowId.make("row-2")
+      tab.runtime.typeInCell({ row, holds: () => true })
+      const record = device.shared.pipe(MutableRef.get, O.getOrThrow)
+      const choices = A.map(record.choices, ({ id, opening }) => SharedChoice.make({ id, opening, delivery: tooLate }))
+      lastWorker(device).tell(SharedDraft.make(Struct.assign(record, { choices })))
+      yield* rest
+      expect(isKept(device)).toBe(true)
+      tab.runtime.send(typed(device))
+      saves(device)
+      tab.runtime.leaveCell(row)
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+      expect(missing(tab)).toEqual(O.some(["An earlier choice", "Quantity on hand, row 2: 3846"]))
+    })
+  )
+
+  // Breaks when a cell that was only looked into, or taken off the screen, keeps the copy for good.
+  it.live(
+    "goes when the cell holds its saved value again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const text = MutableRef.make("38")
+      const { device, tab } = yield* reachedWhileTyping(() => MutableRef.get(text) !== "3845")
+      expect([letGoes(device), isKept(device)]).toEqual([0, true])
+      MutableRef.set(text, "3845")
+      tab.look()
+      yield* until(() => isGone(device))
     })
   )
 
@@ -405,6 +640,28 @@ describe("the copy of a draft whose import was removed online", () => {
       yield* answer.release
       yield* answered({ device, after: before + 1 })
       expect([saysRemoved(), readsOf(device)]).toEqual([false, before + 2])
+    })
+  )
+
+  // Breaks when only a look after the page knew of the removal counts: the one that came while it was being read is lost.
+  it.live(
+    "is no longer called removed when the person looked again during the read that found it gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [ChoiceDelivery.cases.Unsent.make({})], stored: false })
+      const tab = yield* openTab({ online: true })
+      yield* answered({ device, after: 0 })
+      const before = readsOf(device)
+      const server = MutableRef.getAndSet(device.imported, O.none())
+      MutableRef.set(device.removed, true)
+      const answer = device.holdImport()
+      tab.look()
+      yield* answer.reached
+      MutableRef.set(device.removed, false)
+      MutableRef.set(device.imported, server)
+      tab.look()
+      yield* answer.release
+      yield* answered({ device, after: before + 1 })
+      expect([tab.runtime.localRegistry.get(tab.runtime.removedOnline), readsOf(device)]).toEqual([false, before + 2])
     })
   )
 

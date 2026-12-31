@@ -59,3 +59,14 @@ export const accessRoute = Effect.fn("journey.accessRoute")(function* (input: {
   })
   yield* Effect.tryPromise({ try: () => pages.setExtraHTTPHeaders(input.headers), catch: StepThrew.fromCause })
 })
+
+/**
+ * Hand Playwright what a journey does with each request it intercepts. The request waits until that has ended. One the
+ * page or the browser gave up in the meantime is logged as a warning.
+ *
+ * @category programs
+ */
+export const answeredBy = (answer: (route: Route) => Effect.Effect<void, StepThrew>) => (route: Route) =>
+  Effect.runPromise(
+    answer(route).pipe(Effect.ignore({ log: "Debug", message: "The browser gave up a request the journey held" }))
+  )

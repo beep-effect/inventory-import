@@ -16,6 +16,7 @@ import { importSeriesCommand } from "./ImportSeries.command.ts"
 import { inventoryComparisonFeedCommand } from "./InventoryComparisonFeed.command.ts"
 import { itemEditorCommand } from "./ItemEditor.command.ts"
 import { offlineImportDraftCommand } from "./OfflineImportDraft.command.ts"
+import { offlineImportSharingCommand } from "./OfflineImportSharing.command.ts"
 import { takeBackCommand } from "./TakeBack.command.ts"
 import { takeBackKeptCommand } from "./TakeBackKept.command.ts"
 import { twoReviewersCommand } from "./TwoReviewers.command.ts"
@@ -42,6 +43,7 @@ export const journeyCommand = Command.make("journey").pipe(
     importSampleCommand,
     importSeriesCommand,
     offlineImportDraftCommand,
+    offlineImportSharingCommand,
     inventoryComparisonFeedCommand,
     takeBackCommand,
     takeBackKeptCommand

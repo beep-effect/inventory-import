@@ -71,7 +71,8 @@ export const keptWords: Record<KeptBecause, string> = {
   AlreadyShared: "This choice is already shared. Take it back in the online Review.",
   AlreadySo: "The import already read that way, so there is nothing to take back.",
   Uncertain: "The import has not confirmed a choice yet, so the copy stays on this device.",
-  NotShared: "Only this device has the file, so the copy stays here."
+  NotShared: "Only this device has the file, so the copy stays here.",
+  Changed: "This file was changed in another tab, so the copy stays on this device."
 }
 
 /**

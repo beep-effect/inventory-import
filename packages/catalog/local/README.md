@@ -104,12 +104,12 @@ that was shared earlier. `SharingCommand` has what the person decides. Each comm
 | `Pause`, `Resume` | Stops and starts the sending. A refusal for the member's role pauses too, and only `Resume` ends that |
 | `UseMine`, `UseTheirs` | Answers a held choice. Pass the hold the screen showed: a newer one is left for the person |
 | `Opened` | Saves how often the import had been confirmed, as an online review read it. The next choice counts from there. One that waits keeps its older opening, and the next delivery drops it by name |
-| `LetGo` | Deletes the draft, its choices and their delivery from the device. The copied inventory stays |
+| `LetGo` | Deletes the draft, its choices and their delivery from the device, if no press was saved after the `revision` it names. The copied inventory stays |
 
 `Saved` answers with `sharing`, the state of the file and of each choice. `kept` says why a command changed nothing:
 `AlreadyShared` for the Undo of a choice the import has, `AlreadySo` for the Undo of one the import recorded nothing for
 because it read that way before, `Uncertain` for letting go while an outcome is not known,
-`NotShared` for a draft only this device has. Undo of a choice that was never sent stays on the device, and Redo brings
+`NotShared` for a draft only this device has, `Changed` for letting go of a draft with a newer press. Undo of a choice that was never sent stays on the device, and Redo brings
 it back.
 
 `Delivered` goes to every tab when a delivery saved a step. It answers no request: its `tab` is the worker's own id. The

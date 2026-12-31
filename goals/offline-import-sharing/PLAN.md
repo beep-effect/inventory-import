@@ -20,7 +20,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 5 | [The delivery record and sender in the worker](#step-5-the-worker) | Worker tests against a fake server | done [notes](history/2026-12-29-delivery-worker.md) |
 | 6 | [Access, pause and the setting](#step-6-access) | Route and access tests | done [notes](history/2026-12-30-access.md) |
 | 7 | [Screens and the handover to Review](#step-7-screens) | Component tests, then seen on screen | done [notes](history/2026-12-30-screens.md) |
-| 8 | [The journey and the close](#step-8-the-journey-and-the-close) | 20 runs back to back and `bun run beep goals done offline-import-sharing` | todo |
+| 8 | [The journey and the close](#step-8-the-journey-and-the-close) | 20 runs back to back and `bun run beep goals done offline-import-sharing` | doing [notes](history/2026-12-30-journey.md) |
 
 ## Order
 

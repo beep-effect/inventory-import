@@ -161,6 +161,12 @@ export const cacheCheck = Effect.fn("journey.cacheCheck")(function* (
   return files
 })
 
+const sharedOnceOnline =
+  "A file you choose from now on is shared with colleagues who can see imports, once you are online and your access is confirmed."
+
+const disclosureOf = (sharing: boolean | undefined) =>
+  sharing === true ? sharedOnceOnline : "This rehearsal never shares your work"
+
 /**
  * Prepare the browser through the operator's explicit action. Verify that ordinary sign-in and presenting the
  * disclosure have not requested any database assets.
@@ -174,6 +180,7 @@ export const prepare = (run: Rehearsal) =>
     readonly name: string
     readonly signedIn?: boolean
     readonly testMissingAsset?: boolean
+    readonly sharing?: boolean
   }): Effect.fn.Return<
     { readonly deadline: string; readonly cached: number; readonly startupEngine: number },
     StepThrew | JourneyFailed
@@ -187,7 +194,7 @@ export const prepare = (run: Rehearsal) =>
     page.context().on("request", count)
     if (input.signedIn !== true) yield* signIn(run)({ page, member })
     yield* step(() => page.goto(run.origin + "/prepare-offline-import"))
-    yield* visible(page)("This rehearsal never shares your work")
+    yield* visible(page)(disclosureOf(input.sharing))
     yield* visible(page)("Access lasts up to 24 hours")
     yield* screen(run)(page)(name + "-disclosure")
     page.context().off("request", count)
