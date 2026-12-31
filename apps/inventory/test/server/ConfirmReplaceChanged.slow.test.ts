@@ -101,6 +101,61 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
   )
 
   it.effect(
+    "is refused naming no item when another import stored the SKU typed on another row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<typeof upload>>
+      | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
+      | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+      | Effect.Error<ReturnType<typeof savedBy>>
+      | ImportView
+      | StorageUnavailable,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"imports"> | Models
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const marcus = as("mem_marcus")
+      const head = "sku,name,category,uom,unit_cost,quantity_on_hand\n"
+      const sent = (input: { readonly name: string; readonly lines: string }) =>
+        Effect.flatMap(stage(new File([head + input.lines], input.name)), (table) =>
+          upload({ client, table }).pipe(marcus)
+        )
+      const first = yield* sent({ name: "typed_first.csv", lines: "TYP-0001,Typed bolt,components,EA,1.25,8\n" })
+      yield* client.imports
+        .commit({ params: { id: first.id }, payload: ConfirmRequest.make(pressed(first)) })
+        .pipe(marcus)
+      yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
+      const staged = yield* sent({
+        name: "typed_again.csv",
+        lines: "TYP-0001,Typed bolt long,components,EA,1.25,8\nTYP-0002,Typed nut,components,EA,1.25,8\n"
+      })
+      yield* savedBy({
+        who: Members.marcus,
+        id: staged.id,
+        set: {
+          "row-2": RowDecision.fromFlags({ stored: "Replace" }),
+          "row-3": RowDecision.fromFlags({ edits: { sku: "TYP-0003" } })
+        }
+      })
+      const preview = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
+      const other = yield* sent({ name: "typed_other.csv", lines: "TYP-0003,Typed washer,components,EA,1.25,8\n" })
+      yield* client.imports
+        .commit({ params: { id: other.id }, payload: ConfirmRequest.make(pressed(other)) })
+        .pipe(marcus)
+      yield* itemsWritten({ importId: other.id, memberId: "mem_marcus" })
+      const refused = yield* client.imports
+        .commit({ params: { id: preview.id }, payload: ConfirmRequest.make(pressed(preview)) })
+        .pipe(marcus, Effect.flip)
+      assertTrue(DraftMoved.is(refused), "expected the confirm refused as DraftMoved")
+      // TYP-0001 did not change, so it is not named.
+      expect(refused.reason).toBe(
+        "The review of this file now comes out differently from what your screen shows, so nothing was imported. Look at it again before you confirm."
+      )
+    })
+  )
+
+  it.effect(
     "is refused naming the item another import stored since the preview, and says nobody changed this import",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,

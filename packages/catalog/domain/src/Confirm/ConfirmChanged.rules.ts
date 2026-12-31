@@ -2,7 +2,7 @@
  * What a refused Confirm says when what the screen was shown no longer holds and the import itself did not change: a
  * stored item it compares with changed, on the Items page or by another import. The sentence never says an item changed
  * that the server does not know changed: the one item the confirm compares with is named as changed; with more, the
- * items it would replace are named for a look.
+ * items it would replace are named for a look. Where another row can have come out differently, no item is named.
  *
  * @packageDocumentation
  */
@@ -16,6 +16,7 @@ import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
@@ -34,11 +35,21 @@ const mostStoredSince = 10
 
 const isCompared = (row: ReviewedRow) =>
   row.update || ReviewedRow.guards.Already(row) || ReviewedRow.guards.Decision(row)
+// Whether what is stored can have changed this row only through an item the confirm compares with. Any other row was
+// perhaps already there until its item was taken back, or has a typed SKU that another import has stored since: the
+// refusal can be for that row alone.
+const isSettled = (row: ReviewedRow) =>
+  (isCompared(row) && O.isSome(row.comparedSku))
+  // The person's leave-out stands whatever is stored. A row left out for a kept one moves only with the kept row.
+  || ReviewedRow.guards.Out(row)
+  // Made by this same import.
+  || ReviewedRow.guards.Already(row)
+  || Str.isEmpty(skuKey(row.values))
 const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (item: StoredItem) => item.createdAt))
 
 /**
- * The refusal's sentence, or none when the confirm would replace no stored item (the import's own refusal says it
- * then). `rows` is the review the confirm would write, the press's own decisions laid over what is stored, and
+ * The refusal's sentence, or none when the confirm would replace no stored item, or when a row it compares with no
+ * stored item can be what came out differently (the import's own refusal says it then). `rows` is the review the confirm would write, the press's own decisions laid over what is stored, and
  * `storedItems` the items it was worked out with.
  *
  * **Details**
@@ -96,6 +107,7 @@ export const itemsChangedFailure = (input: {
   readonly rows: ReadonlyArray<ReviewedRow>
   readonly storedItems: ReadonlyArray<ItemFields>
 }): O.Option<Extract<ReviewFailure, { readonly _tag: "ChangedItem" | "ChangedCompared" | "ChangedReplacement" }>> => {
+  if (!A.every(input.rows, isSettled)) return O.none()
   const stored = HashMap.fromIterable(A.map(input.storedItems, (item) => Tuple.make(skuKey(item), item)))
   const storedOf = Filter.fromPredicateOption((row: ReviewedRow) =>
     O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key))
