@@ -80,7 +80,6 @@ A sheet with column names and nothing under them is offered too, because the lis
 ## Known limits
 
 - **The list of sheets counts more rows than the limit does.** It counts every row that holds something, with the title and the heading. A sheet of 3,000 items under a heading reads "3,001 rows" and can be imported. So every sheet with rows keeps its button, online and offline, also one that turns out to be too long.
-- **The server's sentence does not name the sheet.** [Imports.handler.ts](../../../packages/catalog/domain/src/Import/Imports.handler.ts) checks the count twice without passing the sheet. A person reads the browser's sentence first.
 - **A piece of rows too long to store names the file alone on the server.** The stored upload has no field for the sheet. The browser says the same first, with the sheet.
 - **A sheet refused after it was chosen in an open review is not kept.** The first screen shows the refusal and the question. A refresh there loses both, and the person chooses the file again or opens the review from the list.
 - **Continue in a second tab reads the file that was kept last**, with the sheet name of the file the tab showed. The browser keeps one file for each person.

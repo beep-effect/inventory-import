@@ -758,7 +758,12 @@ export const importsEndpoints = Effect.gen(function* () {
     const actor = yield* requireRole("editor")
     const { key, head, rowCount, chunkCount } = payload
     // A problem with the file is the answer, as data (200): the screen says what is wrong and what to do.
-    const problem = stagingProblem({ fileName: head.fileName, rowCount, columnCount: head.columns.length })
+    const problem = stagingProblem({
+      fileName: head.fileName,
+      sheet: head.sheet,
+      rowCount,
+      columnCount: head.columns.length
+    })
     if (O.isSome(problem)) return Result.fail(problem.value)
     // Pieces that cannot carry the rows never reach here: `UploadStart` refuses that start when it is decoded.
     // The key first: whichever begin came first gave it its upload, and every later one is answered for that upload.
@@ -833,7 +838,13 @@ export const importsEndpoints = Effect.gen(function* () {
         chunkCount: upload.chunkCount,
         chunks
       }),
-      () => stagingProblem({ fileName: head.fileName, rowCount: rows.length, columnCount: head.columns.length })
+      () =>
+        stagingProblem({
+          fileName: head.fileName,
+          sheet: head.sheet,
+          rowCount: rows.length,
+          columnCount: head.columns.length
+        })
     )
     if (O.isSome(problem)) return problem
     // The rows were decoded with their bounds, and a count past theirs was refused above in words.

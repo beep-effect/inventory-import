@@ -251,6 +251,12 @@ describe("staging bounds", () => {
 
 const uploadFile = stagedTableOf({ fileName: "pieces.csv", headings: ["sku"], lines: [{ sku: "original" }] })
 const { rows: originalRows, ...uploadHead } = uploadFile
+/** The head of one sheet of a workbook, so that a refusal has a sheet to name. */
+const sheetHead = Struct.assign(uploadHead, {
+  fileName: "pieces.xlsx",
+  kind: "Xlsx" as const,
+  sheet: O.some("Movements")
+})
 const originalPiece = UploadChunk.make({ seq: 0, rows: originalRows })
 
 layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoints", (it) => {
@@ -270,7 +276,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
           .beginUpload({
             payload: {
               key: UploadKey.make(`rows-${rowCount}`),
-              head: UploadHead.make(uploadHead),
+              head: UploadHead.make(sheetHead),
               rowCount,
               chunkCount: Math.ceil(rowCount / chunkRows)
             }
@@ -279,7 +285,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
       const refused = yield* begin(3_001)
       assertFailure(
         refused,
-        fileProblem.tooManyRows({ fileName: uploadHead.fileName, sheet: O.none(), rows: 3_001, limit: 3_000 })
+        fileProblem.tooManyRows({ fileName: sheetHead.fileName, sheet: sheetHead.sheet, rows: 3_001, limit: 3_000 })
       )
       const after = yield* Ref.get(ref)
       expect(after.uploads).toEqual(held.uploads)
@@ -301,7 +307,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
         StagedRow.make({ rowNumber: i + 2, cells: [StagedCell.make({ text: `SKU-${i}`, shown: O.none() })] })
       )
       const pieces = A.chunksOf(rows, chunkRows)
-      const begun = yield* store.beginUpload(StagedHead.make(uploadHead), marcus, UploadKey.make("begun-before"), {
+      const begun = yield* store.beginUpload(StagedHead.make(sheetHead), marcus, UploadKey.make("begun-before"), {
         rowCount: rows.length,
         chunkCount: pieces.length
       })
@@ -314,7 +320,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
       const done = yield* imports.finishUpload({ params: { id } }).pipe(as(marcus))
       assertFailure(
         done,
-        fileProblem.tooManyRows({ fileName: uploadHead.fileName, sheet: O.none(), rows: 3_001, limit: 3_000 })
+        fileProblem.tooManyRows({ fileName: sheetHead.fileName, sheet: sheetHead.sheet, rows: 3_001, limit: 3_000 })
       )
     })
   )
