@@ -52,6 +52,7 @@ The 3,001-row files hold SKUs of five digits, so their rows read Cannot import. 
 
 ## Known limits
 
+- **Online, a workbook whose fullest visible sheet has more than 3,000 rows is refused as a whole.** Its other sheets are not offered, so a smaller sheet beside it cannot be reached. The offline page offers them. The next pull request repairs this.
 - **A draft of more than 3,000 rows whose upload had finished before the change, with the answer lost**, is told "Not shared" although the import exists. The server checks the file before it looks the key up. No build with offline import was offered while the limit was 50,000, and nothing is deployed, so nobody holds such a draft. To settle before deployments resume or before the limit is lowered again.
 - **A refusal is final.** The browser does not send the draft again if the limit rises later.
 - **The choices of a refused draft still read "Waiting to send"** under the message that says the file is not shared. They will not be sent. The words were on the page before this change, which does not touch them.

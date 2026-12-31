@@ -41,8 +41,9 @@ stock and the server held to that memory:
 
 A file with many columns needs more memory. That is a separate question, which this answer does not settle.
 
-**What happens to the data.** Nothing stored is refused. Imports and offline drafts of up to 50,000 rows made under the
-earlier limit still open, and can be confirmed or removed. An older draft over the limit whose file was not yet sent
-stays on its device and is not shared.
+**What happens to the data.** No stored import is refused. Imports and offline drafts of up to 50,000 rows made under
+the earlier limit still open, and can be confirmed or removed. An upload that had begun but not finished under the
+earlier limit is refused when it finishes. An older draft over the limit whose file was not yet sent stays on its device
+and is not shared.
 
 **How to reverse.** Change one constant, `maxStagedRows`, and measure the server's memory first.
