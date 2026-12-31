@@ -84,7 +84,7 @@ function WhichSheet({
 const leftOnline = ({ importId, removed }: LostDraft) => {
   if (removed) return "The shared import was removed online, so the server has no copy of it either."
   return O.isSome(importId)
-    ? "The online import has what was shared. The server has no copy of a change that was not shared."
+    ? "The online import had what was shared when this browser last heard of it. It may have been removed since. The server has no copy of a change that was not shared."
     : "The server has no copy of work that was not shared."
 }
 
@@ -122,9 +122,12 @@ function Cleared({ busy, editable, lost }: Pressable & { readonly lost: LostDraf
 export interface AsksProps extends Pressable {
   readonly asks: Question
   readonly editable: boolean
+  /** How often a pressed sheet has ended in a question again. */
+  readonly answered: number
 }
 
-// The control the person used before is gone, so the keyboard starts at the question. React calls this on arrival only.
+// The control the person used before is gone, so the keyboard starts at the question. React calls this on arrival only,
+// and the heading arrives anew where a press on a sheet asked again. A read of the page's own moves no focus.
 const focusOnce = (heading: HTMLHeadingElement | null) => {
   if (P.isNotNull(heading)) heading.focus()
 }
@@ -134,11 +137,11 @@ const focusOnce = (heading: HTMLHeadingElement | null) => {
  *
  * @category constructors
  */
-export function Asks({ asks, busy, editable }: AsksProps) {
+export function Asks({ answered, asks, busy, editable }: AsksProps) {
   return (
     <section className="mx-auto flex max-w-2xl flex-col items-start gap-4 px-4 py-8 sm:px-9">
       <h1
-        key={asks._tag}
+        key={`${asks._tag} ${answered}`}
         ref={focusOnce}
         tabIndex={-1}
         className="text-xl font-semibold tracking-tight focus:outline-none"

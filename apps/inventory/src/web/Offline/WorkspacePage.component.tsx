@@ -29,6 +29,7 @@ import { LocalDraft } from "./LocalDraft.component.tsx"
 import type { View } from "./Offline.runtime.ts"
 import {
   chooseFile,
+  focusArrived,
   forgetWorkspace,
   kept,
   openWorkspace,
@@ -40,7 +41,8 @@ import {
   send,
   sending,
   sharing,
-  sharingTold
+  sharingTold,
+  sheetsAnswered
 } from "./Offline.runtime.ts"
 import { Question, questionHeading } from "./Recovery.rules.ts"
 import { SharedChoices } from "./SharedChoices.component.tsx"
@@ -56,11 +58,24 @@ import {
 import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
+/** What a device without room says. A change that waits for its retry is on screen too, so that is no last save. */
+const noRoomNote = ({ retry }: Pick<Workspace, "retry">) =>
+  `This device has no room to save. ${O.isSome(retry) ? "" : "This is your last save. "}Free some space, then retry.`
+
+/** A message can outlive the room on the device, and does not hide that there is none. */
+const messageNow = ({
+  busy,
+  lastSaveOnly,
+  retry,
+  said
+}: Pick<Workspace, "busy" | "lastSaveOnly" | "retry"> & { readonly said: string }) =>
+  lastSaveOnly && !busy ? `${said} ${noRoomNote({ retry })}` : said
+
 function saveMessage(input: Workspace & { readonly shared: O.Option<SharedDraft> }) {
-  const { asks, busy, draft, lastSaveOnly, message, shared } = input
-  if (O.isSome(message)) return message.value
+  const { asks, busy, draft, lastSaveOnly, message, retry, shared } = input
+  if (O.isSome(message)) return messageNow({ busy, lastSaveOnly, retry, said: message.value })
   if (busy) return O.isSome(draft) ? "Saving on this device…" : "Working on this device…"
-  if (lastSaveOnly) return "This device has no room to save. This is your last save. Free some space, then retry."
+  if (lastSaveOnly) return noRoomNote({ retry })
   if (O.isSome(asks)) return null
   if (O.isSome(draft)) return savedSentence({ draft: draft.value, shared })
   return chooseNote
@@ -220,7 +235,8 @@ function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
 function DraftOrUpload({ state }: { readonly state: Workspace }) {
   const { access, asks, draft, retry, busy } = state
   const hasLeft = useAtomValue(questionLeft)
-  if (O.isSome(asks)) return <Asks asks={asks.value} busy={busy} editable={access.editable} />
+  const answered = useAtomValue(sheetsAnswered)
+  if (O.isSome(asks)) return <Asks asks={asks.value} answered={answered} busy={busy} editable={access.editable} />
   return O.isNone(draft) ? (
     <OfflineUpload
       choose={chooseFile}
@@ -228,6 +244,7 @@ function DraftOrUpload({ state }: { readonly state: Workspace }) {
       editable={access.editable}
       onProblem={say}
       focused={hasLeft}
+      onFocused={focusArrived}
       note={access.sharing ? O.some(fileChoiceNote) : O.none()}
     />
   ) : (

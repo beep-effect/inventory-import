@@ -13,8 +13,7 @@ import * as Schedule from "effect/Schedule"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import type { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
@@ -43,9 +42,11 @@ import {
   letGoElsewhere,
   movedFile,
   notSaved,
+  openedInstead,
   recover,
   savedFirst,
   sheetInstead,
+  sheetSavedFirst,
   sheetToAsk
 } from "./Recovery.rules.ts"
 import { fileOnServer, handoverOf, unsettled } from "./Sharing.rules.ts"
@@ -230,7 +231,8 @@ export const forgetUnread = (input: { readonly expected: Enrollment; readonly dr
   })
 
 // The draft is the saved work, so a record without one follows it, and the unread file it named goes. What was said
-// beside that file says nothing of this one. The words tell the person which file was not kept.
+// beside that file says nothing of this one. The words tell the person which file was not kept, and the record keeps
+// its id, so that the tab which asks about that file says the same.
 const follow = (input: { readonly expected: Enrollment; readonly draft: Draft }) =>
   updateRow({
     expected: input.expected,
@@ -241,7 +243,8 @@ const follow = (input: { readonly expected: Enrollment; readonly draft: Draft })
       if (O.isSome(row.file) && O.isSome(row.revision)) return yield* unopened()
       if (O.isSome(row.file))
         yield* eraseSignedOutFile(fileScope({ row, file: row.file.value })).pipe(Effect.mapError(storage))
-      const next = { file: O.some(id), fileName: O.some(fileName), sharingTold: false, promiseLost: true }
+      const named = { file: O.some(id), fileName: O.some(fileName), gaveWay: row.file }
+      const next = { ...named, sharingTold: false, promiseLost: true }
       yield* keep(Prepared.make(Struct.assign(row, next)))
       return O.map(row.file, () => savedFirst({ dropped: row.fileName, saved: fileName }))
     })
@@ -327,13 +330,16 @@ const trySave = Effect.fnUntraced(function* (input: {
 const again = ({ draftId, expected, file, owner, progress, told }: Reading): Resolved => {
   const promised = O.some({ draftId, told })
   return resolve({ expected, owner, progress, promised, file: O.none(), sheet: O.none() }).pipe(
-    Effect.map((restored) => {
+    Effect.bindTo("restored"),
+    Effect.bind("row", () => savedRow),
+    Effect.map(({ restored, row }) => {
+      const gaveWay = O.exists(row, (entry) => O.contains(entry.gaveWay, draftId))
       const words = O.match(restored.draft, {
         onNone: () => O.some(letGoElsewhere(file.name)),
         onSome: ({ source }) =>
           source.id === draftId
             ? O.none<string>()
-            : O.some(savedFirst({ dropped: O.some(file.name), saved: source.start.head.fileName }))
+            : O.some(openedInstead({ dropped: file.name, gaveWay, opened: source.start.head.fileName }))
       })
       return { ...restored, note: O.orElse(restored.note, () => words) }
     })
@@ -439,6 +445,30 @@ const chosen = Effect.fnUntraced(function* (input: {
   return yield* Effect.fail(problem)
 })
 
+/** Names the pressed sheet where the draft that opened holds another sheet of the same workbook. */
+const nameSheet = (input: { readonly restored: Restored; readonly sheet: O.Option<PressedSheet> }): Restored => {
+  const { restored, sheet } = input
+  const words = O.gen(function* () {
+    const { source } = yield* restored.draft
+    const { draftId, name } = yield* sheet
+    const { fileName, sheet: read } = source.start.head
+    const saved = yield* read
+    return yield* O.liftPredicate(
+      sheetSavedFirst({ fileName, pressed: name, saved }),
+      () => source.id === draftId && saved !== name
+    )
+  })
+  return { ...restored, note: O.orElse(restored.note, () => words) }
+}
+
+/** Names the file chosen here beside the refusal of the other tab's file, which was read in its place. */
+const nameBoth =
+  (file: File) =>
+  (failure: OfflineRefusal | FileProblem): OfflineRefusal | FileProblem =>
+    "problem" in failure
+      ? FileProblem.make(Struct.assign(failure, { problem: `${chosenFirst(file.name)} ${failure.problem}` }))
+      : failure
+
 // Another tab's draft or unread file has the one place there is. The page opens that and names the file chosen here.
 const turnAway = (input: { readonly restored: Restored; readonly file: File }): Restored => {
   const { file, restored } = input
@@ -473,7 +503,7 @@ const resolve = Effect.fnUntraced(function* (
     follow({ expected, draft: found }).pipe(
       Effect.flatMap((note) => open(found).pipe(Effect.map((restored) => ({ ...restored, note }))))
     )
-  const restored = yield* Recovery.$match(isDoubtful(seen) ? recover({ row, file, draft }) : seen, {
+  const found = Recovery.$match(isDoubtful(seen) ? recover({ row, file, draft }) : seen, {
     Nothing: (): Resolved => Effect.succeed(nothing),
     Finish: ({ draftId }) => forgetCopy({ expected, draftId }).pipe(Effect.as(nothing)),
     Open: ({ draft: found }) => open(found),
@@ -487,9 +517,12 @@ const resolve = Effect.fnUntraced(function* (
     Lost: ({ lost }) => Effect.succeed({ ...nothing, asks: O.some(Question.Lost(lost)) }),
     Mismatch: () => Effect.fail(unopened())
   })
-  return O.match(turnedAway, {
-    onNone: () => restored,
-    onSome: (other) => turnAway({ restored, file: other })
+  return yield* O.match(turnedAway, {
+    onNone: () => Effect.map(found, (restored) => nameSheet({ restored, sheet })),
+    onSome: (other) =>
+      found.pipe(
+        Effect.mapBoth({ onFailure: nameBoth(other), onSuccess: (restored) => turnAway({ restored, file: other }) })
+      )
   })
 })
 

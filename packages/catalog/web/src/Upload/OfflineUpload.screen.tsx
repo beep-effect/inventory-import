@@ -22,6 +22,8 @@ export interface OfflineUploadProps {
   readonly editable: boolean
   /** True where the person came here by a press that is gone from the page, so that the keyboard goes on from here. */
   readonly focused: boolean
+  /** The keyboard has arrived, so that a later visit of this step does not take it once more. */
+  readonly onFocused: () => void
   readonly onProblem: (message: string) => void
   /** What becomes of the file once it is chosen, said beside the picker where there is something to say. */
   readonly note: O.Option<string>
@@ -51,6 +53,7 @@ export function OfflineUpload(props: OfflineUploadProps) {
             pageTakesFiles={false}
             lead
             focused={props.focused}
+            onFocused={props.onFocused}
             canImport={props.editable && !props.busy}
             onFile={props.choose}
             onProblem={(problem) => O.map(problem, props.onProblem)}

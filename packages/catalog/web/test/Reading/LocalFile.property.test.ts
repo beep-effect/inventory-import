@@ -33,11 +33,10 @@ const csv = {
   chunks: [first, second],
   workbook: null
 } satisfies LocalFile.Encoded
+const stock = { name: "Stock", position: 1, visibility: "visible", rowCount: 3 } as const
+const bay = { name: "Bay 2", position: 2, visibility: "visible", rowCount: 1 } as const
 const list = {
-  sheets: [
-    { name: "Stock", position: 1, visibility: "visible", rowCount: 3 },
-    { name: "Bay 2", position: 2, visibility: "visible", rowCount: 1 }
-  ],
+  sheets: [stock, bay],
   chosen: { name: "Stock", position: 1, sheetCount: 2, reason: "MostData", explanation: "It has the most data." }
 } satisfies LocalFile.Encoded["workbook"]
 const workbookOf = (sheet: string | null): LocalFile.Encoded => ({
@@ -45,7 +44,12 @@ const workbookOf = (sheet: string | null): LocalFile.Encoded => ({
   start: { ...csv.start, head: { ...csv.start.head, kind: "Xlsx", sheet } },
   workbook: list
 })
+const headed = (headerRowNumber: number): LocalFile.Encoded => ({
+  ...csv,
+  start: { ...csv.start, head: { ...csv.start.head, headerRowNumber } }
+})
 const pieces = "every piece of the file in order, carrying the rows its start announces"
+const below = "every row below the headings"
 const sheet = "a workbook with the sheet that was read, or a CSV with none"
 
 describe("a file read whole on the device", () => {
@@ -77,6 +81,19 @@ describe("a file read whole on the device", () => {
       file: { ...workbookOf("Stock"), workbook: { ...list, sheets: [] } },
       words: sheet
     },
+    // The next two break when the list is held to less than the workbook of an online import.
+    {
+      wrong: "a choice from a list of another length",
+      file: { ...workbookOf("Stock"), workbook: { ...list, chosen: { ...list.chosen, sheetCount: 3 } } },
+      words: sheet
+    },
+    {
+      wrong: "a list whose places are not its order",
+      file: { ...workbookOf("Stock"), workbook: { ...list, sheets: [{ ...stock, position: 2 }, bay] } },
+      words: sheet
+    },
+    // Breaks when only the draft made of the file checks this: the page would lock instead of refusing the file.
+    { wrong: "a row that is the headings' own", file: headed(2), words: below },
     { wrong: "a CSV with sheets", file: { ...csv, workbook: list }, words: sheet }
   ])(
     "refuses $wrong",

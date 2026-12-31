@@ -54,6 +54,14 @@ const GeneratedWorkbook = S.declare(isWorkbook).pipe(
   })
 )
 
+/** True when the choice names a sheet of the list by its position and name, and counts the list. */
+const isListed = ({ sheets, chosen }: Pick<WorkbookFields, "sheets" | "chosen">): boolean =>
+  chosen.sheetCount === sheets.length &&
+  O.exists(
+    A.get(sheets, chosen.position - 1),
+    (sheet) => sheet.position === chosen.position && sheet.name === chosen.name
+  )
+
 /**
  * How a workbook was read: every sheet, and which one the table came from and why.
  *
@@ -67,18 +75,10 @@ const GeneratedWorkbook = S.declare(isWorkbook).pipe(
 export class WorkbookFormat extends S.Opaque<WorkbookFormat, { readonly brand: unique symbol }>()(
   WorkbookFields.pipe(S.decodeTo(GeneratedWorkbook))
     .check(
-      S.makeFilter(
-        ({ sheets, chosen }) =>
-          chosen.sheetCount === sheets.length &&
-          O.exists(
-            A.get(sheets, chosen.position - 1),
-            (sheet) => sheet.position === chosen.position && sheet.name === chosen.name
-          ),
-        {
-          title: "Choice of a listed workbook sheet",
-          description: "The chosen sheet's position, name and count agree with the workbook's sheet list"
-        }
-      )
+      S.makeFilter(isListed, {
+        title: "Choice of a listed workbook sheet",
+        description: "The chosen sheet's position, name and count agree with the workbook's sheet list"
+      })
     )
     .pipe(
       $I.annotate("WorkbookFormat", {
@@ -91,6 +91,9 @@ export class WorkbookFormat extends S.Opaque<WorkbookFormat, { readonly brand: u
     WorkbookFormat.make(WorkbookFields.make(input))
 
   static readonly is = S.is(this)
+
+  /** Tell whether a choice agrees with the sheets it was made from, before a workbook is built of the two. */
+  static readonly isListed = isListed
 }
 export declare namespace WorkbookFormat {
   /**
