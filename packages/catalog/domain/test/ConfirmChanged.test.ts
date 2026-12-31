@@ -10,6 +10,7 @@ import { assertNone, assertSome, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
@@ -18,6 +19,7 @@ import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { itemsChangedReason, storedSinceFailure } from "@inventory/catalog-domain/Confirm/ConfirmChanged.rules"
 import { confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
@@ -26,21 +28,72 @@ import { confirmStock, confirmTable, reviewForConfirm, stockWithCrate, unstocked
 
 const fields = (stock: ReadonlyArray<StoredItem>) => A.map(stock, fieldsOf)
 
+const replaceBolt = { "row-3": RowDecision.fromFlags({ stored: "Replace" }) }
+
+/** What the refusal says for a file of these rows of the table: 2 the crate, 3 the bolt, 4 the nut, 5 with no name. */
+const saidFor = (input: {
+  readonly rowNumbers: ReadonlyArray<number>
+  readonly stock: ReadonlyArray<StoredItem>
+  readonly takenKeys: ReadonlyArray<string>
+  readonly createdIds: ReadonlyArray<string>
+  readonly decisions: Parameters<typeof review>[0]["decisions"]
+}): O.Option<string> => {
+  const kept = HashSet.fromIterable(input.rowNumbers)
+  const storedItems = fields(input.stock)
+  const { rows } = review({
+    formatters: englishReviewFormatters,
+    table: StagedTable.make(
+      Struct.assign(confirmTable, { rows: A.filter(confirmTable.rows, (row) => HashSet.has(kept, row.rowNumber)) })
+    ),
+    itemsOf: itemsOfRow,
+    choices: [],
+    createdIds: input.createdIds,
+    takenKeys: input.takenKeys,
+    suggestions: [],
+    storedItems,
+    decisions: input.decisions
+  })
+  return itemsChangedReason({ rows, storedItems })
+}
+
+const bolt = A.take(confirmStock, 1)
+const boltChanged =
+  "AAA-0002 (Older Bolt) changed since this review, so nothing was changed. Look at it again before you confirm."
+
 describe("a Confirm refused for a changed stored item", () => {
   it("names the one item it compares with as changed", () => {
-    const bolt = A.take(confirmStock, 1)
     assertSome(
-      itemsChangedReason({ rows: reviewForConfirm({ storedItems: bolt, out: false }).rows, storedItems: fields(bolt) }),
-      "AAA-0002 (Older Bolt) changed since this review, so nothing was changed. Look at it again before you confirm."
+      saidFor({ rowNumbers: [3], stock: bolt, takenKeys: [], createdIds: [], decisions: replaceBolt }),
+      boltChanged
+    )
+  })
+
+  it("names it with a row the person left out beside it, which nothing stored can change", () => {
+    assertSome(
+      saidFor({
+        rowNumbers: [2, 3],
+        stock: bolt,
+        takenKeys: [],
+        createdIds: [],
+        decisions: { ...replaceBolt, "row-2": RowDecision.fromFlags({ out: true }) }
+      }),
+      boltChanged
+    )
+  })
+
+  it("names it with a row without a SKU beside it, and with a row this import made", () => {
+    const rowNumbers = [2, 3]
+    const noSku = { ...replaceBolt, "row-2": RowDecision.fromFlags({ edits: { sku: "" } }) }
+    assertSome(saidFor({ rowNumbers, stock: bolt, takenKeys: [], createdIds: [], decisions: noSku }), boltChanged)
+    assertSome(
+      saidFor({ rowNumbers, stock: bolt, takenKeys: [], createdIds: ["row-2"], decisions: replaceBolt }),
+      boltChanged
     )
   })
 
   it("names the item it would replace for a look, not as changed, when it compares with another too", () => {
     assertSome(
-      itemsChangedReason({
-        rows: reviewForConfirm({ storedItems: confirmStock, out: false }).rows,
-        storedItems: fields(confirmStock)
-      }),
+      saidFor({ rowNumbers: [3, 4], stock: confirmStock, takenKeys: [], createdIds: [], decisions: replaceBolt }),
       "An item this import would replace, or one it compares with, changed since this review, so nothing was changed. Look again at AAA-0002 (Older Bolt) before you confirm."
     )
   })
@@ -49,24 +102,47 @@ describe("a Confirm refused for a changed stored item", () => {
     const stock = A.map(confirmStock, (item) =>
       item.sku === "AAA-0003" ? StoredItem.make(Struct.assign(item, { name: "Older Nut" })) : item
     )
-    const rows = review({
-      formatters: englishReviewFormatters,
-      table: confirmTable,
-      itemsOf: itemsOfRow,
-      choices: [],
-      createdIds: [],
-      takenKeys: [],
-      suggestions: [],
-      storedItems: fields(stock),
-      decisions: {
-        "row-3": RowDecision.fromFlags({ stored: "Replace" }),
-        "row-4": RowDecision.fromFlags({ stored: "Replace" })
-      }
-    }).rows
     assertSome(
-      itemsChangedReason({ rows, storedItems: fields(stock) }),
+      saidFor({
+        rowNumbers: [3, 4],
+        stock,
+        takenKeys: [],
+        createdIds: [],
+        decisions: { ...replaceBolt, "row-4": RowDecision.fromFlags({ stored: "Replace" }) }
+      }),
       "An item this import would replace changed since this review, so nothing was changed. Look again at AAA-0002 (Older Bolt) and 1 other before you confirm."
     )
+  })
+
+  it("names no item when another import stored the SKU typed on another row", () => {
+    assertNone(
+      saidFor({
+        rowNumbers: [2, 3],
+        stock: bolt,
+        takenKeys: ["AAA-0009"],
+        createdIds: [],
+        decisions: { ...replaceBolt, "row-2": RowDecision.fromFlags({ edits: { sku: "AAA-0009" } }) }
+      })
+    )
+  })
+
+  it("names no item when another row is ready, as it is once its item was taken back", () => {
+    assertNone(saidFor({ rowNumbers: [2, 3], stock: bolt, takenKeys: [], createdIds: [], decisions: replaceBolt }))
+  })
+
+  it("names no item when another row cannot be imported, as with no name once its item was taken back", () => {
+    assertNone(saidFor({ rowNumbers: [3, 5], stock: bolt, takenKeys: [], createdIds: [], decisions: replaceBolt }))
+  })
+
+  it("names no item when other rows wait over one SKU that is stored nowhere", () => {
+    const decisions = { ...replaceBolt, "row-2": RowDecision.fromFlags({ edits: { sku: "AAA-0003" } }) }
+    assertNone(saidFor({ rowNumbers: [2, 3, 4], stock: bolt, takenKeys: [], createdIds: [], decisions }))
+  })
+
+  it("names no item when another row's stored item is not one the screen's press covers", () => {
+    const stock = A.take(stockWithCrate, 2)
+    const decisions = { ...replaceBolt, "row-2": RowDecision.fromFlags({ edits: { name: "" } }) }
+    assertNone(saidFor({ rowNumbers: [2, 3], stock, takenKeys: [], createdIds: [], decisions }))
   })
 
   it("says nothing of its own when the confirm would replace no stored item", () => {
