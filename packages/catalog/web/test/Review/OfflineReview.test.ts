@@ -26,6 +26,7 @@ import { Coverage, CoverageMarker } from "@inventory/catalog-contract/Comparison
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { firstDecisions, itemsOfRow, noHistory, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
 import { OfflineMatch } from "@inventory/catalog-web/Match/OfflineMatch.screen"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
@@ -180,7 +181,12 @@ it.effect(
     const staged = yield* stage(sample("items_clean.csv"))
     // A review reads the table, and nothing else here does.
     const reads = vi.fn<typeof Reflect.get>(Reflect.get)
-    const asked = { table: new Proxy(staged, { get: reads }), choices: [], decisions: {}, storedItems: dearer }
+    const asked = {
+      table: new Proxy<StagedTable>(staged, { get: reads }),
+      choices: [],
+      decisions: {},
+      storedItems: dearer
+    }
     expect(comparedKeys(asked)).toHaveLength(25)
     expect(reads).toHaveBeenCalled()
     reads.mockClear()
