@@ -7,18 +7,28 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 
 import { afterEach, beforeEach, vi } from "vitest"
 
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { Keep } from "@inventory/catalog-web/Draft/values/Keep.value"
+import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
-import { liveReviewWaitingOf } from "@inventory/catalog-web/Review/LiveReview.atoms"
+import {
+  liveReviewRefusalsOf,
+  liveReviewWaitingOf,
+  resendLiveReviewRefusalOf,
+  settleLiveReviewOf
+} from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
 import { importId } from "../support/catalog.ts"
@@ -355,6 +365,117 @@ it.effect(
     yield* page.land
     yield* page.land
     expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: true, sent: 1 })
+  })
+)
+
+it.effect(
+  "lets the person keep their refused decision over a colleague's, after their own unread press on other rows",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* page.decided(2)
+    // Ana puts the row back without having seen Ben's decision: hers is held, and shown beside his.
+    yield* page.putBack(2)
+    yield* page.land
+    yield* page.land
+    expect({ notSaved: page.notSaved(), isOut: page.isOut(2) }).toEqual({ notSaved: 1, isOut: true })
+    yield* Ref.set(page.lost, true)
+    yield* page.pressedGroup([3, 4])
+    yield* page.land
+    page.registry.set(settleLiveReviewOf(importId), [
+      LinePick.make({ rowId: "row-2", keep: Keep.cases.Side.make({ decision: O.some(RowDecision.fromFlags({})) }) })
+    ])
+    yield* settle
+    yield* page.land
+    // Breaks when "Use mine" is sent as made on the review before her group: the server refuses it for that group.
+    expect(said(page)).toEqual({ notSaved: 0, holding: 2, isOut: false, sent: 2 })
+    yield* backAgain(page)
+    expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: false, sent: 2 })
+  })
+)
+
+/** Ana's press on rows 3 and 4 is refused for her role, which she then has again, and no review arrives any more. */
+const groupRefused = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void, never, Scope.Scope> {
+  yield* page.drawn
+  yield* Effect.acquireRelease(
+    Effect.sync(() => page.registry.mount(liveReviewRefusalsOf(importId))),
+    (release) => Effect.sync(release)
+  )
+  yield* page.land
+  yield* Ref.set(page.demoted, true)
+  yield* page.pressedGroup([3, 4])
+  yield* page.land
+  yield* Ref.set(page.demoted, false)
+  yield* Ref.set(page.lost, true)
+})
+
+/** Ana presses "Save again" on what the page says is not saved. */
+const saveAgain = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void> {
+  A.forEach(page.registry.get(liveReviewRefusalsOf(importId)), ({ commandId }) =>
+    page.registry.set(resendLiveReviewRefusalOf(importId), commandId)
+  )
+  yield* settle
+  yield* page.land
+})
+
+it.effect(
+  "lets the person save a refused press on several rows again after their own unread decision on another row",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* groupRefused(page)
+    yield* page.pressed(2)
+    yield* page.land
+    yield* saveAgain(page)
+    // Breaks when "Save again" names the review's change only: the server refuses it for her decision on row 2.
+    expect([page.notSaved(), page.holding(), page.isOut(2), page.isOut(3)]).toEqual([0, 2, true, true])
+    yield* backAgain(page)
+    expect([page.notSaved(), page.holding(), page.isOut(2), page.isOut(3)]).toEqual([0, 0, true, true])
+  })
+)
+
+it.effect(
+  "does not save a refused press on several rows over the person's own newer decision on one of them",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* groupRefused(page)
+    yield* page.renamed(3)
+    yield* page.land
+    yield* saveAgain(page)
+    yield* backAgain(page)
+    // Breaks when the refused press counts in a decision that is newer than it: row 3 is left out against her word.
+    expect(shown(page.registry).change).toEqual(O.some(1))
+    expect(A.map(page.registry.get(liveReviewRefusalsOf(importId)), Struct.pick(["sentence", "canSave"]))).toEqual([
+      {
+        canSave: false,
+        sentence:
+          "Not saved: Leave out 2. Row 3 changed since you decided. Look at it, decide again if you still want to, then dismiss this."
+      }
+    ])
+  })
+)
+
+it.effect(
+  "lets the person save a refused undo again after their own unread press on other rows",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* page.pressed(2)
+    yield* allLand(page)
+    yield* Ref.set(page.demoted, true)
+    yield* page.undone
+    yield* allLand(page)
+    yield* Ref.set(page.demoted, false)
+    yield* Ref.set(page.lost, true)
+    yield* page.pressedGroup([3, 4])
+    yield* allLand(page)
+    yield* saveAgain(page)
+    yield* allLand(page)
+    // Breaks when "Save again" sends the undo as it was made first: the server refuses it for her press on rows 3 and 4.
+    expect([page.notSaved(), page.holding(), page.isOut(3)]).toEqual([0, 2, true])
+    yield* backAgain(page)
+    expect([page.notSaved(), page.holding(), page.isOut(2), page.isOut(3)]).toEqual([0, 0, false, true])
   })
 )
 

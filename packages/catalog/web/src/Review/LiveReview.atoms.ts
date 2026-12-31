@@ -16,6 +16,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -89,6 +90,7 @@ import {
   acknowledgeAct,
   applyReviewReceipt,
   changedNothing,
+  isDecidedSince,
   isReadBack,
   resumeActs,
   takenBackIn,
@@ -1055,26 +1057,28 @@ const runQueue = apiRuntime.fn<Input>()(
         const moved = yield* groupMovedSince({ client, command, me: known.value.me.id, read })
         if (O.isSome(moved)) return
       }
-      const again = ActWaiting.make({
-        act: QueuedReviewAct.make(
-          isGroup
-            ? Struct.assign(act, {
-                commandId,
-                command: DecideGroup.Command.make(Struct.assign(command, { seen: read.place.change })),
-                settles: O.some([resent])
-              })
-            : Struct.assign(act, { commandId })
-        )
-      })
+      const again = QueuedReviewAct.make(
+        isGroup
+          ? Struct.assign(act, {
+              commandId,
+              command: DecideGroup.Command.make(Struct.assign(command, { seen: read.place.change })),
+              settles: O.some([resent])
+            })
+          : Struct.assign(act, { commandId })
+      )
       yield* lock.withPermit(
         Effect.suspend(() => {
           const queue = queueIn({ registry, key })
           if (!A.some(queue, isResent) || HashSet.has(settlingIds(queue), resent)) return Effect.void
-          return keep({
-            registry,
-            key,
-            queue: isGroup ? A.append(queue, again) : setEntry({ queue, act, entry: again })
-          })
+          if (isGroup) {
+            // The person's own saved act on one of its rows is newer than this one: the server is left to refuse it.
+            const isOvertaken = isDecidedSince({ queue, group: command })
+            const entry = isOvertaken ? ActWaiting.make({ act: again }) : waitingReviewPress(queue, again)
+            return keep({ registry, key, queue: A.append(queue, entry) })
+          }
+          const others = A.filter(A.dropWhile(queue, P.not(isResent)), ReviewActEntry.guards.Saved)
+          const over = A.appendAll(A.takeWhile(queue, P.not(isResent)), others)
+          return keep({ registry, key, queue: setEntry({ queue, act, entry: waitingReviewPress(over, again) }) })
         })
       )
     })
@@ -1138,14 +1142,15 @@ const runQueue = apiRuntime.fn<Input>()(
               registry,
               queue: A.append(
                 queue,
-                ActWaiting.make({
-                  act: QueuedReviewAct.make(
+                waitingReviewPress(
+                  queue,
+                  QueuedReviewAct.make(
                     Struct.assign(resent, {
                       settles: O.some(A.map(picked, ({ act }) => act.commandId)),
                       over: O.some(stepsHeldBy(picked))
                     })
                   )
-                })
+                )
               )
             })
           })

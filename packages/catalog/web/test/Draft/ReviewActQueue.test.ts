@@ -14,6 +14,7 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import {
   acknowledgeAct,
+  isDecidedSince,
   resumeActs,
   sendNextAct,
   waitingReviewPress
@@ -69,6 +70,24 @@ it.each([
   expect(acknowledgeAct(queue, first.commandId)).toEqual(queue)
 })
 
+const group = DecideGroup.Command.make({
+  importId,
+  step: "group-4",
+  label: "2 rows left out",
+  opening: 0,
+  madeOn: 0,
+  seen: 3,
+  count: 2,
+  patch: '[{"kind":"LeaveOut"}]',
+  rows: '[["row-2"],["row-3"]]'
+})
+
+it("a group is decided since by a saved undo of another, whose rows its text does not name", () => {
+  // Breaks when only acts that name one of the rows count: the group would be saved over the rows the undo put back.
+  expect(isDecidedSince({ group, queue: [ActSaved.make({ act: first, change: 4 })] })).toBe(true)
+  expect(isDecidedSince({ group, queue: [ActWaiting.make({ act: first })] })).toBe(false)
+})
+
 /** The person left rows 2 and 3 out with one press and took it back, and then presses on row 2 as they saw it. */
 const pressAfterGroupUndo = ({
   isGroupSaved,
@@ -77,17 +96,6 @@ const pressAfterGroupUndo = ({
   readonly isGroupSaved: boolean
   readonly covered: boolean
 }) => {
-  const group = DecideGroup.Command.make({
-    importId,
-    step: "group-4",
-    label: "2 rows left out",
-    opening: 0,
-    madeOn: 0,
-    seen: 3,
-    count: 2,
-    patch: '[{"kind":"LeaveOut"}]',
-    rows: '[["row-2"],["row-3"]]'
-  })
   const undo = UndoGroup.Command.make({ importId, step: "group-4", undo: 4, opening: 0, seen: 4 })
   const saved = [
     ActSaved.make({ act: QueuedReviewAct.make({ commandId: first.commandId, command: group }), change: 4 }),

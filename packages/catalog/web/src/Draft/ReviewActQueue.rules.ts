@@ -39,7 +39,7 @@ const isRowUndo = QueuedCommand.guards.UndoRowStep
 const isGroupUndo = QueuedCommand.guards.UndoGroup
 const isUndo = QueuedCommand.isAnyOf(["UndoRowStep", "UndoGroup"])
 
-const groupHolds = ({ group, row }: { readonly group: DecideGroup.Command; readonly row: DecideRow.Command["row"] }) =>
+const groupHolds = ({ group, row }: { readonly group: DecideGroup.Command; readonly row: string }) =>
   O.exists(GroupRows.decodeOption(group.rows), (patches) => A.some(patches, (rows) => A.contains(rows, row)))
 
 /**
@@ -135,6 +135,30 @@ const viewOverSaved = ({
       ? viewOverUndo({ view: current, row, saved: entry })
       : current
   })
+}
+
+/**
+ * Whether a saved act of the queue decided a row this group holds. A group undone names no rows, so it counts as one
+ * that did.
+ *
+ * @category predicates
+ */
+export const isDecidedSince = ({
+  queue,
+  group
+}: {
+  readonly queue: ReadonlyArray<ReviewActEntry>
+  readonly group: DecideGroup.Command
+}): boolean => {
+  const rows = GroupRows.decodeOption(group.rows).pipe(O.toArray, A.flatten, A.flatten)
+  return A.some(
+    A.filter(queue, ReviewActEntry.guards.Saved),
+    ({ act: { command } }) =>
+      isGroupUndo(command) ||
+      (isGroup(command)
+        ? A.some(rows, (row) => groupHolds({ group: command, row }))
+        : groupHolds({ group, row: command.row }))
+  )
 }
 
 /** The change a press names once the saved acts that follow it one by one are counted in. */

@@ -60,6 +60,8 @@ export const ana = memberNamed("ana")
 export const ben = memberNamed("ben")
 
 type SaveCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["DecideRow"]>
+type UndoCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["UndoRowStep"]>
+type GroupCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["DecideGroup"]>
 type ReviewCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>
 
 /** The connection was lost before the answer: it may pass by itself, and is asked again. */
@@ -131,6 +133,18 @@ export const browser = Effect.gen(function* () {
       if (yield* Ref.get(savesHang)) return yield* Effect.never
       const saved = yield* Effect.tap(sender.DecideRow(...pressed), () => world.drain)
       return (yield* Ref.get(answersLost)) ? yield* Effect.never : saved
+    }),
+    UndoRowStep: Effect.fnUntraced(function* (
+      ...pressed: Parameters<typeof sender.UndoRowStep>
+    ): Effect.fn.Return<Effect.Success<UndoCall>, Effect.Error<UndoCall>, Effect.Services<UndoCall>> {
+      if (yield* Ref.get(demoted)) return yield* NotPermitted.make({ required: "editor" })
+      return yield* Effect.tap(sender.UndoRowStep(...pressed), () => world.drain)
+    }),
+    DecideGroup: Effect.fnUntraced(function* (
+      ...pressed: Parameters<typeof sender.DecideGroup>
+    ): Effect.fn.Return<Effect.Success<GroupCall>, Effect.Error<GroupCall>, Effect.Services<GroupCall>> {
+      if (yield* Ref.get(demoted)) return yield* NotPermitted.make({ required: "editor" })
+      return yield* Effect.tap(sender.DecideGroup(...pressed), () => world.drain)
     }),
     // Every act is heard twice under its number, as a group's is: once counted, and once its rows have arrived.
     ImportActs: Struct.assign(sender.ImportActs, {
@@ -271,6 +285,9 @@ export const browser = Effect.gen(function* () {
         }),
       /** Ana puts a row back on this page. */
       putBack: (row: number) => decides({ row, label: `Put back row ${row}`, decision: ReviewDecision.make({}) }),
+      /** Ana corrects a row's name on this page. */
+      renamed: (row: number) =>
+        decides({ row, label: `Rename row ${row}`, decision: ReviewDecision.make({ edits: { name: "Hex bolt" } }) }),
       /** Ana leaves rows out with one press. */
       pressedGroup: (rows: ReadonlyArray<number>) =>
         Effect.sync(() => {
