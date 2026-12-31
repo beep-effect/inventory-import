@@ -165,19 +165,22 @@ const plannedNow = Effect.fn("Confirm.plannedNow")(function* (input: {
   const { compared, current, deciders, planAt } = yield* Effect.map(readReviewed(input), (reviewed) => ({
     compared: { versioned: reviewed.compared.versioned },
     current: reviewed.current,
-    deciders: A.dedupe(A.map(reviewed.written.decisions, (row) => row.by)),
+    deciders: A.map(reviewed.written.decisions, (row) => Tuple.make(row.row, row.by)),
     planAt: reviewed.written.place.change
   }))
   const { digest, replaced } = yield* pressedOf({ compared, current })
   const names = yield* Effect.forEach(
-    deciders,
+    A.dedupe(A.map(deciders, ([, by]) => by)),
     (by) => Effect.map(input.readAuthor(by), (name) => Tuple.make(by, name)),
     { concurrency: 1 }
   )
+  const nameOf = R.fromEntries(names)
+  // By the row decided, as the plan looks them up: one member can have decided many rows.
+  const authors = R.getSomes(R.fromIterableWith(deciders, ([row, by]) => [row, O.flatten(R.get(nameOf, by))] as const))
   return {
     planAt,
     digest,
-    plan: confirmPlan({ draft: input.importId, review: current, authors: R.getSomes(R.fromEntries(names)) }),
+    plan: confirmPlan({ draft: input.importId, review: current, authors }),
     replaced,
     versions: HashMap.fromIterable(A.map(compared.versioned, (item) => Tuple.make(item.stored.id, item.version)))
   }

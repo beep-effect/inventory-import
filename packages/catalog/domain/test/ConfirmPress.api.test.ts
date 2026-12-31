@@ -11,6 +11,7 @@ import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
@@ -20,12 +21,15 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
+import * as Tuple from "effect/Tuple"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -49,6 +53,7 @@ import { DraftRowsMemory, comparedWith, draftRowsMemory } from "@inventory/catal
 import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
+import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
@@ -480,6 +485,32 @@ const editedAfterRead = Effect.fnUntraced(function* ({
   return { readStoredItems }
 })
 
+/** Ana's group choice that leaves the crate and the bolt out, made on the review as `hosted` leaves it. */
+const leaveOutTwo = {
+  importId,
+  step: "leave-out-two",
+  opening: 0,
+  seen: 1,
+  madeOn: 0,
+  patch: '[{"kind":"leaveOut"}]',
+  rows: '[["row-2","row-3"]]',
+  count: 2,
+  label: "2 rows",
+  redoes: O.none(),
+  notice: ""
+}
+
+/** Each row a person left out, with the name the plan keeps of them. */
+const leftOutNames = (plan: ConfirmPlan) =>
+  A.filterMap(
+    plan.rows,
+    Filter.fromPredicateOption((row) =>
+      PlannedRow.guards.NotImported(row) && DecidedBy.guards.Person(row.decidedBy)
+        ? O.some(Tuple.make(row.rowNumber, row.decidedBy.name))
+        : O.none()
+    )
+  )
+
 /** Each planned row as its SKU and what happens to it. */
 const outcomesOf = A.map((row: PlannedRow) => [row.sku, row.status] as const)
 
@@ -653,19 +684,7 @@ describe("preparing a confirm press on the memory host", () => {
     > {
       const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       const behind = yield* host.member.ImportReview({ importId })
-      yield* host.member.DecideGroup({
-        importId,
-        step: "leave-out-two",
-        opening: 0,
-        seen: 1,
-        madeOn: 0,
-        patch: '[{"kind":"leaveOut"}]',
-        rows: '[["row-2","row-3"]]',
-        count: 2,
-        label: "2 rows",
-        redoes: O.none(),
-        notice: ""
-      })
+      yield* host.member.DecideGroup(leaveOutTwo)
       yield* host.drain
       const now = yield* host.member.ImportReview({ importId })
       expect([behind.press.seen, now.press.seen]).toEqual([1, 2])
@@ -1098,6 +1117,71 @@ describe("preparing a confirm press on the memory host", () => {
       expect(taken.created).toBe(1)
       const staged = yield* Effect.flatMap(secondStaged(host), Effect.fromOption)
       expect(outcomesOf(staged.rows)).toEqual([["AAA-0009", "Ready"]])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "the plan names who decided each row: its own decision, a row left out for the one kept, and a typed value",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | NoPlan, Scope.Scope> {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      const washer = { SKU: "AAA-0012", Name: "Washer", Category: "components", Unit: "EA", Cost: "1" }
+      const table = stagedTableOf({
+        fileName: "decided.csv",
+        headings: ["SKU", "Name", "Category", "Unit", "Cost"],
+        lines: [
+          { ...washer, SKU: "AAA-0011", Name: "Oak Crate" },
+          { ...washer, SKU: "AAA-0011", Name: "Pine Crate" },
+          washer,
+          { ...washer, SKU: "AAA-0013", Name: "" }
+        ]
+      })
+      const decided = (row: string, by: string, decision: RowDecision) =>
+        DecisionRow.make({ row: RowId.make(row), by, holds: 1, decision })
+      const decisions = [
+        decided("row-2", "priya", RowDecision.fromFlags({ kept: true })),
+        decided("row-4", "marcus", RowDecision.fromFlags({ out: true })),
+        decided("row-5", "elena", RowDecision.fromFlags({ edits: { name: "Screw" } }))
+      ]
+      const { open, second } = yield* secondImport({ host, decisions, table })
+      yield* prepare(second, open)
+      const plan = yield* Effect.flatMap(secondStaged(host), Effect.fromOption)
+      expect(outcomesOf(plan.rows)).toEqual([
+        ["AAA-0011", "Ready"],
+        ["AAA-0011", "NotImported"],
+        ["AAA-0012", "NotImported"],
+        ["AAA-0013", "Ready"]
+      ])
+      expect(leftOutNames(plan)).toEqual([
+        [3, O.some("Member priya")],
+        [4, O.some("Member marcus")]
+      ])
+      const typed = A.map(A.filter(plan.rows, PlannedRow.guards.Ready), ({ rowNumber, changes }) => [
+        rowNumber,
+        A.getSomes(A.map(changes, (change) => change.decidedByName))
+      ])
+      expect(typed).toEqual([
+        [2, []],
+        [5, ["Member elena"]]
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "the plan names the member whose group choice left rows out, on each of them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | GroupFailure | NoPlan, Scope.Scope> {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      yield* host.member.DecideGroup(leaveOutTwo)
+      yield* host.drain
+      yield* prepare({ ...press(host), seen: 2 }, host)
+      const { plan } = yield* Effect.flatMap(
+        host.plans.get({ organizationId: ana.organizationId, commandId }),
+        Effect.fromOption
+      )
+      // The row with no name waits for a decision, so nobody left it out.
+      expect(leftOutNames(plan)).toEqual([
+        [2, O.some("Member ana")],
+        [3, O.some("Member ana")]
+      ])
     }, Effect.scoped)
   )
 
