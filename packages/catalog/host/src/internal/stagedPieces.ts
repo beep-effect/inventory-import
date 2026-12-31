@@ -144,7 +144,11 @@ export declare namespace PiecesMoved {
   }
 }
 
-/** The piece numbers the look before this one listed; none in the first look. */
+/**
+ * The piece numbers the look before this one listed; none in the first look.
+ *
+ * @category models
+ */
 export type EarlierList = O.Option<ReadonlyArray<number>>
 
 /** The listed pieces in runs of neighbours, each run no longer than one piece may be: what one statement answers. */
