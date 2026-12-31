@@ -142,7 +142,7 @@ The number of cells decides. These are single readings in Chromium on one Linux 
 | 50,000 rows of 145 columns, most cells empty | 74 s | 4.5 GB |
 
 A tab waits three minutes for one answer of the worker, and the worker one minute for the page to say that it may still
-store. A file is refused when 500 of its rows hold more than 1,500,000 characters. See
+store. See
 [the first readings](../../../goals/offline-import-readiness/history/2026-12-31-the-page-measured.md) and
 [what limits a draft](../../../goals/offline-import-readiness/history/2026-12-31-the-limits-of-a-draft.md).
 

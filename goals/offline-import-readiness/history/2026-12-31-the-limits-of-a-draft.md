@@ -11,7 +11,7 @@ Read on 2026-12-31 for [step 7](../PLAN.md#step-7-the-full-readings), after [the
 - **The number of cells decides how long a person waits.** The longest wait for one answer grew by about 7 seconds for each million cells.
 - **The 30 seconds after which a tab gave up were wrong.** They refused a file within every limit that needed about 40. A tab now waits three minutes, and then says that the device did not finish in time.
 - **The page kept the whole draft once for each edited row on screen.** It no longer does. With 10,000 rows it held 247 MB after ten edits, now 86.
-- **A file within every limit can still be refused**, when 500 of its rows hold more than about 1.5 million characters.
+- **A file within every limit was refused** when 500 of its rows held more than about 1.5 million characters. [That is repaired](2026-12-31-files-with-many-filled-columns.md).
 - **The widest file can now be saved and edited, but not pleasantly.** 50,000 rows of 145 columns take two and a half minutes to save and over a minute for each edit, with 4.7 GB of memory.
 
 **The size that counts is 3,000 rows.** An import is to take at most 3,000 rows, online and offline. The orchestrator chose this, as the recommended option, when the question to Benjamin had no answer within the hour. It is being built separately, and nothing here changes a limit on rows or cells. The widest file read at that size, 180 columns with every cell filled, took 12.3 seconds to save, 5.2 for an edit and 6.9 to reopen, with a longest wait of 4.2 seconds and a peak of 1.8 GB. The readings at 50,000 rows stay as what was measured. They no longer decide what is offered.
@@ -41,7 +41,7 @@ On this machine the old limit of 30 seconds would have been met at about 4.3 mil
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 3,000 x 180 | 0.54 M | 2,770,153 bytes | 12.3 | 5.2 | 45.1 | 6.9 | 5.1 | 5.5 (8.7) | 4.2 | 1.8 GB |
 
-**Why 180 columns and not 200.** At 200 the file is refused. The CSV of 3,070,353 bytes was refused after 4 seconds with "has cells too long to store", and the workbook of 3,350,345 bytes at once, over the 3 MB for a workbook. The reader cuts a table into pieces of 500 rows, and a piece may hold 1,500,000 characters. At 200 filled columns 500 rows come to about 1.6 million, by arithmetic. No single cell is too long, so the words are wrong too. The online import uses the same reader, but was not run. The repair is separate work, and one run at 200 columns closes this once it has landed.
+**Why 180 columns and not 200.** When this was read, the file with 200 was refused. The CSV of 3,070,353 bytes was refused after 4 seconds with "has cells too long to store", and the workbook of 3,350,345 bytes at once, over the 3 MB for a workbook. The reader cut a table into pieces of 500 rows, and a piece may hold 1,500,000 characters. At 200 filled columns 500 rows come to about 1.6 million, by arithmetic. No single cell is too long, so the words were wrong too. The reader now [cuts by size as well](2026-12-31-files-with-many-filled-columns.md). 200 columns were not read again with the measuring command.
 
 ## The time limit that was wrong
 
