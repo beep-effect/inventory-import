@@ -368,7 +368,9 @@ const stage = Effect.fnUntraced(function* (
   const now = yield* savedRow
   if (!O.exists(now, (row) => O.contains(row.file, draftId))) return yield* again(input)
   // The database keeps whatever it saves of this file, and the next read finds it. Only the unread copy goes.
-  const unknown = forgetUnread({ expected, draftId }).pipe(Effect.andThen(Effect.fail(unconfirmed(file.name))))
+  const unknown = forgetUnread({ expected, draftId }).pipe(
+    Effect.andThen(Effect.fail(unconfirmed({ fileName: file.name, noNewFiles })))
+  )
   const { failure, saved } = yield* trySave({ owner, source }).pipe(
     Effect.catchIf(
       ({ reason }) => reason === "Unanswered",

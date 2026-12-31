@@ -162,6 +162,17 @@ it.live(
   })
 )
 
+// Breaks when the page asks for the file again where this browser takes no new one.
+it.live(
+  "sends a first save it could not confirm to the online import once no new file is taken",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Restored> {
+    const device = yield* openDevice({ empty: true, noNewFiles: true })
+    const hung = worker({ device, answers: [nothing, () => unanswered], unsaid: unanswered })
+    const problem = yield* opens({ owner: hung.owner, file: yard() }).pipe(Effect.flip)
+    expect(problem).toMatchObject({ todo: "With edit access, you can import the file online." })
+  })
+)
+
 // Breaks when a first save that outlasts three minutes counts as refused: its rows are saved while the page waits.
 it.live(
   "opens a first save that ended after the wait",

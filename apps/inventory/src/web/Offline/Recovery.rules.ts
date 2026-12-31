@@ -315,12 +315,12 @@ export const movedFile = (fileName: string) =>
  *
  * @category getters
  */
-export const unconfirmed = (fileName: string) =>
+export const unconfirmed = (input: TakesFiles & { readonly fileName: string }) =>
   FileProblem.make({
     kind: "Incomplete",
-    fileName,
-    problem: `This device did not finish in time, so it could not be confirmed that "${fileName}" was saved.`,
-    todo: "Choose the file again, or choose another."
+    fileName: input.fileName,
+    problem: `This device did not finish in time, so it could not be confirmed that "${input.fileName}" was saved.`,
+    todo: input.noNewFiles ? nextStep(input).again : "Choose the file again, or choose another."
   })
 
 /**
