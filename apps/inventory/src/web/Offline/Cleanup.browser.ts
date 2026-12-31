@@ -128,21 +128,26 @@ export const resumeCleanup = Effect.fn("Offline.resumeCleanup")(function* (
   yield* resume(own)
 })
 
-const mark = (matches: (row: Prepared) => Effect.Effect<boolean, OfflineRefusal>) =>
+/** Changes every matching row in one step, and gives those rows as they were before it. */
+const amend = (input: {
+  readonly matches: (row: Prepared) => Effect.Effect<boolean, OfflineRefusal>
+  readonly change: (row: Prepared) => Prepared
+}) =>
   withIndex(
     Effect.fnUntraced(function* ({
       index,
       put
     }: IndexChange): Effect.fn.Return<ReadonlyArray<Prepared>, OfflineRefusal> {
-      const targets = yield* Effect.filter(index.entries, matches)
+      const targets = yield* Effect.filter(index.entries, input.matches)
       if (A.isReadonlyArrayEmpty(targets)) return targets
-      const entries = A.map(index.entries, (row) =>
-        A.contains(targets, row) ? Prepared.make(Struct.assign(row, { clearing: true, locked: true })) : row
-      )
+      const entries = A.map(index.entries, (row) => (A.contains(targets, row) ? input.change(row) : row))
       yield* put(OfflineIndex.make({ active: index.active, entries }))
       return targets
     })
   )
+
+const mark = (matches: (row: Prepared) => Effect.Effect<boolean, OfflineRefusal>) =>
+  amend({ matches, change: (row) => Prepared.make(Struct.assign(row, { clearing: true, locked: true })) })
 
 /**
  * Only the exact grant the operator disabled or the server revoked may be removed.
@@ -223,63 +228,76 @@ export const privateProgress = (session: Departing) =>
   )
 
 /**
- * The departing account's files, locked and marked for removal.
+ * The departing account's files, locked while its sign-out runs.
  *
  * @category models
  */
 export interface PrivateFence {
-  /** Erases what was marked, and tells whether all of it went. */
+  /** Marks the files for removal and erases them, once the server confirmed the sign-out. Tells whether all went. */
   readonly erase: Effect.Effect<boolean>
-  /** Takes back this attempt's marks, for a sign-out that did not happen. The files stay locked until an online check. */
+  /** Forgets the sign-out, for one that did not happen. The files stay locked until an online check. */
   readonly release: Effect.Effect<void>
 }
 
-// A row that was marked before this attempt stays marked: something else asked for its removal.
-const release = (rows: ReadonlyArray<Prepared>) => {
-  const grants = A.map(
-    A.filter(rows, (row) => !row.clearing),
-    (row) => row.enrollment.grant
-  )
-  const marked = (row: Prepared) => row.clearing && A.contains(grants, row.enrollment.grant)
-  return withIndex(({ index, put }) =>
-    A.some(index.entries, marked)
-      ? put(
-          OfflineIndex.make({
-            active: index.active,
-            entries: A.map(index.entries, (row) =>
-              marked(row) ? Prepared.make(Struct.assign(row, { clearing: false })) : row
-            )
-          })
-        )
-      : Effect.void
-  ).pipe(Effect.ignore({ log: "Warn", message: "The browser kept offline files marked for removal" }))
+const forgetSignOut = (session: Departing) => {
+  const isOwn = ownedBy(session)
+  return amend({
+    matches: (row) => (row.signingOut ? isOwn(row) : Effect.succeed(false)),
+    change: (row) => Prepared.make(Struct.assign(row, { signingOut: false }))
+  })
 }
 
 /**
- * Fence all of the departing account's prepared memberships in one write before removing any.
- *
- * @category programs
- */
-export const fencePrivate = (session: Departing): Effect.Effect<PrivateFence, OfflineRefusal> =>
-  mark(ownedBy(session)).pipe(Effect.map((rows) => ({ erase: Effect.isSuccess(resume(rows)), release: release(rows) })))
-
-/**
- * Erases what an earlier sign-out marked and could not finish.
+ * Lock all of the departing account's prepared memberships in one write before its session is ended.
  *
  * **Details**
  *
- * The rows of the signed-in account stay, for its own sign-out may be under way in another tab, or have just been
- * refused.
+ * Nothing is marked for removal yet, for a sign-out can be refused and the page be closed before anybody takes a mark
+ * back. The rows are looked for again once the session has ended, so nothing that happened meanwhile keeps one.
  *
  * @category programs
  */
-export const finishCleanup = Effect.fn("Offline.finishCleanup")(function* (
-  session: SessionView
-): Effect.fn.Return<void, OfflineRefusal> {
-  const index = yield* readIndex
-  const pending = A.filter(index.entries, (row) => row.clearing)
-  if (SessionView.guards.SignedOut(session)) return yield* resume(pending)
+export const fencePrivate = (session: Departing): Effect.Effect<PrivateFence, OfflineRefusal> => {
+  const matches = ownedBy(session)
+  return amend({
+    matches,
+    change: (row) => Prepared.make(Struct.assign(row, { locked: true, signingOut: true }))
+  }).pipe(
+    Effect.as({
+      erase: mark(matches).pipe(Effect.flatMap(resume), Effect.isSuccess),
+      release: forgetSignOut(session).pipe(
+        Effect.ignore({ log: "Warn", message: "The browser kept the note of a sign-out that did not happen" })
+      )
+    })
+  )
+}
+
+/**
+ * Finishes what an earlier sign-out left, once this page knows who is signed in.
+ *
+ * **Details**
+ *
+ * With nobody signed in, a sign-out whose end was not known did happen, and its files go. The account that is signed in
+ * did not leave: the note of its sign-out goes, unless `isLeaving` says that this page is signing it out now. Files that
+ * were marked for removal are erased unless they are its own.
+ *
+ * **Gotchas**
+ *
+ * Another account that is signed in proves nothing about the first one, which may have been changed in this browser
+ * after its sign-out was refused. Its files stay, locked.
+ *
+ * @category programs
+ */
+export const finishCleanup = Effect.fn("Offline.finishCleanup")(function* (input: {
+  readonly session: SessionView
+  readonly isLeaving: () => boolean
+}): Effect.fn.Return<void, OfflineRefusal> {
+  const { isLeaving, session } = input
+  if (SessionView.guards.SignedOut(session))
+    return yield* mark((row) => Effect.succeed(row.clearing || row.signingOut)).pipe(Effect.flatMap(resume))
+  if (!isLeaving()) yield* forgetSignOut(session)
   const isOwn = ownedBy(session)
+  const pending = A.filter((yield* readIndex).entries, (row) => row.clearing)
   const left = yield* Effect.filter(pending, (row) => Effect.map(isOwn(row), (own) => !own))
   yield* resume(left)
 })

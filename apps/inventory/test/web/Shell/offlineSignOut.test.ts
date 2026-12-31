@@ -7,9 +7,12 @@
 
 import { afterEach, describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -36,8 +39,9 @@ import { preparedRow, recordOf } from "../support/preparedRecord.ts"
 import { openRoot, settle, until } from "../support/root.ts"
 import { importSession } from "../support/session.ts"
 
-// What Better Auth makes of the next sign-out.
+// What Better Auth makes of the next sign-out, and how often it was asked for one.
 const leaves = MutableRef.make<Effect.Effect<void, BetterAuthRefused>>(Effect.void)
+const requests = MutableRef.make(0)
 vi.doMock("@beep/better-auth/Client", () => ({
   makeSessionBrowser,
   makeDemoBrowser,
@@ -45,7 +49,10 @@ vi.doMock("@beep/better-auth/Client", () => ({
     currentUsername: Effect.succeedNone,
     claimUsername: () => Effect.void,
     signInUsername: () => Effect.void,
-    signOut: Effect.suspend(() => MutableRef.get(leaves)),
+    signOut: Effect.suspend(() => {
+      MutableRef.update(requests, Num.increment)
+      return MutableRef.get(leaves)
+    }),
     signIn: () => Effect.void,
     setActiveOrganization: () => Effect.void
   }
@@ -60,6 +67,7 @@ vi.mock("../../../src/web/Shell/Preload.browser.ts", () => ({ preload: () => und
 
 afterEach(() => {
   MutableRef.set(leaves, Effect.void)
+  MutableRef.set(requests, 0)
   loaded.mockClear()
   vi.unstubAllGlobals()
 })
@@ -92,6 +100,11 @@ const databases = () => {
 
 type Unsent = O.Option<{ readonly files: number; readonly decisions: number; readonly unavailable: boolean }>
 
+/** What a sign-out wrote on a row: that one may be under way, or that the row must go. */
+type Marks = Pick<Prepared, "clearing" | "signingOut">
+const unmarked: Marks = { clearing: false, signingOut: false }
+const leaving: Marks = { clearing: false, signingOut: true }
+
 interface Opened {
   readonly page: Page
   readonly deleted: ReadonlyArray<string>
@@ -102,8 +115,10 @@ interface Opened {
   readonly presses: Effect.Effect<Unsent>
   /** Answers that question with a yes. */
   readonly confirms: Effect.Effect<void>
-  /** Whether each row the browser still keeps is marked for removal. */
-  readonly marks: () => O.Option<ReadonlyArray<boolean>>
+  /** The marks of each row the browser still keeps. */
+  readonly marks: () => O.Option<ReadonlyArray<Marks>>
+  /** Opens the shell's own look at what an earlier sign-out left, and waits for its end. */
+  readonly cleans: Effect.Effect<void>
 }
 
 /** A page of the app that is signed in, or not, as `answer` says, in a browser that keeps `record`. */
@@ -145,9 +160,16 @@ const opened = Effect.fnUntraced(function* (input: {
   const marks = () =>
     O.fromUndefinedOr(kept[indexKey]).pipe(
       O.flatMap(OfflineIndex.Text.decodeOption),
-      O.map(({ entries }) => A.map(entries, ({ clearing }) => clearing))
+      O.map(({ entries }) => A.map(entries, Struct.pick(["clearing", "signingOut"])))
     )
-  return { cleanup: shell.offlineCleanup, confirms, deleted, kept, marks, page, presses, registry }
+  const cleans = Effect.suspend(() => {
+    registry.mount(shell.offlineCleanup)
+    return until(() => {
+      const result = registry.get(shell.offlineCleanup)
+      return AsyncResult.isSuccess(result) && !result.waiting
+    })
+  })
+  return { cleans, cleanup: shell.offlineCleanup, confirms, deleted, kept, marks, page, presses, registry }
 })
 
 const dana = signedInAs({ who: "Dana", organization: "Prairie" })
@@ -164,6 +186,19 @@ const marcusRow = Prepared.make(
   })
 )
 
+/** The same page after a confirmed sign-out that got no answer, while it asks the server who is signed in. */
+const refused = Effect.fnUntraced(function* (
+  rows: ReadonlyArray<Prepared>
+): Effect.fn.Return<Opened, never, Scope.Scope> {
+  MutableRef.set(leaves, Effect.fail(BetterAuthRefused.unanswered()))
+  const record = yield* recordOf(rows)
+  const t = yield* opened({ answer: dana, record: O.some(record) })
+  yield* t.presses
+  yield* t.confirms
+  yield* until(() => t.page.asked.length === 2)
+  return t
+})
+
 describe("a sign-out in a prepared browser", () => {
   // Breaks when a row is found by the address alone: the stored digest is that of the address Dana had before.
   it.live(
@@ -176,7 +211,7 @@ describe("a sign-out in a prepared browser", () => {
       yield* t.confirms
       expect(t.page.left).toEqual(["/"])
       expect(t.deleted).toEqual(databasesOf(scope))
-      expect(t.marks()).toEqual(O.some([false]))
+      expect(t.marks()).toEqual(O.some([unmarked]))
     }, Effect.scoped)
   )
 
@@ -196,39 +231,81 @@ describe("a sign-out in a prepared browser", () => {
     }, Effect.scoped)
   )
 
-  // Breaks when a sign-out that never happened leaves the mark: the next page would erase work of a signed-in person.
+  // Breaks when a refused sign-out marks the file for removal: the next offline page would erase the only copy of it.
   it.live(
-    "takes the mark back where signing out was refused and the same person is still signed in",
+    "marks nothing for removal where signing out was refused, and forgets it once the same person is still signed in",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      MutableRef.set(leaves, Effect.fail(BetterAuthRefused.unanswered()))
-      const record = yield* recordOf([preparedRow])
-      const t = yield* opened({ answer: dana, record: O.some(record) })
-      yield* t.presses
-      yield* t.confirms
-      yield* until(() => t.page.asked.length === 2)
-      expect(t.marks()).toEqual(O.some([true]))
+      const t = yield* refused([preparedRow])
+      expect(t.marks()).toEqual(O.some([leaving]))
       answerAt(t.page, 1, dana, 200)
-      yield* until(() => O.exists(t.marks(), ([clearing]) => clearing === false))
-      expect([t.page.left, t.deleted]).toEqual([[], []])
+      yield* until(() => O.exists(t.marks(), ([first]) => first?.signingOut === false))
+      expect([t.marks(), t.page.left, t.deleted]).toEqual([O.some([unmarked]), [], []])
     }, Effect.scoped)
   )
 
-  // Breaks when an answer that got lost is taken for a refusal: the files would stay after a sign-out that worked.
+  // Breaks when a refused sign-out takes back a removal that something else asked for before it.
+  it.live(
+    "leaves a file marked that was to be removed before a refused sign-out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* refused([marked])
+      answerAt(t.page, 1, dana, 200)
+      yield* until(() => O.exists(t.marks(), ([first]) => first?.signingOut === false))
+      expect(t.marks()).toEqual(O.some([{ clearing: true, signingOut: false }]))
+    }, Effect.scoped)
+  )
+
+  // Breaks when an answer that got lost is taken for a refusal: this page still shows the person who is gone, and would
+  // forget their sign-out before the next one can finish it.
   it.live.each([
     ["to have ended", nobody],
     ["to be somebody else's", marcus]
   ] as const)(
-    "keeps the mark where the session turns out %s",
+    "does not forget the sign-out where the session turns out %s",
     Effect.fnUntraced(function* ([, answer]): Effect.fn.Return<void, never, Scope.Scope> {
-      MutableRef.set(leaves, Effect.fail(BetterAuthRefused.unanswered()))
+      const t = yield* refused([preparedRow])
+      yield* t.cleans
+      answerAt(t.page, 1, answer, 200)
+      yield* Effect.replicateEffect(settle, 20, { discard: true })
+      yield* t.cleans
+      expect([t.marks(), t.deleted]).toEqual([O.some([leaving]), []])
+    }, Effect.scoped)
+  )
+
+  // Breaks when a second press cuts off the first: its session ends, and nobody erases the files.
+  it.live(
+    "does nothing on a second press while the server has not answered the first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const answered = yield* Deferred.make<void>()
+      MutableRef.set(leaves, Deferred.await(answered))
       const record = yield* recordOf([preparedRow])
       const t = yield* opened({ answer: dana, record: O.some(record) })
       yield* t.presses
-      yield* t.confirms
-      yield* until(() => t.page.asked.length === 2)
-      answerAt(t.page, 1, answer, 200)
+      const first = yield* Effect.forkChild(t.confirms)
+      yield* until(() => MutableRef.get(requests) === 1)
+      const second = yield* t.presses
+      expect([second, MutableRef.get(requests), t.marks()]).toEqual([O.none(), 1, O.some([leaving])])
+      yield* Deferred.succeed(answered, undefined)
+      yield* Fiber.join(first)
+      expect([MutableRef.get(requests), t.page.left, t.deleted]).toEqual([1, ["/"], databasesOf(scope)])
+    }, Effect.scoped)
+  )
+
+  // Breaks when the late word that the first attempt was refused keeps the files after a second one that worked.
+  it.live(
+    "erases the files after a second attempt, also where the first one's session answer comes during it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* refused([preparedRow])
+      const answered = yield* Deferred.make<void>()
+      MutableRef.set(leaves, Deferred.await(answered))
+      yield* t.presses
+      const second = yield* Effect.forkChild(t.confirms)
+      yield* until(() => MutableRef.get(requests) === 2)
+      answerAt(t.page, 1, dana, 200)
       yield* Effect.replicateEffect(settle, 20, { discard: true })
-      expect(t.marks()).toEqual(O.some([true]))
+      expect(t.marks()).toEqual(O.some([leaving]))
+      yield* Deferred.succeed(answered, undefined)
+      yield* Fiber.join(second)
+      expect([t.page.left, t.deleted]).toEqual([["/"], databasesOf(scope)])
     }, Effect.scoped)
   )
 
@@ -273,22 +350,31 @@ it.live(
   }, Effect.scoped)
 )
 
+const interrupted = Prepared.make(Struct.assign(preparedRow, { locked: true, signingOut: true }))
+const removing: Marks = { clearing: true, signingOut: false }
+
 describe("the next page after a sign-out that was cut off", () => {
-  // Breaks when marked files wait for their owner to come back, or a person's own marks are finished behind their back.
+  // Breaks when marked files wait for their owner to come back, when a person's own marks are finished behind their
+  // back, or when a sign-out that may have been refused costs somebody a file.
   it.live.each([
-    ["nobody is signed in", nobody, [], databasesOf(scope)],
-    ["somebody else is signed in", marcus, [], databasesOf(scope)],
-    ["the same person is signed in", dana, [true], []]
+    ["erases a marked file once nobody is signed in", marked, nobody, [], databasesOf(scope)],
+    ["erases a marked file once somebody else is signed in", marked, marcus, [], databasesOf(scope)],
+    ["leaves a marked file to the person who is signed in", marked, dana, [removing], []],
+    [
+      "erases the files of an unfinished sign-out once nobody is signed in",
+      interrupted,
+      nobody,
+      [],
+      databasesOf(scope)
+    ],
+    ["keeps them, locked, while somebody else is signed in", interrupted, marcus, [leaving], []],
+    ["forgets the sign-out where the same person is signed in", interrupted, dana, [unmarked], []]
   ] as const)(
-    "erases what was marked unless it is that person's own: %s",
-    Effect.fnUntraced(function* ([, answer, left, deleted]): Effect.fn.Return<void, never, Scope.Scope> {
-      const record = yield* recordOf([marked])
+    "%s",
+    Effect.fnUntraced(function* ([, row, answer, left, deleted]): Effect.fn.Return<void, never, Scope.Scope> {
+      const record = yield* recordOf([row])
       const t = yield* opened({ answer, record: O.some(record) })
-      t.registry.mount(t.cleanup)
-      yield* until(() => {
-        const result = t.registry.get(t.cleanup)
-        return AsyncResult.isSuccess(result) && !result.waiting
-      })
+      yield* t.cleans
       expect([t.marks(), t.deleted]).toEqual([O.some(left), deleted])
     }, Effect.scoped)
   )

@@ -141,7 +141,7 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
 })
 
 /**
- * Persist the departing account’s cleanup request before changing sessions. None where it could not be saved.
+ * Lock the departing account’s offline files before changing sessions. None where that could not be saved.
  *
  * **Details**
  *

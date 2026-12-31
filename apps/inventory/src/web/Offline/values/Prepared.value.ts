@@ -89,6 +89,13 @@ export class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
       S.annotateKey({ description: "Edit permission was lost once, so nothing is sent until the person resumes" })
     ),
+    signingOut: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.annotateKey({
+        description: "A sign-out of this account was begun and its end is not known here. Alone it erases nothing"
+      })
+    ),
     locked: S.Boolean.annotateKey({ description: "Wait for an explicit successful online check" }),
     clearing: S.Boolean.annotateKey({ description: "Locked until database and file deletion both succeed" })
   }).pipe($I.annotate("Prepared", { description: "One explicitly prepared membership on this browser" }))
@@ -119,6 +126,7 @@ export declare namespace Prepared {
     readonly handover?: Handover.Encoded | null
     readonly leaving?: boolean
     readonly paused?: boolean
+    readonly signingOut?: boolean
     readonly locked: boolean
     readonly clearing: boolean
   }

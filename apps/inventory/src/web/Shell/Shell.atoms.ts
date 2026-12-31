@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Stream from "effect/Stream"
@@ -19,7 +20,13 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { switchOrganization } from "@inventory/access-web/Session/Session.atoms"
-import { refreshSession, session, sessionView, stalePage } from "@inventory/access-web/Session/Session.atoms"
+import {
+  refreshSession,
+  session,
+  sessionView,
+  signedInAsked,
+  stalePage
+} from "@inventory/access-web/Session/Session.atoms"
 import { signInAs } from "@inventory/access-web/Session/Session.browser"
 import { signInWithPassword, signOutAfter, signedOutHere } from "@inventory/access-web/Session/Session.browser"
 import { settingsLabels } from "@inventory/access-web/Session/Settings.atoms"
@@ -106,13 +113,16 @@ export const signOutConfirmation = Atom.make<O.Option<SignOutRequest>>(O.none())
 
 const asksFirst = ({ decisions, files, unavailable }: UnsentProgress) => files > 0 || decisions > 0 || unavailable
 
+/** Whether this page is ending a session now. A second press waits for the answer to the first. */
+const isLeaving = Atom.make(false).pipe(Atom.keepAlive)
+
 /**
- * Takes back the marks of a sign-out that did not happen, once the server says that the same account is still signed in.
+ * Forgets a sign-out that did not happen, once the server says that the same account is still signed in.
  *
  * **Details**
  *
- * A refusal can also be an answer that got lost. Then the session has ended, and the marks stay for the next page to
- * finish.
+ * A refusal can also be an answer that got lost. Then the session has ended, and the next page finishes the sign-out.
+ * One that was begun again meanwhile is not forgotten here.
  */
 const takeBack = Effect.fnUntraced(function* (input: {
   readonly registry: AtomRegistry.AtomRegistry
@@ -126,7 +136,7 @@ const takeBack = Effect.fnUntraced(function* (input: {
     Stream.runHead
   )
   if (O.isNone(answer)) return
-  if (Eq.equals(registry.get(sessionView).email, account)) yield* release
+  if (!registry.get(isLeaving) && Eq.equals(registry.get(sessionView).email, account)) yield* release
 })
 
 interface Ending<E> {
@@ -136,7 +146,26 @@ interface Ending<E> {
   readonly refused: (problem: E) => Effect.Effect<void>
 }
 
+/**
+ * Runs one ending of the session at a time. It goes on where the button that began it is gone or is pressed again: cut
+ * off, nobody would erase the files of a session that did end.
+ */
+const alone = Effect.fnUntraced(function* (input: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly ending: Effect.Effect<void>
+}): Effect.fn.Return<void> {
+  const { ending, registry } = input
+  if (registry.get(isLeaving)) return
+  registry.set(isLeaving, true)
+  const running = yield* ending.pipe(
+    Effect.ensuring(Effect.sync(() => registry.set(isLeaving, false))),
+    Effect.forkDetach({ startImmediately: true })
+  )
+  yield* Fiber.join(running)
+})
+
 const askBeforeSignOut = Effect.fnUntraced(function* <E>(input: Ending<E>): Effect.fn.Return<void> {
+  if (input.get.registry.get(isLeaving)) return
   const view = input.get(sessionView)
   const progress = yield* loadChunk(() => import("./SignOutProgress.browser.ts")).pipe(
     Effect.asSome,
@@ -151,10 +180,10 @@ const askBeforeSignOut = Effect.fnUntraced(function* <E>(input: Ending<E>): Effe
   const { countUnsentProgress: read, fenceSignOut, forgetSignOutProgress } = progress.value
   const unsent = yield* read({ session: view, registry: input.get.registry })
   const { registry } = input.get
-  const run: SignOutRequest["run"] = Effect.fnUntraced(function* ({
+  const end = Effect.fnUntraced(function* ({
     unsent: said,
     view: departing
-  }): Effect.fn.Return<void> {
+  }: Parameters<SignOutRequest["run"]>[0]): Effect.fn.Return<void> {
     const fence = yield* fenceSignOut(departing)
     // The person must know that files may stay before the session ends, and may then leave all the same.
     if (O.isNone(fence) && !said.unavailable) {
@@ -186,6 +215,7 @@ const askBeforeSignOut = Effect.fnUntraced(function* <E>(input: Ending<E>): Effe
         )
       )
   })
+  const run: SignOutRequest["run"] = (request) => alone({ registry, ending: end(request) })
   if (!Eq.equals(view.email, registry.get(sessionView).email)) return
   if (asksFirst(unsent)) {
     input.get.set(signOutConfirmation, O.some({ account: view.email, unsent, read, run }))
@@ -232,9 +262,11 @@ export const confirmSignOut = Atom.fn(
  */
 export const offlineCleanup = Atom.make((get) => {
   const view = get(sessionView)
-  if (SessionView.guards.Loading(view) || O.isSome(view.error) || !keepsOfflineRecord()) return Effect.void
+  // While the server is asked again, and on a page whose account is gone, the view still shows the account from before.
+  if (get(signedInAsked) || SessionView.guards.Loading(view) || O.isSome(view.error)) return Effect.void
+  if (!keepsOfflineRecord()) return Effect.void
   return loadChunk(() => import("@/Offline/Cleanup.browser")).pipe(
-    Effect.flatMap((module) => module.finishCleanup(view)),
+    Effect.flatMap((module) => module.finishCleanup({ session: view, isLeaving: () => get.registry.get(isLeaving) })),
     Effect.ignore({ log: "Warn", message: "The browser could not finish removing offline files" })
   )
 })
@@ -276,7 +308,11 @@ export const signInSaid = Atom.fn(
 export const signOutSaid = Atom.fn((_: void, get) =>
   askBeforeSignOut({
     get,
-    run: signOutAfter,
+    run: (forgetProgress) =>
+      Effect.suspend(() => {
+        const leaving = toast.loading("Signing out")
+        return signOutAfter(forgetProgress).pipe(Effect.ensuring(Effect.sync(() => toast.dismiss(leaving))))
+      }),
     refused: (problem) => Effect.sync(() => toastError(problem, { lead: O.some("You are still signed in.") }))
   })
 )

@@ -71,7 +71,8 @@ const eligible = Effect.fn("Offline.eligible")(function* (row: Prepared): Effect
 })
 
 // No other tab can display a draft until the nonce survives close and reopen. The stored row is unlocked, not the one in
-// hand, for a late answer in another tab may have added a pause meanwhile.
+// hand, for a late answer in another tab may have added a pause meanwhile. The server has just answered for this account, so
+// a sign-out that was begun before did not happen.
 const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect.fn.Return<Access, OfflineRefusal> {
   const { enrollment } = row
   const permission = Effect.gen(function* () {
@@ -87,7 +88,7 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
       yield* permission
       const saved = yield* Effect.fromOption(selected(index)).pipe(Effect.mapError(changed))
-      yield* put(choose({ index, row: Prepared.make(Struct.assign(saved, { locked: false })) }))
+      yield* put(choose({ index, row: Prepared.make(Struct.assign(saved, { locked: false, signingOut: false })) }))
     })
   )
   return yield* authorize({ expected: O.some(enrollment), write: false })
