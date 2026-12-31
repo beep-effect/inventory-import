@@ -25,7 +25,7 @@ import { readReferences } from "./ApiReference.command.ts"
 import { importSample, runEvidence, shot } from "./ImportSample.command.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
-import { Journey, journeyFailures } from "./Journey.service.ts"
+import { Journey, journeyFailures, withinLimit } from "./Journey.service.ts"
 import { itemsLine, step } from "./Sample.task.ts"
 import { takeBack } from "./TakeBack.command.ts"
 import { itemsListed } from "./TakeBack.rules.ts"
@@ -127,7 +127,7 @@ const run = Effect.gen(function* () {
  * @category commands
  */
 export const importSeriesCommand = Command.make("import-series", {}, () =>
-  Effect.scoped(run).pipe(
+  withinLimit({ name: "import-series", play: run }).pipe(
     Effect.catchTags(journeyFailures({ name: "import-series", stepMessage: () => "The inventory observation failed" }))
   )
 ).pipe(

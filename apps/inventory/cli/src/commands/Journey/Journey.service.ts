@@ -7,6 +7,7 @@
  */
 
 import * as BunSocketServer from "@effect/platform-bun/BunSocketServer"
+import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -33,7 +34,7 @@ import { CommandFailed } from "../../Cli.errors.ts"
 import { seedLocalPeople } from "../Seeds/LocalFounding.task.ts"
 import type { JourneyFailed } from "./Journey.errors.ts"
 import { BrowserMissing, ServerLate, ServerStopped, StepThrew } from "./Journey.errors.ts"
-import { catalogOrigin, serverLimit, servesOn, withoutColour } from "./Journey.rules.ts"
+import { catalogOrigin, journeyLimit, serverLimit, servesOn, withoutColour } from "./Journey.rules.ts"
 import { lateWords, noBrowser, stoppedWords } from "./TwoReviewers.rules.ts"
 
 /** What the development server is started with: its port, and the variables it gets beside the process's own. */
@@ -113,6 +114,44 @@ export const waitForServer = Effect.fn("Journey.waitForServer")(function* (input
   )
 })
 
+/**
+ * Close a page when its scope ends, waiting ten seconds at most: a Chromium that has stopped answering never says the
+ * page closed, and the journey's own failure would wait for it. Closing the browser ends the page all the same.
+ *
+ * @category programs
+ */
+export const closing = (close: Parameters<typeof Effect.promise<void>>[0]): Effect.Effect<void> =>
+  Effect.promise(close).pipe(
+    Effect.timeoutOrElse({
+      duration: "10 seconds",
+      orElse: () => Console.warn("A page did not close within 10 seconds.")
+    })
+  )
+
+/**
+ * Play a journey in a scope of its own and end it after `journeyLimit`.
+ *
+ * **Details**
+ *
+ * Opening a page, closing it, counting what it holds and reading an answer's body wait without a limit of their own. A
+ * journey that hangs there would run until its job is ended, and nothing would say where it stopped.
+ *
+ * @category programs
+ */
+export const withinLimit = <A, E, R>(input: {
+  readonly name: string
+  readonly play: Effect.Effect<A, E, R>
+}): Effect.Effect<A, E | CommandFailed, Exclude<R, Scope.Scope>> =>
+  Effect.scoped(input.play).pipe(
+    Effect.timeoutOrElse({
+      duration: journeyLimit,
+      orElse: () =>
+        CommandFailed.make({
+          message: `${input.name} FAIL  It did not end within ${journeyLimit}.`
+        })
+    })
+  )
+
 const make = Effect.gen(function* () {
   const app = yield* App
   const http = yield* HttpClient.HttpClient
@@ -162,6 +201,7 @@ const make = Effect.gen(function* () {
         try: () => chromium.launch({ executablePath, args: ["--no-sandbox"] }),
         catch: StepThrew.fromCause
       }),
+      // Playwright kills a Chromium that has not closed after thirty seconds.
       (opened) => Effect.promise(() => opened.close())
     )
 
@@ -187,7 +227,10 @@ export class Journey extends Context.Service<Journey, JourneyShape>()($I.id("Jou
 export const step =
   (message: string) =>
   <A>(run: Parameters<typeof Effect.promise<A>>[0]): Effect.Effect<A, CommandFailed> =>
-    Effect.tryPromise({ try: run, catch: () => CommandFailed.make({ message }) })
+    Effect.tryPromise({ try: run, catch: () => CommandFailed.make({ message }) }).pipe(
+      // Only a limit around the step ends it this way, and that limit cannot say which step it cut off.
+      Effect.onInterrupt(() => Console.error(`Cut off while waiting on this step: ${message}`))
+    )
 
 /**
  * The disposable Inventory site served and Chromium launched on it: where a journey that signs in on the site starts.

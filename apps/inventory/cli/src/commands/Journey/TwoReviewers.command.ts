@@ -32,7 +32,7 @@ import { examples } from "../../Door.data.ts"
 import type { ServerLate, ServerStopped } from "./Journey.errors.ts"
 import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { threwLine } from "./Journey.rules.ts"
-import { Journey, journeyFailures } from "./Journey.service.ts"
+import { Journey, journeyFailures, withinLimit } from "./Journey.service.ts"
 import type { GroupRow, Judged, Reloaded, Seen, SignedIn } from "./TwoReviewers.rules.ts"
 import {
   Expectation,
@@ -384,8 +384,9 @@ const played = Effect.fn("journey.twoReviewers.played")(function* (input: {
 > {
   const journey = yield* Journey
   const fs = yield* FileSystem.FileSystem
-  return yield* Effect.scoped(
-    Effect.gen(function* () {
+  return yield* withinLimit({
+    name: "two-reviewers",
+    play: Effect.gen(function* () {
       const folder = yield* fs.makeTempDirectoryScoped({ prefix: "two-reviewers-" }).pipe(JourneyFailed.mapError())
       const file = yield* drafted(folder)
       const origin = yield* Expectation.match(input.expect, {
@@ -415,7 +416,7 @@ const played = Effect.fn("journey.twoReviewers.played")(function* (input: {
       }
       yield* Console.log(passedLine(input.expect))
     })
-  )
+  })
 })
 
 /** A failure of the journey, as the last line says it. */
