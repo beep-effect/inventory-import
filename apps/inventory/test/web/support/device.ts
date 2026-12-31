@@ -90,6 +90,8 @@ export type SiteAnswer =
   /** A true signature under a claim for somebody else. */
   | { readonly kind: "AnotherAccount" }
   | { readonly kind: "SessionExpired" }
+  /** The site is there and cannot answer now. */
+  | { readonly kind: "Unavailable" }
   | { readonly kind: "NoAnswer" }
 
 interface Sender {
@@ -361,7 +363,7 @@ const answering = (input: {
     const asked = yield* S.decodeEffect(S.fromJsonString(OfflineRequest))(body).pipe(Effect.orDie)
     const { account, scope } = OfflineRequest.guards.Recheck(asked) ? asked : own
     const answer = MutableRef.get(site)
-    if (answer.kind === "NoAnswer") return refused(503)
+    if (answer.kind === "Unavailable" || answer.kind === "NoAnswer") return refused(503)
     if (answer.kind === "SessionExpired") return refused(401)
     if (answer.kind === "AnotherMember") return refused(409)
     const checkedAt = yield* DateTime.now

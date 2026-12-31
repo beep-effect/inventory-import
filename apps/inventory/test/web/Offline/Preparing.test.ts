@@ -36,8 +36,10 @@ const preparedBrowser = Effect.gen(function* () {
   const device = yield* openDevice()
   const tab = yield* openTab({ online: false })
   tab.close()
-  const { prepare, renew } = yield* Effect.promise(() => import("../../../src/web/Offline/Enrollment.browser.ts"))
-  return { device, prepare, renew }
+  const { prepare, recheck, renew } = yield* Effect.promise(
+    () => import("../../../src/web/Offline/Enrollment.browser.ts")
+  )
+  return { device, prepare, recheck, renew }
 })
 
 // The files of the page itself come from a build, which this test has none of.
@@ -241,7 +243,58 @@ it.live(
       device.amend((row) => Prepared.make(Struct.assign(row, left)))
     )
     const problem = yield* prepare({ member, view }).pipe(Effect.flip, Effect.orDie)
-    expect(problem.reason).toBe("Changed")
+    // Breaks when the person reads of another account, which nobody has signed in to.
+    expect(problem.reason).toBe("Locked")
+    expect(O.map(device.row(), Struct.pick(["locked", "signingOut"]))).toEqual(O.some(left))
+  })
+)
+
+type Browser = Effect.Success<typeof preparedBrowser>
+
+// Breaks when the unlock takes the note away, or passes over it: the tab that wrote it may be closed before it marks the
+// files for removal, and the draft of the person who left would open here without a connection.
+it.live.each<{
+  readonly press: string
+  readonly during: string
+  readonly hold: (browser: Browser) => ReturnType<Browser["device"]["holdProof"]>
+  readonly run: (browser: Browser) => Effect.Effect<unknown, OfflineRefusal>
+}>([
+  {
+    press: "a preparation",
+    during: "proved the storage",
+    hold: ({ device }) => device.holdProof(),
+    run: ({ prepare }) => prepare({ member, view })
+  },
+  {
+    press: "an update",
+    during: "proved the storage",
+    hold: ({ device }) => device.holdProof(),
+    run: ({ renew }) => renew(member)
+  },
+  {
+    press: "a check",
+    during: "proved the storage",
+    hold: ({ device }) => device.holdProof(),
+    run: ({ recheck }) => recheck({ resume: false })
+  },
+  {
+    press: "a check",
+    during: "waited for the server's answer",
+    hold: ({ device }) => device.holdAnswer(),
+    run: ({ recheck }) => recheck({ resume: false })
+  }
+])(
+  "unlocks nothing where a sign-out was confirmed while $press $during",
+  Effect.fnUntraced(function* ({ hold, run }): Effect.fn.Return<void> {
+    const browser = yield* preparedBrowser
+    const { device } = browser
+    const gate = hold(browser)
+    const pressing = yield* Effect.forkChild(run(browser).pipe(Effect.flip, Effect.orDie))
+    yield* gate.reached
+    const left = { locked: true, signingOut: true }
+    yield* device.amend((row) => Prepared.make(Struct.assign(row, left)))
+    yield* gate.release
+    expect((yield* Fiber.join(pressing)).reason).toBe("Locked")
     expect(O.map(device.row(), Struct.pick(["locked", "signingOut"]))).toEqual(O.some(left))
   })
 )
@@ -261,10 +314,11 @@ it.live(
 )
 
 // Breaks when the row is locked and selected before the server has answered for its member. The person would then read of
-// a locked draft, though nothing was locked.
+// a locked draft, though nothing was locked. The account is said to have changed only where the answer says so.
 it.live.each<{ readonly found: string; readonly answer: SiteAnswer; readonly reason: string }>([
-  { found: "somebody else is signed in", answer: { kind: "AnotherMember" }, reason: "Changed" },
+  { found: "the server refuses the member", answer: { kind: "AnotherMember" }, reason: "NotUpgraded" },
   { found: "the answer is for somebody else", answer: { kind: "AnotherAccount" }, reason: "Changed" },
+  { found: "the site answers with an error", answer: { kind: "Unavailable" }, reason: "NotUpgraded" },
   { found: "the site does not answer", answer: { kind: "NoAnswer" }, reason: "NotUpgraded" }
 ])(
   "renews nothing, and leaves the record as it was, where $found",
