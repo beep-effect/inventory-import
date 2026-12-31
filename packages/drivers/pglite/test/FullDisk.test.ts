@@ -164,7 +164,7 @@ it.live(
     const db = yield* opened([first])
     yield* write({ db: db, value: "saved" })
     disk.leave(500_000)
-    // The rollback cannot be stored either, and Effect calls that a defect.
+    // It is the copy after the commit that is refused, so no rollback follows.
     const refusal = yield* writeAll(db).pipe(Effect.flip, Effect.orDie)
     expect(refusal).toEqual(full)
     disk.free()
@@ -281,6 +281,54 @@ it.live(
     expect(disk.stored(reserve.name)).toEqual(O.some(0))
     yield* db.giveUpReserve
     expect(disk.stored(reserve.name)).toEqual(O.none())
+  }),
+  30_000
+)
+
+// Breaks when a rollback's own files are copied unwatched: the refusal would be told as the duplicate alone, and the
+// database would go on over files that were never stored.
+it.live(
+  "says that the disk is full when the files of a rolled back save cannot be stored either",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
+    const disk = yield* browserTwin
+    const db = yield* opened([first])
+    yield* write({ db: db, value: "saved" })
+    disk.leave(0)
+    // The rows before the duplicate change files. Without them the rollback would have nothing to store.
+    const rows = A.take(many, 1000)
+    const refusal = yield* db
+      .transaction((tx) =>
+        tx
+          .insert(note)
+          .values(rows)
+          .pipe(Effect.andThen(tx.insert(note).values({ value: "saved" })))
+      )
+      .pipe(Effect.flip, Effect.orDie)
+    expect(refusal).toEqual(full)
+    const access = yield* db.access
+    expect(access).toEqual(O.none())
+  }),
+  30_000
+)
+
+// Breaks when the engine's transaction goes on after one refused file: the other files of the refused save would be
+// stored beside those of the save before.
+it.live.each(["Throw", "Request"] as const)(
+  "leaves the save before whole when one file of a copy is refused (%s)",
+  Effect.fnUntraced(function* (how): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
+    const disk = yield* browserTwin
+    yield* Effect.gen(function* () {
+      const db = yield* opened([first])
+      yield* write({ db: db, value: "saved" })
+      const before = disk.stored(stored)
+      disk.spoilNext(how)
+      const refusal = yield* writeAll(db).pipe(Effect.flip, Effect.orDie)
+      expect(refusal.because).toBe("Refused")
+      expect(disk.stored(stored)).toEqual(before)
+    }).pipe(Effect.scoped)
+    const again = yield* opened([first])
+    const kept = yield* notes(again)
+    expect(kept).toEqual(["saved"])
   }),
   30_000
 )

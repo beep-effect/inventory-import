@@ -39,7 +39,14 @@ interface Disk {
   readonly refusesWith: MutableRef.MutableRef<string>
   /** Takes each write before it is stored. Unless one is held, it is stored at once. */
   readonly holder: MutableRef.MutableRef<(store: () => void) => void>
+  /** How the next file is refused by itself, while its transaction goes on. */
+  readonly spoils: MutableRef.MutableRef<O.Option<Spoiled>>
 }
+
+/** A file is refused by a throw, or by its request. */
+export type Spoiled = "Throw" | "Request"
+
+const spoiled = () => new DOMException("The file was not stored", "UnknownError")
 
 const atOnce = (store: () => void) => store()
 
@@ -93,6 +100,10 @@ class Answer extends Told {
     return MutableRef.get(this.#result)
   }
 
+  get error(): DOMException {
+    return spoiled()
+  }
+
   succeed(result: unknown): void {
     MutableRef.set(this.#result, result)
     this.tell("success")
@@ -109,6 +120,7 @@ class TransactionTwin extends Told {
   readonly #rows: MutableRef.MutableRef<Rows>
   readonly #written = MutableRef.make(0)
   readonly #open = MutableRef.make(0)
+  readonly #ended = MutableRef.make(false)
   readonly #disk: Disk
   readonly #name: string
 
@@ -123,8 +135,15 @@ class TransactionTwin extends Told {
     return MutableRef.get(this.#error)
   }
 
+  /** Throws once it has ended, as the browser's does. */
+  abort(): void {
+    if (MutableRef.getAndSet(this.#ended, true)) throw new DOMException("It has ended", "InvalidStateError")
+    setImmediate(() => this.tell("abort"))
+  }
+
   objectStore() {
     return {
+      transaction: this,
       indexNames: { contains: () => true },
       get: (key: string) =>
         this.#ask(() => {
@@ -134,6 +153,9 @@ class TransactionTwin extends Told {
       getKey: (key: string) => this.#ask(() => (this.#rows.pipe(MutableRef.get, HashMap.has(key)) ? key : undefined)),
       put: (value: unknown, ...[key]: ReadonlyArray<string>) => {
         const row = { value: structuredClone(value), bytes: bytesOf(value) }
+        const how = MutableRef.getAndSet(this.#disk.spoils, O.none())
+        if (O.contains(how, "Throw")) throw spoiled()
+        if (O.contains(how, "Request")) return this.#refuse()
         return this.#ask(() => {
           MutableRef.update(this.#written, Num.sum(row.bytes))
           MutableRef.update(this.#rows, HashMap.set(String(key), row))
@@ -167,6 +189,12 @@ class TransactionTwin extends Told {
     return answer
   }
 
+  #refuse(): Answer {
+    const answer = new Answer(this)
+    this.#later(() => answer.tell("error"))
+    return answer
+  }
+
   #ask(run: () => unknown): Answer {
     const answer = new Answer(this)
     this.#later(() => answer.succeed(run()))
@@ -190,6 +218,7 @@ class TransactionTwin extends Told {
 
   // The browser appends what is written before it drops the older version, so the whole write needs room.
   #store(): void {
+    if (MutableRef.getAndSet(this.#ended, true)) return
     const { databases, limit, refusesWith } = this.#disk
     const written = MutableRef.get(this.#written)
     if (written > 0 && used(this.#disk) + written > MutableRef.get(limit)) {
@@ -241,6 +270,8 @@ export interface IndexedDbTwin {
   readonly free: () => void
   /** Refuses the next writes with this error instead of the one for a full disk. */
   readonly refuseWith: (name: string) => void
+  /** Refuses one file of the next copy, and lets the rest of it go on. */
+  readonly spoilNext: (how: Spoiled) => void
   /** Keeps the next write from being stored. What it gives waits for that write, and then gives what stores it. */
   readonly hold: Effect.Effect<Effect.Effect<Effect.Effect<void>>>
 }
@@ -252,7 +283,8 @@ export const indexedDbTwin: Effect.Effect<IndexedDbTwin, never, Scope.Scope> = E
       databases: MutableHashMap.empty(),
       limit: MutableRef.make(Number.POSITIVE_INFINITY),
       refusesWith: MutableRef.make("QuotaExceededError"),
-      holder: MutableRef.make(atOnce)
+      holder: MutableRef.make(atOnce),
+      spoils: MutableRef.make(O.none<Spoiled>())
     }
     Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: factoryOver(disk) })
     return {
@@ -266,6 +298,9 @@ export const indexedDbTwin: Effect.Effect<IndexedDbTwin, never, Scope.Scope> = E
       },
       refuseWith: (name: string) => {
         MutableRef.set(disk.refusesWith, name)
+      },
+      spoilNext: (how: Spoiled) => {
+        MutableRef.set(disk.spoils, O.some(how))
       },
       hold: Effect.sync(() => {
         const arrived = Deferred.makeUnsafe<Effect.Effect<void>>()
