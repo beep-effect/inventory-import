@@ -179,6 +179,10 @@ export const kept = Atom.make<O.Option<KeptBecause>>(O.none()).pipe(Atom.keepAli
 export const localRegistry = AtomRegistry.make({ scheduleTask, defaultIdleTTL: 400 })
 const show = (next: View) => localRegistry.set(view, next)
 const workspace = () => O.filter(O.some(localRegistry.get(view)), View.$is("Workspace"))
+
+/** What the page says of a change that is on screen and not on the device. */
+const stillHere = "Not saved. Your last change is still in this tab."
+
 const run = (program: Effect.Effect<void>) => {
   pageRuntime().runFork(program)
 }
@@ -608,7 +612,7 @@ const read = (input: {
         settleAnother({ restored, row })
         settleFocus({ asks, draft, sheet: input.sheet })
         keepReport({ expected: access.row.enrollment, read: true })
-        const unsaved = O.map(retry, () => "Not saved. Your last change is still in this tab.")
+        const unsaved = O.map(retry, () => stillHere)
         const became = givenUp({ restored, row, left: input.left === true })
         fate = O.firstSomeOf([O.filter(note, () => letGo), became, fate])
         const aboutFile = O.firstSomeOf([settleGone({ restored, access }), note, became])
@@ -923,6 +927,10 @@ interface Press {
   readonly draft: Draft
 }
 
+/** What the page says of a change that a read did not find. An answer that never came is no news by then. */
+const whyNotSaved = (failure: OfflineRefusal) =>
+  failure.reason === "Unanswered" ? stillHere : OfflineRefusal.explain(failure)
+
 /** Nobody knows whether the worker did what it was asked. The next read tells. */
 const mayBeSaved = (problem: OfflineRefusal) => problem.reason === "Save" || OfflineRefusal.leavesOpen(problem)
 
@@ -961,7 +969,7 @@ const reconciled = Effect.fnUntraced(function* (
     )
   )
   const failed = O.isNone(saved) || O.exists(saved.value.draft, unsaved)
-  if (failed) return { saved, message: failure.pipe(OfflineRefusal.explain, O.some), failed, lastSaveOnly: false }
+  if (failed) return { saved, message: failure.pipe(whyNotSaved, O.some), failed, lastSaveOnly: false }
   const restored = { asks: O.none(), draft: O.flatMap(saved, ({ draft }) => draft) }
   const message = O.orElse(stillSaid({ restored, said, before: O.none() }), () =>
     O.some("Reopened the latest save on this device.")
