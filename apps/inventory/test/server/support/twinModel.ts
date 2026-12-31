@@ -101,6 +101,7 @@ const DraftsOverItems = Layer.effect(
     const mySteps: DraftStoreShape["mySteps"] = drafts.mySteps
     const undoLevel: DraftStoreShape["undoLevel"] = drafts.undoLevel
     const facts: DraftStoreShape["facts"] = drafts.facts
+    const itemsNamed: DraftStoreShape["itemsNamed"] = drafts.itemsNamed
     const read: DraftStoreShape["read"] = drafts.read
     const unwritten: DraftStoreShape["unwritten"] = drafts.unwritten
     const write: DraftStoreShape["write"] = drafts.write
@@ -111,6 +112,7 @@ const DraftsOverItems = Layer.effect(
       undoLevel,
       facts,
       compared,
+      itemsNamed,
       read,
       unwritten,
       write,

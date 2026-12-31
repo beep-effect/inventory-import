@@ -55,6 +55,21 @@ export type DraftCompared = {
 }
 
 /**
+ * The stored items an import's file names, before any of them is read: their SKU keys, and the read of some of them.
+ *
+ * **Details**
+ *
+ * `keys` are those of `DraftCompared`'s `storedItems` as they are now. `read` answers the items under the keys it is
+ * given; one removed since the keys were read is left out.
+ *
+ * @category models
+ */
+export type NamedItems = {
+  readonly keys: ReadonlyArray<string>
+  readonly read: (keys: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<ItemFields>, StorageUnavailable>
+}
+
+/**
  * What `DraftStore` does.
  *
  * @category services
@@ -182,6 +197,14 @@ export interface DraftStoreShape {
     readonly importId: ImportKey
     readonly staging?: O.Option<Pick<ImportStaged.Event, "organizationId" | "by">>
   }) => Effect.Effect<DraftCompared, StorageUnavailable>
+  /**
+   * The items `compared` answers whole, to be read a few at a time. None when the store holds no file for the import,
+   * which is not the same as a file that names no item.
+   */
+  readonly itemsNamed: (input: {
+    readonly importId: ImportKey
+    readonly staging?: O.Option<Pick<ImportStaged.Event, "organizationId" | "by">>
+  }) => Effect.Effect<O.Option<NamedItems>, StorageUnavailable>
   /** What is written of the import: its start, rows, take-backs and place. */
   readonly read: (importId: ImportKey) => Effect.Effect<DraftRead, StorageUnavailable>
   /**

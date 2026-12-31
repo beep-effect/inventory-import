@@ -125,6 +125,7 @@ const hosted = Effect.fnUntraced(function* ({
     const undoLevel: DraftStoreShape["undoLevel"] = drafts.undoLevel
     const facts: DraftStoreShape["facts"] = drafts.facts
     const compared: DraftStoreShape["compared"] = drafts.compared
+    const itemsNamed: DraftStoreShape["itemsNamed"] = drafts.itemsNamed
     const read: DraftStoreShape["read"] = drafts.read
     const unwritten: DraftStoreShape["unwritten"] = drafts.unwritten
     const write: DraftStoreShape["write"] = drafts.write
@@ -135,6 +136,7 @@ const hosted = Effect.fnUntraced(function* ({
       undoLevel,
       facts,
       compared,
+      itemsNamed,
       read,
       unwritten,
       write,

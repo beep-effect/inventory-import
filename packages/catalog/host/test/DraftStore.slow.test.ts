@@ -5,7 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertDefined, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -62,6 +62,7 @@ import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { VersionedItem } from "@inventory/catalog-domain/Item/values/VersionedItem.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
+import { storedPageOf } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
 import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
@@ -618,7 +619,7 @@ layer(fixture)("D1 draft comparison", (it) => {
     })
   )
   it.effect(
-    "answers items and keys a review, its plan and its digest read as all the items",
+    "answers items and keys a review, its plan and its digest read as all the items, and pages that hold each once",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       S.SchemaError | StorageUnavailable,
@@ -673,6 +674,24 @@ layer(fixture)("D1 draft comparison", (it) => {
         }),
         { concurrency: 1, discard: true }
       )
+
+      const named = yield* drafts.itemsNamed(mine)
+      assertSome(
+        O.map(named, () => "a file"),
+        "a file"
+      )
+      const pageAfter = (after: O.Option<string>) =>
+        storedPageOf({ ...O.getOrThrow(named), after, bytes: 1_000_000, take: 3, atOnce: 2 })
+      const first = yield* pageAfter(O.none())
+      const second = yield* pageAfter(first.itemsAfter)
+      expect(second.itemsAfter).toEqual(O.none())
+      expect([...A.map([...first.items, ...second.items], skuKey), ...given.takenKeys]).toEqual(
+        A.sort(A.map(all, skuKey), Order.String)
+      )
+      // Another member's pending file is no file, which is not a file that names nothing.
+      const other = { importId, staging: O.some({ organizationId, by: MemberId.make("mem_dana") }) }
+      const theirs = yield* drafts.itemsNamed(other)
+      expect(theirs).toEqual(O.none())
     })
   )
 })

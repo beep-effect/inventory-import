@@ -867,6 +867,7 @@ const stalled: Layer.Layer<DraftStore | DraftRowsMemory> = Layer.effect(
     const organizationOf: DraftStoreShape["organizationOf"] = store.organizationOf
     const facts: DraftStoreShape["facts"] = store.facts
     const compared: DraftStoreShape["compared"] = store.compared
+    const itemsNamed: DraftStoreShape["itemsNamed"] = store.itemsNamed
     const read: DraftStoreShape["read"] = store.read
     const unwritten: DraftStoreShape["unwritten"] = store.unwritten
     const mySteps: DraftStoreShape["mySteps"] = store.mySteps
@@ -878,6 +879,7 @@ const stalled: Layer.Layer<DraftStore | DraftRowsMemory> = Layer.effect(
       undoLevel,
       facts,
       compared,
+      itemsNamed,
       read,
       unwritten,
       write,

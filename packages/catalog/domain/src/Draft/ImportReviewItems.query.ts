@@ -31,7 +31,7 @@ import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
 import { notThere, requireReader } from "../Import/ImportReader.rules.ts"
 import { ImportStatus } from "../Import/ImportStatus.view.ts"
-import { storedPieceOf } from "../Review/StoredUnderFile.rules.ts"
+import { storedPageOf } from "../Review/StoredUnderFile.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { DraftRows } from "./DraftRows.projection.ts"
@@ -40,6 +40,8 @@ import { answerBytes, stagingOf } from "./ReviewAnswer.rules.ts"
 
 /** The most items one page holds; its bytes end it first unless the items are very small. */
 const mostItems = 50_000
+/** How many items are read at once: a page of small items is a few reads, and one of large items holds little more. */
+const readAtOnce = 5_000
 
 /**
  * The stored items one import's file names, by SKU key, which its review compares the rows with: those an ImportReview answer had no room for
@@ -86,15 +88,16 @@ export const ImportReviewItemsLive = ImportReviewItems.toLayer(
     ): Effect.fn.Return<Domain.Query.Page<ItemFields>, ImportNotFound | StorageUnavailable, CurrentActor> {
       yield* requireReader({ state: yield* imports.get(Import.ref(importId)), sessions })
       const staging = yield* Effect.asSome(stagingOf({ status, importId }))
-      const compared = yield* store.compared({ importId, staging })
+      const named = yield* store.itemsNamed({ importId, staging })
       // No file: the import was removed since its review's first answer. An empty last page would end that review as
       // whole with items missing, each of them shown as new.
-      if (O.isNone(compared.table)) return yield* notThere
-      const { items, itemsAfter } = storedPieceOf({
-        storedItems: compared.storedItems,
-        after: O.orElseSome(O.fromUndefinedOr(after), () => ""),
+      if (O.isNone(named)) return yield* notThere
+      const { items, itemsAfter } = yield* storedPageOf({
+        ...named.value,
+        after: O.fromUndefinedOr(after),
         bytes: answerBytes,
-        take
+        take,
+        atOnce: readAtOnce
       })
       return { entries: items, cursor: O.isSome(itemsAfter) ? itemsAfter.value : null }
     })

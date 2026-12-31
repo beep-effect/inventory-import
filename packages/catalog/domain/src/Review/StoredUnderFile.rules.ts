@@ -14,6 +14,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
@@ -169,3 +170,80 @@ export const storedPieceOf = (input: {
   )
   return { items: fitting, itemsAfter: fitting.length < rest.length ? last : O.none() }
 }
+
+/** What a page is made from: the SKU keys not read yet in order, the items it holds and the bytes they take. */
+type PageSoFar = {
+  readonly keys: ReadonlyArray<string>
+  readonly items: ReadonlyArray<ItemFields>
+  readonly used: number
+}
+
+/** What a page may hold, and how its items are read. */
+type PageAsked<E> = {
+  readonly read: (keys: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<ItemFields>, E>
+  readonly bytes: number
+  readonly take: number
+  readonly atOnce: number
+}
+
+const pageFrom = <E>(input: {
+  readonly asked: PageAsked<E>
+  readonly held: PageSoFar
+}): Effect.Effect<StoredPiece, E> => {
+  const { asked, held } = input
+  const [now, later] = A.splitAt(held.keys, Num.min(asked.atOnce, asked.take - held.items.length))
+  return Effect.flatMap(asked.read(now), (found) => {
+    const { fitting, used } = fittingIn({
+      items: A.sortWith(found, skuKey, Order.String),
+      bytes: asked.bytes - held.used,
+      oneAtLeast: A.isReadonlyArrayEmpty(held.items)
+    })
+    const items = A.appendAll(held.items, fitting)
+    const cut = fitting.length < found.length
+    if (!cut && A.isReadonlyArrayEmpty(later)) return Effect.succeed({ items, itemsAfter: O.none() })
+    return cut || items.length >= asked.take
+      ? Effect.succeed({ items, itemsAfter: O.map(A.last(items), skuKey) })
+      : pageFrom({ asked, held: { keys: later, items, used: held.used + used } })
+  })
+}
+
+/**
+ * One page of the stored items a file names, read a few at a time from their SKU keys and no further than the page goes.
+ *
+ * **Details**
+ *
+ * The same items `storedPieceOf` cuts from all of them, the keys strictly after `after` in order, but one item at least. `itemsAfter` is none only when no key is left.
+ *
+ * **Example** (A file that names no stored item)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
+ * import { storedPageOf } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
+ *
+ * const program = storedPageOf({
+ *   keys: [],
+ *   read: () => Effect.succeed([]),
+ *   after: O.none(),
+ *   bytes: 100,
+ *   take: 10,
+ *   atOnce: 5
+ * })
+ * const page = await Effect.runPromise(program)
+ *
+ * page.items // => []
+ * ```
+ *
+ * @category getters
+ */
+export const storedPageOf = <E>(
+  input: PageAsked<E> & { readonly keys: ReadonlyArray<string>; readonly after: O.Option<string> }
+): Effect.Effect<StoredPiece, E> =>
+  pageFrom({
+    asked: input,
+    held: {
+      keys: A.filter(A.sort(input.keys, Order.String), (key) => isAfter({ key, after: input.after })),
+      items: [],
+      used: 0
+    }
+  })

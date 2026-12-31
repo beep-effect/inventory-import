@@ -42,7 +42,7 @@ import { storedUnderFile } from "../Review/StoredUnderFile.rules.ts"
 import { $I } from "../internal/identity.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { RowKey } from "../values/RowKey.id.ts"
-import type { DraftCompared, DraftStoreShape } from "./DraftStore.port.ts"
+import type { DraftCompared, DraftStoreShape, NamedItems } from "./DraftStore.port.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 import { DecisionHistory } from "./values/DecisionHistory.value.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
@@ -428,6 +428,16 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         })
       )
     })
+    const itemsNamed: DraftStoreShape["itemsNamed"] = Effect.fn("DraftStore.itemsNamed")(function* (
+      asked: Parameters<DraftStoreShape["itemsNamed"]>[0]
+    ): Effect.fn.Return<O.Option<NamedItems>, StorageUnavailable> {
+      const { storedItems, table } = yield* compared(asked)
+      return O.map(table, () => ({
+        keys: A.map(storedItems, skuKey),
+        read: (keys: ReadonlyArray<string>) =>
+          Effect.succeed(A.filter(storedItems, (item) => A.contains(keys, skuKey(item))))
+      }))
+    })
     const unwritten: DraftStoreShape["unwritten"] = Effect.fn("DraftStore.unwritten")(function* ({
       places
     }: Parameters<DraftStoreShape["unwritten"]>[0]): Effect.fn.Return<ReadonlyArray<InputPlace>> {
@@ -499,6 +509,7 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
       undoLevel,
       facts,
       compared,
+      itemsNamed,
       read,
       unwritten,
       write,

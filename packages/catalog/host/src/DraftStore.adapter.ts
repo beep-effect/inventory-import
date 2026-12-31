@@ -37,7 +37,7 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { DraftCompared, DraftStoreShape, NamedItems } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
@@ -599,6 +599,22 @@ export const DraftStoreD1 = Layer.effect(
         }
       },
       storageRefused({ step: "DraftStore.compared", during: "Read" })
+    )
+
+    const itemsNamed: DraftStoreShape["itemsNamed"] = Effect.fn("DraftStore.itemsNamed")(
+      function* (
+        asked: Parameters<DraftStoreShape["itemsNamed"]>[0]
+      ): Effect.fn.Return<O.Option<NamedItems>, ScopeError | D1Error | StorageUnavailable> {
+        const file = yield* fileOf(asked)
+        return O.map(file, ({ organizationId, under }) => ({
+          keys: under,
+          read: (keys: ReadonlyArray<string>) =>
+            Effect.map(versionedItems.among({ organizationId, keys }), (found) =>
+              A.map(found, ({ stored }) => fieldsOf(stored))
+            )
+        }))
+      },
+      storageRefused({ step: "DraftStore.itemsNamed", during: "Read" })
     )
 
     const historyOf = (r: { readonly organizationId: string; readonly importId: string; readonly by: string }) =>
@@ -1235,6 +1251,7 @@ export const DraftStoreD1 = Layer.effect(
       organizationOf,
       facts,
       compared,
+      itemsNamed,
       read,
       unwritten,
       write,
