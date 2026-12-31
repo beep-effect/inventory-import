@@ -1,7 +1,7 @@
 /**
  * The file with markers in place of the cells no review reads (`tableForReview`) against the whole file: over any
- * headings, any cells, any matchings one after another, any decisions and any stored items, the review, the keys the
- * file names, the press's digest and what a match puts out of force are the same of either. Then the cases that would
+ * headings, any cells, any matchings one after another, some with no text that reads, any decisions, any stored items
+ * and any stored suggestion of a column, the review, the count it starts with, the keys the file names, the press's digest and what a match puts out of force are the same of either. Then the cases that would
  * hurt a person if they were lost, each alone, and what a review of a cell that was not kept says.
  *
  * @packageDocumentation
@@ -19,17 +19,21 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
-import { reviewDraft } from "@inventory/catalog-domain/Draft/DraftReview.rules"
+import { needsAtStartOf, reviewDraft } from "@inventory/catalog-domain/Draft/DraftReview.rules"
 import { noFile } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
@@ -50,6 +54,8 @@ const everyWord = A.flatMap(fields, (field) => A.map(headingWords[field], (word)
 const codes = ["AAA-0001", "AAA-0002", "FMT-0123"] as const
 const longText = Str.repeat(3_000)("oak ")
 const columnCount = 7
+/** The matching a file is staged with, and one after each pick. */
+const matchingCount = 5
 const at = S.Int.check(S.isBetween({ minimum: 0, maximum: columnCount - 1 }))
 
 /** A cell as a file holds it. The code of a stored item comes in another case, with spaces, and shown over a number. */
@@ -93,7 +99,13 @@ class Made extends S.Opaque<Made, { readonly brand: unique symbol }>()(
   S.Struct({
     headings: S.Array(Heading).check(S.isMinLength(columnCount), S.isMaxLength(columnCount)),
     rows: S.NonEmptyArray(Row).check(S.isMaxLength(5)),
-    picks: S.Array(MatchPick).check(S.isMaxLength(4)),
+    picks: S.Array(MatchPick).check(S.isMaxLength(matchingCount - 1)),
+    /** What is stored of each matching: its text, nothing, or a text that does not read, which a review passes over. */
+    texts: S.Array(S.Literals(["Kept", "LeftOut", "Unreadable"])).check(
+      S.isMinLength(matchingCount),
+      S.isMaxLength(matchingCount)
+    ),
+    suggested: S.Option(S.Struct({ field: Field, column: at })),
     held: S.Array(S.Literals(codes)).check(S.isMaxLength(3)),
     decided: S.Array(
       S.Struct({
@@ -158,7 +170,21 @@ const importOf = (made: Made) => {
     out,
     edits: O.match(typed, { onNone: R.empty<string, string>, onSome: (sku) => ({ sku }) })
   })
-  return { table, columnsAt, decided, flagsOf, stock: stockOf(made.held), accepted: made.accepted }
+  const suggestions = A.flatMap(O.toArray(made.suggested), ({ column, field }) =>
+    A.map(A.take(A.drop(table.columns, column), 1), ({ label }) =>
+      Suggestion.cases.Column.make({
+        id: SuggestionId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56"),
+        field,
+        column,
+        heading: label,
+        by: suggestedByRule,
+        confidence: "Low",
+        basis: ProposalEvidence.cases.Legacy.make({ text: "A suggestion stored earlier" })
+      })
+    )
+  )
+  const { accepted, texts } = made
+  return { table, columnsAt, texts, decided, flagsOf, stock: stockOf(made.held), accepted, suggestions }
 }
 type Imported = ReturnType<typeof importOf>
 
@@ -170,6 +196,8 @@ const undecided = (input: Pick<Imported, "table" | "columnsAt" | "accepted">): I
         headings: A.makeBy(columnCount, () => everyWord.length),
         rows: [Row.make({ cells: [], shows: false })],
         picks: [],
+        texts: A.makeBy(matchingCount, () => "Kept" as const),
+        suggested: O.none(),
         held: [],
         decided: [],
         accepted: "sku"
@@ -178,12 +206,21 @@ const undecided = (input: Pick<Imported, "table" | "columnsAt" | "accepted">): I
     input
   )
 
-const textsOf = (imported: Pick<Imported, "columnsAt">): ReadonlyArray<string> =>
-  A.map(imported.columnsAt, ({ columns }) => O.getOrThrow(ColumnsText.encodeOption(columns)))
-const blankedOf = (imported: Pick<Imported, "table" | "columnsAt" | "stock">): TableToReview =>
+/** The matchings of the import by their numbers, each with the text stored of it. */
+const storedMatchings = ({ columnsAt, texts }: Pick<Imported, "columnsAt" | "texts">) => {
+  const all = A.map(A.zip(columnsAt, texts), ([{ columns }, stored], matching) => ({ matching, columns, stored }))
+  return A.map(
+    A.filter(all, ({ stored }) => stored !== "LeftOut"),
+    ({ columns, matching, stored }) => ({
+      matching,
+      columns: stored === "Kept" ? O.getOrThrow(ColumnsText.encodeOption(columns)) : "not columns"
+    })
+  )
+}
+const blankedOf = (imported: Pick<Imported, "table" | "columnsAt" | "texts" | "stock">): TableToReview =>
   tableForReview({
     table: imported.table,
-    matchings: textsOf(imported),
+    matchings: A.map(storedMatchings(imported), ({ columns }) => columns),
     keys: A.map(imported.stock, skuKey)
   })
 
@@ -195,8 +232,9 @@ const reviewedOver = (input: {
 }) => {
   const { imported } = input
   return reviewDraft({
-    facts: A.map(A.take(textsOf(imported), input.matched), (columns, matching) =>
-      DraftFact.cases.Matched.make({ matching, change: matching * 10, columns })
+    facts: A.map(
+      A.filter(storedMatchings(imported), ({ matching }) => matching < input.matched),
+      ({ columns, matching }) => DraftFact.cases.Matched.make({ matching, change: matching * 10, columns })
     ),
     written: DraftRead.make({
       decisions: A.map(imported.decided, (decided, index) =>
@@ -213,7 +251,8 @@ const reviewedOver = (input: {
     }),
     compared: Struct.assign(noFile, {
       table: O.some(input.table),
-      storedItems: A.map(imported.stock, fieldsOf)
+      storedItems: A.map(imported.stock, fieldsOf),
+      suggestions: imported.suggestions
     })
   })
 }
@@ -240,6 +279,7 @@ const digestOver = (input: { readonly imported: Imported; readonly table: TableT
   digestOf(confirmPicture({ rows: reviewedOver(input).current.rows, storedItems: input.imported.stock }))
 
 describe("the file as a review is given it", () => {
+  // Breaks when `keptColumns` leaves out the columns their headings name, those of a matching.
   it.effect.prop(
     "reviews as the whole file at every matching, names the same keys, and has the same digest and take-backs",
     [Arbitrary.schema(Made)],
@@ -249,7 +289,10 @@ describe("the file as a review is given it", () => {
       const given = blankedOf(imported)
       const keys = [...A.map(stock, skuKey), "ZZZ-0001"]
       expect(keysUnderFile({ table: O.some(given), keys })).toEqual(keysUnderFile({ table: O.some(whole), keys }))
-      expect(takenBackOver({ imported, table: given })).toEqual(takenBackOver({ imported, table: whole }))
+      expect(needsAtStartOf(O.some(given))).toBe(needsAtStartOf(O.some(whole)))
+      // A take-back is worked out under every matching, so its file is one whose matchings all have their text.
+      const every = blankedOf({ ...imported, texts: A.map(imported.texts, () => "Kept" as const) })
+      expect(takenBackOver({ imported, table: every })).toEqual(takenBackOver({ imported, table: whole }))
       yield* Effect.forEach(
         A.range(1, imported.columnsAt.length),
         Effect.fnUntraced(function* (matched): Effect.fn.Return<void> {
@@ -336,7 +379,7 @@ describe("the cells that keep their text", () => {
       table,
       A.map(picked, (choice) => [choice])
     )
-    const given = blankedOf({ table, columnsAt, stock: [] })
+    const given = blankedOf({ table, columnsAt, texts: ["Kept", "Kept"], stock: [] })
     expect(A.map(given.rows, ({ cells }) => cells)).toEqual([
       [cellOf("AAA-0001"), "Filled", cellOf("BIN-0001"), "Filled"]
     ])

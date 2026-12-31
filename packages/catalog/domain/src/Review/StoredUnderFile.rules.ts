@@ -58,6 +58,7 @@ export const keysNamedIn = (input: {
   readonly rows: ReadonlyArray<RowToReview>
   readonly keys: HashSet.HashSet<string>
 }): ReadonlyArray<string> => {
+  if (HashSet.isEmpty(input.keys)) return []
   // Only the cells a key is held for are kept: a stored import can hold 50,000 rows of twenty cells.
   const named = MutableHashSet.empty<string>()
   for (const { cells } of input.rows) {

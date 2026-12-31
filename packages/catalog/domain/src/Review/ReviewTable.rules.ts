@@ -84,7 +84,10 @@ type Keeping = {
 }
 
 const keepsText = (input: Keeping & { readonly cell: StagedCell; readonly index: number }): boolean =>
-  HashSet.has(input.kept, input.index) || isTotalCell(input.cell) || HashSet.has(input.keys, skuKeyOfCell(input.cell))
+  HashSet.has(input.kept, input.index)
+  || isTotalCell(input.cell)
+  // With no key held, no cell's key is worked out.
+  || (!HashSet.isEmpty(input.keys) && HashSet.has(input.keys, skuKeyOfCell(input.cell)))
 
 const markerOf = (cell: StagedCell): CellMarker =>
   isBlank(shownText(cell)) ? CellMarker.Enum.Empty : CellMarker.Enum.Filled
