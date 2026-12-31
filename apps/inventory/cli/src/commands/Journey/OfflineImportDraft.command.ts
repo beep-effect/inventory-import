@@ -20,6 +20,7 @@ import type { Page } from "playwright-core"
 
 import * as Utf8 from "@beep/text/Utf8"
 
+import { chooseNote } from "../../../../src/web/Offline/SharedWords.data.ts"
 import { App } from "../../App.service.ts"
 import { example } from "../../Door.data.ts"
 import { publishEvidence } from "./Evidence.task.ts"
@@ -41,19 +42,15 @@ import { step } from "./Sample.task.ts"
 
 const name = "offline-import-draft"
 const member = "Dana Whitfield"
-const upload = "Choose a synthetic CSV"
+const upload = chooseNote
 const review = "Provisional totals"
 const original = { value: "3845", pending: 1 }
 const edited = { value: "3846", pending: 2 }
 
 const automaticMatch = (run: Rehearsal) =>
-  Effect.fnUntraced(function* ({
-    page,
-    csv
-  }: {
-    readonly page: Page
-    readonly csv: string
-  }): Effect.fn.Return<
+  Effect.fnUntraced(function* (
+    page: Page
+  ): Effect.fn.Return<
     Effect.Success<ReturnType<typeof stateOf>>["record"],
     StepThrew | JourneyFailed,
     FileSystem.FileSystem
@@ -61,15 +58,13 @@ const automaticMatch = (run: Rehearsal) =>
     const fs = yield* FileSystem.FileSystem
     const { folder, clean } = run
     const picture = screen(run)
-    // A same-size CSV with the sample's name but a changed cell must leave no saved file.
-    const changed = folder + "/items_clean.csv"
-    yield* fs.writeFileString(changed, Str.replace("SHH-9574", "SHH-9575")(csv)).pipe(JourneyFailed.mapError())
-    yield* selectFile(page)(changed)
-    yield* visible(page)("This rehearsal only accepts the clean sample.")
+    // A workbook cut off after its first bytes must leave no saved file, and make room for the next.
+    const damaged = folder + "/damaged.xlsx"
+    yield* fs.writeFile(damaged, Uint8Array.of(0x50, 0x4b, 0x03, 0x04, 0x14)).pipe(JourneyFailed.mapError())
+    yield* selectFile(page)(damaged)
+    yield* visible(page)("it looks damaged or incomplete")
     const { entries } = yield* privateIndex(page)
-    yield* ensure("A file outside the rehearsal was kept.")(
-      entries.length === 1 && A.every(entries, (row) => O.isNone(row.file))
-    )
+    yield* ensure("A refused file was kept.")(entries.length === 1 && A.every(entries, (row) => O.isNone(row.file)))
     yield* picture(page)("02-refused-file")
     yield* selectFile(page)(clean)
     yield* reviewed(page)({ value: "3845", pending: 0 })
@@ -137,7 +132,7 @@ const play = Effect.gen(function* () {
   yield* picture(automatic.page)("02-upload")
   const before = yield* counts
   yield* control.start
-  const automaticRecord = yield* automaticMatch(run)({ page: automatic.page, csv })
+  const automaticRecord = yield* automaticMatch(run)(automatic.page)
   const automaticTraffic = yield* reconnect(automatic)({ profile: control })
   yield* automatic.close
   const middle = yield* counts

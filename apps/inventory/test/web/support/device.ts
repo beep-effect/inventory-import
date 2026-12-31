@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
@@ -24,7 +25,6 @@ import * as Semaphore from "effect/Semaphore"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as Hex from "effect/encoding/Hex"
 import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -39,7 +39,8 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import { confirmBlock } from "@inventory/catalog-domain/Delivery/ChoiceDelivery.rules"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import type { KeptBecause } from "@inventory/catalog-local/Draft"
+import type { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
+import type { KeptBecause, OwnerAccess, RefusedBecause, UnopenedBecause } from "@inventory/catalog-local/Draft"
 import {
   Command,
   Draft,
@@ -47,17 +48,19 @@ import {
   Reply,
   Request,
   SharingCommand,
-  Source,
-  Start
+  Start,
+  Unopened
 } from "@inventory/catalog-local/Draft"
+import { LocalFile } from "@inventory/catalog-web/Reading/values/LocalFile.value"
 import type { LockAsked } from "@inventory/client/Locks.browser"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { MemberKey } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { cleanupOwner } from "../../../src/web/Offline/Cleanup.browser.ts"
+import { cleanupOwner, fileScope } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { comparisonPace } from "../../../src/web/Offline/Comparing.data.ts"
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import { operation } from "../../../src/web/Offline/Owner.browser.ts"
@@ -92,6 +95,8 @@ interface Sender {
   readonly mayWrite: Effect.Effect<boolean>
   /** Tells every tab how far the shared draft is, as the real sender does after a save. */
   readonly tell: (sharing: SharedDraft) => void
+  /** Stops serving, as the real worker does when its storage fails under it. */
+  readonly fail: () => void
 }
 
 /** One thing the browser waits for: when it has come so far, and what lets it go on. */
@@ -101,7 +106,7 @@ interface Gate {
 }
 
 /** Lets everything through until it holds the next one to come. */
-const turnstile = () => {
+export const turnstile = () => {
   const next = MutableRef.make(Effect.void)
   const pass = Effect.suspend(() => MutableRef.getAndSet(next, Effect.void))
   const hold = (): Gate => {
@@ -113,6 +118,12 @@ const turnstile = () => {
   return { hold, pass }
 }
 
+interface Asked {
+  readonly file: File
+  readonly sheet: O.Option<string>
+}
+type Reads = (asked: Asked) => Effect.Effect<LocalFile, RefusedFile>
+
 interface Device {
   readonly site: MutableRef.MutableRef<SiteAnswer>
   readonly asked: ReadonlyArray<{ readonly member: string | null; readonly path: string }>
@@ -120,9 +131,9 @@ interface Device {
   readonly holdAnswer: () => Gate
   /** Holds the next check of the browser's storage. */
   readonly holdProof: () => Gate
-  /** Holds the next request before the worker does anything. A page closed meanwhile takes its worker with it. */
+  /** Holds the next request on its way to the worker, which serves the others meanwhile. A page closed meanwhile takes its worker with it. */
   readonly holdRequest: () => Gate
-  /** Holds the worker's next answer to a request, once it has done what was asked. */
+  /** Holds the worker's next answer to a request, once it has done what was asked. Later requests wait behind it. */
   readonly holdReply: () => Gate
   /** Holds the server's next answer about the shared import once it is given. */
   readonly holdImport: () => Gate
@@ -133,12 +144,25 @@ interface Device {
   /** Why the worker says that a press changed nothing. */
   readonly kept: MutableRef.MutableRef<O.Option<KeptBecause>>
   readonly workers: ReadonlyArray<Sender>
+  /** The commands the worker did not refuse. */
   readonly commands: ReadonlyArray<Request["command"]>
   /** The worker's own record of the shared draft. */
   readonly shared: MutableRef.MutableRef<O.Option<SharedDraft>>
   readonly deleted: ReadonlyArray<string>
   /** The worker's draft, or none once it let the copy go. */
   readonly draft: MutableRef.MutableRef<O.Option<Draft>>
+  /** Every file the browser keeps, each under its own scope, so that one left behind is counted. */
+  readonly files: MutableHashMap.MutableHashMap<string, File>
+  /** Whether the browser has room to keep a file. */
+  readonly keepsFiles: MutableRef.MutableRef<boolean>
+  /** What the reader makes of a file. By default one row, whatever the file holds. */
+  readonly reader: MutableRef.MutableRef<Reads>
+  /** Why the worker refuses a command, and which ones. */
+  readonly refuses: MutableRef.MutableRef<(command: Request["command"]) => O.Option<RefusedBecause>>
+  /** Why the worker cannot open the saved work. */
+  readonly unopened: MutableRef.MutableRef<O.Option<UnopenedBecause>>
+  /** Whether the worker opened the saved work for writing. */
+  readonly access: MutableRef.MutableRef<OwnerAccess>
   /** The scopes whose file was erased, and whether the next erasing ends in a failure after it. */
   readonly erased: ReadonlyArray<ProgressScope>
   readonly eraseFails: MutableRef.MutableRef<boolean>
@@ -155,6 +179,8 @@ interface Device {
   readonly scope: string
   /** The one prepared row, or none once it was cleared. */
   readonly row: () => O.Option<Prepared>
+  /** Writes what another page of this browser put in the row. No open tab hears of it. */
+  readonly amend: (change: (row: Prepared) => Prepared) => Effect.Effect<void>
 }
 
 /** One tab: the page's modules, loaded afresh. */
@@ -209,8 +235,14 @@ vi.mock("@inventory/client/Locks.browser", () => ({ holdLock: (asked: LockAsked)
 
 const sample = new File(["sku\nSHH-9574\n"], "items_clean.csv")
 vi.mock("@inventory/review/SavedProgress/SavedFile.browser", () => ({
-  loadFile: () => Effect.succeedSome(sample),
-  saveFile: () => Effect.void,
+  loadFile: (scope: ProgressScope) =>
+    Effect.sync(() => MutableHashMap.get(device.pipe(MutableRef.get, O.getOrThrow).files, progressKey(scope))),
+  saveFile: (scope: ProgressScope, file: File) =>
+    Effect.suspend(() => {
+      const kept = device.pipe(MutableRef.get, O.getOrThrow)
+      if (!MutableRef.get(kept.keepsFiles)) return Effect.fail("the browser")
+      return Effect.sync(() => MutableHashMap.set(kept.files, progressKey(scope), file))
+    }),
   eraseSignedOutFile: (scope: ProgressScope) =>
     Effect.suspend(() => device.pipe(MutableRef.get, O.getOrThrow).erase(scope))
 }))
@@ -232,10 +264,44 @@ const piecesOf = (key: string) => ({
   chunks: [{ seq: 0, rows: [{ rowNumber: 2, cells: [{ text: "SHH-9574" }] }] }]
 })
 
-// Node has no worker that reads a spreadsheet. The pieces are the ones it would answer for the one file here.
-vi.mock("@inventory/catalog-web/Reading/LocalCsv.rules", () => ({
-  readLocalCsv: ({ key }: { readonly key: string }) =>
-    S.decodeEffect(Source)({ id: SecureRandom.uuidV4Unsafe(), ...piecesOf(key) }).pipe(Effect.orDie)
+interface Sheet {
+  readonly name: string
+  readonly rowCount: number
+}
+
+/** The reader as it takes a file of one row: a CSV without sheets, or a workbook read from the asked sheet or its first. */
+export const readAs =
+  (sheets: ReadonlyArray<Sheet>): Reads =>
+  ({ file, sheet }) => {
+    const { chunks, start } = piecesOf(SecureRandom.uuidV4Unsafe())
+    const listed = A.map(sheets, (one, index) => ({ ...one, position: index + 1, visibility: "visible" as const }))
+    const chosen = pipe(
+      listed,
+      A.findFirst(({ name }) => O.contains(sheet, name)),
+      O.orElse(() => A.head(listed)),
+      O.map(({ name, position }) => ({
+        name,
+        position,
+        sheetCount: listed.length,
+        reason: "MostData" as const,
+        explanation: "It has the most rows."
+      }))
+    )
+    const headOf = { ...start.head, fileName: file.name }
+    const read = O.match(chosen, {
+      onNone: () => ({ start: { ...start, head: headOf }, chunks, workbook: null }),
+      onSome: (one) => ({
+        start: { ...start, head: { ...headOf, kind: "Xlsx" as const, sheet: one.name } },
+        chunks,
+        workbook: { sheets: listed, chosen: one }
+      })
+    })
+    return LocalFile.decodeEffect(read).pipe(Effect.orDie)
+  }
+
+// Node has no worker that reads a spreadsheet. A test says what the reader makes of the file.
+vi.mock("@inventory/catalog-web/Reading/LocalFile.rules", () => ({
+  readLocalFile: (asked: Asked) => MutableRef.get(device.pipe(MutableRef.get, O.getOrThrow).reader)(asked)
 }))
 
 const draftOf = (id: string) =>
@@ -267,6 +333,7 @@ const answering = (input: {
     readonly scope: string
     readonly role: Role
     readonly sharing: boolean
+    readonly feed: boolean
   }): Effect.fn.Return<OfflineAnswer> {
     const checkedAt = yield* DateTime.now
     const sessionEnds = DateTime.addDuration(checkedAt, "7 days")
@@ -288,8 +355,8 @@ const answering = (input: {
       answer.kind === "Removed"
         ? yield* signed(OfflineClaim.cases.Removed.make({ account, scope, origin, version: 1, checkedAt }))
         : answer.kind === "AnotherAccount"
-          ? yield* granted({ account: scope, scope, role: "editor", sharing: true })
-          : yield* granted({ account, scope, role: answer.role, sharing: answer.sharing })
+          ? yield* granted({ account: scope, scope, role: "editor", sharing: true, feed: false })
+          : yield* granted({ account, scope, role: answer.role, sharing: answer.sharing, feed: false })
     const wire = yield* S.encodeEffect(OfflineAnswer)(proof).pipe(Effect.orDie)
     return Response.json(wire)
   })
@@ -367,12 +434,14 @@ const serving = (input: {
   readonly draft: Device["draft"]
   readonly shared: Device["shared"]
   readonly kept: Device["kept"]
+  readonly access: Device["access"]
+  readonly refuses: Device["refuses"]
   readonly workers: Device["workers"]
   readonly hear: (command: Request["command"]) => void
   readonly post: (message: Parameters<Listener>[0]) => void
   readonly reply: (input: { readonly act: () => void; readonly send: () => void }) => void
 }) => {
-  const { draft, hear, kept, post, reply, shared, start, workers } = input
+  const { access, draft, hear, kept, post, refuses, reply, shared, start, workers } = input
   const { enrollment } = start
   const owner = SecureRandom.uuidV4Unsafe()
   const running = MutableRef.make(true)
@@ -385,18 +454,36 @@ const serving = (input: {
       (first) => first === worker
     )
   const say = (reply: Reply) => channel.postMessage(Effect.runSync(Reply.encodeEffect(reply)))
-  const hello = Reply.cases.Owner.make({ enrollment, owner, applied: 0 })
+  const hello = () => Reply.cases.Owner.make({ enrollment, owner, applied: 0, access: MutableRef.get(access) })
   const answer = (request: Request) => {
     const { command, id, tab } = request
-    hear(command)
+    const told = MutableRef.get(refuses)(command)
+    const refusal = MutableRef.make(told)
+    O.match(told, { onNone: () => hear(command), onSome: () => undefined })
+    // The database holds one draft, and refuses the rows of another file as long as it does.
+    const taken = () => {
+      if (!Command.guards.Stage(command)) return O.none<RefusedBecause>()
+      const { id: asked } = command.source
+      const holdsAnother = draft.pipe(
+        MutableRef.get,
+        O.exists(({ source }) => source.id !== asked)
+      )
+      return O.liftPredicate<RefusedBecause>("Refused", () => holdsAnother)
+    }
     const act = () => {
       if (!MutableRef.get(running)) return
-      MutableRef.update(kept, (before) => O.orElse(carryOut({ command, draft, shared }), () => before))
+      const because = O.orElse(told, taken)
+      MutableRef.set(refusal, because)
+      const carried = O.match(because, {
+        onNone: () => carryOut({ command, draft, shared }),
+        onSome: () => O.none()
+      })
+      MutableRef.update(kept, (before) => O.orElse(carried, () => before))
     }
     const send = () => {
       const sharing = MutableRef.get(shared)
       if (!MutableRef.get(running)) return
-      say(
+      const saved = () =>
         Reply.cases.Saved.make({
           enrollment,
           owner,
@@ -406,13 +493,21 @@ const serving = (input: {
           sharing,
           kept: MutableRef.get(kept)
         })
+      say(
+        refusal.pipe(
+          MutableRef.get,
+          O.match({
+            onNone: saved,
+            onSome: (why): Reply => Reply.cases.Failed.make({ enrollment, owner, id, tab, because: why })
+          })
+        )
       )
     }
     reply({ act, send })
   }
   channel.onmessage = (event: MessageEvent<unknown>) => {
     if (!serves()) return
-    if (event.data === "Discover") return say(hello)
+    if (event.data === "Discover") return say(hello())
     O.map(Request.decodeUnknownOption(event.data), (request) => {
       if (request.owner === owner) answer(request)
     })
@@ -430,6 +525,7 @@ const serving = (input: {
       }
       post({ data: "CheckWrite", ports: [port2] })
     }),
+    fail: () => post({ data: "Unavailable", ports: [] }),
     tell: (sharing) => {
       MutableRef.set(shared, O.some(sharing))
       const id = SecureRandom.uuidV4Unsafe()
@@ -447,6 +543,7 @@ const serving = (input: {
 export const preparedRow = Effect.fnUntraced(function* (input: {
   readonly draftId: string
   readonly empty?: boolean
+  readonly feed?: boolean
 }): Effect.fn.Return<{
   readonly row: Prepared
   readonly site: Device["site"]
@@ -461,7 +558,13 @@ export const preparedRow = Effect.fnUntraced(function* (input: {
   const { granted, respond } = answering({ keys, publicKey, site })
   const account = Str.repeat("a", 64)
   const enrollment = Enrollment.make({ scope: Str.repeat("b", 64), grant: SecureRandom.uuidV4Unsafe() })
-  const proof = yield* granted({ account, scope: enrollment.scope, role: "editor", sharing: true })
+  const proof = yield* granted({
+    account,
+    scope: enrollment.scope,
+    role: "editor",
+    sharing: true,
+    feed: input.feed === true
+  })
   const observed = yield* DateTime.now
   const row = Prepared.make({
     enrollment,
@@ -488,14 +591,17 @@ export const typed = ({ draftId }: Pick<Device, "draftId">) =>
 
 /**
  * Opens a browser whose draft was prepared and saved by an editor, before any tab is open. An empty one is prepared too,
- * and no file was chosen in it.
+ * and no file was chosen in it. Its server offers the inventory only where `feed` says so.
  */
-export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?: boolean }): Effect.fn.Return<Device> {
+export const openDevice = Effect.fnUntraced(function* (input?: {
+  readonly empty?: boolean
+  readonly feed?: boolean
+}): Effect.fn.Return<Device> {
   const empty = input?.empty === true
   const draftId = SecureRandom.uuidV4Unsafe()
   const prepared = yield* draftOf(draftId)
   const draft = MutableRef.make(O.liftPredicate(prepared, () => !empty))
-  const { respond, row, site } = yield* preparedRow({ draftId, empty })
+  const { respond, row, site } = yield* preparedRow({ draftId, empty, feed: input?.feed === true })
   const { enrollment } = row
   const index = OfflineIndex.make({ active: O.some(enrollment.grant), entries: [row] })
   const written = yield* OfflineIndex.Text.encodeEffect(index).pipe(Effect.orDie)
@@ -517,22 +623,32 @@ export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?
   const requests = turnstile()
   const imports = turnstile()
   const frames = turnstile()
-  const reply = (input: { readonly act: () => void; readonly send: () => void }) => {
-    fork(requests.pass.pipe(Effect.map(input.act), Effect.andThen(replies.pass), Effect.map(input.send)))
+  // One worker takes what has reached it from one queue: nothing else is begun before the answer is sent.
+  const replying = () => {
+    const queue = Semaphore.makeUnsafe(1)
+    return ({ act, send }: { readonly act: () => void; readonly send: () => void }) => {
+      const served = Effect.sync(act).pipe(Effect.andThen(replies.pass), Effect.map(send))
+      fork(requests.pass.pipe(Effect.andThen(queue.withPermits(1)(served))))
+    }
   }
   const erased: Array<ProgressScope> = []
   const eraseFails = MutableRef.make(false)
+  const files = MutableHashMap.empty<string, File>()
+  if (!empty) MutableHashMap.set(files, progressKey(fileScope({ row, file: draftId })), sample)
+  const keepsFiles = MutableRef.make(true)
+  const reader = MutableRef.make(readAs([]))
+  const refuses = MutableRef.make<(command: Request["command"]) => O.Option<RefusedBecause>>(() => O.none())
+  const unopened = MutableRef.make(O.none<UnopenedBecause>())
+  const access = MutableRef.make<OwnerAccess>("Writing")
   const erase = (scope: ProgressScope) => {
     erased.push(scope)
+    MutableHashMap.remove(files, progressKey(scope))
     return MutableRef.getAndSet(eraseFails, false) ? Effect.fail("the browser") : Effect.void
   }
   const imported = MutableRef.make(O.none<ImportView>())
   const importsRead = MutableRef.make(0)
   const removed = MutableRef.make(false)
   const draws = MutableRef.make(true)
-  const bytes = yield* Effect.promise(() => sample.arrayBuffer())
-  const hash = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes))
-  const meta = { content: sample.size + "-" + Hex.encode(new Uint8Array(hash)) }
 
   class PrivateWorker {
     readonly #listener = MutableRef.make<Listener>(() => undefined)
@@ -547,7 +663,25 @@ export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?
         fork(proofs.pass.pipe(Effect.map(() => post({ data: "Verified", ports: [] }))))
         return
       }
-      const { stop, worker } = serving({ start, draft, shared, kept, workers, hear, post, reply })
+      const refuse = (because: UnopenedBecause) => {
+        post({ data: Unopened.make({ because }), ports: [] })
+        post({ data: "Unavailable", ports: [] })
+      }
+      unopened.pipe(MutableRef.get, O.match({ onNone: () => this.#serve({ start, post }), onSome: refuse }))
+    }
+    #serve({ post, start }: { readonly post: Listener; readonly start: Parameters<typeof serving>[0]["start"] }) {
+      const { stop, worker } = serving({
+        start,
+        draft,
+        shared,
+        kept,
+        access,
+        refuses,
+        workers,
+        hear,
+        post,
+        reply: replying()
+      })
       workers.push(worker)
       MutableRef.set(this.#stop, stop)
     }
@@ -576,9 +710,12 @@ export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?
   const estimate = vi.fn<StorageManager["estimate"]>().mockResolvedValue({ quota: 2, usage: 1 })
   const hasRoom = (room: boolean) => {
     estimate.mockResolvedValue({ quota: 2, usage: room ? 1 : 2 })
+    MutableRef.set(refuses, (command) =>
+      O.liftPredicate<RefusedBecause>("Full", () => !room && !Command.guards.Read(command))
+    )
   }
   const navigator = { onLine: true, locks: {}, storage: { estimate } }
-  const document = { querySelectorAll: () => [meta], visibilityState: "visible" }
+  const document = { visibilityState: "visible" }
   vi.stubEnv("MODE", "offline-rehearsal")
   vi.stubGlobal("Worker", PrivateWorker)
   vi.stubGlobal("navigator", navigator)
@@ -621,6 +758,12 @@ export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?
     shared,
     deleted,
     draft,
+    files,
+    keepsFiles,
+    reader,
+    refuses,
+    unopened,
+    access,
     erased,
     erase,
     eraseFails,
@@ -634,7 +777,17 @@ export const openDevice = Effect.fnUntraced(function* (input?: { readonly empty?
       O.fromNullOr(storage.getItem(indexKey)).pipe(
         O.flatMap(OfflineIndex.Text.decodeOption),
         O.flatMap((now) => A.head(now.entries))
+      ),
+    amend: (change) => {
+      const row = O.map(opened.row(), change)
+      // An online visit gives the browser another grant than the one it was prepared with.
+      const active = O.map(row, ({ enrollment: now }) => now.grant)
+      const entries = O.toArray(row)
+      return OfflineIndex.Text.encodeEffect(OfflineIndex.make({ active, entries })).pipe(
+        Effect.orDie,
+        Effect.map((text) => storage.setItem(indexKey, text))
       )
+    }
   }
   MutableRef.set(device, O.some({ ...opened, fetch: answerFetch, storage }))
   return opened
@@ -691,7 +844,8 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
   const rests = runtime.View.$match({
     Opening: () => false,
     Locked: () => true,
-    Workspace: ({ busy, draft }) => !busy && (O.isSome(draft) || O.exists(row(), ({ file }) => O.isNone(file)))
+    Workspace: ({ asks, busy, draft }) =>
+      !busy && (O.isSome(draft) || O.isSome(asks) || O.exists(row(), ({ file }) => O.isNone(file)))
   })
   const opened = until(() => rests(runtime.localRegistry.get(runtime.view)))
   yield* opened

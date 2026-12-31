@@ -22,29 +22,33 @@ import type { Prepared } from "./values/Prepared.value.ts"
 
 const storage = OfflineRefusal.because("Storage")
 
-const read = (key: string) =>
-  Effect.suspend(() => Effect.fromOption(sharedStorage.attempt(storageText(key))).pipe(Effect.mapError(storage)))
+const textOf = (key: string) => sharedStorage.attempt(storageText(key))
 
 /**
  * A new sign-in, organization or sign-out changes this value, even when no rehearsal tab is open.
  *
  * @category programs
  */
-export const sessionMarker = read(changedKey)
+export const sessionMarker = Effect.suspend(() => Effect.fromOption(textOf(changedKey))).pipe(Effect.mapError(storage))
+
+/**
+ * The index at this very moment, or none where it cannot be read. What a page draws from it in the same step cannot be
+ * older than a change the browser told it of.
+ *
+ * @category programs
+ */
+export const indexNow = (): O.Option<OfflineIndex> =>
+  O.flatMap(
+    textOf(indexKey),
+    O.match({ onNone: () => O.some(OfflineIndex.empty), onSome: (text) => OfflineIndex.Text.decodeOption(text) })
+  )
 
 /**
  * Refuse an unreadable index. Replacing it with an empty one would lose the cleanup inventory.
  *
  * @category programs
  */
-export const readIndex = read(indexKey).pipe(
-  Effect.flatMap(
-    O.match({
-      onNone: () => Effect.succeed(OfflineIndex.empty),
-      onSome: (text) => OfflineIndex.Text.decodeEffect(text).pipe(Effect.mapError(storage))
-    })
-  )
-)
+export const readIndex = Effect.suspend(() => Effect.fromOption(indexNow())).pipe(Effect.mapError(storage))
 
 /**
  * Each transition checks the same snapshot that it replaces.

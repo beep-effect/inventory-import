@@ -15,7 +15,7 @@ import * as Str from "effect/String"
 
 import type { Page } from "playwright-core"
 
-import { fileChoiceNote } from "../../../../src/web/Offline/SharedWords.data.ts"
+import { chooseNote, fileChoiceNote } from "../../../../src/web/Offline/SharedWords.data.ts"
 import type { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import type { Profile } from "./OfflineBrowser.task.ts"
 import { ensure } from "./OfflineProbe.task.ts"
@@ -131,7 +131,7 @@ const madeOffline = (stand: SharingStand) =>
     const session = yield* opened(stand)({ profile, offline: true })
     const { page } = session
     yield* profile.start
-    yield* cold(session)("Choose a synthetic CSV")
+    yield* cold(session)(chooseNote)
     yield* visible(page)(fileChoiceNote)
     yield* screen(run)(page)("02-before-choosing")
     yield* selectFile(page)(path)

@@ -196,7 +196,13 @@ const choose = Effect.gen(function* () {
   const file = yield* chosenFile
   const { access, owner } = yield* held({ ref: connected, reason: "The worker is not open" })
   const timed = timing(owner)
-  const draft = yield* restore({ access, owner: timed.owner, file: O.some(file), progress: constVoid })
+  const { draft } = yield* restore({
+    access,
+    owner: timed.owner,
+    file: O.some(file),
+    sheet: O.none(),
+    progress: constVoid
+  })
   const found = yield* Effect.fromOption(draft).pipe(Effect.mapError(NotReady.because("No draft was saved")))
   const { source } = found
   MutableRef.set(table, O.some(tableOf(source)))
@@ -208,7 +214,7 @@ const choose = Effect.gen(function* () {
   )
 })
 
-// The app's own path takes the clean CSV only. This one skips the kept file and saves what the reader gave.
+// This path skips the kept file and saves what the reader gave, so that the first save is measured alone.
 const keepAlone = Effect.gen(function* () {
   const { owner } = yield* held({ ref: connected, reason: "The worker is not open" })
   const file = yield* chosenFile

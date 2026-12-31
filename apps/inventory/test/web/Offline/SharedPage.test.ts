@@ -7,12 +7,10 @@
 
 import { RegistryContext } from "@effect/atom-react"
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
@@ -30,6 +28,7 @@ import { omittedLines, storedResult } from "../../../src/web/Offline/SharedOutco
 import { WorkspacePage } from "../../../src/web/Offline/WorkspacePage.component.tsx"
 import { confirmedImport } from "../support/confirmedImport.ts"
 import { preparedRow } from "../support/device.ts"
+import { buttons } from "../support/markup.ts"
 import { draftWith, frozen, recordOf, typeQuantity } from "../support/offlineDraft.ts"
 
 vi.hoisted(() => {
@@ -80,6 +79,8 @@ const drawn = Effect.fnUntraced(function* (input: {
   const state = View.Workspace({
     access,
     draft: O.liftPredicate(draft, () => !gone),
+    asks: O.none(),
+    lastSaveOnly: false,
     busy: false,
     message: O.none(),
     retry: O.none()
@@ -90,11 +91,6 @@ const drawn = Effect.fnUntraced(function* (input: {
   return html
 })
 
-/** The buttons a person can press now, by the words on them. */
-const buttons = (html: string): ReadonlyArray<string> =>
-  A.flatMap(A.fromIterable(Str.matchAll(/<button(?![^>]*\sdisabled="")[^>]*>([^<]*)<\/button>/gu)(html)), (found) =>
-    A.drop(found, 1)
-  )
 const off = "Turn off offline access"
 const unsent = ChoiceDelivery.cases.Unsent.make({})
 const changedBy = (shown: ChoiceHold["shown"]) => {

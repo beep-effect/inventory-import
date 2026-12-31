@@ -1,0 +1,133 @@
+/**
+ * The offline page as it is drawn before there is a draft, after one is gone, and on a device without room.
+ *
+ * @packageDocumentation
+ */
+
+import { RegistryContext } from "@effect/atom-react"
+import { describe, expect, it } from "@effect/vitest"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
+import { afterAll, vi } from "vitest"
+
+import { View, questionLeft, removedOnline } from "../../../src/web/Offline/Offline.runtime.ts"
+import type { Access } from "../../../src/web/Offline/Permission.browser.ts"
+import { Question } from "../../../src/web/Offline/Recovery.rules.ts"
+import { WorkspacePage } from "../../../src/web/Offline/WorkspacePage.component.tsx"
+import { preparedRow } from "../support/device.ts"
+import { buttons } from "../support/markup.ts"
+import { draftWith } from "../support/offlineDraft.ts"
+
+vi.hoisted(() => {
+  vi.stubGlobal("HTMLElement", class {})
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), { innerWidth: 1440, location: { pathname: "/", search: "" } })
+  )
+})
+afterAll(() => vi.unstubAllGlobals())
+
+const page = Effect.fnUntraced(function* (input: {
+  readonly state?: Partial<Pick<Extract<View, { readonly _tag: "Workspace" }>, "asks" | "draft" | "lastSaveOnly">>
+  readonly access?: Partial<Pick<Access, "editable" | "paused" | "sharing">>
+  readonly removed?: true
+  readonly left?: true
+}): Effect.fn.Return<string> {
+  const { row } = yield* preparedRow({ draftId: "", empty: true })
+  const deadline = yield* DateTime.now
+  const access = { row, deadline, editable: true, paused: false, feed: false, sharing: true, ...input.access }
+  const registry = AtomRegistry.make()
+  registry.set(removedOnline, input.removed === true)
+  registry.set(questionLeft, input.left === true)
+  const blank = {
+    asks: O.none(),
+    draft: O.none(),
+    lastSaveOnly: false,
+    busy: false,
+    message: O.none(),
+    retry: O.none()
+  }
+  const state = View.Workspace({ access, ...blank, ...input.state })
+  const element = React.createElement(WorkspacePage, { state })
+  const html = ReactDOMServer.renderToStaticMarkup(React.createElement(RegistryContext, { value: registry }, element))
+  registry.dispose()
+  return html
+})
+
+const off = "Turn off offline access"
+const cleared = (removed: boolean) =>
+  O.some(Question.Lost({ draftId: "one", fileName: O.some("yard.csv"), importId: O.none(), removed }))
+
+describe("the page of a draft the browser cleared", () => {
+  // Breaks when the header says that a copy stays on this device, or speaks of sharing it, where there is none.
+  it.effect(
+    "says nothing of sharing or of a copy above it, whatever the server offers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const gone = yield* page({ state: { asks: cleared(true) }, removed: true })
+      const unshared = yield* page({ state: { asks: cleared(false) }, access: { sharing: false } })
+      const paused = yield* page({ state: { asks: cleared(false) }, access: { sharing: false, paused: true } })
+      expect(gone).not.toContain("This copy stays on this device")
+      expect(unshared + paused).not.toMatch(/stays on this device|[Ss]haring/u)
+      expect([buttons(gone), buttons(unshared), buttons(paused)]).toEqual([
+        [off, "I understand"],
+        [off, "I understand"],
+        [off, "I understand"]
+      ])
+    })
+  )
+
+  // Breaks when a screen reader is told nothing: the page changed without a press.
+  it.effect(
+    "is announced where the page says how a save went",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* page({ state: { asks: cleared(false) } })
+      expect(html).toMatch(/role="status"[^>]*>(?:(?!<\/div>).)*Your browser cleared this draft/u)
+    })
+  )
+})
+
+describe("the page before a file is chosen", () => {
+  // Breaks when a pause without a draft has no way out: the file choice would stay closed until the next sign-out.
+  it.effect(
+    "can end a pause",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* page({ access: { paused: true, editable: false } })
+      expect(html).toContain("Changes are paused because your access changed.")
+      expect(buttons(html)).toContain("Resume changes")
+      const running = yield* page({})
+      expect(buttons(running)).not.toContain("Resume changes")
+    })
+  )
+
+  // Breaks when the keyboard is left on a button that is gone, or is moved for a person who only opened the page.
+  it.effect(
+    "takes the keyboard's focus only after a question was left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const left = yield* page({ left: true })
+      const opened = yield* page({})
+      expect([/autofocus/iu.test(left), /autofocus/iu.test(opened)]).toEqual([true, false])
+    })
+  )
+})
+
+describe("the page of a device without room for the last save", () => {
+  // Breaks when the last save is shown as if changes could be saved, or without a way to try again.
+  it.effect(
+    "says that it is the last save and offers to try again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const saved = yield* draftWith({ reviewing: false, presses: [] })
+      const draft = O.some(saved)
+      const html = yield* page({ state: { draft, lastSaveOnly: true } })
+      expect(html).toContain("This device has no room to save. This is your last save. Free some space, then retry.")
+      expect(buttons(html)).toContain("Retry")
+      const roomy = yield* page({ state: { draft } })
+      expect(buttons(roomy)).not.toContain("Retry")
+    })
+  )
+})

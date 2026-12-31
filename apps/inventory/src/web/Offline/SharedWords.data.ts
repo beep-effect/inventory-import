@@ -109,7 +109,14 @@ export const chosenUnshared =
   "On this device only. Sharing was off when you chose this file or at a time you prepared this browser since, so it stays on this device."
 
 /**
- * Added to {@link chosenUnshared} for a person who may choose a file. A viewer cannot prepare this browser again.
+ * What the person reads of a file that stays private although nobody knows any more what was said when it was chosen.
+ *
+ * @category constants
+ */
+export const staysHere = "This file stays on this device only."
+
+/**
+ * Added to {@link chosenUnshared} and {@link staysHere} for a person who may choose a file. A viewer cannot prepare this browser again.
  *
  * @category constants
  */
@@ -154,3 +161,11 @@ export const changesPaused = " Changes are paused because your access changed."
  */
 export const fileChoiceNote =
   "Colleagues who can see imports will see this one. It is shared by itself once you are online and your access is confirmed. Nothing is added to the inventory until someone confirms it in the online Review."
+
+/**
+ * What a browser may do with work that the server lacks, said on the Prepare screen and beside the file choice.
+ *
+ * @category constants
+ */
+export const chooseNote =
+  "Your browser can clear work that was not shared, for example when the device runs out of space. Keep the original file."

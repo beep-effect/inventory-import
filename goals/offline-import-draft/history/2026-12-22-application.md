@@ -37,7 +37,7 @@ worker may evaluate Wasm. The page keeps its normal script policy.
 The [file handoff](../../../apps/inventory/src/web/Offline/Files.browser.ts) admits the clean sample or
 the same bytes with the first heading changed to `Bin X7`. The browser checks the file against the built
 size and digest. The existing saved-file store holds the original Blob. A private file identifier in the
-enrollment index lets a restart finish an interrupted read. The [CSV adapter](../../../packages/catalog/web/src/Reading/LocalCsv.rules.ts)
+enrollment index lets a restart finish an interrupted read. The [CSV adapter](https://github.com/beep-effect/inventory-import/blob/487a579a8508b8bfd805673c2ed0ba4c152a7b9b/packages/catalog/web/src/Reading/LocalCsv.rules.ts)
 uses the existing reader and the ordered chunks it emits. Staging commits all chunks together.
 
 [Match](../../../packages/catalog/web/src/Match/OfflineMatch.screen.tsx) and

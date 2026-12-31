@@ -9,6 +9,7 @@ import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -449,6 +450,27 @@ describe("the copy of a draft whose import was confirmed", () => {
       yield* asked.release
       yield* until(() => isGone(device) && pageOf(tab) === "File choice")
       expect(letGoes(device)).toBe(2)
+    })
+  )
+
+  // Breaks when a refusal ends every attempt until a reload, or when each round asks the worker once more.
+  it.live(
+    "is let go again by the page's next round after the worker refused, once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      const attempts = MutableRef.make(0)
+      MutableRef.set(device.refuses, (command) => {
+        if (!SharingCommand.guards.LetGo(command)) return O.none()
+        MutableRef.update(attempts, Num.increment)
+        return O.some("Refused")
+      })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => MutableRef.get(attempts) === 1)
+      const round = Effect.sync(tab.round).pipe(Effect.andThen(rest), Effect.andThen(tab.opened))
+      yield* rest
+      expect([pageOf(tab), MutableRef.get(attempts)]).toEqual(["Draft", 1])
+      yield* Effect.replicateEffect(round, 3, { discard: true })
+      expect([isKept(device), MutableRef.get(attempts)]).toEqual([true, 2])
     })
   )
 

@@ -114,6 +114,8 @@ it("keeps what a prepared browser knows of its file, and forgets the promise to 
   )
   const told = Prepared.make(
     Struct.assign(row, {
+      fileName: O.some("yard.csv"),
+      promiseLost: true,
       sharingTold: true,
       paused: true,
       sharedFile: row.file,

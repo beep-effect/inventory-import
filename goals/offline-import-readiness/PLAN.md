@@ -17,8 +17,8 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 2 | [The driver says why it did not open](#step-2-the-driver) | Driver tests, one for each cause | done |
 | 3 | [The measuring command and the first readings](#step-3-the-first-readings) | Readings in `history/`, repeated by one command | done |
 | 4 | [Saved work: schemas, contract and worker](#step-4-saved-work) | Upgrade, refusal and full-disk tests in the local package | done |
-| 5 | [The page: any file, recovery and one review a revision](#step-5-the-page) | Tests for each line of the recovery table and a count of reviews | todo |
-| 6 | [Screens](#step-6-screens) | Component tests, then seen on screen | todo |
+| 5 | [The page: any file, recovery and one review a revision](#step-5-the-page) | Tests for each line of the recovery table and a count of reviews | done |
+| 6 | [Screens](#step-6-screens) | Component tests, then seen on screen | done |
 | 7 | [The full readings and the limit](#step-7-the-full-readings) | Every row of the table of readings is filled in | todo |
 | 8 | [The offer](#step-8-the-offer) | Seen on screen, and a browser that did not opt in stores nothing | todo |
 | 9 | [The journey and the close](#step-9-the-journey-and-the-close) | 20 recorded runs and `bun run beep goals done offline-import-readiness` | todo |

@@ -61,7 +61,8 @@ describe("where the draft is", () => {
     readonly sending?: boolean
     readonly state: SharingState
     readonly told?: boolean
-  }) => sharingSentence({ offered: true, paused: false, sending: true, told: true, ...input })
+    readonly promiseLost?: boolean
+  }) => sharingSentence({ offered: true, paused: false, promiseLost: false, sending: true, told: true, ...input })
   const own = SharingState.cases.Private.make({})
   const uploading = SharingState.cases.Uploading.make({
     key: UploadKey.make(SecureRandom.uuidV4Unsafe()),

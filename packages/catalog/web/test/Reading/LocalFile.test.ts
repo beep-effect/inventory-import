@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -30,6 +30,7 @@ import { readSpreadsheet } from "@inventory/catalog-web/Reading/Spreadsheet.rule
 import type { LocalFile } from "@inventory/catalog-web/Reading/values/LocalFile.value"
 import { StagedRows } from "@inventory/catalog-web/Reading/values/StagedRows.value"
 import { WorkbookDetails } from "@inventory/catalog-web/Reading/values/WorkbookDetails.value"
+import { FileMoved } from "@inventory/client/File.browser"
 
 import { csvCorpus } from "../csvCorpus.ts"
 import { sample, textFile } from "../support/files.ts"
@@ -371,6 +372,28 @@ describe("a read that did not finish", () => {
           problem: '"items_clean.csv" was not read completely.'
         })
       }
+    })
+  )
+
+  // Breaks when either answer is taken for the end of the file, or loses its own words.
+  it.effect.each([
+    {
+      ends: FileMoved.encodeEffect(FileMoved.fromCause([])).pipe(Effect.map((error) => ReadMessage.Moved({ error }))),
+      problem: "The file changed while it was being read."
+    },
+    {
+      ends: Effect.succeed(ReadMessage.Crashed({ message: "The reader stopped.", cause: [] })),
+      problem: "The reader stopped."
+    }
+  ])(
+    "gives nothing of a file whose read stopped halfway: $problem",
+    Effect.fnUntraced(function* ({ ends, problem }): Effect.fn.Return<void, S.SchemaError> {
+      const { begin, first } = yield* answers()
+      const last = yield* ends
+      script([begin, first, last])
+      const stopped = yield* refused({ file: sample("items_clean.csv"), sheet: noSheet })
+      expect(stopped.problem).toMatchObject({ kind: "Unreadable", problem, todo: "Choose the file again." })
+      assertNone(stopped.sheets)
     })
   )
 

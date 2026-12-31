@@ -279,9 +279,8 @@ export const spaceReading = Effect.fn("OfflineMeasure.spaceReading")(function* (
     const bytes = yield* syntheticFile({ kind: "Csv", rows: rows.value, full: false }).pipe(JourneyFailed.mapError())
     yield* fs.writeFile(path, bytes).pipe(JourneyFailed.mapError())
   }
-  const file = yield* fs.readFile(path).pipe(JourneyFailed.mapError())
   const inventory = yield* syntheticInventory(items).pipe(JourneyFailed.mapError())
-  const origin = yield* measureSite({ folder, file, inventory })
+  const origin = yield* measureSite({ folder, inventory })
   const profile = yield* measureProfile({ folder, origin })
   const session = yield* opened({ profile, path })
   yield* required({ session, ask: Ask.cases.Enroll.make({ feed: items > 0 }) })

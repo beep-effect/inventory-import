@@ -251,7 +251,7 @@ const rehearsalAssets = ({
   const database = A.findFirst(paths, (path) => Str.startsWith("offline-import/assets/Database.main-")(path))
   if (
     O.isNone(database) ||
-    !A.every(["Reader.main-", "Csv.rules-", "pglite-", "initdb-"], (prefix) =>
+    !A.every(["Reader.main-", "Csv.rules-", "Xlsx.rules-", "pglite-", "initdb-"], (prefix) =>
       A.some(paths, (path) => Str.startsWith(`offline-import/assets/${prefix}`)(path))
     ) ||
     !A.every([".woff2", ".css", ".wasm", ".data"], (ext) => A.some(paths, (path) => Str.endsWith(ext)(path)))
@@ -291,22 +291,6 @@ const offlineShell = (offline: boolean): Plugin => ({
       return Effect.runPromise(
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem
-          // The shell keeps only sizes and digests. Both inputs still pass through the regular reader.
-          const clean = yield* fs.readFileString(
-            fileURLToPath(new URL("./public/samples/items_clean.csv", import.meta.url))
-          )
-          if (!Str.startsWith("sku,")(clean)) return fail("The clean sample must start with the sku heading.")
-          const samples = yield* Effect.forEach(
-            [clean, Str.replace(/^sku,/, "Bin X7,")(clean)],
-            (text) => {
-              const bytes = new TextEncoder().encode(text)
-              return digest(bytes).pipe(
-                Effect.map((hash) => `<meta name="offline-sample" content="${bytes.length}-${Hex.encode(hash)}">`)
-              )
-            },
-            { concurrency: 1 }
-          )
-          const html = Str.replace("</head>", A.join(samples, "\n") + "\n</head>")(template)
           const headers = yield* fs.readFileString(fileURLToPath(new URL("./public/_headers", import.meta.url)))
           const policy = A.findFirst(Str.split(headers, "\n"), (line) => Str.includes("Content-Security-Policy:")(line))
           if (O.isNone(policy)) return fail("No static page policy.")
@@ -316,7 +300,7 @@ const offlineShell = (offline: boolean): Plugin => ({
             ["offline-import/", ...paths],
             (path) => {
               const file = bundle[path]
-              const body = path === "offline-import/" ? html : file?.type === "chunk" ? file.code : file?.source
+              const body = path === "offline-import/" ? template : file?.type === "chunk" ? file.code : file?.source
               if (body === undefined) return fail(`Missing rehearsal asset ${path}`)
               return digest(body).pipe(
                 Effect.map((hash) => `<meta name="offline-file" content="/${path} sha256-${Base64.encode(hash)}">`)
@@ -327,7 +311,7 @@ const offlineShell = (offline: boolean): Plugin => ({
           const manifest = A.join(entries, "\n")
           const version = yield* digest(script + manifest + headers).pipe(Effect.map(Hex.encode))
           const name = `offline-import/shell-${version}.js`
-          emit("offline-import/index.html")(html)
+          emit("offline-import/index.html")(template)
           emit(name)(
             `const offlinePaths = {${A.join(
               A.map(paths, (path) => `"/${path}":true`),

@@ -14,15 +14,17 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
-import type { Draft, SharingCommand } from "@inventory/catalog-local/Draft"
-import { Command, Compare, Enrollment, Reply, Request, Start } from "@inventory/catalog-local/Draft"
+import type { Draft, OwnerAccess, SharingCommand, UnopenedBecause } from "@inventory/catalog-local/Draft"
+import { Command, Compare, Enrollment, Reply, Request, Start, Unopened } from "@inventory/catalog-local/Draft"
 import { candidate } from "@inventory/catalog-local/Workspace"
 import type { MemberKey } from "@inventory/kernel/Member"
 
-import { authorize, availableStorage } from "./Permission.browser.ts"
+import { authorize } from "./Permission.browser.ts"
+import { whyFailed, whyUnopened } from "./Recovery.rules.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 
-const unavailable = OfflineRefusal.because("Upgrade")
+const unavailable = OfflineRefusal.because("Unopened")
+const unproven = OfflineRefusal.because("Storage")
 const lost = OfflineRefusal.because("Busy")
 const save = OfflineRefusal.because("Save")
 
@@ -47,6 +49,10 @@ const answer = (input: {
   })
 }
 
+/** The worker says why it stops just before it does. */
+const reasonIn = (event: MessageEvent<unknown>) =>
+  O.map(Unopened.decodeUnknownOption(event.data), ({ because }) => because)
+
 /**
  * Close the writer, open another worker and verify the exact nonce recorded during preparation.
  *
@@ -59,11 +65,17 @@ export const proveStorage = (input: {
   const run = (start: Start) =>
     Effect.callback<void, OfflineRefusal>((resume) => {
       const opened = candidate(start)
-      if (O.isNone(opened)) return resume(Effect.fail(unavailable()))
+      if (O.isNone(opened)) return resume(Effect.fail(unproven()))
       const worker = opened.value
+      let because = O.none<UnopenedBecause>()
       const refuse = () => {
         worker.terminate()
-        resume(Effect.fail(unavailable()))
+        // Of the reasons only these two ask the person for something else than a free disk.
+        const told = because.pipe(
+          O.filter((reason) => reason !== "NotOpened"),
+          O.match({ onNone: unproven, onSome: whyUnopened })
+        )
+        resume(Effect.fail(told))
       }
       worker.onerror = refuse
       worker.onmessage = (event: MessageEvent<unknown>) => {
@@ -71,11 +83,12 @@ export const proveStorage = (input: {
           worker.terminate()
           return resume(Effect.void)
         }
+        because = O.orElse(reasonIn(event), () => because)
         if (event.data === "Unavailable") return refuse()
-        answer({ event, allow: (write) => (write ? Effect.fail(unavailable()) : input.permission) })
+        answer({ event, allow: (write) => (write ? Effect.fail(unproven()) : input.permission) })
       }
       return Effect.sync(() => worker.terminate())
-    }).pipe(Effect.timeout("40 seconds"), Effect.mapError(unavailable))
+    }).pipe(Effect.timeoutOrElse({ duration: "40 seconds", orElse: () => Effect.fail(unproven()) }))
   const { enrollment } = input
   return run(Start.cases.WriteProbe.make({ enrollment })).pipe(
     Effect.andThen(run(Start.cases.ReadProbe.make({ enrollment })))
@@ -124,6 +137,8 @@ export interface Owner {
   readonly share: (command: SharingCommand) => Effect.Effect<Saved, OfflineRefusal>
   /** Asks the copy of the inventory. A worker from an older release never replies, so the caller sets the limit. */
   readonly compare: (skus: ReadonlyArray<string>) => Effect.Effect<Compared, OfflineRefusal>
+  /** Whether edits are saved, or only the last save could be opened, as the owner said last. */
+  readonly access: () => OwnerAccess
   readonly close: () => void
 }
 
@@ -169,6 +184,7 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     worker.terminate()
   }
   let generation = O.none<string>()
+  let access: OwnerAccess = "Writing"
   const retired = MutableHashSet.empty<string>()
   const receive = (event: MessageEvent<unknown>) =>
     O.filter(
@@ -192,7 +208,10 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     const result = receive(event)
     if (O.isNone(result)) return
     const reply = result.value
-    if (Reply.guards.Owner(reply)) return trackOwner(reply.owner)
+    if (Reply.guards.Owner(reply)) {
+      access = reply.access
+      return trackOwner(reply.owner)
+    }
     if (!O.contains(generation, reply.owner)) return
     if (Reply.guards.Delivered(reply)) input.sharing(O.some(reply.sharing))
     if (!Reply.guards.Saved(reply)) return
@@ -200,9 +219,13 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     if (reply.tab !== tab) input.changed(reply.draft)
   }
   channel.onmessage = announce
+  let because: UnopenedBecause = "NotOpened"
   worker.onerror = () => input.denied(unavailable())
   worker.onmessage = (event: MessageEvent<unknown>) => {
-    if (event.data === "Unavailable") return input.denied(unavailable())
+    O.map(reasonIn(event), (told) => {
+      because = told
+    })
+    if (event.data === "Unavailable") return input.denied(whyUnopened(because))
     answer({ event, allow: check })
     announce(event)
   }
@@ -227,7 +250,6 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
   }): Effect.fn.Return<A, OfflineRefusal> {
     const { accept, command, id, write } = asked
     yield* check(write)
-    if (write) yield* availableStorage.pipe(Effect.mapError(save))
     const owner = yield* discover.pipe(Effect.timeout("40 seconds"), Effect.mapError(lost))
     const request = Request.make({ command, enrollment, id, tab, owner })
     const wire = yield* Request.encodeEffect(request).pipe(Effect.mapError(save))
@@ -255,17 +277,20 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     if (closed || !O.contains(generation, owner)) return yield* lost()
     return accepted
   })
-  const saved = (reply: Reply) => (Reply.guards.Saved(reply) ? Effect.succeed(reply) : Effect.fail(save()))
+  const saved = (command: Request["command"]) => (reply: Reply) => {
+    if (Reply.guards.Saved(reply)) return Effect.succeed(reply)
+    return Effect.fail(Reply.guards.Failed(reply) ? whyFailed({ because: reply.because, command }) : save())
+  }
   const send = Effect.fn("Offline.send")(function* ({
     command,
     id
   }: Operation): Effect.fn.Return<Saved, OfflineRefusal> {
-    return yield* exchange({ id, command, write: !Command.guards.Read(command), accept: saved })
+    return yield* exchange({ id, command, write: !Command.guards.Read(command), accept: saved(command) })
   })
   const share = Effect.fn("Offline.share")(function* (
     command: SharingCommand
   ): Effect.fn.Return<Saved, OfflineRefusal> {
-    return yield* exchange({ id: SecureRandom.uuidV4Unsafe(), command, write: true, accept: saved })
+    return yield* exchange({ id: SecureRandom.uuidV4Unsafe(), command, write: true, accept: saved(command) })
   })
   const compare = Effect.fn("Offline.compare")(function* (
     skus: ReadonlyArray<string>
@@ -277,5 +302,5 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
       accept: (reply) => (Reply.guards.Compared(reply) ? Effect.succeed(reply) : Effect.fail(lost()))
     })
   })
-  return { send, share, compare, close }
+  return { send, share, compare, access: () => access, close }
 })
