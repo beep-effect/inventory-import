@@ -5,15 +5,29 @@
  */
 
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 
 import { $I } from "../../internal/identity.ts"
 
 /** The type is the proof that each row was checked: only `StagedRow`'s own decoding or `make` gives one. */
 const isDecodedRows = (input: unknown): input is ReadonlyArray<StagedRow> => A.isArray(input)
+
+const KeptRows = S.declare(isDecodedRows, {
+  expected: "rows that are decoded already",
+  toCodecArbitrary: () =>
+    S.link<ReadonlyArray<StagedRow>>()(StagedTable.fields.rows, SchemaTransformation.passthrough())
+})
+
+// The number of rows a file may have is `StagedTable`'s own check, so the two never differ.
+const BoundedRows = O.match(O.fromUndefinedOr(StagedTable.fields.rows.ast.checks), {
+  onNone: () => KeptRows,
+  onSome: (checks) => KeptRows.check(...checks)
+})
 
 /**
  * A `StagedTable` made from rows the store's read or the upload's pieces have just decoded.
@@ -25,10 +39,13 @@ const isDecodedRows = (input: unknown): input is ReadonlyArray<StagedRow> => A.i
  *
  * **Details**
  *
- * The name, the kind, the sheet, the heading row, the columns, the notes and the number of rows are checked as
- * `StagedTable` checks them. The rows are kept as they are: each was checked, with its cells, when it was decoded.
+ * What it makes is a `StagedTable`, so it goes wherever one is asked for. The name, the kind, the sheet, the heading
+ * row, the columns, the notes and the number of rows are checked as `StagedTable` checks them. The rows are kept as
+ * they are: each was checked, with its cells, when it was decoded.
  *
  * **Gotchas**
+ *
+ * It is for `make`, never for decoding: its `rows` accept any array, so raw rows would pass through it unchecked.
  *
  * `StagedTable.make` builds every row and cell again, also with its checks turned off. For 3,000 rows of 145 cells
  * that is a second copy of about 29 MB, held for as long as the decoded rows are.
@@ -59,9 +76,7 @@ const isDecodedRows = (input: unknown): input is ReadonlyArray<StagedRow> => A.i
 export class DecodedTable extends S.Opaque<StagedTable, { readonly brand: unique symbol }>()(
   S.Struct({
     ...StagedTable.fields,
-    rows: S.declare(isDecodedRows)
-      .check(S.isMaxLength(maxStagedRows))
-      .annotateKey({ description: `The data rows as they were decoded, in file order: at most ${maxStagedRows}` })
+    rows: BoundedRows.annotateKey({ description: "The data rows as they were decoded, in file order" })
   }).pipe(
     $I.annotate("DecodedTable", {
       description:

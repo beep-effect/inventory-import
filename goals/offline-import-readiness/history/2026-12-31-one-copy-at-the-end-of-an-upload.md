@@ -28,7 +28,7 @@ Another session capped the app Worker at 128 MB and uploaded 3,000 rows whose it
 | Check | Made by |
 | --- | --- |
 | Name, kind, sheet, heading row, columns, notes | `DecodedTable.make`, with the fields of `StagedTable` |
-| At most 50,000 rows | `DecodedTable.make`, and in words before it by `chunkProblem` and `stagingProblem` |
+| At most 50,000 rows | `DecodedTable.make`, with the check of `StagedTable` itself, and in words before it by `chunkProblem` and `stagingProblem` |
 | Each row's number and count of cells, each cell's text and its length | The decoding of the stored pieces, in each of the three reads |
 
 A `StagedRow` is a branded type. Only its decoding or its own `make` gives one, so the type says that the row was checked.
@@ -42,8 +42,11 @@ Heap still held in Node after a full collection, over 3,000 rows with every colu
 | 53 | 35.3 MB | 14.0 MB |
 | 65 | 41.8 MB | 16.6 MB |
 | 145 | 95.7 MB | 38.2 MB |
+| 200 | 126.4 MB | 51.2 MB |
 
 A made-up CSV of 3,000 rows and 145 filled columns (3.9 MB) was chosen in the local app. The review opened 12.5 s later. It read "3,000 rows read", "Ready 3,000" and "Import 3,000 items".
+
+With the pieces cut by size, one of 3,000 rows and 200 filled columns (5.5 MB) went up in 9 pieces. The review was open within 25 s and read "3,000 rows read" and "Import 3,000 items", all 3,000 ready.
 
 ## What holds it
 
@@ -53,7 +56,7 @@ A made-up CSV of 3,000 rows and 145 filled columns (3.9 MB) was chosen in the lo
 
 ## Also repaired
 
-An import that a colleague removes between the find and the review of one request is now said to be gone. Since the view had one review run, it was said as a failed read to try again.
+An import that a colleague removes between the find and the review of one request is now said to be gone when the request is the confirm, the view, or the view of a few rows. Since the view had one review run, it was said as a failed read to try again. The end of an upload and the reopening of an import still say that the first time, and that it is gone when tried again.
 
 ## Limits that stay
 

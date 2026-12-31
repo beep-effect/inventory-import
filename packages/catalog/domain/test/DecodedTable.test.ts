@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { maxColumns } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { DecodedTable } from "@inventory/catalog-domain/Staging/values/DecodedTable.value"
 
@@ -21,6 +21,9 @@ import { stagedTableOf } from "./support.ts"
 const file = stagedTableOf({ fileName: "items.csv", headings: ["sku"], lines: [{ sku: "SHH-9574" }, { sku: "A-1" }] })
 const row = O.getOrThrow(A.head(file.rows))
 const column = O.getOrThrow(A.head(file.columns))
+
+// The most rows a stored file may have, written out: the bound is `StagedTable`'s own.
+const mostRows = 50_000
 
 describe("a table of decoded rows", () => {
   // Breaks when the rows are built again (`StagedTable.make`): the finish of an upload would hold the file twice.
@@ -37,7 +40,7 @@ describe("a table of decoded rows", () => {
     ["headings on row 0", { headerRowNumber: 0 }],
     ["no column", { columns: [] }],
     ["one column more than a file may have", { columns: A.makeBy(maxColumns + 1, () => column) }],
-    ["one row more than a file may have", { rows: A.makeBy(maxStagedRows + 1, () => row) }]
+    ["one row more than a file may have", { rows: A.makeBy(mostRows + 1, () => row) }]
   ] as const)("refuses %s, as `StagedTable.make` does", (_, part) => {
     const wrong = Struct.assign(file, part)
     expect(() => StagedTable.make(wrong)).toThrow("Schema validation failed")
@@ -45,8 +48,6 @@ describe("a table of decoded rows", () => {
   })
 
   it("takes a file with as many rows as one may have", () => {
-    expect(DecodedTable.make(Struct.assign(file, { rows: A.makeBy(maxStagedRows, () => row) })).rows).toHaveLength(
-      maxStagedRows
-    )
+    expect(DecodedTable.make(Struct.assign(file, { rows: A.makeBy(mostRows, () => row) })).rows).toHaveLength(mostRows)
   })
 })
