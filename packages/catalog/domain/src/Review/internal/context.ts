@@ -83,7 +83,7 @@ export type Context = {
   readonly rows: ReadonlyArray<FileRow>
   /** Rows of the file the items come from, total rows not counted. */
   readonly fileRows: number
-  /** The item the organization already has under this SKU key, if any. A hash lookup: a file can hold 50,000 rows. */
+  /** The item the organization already has under this SKU key, if any. A hash lookup: a stored import can hold 50,000 rows. */
   readonly storedOf: (key: string) => O.Option<ItemFields>
   /** Whether the organization has an item under this SKU key, its values known here or not. */
   readonly isStored: (key: string) => boolean

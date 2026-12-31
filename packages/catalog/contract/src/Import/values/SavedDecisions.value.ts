@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { maxStoredRows } from "../../Staging/Staged.read.ts"
 import { $I } from "../../internal/identity.ts"
 import { RowDecision } from "./RowDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
@@ -29,7 +30,7 @@ import { RowKey } from "./RowKey.value.ts"
  * @category models
  */
 export const SavedDecisions = S.Record(RowKey, RowDecision)
-  .check(S.isMaxProperties(50000))
+  .check(S.isMaxProperties(maxStoredRows))
   .pipe(
     $I.annotate("SavedDecisions", { description: "Every row's decision by row id (`row-56`)" }),
     withStatics((schema) => ({
