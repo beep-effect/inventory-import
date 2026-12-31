@@ -7,6 +7,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import type * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -21,6 +22,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { afterEach, beforeEach, vi } from "vitest"
 
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { notThere } from "@inventory/catalog-domain/Import/ImportReader.rules"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
@@ -49,6 +51,8 @@ const memberNamed = (name: string) =>
 const ana = memberNamed("ana")
 const ben = memberNamed("ben")
 
+type ReviewCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>
+
 /** Ana's page on an import, each of its reviews read when it is asked for and answered when the test lets it land. */
 const opened = Effect.gen(function* () {
   const world = yield* modelWorld({ importId, table: emptyTable, owner: ana, members: [ana, ben] })
@@ -59,7 +63,9 @@ const opened = Effect.gen(function* () {
   const rowsArrive = yield* Deferred.make<void>()
   const out: Array<Deferred.Deferred<void>> = []
   const client = Struct.assign(sender, {
-    ImportReview: Effect.fnUntraced(function* (...asked: Parameters<typeof sender.ImportReview>) {
+    ImportReview: Effect.fnUntraced(function* (
+      ...asked: Parameters<typeof sender.ImportReview>
+    ): Effect.fn.Return<Effect.Success<ReviewCall>, Effect.Error<ReviewCall>, Effect.Services<ReviewCall>> {
       const lands = yield* Deferred.make<void>()
       out.push(lands)
       const read = yield* sender.ImportReview(...asked)

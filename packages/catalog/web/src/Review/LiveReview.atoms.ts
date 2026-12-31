@@ -1168,12 +1168,14 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
       get.subscribe(queueKey(id), open, { immediate: true })
       const heard = followedReview({ get, id, reached: ({ place }) => place.change })
       get.subscribe(changes(id), (change) => {
+        if (!AsyncResult.isSuccess(change)) return
+        const entry = O.fromNullOr(change.value.state)
         // No act yet: the review that is out, or shown, is the import as it was staged.
-        if (!AsyncResult.isSuccess(change) || change.value.state === null) return
+        if (O.isNone(entry)) return
         // The import and the undo history name no change to compare: both are asked again at every entry.
         importViewOf(id).askAgain(get.registry, O.none())
         get.registry.refresh(history(id))
-        heard(change.value.state.event.change)
+        heard(entry.value.event.change)
       })
       get.subscribe(importReviewOf(id), (read) => {
         if (

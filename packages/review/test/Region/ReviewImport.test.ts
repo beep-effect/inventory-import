@@ -1,3 +1,4 @@
+import { assertDefined } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 
 import * as React from "react"
@@ -36,7 +37,11 @@ const action = {
 }
 
 /** The import button's own tag. Its class list names `disabled:` styles whether or not it can be pressed. */
-const importButton = (markup: string): string => /<button[^>]*data-import-button[^>]*>/.exec(markup)?.[0] ?? ""
+const importButton = (markup: string): string => {
+  const tag = /<button[^>]*data-import-button[^>]*>/.exec(markup)?.[0]
+  assertDefined(tag)
+  return tag
+}
 
 /** The attribute itself, never a class that names it. */
 const turnedOff = / disabled=""/
