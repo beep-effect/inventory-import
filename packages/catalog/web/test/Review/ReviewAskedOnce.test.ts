@@ -61,19 +61,29 @@ const opened = Effect.gen(function* () {
   const refusing = yield* Ref.make(false)
   const rowsOnTheWay = yield* Ref.make(false)
   const rowsArrive = yield* Deferred.make<void>()
-  const out: Array<Deferred.Deferred<void>> = []
+  const out: Array<{ readonly lands: Deferred.Deferred<void>; readonly ended: Deferred.Deferred<void> }> = []
   const client = Struct.assign(sender, {
     ImportReview: Effect.fnUntraced(function* (
       ...asked: Parameters<typeof sender.ImportReview>
     ): Effect.fn.Return<Effect.Success<ReviewCall>, Effect.Error<ReviewCall>, Effect.Services<ReviewCall>> {
-      const lands = yield* Deferred.make<void>()
-      out.push(lands)
-      const read = yield* sender.ImportReview(...asked)
-      const change = (yield* Ref.get(rowsOnTheWay)) ? read.place.change - 1 : read.place.change
-      yield* Deferred.await(lands)
-      return (yield* Ref.get(refusing))
-        ? yield* notThere
-        : Struct.assign(read, { place: DraftPlace.make({ change, standing: read.place.standing }) })
+      const one = { lands: yield* Deferred.make<void>(), ended: yield* Deferred.make<void>() }
+      out.push(one)
+      const behind = (yield* Ref.get(rowsOnTheWay)) ? 1 : 0
+      return yield* sender.ImportReview(...asked).pipe(
+        Effect.tap(Deferred.await(one.lands)),
+        Effect.map((read) =>
+          Struct.assign(read, {
+            place: DraftPlace.make({ change: read.place.change - behind, standing: read.place.standing })
+          })
+        ),
+        Effect.tap(
+          refusing.pipe(
+            Ref.get,
+            Effect.flatMap((refuses) => (refuses ? notThere : Effect.void))
+          )
+        ),
+        Effect.ensuring(Deferred.succeed(one.ended, undefined))
+      )
     }),
     // Every act is heard twice under its number, as a group's is: once counted, and once its rows have arrived.
     ImportActs: Struct.assign(sender.ImportActs, {
@@ -130,9 +140,13 @@ const opened = Effect.gen(function* () {
       (atom) => mounted<unknown>(atom),
       { concurrency: 1, discard: true }
     ).pipe(Effect.andThen(heard)),
-    /** Lets every review asked for so far land. */
+    /** Lets every review asked for so far land: the model's own read of each takes as long as the machine does. */
     land: Effect.suspend(() =>
-      Effect.forEach(out, (one) => Deferred.succeed(one, undefined), { concurrency: 1, discard: true })
+      Effect.forEach(
+        [...out],
+        ({ lands, ended }) => Deferred.succeed(lands, undefined).pipe(Effect.andThen(Deferred.await(ended))),
+        { concurrency: 1, discard: true }
+      )
     ).pipe(Effect.andThen(settle)),
     /** Ben decides a row, and the page hears of it. */
     decided: Effect.fnUntraced(function* (row: number): Effect.fn.Return<void> {
