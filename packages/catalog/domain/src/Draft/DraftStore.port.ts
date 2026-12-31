@@ -12,7 +12,7 @@
 
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
 
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -52,6 +52,21 @@ export type DraftCompared = {
   readonly takenKeys: ReadonlyArray<string>
   readonly createdIds: ReadonlyArray<string>
   readonly suggestions: ReadonlyArray<Suggestion>
+}
+
+/**
+ * No file and nothing beside it: what an import the store holds no file for is compared against, and what a batch of
+ * its events is written against when the file cannot change what is written.
+ *
+ * @category constants
+ */
+export const noFile: DraftCompared = {
+  table: O.none(),
+  storedItems: [],
+  versioned: [],
+  takenKeys: [],
+  createdIds: [],
+  suggestions: []
 }
 
 /**

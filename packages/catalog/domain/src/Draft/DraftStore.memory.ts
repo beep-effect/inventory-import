@@ -43,7 +43,7 @@ import { $I } from "../internal/identity.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import type { DraftCompared, DraftStoreShape, NamedItems } from "./DraftStore.port.ts"
-import { DraftStore } from "./DraftStore.port.ts"
+import { DraftStore, noFile } from "./DraftStore.port.ts"
 import { DecisionHistory } from "./values/DecisionHistory.value.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
 import type { DecisionStep } from "./values/DecisionStep.value.ts"
@@ -142,16 +142,6 @@ export declare namespace DraftRowsState {
  * @category constants
  */
 export const emptyDrafts: DraftRowsState = DraftRowsState.empty
-
-/** What an import the test gave nothing for is compared against: no file, and nothing beside it. */
-const noFile: DraftCompared = {
-  table: O.none(),
-  storedItems: [],
-  versioned: [],
-  takenKeys: [],
-  createdIds: [],
-  suggestions: []
-}
 
 /** Where an import nothing was written for stands: as staged. */
 const asStaged = DraftPlace.make({ change: 0, standing: "Open" })

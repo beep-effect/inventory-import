@@ -1182,6 +1182,27 @@ describe("preparing a confirm press on the memory host", () => {
   )
 
   it.effect(
+    "fails when the import's file cannot be read, and stages nothing, however up to date the draft is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Success<PrepareEffect> | StorageUnavailable | S.SchemaError,
+      Scope.Scope
+    > {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      const input = press(host)
+      const unread = StorageUnavailable.make({ during: "Read" })
+      const refused = yield* prepareConfirm(input).pipe(
+        Effect.provideService(DraftStore, Struct.assign(host.drafts, { compared: () => Effect.fail(unread) })),
+        Effect.provideService(ConfirmPlanStore, host.plans),
+        Effect.flip
+      )
+      expect(refused).toEqual(unread)
+      const staged = yield* host.plans.get({ organizationId: input.organizationId, commandId: input.commandId })
+      expect(staged).toEqual(O.none())
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "refuses to reuse another import's staged plan under the same command id",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,

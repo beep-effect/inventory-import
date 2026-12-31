@@ -38,7 +38,7 @@ import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import type { DraftCompared, DraftStoreShape, NamedItems } from "@inventory/catalog-domain/Draft/DraftStore.port"
-import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftStore, noFile } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import type { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
@@ -247,14 +247,6 @@ class UploadPiece extends S.Opaque<UploadPiece, { readonly brand: unique symbol 
 ) {}
 
 const asStaged = DraftPlace.make({ change: 0, standing: "Open" })
-const noFile: DraftCompared = {
-  table: O.none(),
-  storedItems: [],
-  versioned: [],
-  takenKeys: [],
-  createdIds: [],
-  suggestions: []
-}
 const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row)
 const projection = "DraftRows"
 /** The projection whose marker guards the delete of an expired upload's rows. */

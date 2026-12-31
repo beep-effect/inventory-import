@@ -80,7 +80,7 @@ import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
 import { needsAtStartOf } from "./DraftReview.rules.ts"
 import type { DraftCompared } from "./DraftStore.port.ts"
-import { DraftStore } from "./DraftStore.port.ts"
+import { DraftStore, noFile } from "./DraftStore.port.ts"
 import { matchedLine, matchedLineId, removedLine, reopenedLine } from "./ImportActivity.rules.ts"
 import { ImportActs } from "./ImportActs.stream.ts"
 import { formerMember } from "./ImportBatches.rules.ts"
@@ -691,6 +691,30 @@ const matchedLineOf = (input: {
   )
 }
 
+/** The inputs whose own line or start is made from the file: what needs settling at the start, its name, its rows. */
+const saysFile = (input: DraftRowsInput): boolean =>
+  eventGuards.ImportStaged(input.event) ||
+  eventGuards.ImportReopened(input.event) ||
+  eventGuards.ImportRemoved(input.event)
+
+/**
+ * Whether the file can change what a batch writes: an input of it says something of the file, or the import has two
+ * matchings once the batch's facts are added.
+ *
+ * **Details**
+ *
+ * The matchings are counted in the facts, never told from the kind of event: a group's late count or rows can move the
+ * place past a match an earlier batch brought, and that match is read for what it took back then. A match whose columns
+ * do not read is counted too, so the file is read once too often and never once too seldom. With fewer than two,
+ * `outOfForce` finds over any file what `outOfForceWithoutFile` finds, so the batch is written against no file.
+ */
+const readsFile = (input: {
+  readonly stored: ReadonlyArray<DraftFact>
+  readonly batch: ReadonlyArray<DraftRowsInput>
+}): boolean =>
+  A.some(input.batch, saysFile) ||
+  matchedOf([...input.stored, ...A.flatMap(input.batch, factsOf(input.stored))]).length > 1
+
 /**
  * What one import's batch writes: for each input in order, the facts it adds, the touched rows, its act on a row, what
  * the matches whose place it passed took back, Activity, and the place after it.
@@ -872,7 +896,8 @@ export const DraftRowsLive = DraftRows.toLayer(
       )
       return R.getSomes(R.fromEntries(found))
     })
-    // Inputs none of which is written yet, read against the store once and written as one batch.
+    // Inputs none of which is written yet, read against the store once and written as one batch. The file is the
+    // largest thing an import holds, so it is read only for a batch it can change the writes of.
     const writeUnwritten = Effect.fn("DraftRows.writeUnwritten")(function* (
       batch: ReadonlyArray<DraftRowsInput>
     ): Effect.fn.Return<void, StorageUnavailable> {
@@ -881,10 +906,12 @@ export const DraftRowsLive = DraftRows.toLayer(
       const importId = first.value.key.id
       const stored = yield* store.facts(importId)
       const event = first.value.event
-      const compared = yield* store.compared({
-        importId,
-        staging: eventGuards.ImportStaged(event) ? O.some(event) : O.none()
-      })
+      const compared = readsFile({ stored, batch })
+        ? yield* store.compared({
+            importId,
+            staging: eventGuards.ImportStaged(event) ? O.some(event) : O.none()
+          })
+        : noFile
       const organizationId = yield* store.organizationOf(importId)
       const names = yield* namesNow({
         organizationId: O.orElse(organizationId, () =>
