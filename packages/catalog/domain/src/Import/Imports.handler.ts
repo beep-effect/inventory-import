@@ -58,7 +58,7 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowOutcome, sayOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { UploadChunk, UploadStart, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { AttemptAnswer, UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
@@ -96,6 +96,7 @@ import type { Review } from "../Review/Review.rules.ts"
 import { itemsOfRow, review } from "../Review/Review.rules.ts"
 import { stagingProblem } from "../Staging/Staging.rules.ts"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
+import { DecodedTable } from "../Staging/values/DecodedTable.value.ts"
 import { UploadCommands } from "../Upload/UploadCommands.port.ts"
 import { $I } from "../internal/identity.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
@@ -794,18 +795,34 @@ export const importsEndpoints = Effect.gen(function* () {
   })
 
   /**
-   * Stages a checked upload's table through the catalog's model, and answers the draft it made.
+   * Checks an upload's pieces and stages them as one table through the catalog's model, or says what is wrong with
+   * them. The pieces and the table are named here only, so they are free before the answer's view reads the file again.
    */
-  const stageTable = Effect.fnUntraced(function* (staging: {
+  const stagePieces = Effect.fnUntraced(function* ({
+    upload,
+    actor
+  }: {
     readonly upload: Upload
-    readonly table: StagedTable
     readonly actor: Member
-  }): Effect.fn.Return<Result.Result<ImportView, FileProblem>, Forbidden | UploadNotFound | StorageUnavailable> {
-    const { upload, table, actor } = staging
-    yield* stageUpload.stage({ upload, table, actor })
-    const draft = yield* findHeld(actor, upload.id)
-    if (O.isNone(draft)) return yield* gone()
-    return yield* Effect.map(viewOf(actor, draft.value), Result.succeed)
+  }): Effect.fn.Return<O.Option<FileProblem>, Forbidden | UploadNotFound | StorageUnavailable> {
+    const head = yield* StagedHeadJson.decodeEffect(upload.headJson).pipe(
+      ownValue("Imports.putChunk: the upload's staged head did not decode")
+    )
+    const chunks = yield* imports.uploadChunks(upload, actor)
+    const rows = A.flatMap(chunks, (chunk) => chunk.rows)
+    const problem = O.orElse(
+      chunkProblem({
+        fileName: upload.fileName,
+        rowCount: upload.rowCount,
+        chunkCount: upload.chunkCount,
+        chunks
+      }),
+      () => stagingProblem({ fileName: head.fileName, rowCount: rows.length, columnCount: head.columns.length })
+    )
+    if (O.isSome(problem)) return problem
+    // The rows were decoded with their bounds, and a count past theirs was refused above in words.
+    yield* stageUpload.stage({ upload, table: DecodedTable.make(Struct.assign(head, { rows })), actor })
+    return O.none()
   })
 
   const finishUpload = Effect.fn("imports.finishUpload")(function* ({
@@ -828,29 +845,12 @@ export const importsEndpoints = Effect.gen(function* () {
       return yield* gone()
     }
     const upload = pending.value
-    const head = yield* StagedHeadJson.decodeEffect(upload.headJson).pipe(
-      ownValue("Imports.putChunk: the upload's staged head did not decode")
-    )
-    const chunks = yield* imports.uploadChunks(upload, actor)
-    const rows = A.flatMap(chunks, (chunk) => chunk.rows)
-    const problem = O.orElse(
-      chunkProblem({
-        fileName: upload.fileName,
-        rowCount: upload.rowCount,
-        chunkCount: upload.chunkCount,
-        chunks
-      }),
-      () => stagingProblem({ fileName: head.fileName, rowCount: rows.length, columnCount: head.columns.length })
-    )
-    if (O.isSome(problem)) {
-      // A concurrent finish can move the chunks between our two reads.
-      const draft = yield* findHeld(actor, upload.id)
-      if (O.isSome(draft)) return yield* Effect.map(viewOf(actor, draft.value), Result.succeed)
-      return Result.fail(problem.value)
-    }
-    // The head was decoded with its bounds, and the rows past theirs were refused above in words, so the table is built
-    // with its checks on.
-    return yield* stageTable({ upload, table: StagedTable.make(Struct.assign(head, { rows })), actor })
+    const problem = yield* stagePieces({ upload, actor })
+    // Also asked after a problem: a concurrent finish can move the pieces while they are read.
+    const draft = yield* findHeld(actor, upload.id)
+    if (O.isSome(draft)) return yield* Effect.map(viewOf(actor, draft.value), Result.succeed)
+    if (O.isSome(problem)) return Result.fail(problem.value)
+    return yield* gone()
   })
 
   const discardUpload = Effect.fn("imports.discardUpload")(function* ({

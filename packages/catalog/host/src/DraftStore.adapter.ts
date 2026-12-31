@@ -33,7 +33,7 @@ import { activity } from "@inventory/access-host/Activity.table"
 import { organization } from "@inventory/access-host/Organization.table"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
@@ -58,6 +58,7 @@ import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { VersionedItems } from "@inventory/catalog-domain/Item/VersionedItems.port"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { keysUnderFile } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
+import { DecodedTable } from "@inventory/catalog-domain/Staging/values/DecodedTable.value"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Change } from "@inventory/catalog-domain/values/Change.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
@@ -507,7 +508,9 @@ export const DraftStoreD1 = Layer.effect(
       const pending = A.head(uploads)
       if (O.isNone(pending)) return O.none()
       return O.some(
-        StagedTable.make(Struct.assign(pending.value.headJson, { rows: A.flatMap(chunks, ({ rowsJson }) => rowsJson) }))
+        DecodedTable.make(
+          Struct.assign(pending.value.headJson, { rows: A.flatMap(chunks, ({ rowsJson }) => rowsJson) })
+        )
       )
     })
 

@@ -7,6 +7,7 @@
 import { expect, layer } from "@effect/vitest"
 import { assertDefined, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -14,7 +15,9 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as TestClock from "effect/testing/TestClock"
@@ -28,7 +31,7 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { StagedRow, maxColumns } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
@@ -270,6 +273,57 @@ layer(fixture)("D1 draft comparison", (it) => {
         createdIds: [],
         suggestions: []
       })
+    })
+  )
+  // Breaks when a read takes the stored rows without `StagedRow`'s checks: the table is made from them as they are.
+  it.effect.each([
+    ["a row numbered 0", `[{"rowNumber":0,"cells":[{"text":"A-1"}]}]`],
+    [
+      "one cell too many",
+      `[{"rowNumber":2,"cells":[${A.join(
+        A.makeBy(maxColumns + 1, () => `{"text":""}`),
+        ","
+      )}]}]`
+    ],
+    ["a cell past 32,767 characters", `[{"rowNumber":2,"cells":[{"text":"${Str.repeat(32_768)("a")}"}]}]`],
+    ["a cell without its text", `[{"rowNumber":2,"cells":[{"shown":"A-1"}]}]`]
+  ] as const)(
+    "refuses a stored piece with %s, in the upload and in the import",
+    Effect.fnUntraced(function* ([, rowsJson]): Effect.fn.Return<
+      void,
+      SqlError.SqlError | StorageUnavailable | Cause.NoSuchElementError,
+      DraftStore | ImportStore | SqlClient.SqlClient | SecureRandom.SecureRandom
+    > {
+      const drafts = yield* DraftStore
+      const imports = yield* ImportStore
+      const random = yield* SecureRandom.SecureRandom
+      const sql = yield* SqlClient.SqlClient
+      const organizationId = editor.organizationId
+      const key = yield* random.uuidV4()
+      const upload = yield* begunUpload({ heading: head, key: UploadKey.make(key), rowCount: 1, chunkCount: 1 })
+      const good = StagedRow.make({ rowNumber: 2, cells: [cellOf("A-1")] })
+      const put = yield* imports.putChunk(upload, editor, 0, [good])
+      assertSuccess(put, undefined)
+      const pending = drafts.compared({
+        importId: upload.id,
+        staging: O.some({ organizationId, by: editor.id })
+      })
+      const read = yield* pending
+      expect(O.map(read.table, (table) => table.rows)).toEqual(O.some([good]))
+
+      yield* sql`UPDATE importUploadChunk SET rowsJson = ${rowsJson} WHERE uploadId = ${upload.id}`
+      const ownSchema = (step: string) => `${step}: its request or the stored rows failed their own Schema`
+      const pieces = yield* imports.uploadChunks(upload, editor).pipe(Effect.catchDefect(Effect.succeed))
+      expect(pieces).toMatchObject({ message: ownSchema("Imports.uploadChunks") })
+      const compared = yield* pending.pipe(Effect.catchDefect(Effect.succeed))
+      expect(compared).toBeInstanceOf(Error)
+
+      const finished = yield* imports.finishUpload(upload, editor, 0)
+      expect(finished).toBe(true)
+      const found = yield* imports.find(upload.id, organizationId)
+      const draft = yield* Effect.fromOption(found)
+      const table = yield* imports.table(draft, organizationId).pipe(Effect.catchDefect(Effect.succeed))
+      expect(table).toMatchObject({ message: ownSchema("Imports.table") })
     })
   )
   it.effect(
