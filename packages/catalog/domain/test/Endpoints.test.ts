@@ -639,6 +639,47 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
       expect([sparse.change, R.keys(sparse.decisions)]).toEqual([staged.change + 2, ["row-2", "row-5"]])
     })
   )
+
+  const get = (row: ReadonlyArray<RowId>) => (imports: Endpoints, id: ImportId) =>
+    imports.get({ params: { id }, query: { row } })
+  it.effect.each<{
+    readonly what: string
+    readonly ask: (
+      imports: Endpoints,
+      id: ImportId
+    ) => Effect.Effect<ImportView, Effect.Error<ReturnType<Endpoints["get"] | Endpoints["commit"]>>, CurrentActor>
+  }>([
+    { what: "its view", ask: get([]) },
+    { what: "its view with a row's details", ask: get([RowId.make("row-5")]) },
+    {
+      what: "its confirm",
+      ask: (imports, id) => imports.commit({ params: { id }, payload: ConfirmRequest.make(confirmPress()) })
+    }
+  ])(
+    "says an import removed before its review is gone, asked for $what, and a failed read of one still there as it is",
+    Effect.fnUntraced(function* ({
+      ask
+    }): Effect.fn.Return<
+      void,
+      ImportView | Effect.Error<ReturnType<typeof stage>> | Effect.Error<ReturnType<Endpoints["remove"]>>,
+      Effect.Services<typeof importsEndpoints> | InstrumentedImports
+    > {
+      const inner = yield* ImportCommands
+      const removing = yield* importsEndpoints
+      const fixture = yield* InstrumentedImports
+      const staged = yield* stage(tableOf({ fileName: "removed-between.csv", lines: fiveLines })).pipe(as(marcus))
+      const unread = StorageUnavailable.make({ during: "Read" })
+      const failing = fixture.withReviewed(() => Effect.fail(unread))
+      const kept = yield* ask(failing, staged.id).pipe(as(marcus), Effect.flip)
+      assertTrue(StorageUnavailable.is(kept), "an import that is still there is said as not read")
+
+      const payload = RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: staged.change })
+      const remove = removing.remove({ params: { id: staged.id }, payload }).pipe(as(marcus), Effect.orDie)
+      const raced = fixture.withReviewed((input) => Effect.andThen(remove, inner.reviewed(input)))
+      const gone = yield* ask(raced, staged.id).pipe(as(marcus), Effect.flip)
+      assertTrue(ImportNotFound.is(gone), "an import that was removed is said as gone")
+    })
+  )
 })
 
 const columns: ColumnCatalog = [

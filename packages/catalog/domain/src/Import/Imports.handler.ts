@@ -512,6 +512,21 @@ export const importsEndpoints = Effect.gen(function* () {
     })
   )
 
+  // What reads an import that was found. One a colleague removed in between has no file left to review, which fails as
+  // a read that did not go through: it is looked for once more, so the person reads that it is gone, not to try again.
+  const unlessRemoved = <A>({
+    actor,
+    draft,
+    read
+  }: {
+    readonly actor: Member
+    readonly draft: Draft
+    readonly read: Effect.Effect<A, StorageUnavailable>
+  }): Effect.Effect<A, ImportNotFound | StorageUnavailable> =>
+    read.pipe(
+      Effect.catchTag("StorageUnavailable", (unread) => Effect.andThen(find(actor, draft.id), Effect.fail(unread)))
+    )
+
   // The model takes a confirm in one step and its rows are written after. Until they are, the draft here can still read
   // open: it is answered as imported and with no result, which the page says as being written, and it is never shown to
   // be reviewed again. Where a press waits and the model cannot be read, nobody knows which of the two it is: the
@@ -601,7 +616,8 @@ export const importsEndpoints = Effect.gen(function* () {
       const draft = yield* asItStands(actor, found)
       yield* Span.note({ "import.change": draft.change })
       if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
-      const { choices, compared, current, decisions, table } = yield* reviewOf(draft)
+      const reviewed = yield* unlessRemoved({ actor, draft, read: reviewOf(draft) })
+      const { choices, compared, current, decisions, table } = reviewed
       yield* Span.note(rowCounts(current.counts))
       // Worked out only for a refused press: an item another import stored since is named first, being proved.
       const itemsChanged = storedSinceFailure({
@@ -876,13 +892,13 @@ export const importsEndpoints = Effect.gen(function* () {
     const actor = yield* CurrentActor
     const found = yield* find(actor, params.id)
     const draft = yield* asItStands(actor, found)
-    const view = yield* viewOf(actor, draft)
+    const view = yield* unlessRemoved({ actor, draft, read: viewOf(actor, draft) })
     // The draft, its choices and its decisions are separate reads: a decision, a match or a reopen can land between
     // them. Read once more then, so the view does not mix the import before it with the import after it.
     const after = yield* find(actor, draft.id)
     if (ImportPlace.same(after, draft)) return view
     const again = yield* asItStands(actor, after)
-    return yield* viewOf(actor, again)
+    return yield* unlessRemoved({ actor, draft: again, read: viewOf(actor, again) })
   })
 
   const readSparseView = Effect.fn("imports.get")(function* ({
@@ -897,7 +913,11 @@ export const importsEndpoints = Effect.gen(function* () {
     > {
       const stored = yield* find(actor, params.id)
       const draft = yield* asItStands(actor, stored)
-      const view = yield* reviewView({ actor, draft, requested: query.row })
+      const view = yield* unlessRemoved({
+        actor,
+        draft,
+        read: reviewView({ actor, draft, requested: query.row })
+      })
       const after = yield* find(actor, draft.id)
       if (!ImportPlace.same(after, draft)) return yield* DraftContention.make({})
       return view
