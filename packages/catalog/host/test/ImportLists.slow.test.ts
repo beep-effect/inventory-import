@@ -235,7 +235,7 @@ layer(listed)("D1 lists while a confirm is written, after a removal, and over an
         const open = yield* openOnes
         return {
           past: A.some(past.imports, (line) => line.id === draft),
-          open: A.some(open.drafts, (line) => line.id === draft)
+          open: A.some(open.drafts, (line) => line.draft.id === draft)
         }
       })
       yield* sql`UPDATE importDraft SET draftStanding = 'Open' WHERE id = ${draft}`
@@ -244,6 +244,33 @@ layer(listed)("D1 lists while a confirm is written, after a removal, and over an
       yield* sql`UPDATE importDraft SET draftStanding = 'Removed' WHERE id = ${draft}`
       const removed = yield* listing
       expect(removed).toEqual({ past: false, open: false })
+    })
+  )
+
+  it.effect(
+    "says of an open import whether an item it created is stored, by its own organization's items alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable | SqlError.SqlError,
+      ImportStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+    > {
+      const sql = yield* SqlClient.SqlClient
+      const store = yield* ImportStore
+      const [kept, foreign, none] = yield* Effect.all([startDraft, startDraft, startDraft], { concurrency: 1 })
+      yield* markHeld()
+      const item = Struct.assign(catalogFixtures.itemRow, { organizationId: editor.organizationId })
+      yield* sql`INSERT INTO itemRow ${sql.insert(Struct.assign(item, { item: "org_prairie/KEPT-1", importId: kept }))}`
+      yield* sql`INSERT INTO itemRow ${sql.insert(
+        Struct.assign(item, { organizationId: "org_northline", item: "org_northline/KEPT-1", importId: foreign })
+      )}`
+      const query = ImportListQuery.make({ organizationId: editor.organizationId, limit: 10 })
+      const listed = yield* store.listOpen(query)
+      const stored = (id: ImportId) =>
+        O.map(
+          A.findFirst(listed.drafts, ({ draft }) => draft.id === id),
+          ({ itemsStored }) => itemsStored
+        )
+      expect([stored(kept), stored(foreign), stored(none)]).toEqual([O.some(true), O.some(false), O.some(false)])
     })
   )
 

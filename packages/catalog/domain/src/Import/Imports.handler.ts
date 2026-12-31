@@ -1249,7 +1249,11 @@ export const importsEndpoints = Effect.gen(function* () {
         limit: openImportsShown
       })
     )
-    const drafts = yield* Effect.filter(listed.drafts, ({ id }) => commands.known({ importId: id }), { concurrency: 1 })
+    const drafts = yield* Effect.filter(
+      A.map(listed.drafts, ({ draft }) => draft),
+      ({ id }) => commands.known({ importId: id }),
+      { concurrency: 1 }
+    )
     // One whose confirm the model took is not the person's to review again, so it is left out.
     // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
     const asTheyStand = yield* Effect.forEach(

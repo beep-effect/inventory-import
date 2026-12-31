@@ -9,9 +9,10 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, desc, eq, isNotNull, ne, sql } from "drizzle-orm"
+import { and, desc, eq, exists, isNotNull, ne, sql } from "drizzle-orm"
 
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { OpenDraft } from "@inventory/catalog-domain/Import/values/OpenDraft.value"
 import { SavedDecisionRow } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -72,6 +73,14 @@ export const readsOf = (kit: ImportStoreKit) => {
     moves: importDraft.movesJson,
     takenBack: importDraft.takenBackJson
   })
+  // Whether an item the import created is stored: one look in the index on the organization and the import.
+  const itemsOf = (db: Selects) =>
+    sql<number>`${exists(
+      db
+        .select({ one: sql`1` })
+        .from(itemRow)
+        .where(and(eq(itemRow.organizationId, importDraft.organizationId), eq(itemRow.importId, importDraft.id)))
+    )}`
   // An import the person removed is no import here, though its row may still wait for the writes that end it.
   const draftOf = ({ org, id }: { readonly org: string; readonly id: string }) =>
     and(eq(importDraft.organizationId, org), eq(importDraft.id, id), ne(importDraft.draftStanding, "Removed"))
@@ -82,11 +91,18 @@ export const readsOf = (kit: ImportStoreKit) => {
   })
   const findOpen = SqlSchema.findAll({
     Request: S.Struct({ org: OrganizationId, limit: S.Int }),
-    Result: Draft,
+    Result: S.Struct({ ...Draft.fields, itemsStored: S.BooleanFromBit }).pipe(
+      S.decodeTo(S.toType(OpenDraft), {
+        decode: SchemaGetter.transform(({ itemsStored, ...draft }) =>
+          OpenDraft.make({ draft: Draft.make(draft), itemsStored })
+        ),
+        encode: SchemaGetter.forbidden(() => "An open import is written by its projection, never back into a read row")
+      })
+    ),
     execute: ({ org, limit }) =>
       query((db) =>
         db
-          .select(draftColumns(db))
+          .select({ ...draftColumns(db), itemsStored: itemsOf(db) })
           .from(importDraft)
           .where(
             and(
