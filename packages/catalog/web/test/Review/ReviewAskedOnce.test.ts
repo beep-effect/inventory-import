@@ -7,6 +7,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -24,16 +25,24 @@ import { afterEach, beforeEach, vi } from "vitest"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
+import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { notThere } from "@inventory/catalog-domain/Import/ImportReader.rules"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { askImportAgain, followMatchReviewOf, importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
-import { followLiveReviewOf } from "@inventory/catalog-web/Review/LiveReview.atoms"
+import {
+  followLiveReviewOf,
+  liveReviewPressOf,
+  liveReviewWaitingOf
+} from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { settle } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import { Act } from "@inventory/review/Draft/values/Act.value"
+import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 
 import { emptyTable, importId, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
 import { modelWorld } from "../support/modelWorld.ts"
+import { installTabStorage } from "../support/tabStorage.ts"
 
 beforeEach(() => {
   vi.stubGlobal("window", new EventTarget())
@@ -51,14 +60,17 @@ const memberNamed = (name: string) =>
 const ana = memberNamed("ana")
 const ben = memberNamed("ben")
 
+type SaveCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["DecideRow"]>
 type ReviewCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>
 
 /** Ana's page on an import, each of its reviews read when it is asked for and answered when the test lets it land. */
 const opened = Effect.gen(function* () {
+  yield* installTabStorage()
   const world = yield* modelWorld({ importId, table: emptyTable, owner: ana, members: [ana, ben] })
   const sender = yield* world.memberAs(ana)
   const colleague = yield* world.memberAs(ben)
   const refusing = yield* Ref.make(false)
+  const demoted = yield* Ref.make(false)
   const rowsOnTheWay = yield* Ref.make(false)
   const rowsArrive = yield* Deferred.make<void>()
   const out: Array<{ readonly lands: Deferred.Deferred<void>; readonly ended: Deferred.Deferred<void> }> = []
@@ -84,6 +96,12 @@ const opened = Effect.gen(function* () {
         ),
         Effect.ensuring(Deferred.succeed(one.ended, undefined))
       )
+    }),
+    DecideRow: Effect.fnUntraced(function* (
+      ...pressed: Parameters<typeof sender.DecideRow>
+    ): Effect.fn.Return<Effect.Success<SaveCall>, Effect.Error<SaveCall>, Effect.Services<SaveCall>> {
+      if (yield* Ref.get(demoted)) return yield* NotPermitted.make({ required: "editor" })
+      return yield* Effect.tap(sender.DecideRow(...pressed), () => world.drain)
     }),
     // Every act is heard twice under its number, as a group's is: once counted, and once its rows have arrived.
     ImportActs: Struct.assign(sender.ImportActs, {
@@ -134,6 +152,34 @@ const opened = Effect.gen(function* () {
     rowsOnTheWay,
     /** The rows arrive: each act is heard again under the same number. */
     rowsArrive: Deferred.succeed(rowsArrive, undefined).pipe(Effect.andThen(heard)),
+    /** While true, Ana may not decide any more: each of her saves is refused. */
+    demoted,
+    /** Ana leaves a row out on this page, and its save is on the way or read back. */
+    pressed: (row: number) =>
+      Effect.andThen(
+        Effect.sync(() =>
+          registry.set(
+            liveReviewPressOf(importId),
+            Act.cases.Row.make({
+              type: "Row",
+              step: `ana-${row}`,
+              row: `row-${row}`,
+              label: `Leave out row ${row}`,
+              decision: ReviewDecision.make({ place: { kind: "LeftOut", wasKept: false } })
+            })
+          )
+        ),
+        heard
+      ),
+    /** How many of Ana's decisions are not saved. */
+    unsaved: () => registry.get(liveReviewWaitingOf(importId)),
+    /** Lets only the review asked for last land. */
+    landLast: Effect.suspend(() =>
+      O.match(A.last(out), {
+        onNone: () => Effect.void,
+        onSome: ({ lands, ended }) => Deferred.succeed(lands, undefined).pipe(Effect.andThen(Deferred.await(ended)))
+      })
+    ).pipe(Effect.andThen(settle)),
     /** How many reviews were asked for so far. */
     asked: () => out.length,
     /** How many times the import's own view was. */
@@ -360,5 +406,87 @@ it.effect(
     askImportAgain({ registry: page.registry, id: importId })
     yield* settle
     expect(page.asked()).toBe(2)
+  })
+)
+
+it.effect(
+  "is asked for once for a decision made here: the read its save brings, though the page hears the act as well",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* page.pressed(2)
+    expect(page.asked()).toBe(2)
+    yield* page.land
+    yield* page.rowsArrive
+    expect([shown(page.registry), page.unsaved()]).toEqual([{ change: O.some(1), waiting: false }, 0])
+    expect(page.asked()).toBe(2)
+  })
+)
+
+it.effect(
+  "is asked for once more when a colleague decides after the read of a save here has left",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* page.pressed(2)
+    yield* page.decided(3)
+    expect(page.asked()).toBe(2)
+    yield* page.land
+    expect(page.asked()).toBe(3)
+    yield* page.land
+    expect(shown(page.registry)).toEqual({ change: O.some(2), waiting: false })
+    expect(page.asked()).toBe(3)
+  })
+)
+
+it.effect(
+  "is asked for again after a save where a request from before it is still out",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    page.registry.refresh(importReviewOf(importId))
+    yield* settle
+    yield* page.pressed(2)
+    expect(page.asked()).toBe(3)
+    yield* page.landLast
+    expect(page.asked()).toBe(4)
+    yield* page.land
+    expect(shown(page.registry)).toEqual({ change: O.some(1), waiting: false })
+  })
+)
+
+it.effect(
+  "is asked for again when a save is refused",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* Ref.set(page.demoted, true)
+    yield* page.pressed(2)
+    expect([page.asked(), page.unsaved()]).toEqual([2, 1])
+  })
+)
+
+it.effect(
+  "is asked for again where a save's own read lands over a newer one that left after it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* page.pressed(2)
+    yield* page.decided(3)
+    page.registry.refresh(importReviewOf(importId))
+    yield* settle
+    yield* page.landLast
+    expect(shown(page.registry)).toEqual({ change: O.some(2), waiting: false })
+    expect(page.asked()).toBe(3)
+    yield* page.land
+    expect(page.asked()).toBe(4)
+    yield* page.land
+    expect(shown(page.registry)).toEqual({ change: O.some(2), waiting: false })
+    expect(page.asked()).toBe(4)
   })
 )

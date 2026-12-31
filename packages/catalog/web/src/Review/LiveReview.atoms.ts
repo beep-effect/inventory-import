@@ -105,7 +105,7 @@ import { ActHeld, ActNotSaved, ActWaiting, ReviewActEntry } from "../Draft/value
 import { Side } from "../Draft/values/Side.value.ts"
 import { SinceDecided } from "../Draft/values/SinceDecided.value.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
-import { askImportAgain, followedReview, importReviewOf } from "../Import/Imports.atoms.ts"
+import { askImportAgain, countReviewsLeft, followedReview, importReviewOf } from "../Import/Imports.atoms.ts"
 import { askedOnce, askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
@@ -255,14 +255,22 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
 /**
  * The decisions drawn in the active Review, including the presses still on this tab.
  *
+ * **Details**
+ *
+ * Kept as the same object while they hold the same values. A press on its way changes its place in the queue several
+ * times, and is then in the read as well: each builds these decisions anew, and every row is worked out from them.
+ *
  * @category constructors
  */
 export const liveReviewDecisionsOf = perKey((id: ImportId) =>
-  Atom.readable((get) =>
-    get(importReviewOf(id)).pipe(
-      AsyncResult.value,
-      O.map((read) => shownWith({ read, queue: get(keptQueue(id)) }))
-    )
+  Atom.withEquality(
+    Atom.readable((get) =>
+      get(importReviewOf(id)).pipe(
+        AsyncResult.value,
+        O.map((read) => shownWith({ read, queue: get(keptQueue(id)) }))
+      )
+    ),
+    Eq.asEquivalence()
   )
 )
 
@@ -739,6 +747,26 @@ const askAgain = ({ registry, id }: { readonly registry: Registry; readonly id: 
   registry.refresh(history(id))
 }
 
+/**
+ * Asks again for what a saved act changed besides the review, which its save brought. The review is asked for as well
+ * where a request for it is still out, whose answer can be from before the act and would take the act's row back, and
+ * where one left after the save's own read (`left` counts those before it), whose newer answer that read has replaced.
+ */
+const askAfterSave = ({
+  registry,
+  id,
+  left
+}: {
+  readonly registry: Registry
+  readonly id: ImportId
+  readonly left: number
+}): void => {
+  if (registry.get(importReviewOf(id)).waiting || countReviewsLeft({ registry, id }) > left)
+    return askAgain({ registry, id })
+  importViewOf(id).askAgain(registry, O.none())
+  registry.refresh(history(id))
+}
+
 const isGroupUndo = QueuedCommand.guards.UndoGroup
 
 /**
@@ -1085,12 +1113,14 @@ const runQueue = apiRuntime.fn<Input>()(
       const sent = yield* catalogModel
         .ask((client) =>
           attemptQueuedReviewAct({ client, act }).pipe(
-            Effect.flatMap((receipt) =>
-              Effect.map(wholeReview({ client, importId: id, atLeast: receipt.commits }), (read) => ({
+            Effect.flatMap((receipt) => {
+              const left = countReviewsLeft({ registry, id })
+              return Effect.map(wholeReview({ client, importId: id, atLeast: receipt.commits }), (read) => ({
                 read,
+                left,
                 change: receipt.reply.change
               }))
-            )
+            })
           )
         )
         .pipe(Effect.result)
@@ -1108,7 +1138,11 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         )
       )
-      if (stillHere()) askAgain({ registry, id })
+      if (stillHere())
+        Result.match(sent, {
+          onFailure: () => askAgain({ registry, id }),
+          onSuccess: ({ left }) => askAfterSave({ registry, id, left })
+        })
       return Result.isSuccess(sent) || QueuedActRefused.is(sent.failure)
     })
 
@@ -1166,7 +1200,7 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
     Atom.readable((get) => {
       const open = () => dispatch({ id, request: RunOpen.make({}), registry: get.registry })
       get.subscribe(queueKey(id), open, { immediate: true })
-      const heard = followedReview({ get, id, reached: ({ place }) => place.change })
+      const heard = followedReview({ get, id, reached: ({ place }) => place.change, sending: sendingOf(id) })
       // An answer held from before is asked for again once, also where the watch has no act to say.
       heard(0)
       // At once too: an act heard while the step was left is held by the watch, and is not said again.
