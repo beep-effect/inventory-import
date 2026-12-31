@@ -7,6 +7,7 @@
 import { expect, it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -15,6 +16,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -158,7 +161,7 @@ const alreadyMember = S.encodeEffect(AddPersonOutcome)(
   Effect.orDie
 )
 
-type Reply = Response | Effect.Effect<Response>
+type Reply = Response | Effect.Effect<Response, HttpClientError.HttpClientError>
 type Call = {
   readonly path: string
   readonly response: Reply
@@ -474,24 +477,77 @@ it.effect(
   })
 )
 
+/** Run the whole seed on a site already founded, after the given requests of the wait for it. */
+const seededAfter = (waiting: ReadonlyArray<Call>) =>
+  scenario([
+    ...waiting,
+    ...conflict.pipe(foundings, A.drop(siteUp.length)),
+    ...openPrairie(prairieRoster),
+    { ...addMarcus, response: alreadyMember },
+    get({ actor: prairieAdmin.actor, roster: prairieRoster }),
+    addPriya,
+    get({ actor: prairieAdmin.actor, roster: [priya, dana, marcus] }),
+    ...seedNorthline()
+  ]).pipe(withRosterRetries)
+
+/** Expect the sign-in's ready route to be asked, and never answer it. */
+const unanswered: Call = { ...probe({ path: "/api/auth/ok", status: 200 }), response: Effect.never }
+
+/** Expect the sign-in's ready route to be asked, and refuse the connection. */
+const unreachable: Call = {
+  ...unanswered,
+  response: Effect.fail(
+    new HttpClientError.HttpClientError({
+      reason: new HttpClientError.TransportError({ request: HttpClientRequest.get(origin) })
+    })
+  )
+}
+
 it.effect(
   "waits before signing in while a new site answers not found",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {
-    const lines = yield* scenario([
-      // Sign-in's route answers on the third ask, the founding route on its second.
+    // Sign-in's route answers on the third ask, the founding route on its second.
+    const lines = yield* seededAfter([
       probe({ path: "/api/auth/ok", status: 404 }),
       probe({ path: "/api/auth/ok", status: 404 }),
       probe({ path: "/api/auth/ok", status: 200 }),
       probe({ path: found, status: 404 }),
-      ...conflict.pipe(foundings, A.drop(1)),
-      ...openPrairie(prairieRoster),
-      { ...addMarcus, response: alreadyMember },
-      get({ actor: prairieAdmin.actor, roster: prairieRoster }),
-      addPriya,
-      get({ actor: prairieAdmin.actor, roster: [priya, dana, marcus] }),
-      ...seedNorthline()
-    ]).pipe(withRosterRetries)
+      probe({ path: found, status: 405 })
+    ])
     expect(lines).toContain("Prairie (org_prairie)")
+  })
+)
+
+it.effect(
+  "asks again after a first request that is too slow or cannot connect",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {
+    for (const first of [unanswered, unreachable]) {
+      const lines = yield* seededAfter([first, ...siteUp])
+      expect(lines).toContain("Prairie (org_prairie)")
+    }
+  })
+)
+
+it.effect(
+  "stops waiting after two minutes, both routes together, and says what it last saw",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    // A request waits thirty seconds and the next follows two later, so the limit ends the fourth.
+    for (const { calls, path } of [
+      { calls: A.replicate(unanswered, 4), path: "/api/auth/ok" },
+      {
+        calls: [unanswered, ...A.take(siteUp, 1), ...A.replicate({ ...unanswered, path: found }, 3)],
+        path: found
+      }
+    ]) {
+      const started = yield* Clock.currentTimeMillis
+      const refused = yield* scenario(calls).pipe(withRosterRetries, Effect.result)
+      assertFailure(
+        refused,
+        CommandFailed.make({ message: `The site did not answer ${path}: the last request could not be completed.` })
+      )
+      const ended = yield* Clock.currentTimeMillis
+      expect(ended - started).toBe(120_000)
+    }
   })
 )
 
