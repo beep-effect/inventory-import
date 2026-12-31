@@ -747,6 +747,16 @@ const askAgain = ({ registry, id }: { readonly registry: Registry; readonly id: 
   registry.refresh(history(id))
 }
 
+/**
+ * Asks again for what a saved act changed besides the review, which its save brought. The review is asked for only
+ * where an earlier request for it is still out: its answer can be from before the act, and would take the act's row back.
+ */
+const askAfterSave = ({ registry, id }: { readonly registry: Registry; readonly id: ImportId }): void => {
+  if (registry.get(importReviewOf(id)).waiting) return askAgain({ registry, id })
+  importViewOf(id).askAgain(registry, O.none())
+  registry.refresh(history(id))
+}
+
 const isGroupUndo = QueuedCommand.guards.UndoGroup
 
 /**
@@ -1116,7 +1126,7 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         )
       )
-      if (stillHere()) askAgain({ registry, id })
+      if (stillHere()) (Result.isSuccess(sent) ? askAfterSave : askAgain)({ registry, id })
       return Result.isSuccess(sent) || QueuedActRefused.is(sent.failure)
     })
 
@@ -1174,7 +1184,7 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
     Atom.readable((get) => {
       const open = () => dispatch({ id, request: RunOpen.make({}), registry: get.registry })
       get.subscribe(queueKey(id), open, { immediate: true })
-      const heard = followedReview({ get, id, reached: ({ place }) => place.change })
+      const heard = followedReview({ get, id, reached: ({ place }) => place.change, sending: sendingOf(id) })
       // An answer held from before is asked for again once, also where the watch has no act to say.
       heard(0)
       // At once too: an act heard while the step was left is held by the watch, and is not said again.

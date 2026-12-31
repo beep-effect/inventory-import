@@ -389,7 +389,12 @@ interface ReviewFollower {
   readonly id: ImportId
   /** The mark a review has reached, of the kind the follower hears. */
   readonly reached: (read: WholeReview) => number
+  /** Whether this tab is sending acts whose saves bring a review of their own, which a mark heard meanwhile waits for. */
+  readonly sending: Atom.Atom<boolean>
 }
+
+/** For a follower that hears nothing this tab's own acts bring a review for. */
+const nothingSent = Atom.make(false)
 
 /** The newest mark heard and not yet looked for in an answer, and how many requests had left when it was heard. */
 interface MarkWaiting {
@@ -408,6 +413,9 @@ interface MarkWaiting {
  * page held before the follower was mounted is asked for again whatever it has reached, and so is one whose request
  * left in an earlier look: what changed in between was not heard.
  *
+ * While this tab sends its own acts, each save brings the review read after it. A mark heard meanwhile, most often that
+ * act's own, is compared once the sending has stopped.
+ *
  * **Gotchas**
  *
  * Only for what carries a number the review names. An item changed elsewhere, the writing's progress and a suggestion
@@ -415,7 +423,7 @@ interface MarkWaiting {
  *
  * @category constructors
  */
-export const followedReview = ({ get, id, reached }: ReviewFollower): ((mark: number) => void) => {
+export const followedReview = ({ get, id, reached, sending }: ReviewFollower): ((mark: number) => void) => {
   const { registry } = get
   const review = importReviewOf(id)
   const left = registry.get(reviewsLeft(id))
@@ -435,7 +443,7 @@ export const followedReview = ({ get, id, reached }: ReviewFollower): ((mark: nu
     AsyncResult.isSuccess(now) &&
     reached(now.value) >= mark
   const settle = (): void => {
-    if (!mounted || O.isNone(waiting)) return
+    if (!mounted || O.isNone(waiting) || registry.get(sending)) return
     const now = registry.get(review)
     if (now.waiting || AsyncResult.isInitial(now)) return
     const heard = waiting.value
@@ -452,6 +460,9 @@ export const followedReview = ({ get, id, reached }: ReviewFollower): ((mark: nu
     },
     { immediate: true }
   )
+  get.subscribe(sending, (now) => {
+    if (!now && O.isSome(waiting)) later(registry, settle)
+  })
   get.addFinalizer(() => {
     mounted = false
   })
@@ -487,7 +498,7 @@ export const followMatchReviewOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
       let last = O.none<number>()
-      const heard = followedReview({ get, id, reached: matchingRead })
+      const heard = followedReview({ get, id, reached: matchingRead, sending: nothingSent })
       get.subscribe(
         importMatching.shown(id),
         (reported) => {
