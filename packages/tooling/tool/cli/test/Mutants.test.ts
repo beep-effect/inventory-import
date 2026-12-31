@@ -38,6 +38,7 @@ import {
   MutantsFile,
   PackageFile,
   SampleEntry,
+  SuiteFailure,
   TestCase,
   TestFile,
   TrialClass,
@@ -716,6 +717,52 @@ const proofFails =
       })
     )
 
+/** What broke a set-up: the describe block it is of, or none for the file's own, and the file, the stories by default. */
+interface BrokenSetUp {
+  readonly suite: O.Option<string>
+  readonly said: string
+  readonly file?: string
+  /** Whether the JUnit report has it; it does unless told. */
+  readonly inReport?: boolean
+  /** How its one test ended; skipped unless told. */
+  readonly status?: TestCase["status"]
+}
+const notPermitted: BrokenSetUp = { suite: O.some("selling"), said: "NotPermitted" }
+
+/** The tests' own answer, but for one file: failed with no message, its one test in "selling" skipped unless told. */
+const setUpFails =
+  ({ suite, said, file = storyFile, inReport = true, status = "skipped" }: BrokenSetUp): Answer =>
+  (one) =>
+    Effect.map(asVitestDoes(one), (given) =>
+      Vitest.Answer.cases.Completed.make({
+        report: O.map(given.report, (report) =>
+          VitestReport.make({
+            testResults: A.map(report.testResults, (each) =>
+              each.name === `${one.copy}/${file}`
+                ? TestFile.make({
+                    name: each.name,
+                    status: "failed",
+                    message: "",
+                    assertionResults: [
+                      TestCase.make({
+                        title: "a sale is labelled sold",
+                        fullName: "shop selling a sale is labelled sold",
+                        ancestorTitles: ["shop", "selling"],
+                        status,
+                        failureMessages: []
+                      })
+                    ]
+                  })
+                : each
+            )
+          })
+        ),
+        failures: inReport ? [SuiteFailure.make({ file: `${one.copy}/${file}`, suite, said })] : [],
+        exit: 1,
+        tail: ""
+      })
+    )
+
 mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
   it.effect(
     "each run is given its proof and every story file, and a story file that did not run gives no result",
@@ -766,6 +813,110 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
       expect(result.report.failed).toBe(true)
       expect(ranLine(result, "sell-label")).toEqual([
         "out: sell-label                           error        #s  error       Shop: did not load: SyntaxError: x"
+      ])
+    })
+  )
+
+  // The shapes below are vitest 5.1.2's own: a describe block whose `beforeAll` failed leaves its file failed with no
+  // message and its tests skipped, and only the JUnit report has the error. The first is `found-role` on the access
+  // model's People.test.ts.
+  it.effect(
+    "a file whose set-up failed is a story that noticed: beside a proof naming the rule the mutant is held by the rule",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-negative"), baseline: false },
+        { files: tree, answer: setUpFails(notPermitted) }
+      )
+      expect(result.report.failed).toBe(false)
+      expect(ranLine(result, "sell-negative")).toEqual([
+        "out: sell-negative                        rule         #s  same        NeverNegative (Sell violated)"
+      ])
+    })
+  )
+
+  it.effect(
+    "a file whose set-up failed, with no proof failing, is held by a story, named as a set-up",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), baseline: false },
+        { files: tree, answer: setUpFails(notPermitted) }
+      )
+      expect(result.report.failed).toBe(false)
+      expect(ranLine(result, "sell-label")).toEqual([
+        'out: sell-label                           story        #s  same        Shop: the set-up of "selling" failed'
+      ])
+    })
+  )
+
+  it.effect(
+    "a file's own set-up that failed is held by a story too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), baseline: false },
+        { files: tree, answer: setUpFails({ suite: O.none(), said: "Error: file set-up" }) }
+      )
+      expect(ranLine(result, "sell-label")).toEqual([
+        "out: sell-label                           story        #s  same        Shop: the set-up of the file failed"
+      ])
+    })
+  )
+
+  it.effect(
+    "a proof whose set-up failed names no rule, so a rule's mutant is held by less",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-negative"), baseline: false },
+        { files: tree, answer: setUpFails({ ...notPermitted, file: proofFile }) }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(ranLine(result, "sell-negative")).toEqual([
+        'out: sell-negative                        proof        #s  weaker      the set-up of "selling" failed: NotPermitted'
+      ])
+    })
+  )
+
+  it.effect(
+    "a set-up out of time notices nothing, and fails the run",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), baseline: false },
+        {
+          files: tree,
+          answer: setUpFails({ ...notPermitted, said: "HookTimeoutError: Hook timed out in 60000ms." })
+        }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(ranLine(result, "sell-label")).toEqual([
+        'out: sell-label                           timeout      #s  timeout     ran out of time, and counted as nothing: Shop: the set-up of "selling" failed'
+      ])
+    })
+  )
+
+  it.effect.each([
+    { name: "its tear-down failed after its test passed", status: "passed" as const, inReport: true },
+    { name: "its worker died with its test pending", status: "pending" as const, inReport: true },
+    { name: "no report has the error", status: "skipped" as const, inReport: false }
+  ])(
+    "a file that loaded and failed outside its tests and set-ups gives no result: $name",
+    Effect.fnUntraced(function* ({ status, inReport }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), baseline: false },
+        { files: tree, answer: setUpFails({ ...notPermitted, inReport, status }) }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(ranLine(result, "sell-label")).toEqual([
+        "out: sell-label                           error        #s  error       Shop: failed outside its tests:"
+      ])
+    })
+  )
+
+  it.effect(
+    "the baseline fails when a file's set-up does",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run({ sample: true }, { files: tree, answer: setUpFails(notPermitted) })
+      expect(result.report.failed).toBe(true)
+      expect(result.lines).toEqual([
+        'err: BASELINE FAILS for test/Shop.prove.test.ts (# s): story Shop: the set-up of "selling" failed\nevery mutant would look held; nothing more is run'
       ])
     })
   )

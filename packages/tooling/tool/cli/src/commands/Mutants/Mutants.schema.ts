@@ -13,6 +13,7 @@
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
@@ -496,6 +497,11 @@ export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol 
   {
     title: text("The test's own title"),
     fullName: text("Its title under its describe blocks"),
+    ancestorTitles: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The titles of its describe blocks, the outermost first" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    ),
     status: TestStatus.pipe(S.annotateKey({ description: "How it ended" })),
     failureMessages: S.OptionFromNullOr(S.String).pipe(
       S.Array,
@@ -511,7 +517,7 @@ export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol 
 
 export declare namespace TestCase {
   /**
-   * `TestCase` as it is written: a title or a failure left out reads as none.
+   * `TestCase` as it is written: a title, a describe block or a failure left out reads as none.
    *
    * @see {@link TestCase} for the schema that checks fields such as `title` and `fullName`
    * @category models
@@ -519,6 +525,7 @@ export declare namespace TestCase {
   export interface Encoded {
     readonly title?: string
     readonly fullName?: string
+    readonly ancestorTitles?: ReadonlyArray<string>
     readonly status: TestStatus.Encoded
     readonly failureMessages?: ReadonlyArray<string | null>
   }
@@ -538,7 +545,7 @@ export class TestFile extends S.Class<TestFile, { readonly brand: unique symbol 
   {
     name: S.String.pipe(S.annotateKey({ description: "The file's absolute path" })),
     status: FileStatus.pipe(S.annotateKey({ description: "How it ended" })),
-    message: text("Why the file failed when no test did: it did not load"),
+    message: text("The file's own error: it did not load, or a hook outside every describe block failed"),
     assertionResults: S.Array(TestCase).pipe(
       S.annotateKey({ description: "Its tests" }),
       S.withConstructorDefault(Effect.succeed([])),
@@ -560,6 +567,42 @@ export declare namespace TestFile {
     readonly status: FileStatus.Encoded
     readonly message?: string
     readonly assertionResults?: ReadonlyArray<TestCase.Encoded>
+  }
+}
+
+/**
+ * An error of a test file, or of one describe block of it, outside its tests
+ *
+ * **Details**
+ *
+ * A `beforeAll` or an `afterAll` that failed. Vitest's JSON report names no describe block that failed this way: its
+ * tests are only skipped there. The JUnit report keeps the error.
+ *
+ * @see {@link SuiteFailure.Encoded} for fields such as `file` and `said`
+ * @category models
+ */
+export class SuiteFailure extends S.Class<SuiteFailure, { readonly brand: unique symbol }>($I.id("SuiteFailure"))(
+  {
+    file: S.String.pipe(S.annotateKey({ description: "The test file's path, as the report names it" })),
+    suite: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The describe block's own title; none where the hook is the file's" })
+    ),
+    said: S.String.pipe(S.annotateKey({ description: "The error's name and message" }))
+  },
+  { description: "An error of a test file, or of one describe block of it, outside its tests" }
+) {}
+
+export declare namespace SuiteFailure {
+  /**
+   * The encoded form accepted by the `SuiteFailure` schema.
+   *
+   * @see {@link SuiteFailure} for the schema that checks fields such as `file` and `said`
+   * @category models
+   */
+  export interface Encoded {
+    readonly file: string
+    readonly suite: O.Option<string>
+    readonly said: string
   }
 }
 
