@@ -176,6 +176,8 @@ interface Device {
   readonly unproved: MutableRef.MutableRef<O.Option<UnopenedBecause>>
   /** The nonces of earlier proofs in the private database. One the browser cleared holds none. */
   readonly nonces: MutableRef.MutableRef<ReadonlyArray<string>>
+  /** The proofs of the storage that were begun, in their order. */
+  readonly proofs: ReadonlyArray<Start>
   /** Whether the worker opened the saved work for writing. */
   readonly access: MutableRef.MutableRef<OwnerAccess>
   /** The scopes whose file was erased, and whether the next erasing ends in a failure after it. */
@@ -677,6 +679,7 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
   const unopened = MutableRef.make(O.none<UnopenedBecause>())
   const unproved = MutableRef.make(O.none<UnopenedBecause>())
   const nonces = MutableRef.make<ReadonlyArray<string>>([enrollment.grant])
+  const begun: Array<Start> = []
   const access = MutableRef.make<OwnerAccess>("Writing")
   const erase = (scope: ProgressScope) => {
     erased.push(scope)
@@ -718,6 +721,7 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
         post({ data: "Unavailable", ports: [] })
       }
       if (!Start.guards.Serve(start)) {
+        begun.push(start)
         const asked = proofs.pass.pipe(Effect.andThen(allowed({ post, check: "CheckRead" })))
         const verified = () => post({ data: "Verified", ports: [] })
         const answer = (ok: boolean) =>
@@ -820,6 +824,7 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
     kept,
     unproved,
     nonces,
+    proofs: begun,
     workers,
     commands,
     shared,
@@ -926,8 +931,14 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
     hearLate,
     close: () => page.dispatchEvent(new Event("pagehide")),
     look: () => page.dispatchEvent(new Event("focus")),
-    disconnect: () => page.dispatchEvent(new Event("offline")),
-    reconnect: () => page.dispatchEvent(new Event("online")),
+    disconnect: () => {
+      MutableRef.set(online, false)
+      page.dispatchEvent(new Event("offline"))
+    },
+    reconnect: () => {
+      MutableRef.set(online, true)
+      page.dispatchEvent(new Event("online"))
+    },
     round: () => A.forEach(rounds, (act) => act()),
     isSeen: (now) => {
       MutableRef.set(seen, now)

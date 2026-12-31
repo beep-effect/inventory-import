@@ -166,7 +166,8 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
       return row
     })
   )
-  const access = yield* activate({ row, acceptsLastSave: false })
+  // Work kept from an earlier preparation stays open on a full disk. Without any, the promise to keep work needs room.
+  const access = yield* activate({ row, acceptsLastSave: O.isSome(row.revision) })
   yield* forgetOlderShells(shell)
   return { access, persistent }
 })

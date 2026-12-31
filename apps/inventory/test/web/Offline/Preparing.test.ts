@@ -6,6 +6,7 @@
  */
 
 import { afterEach, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as MutableRef from "effect/MutableRef"
@@ -20,7 +21,7 @@ import { SignInFeatures } from "@inventory/access-contract/Session/values/SignIn
 import { changedKey } from "@inventory/access-web/Session/Session.data"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import type { UnopenedBecause } from "@inventory/catalog-local/Draft"
-import { Enrollment } from "@inventory/catalog-local/Draft"
+import { Enrollment, Start } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
 
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
@@ -358,13 +359,27 @@ it.live.each<{
 
 // Breaks when a preparation takes an earlier proof for its own: it would promise to keep work it has no room for.
 it.live(
-  "prepares nothing where there is no room to write",
+  "prepares nothing where there is no room to write and no work is kept",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const browser = yield* preparedBrowser
+    yield* browser.device.amend((row) => Prepared.make(Struct.assign(row, { file: O.none(), revision: O.none() })))
     withoutRoom(browser)
     const problem = yield* browser.prepare({ member, view }).pipe(Effect.flip, Effect.orDie)
     expect(problem.reason).toBe("Storage")
     expect(O.map(browser.device.row(), ({ locked }) => locked)).toEqual(O.some(true))
+  })
+)
+
+// Breaks when Prepare, pressed again on a full disk, locks the work this browser already keeps.
+it.live(
+  "keeps the last save open where it is prepared again without room to write",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+    const browser = yield* preparedBrowser
+    const { device } = browser
+    withoutRoom(browser)
+    const { access } = yield* browser.prepare({ member, view })
+    expect(access.row.file).toEqual(O.some(device.draftId))
+    expect(O.map(device.row(), ({ locked }) => locked)).toEqual(O.some(false))
   })
 )
 
@@ -388,6 +403,21 @@ it.live.each([
     yield* reading.release
     expect((yield* Fiber.join(checking)).reason).toBe(reason)
     expect(O.map(device.row(), ({ locked }) => locked)).toEqual(O.some(true))
+  })
+)
+
+// Breaks when the storage is proved a second time for somebody who may not see the work: the true reason waits for it.
+it.live(
+  "looks for no last save where a sign-out was confirmed during the first proof",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const { device, recheck } = yield* preparedBrowser
+    const writing = device.holdProof()
+    const checking = yield* Effect.forkChild(recheck({ resume: false }).pipe(Effect.flip, Effect.orDie))
+    yield* writing.reached
+    yield* device.amend((row) => Prepared.make(Struct.assign(row, { signingOut: true })))
+    yield* writing.release
+    expect((yield* Fiber.join(checking)).reason).toBe("Locked")
+    expect(A.map(device.proofs, Start.guards.WriteProbe)).toEqual([true])
   })
 )
 
