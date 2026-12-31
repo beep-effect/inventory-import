@@ -39,8 +39,8 @@ PGlite runs a statement in memory and copies the changed files to IndexedDB afte
 statement. From that refusal on, the driver copies nothing more and every transaction fails with the same reason, so
 the last saved state stays the last.
 
-Each statement is copied by itself, so a disk can fill in the middle of a transaction. The rollback is then refused too,
-and the transaction still fails with the reason of the first refusal.
+A transaction is copied once, after its commit, and answers only when that copy is stored. A disk that fills then, or a
+tab that closes, leaves the save before it whole. A statement outside a transaction is copied by itself.
 
 | Call | What it does |
 | --- | --- |
