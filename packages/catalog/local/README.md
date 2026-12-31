@@ -30,6 +30,10 @@ Each answer names its reason in one word. None carries a value, a statement or a
 | | `Unreadable` | The stored draft is damaged. Its rows stay, and every request for it gets this answer |
 | `Owner.access` | `Reading` | The last save can be read. The disk was full when the worker last looked |
 
+When a request changes the access, the worker posts its greeting again just before the answer. So every tab knows
+whether the worker can write, also one that asked nothing. A tab that is asking who serves it takes it for its answer:
+it names the same owner.
+
 A page made before these words existed reads an answer as it did. An answer without them decodes as `Refused` and
 `Writing`.
 

@@ -491,7 +491,15 @@ const serving = (input: {
       (first) => first === worker
     )
   const say = (reply: Reply) => channel.postMessage(Effect.runSync(Reply.encodeEffect(reply)))
-  const hello = () => Reply.cases.Owner.make({ enrollment, owner, applied: 0, access: MutableRef.get(access) })
+  const greeted = access.pipe(MutableRef.get, MutableRef.make)
+  const hello = () => {
+    MutableRef.set(greeted, MutableRef.get(access))
+    return Reply.cases.Owner.make({ enrollment, owner, applied: 0, access: MutableRef.get(access) })
+  }
+  // The real worker tells every tab of a change of its access before the reply that brought it.
+  const tellAccess = () => {
+    if (MutableRef.get(greeted) !== MutableRef.get(access)) say(hello())
+  }
   const answer = (request: Request) => {
     const { command, id, tab } = request
     const told = MutableRef.get(refuses)(command)
@@ -526,6 +534,7 @@ const serving = (input: {
           sharing,
           kept: MutableRef.get(kept)
         })
+      tellAccess()
       say(
         refusal.pipe(
           MutableRef.get,

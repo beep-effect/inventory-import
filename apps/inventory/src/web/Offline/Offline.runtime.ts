@@ -949,7 +949,7 @@ const reconciled = Effect.fnUntraced(function* (
     readonly saved: O.Option<Saved>
     readonly message: O.Option<string>
     readonly failed: boolean
-    /** Whether the worker opened that save without room to write. What it said before a save that arrived is over. */
+    /** Whether the worker has that save open without room to write. A refused change says so in its own words. */
     readonly lastSaveOnly: boolean
   },
   OfflineRefusal
@@ -957,7 +957,8 @@ const reconciled = Effect.fnUntraced(function* (
   const { owner, said, saving, unsaved } = input
   const result = yield* Effect.result(saving)
   if (Result.isSuccess(result))
-    return { saved: O.some(result.success), message: said, failed: false, lastSaveOnly: false }
+    // A press that changed nothing is answered as saved too, also by a worker without room to write.
+    return { saved: O.some(result.success), message: said, failed: false, lastSaveOnly: owner.access() === "Reading" }
   const { failure } = result
   if (!mayBeSaved(failure)) return yield* failure
   const saved = yield* owner.send(operation(Command.cases.Read.make({}))).pipe(

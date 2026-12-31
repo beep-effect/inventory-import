@@ -107,6 +107,9 @@ const workBeside = Effect.fnUntraced(function* (input: {
  * The reserve is made here when it is missing, and not again until the next start. Straight after a rescue the next
  * change needs its room.
  *
+ * Every tab is told when the database opens for reading only, or for writing again, before the answer to the request
+ * that changed it. A tab that asked nothing hears it too.
+ *
  * @category programs
  */
 export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
@@ -134,13 +137,13 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
   const greeting = Effect.gen(function* () {
     const access = yield* db.access
     const hello = { enrollment, owner, applied: db.applied }
-    return yield* Reply.encodeEffect(
-      Reply.cases.Owner.make({ ...hello, access: O.contains(access, "Writing") ? "Writing" : "Reading" })
-    )
+    return Reply.cases.Owner.make({ ...hello, access: O.contains(access, "Writing") ? "Writing" : "Reading" })
   })
-  const first = yield* greeting
+  const begun = yield* greeting
+  const first = yield* Reply.encodeEffect(begun)
   // What the last request found. While a rescue runs, a tab is told how things stood before it.
   const ready = MutableRef.make(first)
+  const told = MutableRef.make(begun.access)
   channel.onmessage = (event: MessageEvent<unknown>) => {
     if (event.data === "Discover") channel.postMessage(MutableRef.get(ready))
     else
@@ -164,6 +167,13 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
       Effect.catchTag("SchemaError", () => Effect.logWarning("The tabs were not told how far the shared draft is"))
     )
   })
+  // A tab hears that the database closed for writing, or opened again, before the answer that did it.
+  const tellAccess = Effect.gen(function* () {
+    const now = yield* greeting
+    const wire = yield* Reply.encodeEffect(now)
+    MutableRef.set(ready, wire)
+    if (MutableRef.getAndSet(told, now.access) !== now.access) channel.postMessage(wire)
+  })
   const beside = yield* workBeside({ start, origin, check, tell })
   const access = yield* db.access
   if (O.contains(access, "Writing")) {
@@ -186,8 +196,7 @@ export const serve = Effect.fn("PrivateDraft.owner")(function* (input: {
         Effect.succeed(Reply.cases.Failed.make({ enrollment, owner, id, tab, because: refusedBecause(cause) }))
       )
     )
-    const now = yield* greeting
-    MutableRef.set(ready, now)
+    yield* tellAccess
     const wire = yield* Reply.encodeEffect(result)
     channel.postMessage(wire)
     if (changes && Reply.guards.Saved(result)) {

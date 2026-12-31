@@ -31,7 +31,7 @@ import { Command, Draft } from "@inventory/catalog-local/Draft"
 import { Question } from "../../../src/web/Offline/Recovery.rules.ts"
 import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { closeTabs, openDevice, openTab, readAs, typed } from "../support/device.ts"
-import type { Tab } from "../support/offlinePage.ts"
+import type { Device, Tab } from "../support/offlinePage.ts"
 import {
   chooses,
   chosenFile,
@@ -362,6 +362,16 @@ const retryOf = ({ runtime }: Tab) =>
     O.flatMap(({ retry }) => retry)
   )
 
+/** Lets the worker find room for one kind of command, as it does after it opened the last save for writing. */
+const makesRoomFor = (input: {
+  readonly device: Pick<Device, "access" | "refuses">
+  readonly which: Parameters<typeof refuses>[0]["which"]
+}) =>
+  MutableRef.set(input.device.refuses, (command) => {
+    if (input.which(command)) MutableRef.set(input.device.access, "Writing")
+    return O.none()
+  })
+
 describe("a device without room", () => {
   // Breaks when the page calls a last save saved work, or refuses an edit before the worker had the chance to try it.
   it.live(
@@ -371,10 +381,60 @@ describe("a device without room", () => {
       MutableRef.set(device.access, "Reading")
       const tab = yield* openTab({ online: false })
       expect(seen(tab)).toMatchObject({ page: "Draft", lastSaveOnly: true })
+      makesRoomFor({ device, which: Command.guards.Continue })
       tab.runtime.send(typed(device))
       yield* tab.opened
       expect(A.countBy(device.commands, Command.guards.Continue)).toBe(1)
       expect(seen(tab)).toMatchObject({ page: "Draft", lastSaveOnly: false })
+    })
+  )
+
+  // Breaks when the page keeps what the worker said before the save: it would say that there is no room beside a file
+  // it has just saved.
+  it.live(
+    "says that a file is saved once the worker found room for it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice({ empty: true })
+      MutableRef.set(device.access, "Reading")
+      const tab = yield* openTab({ online: false })
+      makesRoomFor({ device, which: Command.guards.Stage })
+      tab.runtime.chooseFile(new File(["sku\nSHH-9574\n"], "items_clean.csv"))
+      yield* until(() => seen(tab).page === "Draft")
+      expect(seen(tab)).toEqual({ page: "Draft", says: O.none(), retry: false, lastSaveOnly: false })
+    })
+  )
+
+  // Breaks when an answer alone counts as room: a press that changes nothing is answered from a last save too.
+  it.live(
+    "still shows the last save after a press that changed nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.access, "Reading")
+      const tab = yield* openTab({ online: false })
+      const { revision } = device.draft.pipe(MutableRef.get, O.getOrThrow)
+      const undo = Command.cases.Undo.make({ id: device.draftId, revision })
+      tab.runtime.send({ id: SecureRandom.uuidV4Unsafe(), command: undo })
+      yield* tab.opened
+      expect(seen(tab)).toMatchObject({ page: "Draft", lastSaveOnly: true })
+    })
+  )
+
+  // Breaks when a second greeting, which answers a tab that is just asking who serves it, sends its press twice.
+  it.live(
+    "sends a press once where the worker tells of its access while the tab asks for it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      const worker = O.getOrThrow(A.last(device.workers))
+      const other = new BroadcastChannel(worker.channel)
+      other.onmessage = ({ data }: MessageEvent<unknown>) => {
+        if (data === "Discover") worker.announce()
+      }
+      tab.runtime.send(typed(device))
+      yield* tab.opened
+      other.close()
+      expect(A.countBy(device.commands, Command.guards.Continue)).toBe(1)
+      expect(seen(tab)).toEqual({ page: "Draft", says: O.none(), retry: false, lastSaveOnly: false })
     })
   )
 
