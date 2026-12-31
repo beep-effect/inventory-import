@@ -22,6 +22,7 @@ import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -41,6 +42,8 @@ import { sayReviewActFailure } from "@inventory/catalog-web/Draft/ReviewActFailu
 import {
   acknowledgeAct,
   applyReviewReceipt,
+  changedNothing,
+  isReadBack,
   resumeActs,
   waitingReviewPress
 } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
@@ -256,6 +259,24 @@ const keep = Effect.fnUntraced(function* ({
   return { ...tab, queue }
 })
 
+/** The tab's review is read again, and the saved acts it holds leave the queue, as the atoms do with every review. */
+const readAgain = Effect.fnUntraced(function* ({
+  on,
+  tab
+}: {
+  readonly on: Stage
+  readonly tab: Tab
+}): Effect.fn.Return<Tab> {
+  const read = yield* tab.client.ImportReview({ importId }).pipe(Effect.orDie)
+  // This read was asked for after every receipt the tab has, so it holds the acts that changed nothing as well.
+  const isHeld = P.or(isReadBack(read.place.change), changedNothing)
+  const kept = yield* keep({ on, tab, queue: A.filter(tab.queue, P.not(isHeld)) })
+  return { ...kept, read }
+})
+
+/** Whether the review a save asks for fails, for every third change: the tab then goes on with the review it had. */
+const reviewFailsAfter = (change: number): boolean => change % 3 === 0
+
 /** A press on the tab's read, queued behind the tab's earlier acts and stored before anything is sent. */
 const press = Effect.fnUntraced(function* ({
   on,
@@ -354,12 +375,13 @@ const learned = Effect.fnUntraced(function* ({
   const kept = yield* keep({ on, tab, queue: applyReviewReceipt(tab.queue, act, receipt.reply.change) })
   // The screen reads the review again once the model has the act, as the atoms do after a receipt.
   yield* on.world.drain
-  const read = yield* tab.client.ImportReview({ importId }).pipe(Effect.orDie)
+  const { change } = receipt.reply
+  const next = reviewFailsAfter(change) ? kept : yield* readAgain({ on, tab: kept })
   return {
-    ...withTab({ played, at, tab: { ...kept, read } }),
+    ...withTab({ played, at, tab: next }),
     answered,
     replayed,
-    accepted: A.append(played.accepted, { origin, act, change: receipt.reply.change, by: tab.who.id })
+    accepted: A.append(played.accepted, { origin, act, change, by: tab.who.id })
   }
 })
 
@@ -382,10 +404,9 @@ const refusedWith = Effect.fnUntraced(function* ({
   const origin = yield* originOf({ played, commandId: act.commandId })
   const rematch = yield* retryAfterRematch({ client: tab.client, act, failure: O.some(refused) })
   const disposed = dispose({ queue: tab.queue, act, refused, rematch })
-  const kept = yield* keep({ on, tab, queue: disposed.queue })
-  const read = yield* tab.client.ImportReview({ importId }).pipe(Effect.orDie)
+  const kept = yield* readAgain({ on, tab: { ...tab, queue: disposed.queue } })
   return {
-    ...withTab({ played, at, tab: { ...kept, read } }),
+    ...withTab({ played, at, tab: kept }),
     said: HashSet.add(played.said, origin),
     dropped: disposed.gone ? HashSet.add(played.dropped, origin) : played.dropped,
     origins: O.match(disposed.resent, {
@@ -460,8 +481,7 @@ const reload = Effect.fnUntraced(function* ({
   // What the reload restores is what the tab held: no act gained or lost on the way through the browser.
   expect(statesOf(queue)).toEqual(statesOf(resumeActs(tab.queue)))
   const client = yield* on.world.memberAs(tab.who)
-  const read = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
-  return withTab({ played, at, tab: { ...tab, client, read, queue } })
+  return withTab({ played, at, tab: yield* readAgain({ on, tab: { ...tab, client, queue } }) })
 })
 
 /** The model delivers what it recorded, and the tab's screen reads the review again. */
@@ -476,8 +496,7 @@ const catchUp = Effect.fnUntraced(function* ({
 }): Effect.fn.Return<Played> {
   const tab = yield* tabAt({ played, at })
   yield* on.world.drain
-  const read = yield* tab.client.ImportReview({ importId }).pipe(Effect.orDie)
-  return withTab({ played, at, tab: { ...tab, read } })
+  return withTab({ played, at, tab: yield* readAgain({ on, tab }) })
 })
 
 /** Each held act is tried again on the tab's read, as the Review step does when it opens or the person asks. */
@@ -564,6 +583,7 @@ const takeUp = Effect.fnUntraced(function* ({
     return ReviewActEntry.match(entry, {
       Waiting: (waiting) => Struct.assign(waiting, { act }),
       Sent: (sent) => Struct.assign(sent, { act }),
+      Saved: (saved) => Struct.assign(saved, { act }),
       Held: (held) => Struct.assign(held, { act }),
       NotSaved: (notSaved) => Struct.assign(notSaved, { act })
     })
@@ -635,11 +655,14 @@ const step = ({
   })
 
 /**
- * After every play, each press is in exactly one place: some tab's queue (waiting, sent, held or not saved), the acts
- * the model accepted, or let go after its refusal was said. A refused act still queued was said too.
+ * After every play, each press is in exactly one place: some tab's queue as not saved yet (waiting, sent, held or
+ * refused), the acts the model accepted, or let go after its refusal was said. A refused act still queued was said too.
  */
 const everyActIsSomewhere = (played: Played): void => {
-  const queued = A.flatMap(played.tabs, (tab) => tab.queue)
+  const queued = A.filter(
+    A.flatMap(played.tabs, (tab) => tab.queue),
+    ReviewActEntry.isUnsaved
+  )
   expect(A.filter(queued, (entry) => !HashMap.has(played.origins, entry.act.commandId))).toEqual([])
   const from = (origin: RequestId) => (commandId: RequestId) =>
     played.origins.pipe(HashMap.get(commandId), O.contains(origin))
@@ -740,7 +763,7 @@ const play = Effect.fnUntraced(function* ({
 
   // Every act has had its answer: none waits and none is out.
   const left = A.flatMap(done.tabs, (tab) => tab.queue)
-  expect(A.filter(left, (entry) => !ReviewActEntry.isRefused(entry))).toEqual([])
+  expect(A.filter(left, (entry) => ReviewActEntry.isUnsaved(entry) && !ReviewActEntry.isRefused(entry))).toEqual([])
   const learned = A.map(done.accepted, (entry) => entry.act.commandId)
   expect(A.dedupe(learned)).toEqual(learned)
 

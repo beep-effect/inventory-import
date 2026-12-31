@@ -25,9 +25,12 @@ import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules
 
 import { $I } from "../internal/identity.ts"
 import { sendNextAct } from "./ReviewActQueue.rules.ts"
-import { ReviewActEntry } from "./values/ReviewActEntry.value.ts"
+import { ReviewActEntry, ReviewActState } from "./values/ReviewActEntry.value.ts"
 import type { ReviewActSend } from "./values/ReviewActSend.value.ts"
 import { StoredReviewQueue } from "./values/StoredReviewQueue.value.ts"
+
+const isSent = ReviewActState.is.Sent
+const isSaved = ReviewActState.is.Saved
 
 const oldStates: R.ReadonlyRecord<string, string> = {
   waiting: "Waiting",
@@ -36,28 +39,44 @@ const oldStates: R.ReadonlyRecord<string, string> = {
   notSaved: "NotSaved"
 }
 
+interface StoredObject {
+  readonly [x: PropertyKey]: unknown
+}
+
+/** Stored text with each entry that is an object rewritten, or the text as it is where it holds no list. */
+const rewriteEntries =
+  (rewrite: (entry: StoredObject) => StoredObject) =>
+  (text: string): string =>
+    O.match(UnknownValue.FromJson.decodeUnknownOption(text), {
+      onNone: () => text,
+      onSome: (value) => {
+        if (!A.isArray(value)) return text
+        const rewritten = UnknownValue.FromJson.encodeOption(
+          A.map(value, (entry) => (P.isReadonlyObject(entry) ? rewrite(entry) : entry))
+        )
+        return O.isSome(rewritten) ? rewritten.value : text
+      }
+    })
+
+/** An entry under the state names of now. */
+const renamed = (entry: StoredObject): StoredObject => {
+  if (typeof entry.state !== "string") return entry
+  return O.match(R.get(oldStates, entry.state), { onNone: () => entry, onSome: (state) => ({ ...entry, state }) })
+}
+
+/**
+ * A saved act is written as sent, with its change beside it. A page of an older build knows no saved acts and would
+ * refuse the whole queue for one. It reads this one as sent and sends it again under its id, which records nothing.
+ */
 const QueueText = S.String.pipe(
   S.decodeTo(
     S.String,
     SchemaTransformation.transform({
-      decode: (text) =>
-        O.match(UnknownValue.FromJson.decodeUnknownOption(text), {
-          onNone: () => text,
-          onSome: (value) => {
-            if (!A.isArray(value)) return text
-            const rewritten = UnknownValue.FromJson.encodeOption(
-              A.map(value, (entry) => {
-                if (!P.isReadonlyObject(entry) || typeof entry.state !== "string") return entry
-                return O.match(R.get(oldStates, entry.state), {
-                  onNone: () => entry,
-                  onSome: (state) => ({ ...entry, state })
-                })
-              })
-            )
-            return O.isSome(rewritten) ? rewritten.value : text
-          }
-        }),
-      encode: (text) => text
+      decode: rewriteEntries((stored) => {
+        const entry = renamed(stored)
+        return isSent(entry.state) && P.isNumber(entry.change) ? { ...entry, state: ReviewActState.Enum.Saved } : entry
+      }),
+      encode: rewriteEntries((entry) => (isSaved(entry.state) ? { ...entry, state: ReviewActState.Enum.Sent } : entry))
     })
   ),
   S.decodeTo(StoredReviewQueue.FromJson),
@@ -69,12 +88,12 @@ const QueueText = S.String.pipe(
 )
 
 /**
- * Review acts still awaiting settlement in saved queue text.
+ * Review acts in saved queue text that the server is not known to have. One it has stored is not among them.
  *
  * @category converting
  */
 export const pendingReviewActs = (text: string): O.Option<ReadonlyArray<ReviewActEntry>> =>
-  O.flatten(QueueText.decodeOption(text))
+  O.map(O.flatten(QueueText.decodeOption(text)), A.filter(ReviewActEntry.isUnsaved))
 
 const progressPrefix = progressKey({ organizationId: "", memberId: "", screen: "" })
 const escapedScreen = (screen: string): string =>
@@ -182,10 +201,7 @@ export const tabHasReviewActs = (input: {
           Str.startsWith(start)(screen) &&
           Str.endsWith(end)(screen) &&
           ImportId.is(Str.slice(Str.length(start), Str.length(screen) - Str.length(end))(screen)) &&
-          storage.read(key).pipe(
-            O.flatMap(QueueText.decodeOption),
-            O.exists((queue) => O.exists(queue, A.isReadonlyArrayNonEmpty))
-          )
+          storage.read(key).pipe(O.flatMap(pendingReviewActs), O.exists(A.isReadonlyArrayNonEmpty))
       )
     )
   )

@@ -51,6 +51,7 @@ import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedRevie
 import {
   ActHeld,
   ActNotSaved,
+  ActSaved,
   ActSent,
   ActWaiting,
   ReviewActEntry
@@ -888,6 +889,7 @@ const pressing = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
 })
 
 const unsaved = "A decision above the review is not saved. Settle it there, then press Import again."
+const notReadBack = "Nothing was imported yet: the import is still being read. Press Import again in a moment."
 
 describe("Import pressed while this tab still has a decision to save", () => {
   it.effect.each([
@@ -902,6 +904,13 @@ describe("Import pressed while this tab still has a decision to save", () => {
       id: importNo(71),
       why: unsaved,
       entry: (act: QueuedReviewAct) => ActSent.make({ act })
+    },
+    {
+      // Breaks when `importBlocked` takes every act in the queue for one that is not saved.
+      state: "saved and not in the review yet",
+      id: importNo(82),
+      why: notReadBack,
+      entry: (act: QueuedReviewAct) => ActSaved.make({ act, change: 4 })
     },
     {
       state: "held for the person",

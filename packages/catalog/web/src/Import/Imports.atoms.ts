@@ -335,13 +335,18 @@ export const atLeastShown = (input: {
   })
 }
 
-/** The requests for the review that have left: how many, and the page's look at it the last one left in. */
+/**
+ * The requests for the review that have left: how many of its own, and the page's look at it the last one left in. A
+ * save's own read is numbered with them in `asked`, and `landed` is the number of the one whose answer came last.
+ */
 interface ReviewsLeft {
   readonly count: number
   readonly look: unknown
+  readonly asked: number
+  readonly landed: number
 }
 const reviewsLeft = perKey((_id: ImportId) =>
-  Atom.make(() => MutableRef.make<ReviewsLeft>({ count: 0, look: null })).pipe(Atom.keepAlive)
+  Atom.make(() => MutableRef.make<ReviewsLeft>({ count: 0, look: null, asked: 0, landed: 0 })).pipe(Atom.keepAlive)
 )
 
 /**
@@ -357,6 +362,49 @@ export const countReviewsLeft = ({
   readonly registry: AtomRegistry.AtomRegistry
   readonly id: ImportId
 }): number => MutableRef.get(registry.get(reviewsLeft(id))).count
+
+/**
+ * How many reads of the review have left so far, a save's own among them.
+ *
+ * @category getters
+ */
+export const countReviewsAsked = ({
+  registry,
+  id
+}: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly id: ImportId
+}): number => MutableRef.get(registry.get(reviewsLeft(id))).asked
+
+/**
+ * Whether the review that landed last was asked for after `asked` of them had left: it then holds all that the server
+ * had answered by that time.
+ *
+ * @category predicates
+ */
+export const reviewLandedSince = ({
+  registry,
+  id,
+  asked
+}: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly id: ImportId
+  readonly asked: number
+}): boolean => MutableRef.get(registry.get(reviewsLeft(id))).landed > asked
+
+/**
+ * Numbers a read of the review as it leaves, and notes that number as its answer comes.
+ *
+ * @category combinators
+ */
+export const numberedReview =
+  ({ registry, id }: { readonly registry: AtomRegistry.AtomRegistry; readonly id: ImportId }) =>
+  <A, E, R>(read: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.suspend(() => {
+      const left = registry.get(reviewsLeft(id))
+      const { asked } = MutableRef.updateAndGet(left, (now) => ({ ...now, asked: now.asked + 1 }))
+      return Effect.tap(read, () => Effect.sync(() => MutableRef.update(left, (now) => ({ ...now, landed: asked }))))
+    })
 
 /**
  * The page's look at the review now: the registry's node of its read, a new one each time the page takes the read up
@@ -376,14 +424,16 @@ export const importReviewOf = perKey((id: ImportId) =>
     (client, get, atLeast) => {
       const { registry } = get
       return Effect.sync(() =>
-        MutableRef.update(registry.get(reviewsLeft(id)), ({ count }) => ({
-          count: count + 1,
+        MutableRef.update(registry.get(reviewsLeft(id)), (left) => ({
+          ...left,
+          count: left.count + 1,
           look: reviewLook({ registry, id })
         }))
       ).pipe(
         Effect.andThen(
           Effect.suspend(() => wholeReview({ client, importId: id, atLeast: atLeastShown({ id, get, atLeast }) }))
-        )
+        ),
+        numberedReview({ registry, id })
       )
     },
     {

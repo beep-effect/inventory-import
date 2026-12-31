@@ -47,6 +47,7 @@ import { retryQueuedReviewAct } from "@inventory/catalog-web/Draft/RetryQueuedRe
 import {
   acknowledgeAct,
   applyReviewReceipt,
+  isReadBack,
   resumeActs,
   sendNextAct,
   waitingReviewPress
@@ -429,7 +430,7 @@ it.effect(
     yield* world.drain
 
     const client = yield* world.memberAs(ana)
-    const history = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    const { stacks: history } = yield* readReviewHistory({ client, importId, atLeast: [] }).pipe(Effect.orDie)
     expect(history).toMatchObject({ undo: [{ step: press.step, kind: "Row", rows: [press.row] }], redo: [] })
     const selected = yield* Effect.fromOption(A.head(history.undo)).pipe(Effect.orDie)
     expect(selected).toMatchObject({ step: press.step, change: 1, notice: O.some(notice) })
@@ -449,7 +450,11 @@ it.effect(
 
     const undone = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     expect(undone.own).toEqual({})
-    const afterUndo = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    const { stacks: afterUndo, reaches } = yield* readReviewHistory({ client, importId, atLeast: [] }).pipe(
+      Effect.orDie
+    )
+    // The undo is the member's newest act, though the step it took back is offered under its own change.
+    expect(reaches).toBe(2)
     const offered = yield* Effect.fromOption(A.head(afterUndo.redo)).pipe(Effect.orDie)
     expect(offered).toMatchObject({ change: 1, rows: [press.row], notice: O.some(notice) })
     const redo = yield* queueHistoryPress({
@@ -467,7 +472,7 @@ it.effect(
     yield* world.drain
     const redone = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     expect(redone.own).toMatchObject({ "row-2": { change: 3, by: ana.id } })
-    const reloaded = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    const { stacks: reloaded } = yield* readReviewHistory({ client, importId, atLeast: [] }).pipe(Effect.orDie)
     expect(reloaded.undo).toMatchObject([{ step: redoId, change: 3, notice: O.some(notice) }])
     yield* client
       .UndoRowStep({
@@ -565,7 +570,7 @@ it.effect(
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     yield* sendQueuedReviewAct({ client, act: undo }).pipe(Effect.orDie)
     yield* world.drain
-    const history = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    const { stacks: history } = yield* readReviewHistory({ client, importId, atLeast: [] }).pipe(Effect.orDie)
     const offered = yield* Effect.fromOption(A.head(history.redo)).pipe(Effect.orDie)
     expect(history.redo).toMatchObject([
       { step: newer.step, change: 2, kind: "Group", rows: ["row-2"], notice: O.some(notice) }
@@ -802,9 +807,18 @@ it("a receipt advances only the waiting press linked to it, even after restoring
   const claimed = O.getOrThrow(sendNextAct(restored))
   const remaining = applyReviewReceipt(claimed.queue, claimed.act, 4)
   expect(remaining).toMatchObject([
+    { act: original, change: 4, state: "Saved" },
     { act: { commandId: later.commandId, command: { saw: 4, sawGroup: 0, madeOn: 0, sawUndone: 0 } } },
     { act: independent }
   ])
+  // Nothing was recorded: the act stays too, and no review's number says that it holds the act.
+  const unchanged = applyReviewReceipt(claimed.queue, claimed.act, 0)
+  expect(unchanged).toMatchObject([
+    { act: original, change: 0, state: "Saved" },
+    { act: { commandId: later.commandId } },
+    { act: independent }
+  ])
+  expect(A.some(unchanged, isReadBack(4))).toBe(false)
 })
 
 it.effect(

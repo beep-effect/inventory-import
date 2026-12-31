@@ -16,9 +16,11 @@ import * as Str from "effect/String"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import {
   legacyReviewQueueKeys,
   otherReviewQueues,
+  pendingReviewActs,
   restoreReviewQueue,
   reviewQueueKey,
   saveReviewQueue,
@@ -26,7 +28,7 @@ import {
   tabHasReviewActs
 } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
-import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+import { ActSaved, ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { StoredReviewQueue } from "@inventory/catalog-web/Draft/values/StoredReviewQueue.value"
 import { RequestId } from "@inventory/kernel/Ids"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
@@ -158,6 +160,35 @@ const storageOf = (entries: ReadonlyArray<readonly [string, string]>) => ({
       ([, text]) => text
     )
 })
+
+it.effect.each([4, 0])(
+  "stores a saved act as a sent one with its change %i, which a page of an older build reads and sends again in vain",
+  Effect.fnUntraced(function* (change): Effect.fn.Return<void, S.SchemaError> {
+    const key = reviewQueueKey({ ...scope, importId, tab: thisTab })
+    const command = UndoGroup.Command.make({ importId, step: "one-group", undo: 2, opening: 1, seen: 3 })
+    const commandId = RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
+    const queue = [ActSaved.make({ act: QueuedReviewAct.make({ commandId, command }), change })]
+    const written: Array<string> = []
+    const storage = {
+      write: dual(2, (_key: string, text: string): O.Option<void> => {
+        written.push(text)
+        return O.some(undefined)
+      }),
+      remove: () => O.some(undefined)
+    }
+    yield* saveReviewQueue({ key, queue: O.some(queue), storage })
+    const text = A.join(written, "")
+    // Breaks when the state is written by its own name: an older page would drop every act of the queue for it.
+    expect(text).toContain('"state":"Sent"')
+    expect(text).toContain(`"change":${change}`)
+    // Breaks when the change is not read back: the page after a reload would send the act again.
+    const restored = yield* restoreReviewQueue({ key, storage: { ...storageOf([[key, text]]), ...storage } })
+    expect(restored).toEqual(O.some(queue))
+    // Breaks when a saved act counts among those a person would lose with the tab.
+    expect(pendingReviewActs(text)).toEqual(O.some([]))
+    expect(tabHasReviewActs({ tab: thisTab, storage: storageOf([[key, text]]) })).toBe(false)
+  })
+)
 
 it("says a tab has review acts only for its own non-empty queue of an import", () => {
   const own = reviewQueueKey({ ...scope, importId, tab: thisTab })
