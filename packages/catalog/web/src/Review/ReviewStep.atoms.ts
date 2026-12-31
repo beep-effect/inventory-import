@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -41,38 +42,67 @@ import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 /**
  * The review of every row with the decisions the catalog's live review holds: the same pure review the server runs at
  * the confirm, over what the model's read of the import says, with the suggestions it was worked out with.
+ *
+ * Every row is worked out and worded here, which holds the page for seconds on a large file. So it follows values only:
+ * never the read itself, which also changes when it is asked for again and when it comes back the same.
  */
-const reviewOf = (id: ImportId) =>
+const workedOutOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const input = get(reviewInputOf(id))
-    const saved = AsyncResult.value(get(importReviewOf(id)))
     const decisions = get(liveReviewDecisionsOf(id))
     if (O.isNone(input) || O.isNone(decisions)) return O.none()
     const current = review({ ...input.value, decisions: decisions.value })
-    const rows = readerRegionRows({ current, decisions: decisions.value, words: get(readerWording) })
     return O.some({
       current,
       suggestions: input.value.suggestions,
-      rows: O.match(saved, {
-        onNone: () => rows,
-        onSome: ({ decisions, namesByChange }) => {
-          const names: R.ReadonlyRecord<string, string> = R.fromEntries(
-            A.filterMap(
-              decisions,
-              Filter.fromPredicateOption(({ row, holds }) =>
-                O.map(R.get(namesByChange, String(holds)), (name) => [row, name] as const)
-              )
-            )
-          )
-          return A.map(rows, (row) => ReviewRow.make(Struct.assign(row, { decidedBy: R.get(names, row.id) })))
-        }
-      }),
+      rows: readerRegionRows({ current, decisions: decisions.value, words: get(readerWording) }),
       columns: readerColumns({
         columns: regionColumns(current.mapping, current.unusedColumns, input.value.table),
         words: get(readerWording),
         formatters: get(readerFormatters)
       })
     })
+  })
+)
+
+/** Who made each saved decision, by row: the same object while the read names the same people. */
+const decidedByOf = perKey((id: ImportId) =>
+  Atom.withEquality(
+    Atom.readable((get): R.ReadonlyRecord<string, string> =>
+      get(importReviewOf(id)).pipe(
+        AsyncResult.value,
+        O.match({
+          onNone: () => ({}),
+          onSome: ({ decisions, namesByChange }) =>
+            R.fromEntries(
+              A.filterMap(
+                decisions,
+                Filter.fromPredicateOption(({ row, holds }) =>
+                  O.map(R.get(namesByChange, String(holds)), (name) => [row, name] as const)
+                )
+              )
+            )
+        })
+      )
+    ),
+    Eq.asEquivalence()
+  )
+)
+
+/** The review worked out, with the name of who decided put on the rows that have one. The other rows stay as they are. */
+const reviewOf = (id: ImportId) =>
+  Atom.readable((get) => {
+    const names = get(decidedByOf(id))
+    return O.map(get(workedOutOf(id)), (worked) =>
+      Struct.assign(worked, {
+        rows: A.map(worked.rows, (row) =>
+          O.match(R.get(names, row.id), {
+            onNone: () => row,
+            onSome: (name) => ReviewRow.make(Struct.assign(row, { decidedBy: O.some(name) }))
+          })
+        )
+      })
+    )
   })
 
 /**

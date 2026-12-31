@@ -255,14 +255,22 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
 /**
  * The decisions drawn in the active Review, including the presses still on this tab.
  *
+ * **Details**
+ *
+ * Kept as the same object while they hold the same values. A press on its way changes its place in the queue several
+ * times, and is then in the read as well: each builds these decisions anew, and every row is worked out from them.
+ *
  * @category constructors
  */
 export const liveReviewDecisionsOf = perKey((id: ImportId) =>
-  Atom.readable((get) =>
-    get(importReviewOf(id)).pipe(
-      AsyncResult.value,
-      O.map((read) => shownWith({ read, queue: get(keptQueue(id)) }))
-    )
+  Atom.withEquality(
+    Atom.readable((get) =>
+      get(importReviewOf(id)).pipe(
+        AsyncResult.value,
+        O.map((read) => shownWith({ read, queue: get(keptQueue(id)) }))
+      )
+    ),
+    Eq.asEquivalence()
   )
 )
 
