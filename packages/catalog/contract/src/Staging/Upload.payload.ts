@@ -15,7 +15,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 import { UploadKey } from "../values/UploadKey.id.ts"
-import { maxStagedRows } from "./Staged.read.ts"
+import { maxStoredRows } from "./Staged.read.ts"
 import { StagedRow } from "./values/StagedRow.value.ts"
 import { UploadHead } from "./values/UploadHead.value.ts"
 
@@ -110,11 +110,11 @@ class UploadStartWire extends S.Opaque<UploadStartWire, { readonly brand: unique
         "is the same upload, not a second one"
     }),
     head: UploadHead,
-    rowCount: S.Int.check(S.isBetween({ minimum: 1, maximum: maxStagedRows })).annotateKey({
-      description: `Data rows the pieces will carry in all: 1 to ${maxStagedRows}, the most an import stages`,
+    rowCount: S.Int.check(S.isBetween({ minimum: 1, maximum: maxStoredRows })).annotateKey({
+      description: `Data rows the pieces will carry in all: 1 to ${maxStoredRows}, as many as a stored import may hold. A file with more rows than one import takes is answered with a FileProblem`,
       examples: [13]
     }),
-    chunkCount: S.Int.check(S.isBetween({ minimum: 1, maximum: maxStagedRows })).annotateKey({
+    chunkCount: S.Int.check(S.isBetween({ minimum: 1, maximum: maxStoredRows })).annotateKey({
       description: `Pieces that will follow, numbered from 0: each carries one row at least and ${chunkRows} at most, so never more pieces than rows, nor fewer than the rows need`,
       examples: [1]
     })
@@ -247,7 +247,7 @@ export declare namespace UploadStart {
  */
 export class UploadChunk extends S.Opaque<UploadChunk, { readonly brand: unique symbol }>()(
   S.Struct({
-    seq: S.Int.check(S.isBetween({ minimum: 0, maximum: maxStagedRows - 1 })).annotateKey({
+    seq: S.Int.check(S.isBetween({ minimum: 0, maximum: maxStoredRows - 1 })).annotateKey({
       description: "The piece's place in the file, from 0: sending a piece again with the same number stores it once",
       examples: [0]
     }),

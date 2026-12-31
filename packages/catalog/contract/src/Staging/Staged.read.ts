@@ -18,12 +18,38 @@ import { StagedRow, maxColumns } from "./values/StagedRow.value.ts"
 const bounded = (max: number) => S.String.check(S.isMaxLength(max))
 
 /**
- * The most rows one import stages. Past it the person is asked to split the file. Measured against local D1, 50,000 rows stage in 6 to 16 s, review in 0.7 s
- * and confirm in about 11 s, in 200 statements of two bound values each. Larger files were not measured.
+ * The most data rows one import takes, online and offline. Past it the person is asked to split the file. This is the one
+ * number to change for a higher limit.
+ *
+ * **Details**
+ *
+ * The server's memory sets it. In a server held to 128 MB with 50,000 items in stock, a file of 3,000 rows and 6 columns
+ * reached 103 MB at the end of its upload, 4,000 rows reached 125 MB, and with 5,000 rows the server ran out.
+ *
+ * A data row is any row under the heading that holds something, so a total row counts too. The heading and blank rows do
+ * not.
+ *
+ * **Gotchas**
+ *
+ * It bounds what a new import may send, never what is read back: a stored import or a saved draft may hold up to
+ * {@link maxStoredRows}.
  *
  * @category constants
  */
-export const maxStagedRows = 50000
+export const maxStagedRows = 3_000
+
+/**
+ * The most rows a stored import or a draft saved on a device may hold.
+ *
+ * **Gotchas**
+ *
+ * It is higher than {@link maxStagedRows} because imports and drafts made under the earlier limit of 50,000 rows still
+ * open, are confirmed and are removed. Lowering it makes those unreadable. Every schema that reads a stored thing takes
+ * this bound, and so does the wire, so that a file over the import limit is refused in words and not as a bad request.
+ *
+ * @category constants
+ */
+export const maxStoredRows = 50_000
 
 /**
  * The most items one row of a file can hold, and so the highest part a row id can carry (`row-7.9999`): the result
@@ -57,8 +83,8 @@ export class StagedTable extends S.Opaque<StagedTable, { readonly brand: unique 
       .check(S.isMinLength(1), S.isMaxLength(maxColumns))
       .annotateKey({ description: `The file's columns, in order: one to ${maxColumns}` }),
     rows: S.Array(StagedRow)
-      .check(S.isMaxLength(maxStagedRows))
-      .annotateKey({ description: `The data rows, in file order: at most ${maxStagedRows}` }),
+      .check(S.isMaxLength(maxStoredRows))
+      .annotateKey({ description: `The data rows, in file order: at most ${maxStoredRows}` }),
     // Not bounded in count here: this is also how a stored file is read, and one staged before `maxNotes` may hold more.
     // What an upload sends is bounded (`UploadHead`).
     notes: S.Array(StagedNote).annotateKey({ description: "What the reader did, skipped or noticed" })

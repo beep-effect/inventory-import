@@ -13,6 +13,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
@@ -126,6 +127,11 @@ describe("where the draft is", () => {
     )
     const refused = SharingState.cases.Refused.make({ reason: UploadKeyReused.make({}) })
     expect(says({ state: refused })).toContain("nothing was shared")
+    // A file saved before the limit came down: the page says its count and the way on.
+    const tooLong = fileProblem.tooManyRows({ fileName: "items.csv", rows: 3_001, limit: 3_000 })
+    expect(says({ state: SharingState.cases.Refused.make({ reason: tooLong }) })).toContain(
+      '"items.csv" has 3,001 rows. Up to 3,000 can be imported at a time. Split it into files of up to 3,000 rows and import them one after another.'
+    )
   })
 })
 

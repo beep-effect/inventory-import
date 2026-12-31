@@ -6,7 +6,9 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -20,16 +22,17 @@ import * as TestClock from "effect/testing/TestClock"
 
 import type { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk, chunkRows, piecesCarry, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedRow, maxColumns } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { abandonedAfter, chunkProblem, savedRows, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
@@ -111,16 +114,16 @@ describe("staging bounds", () => {
   it.each([
     { rowCount: 0, columnCount: 1, expected: O.some(fileProblem.noRows({ fileName })) },
     {
-      rowCount: maxStagedRows + 1,
+      rowCount: 3_001,
       columnCount: 1,
-      expected: O.some(fileProblem.tooManyRows({ fileName, rows: maxStagedRows + 1, limit: maxStagedRows }))
+      expected: O.some(fileProblem.tooManyRows({ fileName, rows: 3_001, limit: 3_000 }))
     },
     {
       rowCount: 1,
       columnCount: maxColumns + 1,
       expected: O.some(fileProblem.tooManyColumns({ fileName, columns: maxColumns + 1 }))
     },
-    { rowCount: maxStagedRows, columnCount: maxColumns, expected: O.none() }
+    { rowCount: 3_000, columnCount: maxColumns, expected: O.none() }
   ])("checks $rowCount rows and $columnCount columns", ({ rowCount, columnCount, expected }) => {
     expect(stagingProblem({ fileName, rowCount, columnCount })).toEqual(expected)
   })
@@ -131,6 +134,65 @@ const { rows: originalRows, ...uploadHead } = uploadFile
 const originalPiece = UploadChunk.make({ seq: 0, rows: originalRows })
 
 layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoints", (it) => {
+  // Breaks when the begin does not check the rows: a browser that sends without reading would have the file stored.
+  it.effect(
+    "refuses a file of more rows than one import takes in words, and stores nothing of it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      FileProblem | Forbidden | UploadKeyReused | StorageUnavailable,
+      Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
+    > {
+      const imports = yield* importsEndpoints
+      const ref = yield* CatalogMemoryRef
+      const held = yield* Ref.get(ref)
+      const begin = (rowCount: number) =>
+        imports
+          .beginUpload({
+            payload: {
+              key: UploadKey.make(`rows-${rowCount}`),
+              head: UploadHead.make(uploadHead),
+              rowCount,
+              chunkCount: Math.ceil(rowCount / chunkRows)
+            }
+          })
+          .pipe(as(marcus))
+      const refused = yield* begin(3_001)
+      assertFailure(refused, fileProblem.tooManyRows({ fileName: uploadHead.fileName, rows: 3_001, limit: 3_000 }))
+      const after = yield* Ref.get(ref)
+      expect(after.uploads).toEqual(held.uploads)
+      yield* Effect.flatMap(begin(3_000), Effect.fromResult)
+    })
+  )
+
+  // Breaks when only the begin checks the rows: an upload begun under a higher limit would be staged under this one.
+  it.effect(
+    "refuses to finish an upload of more rows than one import takes, in the words of the begin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      FileProblem | Forbidden | UploadNotFound | StorageUnavailable | Cause.NoSuchElementError,
+      Effect.Services<typeof importsEndpoints> | ImportStore
+    > {
+      const imports = yield* importsEndpoints
+      const store = yield* ImportStore
+      const rows = A.makeBy(3_001, (i) =>
+        StagedRow.make({ rowNumber: i + 2, cells: [StagedCell.make({ text: `SKU-${i}`, shown: O.none() })] })
+      )
+      const pieces = uploadChunks({ rows })
+      const begun = yield* store.beginUpload(StagedHead.make(uploadHead), marcus, UploadKey.make("begun-before"), {
+        rowCount: rows.length,
+        chunkCount: pieces.length
+      })
+      const id = yield* Effect.fromResult(begun)
+      const pending = yield* Effect.flatMap(store.findUpload(id, marcus), Effect.fromOption)
+      yield* Effect.forEach(pieces, (piece, seq) => store.putChunk(pending, marcus, seq, piece), {
+        concurrency: 1,
+        discard: true
+      })
+      const done = yield* imports.finishUpload({ params: { id } }).pipe(as(marcus))
+      assertFailure(done, fileProblem.tooManyRows({ fileName: uploadHead.fileName, rows: 3_001, limit: 3_000 }))
+    })
+  )
+
   it.effect(
     "refuses a complete sequence of pieces with fewer rows than declared",
     Effect.fnUntraced(function* (): Effect.fn.Return<
