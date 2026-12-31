@@ -26,6 +26,8 @@ import { Prepared } from "./values/Prepared.value.ts"
 export const selected = (index: OfflineIndex) =>
   A.findFirst(index.entries, (row) => O.contains(index.active, row.enrollment.grant))
 
+const holds = (input: { readonly index: OfflineIndex; readonly scope: string }) =>
+  A.some(input.index.entries, ({ clearing, enrollment }) => enrollment.scope === input.scope && !clearing)
 const scopeOf = (index: OfflineIndex) => O.map(selected(index), ({ enrollment }) => enrollment.scope)
 
 /**
@@ -33,9 +35,9 @@ const scopeOf = (index: OfflineIndex) => O.map(selected(index), ({ enrollment })
  *
  * **Details**
  *
- * An online check of the same membership in another tab changes the grant and nothing else. So does another tab that
- * prepared this very membership first. A membership that was removed meanwhile is not enrolled again, unless it was
- * already being removed when the preparation began.
+ * An online check of the same membership in another tab changes the grant and nothing else. Another tab may also have
+ * prepared this very membership first, or removed the one that was selected before. A membership that was removed
+ * meanwhile is not enrolled again, unless it was already being removed when the preparation began.
  *
  * @category predicates
  */
@@ -45,9 +47,9 @@ export const isSameSelection = (input: {
   readonly claimed: string
 }): boolean => {
   const { before, claimed, now } = input
-  const isRetired = O.isNone(now.active) && O.exists(selected(before), ({ clearing }) => clearing)
-  const [was, is] = [scopeOf(before), scopeOf(now)]
-  return isRetired || Eq.equals(was, is) || (O.isNone(was) && O.contains(is, claimed))
+  if (holds({ index: before, scope: claimed }) && !holds({ index: now, scope: claimed })) return false
+  const is = scopeOf(now)
+  return O.isNone(is) || O.contains(is, claimed) || Eq.equals(scopeOf(before), is)
 }
 
 const fail = (reason: OfflineRefusal["reason"]) => O.some(OfflineRefusal.make({ reason }))

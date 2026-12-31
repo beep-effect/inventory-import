@@ -7,6 +7,7 @@
 
 import { afterEach, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -25,6 +26,7 @@ import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import { OfflineIndex } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
+import type { SiteAnswer } from "../support/device.ts"
 import { closeTabs, draftAccount, draftOwner as member, openDevice, openTab } from "../support/device.ts"
 
 const newest = "/offline-import/shell-new.js"
@@ -85,7 +87,8 @@ it.live(
     const { access } = yield* renew(member)
     expect(access.row.file).toEqual(O.some(device.draftId))
     expect(O.map(device.row(), ({ locked }) => locked)).toEqual(O.some(false))
-    expect(device.asked).toHaveLength(1)
+    // Asked before anything is locked, and once more by the check that opens the work.
+    expect(device.asked).toHaveLength(2)
     expect(installed).toHaveBeenCalledOnce()
     // Breaks when the older copy of the page stays, which takes the room the draft needs.
     expect(forgotten.mock.calls).toEqual([[newest]])
@@ -141,6 +144,8 @@ const written = (index: OfflineIndex) =>
     Effect.map((text) => window.localStorage.setItem(indexKey, text))
   )
 const nothingPrepared = Effect.suspend(() => written(OfflineIndex.empty))
+/** The scope of a membership nobody prepares here. */
+const another = Str.repeat("c", 64)
 /** What another tab writes in the record while the page's files are on their way. */
 const checkedIn = ({ row, scope }: { readonly row: Prepared; readonly scope: string }) => {
   const next = Enrollment.make(Struct.assign(row.enrollment, { scope, grant: SecureRandom.uuidV4Unsafe() }))
@@ -148,10 +153,18 @@ const checkedIn = ({ row, scope }: { readonly row: Prepared; readonly scope: str
   return written(OfflineIndex.make({ active: O.some(next.grant), entries: [entry] }))
 }
 
+/** Another membership is selected, and this one is prepared too. */
+const both = (row: Prepared) => {
+  const enrollment = Enrollment.make({ scope: another, grant: SecureRandom.uuidV4Unsafe() })
+  const chosen = Prepared.make(Struct.assign(row, { enrollment }))
+  return written(OfflineIndex.make({ active: O.some(enrollment.grant), entries: [chosen, row] }))
+}
+
 // Breaks when the grants are compared: a look at the offline page during a long download would end the preparation.
 it.live.each<{ readonly found: string; readonly before: (row: Prepared) => Effect.Effect<void> }>([
   { found: "opened the offline page", before: () => Effect.void },
-  { found: "prepared the same membership first", before: () => nothingPrepared }
+  { found: "prepared the same membership first", before: () => nothingPrepared },
+  { found: "turned to the same membership first", before: (row) => checkedIn({ row, scope: another }) }
 ])(
   "goes on where another tab $found while the files were on their way",
   Effect.fnUntraced(function* ({ before }): Effect.fn.Return<void, OfflineRefusal> {
@@ -167,14 +180,29 @@ it.live.each<{ readonly found: string; readonly before: (row: Prepared) => Effec
 )
 
 // Breaks when the record is looked at only after the files: a membership that was just removed would be enrolled again.
-it.live.each<{ readonly found: string; readonly then: (row: Prepared) => Effect.Effect<void> }>([
-  { found: "removed the membership", then: () => nothingPrepared },
-  { found: "turned to another membership", then: (row) => checkedIn({ row, scope: Str.repeat("c", 64) }) }
+it.live.each<{
+  readonly found: string
+  readonly before: (row: Prepared) => Effect.Effect<void>
+  readonly then: (row: Prepared) => Effect.Effect<void>
+}>([
+  { found: "removed the membership", before: () => Effect.void, then: () => nothingPrepared },
+  {
+    found: "turned to another membership",
+    before: () => Effect.void,
+    then: (row) => checkedIn({ row, scope: another })
+  },
+  {
+    found: "removed the membership beside the selected one",
+    before: (row) => both(row),
+    then: (row) => checkedIn({ row, scope: another })
+  }
 ])(
   "prepares nothing where another tab $found while the files were on their way",
-  Effect.fnUntraced(function* ({ then }): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* ({ before, then }): Effect.fn.Return<void> {
     const { device, prepare } = yield* preparedBrowser
-    const change = then(O.getOrThrow(device.row()))
+    const row = O.getOrThrow(device.row())
+    yield* before(row)
+    const change = then(row)
     const left = MutableRef.make<string | null>(null)
     MutableRef.set(
       meanwhile,
@@ -190,21 +218,80 @@ it.live.each<{ readonly found: string; readonly then: (row: Prepared) => Effect.
   })
 )
 
-// Breaks when who is signed in is asked only once the row is locked: the draft of the person before would be shut.
+// Breaks when any selection that vanished ends the preparation: this one is of another membership.
 it.live(
-  "renews nothing, and leaves the record as it was, when somebody else signed in meanwhile",
+  "goes on where another tab removed the other membership that was selected",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+    const { device, prepare } = yield* preparedBrowser
+    yield* checkedIn({ row: O.getOrThrow(device.row()), scope: another })
+    MutableRef.set(meanwhile, nothingPrepared)
+    const { access } = yield* prepare({ member, view })
+    expect(access.row.enrollment.scope).toBe(device.scope)
+  })
+)
+
+// Breaks when the server's answer from before the download counts: the draft would open again after its owner has left.
+it.live(
+  "unlocks nothing where a sign-out was confirmed while the files were on their way",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const { device, prepare } = yield* preparedBrowser
+    const left = { locked: true, signingOut: true }
+    MutableRef.set(
+      meanwhile,
+      device.amend((row) => Prepared.make(Struct.assign(row, left)))
+    )
+    const problem = yield* prepare({ member, view }).pipe(Effect.flip, Effect.orDie)
+    expect(problem.reason).toBe("Changed")
+    expect(O.map(device.row(), Struct.pick(["locked", "signingOut"]))).toEqual(O.some(left))
+  })
+)
+
+const signInTold = (word: string) => Effect.sync(() => window.localStorage.setItem(changedKey, word))
+
+// Breaks when the note that another tab leaves is taken for a change of the member: a saved language leaves one too.
+it.live(
+  "renews where another tab only said that something of the session changed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+    const { device, renew } = yield* preparedBrowser
+    MutableRef.set(meanwhile, signInTold("another language"))
+    const { access } = yield* renew(member)
+    expect(access.row.file).toEqual(O.some(device.draftId))
+    expect(forgotten.mock.calls).toEqual([[newest]])
+  })
+)
+
+// Breaks when the row is locked and selected before the server has answered for its member. The person would then read of
+// a locked draft, though nothing was locked.
+it.live.each<{ readonly found: string; readonly answer: SiteAnswer; readonly reason: string }>([
+  { found: "somebody else is signed in", answer: { kind: "AnotherMember" }, reason: "Changed" },
+  { found: "the answer is for somebody else", answer: { kind: "AnotherAccount" }, reason: "Changed" },
+  { found: "the site does not answer", answer: { kind: "NoAnswer" }, reason: "NotUpgraded" }
+])(
+  "renews nothing, and leaves the record as it was, where $found",
+  Effect.fnUntraced(function* ({ answer, reason }): Effect.fn.Return<void> {
+    const { device, renew } = yield* preparedBrowser
+    const before = device.index()
+    MutableRef.set(device.site, answer)
+    const problem = yield* renew(member).pipe(Effect.flip, Effect.orDie)
+    expect(problem.reason).toBe(reason)
+    expect(device.index()).toBe(before)
+    expect(forgotten).not.toHaveBeenCalled()
+  })
+)
+
+// Breaks when a sign-in during the question itself goes unseen: the draft of the person before would be shut.
+it.live(
+  "renews nothing where somebody signed in while the server was asked",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const { device, renew } = yield* preparedBrowser
     const before = device.index()
-    MutableRef.set(
-      meanwhile,
-      Effect.sync(() => window.localStorage.setItem(changedKey, "another sign-in"))
-    )
-    const problem = yield* renew(member).pipe(Effect.flip, Effect.orDie)
-    expect(problem.reason).toBe("Changed")
+    const answer = device.holdAnswer()
+    const renewing = yield* Effect.forkChild(renew(member).pipe(Effect.flip, Effect.orDie))
+    yield* answer.reached
+    yield* signInTold("another sign-in")
+    yield* answer.release
+    expect((yield* Fiber.join(renewing)).reason).toBe("Changed")
     expect(device.index()).toBe(before)
-    expect(device.asked).toEqual([])
-    expect(forgotten).not.toHaveBeenCalled()
   })
 )
 

@@ -72,8 +72,9 @@ const eligible = Effect.fn("Offline.eligible")(function* (row: Prepared): Effect
 })
 
 // No other tab can display a draft until the nonce survives close and reopen. The stored row is unlocked, not the one in
-// hand, for a late answer in another tab may have added a pause meanwhile. The server has just answered for this account, so
-// a sign-out that was begun before did not happen.
+// hand, for a late answer in another tab may have added a pause meanwhile. A check has just had the server's answer for this
+// account, so a sign-out that was begun before did not happen. A preparation asked before its download, and has refused a
+// row that carries the note of one.
 const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect.fn.Return<Access, OfflineRefusal> {
   const { enrollment } = row
   const permission = Effect.gen(function* () {
@@ -137,6 +138,8 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
       const stored = A.findFirst(index.entries, (entry) => entry.enrollment.scope === claim.scope)
       if (O.exists(stored, (entry) => entry.clearing || entry.account !== claim.account || entry.member !== member))
         return yield* changed()
+      // The server answered before the download, so it may have ended the session since.
+      if (O.exists(stored, ({ signingOut }) => signingOut)) return yield* changed()
       const row = preparedRow({ claim, cleanupOwner: owner, enrollment, member, proof, session, stored })
       yield* eligible(row)
       yield* put(choose({ index, row: lock(row) }))
@@ -174,6 +177,11 @@ const saveAnswer = (input: {
     })
   )
 
+const isFor = (input: { readonly claim: OfflineClaim; readonly row: Prepared; readonly origin: string }) => {
+  const { claim, origin, row } = input
+  return claim.origin === origin && claim.account === row.account && claim.scope === row.enrollment.scope
+}
+
 /**
  * Fence delayed requests, answers and other tabs before the network call. A refusal leaves the work locked.
  * Only a signed removal for this exact principal may erase it.
@@ -205,12 +213,7 @@ export const recheck = Effect.fn("Offline.recheck")(function* ({
   const proof = yield* ask({ previous })
   const claim = yield* verifyProof({ proof, pin: previous.pin })
   const latest = yield* sessionMarker
-  if (
-    claim.origin !== (yield* offlineOrigin) ||
-    claim.account !== previous.account ||
-    claim.scope !== previous.enrollment.scope ||
-    !Eq.equals(session, latest)
-  )
+  if (!isFor({ claim, row: previous, origin: yield* offlineOrigin }) || !Eq.equals(session, latest))
     return yield* changed()
   if (OfflineClaim.guards.Removed(claim)) {
     yield* disable(previous.enrollment)
@@ -236,6 +239,19 @@ const preparedFor =
     )
 
 /**
+ * Asks whether the row is still that of the person who is signed in, before anything of it is locked. A removal is an
+ * answer for that person too, and the check that follows carries it out.
+ */
+const stillOwn = Effect.fnUntraced(
+  function* (row: Prepared): Effect.fn.Return<void, OfflineRefusal> {
+    const proof = yield* ask({ previous: row })
+    const claim = yield* verifyProof({ proof, pin: row.pin })
+    if (!isFor({ claim, row, origin: yield* offlineOrigin })) return yield* changed()
+  },
+  Effect.mapError(({ reason }) => OfflineRefusal.make({ reason: reason === "Offline" ? "NotUpgraded" : "Changed" }))
+)
+
+/**
  * Gives a browser that was prepared earlier the newest copy of the offline page, and opens its work with it.
  *
  * **When to use**
@@ -245,8 +261,8 @@ const preparedFor =
  *
  * **Details**
  *
- * The page's files come first. Where they cannot be installed, the work stays as it was, open to the copy it has. It
- * stays so too where somebody signed in or out while they were on their way.
+ * The page's files come first. Where they cannot be installed, the work stays as it was, open to the copy it has. Then
+ * the server says whether the work is still that of the person who is signed in. Where it does not, the work stays so too.
  *
  * @category programs
  */
@@ -254,9 +270,11 @@ export const renew = Effect.fn("Offline.renew")(function* (
   member: MemberKey
 ): Effect.fn.Return<Preparation, OfflineRefusal> {
   yield* offlineOrigin
-  const session = yield* sessionMarker
-  yield* readIndex.pipe(Effect.flatMap(preparedFor(member)))
+  const find = readIndex.pipe(Effect.flatMap(preparedFor(member)))
+  yield* find
   const shell = yield* prepareShell
+  const session = yield* sessionMarker
+  yield* find.pipe(Effect.flatMap(stillOwn))
   yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
       const kept = yield* preparedFor(member)(index)
