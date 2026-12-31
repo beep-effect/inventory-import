@@ -132,7 +132,7 @@ const reviewed = Effect.gen(function* () {
     { concurrency: 1 }
   )
   expect(A.length(same) + A.length(dearer)).toBe(2)
-  const keys = comparedKeys(draft)
+  const keys = comparedKeys({ ...draft, storedItems: [] })
   expect(keys).toHaveLength(25)
   const check = yield* lastCheck
   const show = ({ answer, shared }: { readonly answer: Comparison; readonly shared: boolean }) =>
@@ -162,12 +162,31 @@ it.effect(
     const table = yield* stage(sample("items_clean.csv"))
     const draft = { table, choices: [], decisions: {} }
     const first = offlineReview({ ...draft, storedItems: same })
-    expect(comparedKeys(draft)).toHaveLength(25)
+    expect(comparedKeys({ ...draft, storedItems: [] })).toHaveLength(25)
     expect(offlineReview({ ...draft, storedItems: A.copy(same) })).toBe(first)
     const answered = offlineReview({ ...draft, storedItems: [...same, ...dearer] })
     expect([first.counts.ready, answered.counts.ready]).toEqual([24, 23])
     const decided = offlineReview({ ...draft, decisions: {}, storedItems: [...same, ...dearer] })
     expect(decided).not.toBe(answered)
+  })
+)
+
+// Breaks when the keys of an edited draft are read from a review without the copy's items: the screen then works the
+// whole review out a second time.
+it.effect(
+  "draws the review that the keys were read from",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const { dearer } = yield* reviewed
+    const staged = yield* stage(sample("items_clean.csv"))
+    // A review reads the table, and nothing else here does.
+    const reads = vi.fn<typeof Reflect.get>(Reflect.get)
+    const asked = { table: new Proxy(staged, { get: reads }), choices: [], decisions: {}, storedItems: dearer }
+    expect(comparedKeys(asked)).toHaveLength(25)
+    expect(reads).toHaveBeenCalled()
+    reads.mockClear()
+    const drawn = offlineReview(asked)
+    expect(drawn.counts.ready).toBe(24)
+    expect(reads).not.toHaveBeenCalled()
   })
 )
 

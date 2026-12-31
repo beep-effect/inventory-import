@@ -312,7 +312,8 @@ const keysOf = (draft: Draft): ReadonlyArray<string> => {
   const { revision, source } = draft
   const known = O.filter(keyed, (last) => last.id === source.id && last.revision === revision)
   if (O.isSome(known)) return known.value.keys
-  const keys = comparedKeys(Draft.inputs(draft))
+  const storedItems = O.match(localRegistry.get(comparison), { onNone: () => [], onSome: ({ items }) => items })
+  const keys = comparedKeys({ ...Draft.inputs(draft), storedItems })
   keyed = O.some({ id: source.id, revision, keys })
   return keys
 }
@@ -865,7 +866,7 @@ interface Press {
 }
 
 /** Nobody knows whether the worker did what it was asked. The next read tells. */
-const mayBeSaved = ({ reason }: OfflineRefusal) => reason === "Save" || reason === "Busy"
+const mayBeSaved = (problem: OfflineRefusal) => problem.reason === "Save" || OfflineRefusal.leavesOpen(problem)
 
 /**
  * The press as it was saved, or the latest save where its answer was lost. Only a change of the draft can be retried.
