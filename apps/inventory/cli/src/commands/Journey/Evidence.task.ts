@@ -70,17 +70,19 @@ export const beginEvidence = Effect.fn("journey.beginEvidence")(function* (
   yield* Effect.addFinalizer((exit) =>
     Exit.match(exit, {
       onSuccess: () => Effect.void,
-      onFailure: (cause) =>
-        write(
-          Cause.hasInterruptsOnly(cause)
-            ? incomplete
-            : {
-                verdict: "FAIL",
-                reason: cause.pipe(Cause.findErrorOption, O.exists(P.isTagged("StepThrew")))
-                  ? "A browser operation failed. Inspect the last screenshot before retrying."
-                  : "A journey check or evidence write failed. Check the last step and preserve any pending receipt."
-              }
-        ).pipe(Effect.catch(() => Console.warn("Could not save the journey failure record.")))
+      onFailure: (cause) => {
+        const cutOff = Cause.hasInterruptsOnly(cause)
+        const failure = {
+          verdict: "FAIL",
+          reason: cause.pipe(Cause.findErrorOption, O.exists(P.isTagged("StepThrew")))
+            ? "A browser operation failed. Inspect the last screenshot before retrying."
+            : "A journey check or evidence write failed. Check the last step and preserve any pending receipt."
+        }
+        return write(cutOff ? incomplete : failure).pipe(
+          Effect.catch(() => Console.warn("Could not save the journey failure record.")),
+          Effect.andThen(cutOff ? Console.error(`Cut off after this step: ${lastStep}`) : Effect.void)
+        )
+      }
     })
   )
   yield* write(incomplete)

@@ -42,7 +42,7 @@ import {
 import type { ServerLate, ServerStopped } from "./Journey.errors.ts"
 import { StepThrew } from "./Journey.errors.ts"
 import { threwLine } from "./Journey.rules.ts"
-import { Journey } from "./Journey.service.ts"
+import { Journey, withinLimit } from "./Journey.service.ts"
 
 /** The failures of one pass, in the order they happened: what the page logged or threw, and each wrong cell. */
 type Failures = MutableRef.MutableRef<ReadonlyArray<string>>
@@ -164,8 +164,9 @@ const typed = Effect.fn("journey.gridKeys.typed")(function* (input: {
   Journey
 > {
   const journey = yield* Journey
-  return yield* Effect.scoped(
-    Effect.gen(function* () {
+  return yield* withinLimit({
+    name: "grid:keys",
+    play: Effect.gen(function* () {
       yield* journey.served({ port: input.port, env: {} })
       const browser = yield* journey.launched(input.executablePath)
       yield* Console.log(
@@ -175,7 +176,7 @@ const typed = Effect.fn("journey.gridKeys.typed")(function* (input: {
       const passes = yield* Effect.forEach(delays, (delay) => typeAll({ browser, origin, delay }), { concurrency: 1 })
       return A.flatten(passes)
     })
-  )
+  })
 })
 
 /** A failure of a step or of the server, as the last line says it. */

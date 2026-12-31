@@ -16,7 +16,7 @@ import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { servedInChromium, step } from "./Journey.service.ts"
+import { servedInChromium, step, withinLimit } from "./Journey.service.ts"
 
 const dana = /^Dana Whitfield\. Settings, theme and sign out$/
 
@@ -180,7 +180,7 @@ const play = Effect.gen(function* () {
  *
  * @category commands
  */
-export const usernameCommand = Command.make("username", {}, () => play.pipe(Effect.scoped)).pipe(
+export const usernameCommand = Command.make("username", {}, () => withinLimit({ name: "username", play })).pipe(
   Command.withDescription("Claim and replace a username, then verify username and email sign-in"),
   example({ words: "", does: "Changes Dana's username and checks the released name's refusal in a browser" })
 )
