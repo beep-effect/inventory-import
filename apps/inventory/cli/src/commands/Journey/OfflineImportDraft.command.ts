@@ -205,10 +205,14 @@ const play = Effect.gen(function* () {
   const manualTraffic = yield* reconnect(fourth)({ profile, rejected: run })
   yield* picture(fourth.page)("23-reconnected")
   yield* fourth.close
+  const closedTraffic = yield* profile.counts
   const migrations = yield* upgradeCases(run)({ profile, prior: branch.record })
   const finalTraffic = yield* profile.counts
   yield* ensure("Database recovery sent data or attempted an online check.")(
-    finalTraffic.access === 1 && finalTraffic.unexpected === 0 && finalTraffic.sockets === 0
+    finalTraffic.access === 1 &&
+      finalTraffic.sharing === closedTraffic.sharing &&
+      finalTraffic.unexpected === 0 &&
+      finalTraffic.sockets === 0
   )
   const after = yield* counts
   yield* ensure("The rehearsal changed shared drafts, chunks, items or activity.")(Eq.equals(before, after))
@@ -261,7 +265,9 @@ const play = Effect.gen(function* () {
       "Undo, cold restart, Redo and a new branch kept their ordered actions.",
       "Rejected upgrade rolled back. A corrected migration ran once and a stale build was refused.",
       "Clock, expiry, viewer, removal, sign-out and interrupted cleanup respected the private scope.",
-      "No upload, mapping, edit, Confirm or socket traffic. One permission recheck per import profile.",
+      "No work was sent while disconnected. After reconnecting the page tried to share its draft " +
+        finalTraffic.sharing +
+        " times. The journey stopped each try, so none reached the site. One permission recheck per import profile.",
       "Shared drafts, uploads, chunks, items and activity unchanged.",
       "Cold Upload " + manualCold.readyMs + " ms. Cold Review " + restoredCold.readyMs + " ms. Edit " + saveMs + " ms.",
       "Renderer RSS at Upload " + atUpload.rendererRssKiB + " KiB and Review " + atReview.rendererRssKiB + " KiB.",

@@ -153,11 +153,12 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
       )
   })
 
-  // Neither the authentication trial nor a site for demo invitations prepares a browser for offline work.
+  // The authentication trial has no offline part. A site for demo invitations prepares no browser, and lets one
+  // prepared before it became one finish its draft.
   const offline =
-    import.meta.env.PROD && O.isNone(trial) && !demoEnabled
+    import.meta.env.PROD && O.isNone(trial)
       ? {
-          offered: OfflineImportSetting.isOn(env.OFFLINE_IMPORT),
+          offered: !demoEnabled && OfflineImportSetting.isOn(env.OFFLINE_IMPORT),
           feed: ComparisonFeedSettings.decodeJsonOption(env.INVENTORY_FEED)
         }
       : undefined

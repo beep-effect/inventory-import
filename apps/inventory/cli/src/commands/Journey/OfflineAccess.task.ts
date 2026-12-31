@@ -174,7 +174,10 @@ const retryEntry = (run: Rehearsal) =>
       yield* visible(page)(chooseNote)
       const requests = yield* editor.counts
       yield* ensure("Retry used the wrong permission path or sent work.")(
-        requests.access === (online ? 1 : 0) && requests.unexpected === 0 && requests.sockets === 0
+        requests.access === (online ? 1 : 0) &&
+          (online || requests.sharing === 0) &&
+          requests.unexpected === 0 &&
+          requests.sockets === 0
       )
       yield* screen(run)(page)(online ? "30-connected-retry" : "30-offline-retry")
       yield* session.close

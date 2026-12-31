@@ -385,7 +385,7 @@ describe("the inventory feed", () => {
   )
 
   // Breaks when the feed asks more of its reader than the check did: a viewer keeps what they prepared, to read. Breaks
-  // too when it asks less: an operator acting as them, or a demo workspace, never had an offline browser.
+  // too when it asks less: an operator acting as them never had an offline browser.
   it.effect(
     "answers a member who may only read, and nobody an offline browser is refused to",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {

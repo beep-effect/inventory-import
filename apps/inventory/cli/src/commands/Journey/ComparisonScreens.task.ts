@@ -309,7 +309,8 @@ export const answeredUntil = (answers: Effect.Effect<ShapeAnswers>) =>
   })
 
 /**
- * Require that the private page only read the feed, renewed its permission and loaded its own files.
+ * Require that the private page only read the feed, renewed its permission, loaded its own files and tried to share its
+ * draft. The journey stops the last, so none of it reaches the site.
  *
  * @category programs
  */
@@ -317,8 +318,8 @@ export const onlyFeedTraffic = Effect.fn("journey.feed.traffic")(function* (
   profile: Profile
 ): Effect.fn.Return<Effect.Success<Profile["counts"]>, JourneyFailed> {
   const traffic = yield* profile.counts
-  yield* ensure("The private page sent something other than reads of the inventory feed.")(
-    traffic.unexpected === 0 && traffic.sockets === 0 && traffic.feed > 0
-  )
+  yield* ensure(
+    "The private page did not read the inventory feed, or sent something other than those reads and its own sharing."
+  )(traffic.unexpected === 0 && traffic.sockets === 0 && traffic.feed > 0)
   return traffic
 })

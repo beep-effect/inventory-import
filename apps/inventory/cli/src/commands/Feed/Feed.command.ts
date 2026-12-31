@@ -58,7 +58,7 @@ const relay = Effect.fn("feed.relay")(function* ({
 
 const origin = Flag.String("origin").pipe(
   Flag.withSchema(S.URLFromString),
-  Flag.withDescription("The running offline rehearsal's address, http://127.0.0.1 and its port")
+  Flag.withDescription("The running site's own address: http://127.0.0.1 or http://localhost, and its port")
 )
 
 const fresh = Flag.Boolean("fresh").pipe(
@@ -88,7 +88,7 @@ export const feedCommand = Command.make("feed").pipe(
     ),
     Command.make("relay", { origin }, relay).pipe(
       Command.withDescription("Copy the inventory of a running offline rehearsal into the feed, once"),
-      example({ words: "--origin http://127.0.0.1:4173", does: "Copies every organization's inventory into the feed" })
+      example({ words: "--origin http://localhost:4173", does: "Copies every organization's inventory into the feed" })
     ),
     Command.make("down", {}, () => locked("down")).pipe(
       Command.withDescription("Stop the feed and remove it with its copy"),

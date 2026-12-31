@@ -137,7 +137,7 @@ export const howToReplaceOnline =
  * @category constants
  */
 export const accountNote =
-  "A change to your account, such as a new sign-in, address or language, needs one online check before you can go on without a connection. If you remove this account from this browser in Settings, its files stay here, locked, until you sign in to it here again. Signing out then clears them."
+  "A change to your account, such as a new sign-in, address or language, needs one online check before you can go on without a connection. If you remove this account from this browser in Settings, or sign out while another account is the active one, its files stay here, locked, until you sign in to it here again. Signing out of it then clears them."
 
 /**
  * What the person reads once the server said that the shared import is gone.

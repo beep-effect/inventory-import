@@ -32,6 +32,7 @@ import { SignInRoute, offlineAccessRoute } from "@inventory/access-host/SignIn"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
+import { offlineRights } from "../src/internal/offlineScopes.ts"
 import { dana } from "./support/dana.ts"
 
 const origin = "http://localhost:8787"
@@ -281,6 +282,12 @@ it.effect.each([
     expect(answered).toBe(status)
   })
 )
+
+// Breaks when a demo workspace is refused only where a browser is prepared, and one that holds a handle may go on.
+it.each([true, false])("gives a member of a demo workspace nothing with the offer at %s", (offered) => {
+  const rights = offlineRights({ offered, session: { impersonatorName: O.none() }, member: visitor })
+  expect([rights.prepare, rights.goOn]).toEqual([false, false])
+})
 
 // Breaks when the check is mounted at an address where a browser stores no page, or without a key to sign with.
 it.effect.each([

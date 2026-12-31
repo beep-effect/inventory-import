@@ -55,8 +55,14 @@ const checkAccess = Effect.fnUntraced(function* (session: Session): Effect.fn.Re
   )
 })
 
-const expectedTraffic = (access: number) => (traffic: Effect.Success<Profile["counts"]>) =>
-  traffic.access === access && traffic.unexpected === 0 && traffic.sockets === 0
+// Once connected the page shares its draft by itself. The journey stops those requests and counts them.
+const expectedTraffic =
+  ({ connected }: { readonly connected: boolean }) =>
+  (traffic: Effect.Success<Profile["counts"]>) =>
+    traffic.access === (connected ? 1 : 0) &&
+    (connected || traffic.sharing === 0) &&
+    traffic.unexpected === 0 &&
+    traffic.sockets === 0
 
 /**
  * Reconnect only after every private operation. A real signed check and a fresh worker read must finish.
@@ -77,7 +83,7 @@ export const reconnect = (session: Session) =>
     const before = yield* stateOf(page)
     const prior = yield* profile.counts
     yield* ensure("The offline page tried to send work or to renew access while disconnected.")(
-      expectedTraffic(0)(prior)
+      expectedTraffic({ connected: false })(prior)
     )
     yield* checkAccess(session)
     if (rejected !== undefined) {
@@ -90,8 +96,10 @@ export const reconnect = (session: Session) =>
     yield* visible(page)("Saved on this device")
     const after = yield* stateOf(page)
     const traffic = yield* profile.counts
-    yield* ensure("Reconnection sent work or changed the private draft.")(
-      expectedTraffic(1)(traffic) && before.owner.owner !== after.owner.owner && Eq.equals(before.record, after.record)
+    yield* ensure("Reconnection sent something other than its own sharing, or changed the private draft.")(
+      expectedTraffic({ connected: true })(traffic) &&
+        before.owner.owner !== after.owner.owner &&
+        Eq.equals(before.record, after.record)
     )
     return { disconnected: prior, reconnected: traffic }
   })
