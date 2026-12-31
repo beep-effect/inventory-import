@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import { Change, Command, Draft } from "@inventory/catalog-local/Draft"
 import { OfflineMatch } from "@inventory/catalog-web/Match/OfflineMatch.screen"
 import { inventoryCopy } from "@inventory/catalog-web/Review/OfflineComparison.rules"
+import type { OfflineReviewProps } from "@inventory/catalog-web/Review/OfflineReview.screen"
 import { OfflineReview } from "@inventory/catalog-web/Review/OfflineReview.screen"
 import { Button } from "@inventory/ui/components/button"
 
@@ -34,6 +35,17 @@ export interface LocalDraftProps {
   readonly feed: boolean
 }
 
+// A cell keeps the functions of its first drawing as long as it is on the page. Made outside the component, these keep
+// the draft's id and revision, where a function made inside it would keep the whole draft for each edited row.
+const applyTo =
+  (at: { readonly id: Draft["source"]["id"]; readonly revision: Draft["revision"] }) =>
+  (change: Change): void =>
+    send(operation(Command.cases.Apply.make({ ...at, change })))
+const editOf =
+  (apply: (change: Change) => void): OfflineReviewProps["edit"] =>
+  (change) =>
+    apply(Change.cases.Edit.make(change))
+
 /**
  * An undone manual mapping returns to Match. Redo can restore the same selection there.
  *
@@ -44,7 +56,7 @@ export function LocalDraft({ draft, busy, retry, editable, feed }: LocalDraftPro
   const shared = useAtomValue(sharing)
   const { table, choices, decisions } = Draft.inputs(draft)
   const at = { id: draft.source.id, revision: draft.revision }
-  const apply = (change: Change) => send(operation(Command.cases.Apply.make({ ...at, change })))
+  const apply = applyTo(at)
   const disabled = busy || !editable
   const redoHere = O.exists(A.head(draft.redo), (next) => Change.guards.Edit(next.change) === draft.reviewing)
   const history = (
@@ -93,7 +105,7 @@ export function LocalDraft({ draft, busy, retry, editable, feed }: LocalDraftPro
       busy={busy}
       editable={editable}
       history={history}
-      edit={(change) => apply(Change.cases.Edit.make(change))}
+      edit={editOf(apply)}
       onType={typeInCell}
       onLeave={leaveCell}
     />
