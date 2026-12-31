@@ -20,11 +20,19 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
+import { changedKey } from "@inventory/access-web/Session/Session.data"
+
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import { answerAt, openPage, pageStart, signedInAs } from "../support/page.ts"
 import { preparedMember, preparedRow, recordOf } from "../support/preparedRecord.ts"
 import { openRoot, settle, until } from "../support/root.ts"
+
+// The files of the offline page come from a build, which this test has none of.
+vi.mock("../../../src/web/Offline/Shell.browser.ts", () => ({
+  prepareShell: Effect.succeed("/offline-import/shell-new.js"),
+  forgetOlderShells: () => Effect.void
+}))
 
 const chromium = ["Not A Brand", "Chromium"]
 
@@ -218,5 +226,43 @@ it.live(
     expect(cleared.page).not.toContain("/offline-import/")
     const unreadable = yield* seenBy({ brands: chromium, offline: false, record: O.some("not a record") })
     expect(unreadable.page).toContain('href="/offline-import/"')
+  }, Effect.scoped)
+)
+
+// Breaks when a failed press does not ask who is signed in: the page goes on saying "Retry" to a person whose session has
+// ended, and no retry can help. Or when it does so as after a sign-in, which marks the session as another one: the draft
+// would be shut on this device because a download failed.
+it.live(
+  "asks who is signed in again after the newest version was refused",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const record = yield* recordOf([preparedRow])
+    const kept = { [indexKey]: record, [changedKey]: "the session that prepared it" }
+    const page = openPage({ ...pageStart(), kept, brands: chromium })
+    vi.resetModules()
+    const [root, atoms, session] = yield* Effect.all(
+      [
+        Effect.promise(() => import("../../../src/web/Runtime/Page.runtime.ts")),
+        Effect.promise(() => import("../../../src/web/Offline/Prepare.atoms.ts")),
+        Effect.promise(() => import("@inventory/access-web/Session/Session.atoms"))
+      ],
+      { concurrency: "unbounded" }
+    )
+    const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.empty })
+    registry.mount(session.sessionView)
+    yield* until(() => A.isReadonlyArrayNonEmpty(page.asked))
+    answerAt(page, 0, signedInAs({ who: "Dana", organization: "Prairie", offline: false }), 200)
+    yield* until(() => O.isSome(registry.get(session.sessionView).actor))
+    registry.mount(atoms.renewBrowser)
+    registry.set(atoms.renewBrowser, preparedMember)
+    yield* until(() => page.asked.length === 2)
+    answerAt(page, 1, "", 401)
+    yield* until(() => AsyncResult.isFailure(registry.get(atoms.renewBrowser)))
+    yield* settle
+    expect(A.map(page.asked, ({ path }) => path)).toEqual([
+      "/api/v1/identity/session",
+      "/api/auth/offline-import",
+      "/api/v1/identity/session"
+    ])
+    expect(page.kept[changedKey]).toBe("the session that prepared it")
   }, Effect.scoped)
 )

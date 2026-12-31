@@ -25,11 +25,12 @@ import * as TestClock from "effect/testing/TestClock"
 
 import type { Pending } from "@beep/d1/D1"
 import type { D1Shape } from "@beep/d1/D1"
-// D1 binds at most 100 values to a statement and takes no text over 2,000,000 bytes, and a file may have 50,000 rows
-// (`maxStagedRows`). A confirm's plan holds every row of the file, its outcomes and changed values are written from
-// that plan in one batch, and a group act writes a decision for every row. None of them may stop working because the
-// file is large: each is done here at that size, on the real SQL and a fresh D1. The items themselves are written one
-// by one, so no statement of theirs grows with the file.
+// D1 binds at most 100 values to a statement and takes no text over 2,000,000 bytes, and a stored import may hold
+// 50,000 rows (`maxStoredRows`). That is more than a new one may have (`maxStagedRows`), because an import stored before
+// that limit still opens, confirms and is removed. A confirm's plan holds every row of the file, its outcomes and
+// changed values are written from that plan in one batch, and a group act writes a decision for every row. None of them
+// may stop working because the file is large: each is done here at that size, on the real SQL and a fresh D1. The items
+// themselves are written one by one, so no statement of theirs grows with the file.
 import { D1 } from "@beep/d1/D1"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
@@ -40,7 +41,7 @@ import { MappingChoice } from "@inventory/catalog-contract/Import/values/Mapping
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable, maxStoredRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
@@ -239,9 +240,9 @@ const seeded = Effect.fn("seeded")(function* (
   const json = yield* Stored.encodeEffect(Stored.make({ head, choices, moves }))
   yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount,
       createdAt, choicesJson, movesJson)
-    VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, ${at},
+    VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStoredRows}, ${at},
       ${json.choices}, ${json.moves})`
-  yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
+  yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStoredRows})
     INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
     SELECT ${org}, ${id}, i / 500, json_group_array(json_object('rowNumber', i + 2, 'cells', json_array(
       json_object('text', 'AA' || char(65 + i / 10000) || printf('-%04d', i % 10000)),
@@ -272,7 +273,7 @@ const heavyRows = 500
 const heavyLength = 2200
 const replaced = 1000
 const leftOut = 10_000
-const written = maxStagedRows - leftOut
+const written = maxStoredRows - leftOut
 
 /** What a person typed as the nth row's description: a long text on the first rows, `heavyRows` of each character. */
 const typedOn = (n: number): string =>
@@ -358,7 +359,7 @@ layer(ConfirmStores)("a confirm of a file of 50,000 rows", (it) => {
       const when = DateTime.makeUnsafe(at)
       const staged = StagedConfirmPlan.make(
         Struct.assign(emptyPlanOf({ importId, commandId: plan, digest: "whole-file" }), {
-          plan: ConfirmPlan.make({ draft: importId, rows: counted(maxStagedRows, plannedRow) })
+          plan: ConfirmPlan.make({ draft: importId, rows: counted(maxStoredRows, plannedRow) })
         })
       )
       yield* (yield* ConfirmPlanStore).stage({ organizationId: org, plan: staged })
@@ -474,13 +475,13 @@ layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
       )
       yield* (
         server
-          .BeginUpload({ uploadId: id, rows: maxStagedRows, pieces: maxStagedRows / chunkRows }, { headers })
+          .BeginUpload({ uploadId: id, rows: maxStoredRows, pieces: maxStoredRows / chunkRows }, { headers })
           // Whoever sent the upload stages it, whichever case of this file ran before.
           .pipe(Effect.orDie, as("mem_marcus"))
       )
       const staged = yield* server
         .StageImport(
-          { importId: id, fileName: head.fileName, rows: maxStagedRows, columns },
+          { importId: id, fileName: head.fileName, rows: maxStoredRows, columns },
           { commandId: id, headers }
         )
         .pipe(Effect.orDie)
@@ -488,7 +489,7 @@ layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
 
       // The staging's own batch is not the one this test is about.
       yield* Effect.sync(() => MutableRef.set(most, nothingWritten))
-      const rows = yield* GroupRows.encodeEffect([counted(maxStagedRows, (n) => `row-${n + 2}`)])
+      const rows = yield* GroupRows.encodeEffect([counted(maxStoredRows, (n) => `row-${n + 2}`)])
       const decided = yield* member
         .DecideGroup(
           {
@@ -499,7 +500,7 @@ layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
             madeOn: 0,
             patch: '[{"kind":"LeaveOut"}]',
             rows,
-            count: maxStagedRows,
+            count: maxStoredRows,
             label: "Leave out 50,000 rows",
             redoes: O.none(),
             notice: ""
@@ -507,14 +508,14 @@ layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
           { headers }
         )
         .pipe(Effect.orDie)
-      const saved = yield* savedOnce({ id, n: maxStagedRows }).pipe(delivering, timed)
+      const saved = yield* savedOnce({ id, n: maxStoredRows }).pipe(delivering, timed)
       const wrote = MutableRef.get(most)
       yield* printed(
-        `[measured] DecideGroup over ${maxStagedRows} rows: ${wrote.statements} statements in the largest batch, ` +
+        `[measured] DecideGroup over ${maxStoredRows} rows: ${wrote.statements} statements in the largest batch, ` +
           `${wrote.bound} values bound at most, the longest ${wrote.boundBytes} bytes, ` +
           `the longest statement ${wrote.statementBytes} bytes, written in ${saved.millis} ms`
       )
-      expect([wrote.failed, saved.answer]).toEqual([[], [maxStagedRows]])
+      expect([wrote.failed, saved.answer]).toEqual([[], [maxStoredRows]])
       // D1's documented limits (https://developers.cloudflare.com/d1/platform/limits/): 100 bound values a statement,
       // 100,000 bytes of SQL a statement, 2,000,000 bytes a stored value.
       expect(wrote.bound).toBeLessThanOrEqual(mostBound)
@@ -523,7 +524,7 @@ layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
       // The rows travel in pieces of `chunkRows`, a statement a piece, and the act itself adds a few of its own (its
       // facts, its step, the draft's place, the marker), whatever the number of rows. One statement a row would be over
       // the 10,000 queries D1 allows an invocation by default on the paid plan.
-      expect(wrote.statements).toBeLessThanOrEqual(maxStagedRows / chunkRows + 20)
+      expect(wrote.statements).toBeLessThanOrEqual(maxStoredRows / chunkRows + 20)
 
       const review = yield* member
         .ImportReview({ importId: id }, { atLeast: decided.commits, headers })
@@ -533,7 +534,7 @@ layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
         `[measured] ImportReview of ${review.answer.decisions.length} decided rows: ${bytesOf(text)} bytes as JSON, ` +
           `read in ${review.millis} ms`
       )
-      expect(review.answer.decisions.length).toBe(maxStagedRows)
+      expect(review.answer.decisions.length).toBe(maxStoredRows)
       expect(A.every(review.answer.decisions, ({ decision }) => RowDecision.equivalence(decision, out))).toBe(true)
     }, Effect.scoped),
     // One file seeded, staged, decided and read twice.

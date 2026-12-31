@@ -131,9 +131,13 @@ device that lost its last save still makes one import of the file.
 
 ## How large a draft can be
 
-The largest files read so far are a CSV of 50,000 long rows, 10,458,077 bytes, and a workbook of 50,000 rows. In
+An import takes 3,000 rows at most, offline as online, and the reader refuses a longer file before anything is saved.
+A draft saved before that limit may hold up to 50,000 rows and still opens.
+
+The readings below were made before the limit. The largest files read were a CSV of 50,000 long rows, 10,458,077 bytes,
+and a workbook of 50,000 rows. In
 Chromium on one Linux machine an edit of either took 12 to 14 seconds until the page rested, and the page's process
-held up to 2.6 GB. A CSV of 50,000 rows and 145 columns, within every limit, could not be saved. See
+held up to 2.6 GB. A CSV of 50,000 rows and 145 columns could not be saved. See
 [the readings](../../../goals/offline-import-readiness/history/2026-12-31-the-page-measured.md). They are readings of
 one machine, not a promise for others.
 

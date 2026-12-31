@@ -1,6 +1,6 @@
 /**
  * Launch the built worker against the same private database under the two fixed migration fixtures.
- * Only the disposable journey build includes these versions. The page never edits a database or a cached asset.
+ * Only a private copy built with other versions includes them. The page never edits a database or a cached asset.
  *
  * @packageDocumentation
  */

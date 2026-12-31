@@ -163,7 +163,7 @@ describe("what the review is worked out from", () => {
       yield* AtomRegistry.getResult(registry, importReviewOf(importId), { suspendOnWaiting: true }).pipe(Effect.orDie)
       yield* settle
       const second = registry.get(reviewInputOf(importId))
-      // Read twice, decoded anew each time: the 50,000 rows are not worked out again.
+      // Read twice, decoded anew each time: the rows are not worked out again.
       expect(MutableRef.get(reads)).toBe(2)
       assertSome(
         O.map(O.all({ first, second }), ({ first, second }) => first === second),

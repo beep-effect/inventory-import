@@ -25,6 +25,7 @@ import { vi } from "vitest"
 
 import { makeDemoBrowser, makeSessionBrowser } from "@beep/better-auth/Client"
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { throwInTest } from "@beep/test-throw"
 
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
@@ -394,6 +395,25 @@ describe("a sign-out in a prepared browser", () => {
     }, Effect.scoped)
   )
 })
+
+// Breaks when a refused read is taken for a browser without a record: one that was prepared, and refuses its storage
+// since, would leave a readable file behind without a word. Nor may such a browser keep the person signed in for ever. The
+// page's own cleanup needs the record, so it asks for no code where it cannot have it.
+it.live(
+  "warns that files may stay where the browser refuses the read, and signs out all the same",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const t = yield* opened({ answer: dana, record: O.none() })
+    const refuse = () => throwInTest(new DOMException("The operation is insecure.", "SecurityError"))
+    Object.defineProperty(t.kept, indexKey, { get: refuse })
+    t.registry.mount(t.cleanup)
+    yield* Effect.replicateEffect(settle, 20, { discard: true })
+    expect(loaded).not.toHaveBeenCalled()
+    const before = yield* t.presses
+    expect([before, t.page.left]).toEqual([O.some({ files: 0, decisions: 0, unavailable: true }), []])
+    yield* t.confirms
+    expect([t.page.left, t.deleted]).toEqual([["/"], []])
+  }, Effect.scoped)
+)
 
 // Breaks when the ordinary app fetches the code of offline import for somebody who never used it.
 it.live(

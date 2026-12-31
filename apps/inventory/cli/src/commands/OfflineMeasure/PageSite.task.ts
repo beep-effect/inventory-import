@@ -76,13 +76,18 @@ const settings = ComparisonFeedSettings.encodeJson(
 ).pipe(JourneyFailed.mapError())
 
 /**
- * Build and serve the app, with so many items to copy. With 0 it offers no feed.
+ * Build and serve the app, with so many items to copy. With 0 it offers no feed. Only a reading of an upgrade needs a
+ * build that can also save with the version before.
  *
  * @category programs
  */
-export const pageSite = Effect.fn("OfflineMeasure.pageSite")(function* (
-  items: number
-): Effect.fn.Return<
+export const pageSite = Effect.fn("OfflineMeasure.pageSite")(function* ({
+  items,
+  upgrade
+}: {
+  readonly items: number
+  readonly upgrade: boolean
+}): Effect.fn.Return<
   PageSite,
   CommandFailed | JourneyFailed | StepThrew | ToolUnstarted,
   | App
@@ -96,10 +101,10 @@ export const pageSite = Effect.fn("OfflineMeasure.pageSite")(function* (
   | Stdio.Stdio
 > {
   const isOffered = items > 0
-  const rehearsal = yield* builtOffline
+  const built = yield* builtOffline({ otherVersions: upgrade })
   const written = yield* settings
   const feed = isOffered ? O.some(written) : O.none<string>()
-  const { origin } = yield* offlineApp({ feed }).pipe(Effect.provideContext(rehearsal))
+  const { origin } = yield* offlineApp({ feed }).pipe(Effect.provideContext(built))
   if (!isOffered) return { origin, offer: () => Effect.void }
   const inventory = yield* syntheticInventory({ count: items, matching: true }).pipe(JourneyFailed.mapError())
   const copy = yield* served(inventory)

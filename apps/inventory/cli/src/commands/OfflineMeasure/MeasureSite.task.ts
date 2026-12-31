@@ -74,8 +74,6 @@ export const measureSite = Effect.fn("OfflineMeasure.site")(function* (input: {
     build({
       configFile: false,
       root: app.dir,
-      // The app's offline modules refuse to run in any other build.
-      mode: "offline-rehearsal",
       logLevel: "error",
       publicDir: false,
       build: {

@@ -13,6 +13,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { Database, DatabaseFailure } from "@beep/pglite/Database"
 
+import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import type { Draft } from "@inventory/catalog-local/Draft"
@@ -53,6 +54,17 @@ export const runDraft = (command: Request["command"]): Effect.Effect<Outcome, Da
 
 /** The file itself, before anyone edited it. */
 export const draftSource = Source.decodeEffect({ id: draftId, start, chunks })
+
+/** A file of so many rows, in the pieces the page saves it in. */
+export const longSource = (rowCount: number) => {
+  const rows = A.makeBy(rowCount, (n) => ({ rowNumber: n + 2, cells }))
+  const pieces = A.map(A.chunksOf(rows, chunkRows), (rows, seq) => ({ seq, rows }))
+  return Source.decodeEffect({
+    id: draftId,
+    start: { ...start, rowCount, chunkCount: pieces.length },
+    chunks: pieces
+  })
+}
 
 const others = A.map(["SHH-9574", "Elm", "packaging", "EA", "12.33", "3845"], (text) => ({ text }))
 
