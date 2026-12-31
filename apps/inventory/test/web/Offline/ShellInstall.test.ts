@@ -7,6 +7,8 @@
 
 import { afterEach, describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as MutableRef from "effect/MutableRef"
@@ -46,14 +48,18 @@ const browser = (body: string) => {
     MutableRef.update(held, A.appendAll(requests))
     keys.mockResolvedValue(MutableRef.get(held))
   }
-  const kept = vi.fn<() => ReturnType<Cache["addAll"]>>().mockResolvedValue(undefined)
-  const addAll = vi.fn((requests: ReadonlyArray<Request>): ReturnType<Cache["addAll"]> => {
-    hold(requests)
+  const kept = vi.fn<() => ReturnType<Cache["add"]>>().mockResolvedValue(undefined)
+  const cutOff = vi.fn<() => ReturnType<Cache["add"]>>().mockRejectedValue(new TypeError("the network"))
+  /** The files whose download the network cuts off. */
+  const lost = MutableRef.make<ReadonlyArray<string>>([])
+  const add = vi.fn((request: Request): ReturnType<Cache["add"]> => {
+    if (A.contains(MutableRef.get(lost), new URL(request.url).pathname)) return cutOff()
+    hold([request])
     return kept()
   })
   const names = vi.fn().mockResolvedValue([])
   const forget = vi.fn().mockResolvedValue(true)
-  const open = vi.fn().mockResolvedValue({ addAll, keys })
+  const open = vi.fn().mockResolvedValue({ add, keys })
   const registration: Registration = {
     active: { scriptURL: origin + worker, state: "activated" },
     waiting: null,
@@ -85,7 +91,7 @@ const browser = (body: string) => {
     }
   )
   vi.stubGlobal("fetch", fetched)
-  return { addAll, forget, fetched, hold, kept, names, open, register, registration }
+  return { add, forget, fetched, hold, kept, lost, names, open, register, registration }
 }
 
 /** The list as a build with one page and one script publishes it. */
@@ -108,11 +114,11 @@ describe("prepareShell", () => {
     "keeps each published file with its digest, then registers that build's worker",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const list = yield* published
-      const { addAll, open, register, fetched } = browser(list)
+      const { add, open, register, fetched } = browser(list)
       yield* install
       expect(A.map(fetched.mock.calls, ([to]) => new Request(to).url)).toEqual([`${origin}/offline-import/files.json`])
       expect(open.mock.calls).toEqual([[worker]])
-      const kept = A.flatMap(addAll.mock.calls, ([requests]) => requests)
+      const kept = A.map(add.mock.calls, ([request]) => request)
       expect(A.map(kept, (request) => ({ path: new URL(request.url).pathname, integrity: request.integrity }))).toEqual(
         [page, script]
       )
@@ -128,11 +134,11 @@ describe("prepareShell", () => {
   it.live(
     "keeps and registers nothing where the site answers with its own page",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-      const { addAll, open, register } = browser("<!doctype html><title>Inventory</title>")
+      const { add, open, register } = browser("<!doctype html><title>Inventory</title>")
       const refusal = yield* Effect.flip(install)
       expect(refusal).toMatchObject({ reason: "Storage" })
       expect(open).not.toHaveBeenCalled()
-      expect(addAll).not.toHaveBeenCalled()
+      expect(add).not.toHaveBeenCalled()
       expect(register).not.toHaveBeenCalled()
     })
   )
@@ -142,15 +148,31 @@ describe("prepareShell", () => {
     "asks for no file that this build's cache holds already",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const list = yield* published
-      const { addAll, hold, register } = browser(list)
+      const { add, hold, register } = browser(list)
       hold([new Request(origin + page.path)])
       yield* install
-      expect(A.map(addAll.mock.calls, ([requests]) => A.map(requests, ({ url }) => url))).toEqual([
-        [origin + script.path]
-      ])
+      expect(A.map(add.mock.calls, ([{ url }]) => url)).toEqual([origin + script.path])
       yield* install
-      expect(addAll).toHaveBeenCalledTimes(1)
+      expect(add).toHaveBeenCalledTimes(1)
       expect(register).toHaveBeenCalledTimes(2)
+    })
+  )
+
+  // Breaks when the files enter the cache all at once or not at all: each lost connection would cost the whole download.
+  it.live(
+    "keeps what arrived before the connection was lost, and asks only for the rest",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+      const list = yield* published
+      const { add, lost, register } = browser(list)
+      MutableRef.set(lost, [script.path])
+      const refusal = yield* Effect.flip(install)
+      expect(refusal).toMatchObject({ reason: "Storage" })
+      expect(register).not.toHaveBeenCalled()
+      MutableRef.set(lost, [])
+      add.mockClear()
+      yield* install
+      expect(A.map(add.mock.calls, ([{ url }]) => url)).toEqual([origin + script.path])
+      expect(register).toHaveBeenCalledTimes(1)
     })
   )
 
@@ -163,7 +185,7 @@ describe("prepareShell", () => {
       const download = new WritableStream().getWriter()
       slow.kept.mockImplementation(() => download.closed)
       const waiting = yield* Effect.forkChild(install)
-      yield* until(() => slow.addAll.mock.calls.length === 1)
+      yield* until(() => slow.add.mock.calls.length === 2)
       yield* TestClock.adjust("5 minutes")
       yield* Effect.promise(() => download.close())
       yield* Fiber.join(waiting)
@@ -171,7 +193,7 @@ describe("prepareShell", () => {
       const stuck = browser(list)
       stuck.kept.mockImplementation(() => new WritableStream().getWriter().closed)
       const refused = yield* install.pipe(Effect.flip, Effect.forkChild)
-      yield* until(() => stuck.addAll.mock.calls.length === 1)
+      yield* until(() => stuck.add.mock.calls.length === 2)
       yield* TestClock.adjust("10 minutes")
       const refusal = yield* Fiber.join(refused)
       expect(refusal).toMatchObject({ reason: "Storage" })
@@ -203,6 +225,51 @@ describe("a new worker that an open page of the older one holds back", () => {
       yield* TestClock.adjust("4 seconds")
       const result = yield* Fiber.join(ended)
       expect(result).toMatchObject(Result.fail({ reason: "OpenElsewhere" }))
+    })
+  )
+
+  /** A tab in the background: the browser stretches each short pause of the page. */
+  const inBackground = Effect.fnUntraced(function* <A, E>(program: Effect.Effect<A, E>): Effect.fn.Return<A, E> {
+    const clock = yield* Clock.Clock
+    const sleep: typeof clock.sleep = (pause) =>
+      clock.sleep(Duration.isLessThan(pause, Duration.seconds(1)) ? Duration.seconds(61) : pause)
+    return yield* Effect.provideService(program, Clock.Clock, {
+      currentTimeMillisUnsafe: () => clock.currentTimeMillisUnsafe(),
+      currentTimeMillis: clock.currentTimeMillis,
+      currentTimeNanosUnsafe: () => clock.currentTimeNanosUnsafe(),
+      currentTimeNanos: clock.currentTimeNanos,
+      monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+      monotonicTimeNanos: clock.monotonicTimeNanos,
+      sleep
+    })
+  })
+
+  // Breaks when the limit is said to be a fault of the storage, or the looks are counted instead of the time.
+  it.effect.each([
+    { found: "still waits", then: {}, ends: Result.fail({ reason: "OpenElsewhere" }) },
+    {
+      found: "has taken over",
+      then: { active: { ...next, state: "activated" }, waiting: null },
+      ends: Result.succeed(worker)
+    },
+    {
+      found: "is only being installed",
+      then: { installing: next, waiting: null },
+      ends: Result.fail({ reason: "Storage" })
+    }
+  ])(
+    "is looked at once more when the time is up in a background tab: it $found",
+    Effect.fnUntraced(function* ({ ends, then }): Effect.fn.Return<void, unknown> {
+      const list = yield* published
+      const opened = browser(list)
+      Object.assign(opened.registration, { active: before, waiting: next })
+      const ended = yield* inBackground(install).pipe(Effect.result, Effect.forkChild)
+      yield* until(() => opened.register.mock.calls.length === 1)
+      yield* TestClock.adjust("30 seconds")
+      Object.assign(opened.registration, then)
+      yield* TestClock.adjust("30 seconds")
+      const result = yield* Fiber.join(ended)
+      expect(result).toMatchObject(ends)
     })
   )
 
