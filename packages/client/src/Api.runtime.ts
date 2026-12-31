@@ -827,14 +827,20 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           letGiven(registry, member, O.some(beside))
         }
       })
-      /** A failed request lets the given answer go, and keeps it as the answer behind the failure. */
-      const failedOver = (registry: AtomRegistry.AtomRegistry): void => {
+      /**
+       * A failed request lets the answer given by then go, and keeps it as the answer behind the failure, in one write.
+       * One given since is newer than the failure, and stays.
+       */
+      const failedOver: {
+        (failed: Given<A>): (registry: AtomRegistry.AtomRegistry) => void
+        (registry: AtomRegistry.AtomRegistry, failed: Given<A>): void
+      } = dual(2, (registry: AtomRegistry.AtomRegistry, failed: Given<A>): void => {
         if (!registry.getNodes().has(beside)) return
-        O.map(registry.get(beside).given, (given) => {
-          registry.update(beside, (now) => ({ ...now, failedOver: O.some(given) }))
-          takenUp(registry, given)
-        })
-      }
+        const now = registry.get(beside)
+        if (!O.exists(now.given, (given) => given === failed)) return
+        registry.set(beside, { ...now, given: O.none(), failedOver: O.some(failed) })
+        letGiven(registry, member, O.some(beside))
+      })
       /** Asks once more, unless a request already left since: one that left after what was learned includes it. */
       const onceMore = (registry: AtomRegistry.AtomRegistry): void => {
         if (!registry.getNodes().has(out) || O.isNone(registry.get(out))) registry.refresh(asked)
@@ -900,7 +906,8 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
                 // what the screen shows, never an answer a screen gave, which would hide it: that one stays behind the
                 // failure, as the last answer known. Ended to be asked again is not an answer, and changes nothing.
                 if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
-                  later(registry, () => failedOver(registry))
+                  const given = registry.getNodes().has(beside) ? registry.get(beside).given : O.none()
+                  later(registry, () => O.map(given, (failed) => failedOver(registry, failed)))
                 }
               })
             )
