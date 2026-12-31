@@ -10,7 +10,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
-import { sessionView } from "@inventory/access-web/Session/Session.atoms"
+import { refreshSession, sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { request } from "@inventory/client/Http.browser"
 import type { MemberKey } from "@inventory/kernel/Member"
 
@@ -27,9 +27,16 @@ export const prepareBrowser = Atom.fn((member: MemberKey, get) => prepare({ memb
 /**
  * Gives this browser the newest offline page where the site prepares no more browsers.
  *
+ * **Details**
+ *
+ * After a failure the server is asked who is signed in. A session that has ended is then said to have ended, for another
+ * press could not help.
+ *
  * @category programs
  */
-export const renewBrowser = Atom.fn((member: MemberKey) => renew(member))
+export const renewBrowser = Atom.fn((member: MemberKey, get) =>
+  renew(member).pipe(Effect.onError(() => Effect.sync(() => get.set(refreshSession, undefined))))
+)
 
 /**
  * Whether this browser was prepared for the member. It may keep work or none, which only the offline page can tell. One
