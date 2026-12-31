@@ -72,7 +72,9 @@ export function NotImportedColumns({ columns }: NotImportedColumnsProps) {
         <ChevronDownIcon aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="start" size="flush">
-        <PopoverTitle className="px-4 pt-3 pb-2 text-sm">{say(c.UnusedColumnsTitle.make({}))}</PopoverTitle>
+        <div className="px-4 pt-3 pb-2 text-sm">
+          <PopoverTitle>{say(c.UnusedColumnsTitle.make({}))}</PopoverTitle>
+        </div>
         <NotImportedList columns={columns} />
       </PopoverContent>
     </Popover>
