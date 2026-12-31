@@ -22,7 +22,7 @@ import { followSuggestionPassOf } from "@inventory/catalog-web/Review/ReviewSugg
 import { settle } from "@inventory/client/TestWorld"
 
 import { importId } from "../support/catalog.ts"
-import { browser, opened, shown } from "../support/openReview.ts"
+import { answerUnreadable, browser, opened, shown } from "../support/openReview.ts"
 
 beforeEach(() => {
   vi.stubGlobal("window", new EventTarget())
@@ -399,6 +399,8 @@ it.effect(
     yield* page.drawn
     yield* page.land
     const viewed = page.viewed()
+    // A lost connection has the same request tried once more before it fails, which would count here as another one.
+    yield* Ref.set(page.failure, answerUnreadable)
     yield* Ref.set(page.lost, true)
     yield* page.pressed(2)
     yield* page.land

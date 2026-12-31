@@ -22,6 +22,7 @@ import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -41,6 +42,7 @@ import { sayReviewActFailure } from "@inventory/catalog-web/Draft/ReviewActFailu
 import {
   acknowledgeAct,
   applyReviewReceipt,
+  changedNothing,
   isReadBack,
   resumeActs,
   waitingReviewPress
@@ -266,7 +268,9 @@ const readAgain = Effect.fnUntraced(function* ({
   readonly tab: Tab
 }): Effect.fn.Return<Tab> {
   const read = yield* tab.client.ImportReview({ importId }).pipe(Effect.orDie)
-  const kept = yield* keep({ on, tab, queue: A.filter(tab.queue, (entry) => !isReadBack(read.place.change)(entry)) })
+  // This read was asked for after every receipt the tab has, so it holds the acts that changed nothing as well.
+  const isHeld = P.or(isReadBack(read.place.change), changedNothing)
+  const kept = yield* keep({ on, tab, queue: A.filter(tab.queue, P.not(isHeld)) })
   return { ...kept, read }
 })
 

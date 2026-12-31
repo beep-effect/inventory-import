@@ -18,6 +18,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as RpcClientError from "effect/rpc/RpcClientError"
+import * as Socket from "effect/socket/Socket"
 
 import { RowPlace } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -37,6 +38,7 @@ import {
 } from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { settle } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ActPart } from "@inventory/review/Draft/values/ActPart.value"
@@ -60,9 +62,20 @@ export const ben = memberNamed("ben")
 type SaveCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["DecideRow"]>
 type ReviewCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>
 
-const connectionLost = RpcClientError.RpcClientError.make({
-  reason: RpcClientError.RpcClientDefect.make({ message: "The connection was lost.", cause: undefined })
-})
+/** The connection was lost before the answer: it may pass by itself, and is asked again. */
+const connectionLost = Effect.fail(
+  RpcClientError.RpcClientError.make({ reason: Socket.SocketReadError.make({ cause: "The connection was lost." }) })
+)
+/** An answer came that the client cannot read. Two more tries follow soon, and then no more. */
+export const answerUnreadable = Effect.fail(
+  RpcClientError.RpcClientError.make({
+    reason: RpcClientError.RpcClientDefect.make({ message: "Received an unreadable answer.", cause: undefined })
+  })
+)
+/** The server's handler died of a fault it does not name, which arrives as a defect. */
+export const serverBroke: Effect.Effect<never> = Effect.die(
+  Invariant.make({ message: "The handler of the review met a fault it does not name." })
+)
 
 /** Ana's browser over an import, each of its reviews read when it is asked for and answered when the test lets it land. */
 export const browser = Effect.gen(function* () {
@@ -72,6 +85,7 @@ export const browser = Effect.gen(function* () {
   const colleague = yield* world.memberAs(ben)
   const refusing = yield* Ref.make(false)
   const lost = yield* Ref.make(false)
+  const failure = yield* Ref.make<Effect.Effect<never, Effect.Error<ReviewCall>>>(connectionLost)
   const savesHang = yield* Ref.make(false)
   const answersLost = yield* Ref.make(false)
   let saves = 0
@@ -103,7 +117,7 @@ export const browser = Effect.gen(function* () {
         Effect.tap(
           lost.pipe(
             Ref.get,
-            Effect.flatMap((isLost) => (isLost ? connectionLost : Effect.void))
+            Effect.flatMap((isLost) => (isLost ? failure.pipe(Ref.get, Effect.flatten) : Effect.void))
           )
         ),
         Effect.ensuring(Deferred.succeed(one.ended, undefined))
@@ -189,8 +203,9 @@ export const browser = Effect.gen(function* () {
   })
   const model = {
     refusing,
-    /** While true, the connection is lost before a review's answer arrives, which may pass by itself. */
+    /** While true, no review's answer arrives: the connection is lost, or what `failure` says instead. */
     lost,
+    failure,
     /** How many times a decision of Ana's was sent. */
     sent: () => saves,
     /** While true, a review is read before a group act's rows arrived, so it answers the change before the act. */

@@ -11,15 +11,19 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 
 import { afterEach, beforeEach, vi } from "vitest"
 
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
+import { liveReviewWaitingOf } from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
 import { importId } from "../support/catalog.ts"
 import { browser, opened, shown } from "../support/openReview.ts"
+import { makeWebLocks } from "../support/webLocks.adapter.ts"
 
 beforeEach(() => {
   vi.stubGlobal("window", new EventTarget())
@@ -199,5 +203,106 @@ it.effect(
     expect(said(page)).toEqual({ notSaved: 0, holding: 2, isOut: false, sent: 1 })
     yield* backAgain(page)
     expect([page.notSaved(), page.holding(), page.isOut(2), page.isOut(3)]).toEqual([0, 0, false, true])
+  })
+)
+
+it.effect(
+  "stays drawn, and holds Import, where a colleague had decided the same before the page could read it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* cutOff(page)
+    yield* page.decided(2)
+    yield* page.land
+    yield* page.land
+    yield* page.pressed(2)
+    yield* page.land
+    yield* page.land
+    // Breaks when an act the server answers with change 0 leaves the queue at once: the row reads as undecided.
+    expect(said(page)).toEqual({ notSaved: 0, holding: 1, isOut: true, sent: 1 })
+    expect(shown(page.registry).change).toEqual(O.some(0))
+    // Breaks when no review's number lets go of an act that has none of its own: Import waits for good.
+    yield* backAgain(page)
+    expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: true, sent: 1 })
+    expect(shown(page.registry)).toEqual({ change: O.some(1), waiting: false })
+  })
+)
+
+it.effect(
+  "is not let go of by a review that had left before the server answered that it changed nothing",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    // The review asked for as Ben's first act is heard is read by the server before his second one.
+    yield* page.decided(3)
+    yield* page.decided(2)
+    yield* page.pressed(2)
+    expect(page.asked()).toBe(2)
+    yield* page.landLast
+    // Breaks when any review that lands after the answer lets go of the act: this one shows the row undecided.
+    expect(shown(page.registry).change).toEqual(O.some(1))
+    expect(said(page)).toEqual({ notSaved: 0, holding: 1, isOut: true, sent: 1 })
+    yield* page.land
+    yield* page.land
+    expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: true, sent: 1 })
+  })
+)
+
+/** The page before a reload or a closed tab: Ana leaves row 2 out as Ben did, and no review is read after it. */
+const agreedUnread = Effect.fnUntraced(function* (
+  opening: Effect.Effect<Page, never, Scope.Scope>
+): Effect.fn.Return<void> {
+  yield* Effect.scoped(
+    Effect.gen(function* () {
+      const page = yield* opening
+      yield* cutOff(page)
+      yield* page.decided(2)
+      yield* page.land
+      yield* page.pressed(2)
+      yield* page.land
+      yield* page.land
+      expect(said(page)).toEqual({ notSaved: 0, holding: 1, isOut: true, sent: 1 })
+      yield* Ref.set(page.lost, false)
+    })
+  )
+})
+
+it.effect(
+  "that changed nothing is let go of by the first review after a reload, and is not sent again",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { page: opening } = yield* browser
+    yield* agreedUnread(opening)
+    const page = yield* opening
+    yield* page.drawn
+    // Breaks when the entry is read back as one that is to be sent.
+    expect([page.notSaved(), page.holding(), page.sent()]).toEqual([0, 1, 1])
+    yield* page.land
+    // Breaks when the entry waits for a number of the page before the reload: Import then waits for good.
+    expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: true, sent: 1 })
+  })
+)
+
+it.effect(
+  "that changed nothing is let go of once another tab took it up and a review it asked for after that has landed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { page: opening, storage } = yield* browser
+    yield* agreedUnread(opening)
+    vi.stubGlobal("navigator", { locks: makeWebLocks().locks })
+    storage.removeItem("inventory:tab")
+    const page = yield* opening
+    yield* page.drawn
+    // The other tab's queue is taken up once this tab holds its lock.
+    yield* AtomRegistry.toStream(page.registry, liveReviewWaitingOf(importId)).pipe(
+      Stream.filter((waiting) => waiting === 1),
+      Stream.runHead
+    )
+    const asked = page.asked()
+    yield* page.land
+    // Breaks when the review that had left before the act was taken up lets go of it.
+    expect([page.notSaved(), page.holding(), page.sent()]).toEqual([0, 1, 1])
+    // Breaks when no further review is asked for: nothing else would let go of the act.
+    expect(page.asked()).toBe(asked + 1)
+    yield* page.land
+    expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: true, sent: 1 })
   })
 )

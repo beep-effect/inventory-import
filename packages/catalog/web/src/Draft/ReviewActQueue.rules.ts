@@ -269,7 +269,8 @@ export const acknowledgeAct: {
  *
  * **Details**
  *
- * An act that changed nothing leaves the queue at once: the review it was made on shows it already.
+ * An act that changed nothing stays as well, with the change 0. The server may have answered so because a colleague had
+ * decided the same, which the review it was made on does not show yet.
  *
  * @category combinators
  */
@@ -338,14 +339,11 @@ export const applyReviewReceipt: {
 } = dual(
   3,
   (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct, change: number): ReadonlyArray<ReviewActEntry> => {
-    const remaining =
-      change > 0
-        ? A.map(queue, (entry) =>
-            ReviewActEntry.guards.Sent(entry) && entry.act.commandId === act.commandId
-              ? ActSaved.make({ act: entry.act, change })
-              : entry
-          )
-        : acknowledgeAct(queue, act.commandId)
+    const remaining = A.map(queue, (entry) =>
+      ReviewActEntry.guards.Sent(entry) && entry.act.commandId === act.commandId
+        ? ActSaved.make({ act: entry.act, change })
+        : entry
+    )
     if (!isRow(act.command)) return remaining
     // A no-op records zero. It can still pass on the change an earlier press in this sequence recorded.
     const saw = Math.max(change, act.command.saw)
@@ -365,14 +363,24 @@ export const applyReviewReceipt: {
 )
 
 /**
- * Whether an entry is a saved act that a review at this change holds, so the queue need not draw it any more.
+ * Whether an entry is a saved act the server answered with no change of its own. No review's number tells that it holds
+ * such an act: only one asked for after the answer does.
+ *
+ * @category predicates
+ */
+export const changedNothing = (entry: ReviewActEntry): entry is ActSaved =>
+  ReviewActEntry.guards.Saved(entry) && entry.change === 0
+
+/**
+ * Whether an entry is a saved act that a review at this change holds, so the queue need not draw it any more. Never one
+ * that changed nothing (`changedNothing`).
  *
  * @category predicates
  */
 export const isReadBack =
   (reached: number) =>
   (entry: ReviewActEntry): boolean =>
-    ReviewActEntry.guards.Saved(entry) && entry.change <= reached
+    ReviewActEntry.guards.Saved(entry) && entry.change > 0 && entry.change <= reached
 
 /**
  * On reload any send can have landed. Requeue it in place with its unchanged command id.

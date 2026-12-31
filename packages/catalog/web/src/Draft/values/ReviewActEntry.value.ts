@@ -125,8 +125,8 @@ export declare namespace ActSent {
  * **Details**
  *
  * It is saved for good: never sent again and never counted as not saved. It stays in the queue so that its row goes on
- * showing what the person chose, until a review that has reached `change` lands. An act that changed nothing has no
- * such entry: the review it was made on holds it already.
+ * showing what the person chose, until a review that has reached `change` lands. An act that changed nothing has the
+ * change 0, which every review has reached: it stays until a review asked for after its receipt lands.
  *
  * @see {@link ActSaved.Encoded} for fields such as `act` and `change`
  * @category models
@@ -135,7 +135,8 @@ export class ActSaved extends S.Opaque<ActSaved, { readonly brand: unique symbol
   S.Struct({
     act: QueuedReviewAct,
     change: Change.annotateKey({
-      description: "The change the receipt recorded, which a review must reach to hold the act"
+      description:
+        "The change the receipt recorded, which a review must reach to hold the act, or 0 when the act changed nothing"
     }),
     state: S.tag(ReviewActState.Enum.Saved)
   }).pipe(
