@@ -24,7 +24,7 @@ import type { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delive
 import type { SharingRefusal } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import { plural } from "@inventory/catalog-domain/Words.rules"
-import type { Draft } from "@inventory/catalog-local/Draft"
+import type { Draft, OwnerAccess } from "@inventory/catalog-local/Draft"
 import { Change } from "@inventory/catalog-local/Draft"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 
@@ -267,9 +267,18 @@ const fileRefused = ({ noNewFiles, reason }: TakesFiles & { readonly reason: Sha
     : `${reason.problem} ${reason.todo}${howToReplace}`
 }
 
-/** Added to a sentence that promises something, while nothing is being sent. */
-const onceOnline = (sending: boolean): string =>
-  sending ? "" : " Nothing is sent until you are online and your access is confirmed."
+interface Sends {
+  /** Whether the worker saves edits, or could open only the last save. It sends nothing from a last save. */
+  readonly access: OwnerAccess
+  /** Whether this page may send now. */
+  readonly sending: boolean
+}
+
+/** Added to a sentence that promises something, while nothing is being sent. Without a network room alone helps nobody. */
+const untilSent = ({ access, sending }: Sends): string => {
+  if (!sending) return " Nothing is sent until you are online and your access is confirmed."
+  return access === "Reading" ? " Nothing is sent until there is room on this device and you retry." : ""
+}
 
 /** The answer to the last piece of a file can be lost, so a paused upload may be an import that colleagues see. */
 const pausedSentence = SharingState.match({
@@ -321,24 +330,23 @@ const staysPrivateSentence = ({ noNewFiles, paused }: TakesFiles & { readonly pa
  *
  * @category formatting
  */
-export const sharingSentence = (input: {
-  /** Whether this browser may still be given a file, which the ways on from this one depend on. */
-  readonly noNewFiles: boolean
-  readonly paused: boolean
-  /** Whether this page may send now. */
-  readonly sending: boolean
-  readonly state: SharingState
-  /** Whether the file was chosen under the words that it will be shared. */
-  readonly told: boolean
-}): string => {
-  const { noNewFiles, paused, sending, state, told } = input
+export const sharingSentence = (
+  input: Sends & {
+    /** Whether this browser may still be given a file, which the ways on from this one depend on. */
+    readonly noNewFiles: boolean
+    readonly paused: boolean
+    readonly state: SharingState
+    /** Whether the file was chosen under the words that it will be shared. */
+    readonly told: boolean
+  }
+): string => {
+  const { noNewFiles, paused, state, told } = input
   if (staysPrivate({ state, told })) return staysPrivateSentence({ noNewFiles, paused })
   if (paused) return pausedSentence(state)
   return SharingState.match(state, {
-    Private: () =>
-      `On this device for now. It will be shared with colleagues who can see imports.${onceOnline(sending)}`,
-    Uploading: () => `Sharing the file. Colleagues can see it once all of it has arrived.${onceOnline(sending)}`,
-    Shared: () => `Shared with colleagues who can see imports.${onceOnline(sending)}`,
+    Private: () => `On this device for now. It will be shared with colleagues who can see imports.${untilSent(input)}`,
+    Uploading: () => `Sharing the file. Colleagues can see it once all of it has arrived.${untilSent(input)}`,
+    Shared: () => `Shared with colleagues who can see imports.${untilSent(input)}`,
     Refused: ({ reason }) => `Not shared. ${fileRefused({ reason, noNewFiles })}`
   })
 }

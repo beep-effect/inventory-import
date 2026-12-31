@@ -438,6 +438,31 @@ describe("a device without room", () => {
     })
   )
 
+  // Breaks when the page takes the worker's access from its own note on the last save, which a refused edit leaves out:
+  // the words on sharing would promise that the file is being sent.
+  it.live(
+    "knows that the worker cannot write beside a refused edit, and that it can again after its Retry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      const { localRegistry, ownerAccess } = tab.runtime
+      MutableRef.set(device.refuses, (command) => {
+        if (!Command.guards.Continue(command)) return O.none()
+        MutableRef.set(device.access, "Reading")
+        return O.some("Full")
+      })
+      tab.runtime.send(typed(device))
+      yield* tab.opened
+      expect(seen(tab)).toMatchObject({ retry: true, lastSaveOnly: false })
+      expect(localRegistry.get(ownerAccess)).toBe("Reading")
+      makesRoomFor({ device, which: Command.guards.Continue })
+      O.map(retryOf(tab), tab.runtime.send)
+      yield* tab.opened
+      expect(seen(tab)).toMatchObject({ retry: false, lastSaveOnly: false })
+      expect(localRegistry.get(ownerAccess)).toBe("Writing")
+    })
+  )
+
   // Breaks when a returning connection locks a page that has no room: its check would take the refused edit away.
   it.live(
     "keeps a refused edit with its Retry over a reconnect, and saves it once there is room",

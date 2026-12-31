@@ -44,6 +44,7 @@ const connected = Effect.fnUntraced(function* (
       enrollment,
       feed: false,
       sharesAs: O.none(),
+      access: nothing,
       sharing: nothing,
       changed: nothing,
       takeover: nothing,

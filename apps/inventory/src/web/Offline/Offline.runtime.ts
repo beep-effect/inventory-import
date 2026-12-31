@@ -29,7 +29,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import type { Enrollment, KeptBecause } from "@inventory/catalog-local/Draft"
+import type { Enrollment, KeptBecause, OwnerAccess } from "@inventory/catalog-local/Draft"
 import { Command, Draft, SharingCommand } from "@inventory/catalog-local/Draft"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 import { comparedKeys } from "@inventory/catalog-web/Review/OfflineComparison.rules"
@@ -149,6 +149,13 @@ export const sheetsAnswered = Atom.make(0).pipe(Atom.keepAlive)
 export const sending = Atom.make(false).pipe(Atom.keepAlive)
 
 /**
+ * Whether the worker saves edits, or could open only the last save, as it said last. It sends nothing from a last save.
+ *
+ * @category constants
+ */
+export const ownerAccess = Atom.make<OwnerAccess>("Writing").pipe(Atom.keepAlive)
+
+/**
  * The stored Result of the shared import, once the import was confirmed and this page read it. It outlives the copy of
  * the draft, so that the person can still read which choices it lacks.
  *
@@ -266,6 +273,7 @@ const retire = () => {
   O.map(live, (owner) => owner.close())
   live = O.none()
   localRegistry.set(sending, false)
+  localRegistry.set(ownerAccess, "Writing")
   localRegistry.set(sharing, O.none())
   localRegistry.set(sharingTold, false)
   localRegistry.set(questionLeft, false)
@@ -273,6 +281,7 @@ const retire = () => {
   localRegistry.set(kept, O.none())
 }
 const shared = () => localRegistry.get(sharing)
+const hasLastSaveOnly = () => localRegistry.get(ownerAccess) === "Reading"
 /**
  * The keyboard's focus has reached the file choice. It goes there once for each question the person leaves.
  *
@@ -576,7 +585,7 @@ const read = (input: {
   readonly before?: O.Option<Before>
 }) => {
   const token = generation
-  const { access, owner } = input
+  const { access } = input
   const progress = (words: string) => {
     if (token === generation) say(words)
   }
@@ -618,7 +627,7 @@ const read = (input: {
         const aboutFile = O.firstSomeOf([settleGone({ restored, access }), note, became])
         fileNote = O.orElse(aboutFile, () => fileNote)
         const message = O.firstSomeOf([aboutFile, unsaved, said])
-        const lastSaveOnly = O.isSome(draft) && owner.access() === "Reading"
+        const lastSaveOnly = O.isSome(draft) && hasLastSaveOnly()
         show(View.Workspace({ access: accessNow(access), asks, draft, message, lastSaveOnly, busy: false, retry }))
         nameOmitted()
         goOn()
@@ -770,6 +779,9 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
         feed: access.feed,
         sharesAs: senderFor(access),
         denied,
+        access: (told) => {
+          if (token === generation) localRegistry.set(ownerAccess, told)
+        },
         sharing: (report) => {
           if (token === generation) heard({ expected: enrollment, report })
         },
@@ -958,7 +970,7 @@ const reconciled = Effect.fnUntraced(function* (
   const result = yield* Effect.result(saving)
   if (Result.isSuccess(result))
     // A press that changed nothing is answered as saved too, also by a worker without room to write.
-    return { saved: O.some(result.success), message: said, failed: false, lastSaveOnly: owner.access() === "Reading" }
+    return { saved: O.some(result.success), message: said, failed: false, lastSaveOnly: hasLastSaveOnly() }
   const { failure } = result
   if (!mayBeSaved(failure)) return yield* failure
   const saved = yield* owner.send(operation(Command.cases.Read.make({}))).pipe(
@@ -975,7 +987,7 @@ const reconciled = Effect.fnUntraced(function* (
   const message = O.orElse(stillSaid({ restored, said, before: O.none() }), () =>
     O.some("Reopened the latest save on this device.")
   )
-  return { saved, message, failed, lastSaveOnly: owner.access() === "Reading" }
+  return { saved, message, failed, lastSaveOnly: hasLastSaveOnly() }
 })
 
 const press = (input: {

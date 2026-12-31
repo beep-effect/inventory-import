@@ -36,6 +36,7 @@ import {
   localRegistry,
   onlineLink,
   openWorkspace,
+  ownerAccess,
   questionLeft,
   removedOnline,
   resumeSharing,
@@ -182,12 +183,20 @@ function SharingStatus({ state }: { readonly state: Workspace }) {
   const { access, busy, draft } = state
   const now = stateOf(useAtomValue(sharing))
   const canSend = useAtomValue(sending)
+  const opened = useAtomValue(ownerAccess)
   const told = useAtomValue(sharingTold)
   if (O.isNone(draft)) return access.paused ? <ChoicePaused busy={busy} /> : null
   return (
     <>
       <span>
-        {sharingSentence({ noNewFiles: access.noNewFiles, paused: access.paused, sending: canSend, state: now, told })}
+        {sharingSentence({
+          access: opened,
+          noNewFiles: access.noNewFiles,
+          paused: access.paused,
+          sending: canSend,
+          state: now,
+          told
+        })}
       </span>
       {access.paused ? <Resume busy={busy} sends={!staysPrivate({ state: now, told })} /> : null}
       {SharingState.guards.Shared(now) ? <SharedImport importId={now.importId} another={!access.noNewFiles} /> : null}

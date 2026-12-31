@@ -159,8 +159,6 @@ export interface Owner {
   readonly share: (command: SharingCommand) => Effect.Effect<Saved, OfflineRefusal>
   /** Asks the copy of the inventory. A worker from an older release never replies, so the caller sets the limit. */
   readonly compare: (skus: ReadonlyArray<string>) => Effect.Effect<Compared, OfflineRefusal>
-  /** Whether edits are saved, or only the last save could be opened, as the owner said last. */
-  readonly access: () => OwnerAccess
   readonly close: () => void
 }
 
@@ -170,7 +168,8 @@ export interface Owner {
  * **Details**
  *
  * The worker sends a shared draft only where `sharesAs` names the member. `sharing` hears how the draft is shared from
- * every reply and every delivery, in the order the worker saved them.
+ * every reply and every delivery, in the order the worker saved them. `access` hears from every greeting whether edits
+ * are saved, or only the last save could be opened.
  *
  * @category programs
  */
@@ -178,6 +177,7 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
   readonly enrollment: Enrollment
   readonly feed: boolean
   readonly sharesAs: O.Option<MemberKey>
+  readonly access: (access: OwnerAccess) => void
   readonly sharing: (shared: O.Option<SharedDraft>) => void
   readonly changed: (draft: O.Option<Draft>) => void
   readonly takeover: () => void
@@ -206,7 +206,6 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     worker.terminate()
   }
   let generation = O.none<string>()
-  let access: OwnerAccess = "Writing"
   const retired = MutableHashSet.empty<string>()
   const receive = (event: MessageEvent<unknown>) =>
     O.filter(
@@ -230,7 +229,7 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     if (O.isNone(result)) return
     const reply = result.value
     if (Reply.guards.Owner(reply)) {
-      access = reply.access
+      input.access(reply.access)
       return trackOwner(reply.owner)
     }
     if (!O.contains(generation, reply.owner)) return
@@ -332,5 +331,5 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
       accept: (reply) => (Reply.guards.Compared(reply) ? Effect.succeed(reply) : Effect.fail(lost()))
     })
   })
-  return { send, share, compare, access: () => access, close }
+  return { send, share, compare, close }
 })

@@ -22,7 +22,15 @@ import { ChoiceHold, HoldReason, ShownImport } from "@inventory/catalog-domain/D
 import { WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { KeptBecause } from "@inventory/catalog-local/Draft"
 
-import { View, kept, outcome, removedOnline, sending, sharing } from "../../../src/web/Offline/Offline.runtime.ts"
+import {
+  View,
+  kept,
+  outcome,
+  ownerAccess,
+  removedOnline,
+  sending,
+  sharing
+} from "../../../src/web/Offline/Offline.runtime.ts"
 import type { Access } from "../../../src/web/Offline/Permission.browser.ts"
 import { omittedLines, storedResult } from "../../../src/web/Offline/SharedOutcome.rules.ts"
 import { WorkspacePage } from "../../../src/web/Offline/WorkspacePage.component.tsx"
@@ -50,6 +58,8 @@ const drawn = Effect.fnUntraced(function* (input: {
   readonly confirmed?: "Copy here" | "Copy gone"
   /** Whether the server said that the import is gone. */
   readonly removed?: boolean
+  /** Whether the worker could open only the last save. */
+  readonly noRoom?: boolean
 }): Effect.fn.Return<string> {
   const draft = yield* draftWith({ reviewing: true, presses: [typeQuantity("3846")] })
   const { row } = yield* preparedRow({ draftId: draft.source.id })
@@ -74,6 +84,7 @@ const drawn = Effect.fnUntraced(function* (input: {
     )
   )
   registry.set(sending, true)
+  registry.set(ownerAccess, input.noRoom === true ? "Reading" : "Writing")
   registry.set(removedOnline, input.removed === true)
   registry.set(kept, O.fromUndefinedOr(input.kept))
   const state = View.Workspace({
@@ -178,6 +189,18 @@ describe("the page of a shared draft", () => {
       expect(html).toContain("Sending is paused because your access changed.")
       expect(html).toContain("Read only")
       expect(buttons(html)).toContain("Resume sharing")
+    })
+  )
+
+  // Breaks when a page whose worker has no room to write still says that it sends.
+  it.effect(
+    "says that nothing is sent from a last save",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sentence = "Nothing is sent until there is room on this device and you retry."
+      const full = yield* drawn({ delivery: unsent, noRoom: true })
+      const roomy = yield* drawn({ delivery: unsent })
+      expect(full).toContain(sentence)
+      expect(roomy).not.toContain(sentence)
     })
   )
 

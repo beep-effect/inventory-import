@@ -26,6 +26,7 @@ import {
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import { WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
+import type { OwnerAccess } from "@inventory/catalog-local/Draft"
 import { Draft } from "@inventory/catalog-local/Draft"
 
 import { howToShare, staysHere } from "../../../src/web/Offline/SharedWords.data.ts"
@@ -58,12 +59,13 @@ const undo = `Undo of ${press}`
 
 describe("where the draft is", () => {
   const says = (input: {
+    readonly access?: OwnerAccess
     readonly noNewFiles?: boolean
     readonly paused?: boolean
     readonly sending?: boolean
     readonly state: SharingState
     readonly told?: boolean
-  }) => sharingSentence({ noNewFiles: false, paused: false, sending: true, told: true, ...input })
+  }) => sharingSentence({ access: "Writing", noNewFiles: false, paused: false, sending: true, told: true, ...input })
   const own = SharingState.cases.Private.make({})
   const uploading = SharingState.cases.Uploading.make({
     key: UploadKey.make(SecureRandom.uuidV4Unsafe()),
@@ -113,6 +115,16 @@ describe("where the draft is", () => {
     for (const state of [own, uploading, sharedNow]) {
       expect(says({ state, sending: false })).toContain("Nothing is sent until you are online")
       expect(says({ state })).not.toContain("Nothing is sent")
+    }
+  })
+
+  // Breaks when the page says that something is on its way from a last save, or sends a person without a network to
+  // make room first.
+  it("says that nothing is sent from a last save, and that the network comes first", () => {
+    const noRoom = " Nothing is sent until there is room on this device and you retry."
+    for (const state of [own, uploading, sharedNow]) {
+      expect(says({ state, access: "Reading" })).toBe(`${says({ state })}${noRoom}`)
+      expect(says({ state, access: "Reading", sending: false })).toBe(says({ state, sending: false }))
     }
   })
 
