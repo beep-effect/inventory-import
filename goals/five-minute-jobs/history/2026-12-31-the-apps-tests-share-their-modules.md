@@ -45,11 +45,14 @@ after about 10, so the job waited for them alone.
 
 ## What changed
 
-- The app's fast tests are two projects that run in one command. `fast` lets the files of a worker share the modules it
-  has loaded. `fresh` gives each file its own.
+- The app's fast tests are two sets. `test` (the project `fast`) lets the files of a worker share the modules it has
+  loaded. `test:second` (`fresh`) gives each file its own.
+- `test:second` runs in a partition of its own, `app-tests-second`. Sharing the modules alone left too little room on a
+  slow runner, as the readings below show.
 - `catalog-local` and the other workspaces of its job have two test workers instead of one.
 
-No test was dropped, no limit was raised and no job was added.
+No test was dropped and no limit was raised. A merge group that runs everything still starts 41 jobs, the most allowed:
+the agent record's weight came down from an estimate of 130 to the 95 it was measured at, so it shares a runner now.
 
 ## Why the page's tests stay apart
 
@@ -80,7 +83,8 @@ The same 1,083 tests with two workers, twice each way, one after another on an o
 | The new split | 91 | 94 |
 
 Shuffled file orders passed too, with the seeds 101, 202, 303, 404 and 505. They ran again on the `main` that holds
-#2626, whose offline tests are new, and all 1,099 tests passed in each.
+#2626, whose offline tests are new, and all 1,099 tests passed in each. On the `main` that holds #2631, #2632 and #2633
+too, all 1,104 passed in each.
 
 ## Time and memory on GitHub's runners
 
@@ -92,7 +96,38 @@ Before, over the runs of 30 December 12:12Z to 31 December 14:50Z in which these
 | The app, after it | 18 | 251 | 302 | 302 | 10.7 | 3.3 |
 | Other workspaces | 51 | 198 | 247 | 320 | 1.9 | 11.4 |
 
-After: read from this change's own pull request run, and added here before it lands.
+### Shared modules, both sets still in one job
+
+The app's job ran five times on one head of this change's pull request (run 53015092474). It really ran the tests each
+time.
+
+| Reading | Job, s | Tests, s | Files added up, s | Tests over files | Imports' share | Most memory, GiB | Least free, GiB |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 276 | 150 | 266 | 0.56 | 26% | 8.6 | 5.8 |
+| 2 | 180 | 107 | 182 | 0.59 | 26% | 8.8 | 5.0 |
+| 3 | 230 | 149 | 246 | 0.61 | 27% | 8.2 | 6.3 |
+| 4 | 170 | 103 | 168 | 0.61 | 26% | 7.8 | 6.2 |
+| 5 | 228 | 128 | 227 | 0.56 | 25% | 9.1 | 5.3 |
+
+Runners differ by half as much again, so seconds alone compare badly. The files' own time grows with a slow runner as the
+whole does, so the one over the other depends little on the runner. In ten runs of the old layout on the same evening it
+was 0.78 to 0.85, with imports at 46 to 50%. The tests therefore take about a quarter to a third less time than they did.
+
+The gain is real and too small. The first reading had a slow runner, and 276 seconds leaves 24. The same evening the old
+layout went over twice, at 304 and 313. So the page's tests moved to another runner. In the first reading they were 184
+of the files' 266 seconds.
+
+### The page's tests in a job of their own
+
+These times can only be read once this has run on GitHub. The pull request gives its own, and the reading that closes
+the goal gives them over at least 20 runs. On the development machine, with three workers, `test` takes 27 seconds and
+`test:second` 53.
+
+### The other workspaces' job
+
+Its two workers are not measured on GitHub yet: the pull request reuses `catalog-local`'s stored results, so a merge
+group is the first to run them. On the development machine `catalog-local`'s tests open PGlite and take 202 seconds with
+one worker and 117 with two, and their memory goes from 1.4 to 1.9 GiB at most. The job had 11.4 GiB free at its lowest.
 
 ## The count
 
