@@ -734,6 +734,10 @@ const reach = Effect.fnUntraced(function* (
 const senderFor = (access: Access) => senderOf({ access, rechecked: O.contains(checked, access.row.enrollment.grant) })
 const sharesNow = (access: Access) => O.isSome(senderFor(access))
 
+// Opening the last save asks the server nothing, so it cannot tell that the network went after the last check.
+const reachesImport = (access: Access) => hasNetwork() && O.contains(checked, access.row.enrollment.grant)
+const sendsNow = (access: Access) => hasNetwork() && sharesNow(access)
+
 const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
   if (mode === "Recheck" || mode === "Resume") remember()
   // Reopen last save is the explicit discard action on an unlocked workspace.
@@ -764,8 +768,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     // Another tab may be letting a confirmed copy go. Whether a copy is here is for the read to tell.
     wasShared = O.exists(access.row.handover, () => access.row.leaving)
     // Reopening the last save asks for no new check, and a page checked before may still read the import.
-    // The network may be gone since that check.
-    reachable = hasNetwork() && O.contains(checked, enrollment.grant)
+    reachable = reachesImport(access)
     if (!O.contains(comparedScope, enrollment.scope)) forgetOutcome()
     // The last answer outlives a reconnect of the same membership, and nothing else.
     if (!access.feed || !O.contains(comparedScope, enrollment.scope)) forgetComparison()
@@ -796,7 +799,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     })
     if (token !== generation) return owner.close()
     live = O.some(owner)
-    localRegistry.set(sending, hasNetwork() && sharesNow(access))
+    localRegistry.set(sending, sendsNow(access))
     const retry = waiting.pipe(
       O.filter((prior) => prior.scope === enrollment.scope),
       O.map((prior) => prior.action)

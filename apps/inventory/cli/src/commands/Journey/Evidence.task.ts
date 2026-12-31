@@ -64,10 +64,11 @@ export type Checkpoint = (name: string) => Effect.Effect<void, JourneyFailed>
  *
  * @category programs
  */
-export const beginEvidence = Effect.fn("journey.beginEvidence")(function* (
-  folder: string,
-  ran: O.Option<Ran> = O.none()
-): Effect.fn.Return<Checkpoint, JourneyFailed, FileSystem.FileSystem | Scope.Scope> {
+export const beginEvidence = Effect.fn("journey.beginEvidence")(function* (input: {
+  readonly folder: string
+  readonly ran: O.Option<Ran>
+}): Effect.fn.Return<Checkpoint, JourneyFailed, FileSystem.FileSystem | Scope.Scope> {
+  const { folder, ran } = input
   const fs = yield* FileSystem.FileSystem
   let lastStep = "Evidence directory created"
   const write = Effect.fnUntraced(function* (input: {

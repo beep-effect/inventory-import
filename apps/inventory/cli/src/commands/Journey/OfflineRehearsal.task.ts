@@ -66,7 +66,7 @@ export const beginRehearsal = Effect.fn("journey.beginRehearsal")(function* (nam
   yield* fs.makeDirectory(folder, { recursive: true }).pipe(JourneyFailed.mapError())
   yield* Console.log("Evidence in " + folder)
   const ran = yield* whatRuns(executablePath)
-  const checkpoint = yield* beginEvidence(folder, O.some(ran))
+  const checkpoint = yield* beginEvidence({ folder, ran: O.some(ran) })
   return {
     executablePath,
     folder,
