@@ -352,6 +352,8 @@ describe("the partition table", () => {
       CiPartitionsFinding.guards.UnknownName
     )
     expect(unknown).toEqual([
+      CiPartitionsFinding.cases.UnknownName.make({ partition: "rest-modeling-heavy", name: "@inventory/ontology" }),
+      CiPartitionsFinding.cases.UnknownName.make({ partition: "rest-others", name: "@inventory/ontology" }),
       CiPartitionsFinding.cases.UnknownName.make({ partition: "reason", name: "@inventory/ontology" })
     ])
   })
