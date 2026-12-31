@@ -24,7 +24,8 @@ import { changedKey } from "@inventory/access-web/Session/Session.data"
 
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
-import { answerAt, openPage, pageStart, signedInAs } from "../support/page.ts"
+import type { Page } from "../support/page.ts"
+import { answerAt, failAt, openPage, pageStart, signedInAs } from "../support/page.ts"
 import { preparedMember, preparedRow, recordOf } from "../support/preparedRecord.ts"
 import { openRoot, settle, until } from "../support/root.ts"
 
@@ -264,5 +265,56 @@ it.live(
       "/api/v1/identity/session"
     ])
     expect(page.kept[changedKey]).toBe("the session that prepared it")
+  }, Effect.scoped)
+)
+
+// Breaks when a press the site did not grant is explained by words about a lock: nothing was locked, and a browser that
+// was never prepared has nothing to open again.
+it.live.each<{
+  readonly found: string
+  readonly record: Effect.Effect<string>
+  readonly answers: (page: Page) => void
+}>([
+  { found: "an open row, no connection", record: recordOf([preparedRow]), answers: failAt(2) },
+  { found: "an open row, an error answer", record: recordOf([preparedRow]), answers: answerAt(2, "", 503) },
+  { found: "no row, no connection", record: recordOf([]), answers: failAt(2) }
+])(
+  "says that nothing was changed where the site did not grant the press: $found",
+  Effect.fnUntraced(function* ({ answers, record: records }): Effect.fn.Return<void, never, Scope.Scope> {
+    const record = yield* records
+    const page = openPage({ ...pageStart(), kept: { [indexKey]: record }, brands: chromium })
+    vi.resetModules()
+    const [root, atomReact, screen, atoms, session] = yield* Effect.all(
+      [
+        Effect.promise(() => import("../../../src/web/Runtime/Page.runtime.ts")),
+        Effect.promise(() => import("@effect/atom-react")),
+        Effect.promise(() => import("../../../src/web/Offline/Prepare.screen.tsx")),
+        Effect.promise(() => import("../../../src/web/Offline/Prepare.atoms.ts")),
+        Effect.promise(() => import("@inventory/access-web/Session/Session.atoms"))
+      ],
+      { concurrency: "unbounded" }
+    )
+    const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.empty })
+    registry.mount(session.sessionView)
+    yield* until(() => A.isReadonlyArrayNonEmpty(page.asked))
+    answerAt(page, 0, signedInAs({ who: "Dana", organization: "Prairie", offline: true }), 200)
+    yield* until(() => O.isSome(registry.get(session.sessionView).actor))
+    registry.mount(atoms.browserKeeps)
+    yield* until(() => page.asked.length === 2)
+    answerAt(page, 1, "", 204)
+    yield* until(() => !AsyncResult.isInitial(registry.get(atoms.browserKeeps)))
+    registry.mount(atoms.prepareBrowser)
+    registry.set(atoms.prepareBrowser, preparedMember)
+    yield* until(() => page.asked.length === 3)
+    answers(page)
+    yield* until(() => AsyncResult.isFailure(registry.get(atoms.prepareBrowser)))
+    const drawn = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(atomReact.RegistryContext, { value: registry }, React.createElement(screen.Prepare))
+    )
+    expect(drawn).toContain("Nothing on this device was changed. Check your connection, then try again.")
+    expect(drawn).not.toContain("locked on this device")
+    expect(drawn).not.toContain("stays locked")
+    expect(drawn).toContain(press)
+    expect(page.kept[indexKey]).toBe(record)
   }, Effect.scoped)
 )

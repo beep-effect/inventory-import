@@ -27,6 +27,7 @@ const retried = HashSet.make<ReadonlyArray<OfflineRefusal["reason"]>>(
   "Storage",
   "OpenElsewhere",
   "NotUpgraded",
+  "NotPrepared",
   "Unopened",
   "Full",
   "Save",

@@ -19,6 +19,16 @@ export function SignOutConfirmation() {
   const pending = useAtomValue(signOutConfirmation)
   const confirm = useAtomSet(confirmSignOut)
   if (O.isNone(pending)) return null
-  const { decisions, files, unavailable } = pending.value.unsent
-  return <SignOutDialog decisions={decisions} files={files} unavailable={unavailable} onConfirm={confirm} />
+  const { staying, unsent } = pending.value
+  const { decisions, files, offline, unavailable } = unsent
+  return (
+    <SignOutDialog
+      decisions={decisions}
+      files={files}
+      discards={files + decisions > (staying ? offline : 0)}
+      unavailable={unavailable}
+      staying={staying}
+      onConfirm={confirm}
+    />
+  )
 }

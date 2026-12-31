@@ -14,6 +14,7 @@ import * as P from "effect/Predicate"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import type { OfflineAnswer } from "@inventory/access-contract/Session/OfflineAccess.payload"
 import { OfflineClaim } from "@inventory/access-contract/Session/OfflineAccess.payload"
 import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { Enrollment } from "@inventory/catalog-local/Draft"
@@ -109,6 +110,19 @@ export interface Preparation {
   readonly persistent: boolean
 }
 
+// Nothing is stored or locked before the site has answered. A refusal up to there may not speak of a lock.
+const mayPrepare = Effect.fnUntraced(
+  function* (
+    member: MemberKey
+  ): Effect.fn.Return<{ readonly claim: OfflineClaim; readonly proof: OfflineAnswer }, OfflineRefusal> {
+    yield* offlineOrigin
+    const proof = yield* ask({ member })
+    const claim = yield* verifyProof({ proof, pin: proof.publicKey })
+    return { claim, proof }
+  },
+  Effect.mapError(OfflineRefusal.because("NotPrepared"))
+)
+
 /**
  * Prepare only from an explicit press on a live, signed-in page. A new pin is trusted here alone. A browser that cannot
  * keep the import is refused before anything is asked or stored.
@@ -123,12 +137,9 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
   readonly view: SessionView
 }): Effect.fn.Return<Preparation, OfflineRefusal> {
   if (!canKeepOffline()) return yield* OfflineRefusal.make({ reason: "Browser" })
-  yield* offlineOrigin
   const session = yield* sessionMarker
   const before = yield* readIndex
-  const proof = yield* ask({ member })
-  const pin = proof.publicKey
-  const claim = yield* verifyProof({ proof, pin })
+  const { claim, proof } = yield* mayPrepare(member)
   if (!OfflineClaim.guards.Granted(claim) || claim.role === "viewer") return yield* changed()
   yield* resumeCleanup(O.some(claim.scope))
   const owner = yield* cleanupOwner({ email: view.email, account: claim.account })
