@@ -835,6 +835,43 @@ describe("preparing a confirm press on the memory host", () => {
   )
 
   it.effect(
+    "a press is refused when the bolt is stored again under a new id after the items were read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | Effect.Success<Prepared>, Scope.Scope> {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      const shown = yield* shownDigest
+      const again = A.map(confirmStock, (item) =>
+        item.id === boltId
+          ? StoredItem.make(Struct.assign(item, { id: ItemId.make("00000000-0000-4000-8000-000000000009") }))
+          : item
+      )
+      const stock = yield* Ref.make<ReadonlyArray<StoredItem>>(confirmStock)
+      const readStoredItems = (keys: ReadonlyArray<string>) =>
+        stock.pipe(
+          Ref.get,
+          Effect.map(itemsUnder(keys)),
+          Effect.flatMap((items) => withVersions({ organizationId: ana.organizationId, items })),
+          Effect.provideService(ItemRowStore, host.itemRows)
+        )
+      const readWriting = () => stock.pipe(Ref.set<ReadonlyArray<StoredItem>>(again), Effect.as(false))
+      yield* refusedUnstaged({ host, pressed: { ...press(host), shown, readStoredItems, readWriting } })
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a press is refused when the bolt has no version at the first read and one at the second",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PrepareFailure | Effect.Success<Prepared> | Effect.Error<ItemCreate>,
+      Scope.Scope
+    > {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      const shown = yield* shownDigest
+      const lands = host.itemSent(boltCreated(host)).pipe(Effect.orDie, Effect.as(false))
+      yield* refusedUnstaged({ host, pressed: { ...press(host), shown, readWriting: () => lands } })
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "a press is refused when an import stores its new crate after the items were read, and the next reads it as there",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | Effect.Success<Prepared>, Scope.Scope> {
       const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
