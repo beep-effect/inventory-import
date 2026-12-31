@@ -27,7 +27,7 @@ import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules
 
 import type { PrivateFence } from "@/Offline/Cleanup.browser"
 
-import { keepsOfflineRecord } from "./OfflineRecord.browser.ts"
+import { mayKeepOfflineRecord } from "./OfflineRecord.browser.ts"
 
 const privateFiles = loadChunk(() => import("@/Offline/Cleanup.browser"))
 
@@ -64,14 +64,14 @@ const keptFor = (scopes: ReadonlyArray<ProgressScope>): ReadonlyArray<string> =>
 export interface UnsentProgress {
   readonly files: number
   readonly decisions: number
-  /** The record of offline files is there and could not be read, so nobody knows what it holds. */
+  /** The record of offline files could not be read, so nobody knows whether there is one and what it holds. */
   readonly unavailable: boolean
 }
 
 /** What of the offline import would be lost. A browser that never prepared it loads nothing for the answer. */
 const offlineProgress = (session: SessionView): Effect.Effect<UnsentProgress> =>
   Effect.suspend(() =>
-    keepsOfflineRecord()
+    mayKeepOfflineRecord()
       ? privateFiles.pipe(
           Effect.flatMap((module) => module.privateProgress(session)),
           Effect.map((held) => ({ ...held, unavailable: false })),
@@ -152,7 +152,7 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
  */
 export const fenceSignOut = (session: SessionView): Effect.Effect<O.Option<PrivateFence>> =>
   Effect.suspend(() =>
-    keepsOfflineRecord()
+    mayKeepOfflineRecord()
       ? privateFiles.pipe(
           Effect.flatMap((module) => module.fencePrivate(session)),
           Effect.option
