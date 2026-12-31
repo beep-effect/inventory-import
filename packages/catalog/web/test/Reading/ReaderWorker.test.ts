@@ -184,6 +184,57 @@ describe("the reader worker", () => {
     })
   )
 
+  // Breaks when rows are cut by 500 alone: each of these is short, and 500 of them are too long for one stored value.
+  it.effect.each([
+    { name: "200 filled columns", columns: 200, cell: "4821", count: 700 },
+    { name: "characters of three bytes", columns: 2, cell: Str.repeat(1_000)("€"), count: 500 }
+  ])(
+    "reads rows of $name into more pieces, every row once and in order",
+    Effect.fnUntraced(function* ({ columns, cell, count }): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {
+      const headings = A.join(
+        A.makeBy(columns, (index) => `Column ${index + 1}`),
+        ","
+      )
+      const line = A.join(
+        A.makeBy(columns, () => cell),
+        ","
+      )
+      const file = new File([`${headings}\n${Str.repeat(count)(`${line}\n`)}`], "filled.csv")
+      const said = yield* readIn({ csv: "Built", file })
+      const heads = A.filter(said, ReadMessage.$is("Head"))
+      const chunks = A.filter(said, ReadMessage.$is("Chunk"))
+      expect(said).toHaveLength(1 + chunks.length + 1)
+      expect(A.every(chunks, (chunk) => chunk.rows.length < 500)).toBe(true)
+      expect(A.map(heads, ({ chunkSizes }) => chunkSizes)).toEqual([A.map(chunks, (chunk) => chunk.rows.length)])
+      expect(A.map(chunks, ({ seq }) => seq)).toEqual(A.makeBy(chunks.length, (index) => index))
+      const rows = yield* StagedRows.decodeEffect(A.flatMap(chunks, (chunk) => chunk.rows))
+      expect(A.map(rows, ({ rowNumber }) => rowNumber)).toEqual(A.makeBy(count, (index) => index + 2))
+      expect(
+        A.every(rows, ({ cells }) => cells.length === columns && A.every(cells, ({ text }) => text === cell))
+      ).toBe(true)
+    })
+  )
+
+  it.effect(
+    "tells the person to shorten the cells of one row that alone is too long to store",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {
+      const columns = 47
+      const line = (cell: string) =>
+        A.join(
+          A.makeBy(columns, (index) => `${cell}${index}`),
+          ","
+        )
+      const file = new File([`${line("Column ")}\n${line("1")}\n${line(Str.repeat(32_000)("x"))}\n`], "items.csv")
+      const said = yield* readIn({ csv: "Built", file })
+      expect(onlyOne({ said, tag: "Refused" }).problem).toEqual({
+        kind: "TooLarge",
+        fileName: "items.csv",
+        problem: '"items.csv" has cells too long to store.',
+        todo: "Shorten the longest descriptions and choose it again."
+      })
+    })
+  )
+
   it.effect(
     "tells the person to shorten an oversized heading without posting any rows",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {

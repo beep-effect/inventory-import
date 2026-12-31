@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -18,6 +19,8 @@ import * as Struct from "effect/Struct"
 import type { DatabaseFailure } from "@beep/pglite/Database"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { editBuild } from "@inventory/catalog-domain/Delivery/ChoiceCommand.rules"
@@ -71,6 +74,7 @@ import {
   usesMine,
   usesTheirs
 } from "./deliveredDraft.ts"
+import { draftSource } from "./savedDraft.ts"
 
 type Failure = DatabaseFailure | S.SchemaError
 
@@ -1408,3 +1412,27 @@ describe("a choice the import seems to have already", () => {
     )
   )
 })
+
+// Breaks when the pieces are checked in the order the server's map holds them: past 32 pieces that is not theirs.
+it.effect(
+  "takes a file of more pieces than its rows need, each in its place",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    Failure | Effect.Error<ReturnType<DraftDeliveryShape["begin"]>>,
+    Scope.Scope
+  > {
+    const world = yield* newWorld
+    const delivery = Context.get(world, DraftDelivery)
+    const { start: one } = yield* draftSource
+    const pieces = 100
+    const start = UploadStart.make(Struct.assign(one, { rowCount: pieces, chunkCount: pieces }))
+    const { id } = yield* delivery.begin(start)
+    yield* Effect.forEach(
+      A.makeBy(pieces, (seq) => UploadChunk.make({ seq, rows: [StagedRow.make({ rowNumber: seq + 2, cells: [] })] })),
+      (chunk) => delivery.put({ uploadId: id, chunk }),
+      { concurrency: 1, discard: true }
+    )
+    const finished = yield* delivery.finish(id)
+    expect(finished).toBe(id)
+  })
+)

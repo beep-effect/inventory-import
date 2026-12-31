@@ -8,22 +8,54 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 
+import type { Pieces, TextSize } from "./Pieces.rules.ts"
+import { cutPieces, sizeAlone, textSize } from "./Pieces.rules.ts"
+
 /**
- * The most characters of JSON one stored chunk may hold. D1 refuses a value over 2 MB; past this the person is told
- * which cells are too long instead.
+ * The most characters of JSON one stored chunk may hold. A file is cut into chunks within it; only a row longer than
+ * this on its own is refused, with words that say its cells are too long.
  *
  * @category constants
  */
 export const maxChunkChars = 1_500_000
+
+/**
+ * The most bytes of UTF-8 one stored value may hold: D1's limit on a string, counted on the text that is bound.
+ *
+ * @category constants
+ */
+export const maxChunkBytes = ByteSize.toNumberUnsafe(ByteSize.megabytes(2))
+
+/**
+ * Whether a text of this size fits one stored value: within `maxChunkChars` characters and `maxChunkBytes` bytes. The
+ * reader cuts by it and the server refuses by it, so a chunk the reader made is one the server stores.
+ *
+ * **Example** (Few characters, too many bytes)
+ *
+ * ```ts
+ * import { fitsStored } from "@inventory/catalog-domain/Staging/Upload.rules"
+ *
+ * fitsStored({ chars: 700_000, bytes: 2_000_000 }) // => true
+ * fitsStored({ chars: 700_000, bytes: 2_100_000 }) // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const fitsStored = ({ chars, bytes }: TextSize): boolean => chars <= maxChunkChars && bytes <= maxChunkBytes
 
 /**
  * An upload that began this long ago and is still unfinished ends: its record expires and its pieces are deleted.
@@ -82,27 +114,43 @@ export const savedRows = (input: {
     )
   )
 
+const rowTexts = S.encodeEffect(S.Array(UnknownValue.FromJson))
+
 /**
- * The rows of a staged file in the pieces they travel and are stored in, in order.
+ * The rows of a staged file in the pieces they travel and are stored in, in order, or none when one row alone is too
+ * long to store.
  *
- * **Example** (Keep file order across upload chunks)
+ * **Details**
+ *
+ * `rows` are in their wire form, the form that is measured and stored. A piece ends at 500 rows, or before the row
+ * that would make it too long for one stored value (`fitsStored`), so a file with many filled columns travels in more
+ * pieces of fewer rows. Never take a row's piece from its number.
+ *
+ * **Example** (Short rows go 500 to a piece)
  *
  * ```ts
  * import * as A from "effect/Array"
- * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
  * import { uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
  *
- * const rows = A.makeBy(1200, (index) => StagedRow.make({ rowNumber: index + 2, cells: [] }))
- * const chunks = uploadChunks({ rows })
+ * const rows = A.makeBy(1200, (index) => ({ rowNumber: index + 2, cells: [] }))
+ * const chunks = O.getOrThrow(await Effect.runPromise(uploadChunks({ rows })))
  * A.map(chunks, (chunk) => chunk.length) // => [500, 500, 200]
  * A.map(chunks, (chunk) => chunk[0]?.rowNumber) // => [2, 502, 1002]
  * ```
  *
- * @category getters
+ * @category converting
  */
-export const uploadChunks = (input: {
-  readonly rows: ReadonlyArray<StagedRow>
-}): ReadonlyArray<ReadonlyArray<StagedRow>> => A.chunksOf(input.rows, chunkRows)
+export const uploadChunks = Effect.fnUntraced(function* (input: {
+  readonly rows: ReadonlyArray<StagedRow.Encoded>
+}): Effect.fn.Return<O.Option<Pieces<StagedRow.Encoded>>, S.SchemaError> {
+  const { rows } = input
+  const texts = yield* rowTexts(rows)
+  const sizes = A.map(texts, textSize)
+  if (!A.every(sizes, (size) => fitsStored(sizeAlone(size)))) return O.none()
+  return O.some(cutPieces({ values: rows, sizes, most: chunkRows, fits: fitsStored }))
+})
 
 /**
  * Why the pieces that arrived do not make the whole file, as a `FileProblem`, or none when they do: every piece from
