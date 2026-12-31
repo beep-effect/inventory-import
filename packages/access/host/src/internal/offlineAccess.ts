@@ -122,6 +122,16 @@ export const offlineHandler = Effect.fnUntraced(function* ({
       ? HttpIncomingMessage.schemaBodyJson(OfflineRequest, { onExcessProperty: "error" })(request).pipe(Effect.option)
       : Effect.succeedNone
 
+  // An operator acting as the person learns nothing here, not even that a membership ended.
+  const ownSession = Effect.fnUntraced(function* (
+    request: HttpServerRequest.HttpServerRequest
+  ): Effect.fn.Return<O.Option<OwnRequest["session"]>, BetterAuthError> {
+    const current = yield* requestSession({ auth, headers: webHeadersOf(request.headers) })
+    if (O.isNone(current) || O.isSome(current.value.impersonatorName)) return O.none()
+    const live = yield* isLive(current.value)
+    return live ? current : O.none()
+  })
+
   const resolveRequest = Effect.fnUntraced(function* (
     request: HttpServerRequest.HttpServerRequest
   ): Effect.fn.Return<O.Option<OwnRequest>, BetterAuthError> {
@@ -129,12 +139,9 @@ export const offlineHandler = Effect.fnUntraced(function* ({
     const page = Headers.get(request.headers, pageMemberHeader).pipe(O.flatMap(MemberKey.decodeOption))
     if (O.isNone(input) || O.isNone(page)) return O.none()
     const asked = input.value
-    const current = yield* requestSession({ auth, headers: webHeadersOf(request.headers) })
-    // An operator acting as the person learns nothing here, not even that a membership ended.
-    if (O.isNone(current) || O.isSome(current.value.impersonatorName)) return O.none()
+    const current = yield* ownSession(request)
+    if (O.isNone(current)) return O.none()
     const session = current.value
-    const live = yield* isLive(session)
-    if (!live) return O.none()
     const handles = yield* handlesOf({ userId: session.userId, key: page.value })
     const own =
       OfflineRequest.guards.Prepare(asked) || (asked.scope === handles.scope && asked.account === handles.account)
