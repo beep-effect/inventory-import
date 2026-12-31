@@ -110,7 +110,7 @@ The relay and the backfill are programs over these contracts, so step 4 supplies
 **Traps.**
 
 - The backfill starts capture first, records its start position, scans in organization and item order, then replays everything after the start. A change to a page already scanned must arrive through the replay.
-- The rehearsal's D1 is replaced on every start, so positions begin at 1 again. Without the source id, a PostgreSQL copy that survived would drop the new changes as duplicates.
+- The D1 of a local drill is replaced on every start, so positions begin at 1 again. Without the source id, a PostgreSQL copy that survived would drop the new changes as duplicates.
 - An organization with no items is a valid verified copy with count 0. It has no log until `open` or `backfill` makes one, so `relayAll` does not find it before that. For an organization that does not exist `open` answers None and makes no log, and `backfill` answers `Dropped`.
 
 ## Step 3: Capture in D1
@@ -181,17 +181,17 @@ Pinned images, read from the registries on 2026-12-29:
 
 **Files.** `apps/inventory/feed/compose.yaml` (*new*, after [the telemetry one](../../apps/inventory/telemetry/compose.yaml)), `apps/inventory/cli/src/commands/Feed/` (*new*), new route files in `apps/inventory/src/server/`, [App.layer.ts](../../apps/inventory/src/server/App.layer.ts), [WorkerApp.layer.ts](../../apps/inventory/src/server/WorkerApp.layer.ts), [Security.rules.ts](../../apps/inventory/src/server/Security.rules.ts), [env.d.ts](../../apps/inventory/src/server/env.d.ts), [offlineAccess.ts](../../packages/access/host/src/internal/offlineAccess.ts), [inventoryOffline.ts](../../packages/infra/src/internal/inventoryOffline.ts) and the generated `docs/commands.md`.
 
-**Proof.** Route tests through the whole app: a foreign organization, extra parameters, a removed member, an expired grant, access lost during a poll, and the final `Cache-Control` header on data, empty poll, refetch and error answers. An ordinary build serves neither the relay route nor the proxy. Then, with the services running, one edit appears in its own organization's Shape and not in the other's.
+**Proof.** Route tests through the whole app: a foreign organization, extra parameters, a removed member, an expired grant, access lost during a poll, and the final `Cache-Control` header on data, empty poll, refetch and error answers. A site without the feed's setting serves neither the relay route nor the proxy. Then, with the services running, one edit appears in its own organization's Shape and not in the other's.
 
 **Traps.**
 
-- `withSecurityHeaders` replaces whatever header a handler sets. Only `/api/auth/offline-import` in the rehearsal build gets `private, no-store` today. Add the Shape path there and test the final response.
+- `withSecurityHeaders` replaces whatever header a handler sets. When this was written only `/api/auth/offline-import` got `private, no-store`. Add the Shape path there and test the final response.
 - `offlineHandler` demands an `Origin` header and a JSON body, which a same-origin GET does not send. Split the scope resolution out of it. Check a GET by `Sec-Fetch-Site` and the opaque handles.
-- The relay route reads across organizations. It needs three gates: the rehearsal build, a loopback address and a secret.
+- The relay route reads across organizations. It needs three gates: the feed's setting, a loopback address and a secret.
 - The browser may send only `live`, `handle`, `offset`, `cursor`, `expired_handle` and the cache buster. The server sets table, columns, organization and `replica=full`. Refuse `log` and every `subset__` parameter. Keep the `electric-*` response headers.
 - Check access again before a delayed answer is released.
 - A quiet Shape can still lag D1, and two Shapes are not ordered against each other. Publish the coverage marker as a row of the same table as the items, and let the browser read the D1 scope head separately.
-- The app takes the preview setting only in a production build with the `offline-rehearsal` mode and no trial or demo. The feed's setting follows the same rule.
+- Any production build takes the feed's setting `INVENTORY_FEED`, except one of the authentication trial. The drills run on the ordinary build with that setting and `OFFLINE_IMPORT`.
 
 ## Step 6: The copy in the browser
 
