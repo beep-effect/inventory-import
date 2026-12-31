@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { useAtomValue } from "@effect/atom-react"
+import { useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
@@ -32,12 +32,14 @@ import {
   focusArrived,
   forgetWorkspace,
   kept,
+  linkToFocus,
+  localRegistry,
+  onlineLink,
   openWorkspace,
-  promiseLost,
   questionLeft,
   removedOnline,
   resumeSharing,
-  say,
+  sayOfFile,
   send,
   sending,
   sharing,
@@ -53,11 +55,14 @@ import {
   fileChoiceNote,
   importRemoved,
   keptWords,
-  nextFileNote
+  nextFileNote,
+  noNewFilesNote
 } from "./SharedWords.data.ts"
 import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
+type Saving = Workspace & { readonly shared: O.Option<SharedDraft> }
+
 /** What a device without room says. A change that waits for its retry is on screen too, so that is no last save. */
 const noRoomNote = ({ retry }: Pick<Workspace, "retry">) =>
   `This device has no room to save. ${O.isSome(retry) ? "" : "This is your last save. "}Free some space, then retry.`
@@ -71,14 +76,18 @@ const messageNow = ({
 }: Pick<Workspace, "busy" | "lastSaveOnly" | "retry"> & { readonly said: string }) =>
   lastSaveOnly && !busy ? `${said} ${noRoomNote({ retry })}` : said
 
-function saveMessage(input: Workspace & { readonly shared: O.Option<SharedDraft> }) {
-  const { asks, busy, draft, lastSaveOnly, message, retry, shared } = input
+function restingMessage({ access, asks, draft, shared }: Saving) {
+  if (O.isSome(asks)) return null
+  if (O.isSome(draft)) return savedSentence({ draft: draft.value, shared })
+  return access.noNewFiles ? null : chooseNote
+}
+
+function saveMessage(input: Saving) {
+  const { busy, draft, lastSaveOnly, message, retry } = input
   if (O.isSome(message)) return messageNow({ busy, lastSaveOnly, retry, said: message.value })
   if (busy) return O.isSome(draft) ? "Saving on this device…" : "Working on this device…"
   if (lastSaveOnly) return noRoomNote({ retry })
-  if (O.isSome(asks)) return null
-  if (O.isSome(draft)) return savedSentence({ draft: draft.value, shared })
-  return chooseNote
+  return restingMessage(input)
 }
 
 /** The ways on after a save that did not happen. None while the page works. */
@@ -125,13 +134,13 @@ const stateOf = O.match({
 type Shared = Extract<SharingState, { readonly kind: "Shared" }>
 
 /** The way to the online import a shared draft became. */
-function SharedImport({ importId, offered }: Pick<Shared, "importId"> & { readonly offered: boolean }) {
+function SharedImport({ importId, another }: Pick<Shared, "importId"> & { readonly another: boolean }) {
   return (
     <>
       <a className="underline underline-offset-4" href={importAddress(importId, "review")}>
         Open the online Review
       </a>
-      {offered ? <span className="text-muted-foreground">{nextFileNote}</span> : null}
+      {another ? <span className="text-muted-foreground">{nextFileNote}</span> : null}
     </>
   )
 }
@@ -174,22 +183,14 @@ function SharingStatus({ state }: { readonly state: Workspace }) {
   const now = stateOf(useAtomValue(sharing))
   const canSend = useAtomValue(sending)
   const told = useAtomValue(sharingTold)
-  const isUnknown = useAtomValue(promiseLost)
-  if (access.sharing && O.isNone(draft)) return access.paused ? <ChoicePaused busy={busy} /> : null
+  if (O.isNone(draft)) return access.paused ? <ChoicePaused busy={busy} /> : null
   return (
     <>
       <span>
-        {sharingSentence({
-          offered: access.sharing,
-          paused: access.paused,
-          promiseLost: isUnknown,
-          sending: canSend,
-          state: now,
-          told
-        })}
+        {sharingSentence({ noNewFiles: access.noNewFiles, paused: access.paused, sending: canSend, state: now, told })}
       </span>
-      {access.sharing && access.paused ? <Resume busy={busy} sends={!staysPrivate({ state: now, told })} /> : null}
-      {SharingState.guards.Shared(now) ? <SharedImport importId={now.importId} offered={access.sharing} /> : null}
+      {access.paused ? <Resume busy={busy} sends={!staysPrivate({ state: now, told })} /> : null}
+      {SharingState.guards.Shared(now) ? <SharedImport importId={now.importId} another={!access.noNewFiles} /> : null}
     </>
   )
 }
@@ -231,21 +232,49 @@ function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
   )
 }
 
+// A link takes no focus by an attribute. The page holds its link here, and the link takes the focus once it is both on
+// the page and wished for, whichever comes first.
+const holdLink = (link: HTMLAnchorElement | null) => localRegistry.set(onlineLink, O.fromNullOr(link))
+const focusLink = O.map((link: HTMLAnchorElement) => link.focus())
+
+/** The site offers offline import no more, and this browser holds no file to finish. */
+function NoNewFiles() {
+  useAtomSubscribe(linkToFocus, focusLink, { immediate: true })
+  return (
+    <div className="flex max-w-xl flex-col items-start gap-3 px-4 py-6 text-sm sm:px-9">
+      <p>{noNewFilesNote}</p>
+      <a ref={holdLink} className="underline underline-offset-4" href="/" onFocus={focusArrived}>
+        Import online
+      </a>
+    </div>
+  )
+}
+
 /** The choice of a file until there is a draft, then the draft. */
 function DraftOrUpload({ state }: { readonly state: Workspace }) {
   const { access, asks, draft, retry, busy } = state
   const hasLeft = useAtomValue(questionLeft)
   const answered = useAtomValue(sheetsAnswered)
-  if (O.isSome(asks)) return <Asks asks={asks.value} answered={answered} busy={busy} editable={access.editable} />
+  if (O.isSome(asks))
+    return (
+      <Asks
+        asks={asks.value}
+        answered={answered}
+        busy={busy}
+        editable={access.editable}
+        noNewFiles={access.noNewFiles}
+      />
+    )
+  if (access.noNewFiles && O.isNone(draft)) return <NoNewFiles />
   return O.isNone(draft) ? (
     <OfflineUpload
       choose={chooseFile}
       busy={busy}
       editable={access.editable}
-      onProblem={say}
+      onProblem={sayOfFile}
       focused={hasLeft}
       onFocused={focusArrived}
-      note={access.sharing ? O.some(fileChoiceNote) : O.none()}
+      note={O.some(fileChoiceNote)}
     />
   ) : (
     <LocalDraft
@@ -288,9 +317,9 @@ export function WorkspacePage({ state }: WorkspacePageProps) {
         <TurnOffAccess busy={busy} />
       </header>
       <SaveStatus state={state} />
-      <SharedOutcome editable={access.editable} />
+      <SharedOutcome editable={access.editable} noNewFiles={access.noNewFiles} />
       {O.isSome(draft) ? (
-        <SharedChoices draft={draft.value} disabled={busy || O.isSome(retry) || !access.editable || !access.sharing} />
+        <SharedChoices draft={draft.value} disabled={busy || O.isSome(retry) || !access.editable} />
       ) : null}
       <div className="min-h-0 flex-1">
         <DraftOrUpload state={state} />

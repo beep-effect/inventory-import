@@ -11,17 +11,23 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { afterEach, vi } from "vitest"
 
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
+import type { RefusedBecause } from "@inventory/catalog-local/Draft"
 import { Command, Draft, SharingCommand, Source } from "@inventory/catalog-local/Draft"
 
-import { copyGoneNote } from "../../../src/web/Offline/SharedWords.data.ts"
+import { copyGoneSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
 import { Handover } from "../../../src/web/Offline/values/Handover.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
+import type { SiteAnswer } from "../support/device.ts"
 import { closeTabs, openDevice, openTab, readAs, typed } from "../support/device.ts"
 import { sharedImport as importId } from "../support/offlineDraft.ts"
 import type { Device, Tab } from "../support/offlinePage.ts"
@@ -256,6 +262,154 @@ describe("the note about a file that was turned away", () => {
   )
 })
 
+describe("what the page says when it checks the access by itself", () => {
+  const turnedAway = O.some("“yard.xlsx” was not kept, because “items_clean.csv” was saved first.")
+  const checksSent = ({ asked }: Device) => A.countBy(asked, ({ path }) => path === "/api/auth/offline-import")
+  const noted = Effect.fnUntraced(function* (): Effect.fn.Return<{ readonly device: Device; readonly tab: Tab }> {
+    const { source } = (yield* openDevice()).draft.pipe(MutableRef.get, O.getOrThrow)
+    const { device, tab } = yield* prepared()
+    yield* savesElsewhere({ device, source })
+    yield* takes({ tab, file: yard })
+    expect(seen(tab)).toMatchObject({ page: "Draft", says: turnedAway })
+    return { device, tab }
+  })
+
+  // Breaks when the read after the check is given none of the words: a person who was away would never see them.
+  it.live(
+    "stays when the network comes back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* noted()
+      const before = checksSent(device)
+      tab.reconnect()
+      yield* until(() => checksSent(device) > before)
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: turnedAway })
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      // Breaks when a person's own press keeps them too.
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: O.none() })
+    })
+  )
+
+  // Breaks when the words are carried without a look at the file they stood beside.
+  it.live(
+    "goes when another draft is open after the check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* noted()
+      const { chunks, start } = yield* readAs([])({ file: bay, sheet: O.none() }).pipe(Effect.orDie)
+      const id = UploadKey.make(SecureRandom.uuidV4Unsafe())
+      yield* savesElsewhere({ device, source: Source.make({ id, start, chunks }) })
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: O.none() })
+    })
+  )
+
+  // Breaks when the page goes on asking for a file that the check has just found this browser, or this person, may not
+  // give it.
+  it.live.each<{ readonly found: string; readonly answer: SiteAnswer }>([
+    { found: "the site takes no new file", answer: { kind: "Granted", role: "editor", noNewFiles: true } },
+    { found: "the person may only read", answer: { kind: "Granted", role: "viewer" } }
+  ])(
+    "goes with the file choice it speaks of, where $found",
+    Effect.fnUntraced(function* ({ answer }): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.keepsFiles, false)
+      yield* chooses(tab)
+      const says = O.some('"yard.xlsx" was not kept on this device. Free some space, then choose the file again.')
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "File choice", says })
+      MutableRef.set(device.site, answer)
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "File choice", says: O.none() })
+    })
+  )
+
+  // Breaks when the picker's own refusal is not told as one about a file.
+  it.live(
+    "stays where the picker refused a file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { tab } = yield* prepared()
+      tab.runtime.sayOfFile("“plan.pdf” is not a spreadsheet.")
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "File choice", says: O.some("“plan.pdf” is not a spreadsheet.") })
+    })
+  )
+
+  // Breaks when every message outlives the check: the page would say that saving stopped while it saves again.
+  it.live(
+    "is not that saving stopped, once another worker saves",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      const isTyped = MutableRef.make(true)
+      tab.runtime.typeInCell({ row: RowId.make("row-2"), holds: () => MutableRef.get(isTyped) })
+      A.forEach(device.workers, (worker) => worker.fail())
+      yield* until(() => O.exists(seen(tab).says, Str.startsWith("Saving stopped on this device.")))
+      MutableRef.set(isTyped, false)
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: O.none() })
+    })
+  )
+
+  // Breaks as the one above does: the page would say that the draft is shared and that it was not saved.
+  it.live(
+    "is not that the page's own Share was not saved, once there is room again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const isFull = MutableRef.make(false)
+      MutableRef.set(device.refuses, (command) => {
+        if (SharingCommand.guards.Share(command)) MutableRef.set(isFull, true)
+        return O.liftPredicate<RefusedBecause>("Full", () => MutableRef.get(isFull))
+      })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => O.exists(seen(tab).says, Str.startsWith("Not saved.")))
+      MutableRef.set(device.refuses, () => O.none())
+      tab.reconnect()
+      yield* until(() => A.some(device.commands, SharingCommand.guards.Share))
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: O.none(), retry: false })
+    })
+  )
+
+  // Breaks when a page that works without a draft hands on its progress: "Reading rows…" would stay on the screen.
+  it.live(
+    "is not the progress of a file that was being read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.reader, readAs(twoSheets))
+      yield* chooses(tab)
+      const held = MutableRef.make(false)
+      MutableRef.set(device.reader, ({ onProgress }) =>
+        Effect.suspend(() => {
+          onProgress?.({ rowsRead: 40 })
+          MutableRef.set(held, true)
+          return Effect.never
+        })
+      )
+      tab.runtime.readSheet("Items")
+      yield* until(() => MutableRef.get(held))
+      expect(seen(tab).says).toEqual(O.some("Reading rows on this device · 40"))
+      MutableRef.set(device.reader, readAs(twoSheets))
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "Question", says: O.none() })
+    })
+  )
+})
+
 describe("a draft another tab changed", () => {
   // Breaks when the tab does not read again as its worker takes over: it would press on a revision that is long gone.
   it.live(
@@ -289,16 +443,15 @@ describe("a draft another tab changed", () => {
     "goes on being promised when the browser tells late of an older record",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const device = yield* openDevice()
-      const change = (told: boolean) =>
-        device.amend((row) => Prepared.make(Struct.assign(row, { sharingTold: told, promiseLost: !told })))
+      const change = (told: boolean) => device.amend((row) => Prepared.make(Struct.assign(row, { sharingTold: told })))
       yield* change(false)
       const older = device.index()
       yield* change(true)
       const tab = yield* openTab({ online: false })
-      const { localRegistry, promiseLost, sharingTold } = tab.runtime
+      const { localRegistry, sharingTold } = tab.runtime
       tab.hearLate(older)
       yield* rest
-      expect([localRegistry.get(sharingTold), localRegistry.get(promiseLost)]).toEqual([true, false])
+      expect(localRegistry.get(sharingTold)).toBe(true)
     })
   )
 })
@@ -343,7 +496,33 @@ describe("a confirmed copy that went while its letting go was interrupted", () =
       MutableRef.set(device.draft, O.none())
       const tab = yield* openTab({ online: false })
       yield* until(() => pageOf(tab) === "File choice")
-      expect(seen(tab)).toMatchObject({ says: O.some(copyGoneNote) })
+      expect(seen(tab)).toMatchObject({ says: O.some(copyGoneSentence({ noNewFiles: false })) })
+    })
+  )
+
+  // Breaks when the words go with the file choice they name, or when only the first of two checks keeps them. The person
+  // was away, and nothing else tells them where the file went.
+  it.live(
+    "is still spoken of, with the way on that is left, once a check finds other rights",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const handover = O.some(Handover.make({ importId, opening: 0, omitted: 0, resultRead: true, removed: false }))
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { handover, leaving: true })))
+      MutableRef.set(device.draft, O.none())
+      const tab = yield* openTab({ online: true })
+      yield* until(() => pageOf(tab) === "File choice")
+      yield* tab.opened
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { handover: O.none(), leaving: false })))
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer", noNewFiles: true })
+      const says = O.some(copyGoneSentence({ noNewFiles: true }))
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "File choice", says })
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "File choice", says })
     })
   )
 })

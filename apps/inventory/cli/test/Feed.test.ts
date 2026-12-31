@@ -564,9 +564,20 @@ describe("the inventory feed's commands", () => {
   for (const { origin, message } of [
     {
       origin: "https://inventory.example.org",
-      message: "The relay reads only a site on this computer: http://127.0.0.1:…"
+      message: "The relay reads only a site on this computer: http://127.0.0.1:… or http://localhost:…"
     },
-    { origin: "http://192.0.2.1:4791", message: "The relay reads only a site on this computer: http://127.0.0.1:…" },
+    {
+      origin: "http://192.0.2.1:4791",
+      message: "The relay reads only a site on this computer: http://127.0.0.1:… or http://localhost:…"
+    },
+    {
+      origin: "https://localhost:4791",
+      message: "The relay reads only a site on this computer: http://127.0.0.1:… or http://localhost:…"
+    },
+    {
+      origin: "http://localhost:4791",
+      message: "The inventory feed is not up. Start it with bun run beep app feed up."
+    },
     {
       origin: "http://127.0.0.1:4791",
       message: "The inventory feed is not up. Start it with bun run beep app feed up."

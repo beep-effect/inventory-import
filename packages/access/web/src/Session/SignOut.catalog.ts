@@ -20,6 +20,7 @@ export const SignOutCopy = S.TaggedUnion({
   Title: {},
   Files: { count: S.Natural },
   Decisions: { count: S.Natural },
+  Unavailable: {},
   Stay: {},
   Leave: {}
 }).pipe($I.annotate("SignOutCopy", { description: "What the sign-out confirmation says" }))
@@ -37,6 +38,7 @@ export declare namespace SignOutCopy {
     | { readonly _tag: "Title" }
     | { readonly _tag: "Files"; readonly count: number }
     | { readonly _tag: "Decisions"; readonly count: number }
+    | { readonly _tag: "Unavailable" }
     | { readonly _tag: "Stay" }
     | { readonly _tag: "Leave" }
 }
@@ -54,6 +56,7 @@ export const signOutBook = {
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{{$count} file not uploaded}}\n* {{{$count} files not uploaded}}",
     Decisions:
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{{$count} decision not saved}}\n* {{{$count} decisions not saved}}",
+    Unavailable: "This browser could not check your offline files. They may stay on this device after you sign out.",
     Stay: "Stay signed in",
     Leave: "Sign out of all accounts on this browser"
   },
@@ -77,6 +80,13 @@ export const signOutBook = {
       sourceHash: "7be4639bbb3226ce30f21327c499d763bad71a6d67a1da79030abdf7512b76f2",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
+      reviewed: false
+    }),
+    Unavailable: modelEntry({
+      text: "Este navegador no pudo comprobar sus archivos sin conexión. Pueden permanecer en este dispositivo después de cerrar sesión.",
+      sourceHash: "8850e25a617ad1c46e50e3f905f09c1c24d03d750a864d1262609b3e73b26d12",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
       reviewed: false
     }),
     Stay: modelEntry({

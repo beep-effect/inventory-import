@@ -95,4 +95,8 @@ The agent chose these under his delegation, and he [confirmed them with the brie
 - [Open the app from an explicitly prepared shell](../../explorations/local-first-import/decisions/2026-12-21-offline-entry.md)
 - [Prove the local CSV first and gate general availability on the later proofs](../../explorations/local-first-import/decisions/2026-12-21-first-slice.md)
 
+The orchestrator chose this one, and Benjamin has not confirmed it:
+
+- [Let a prepared browser finish its draft when offline import is off](../../decisions/2026-12-31-a-prepared-browser-may-finish-its-draft-when-offline-import-is-off.md)
+
 In force for the whole repository: [no deployments until further notice](../../decisions/2026-12-24-no-deployments-until-further-notice.md) and [no goal waits for a date](../../explorations/ideal-architecture/decisions/2026-12-29-no-goal-waits-for-a-date.md).

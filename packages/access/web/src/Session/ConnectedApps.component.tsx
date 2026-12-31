@@ -39,6 +39,7 @@ export function ConnectedApps() {
           title,
           confirm: say(copy.Confirm.make({ app: title })),
           consequence: say(copy.Consequence.make({})),
+          instead: O.none(),
           details: (
             <div className="grid gap-1 text-sm text-muted-foreground">
               {O.match(row.referenceId, {

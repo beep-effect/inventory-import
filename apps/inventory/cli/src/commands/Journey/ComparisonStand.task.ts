@@ -271,9 +271,7 @@ export const comparisonStand = Effect.fn("journey.feed.stand")(function* (): Eff
   const { known, electric } = running.value
   const feed = yield* offeringFeed().pipe(feedStep)
   const rehearsal = yield* builtOffline.pipe(JourneyFailed.mapError())
-  const { origin, outbox, write } = yield* offlineApp({ feed: O.some(feed), sharing: false }).pipe(
-    Effect.provideContext(rehearsal)
-  )
+  const { origin, outbox, write } = yield* offlineApp({ feed: O.some(feed) }).pipe(Effect.provideContext(rehearsal))
   const ask = psql(known)
   const plain = { origin: new URL(origin), logged: identity }
   return {

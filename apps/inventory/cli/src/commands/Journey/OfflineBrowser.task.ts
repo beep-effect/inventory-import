@@ -20,6 +20,7 @@ import { chromium } from "playwright-core"
 import { OfflineRequest } from "@inventory/access-contract/Session/OfflineAccess.payload"
 
 import { feedPaths } from "../../../../src/server/ComparisonFeed.data.ts"
+import { answeredBy } from "./AccessRoute.task.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import { step } from "./Sample.task.ts"
@@ -71,19 +72,17 @@ const isFeedRead = ({ method, url, body }: Attempt) =>
 interface Offers {
   readonly origin: string
   readonly feed: boolean
-  readonly sharing: boolean
 }
 
 // Only what the site offers is expected of the private page.
 const offeredKind = ({ offers, attempt }: { readonly offers: Offers; readonly attempt: Attempt }) => {
   if (offers.feed && isFeedRead(attempt)) return "feed"
-  return offers.sharing && isSharing(attempt) ? "sharing" : "unexpected"
+  return isSharing(attempt) ? "sharing" : "unexpected"
 }
 
 /**
  * Which count a request of the private page belongs to. A read of the inventory feed is expected only where `feed`
- * says that the site offers one, and a request that shares the draft only where `sharing` says so. A Confirm is
- * never expected of the private page.
+ * says that the site offers one. A Confirm is never expected of the private page.
  *
  * @category converting
  */
@@ -104,12 +103,7 @@ const traffic = (site: Offers) => {
   let sockets = 0
   const request = (event: Request) => {
     if (!recording) return
-    const kind = kindOf({
-      method: event.method(),
-      url: new URL(event.url()),
-      navigation: event.isNavigationRequest(),
-      body: event.postData()
-    })
+    const kind = kindOf(attemptOf(event))
     counted[kind]++
   }
   const tab = (page: Page) => {
@@ -126,6 +120,20 @@ const traffic = (site: Offers) => {
     counts: Effect.sync(() => ({ ...counted, sockets }))
   }
 }
+
+const attemptOf = (request: Request): Attempt => ({
+  method: request.method(),
+  url: new URL(request.url()),
+  navigation: request.isNavigationRequest(),
+  body: request.postData()
+})
+
+// The ordinary page imports online with the same requests, so only those of the private page are lost. A request of the
+// service worker belongs to no page, and Playwright throws where it is asked for one.
+const isPrivateSharing = (request: Request) =>
+  request.serviceWorker() === null &&
+  Str.startsWith(shell)(new URL(request.frame().url()).pathname) &&
+  isSharing(attemptOf(request))
 
 // Playwright serializes this browser callback. Only the page can read the origin's storage estimate.
 const measure: StorageManager["estimate"] = () => navigator.storage.estimate()
@@ -200,8 +208,8 @@ export interface Profile {
  * Allocate once per rehearsal. Open in a nested scope or close explicitly before reopening. Start counting
  * immediately before selecting the file and read counts after reconnecting. Opening leaves navigation to
  * the caller so an unprepared profile's failed navigation can be tested separately. Set `feed` where the site offers
- * the inventory feed and `sharing` where it takes offline drafts: those requests are then counted apart, and without
- * it they are unexpected. Set `address` where many people sign in: the site counts sign-ins by the visitor's address,
+ * the inventory feed: its reads are then counted apart, and without it they are unexpected. Set `unshared` where the
+ * journey is about the device's own copy: every request that would share it is then lost on the way. Set `address` where many people sign in: the site counts sign-ins by the visitor's address,
  * which Cloudflare names in a header and a local preview does not, so every browser would count as one visitor.
  *
  * @category programs
@@ -210,20 +218,20 @@ export const offlineProfile = Effect.fn("journey.offlineProfile")(function* ({
   origin,
   executablePath,
   feed = false,
-  sharing = false,
+  unshared = false,
   address
 }: {
   readonly origin: string
   readonly executablePath: string
   readonly feed?: boolean
-  readonly sharing?: boolean
+  readonly unshared?: boolean
   readonly address?: string
 }): Effect.fn.Return<Profile, JourneyFailed, FileSystem.FileSystem | Scope.Scope> {
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
     return yield* JourneyFailed.make({ message: "The offline journey needs the local preview origin." })
   const fs = yield* FileSystem.FileSystem
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "offline-import-" }).pipe(JourneyFailed.mapError())
-  const monitor = traffic({ origin, feed, sharing })
+  const monitor = traffic({ origin, feed })
   const open = Effect.fn("journey.open")(function* (
     offline: boolean
   ): Effect.fn.Return<Session, JourneyFailed | StepThrew, Scope.Scope> {
@@ -243,6 +251,17 @@ export const offlineProfile = Effect.fn("journey.offlineProfile")(function* ({
       (opened) => Effect.promise(() => opened.close())
     )
     context.on("request", monitor.request)
+    if (unshared)
+      yield* step(() =>
+        context.route(
+          (url) => url.origin === origin,
+          answeredBy((route) =>
+            (isPrivateSharing(route.request()) ? step(() => route.abort()) : step(() => route.fallback())).pipe(
+              Effect.asVoid
+            )
+          )
+        )
+      )
     context.on("page", monitor.tab)
     const tabs = context.pages()
     A.forEach(tabs, monitor.tab)

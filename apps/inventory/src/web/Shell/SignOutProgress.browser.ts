@@ -13,7 +13,6 @@ import * as Str from "effect/String"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { sharedStorage } from "@beep/browser/Storage"
-import { browserWindow } from "@beep/browser/Window"
 
 import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { entriesToSend, tabQueueOf, waitingAtOf } from "@inventory/catalog-web/Draft/Draft.atoms"
@@ -26,11 +25,11 @@ import { eraseSignedOutFile, savedFileKeys } from "@inventory/review/SavedProgre
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
-const privateFiles =
-  import.meta.env.MODE === "offline-rehearsal" &&
-  O.exists(browserWindow(), (page) => page.location.hostname === "127.0.0.1")
-    ? O.some(loadChunk(() => import("@/Offline/Cleanup.browser")))
-    : O.none()
+import type { PrivateFence } from "@/Offline/Cleanup.browser"
+
+import { keepsOfflineRecord } from "./OfflineRecord.browser.ts"
+
+const privateFiles = loadChunk(() => import("@/Offline/Cleanup.browser"))
 
 const scopesOf = ({ actor, organizations }: SessionView): ReadonlyArray<ProgressScope> =>
   A.dedupeWith(
@@ -65,8 +64,21 @@ const keptFor = (scopes: ReadonlyArray<ProgressScope>): ReadonlyArray<string> =>
 export interface UnsentProgress {
   readonly files: number
   readonly decisions: number
-  readonly unavailable?: true
+  /** The record of offline files is there and could not be read, so nobody knows what it holds. */
+  readonly unavailable: boolean
 }
+
+/** What of the offline import would be lost. A browser that never prepared it loads nothing for the answer. */
+const offlineProgress = (session: SessionView): Effect.Effect<UnsentProgress> =>
+  Effect.suspend(() =>
+    keepsOfflineRecord()
+      ? privateFiles.pipe(
+          Effect.flatMap((module) => module.privateProgress(session)),
+          Effect.map((held) => ({ ...held, unavailable: false })),
+          Effect.orElseSucceed(() => ({ files: 0, decisions: 0, unavailable: true }))
+        )
+      : Effect.succeed({ files: 0, decisions: 0, unavailable: false })
+  )
 
 /**
  * Files still kept for upload and review commands still awaiting settlement in the browser.
@@ -79,15 +91,8 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<UnsentProgress> {
   const { registry, session } = input
   const scopes = scopesOf(session)
-  const local =
-    import.meta.env.MODE === "offline-rehearsal" && O.isSome(privateFiles)
-      ? yield* privateFiles.value.pipe(
-          Effect.flatMap((module) => module.privateProgress(session)),
-          Effect.option
-        )
-      : O.some({ files: 0, decisions: 0 })
-  if (O.isNone(local)) return { files: 0, decisions: 0, unavailable: true }
-  if (A.isReadonlyArrayEmpty(scopes)) return local.value
+  const offline = yield* offlineProgress(session)
+  if (A.isReadonlyArrayEmpty(scopes)) return offline
   const prefixes = A.map(scopes, progressKey)
   const live = registry.get(entriesToSend)
   const liveKeys = A.filter(live, (key) => A.some(prefixes, (own) => Str.startsWith(own)(key)))
@@ -128,25 +133,32 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
       )
   )
   return {
-    files: files + local.value.files,
+    files: files + offline.files,
     decisions:
-      A.length(A.dedupeWith(commands, (a, b) => a.act.commandId === b.act.commandId)) + waiting + local.value.decisions
+      A.length(A.dedupeWith(commands, (a, b) => a.act.commandId === b.act.commandId)) + waiting + offline.decisions,
+    unavailable: offline.unavailable
   }
 })
 
 /**
- * Persist the departing account’s cleanup request before changing sessions. A missing result stops sign-out.
- * The returned action runs after the session change and reports whether erasure finished.
+ * Lock the departing account’s offline files before changing sessions. None where that could not be saved.
+ *
+ * **Details**
+ *
+ * `erase` runs after the session change and reports whether erasure finished. `release` runs where the session did not
+ * change after all.
  *
  * @category programs
  */
-export const fenceSignOut = (session: SessionView) =>
-  import.meta.env.MODE === "offline-rehearsal" && O.isSome(privateFiles)
-    ? privateFiles.value.pipe(
-        Effect.flatMap((module) => module.fencePrivate(session)),
-        Effect.option
-      )
-    : Effect.succeedSome(Effect.succeed(true))
+export const fenceSignOut = (session: SessionView): Effect.Effect<O.Option<PrivateFence>> =>
+  Effect.suspend(() =>
+    keepsOfflineRecord()
+      ? privateFiles.pipe(
+          Effect.flatMap((module) => module.fencePrivate(session)),
+          Effect.option
+        )
+      : Effect.succeedSome({ erase: Effect.succeed(true), release: Effect.void })
+  )
 
 /**
  * Erases this member's own progress from local storage and IndexedDB.

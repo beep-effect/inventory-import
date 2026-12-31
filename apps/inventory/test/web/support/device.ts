@@ -60,6 +60,7 @@ import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgres
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
+import type { Departing } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { cleanupOwner, fileScope } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { comparisonPace } from "../../../src/web/Offline/Comparing.data.ts"
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
@@ -74,17 +75,23 @@ const origin = "http://127.0.0.1:3124"
 export const draftOwner = MemberKey.make("mem_dana/org_prairie")
 
 /** Who signs out of the browser. */
-export const draftAccount = { email: AccountEmail.decodeOption("dana@example.com") }
+export const draftAccount: Departing = {
+  email: AccountEmail.decodeOption("dana@example.com"),
+  actor: O.none(),
+  organizations: []
+}
 
 /** What the server says when the page asks for access again. */
 export type SiteAnswer =
-  | { readonly kind: "Granted"; readonly role: Role; readonly sharing: boolean }
+  | { readonly kind: "Granted"; readonly role: Role; readonly noNewFiles?: boolean }
   | { readonly kind: "Removed" }
   /** The header names a member the session is not. */
   | { readonly kind: "AnotherMember" }
   /** A true signature under a claim for somebody else. */
   | { readonly kind: "AnotherAccount" }
   | { readonly kind: "SessionExpired" }
+  /** The site is there and cannot answer now. */
+  | { readonly kind: "Unavailable" }
   | { readonly kind: "NoAnswer" }
 
 interface Sender {
@@ -123,6 +130,8 @@ export const turnstile = () => {
 interface Asked {
   readonly file: File
   readonly sheet: O.Option<string>
+  /** Tells the page how far the reader is. Only the page itself listens. */
+  readonly onProgress?: (read: { readonly rowsRead: number }) => void
 }
 type Reads = (asked: Asked) => Effect.Effect<LocalFile, RefusedFile>
 
@@ -321,13 +330,20 @@ const draftOf = (id: string) =>
 
 const refused = (status: number) => Response.json({}, { status })
 
-/** The server's side of a recheck: a signed answer about the membership that was asked for. */
+/** The answers without a claim, each with the status the server gives it. */
+const refusals = { NoAnswer: 503, Unavailable: 503, SessionExpired: 401, AnotherMember: 409 } as const
+const isRefusal = (answer: SiteAnswer): answer is Extract<SiteAnswer, { readonly kind: keyof typeof refusals }> =>
+  answer.kind in refusals
+
+/** The server's side: a signed answer about the membership that was asked for, or that signs in to prepare. */
 const answering = (input: {
+  /** The account and the membership of whoever is signed in. */
+  readonly own: { readonly account: string; readonly scope: string }
   readonly keys: CryptoKeyPair
   readonly publicKey: Uint8Array
   readonly site: Device["site"]
 }) => {
-  const { keys, publicKey, site } = input
+  const { keys, own, publicKey, site } = input
   const signed = Effect.fnUntraced(function* (claim: OfflineClaim): Effect.fn.Return<OfflineAnswer> {
     const payload = yield* OfflineClaim.encodeJson(claim).pipe(Effect.orDie)
     const bytes = new TextEncoder().encode(payload)
@@ -338,8 +354,8 @@ const answering = (input: {
     readonly account: string
     readonly scope: string
     readonly role: Role
-    readonly sharing: boolean
     readonly feed: boolean
+    readonly noNewFiles?: boolean
   }): Effect.fn.Return<OfflineAnswer> {
     const checkedAt = yield* DateTime.now
     const sessionEnds = DateTime.addDuration(checkedAt, "7 days")
@@ -350,19 +366,16 @@ const answering = (input: {
   })
   const respond = Effect.fnUntraced(function* (body: string): Effect.fn.Return<Response> {
     const asked = yield* S.decodeEffect(S.fromJsonString(OfflineRequest))(body).pipe(Effect.orDie)
-    if (!OfflineRequest.guards.Recheck(asked)) return refused(400)
-    const { account, scope } = asked
+    const { account, scope } = OfflineRequest.guards.Recheck(asked) ? asked : own
     const answer = MutableRef.get(site)
-    if (answer.kind === "NoAnswer") return refused(503)
-    if (answer.kind === "SessionExpired") return refused(401)
-    if (answer.kind === "AnotherMember") return refused(409)
+    if (isRefusal(answer)) return refused(refusals[answer.kind])
     const checkedAt = yield* DateTime.now
     const proof =
       answer.kind === "Removed"
         ? yield* signed(OfflineClaim.cases.Removed.make({ account, scope, origin, version: 1, checkedAt }))
         : answer.kind === "AnotherAccount"
-          ? yield* granted({ account: scope, scope, role: "editor", sharing: true, feed: false })
-          : yield* granted({ account, scope, role: answer.role, sharing: answer.sharing, feed: false })
+          ? yield* granted({ account: scope, scope, role: "editor", feed: false })
+          : yield* granted({ account, scope, role: answer.role, feed: false, noNewFiles: answer.noNewFiles === true })
     const wire = yield* S.encodeEffect(OfflineAnswer)(proof).pipe(Effect.orDie)
     return Response.json(wire)
   })
@@ -433,6 +446,20 @@ const carryOut = (input: {
   })
   return stays
 }
+
+/** Asks the page whether the worker may go on, as the real one does. A page that does not allow it says no. */
+const allowed = (input: {
+  readonly post: Listener
+  readonly check: "CheckRead" | "CheckWrite"
+}): Effect.Effect<boolean> =>
+  Effect.callback((resume) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = (event: MessageEvent<unknown>) => {
+      port1.close()
+      resume(Effect.succeed(event.data === true))
+    }
+    input.post({ data: input.check, ports: [port2] })
+  })
 
 /** Serves one enrollment over the real channel, from the one draft and the one sharing record of the device. */
 const serving = (input: {
@@ -518,15 +545,9 @@ const serving = (input: {
     channel: name,
     sharesAs: start.sharesAs,
     running: () => MutableRef.get(running),
-    mayWrite: Effect.callback<boolean>((resume) => {
-      if (!MutableRef.get(running)) return resume(Effect.succeed(false))
-      const { port1, port2 } = new MessageChannel()
-      port1.onmessage = (event: MessageEvent<unknown>) => {
-        port1.close()
-        resume(Effect.succeed(event.data === true))
-      }
-      post({ data: "CheckWrite", ports: [port2] })
-    }),
+    mayWrite: Effect.suspend(() =>
+      MutableRef.get(running) ? allowed({ post, check: "CheckWrite" }) : Effect.succeed(false)
+    ),
     announce: () => say(hello()),
     fail: () => post({ data: "Unavailable", ports: [] }),
     tell: (sharing) => {
@@ -557,15 +578,14 @@ export const preparedRow = Effect.fnUntraced(function* (input: {
   const raw = yield* Effect.promise(() => crypto.subtle.exportKey("raw", keys.publicKey))
   assertTrue(raw instanceof ArrayBuffer)
   const publicKey = new Uint8Array(raw)
-  const site = MutableRef.make<SiteAnswer>({ kind: "Granted", role: "editor", sharing: true })
-  const { granted, respond } = answering({ keys, publicKey, site })
+  const site = MutableRef.make<SiteAnswer>({ kind: "Granted", role: "editor" })
   const account = Str.repeat("a", 64)
   const enrollment = Enrollment.make({ scope: Str.repeat("b", 64), grant: SecureRandom.uuidV4Unsafe() })
+  const { granted, respond } = answering({ keys, publicKey, site, own: { account, scope: enrollment.scope } })
   const proof = yield* granted({
     account,
     scope: enrollment.scope,
     role: "editor",
-    sharing: true,
     feed: input.feed === true
   })
   const observed = yield* DateTime.now
@@ -663,7 +683,8 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
       const start = O.getOrThrow(Start.decodeUnknownOption(structuredClone(message)))
       const post = (message: Parameters<Listener>[0]) => queueMicrotask(() => MutableRef.get(this.#listener)(message))
       if (!Start.guards.Serve(start)) {
-        fork(proofs.pass.pipe(Effect.map(() => post({ data: "Verified", ports: [] }))))
+        const proved = proofs.pass.pipe(Effect.andThen(allowed({ post, check: "CheckRead" })))
+        fork(proved.pipe(Effect.map((ok) => post({ data: ok ? "Verified" : "Unavailable", ports: [] }))))
         return
       }
       const refuse = (because: UnopenedBecause) => {
@@ -717,9 +738,9 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
       O.liftPredicate<RefusedBecause>("Full", () => !room && !Command.guards.Read(command))
     )
   }
-  const navigator = { onLine: true, locks: {}, storage: { estimate } }
+  const userAgentData = { brands: [{ brand: "Chromium" }] }
+  const navigator = { onLine: true, locks: {}, storage: { estimate }, userAgentData }
   const document = { visibilityState: "visible" }
-  vi.stubEnv("MODE", "offline-rehearsal")
   vi.stubGlobal("Worker", PrivateWorker)
   vi.stubGlobal("navigator", navigator)
   vi.stubGlobal("indexedDB", {
@@ -736,14 +757,21 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
       }
     }
   })
-  const location = { origin, hostname: "127.0.0.1" }
+  const location = { origin }
   const requestAnimationFrame = (drawn: () => void) => {
     if (MutableRef.get(draws)) queueMicrotask(() => fork(frames.pass.pipe(Effect.map(drawn))))
     return 0
   }
   vi.stubGlobal(
     "window",
-    Object.assign(new EventTarget(), { navigator, document, location, requestAnimationFrame, localStorage: storage })
+    Object.assign(new EventTarget(), {
+      isSecureContext: true,
+      navigator,
+      document,
+      location,
+      requestAnimationFrame,
+      localStorage: storage
+    })
   )
   const opened: Device = {
     site,

@@ -352,8 +352,8 @@ export const givenTestPassword = <Password>(input: {
 /**
  * The settings `bun run dev` reads from the app's `.dev.vars` (documented in `.dev.vars.example`) for the site's and
  * the model's Workers: the model's key and choice, the scoring key, the team channel's bot token, the logs, sign-in's
- * switches and its Google, Microsoft and Discord credentials, the developer tools and telemetry. The stack decides
- * which Worker is given each one. Not the sign-in secret, which the stack is given apart (`GivenSignInSecret`), and
+ * switches and its Google, Microsoft and Discord credentials, the developer tools, telemetry and the offline import. The
+ * stack decides which Worker is given each one. Not the sign-in secret, which the stack is given apart (`GivenSignInSecret`), and
  * not `BETTER_AUTH_URL` or `TEST_ACCOUNT_PASSWORD`, which the stack decides.
  *
  * @category constants
@@ -380,7 +380,9 @@ export const localSettingNames = [
   "OTEL_EXPORTER_OTLP_ENDPOINT",
   "OTEL_EXPORTER_OTLP_HEADERS",
   "TELEMETRY_TRACE_SAMPLING_RATE",
-  "OTEL_SERVICE_NAME"
+  "OTEL_SERVICE_NAME",
+  "OFFLINE_IMPORT",
+  "INVENTORY_FEED"
 ] as const
 
 /**

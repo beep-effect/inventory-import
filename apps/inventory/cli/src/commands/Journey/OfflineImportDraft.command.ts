@@ -33,7 +33,15 @@ import { offlineProfile } from "./OfflineBrowser.task.ts"
 import { builtOffline } from "./OfflineBuild.task.ts"
 import { cleanupCases } from "./OfflineCleanup.task.ts"
 import { ensure, stateOf, verifyEdit } from "./OfflineProbe.task.ts"
-import { disconnected, fullDisk, matchManually, reconnect, saveEdit, takeOver } from "./OfflineRecovery.task.ts"
+import {
+  disconnected,
+  expectedTraffic,
+  fullDisk,
+  matchManually,
+  reconnect,
+  saveEdit,
+  takeOver
+} from "./OfflineRecovery.task.ts"
 import { beginRehearsal, rehearsalFailures } from "./OfflineRehearsal.task.ts"
 import type { Rehearsal } from "./OfflineScreens.task.ts"
 import { cold, edit, prepare, press, reviewed, screen, selectFile, visible } from "./OfflineScreens.task.ts"
@@ -114,14 +122,12 @@ const play = Effect.gen(function* () {
   yield* fs.writeFileString(renamed, manual).pipe(JourneyFailed.mapError())
   const rehearsal = yield* builtOffline
   yield* mark("Built the local application and checked its sign-in boundary")
-  const { origin, counts } = yield* offlineApp({ feed: O.none(), sharing: false }).pipe(
-    Effect.provideContext(rehearsal)
-  )
+  const { origin, counts } = yield* offlineApp({ feed: O.none() }).pipe(Effect.provideContext(rehearsal))
   yield* mark("The isolated preview announced its assigned port")
   const run = { origin, folder, mark, clean, renamed }
   const picture = screen(run)
   const open = disconnected(run)
-  const freshProfile = offlineProfile({ origin, executablePath })
+  const freshProfile = offlineProfile({ origin, executablePath, unshared: true })
   const control = yield* freshProfile
   const firstLaunch = yield* unprepared(run)(control)
   const first = yield* control.open(false)
@@ -207,10 +213,11 @@ const play = Effect.gen(function* () {
   const manualTraffic = yield* reconnect(fourth)({ profile, rejected: run })
   yield* picture(fourth.page)("23-reconnected")
   yield* fourth.close
+  const closedTraffic = yield* profile.counts
   const migrations = yield* upgradeCases(run)({ profile, prior: branch.record })
   const finalTraffic = yield* profile.counts
   yield* ensure("Database recovery sent data or attempted an online check.")(
-    finalTraffic.access === 1 && finalTraffic.unexpected === 0 && finalTraffic.sockets === 0
+    expectedTraffic({ connected: true })(finalTraffic) && finalTraffic.sharing === closedTraffic.sharing
   )
   const after = yield* counts
   yield* ensure("The rehearsal changed shared drafts, chunks, items or activity.")(Eq.equals(before, after))
@@ -263,7 +270,10 @@ const play = Effect.gen(function* () {
       "Undo, cold restart, Redo and a new branch kept their ordered actions.",
       "Rejected upgrade rolled back. A corrected migration ran once and a stale build was refused.",
       "Clock, expiry, viewer, removal, sign-out and interrupted cleanup respected the private scope.",
-      "No upload, mapping, edit, Confirm or socket traffic. One permission recheck per import profile.",
+      "No work was sent while disconnected. One permission recheck per import profile.",
+      "Tries to share the draft after reconnecting, each stopped by the journey before it reached the site: " +
+        finalTraffic.sharing +
+        ".",
       "Shared drafts, uploads, chunks, items and activity unchanged.",
       "Cold Upload " + manualCold.readyMs + " ms. Cold Review " + restoredCold.readyMs + " ms. Edit " + saveMs + " ms.",
       "Renderer RSS at Upload " + atUpload.rendererRssKiB + " KiB and Review " + atReview.rendererRssKiB + " KiB.",
