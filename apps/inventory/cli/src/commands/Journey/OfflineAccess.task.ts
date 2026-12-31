@@ -43,7 +43,8 @@ export const privateIndex = (page: Page) =>
   )
 
 /**
- * Verify deletion in the actual files and database stores, not just the enrollment metadata.
+ * Verify deletion in the actual files and database stores, not just the enrollment metadata. Its DevTools session ends
+ * Chromium's offline emulation, so a page opened offline goes online here.
  *
  * @category programs
  */

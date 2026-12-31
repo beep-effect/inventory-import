@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -12,7 +13,7 @@ import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
-import type { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
+import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { OutcomeReason, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 
@@ -39,7 +40,10 @@ const result = ImportResult.make({
   ]
 })
 
-/** Confirmed once by a colleague. Its Result may still be on its way into the store, or the import was taken back. */
+/**
+ * Confirmed once by a colleague, unless it is still open. Its Result may be on its way into the store, or the import was
+ * taken back.
+ */
 export const confirmedImport = (input: { readonly stored: boolean; readonly status: ImportStatus }): ImportView =>
   ImportView.make({
     id: sharedImport,
@@ -60,13 +64,15 @@ export const confirmedImport = (input: { readonly stored: boolean; readonly stat
     progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
     result: O.liftPredicate(result, () => input.stored),
     takeBack: { confirms: [], removable: 0, restorable: 0, changed: [], changedCount: 0, kept: [], keptCount: 0 },
-    history: [
-      ImportEvent.cases.Confirmed.make({
-        ...counts,
-        batchId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
-        by: "Lee Marsh",
-        at
-      })
-    ],
+    history: ImportStatus.is.Open(input.status)
+      ? A.empty()
+      : [
+          ImportEvent.cases.Confirmed.make({
+            ...counts,
+            batchId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
+            by: "Lee Marsh",
+            at
+          })
+        ],
     takenBack: []
   })

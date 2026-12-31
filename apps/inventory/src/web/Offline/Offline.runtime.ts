@@ -11,6 +11,7 @@ import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -32,6 +33,7 @@ import type { Enrollment, KeptBecause } from "@inventory/catalog-local/Draft"
 import { Command, Draft, SharingCommand } from "@inventory/catalog-local/Draft"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 import { comparedKeys } from "@inventory/catalog-web/Review/OfflineComparison.rules"
+import type { TypedCell } from "@inventory/catalog-web/Review/OfflineReview.screen"
 
 import { enrollmentRefusal, selected, senderOf } from "./Access.rules.ts"
 import { disable, resumeCleanup } from "./Cleanup.browser.ts"
@@ -48,7 +50,7 @@ import type { Access } from "./Permission.browser.ts"
 import { authorize } from "./Permission.browser.ts"
 import { readSharedImport } from "./SharedImport.browser.ts"
 import type { OmittedLine, Outcome } from "./SharedOutcome.rules.ts"
-import { confirmsOf, isBeingWritten, omittedLines, storedResult } from "./SharedOutcome.rules.ts"
+import { confirmsOf, omittedLines, storedResult } from "./SharedOutcome.rules.ts"
 import { copyGoneNote } from "./SharedWords.data.ts"
 import { asRemoved, hasUncertain, heldBack, importOf, withOpening, withPause } from "./Sharing.rules.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
@@ -165,17 +167,21 @@ let handover: Prepared["handover"] = O.none()
 let askedOpening = 0
 // The server answered this page's own check, and the connection was not lost since.
 let reachable = false
+// The network came back while a cell held typed text. A check opens the page again, and the text would go with it.
+let recheckDue = false
 // Whether the server offers sharing under this page's grant.
 let offered = false
 // One read of the shared import at a time, and whether a look that came while it was under way still has to ask.
 let looking = false
 let lookedAgain = false
-// Whether the last read found a confirm whose Result is still being written.
-let awaited = false
 // The stored Result, with every choice it lacks, was drawn on this page.
 let shownResult = false
-// The record under which the copy could not go. Only another one is worth a new attempt.
-let staying = O.none<SharedDraft>()
+// The record and the revision under which the copy could not go. Only a change of either is worth a new attempt.
+let staying = O.none<{ readonly record: SharedDraft; readonly revision: number }>()
+// Another tab had a press under way when this page last read the browser's index.
+let pressedElsewhere = false
+// The review cells a person typed into and has not left. What they hold is saved nowhere yet.
+let typed = HashMap.empty<TypedCell["row"], TypedCell["holds"]>()
 let wasShared = false
 let comparing = false
 let comparedScope = O.none<string>()
@@ -191,12 +197,14 @@ const retire = () => {
   handover = O.none()
   askedOpening = 0
   reachable = false
+  recheckDue = false
   offered = false
   looking = false
   lookedAgain = false
-  awaited = false
   shownResult = false
   staying = O.none()
+  pressedElsewhere = false
+  typed = HashMap.empty()
   wasShared = false
   O.map(live, (owner) => owner.close())
   live = O.none()
@@ -306,6 +314,8 @@ const publish = (input: {
   readonly message: O.Option<string>
 }) => {
   show(View.Workspace({ ...input, access: accessNow(input.access), busy: false, retry: O.none() }))
+  // The answer to a press came before its draft was on screen, so the list could not name that press yet.
+  nameOmitted()
   goOn()
 }
 
@@ -443,7 +453,10 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
   if (mode === "Recheck" || mode === "Resume") remember()
   // Reopen last save is the explicit discard action on an unlocked workspace.
   if (mode === "Local" && O.isSome(workspace())) waiting = O.none()
+  // The last save opens without a check, so one that is due stays due.
+  const isStillDue = mode === "Local" && recheckDue
   retire()
+  recheckDue = isStillDue
   show(View.Opening())
   const token = generation
   const denied = (problem: OfflineRefusal) => {
@@ -456,6 +469,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     if (mode !== "Local") checked = O.some(enrollment.grant)
     watching = O.some(enrollment)
     showHandover(access.row.handover)
+    pressedElsewhere = access.row.pressing
     wasShared = O.isSome(handover)
     // Reopening the last save asks for no new check, and a page checked before may still read the import.
     reachable = O.contains(checked, enrollment.grant)
@@ -673,7 +687,7 @@ const isPrivate = O.match({
 // stay private. A press that waits for a retry goes first.
 const shareNew = () => {
   const isDue = localRegistry.get(sending) && localRegistry.get(sharingTold) && isPrivate(shared())
-  if (askedToShare || !isDue) return
+  if (askedToShare || !isDue || isTyping()) return
   pressable().pipe(
     O.filter(() => !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
     O.map(({ draft }) => {
@@ -682,6 +696,9 @@ const shareNew = () => {
     })
   )
 }
+
+// A step of the page's own disables every cell, and one that lets the copy go would take the typed text with it.
+const isTyping = () => HashMap.some(typed, (holds) => holds())
 
 /** The import's id and how often it was confirmed, where the worker's record has not heard of that confirm yet. */
 const unheardOpening = (): O.Option<number> => {
@@ -697,7 +714,7 @@ const unheardOpening = (): O.Option<number> => {
 // browser of the confirm, so no connection is needed.
 const reportOpening = () => {
   const opening = unheardOpening()
-  if (O.isNone(opening)) return
+  if (O.isNone(opening) || isTyping()) return
   pressable().pipe(
     O.filter(({ access }) => access.sharing && !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
     O.map(({ draft }) => {
@@ -747,7 +764,6 @@ const nameOmitted = () => {
 
 const showOutcome = (view: ImportView) => {
   localRegistry.set(removedOnline, false)
-  awaited = isBeingWritten(view)
   handover = withOpening({ stored: handover, importId: view.id, opening: confirmsOf(view) })
   shownResult = false
   localRegistry.set(
@@ -769,7 +785,6 @@ const sharedImport = () =>
 const showRemoved = () => {
   localRegistry.set(removedOnline, true)
   forgetOutcome()
-  awaited = false
   shownResult = false
   handover = O.map(handover, asRemoved)
 }
@@ -787,6 +802,12 @@ const showImport = Result.match({
     if (ImportNotFound.is(problem)) showRemoved()
   }
 })
+
+/**
+ * Whether the shared import may still be confirmed by a colleague, as far as this page knows. Neither the worker nor the
+ * server tells the page of a confirm, so it has to ask.
+ */
+const isOpenOnline = () => O.isNone(localRegistry.get(outcome)) && !localRegistry.get(removedOnline)
 
 /** Read the shared import once: whoever confirmed it, its stored Result is shown here. */
 const lookAtImport = () => {
@@ -817,8 +838,9 @@ const lookAtImport = () => {
           // The copy may have gone while the server was asked, and another file may be an import of its own by now.
           const isSame = O.exists(sharedImport(), ({ importId }) => importId === which.importId)
           if (isSame) showImport(found)
-          // The answer may be older than the look that came meanwhile.
-          if (!isSame || lookedAgain) lookAtImport()
+          // The answer may be older than the look that came meanwhile. While the import is open the next round asks
+          // anyway. Afterwards nothing but a look does.
+          if (!isSame || (lookedAgain && !isOpenOnline())) lookAtImport()
         })
       )
     )
@@ -830,7 +852,6 @@ const forgetShared = () => {
   wasShared = false
   askedToShare = false
   askedOpening = 0
-  awaited = false
   shownResult = false
   staying = O.none()
   handover = O.none()
@@ -847,26 +868,28 @@ const wasShownHere = (record: SharedDraft) =>
   O.exists(localRegistry.get(outcome), ({ gone, view }) => !gone && O.contains(importOf(record), view.id))
 
 /**
- * The record of a draft whose Result was read here or in the online Review, unless its copy could not go before. None
- * once the import was removed online, for the copy is all that is left of the work.
+ * The record of a draft whose Result was read here or in the online Review and that has no uncertain request. None once
+ * the import was removed online, for the copy is all that is left of the work.
  */
 const mayGo = () =>
   shared().pipe(
     O.filter(() => !localRegistry.get(removedOnline) && !O.exists(handover, ({ removed }) => removed)),
     O.filter((record) => {
       const wasRead = wasShownHere(record) || O.exists(handover, ({ resultRead }) => resultRead)
-      return wasRead && !hasUncertain(record) && !O.exists(staying, Eq.equals(record))
+      return wasRead && !hasUncertain(record)
     })
   )
 
 // The import holds the work now. A copy that cannot go yet stays readable, and the next report of the worker tries again.
 const letCopyGo = () => {
   const record = mayGo()
-  if (O.isNone(record)) return
+  if (O.isNone(record) || isTyping()) return
+  const attempt = (draft: Draft) => ({ record: record.value, revision: draft.revision })
   pressable().pipe(
     O.filter(({ access }) => access.sharing && !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
+    O.filter(({ draft }) => !O.exists(staying, Eq.equals(attempt(draft)))),
     O.map(({ access, draft, owner }) => {
-      staying = record
+      staying = O.some(attempt(draft))
       begin(O.none())
       const token = generation
       run(
@@ -883,13 +906,42 @@ const letCopyGo = () => {
   )
 }
 
+/** Makes the check that waited for the typed text. A change that waits for Retry goes first. */
+const recheckLate = (): boolean => {
+  const rests = O.exists(workspace(), ({ busy, retry }) => !busy && O.isNone(retry))
+  if (!recheckDue || !rests || isTyping()) return false
+  openWorkspace("Recheck")
+  return true
+}
+
 /** What the page does by itself once the draft on screen rests. Each step finds the page busy if one before it began. */
 const goOn = () => {
+  if (recheckLate()) return
   refresh()
   compareNew()
   shareNew()
   reportOpening()
   letCopyGo()
+}
+
+/**
+ * Keeps the draft on screen while a person types into a cell of its review, whatever the page reads of the import
+ * meanwhile. {@link leaveCell} ends that.
+ *
+ * @category programs
+ */
+export const typeInCell = ({ holds, row }: TypedCell) => {
+  typed = HashMap.set(typed, row, holds)
+}
+
+/**
+ * Goes on with what waited while the person typed. A value to save is sent before this, so that it is saved first.
+ *
+ * @category programs
+ */
+export const leaveCell = (row: TypedCell["row"]) => {
+  typed = HashMap.remove(typed, row)
+  goOn()
 }
 
 /**
@@ -927,6 +979,12 @@ export const forgetWorkspace = () => {
  */
 export const enterWorkspace = (page: Window) => openWorkspace(page.navigator.onLine ? "OnlineEntry" : "Local")
 
+// The press that stopped the copy from going may have saved nothing. Then neither the record nor the revision changes.
+const notePress = (isPressing: boolean) => {
+  if (pressedElsewhere && !isPressing) staying = O.none()
+  pressedElsewhere = isPressing
+}
+
 const observeIndex = (value: O.Option<string>) => {
   const latest = O.flatMap(value, OfflineIndex.Text.decodeOption)
   const same = O.flatMap(latest, selected)
@@ -954,6 +1012,10 @@ const observeIndex = (value: O.Option<string>) => {
   same.pipe(
     O.flatMap((row) => row.revision),
     O.map(notice)
+  )
+  same.pipe(
+    O.exists(({ pressing }) => pressing),
+    notePress
   )
   reportOpening()
   letCopyGo()
@@ -1008,10 +1070,18 @@ export const startPage = (page: Window) => {
     if (event.persisted) enter()
   })
   page.addEventListener("online", () => {
-    if (O.isSome(workspace())) openWorkspace("Recheck")
+    if (O.isNone(workspace())) return
+    if (!isTyping()) return openWorkspace("Recheck")
+    recheckDue = true
+    // The worker was not told that the network was gone. One that was given a sender goes on sending until the check.
+    localRegistry.set(
+      sending,
+      O.exists(workspace(), ({ access }) => sharesNow(access))
+    )
   })
   page.addEventListener("offline", () => {
     reachable = false
+    recheckDue = false
     localRegistry.set(sending, false)
   })
   const look = () => {
@@ -1028,8 +1098,10 @@ export const startPage = (page: Window) => {
   })
   page.setInterval(() => inspect(false), 500)
   page.setInterval(() => {
+    // A cell may hold its saved value again without being left.
+    if (recheckLate()) return
     compareAgain(page)
-    if (awaited) look()
+    if (isOpenOnline()) look()
   }, comparisonPace)
   enter()
 }

@@ -23,6 +23,7 @@ import { feedPaths } from "../../../../src/server/ComparisonFeed.data.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import { step } from "./Sample.task.ts"
+import { isSharing } from "./SharingRequest.rules.ts"
 
 const shell = "/offline-import/"
 const staticFile = /^\/offline-import\/(?:assets\/[\w.-]+-[\w-]{8}\.(?:js|css|woff2|wasm|data)|shell-[a-f0-9]+\.js)$/
@@ -67,25 +68,38 @@ const isFeedRead = ({ method, url, body }: Attempt) =>
     ? A.every(A.fromIterable(url.searchParams.keys()), (word) => A.contains(shapeWords, word))
     : url.pathname === feedPaths.head && Str.isEmpty(url.search))
 
+interface Offers {
+  readonly origin: string
+  readonly feed: boolean
+  readonly sharing: boolean
+}
+
+// Only what the site offers is expected of the private page.
+const offeredKind = ({ offers, attempt }: { readonly offers: Offers; readonly attempt: Attempt }) => {
+  if (offers.feed && isFeedRead(attempt)) return "feed"
+  return offers.sharing && isSharing(attempt) ? "sharing" : "unexpected"
+}
+
 /**
  * Which count a request of the private page belongs to. A read of the inventory feed is expected only where `feed`
- * says that the site offers one.
+ * says that the site offers one, and a request that shares the draft only where `sharing` says so. A Confirm is
+ * never expected of the private page.
  *
  * @category converting
  */
 export const trafficOf =
-  ({ origin, feed }: { readonly origin: string; readonly feed: boolean }) =>
-  (attempt: Attempt): "access" | "feed" | "files" | "unexpected" => {
-    if (attempt.url.origin !== origin) return "unexpected"
+  (offers: Offers) =>
+  (attempt: Attempt): "access" | "feed" | "files" | "sharing" | "unexpected" => {
+    if (attempt.url.origin !== offers.origin) return "unexpected"
     if (isRecheck(attempt)) return "access"
     if (isStaticRequest(attempt)) return "files"
-    return feed && isFeedRead(attempt) ? "feed" : "unexpected"
+    return offeredKind({ offers, attempt })
   }
 
 // Count attempts, even when offline. Never retain URLs, headers, request bodies or failure messages.
-const traffic = (site: { readonly origin: string; readonly feed: boolean }) => {
+const traffic = (site: Offers) => {
   const kindOf = trafficOf(site)
-  const counted = { access: 0, feed: 0, files: 0, unexpected: 0 }
+  const counted = { access: 0, feed: 0, files: 0, sharing: 0, unexpected: 0 }
   let recording = false
   let sockets = 0
   const request = (event: Request) => {
@@ -186,24 +200,30 @@ export interface Profile {
  * Allocate once per rehearsal. Open in a nested scope or close explicitly before reopening. Start counting
  * immediately before selecting the file and read counts after reconnecting. Opening leaves navigation to
  * the caller so an unprepared profile's failed navigation can be tested separately. Set `feed` where the site offers
- * the inventory feed: its reads are then counted apart, and without it they are unexpected.
+ * the inventory feed and `sharing` where it takes offline drafts: those requests are then counted apart, and without
+ * it they are unexpected. Set `address` where many people sign in: the site counts sign-ins by the visitor's address,
+ * which Cloudflare names in a header and a local preview does not, so every browser would count as one visitor.
  *
  * @category programs
  */
 export const offlineProfile = Effect.fn("journey.offlineProfile")(function* ({
   origin,
   executablePath,
-  feed = false
+  feed = false,
+  sharing = false,
+  address
 }: {
   readonly origin: string
   readonly executablePath: string
   readonly feed?: boolean
+  readonly sharing?: boolean
+  readonly address?: string
 }): Effect.fn.Return<Profile, JourneyFailed, FileSystem.FileSystem | Scope.Scope> {
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
     return yield* JourneyFailed.make({ message: "The offline journey needs the local preview origin." })
   const fs = yield* FileSystem.FileSystem
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "offline-import-" }).pipe(JourneyFailed.mapError())
-  const monitor = traffic({ origin, feed })
+  const monitor = traffic({ origin, feed, sharing })
   const open = Effect.fn("journey.open")(function* (
     offline: boolean
   ): Effect.fn.Return<Session, JourneyFailed | StepThrew, Scope.Scope> {
@@ -216,6 +236,7 @@ export const offlineProfile = Effect.fn("journey.offlineProfile")(function* ({
           // Playwright's own handler ends this process before the scope has deleted the run's folders.
           handleSIGINT: false,
           viewport: { width: 1440, height: 900 },
+          ...(address === undefined ? {} : { extraHTTPHeaders: { "cf-connecting-ip": address } }),
           args: ["--no-sandbox", "--disable-features=StaticStorageQuota,kStaticStorageQuota"]
         })
       ),

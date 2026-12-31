@@ -60,7 +60,9 @@ export const record = (input: {
       const next = Prepared.make(
         Struct.assign(row, {
           pending: O.isSome(sharing) ? row.pending : draft.pending.length,
-          revision: O.some(draft.revision)
+          revision: O.some(draft.revision),
+          // A copy was leaving with the presses the person had seen named. A later press is not among them.
+          leaving: row.leaving && O.contains(row.revision, draft.revision)
         })
       )
       yield* keep(next)

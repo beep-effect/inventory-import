@@ -6,6 +6,9 @@
  * The draft, its file and the browser's index lie in three stores. A mark in the index comes first, then the draft goes,
  * then the file, and the index forgets both last. A page that finds the mark and no draft does the rest.
  *
+ * The mark is for the revision the index names. Another tab may still save a press after it: the draft then stays, and
+ * recording that press takes the mark away.
+ *
  * @packageDocumentation
  */
 
@@ -96,7 +99,7 @@ export const letGo = Effect.fn("Offline.letGo")(function* (input: {
   const { draft, expected, owner } = input
   const draftId = draft.source.id
   if (!(yield* mark(input))) return false
-  const left = yield* owner.share(SharingCommand.cases.LetGo.make({ id: draftId }))
+  const left = yield* owner.share(SharingCommand.cases.LetGo.make({ id: draftId, revision: draft.revision }))
   if (O.isSome(left.draft)) return false
   yield* forgetCopy({ expected, draftId })
   return true

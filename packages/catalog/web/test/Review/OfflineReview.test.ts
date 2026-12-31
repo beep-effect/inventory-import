@@ -86,7 +86,9 @@ it.effect(
           busy: false,
           editable: true,
           history: null,
-          edit: vi.fn()
+          edit: vi.fn(),
+          onType: vi.fn(),
+          onLeave: vi.fn()
         })
       )
       expect(html).toContain("Inventory has never synced. Provisional totals · 25 rows · ")
@@ -143,7 +145,9 @@ const reviewed = Effect.gen(function* () {
         busy: false,
         editable: true,
         history: null,
-        edit: vi.fn()
+        edit: vi.fn(),
+        onType: vi.fn(),
+        onLeave: vi.fn()
       })
     )
   return { asked: HashSet.fromIterable(keys), check, dearer, same, show }
