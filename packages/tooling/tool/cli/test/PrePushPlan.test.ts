@@ -248,6 +248,11 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
             env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
+            name: "CI app tests (the page)",
+            args: turbo(["test:second", "--filter=@inventory/app", ...packageOptions]),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
             name: "CI packages (app companions and github-actions)",
             args: beep(
               "check",
@@ -481,6 +486,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI CLI tests (second set)": [2, 1],
   "CI CLI tests (third set)": [2, 1],
   "CI packages (the app)": [2, 2],
+  "CI app tests (the page)": [2, 2],
   "CI packages (app companions and github-actions)": [2, 1],
   "CI packages (the agent record)": [2, 1],
   "CI packages (documentation site)": [2, 1],
@@ -717,7 +723,7 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 25 of 45 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 26 of 46 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
@@ -726,6 +732,7 @@ describe("the push's plan", () => {
         "CI ONLY: CI CLI tests (second set)",
         "CI ONLY: CI CLI tests (third set)",
         "CI ONLY: CI packages (the app)",
+        "CI ONLY: CI app tests (the page)",
         "CI ONLY: CI packages (app companions and github-actions)",
         "CI ONLY: CI packages (the agent record)",
         "CI ONLY: CI packages (documentation site)",
@@ -1393,6 +1400,7 @@ describe("the draft path", () => {
         "CI CLI tests (second set)",
         "CI CLI tests (third set)",
         "CI packages (the app)",
+        "CI app tests (the page)",
         "CI packages (app companions and github-actions)",
         "CI packages (the agent record)",
         "CI packages (documentation site)",
@@ -1541,6 +1549,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI CLI tests (second set)", "2x1", "2x1"],
         ["CI CLI tests (third set)", "2x1", "2x1"],
         ["CI packages (the app)", "2x2", "2x2"],
+        ["CI app tests (the page)", "2x2", "2x2"],
         ["CI packages (app companions and github-actions)", "2x1", "2x1"],
         ["CI packages (the agent record)", "2x1", "2x1"],
         ["CI packages (documentation site)", "2x1", "2x1"],

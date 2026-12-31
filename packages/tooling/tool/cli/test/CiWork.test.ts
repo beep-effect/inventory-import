@@ -125,6 +125,7 @@ describe("workRun", () => {
       "rest-short",
       "rest-docs",
       "rest-app",
+      "app-tests-second",
       "rest-app-companions",
       "rest-agent-record",
       "web"

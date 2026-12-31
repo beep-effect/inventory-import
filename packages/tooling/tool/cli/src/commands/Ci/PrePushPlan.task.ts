@@ -365,12 +365,12 @@ const slowSetStep = Effect.fn("PrePush.slowSetStep")(function* (
 /** The tasks `web` runs when the plan carries no narrowed list for it. */
 const defaultWebTasks: ReadonlyArray<string> = ["check", "lint", "test"]
 
-/** The sets of the CLI's fast tests that have a partition of their own; the first runs with the CLI's other checks. */
-const cliTestSets: ReadonlyArray<PartitionId> = ["cli-tests-second", "cli-tests-third"]
+/** The sets of the CLI's and the app's fast tests that have a partition of their own; the first runs with their checks. */
+const laterTestSets: ReadonlyArray<PartitionId> = ["cli-tests-second", "cli-tests-third", "app-tests-second"]
 
 /** The package and follow-up partitions grouped into the non-document step block. */
 const restPartitions: ReadonlyArray<PartitionId> = A.map(
-  A.filter(partitions, ({ id, work }) => PartitionWork.guards.Packages(work) || A.contains(cliTestSets, id)),
+  A.filter(partitions, ({ id, work }) => PartitionWork.guards.Packages(work) || A.contains(laterTestSets, id)),
   ({ id }) => id
 )
 
@@ -395,7 +395,7 @@ const packageStepArgs = (input: {
     onSome: (tasks) => checked([...tasks, ...input.filters, ...packageOptions])
   })
 
-/** The non-document `rest-*`, CLI test set, and static-reference steps selected by `plan`. */
+/** The non-document `rest-*`, later test sets, and static-reference steps selected by `plan`. */
 const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
   plan: CiPlan
 ): Effect.fn.Return<ReadonlyArray<PrePushStep>, RepoError> {
@@ -420,20 +420,21 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
       }
     ] as const
   })
-  // A plan that runs every task of the CLI's checks takes the whole of its tests with them.
-  const runsWholeCli = runs("rest-longest") && O.isNone(partitionTasksOf({ plan, partition: "rest-longest" }))
-  const cliSetStep = Effect.fn("PrePush.cliSetStep")(function* (input: {
+  // A plan that runs every task of a package's checks takes the whole of its tests with them.
+  const runsWhole = (partition: PartitionId) => runs(partition) && O.isNone(partitionTasksOf({ plan, partition }))
+  const laterSetStep = Effect.fn("PrePush.laterSetStep")(function* (input: {
     readonly partition: PartitionId
+    readonly first: PartitionId
     readonly task: string
     readonly name: string
   }): Effect.fn.Return<readonly [boolean, PrePushStep], RepoError> {
     const filters = yield* filtersOf(input.partition)
     return [
-      runsWholeCli || runs(input.partition),
+      runsWhole(input.first) || runs(input.partition),
       {
         name: input.name,
         args: checked([input.task, ...filters, ...packageOptions]),
-        ceilings: oneWorker,
+        ceilings: input.first === "rest-app" ? twoWorkers : oneWorker,
         draftable: true
       }
     ] as const
@@ -449,9 +450,25 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
   const entries: ReadonlyArray<readonly [boolean, PrePushStep]> = [
     yield* packageStep({ partition: "rest-longest", name: "CI packages (CLI)" }),
     yield* packageStep({ partition: "rest-catalog-domain", name: "CI packages (catalog domain)" }),
-    yield* cliSetStep({ partition: "cli-tests-second", task: "test:second", name: "CI CLI tests (second set)" }),
-    yield* cliSetStep({ partition: "cli-tests-third", task: "test:third", name: "CI CLI tests (third set)" }),
+    yield* laterSetStep({
+      partition: "cli-tests-second",
+      first: "rest-longest",
+      task: "test:second",
+      name: "CI CLI tests (second set)"
+    }),
+    yield* laterSetStep({
+      partition: "cli-tests-third",
+      first: "rest-longest",
+      task: "test:third",
+      name: "CI CLI tests (third set)"
+    }),
     yield* packageStep({ partition: "rest-app", name: "CI packages (the app)" }),
+    yield* laterSetStep({
+      partition: "app-tests-second",
+      first: "rest-app",
+      task: "test:second",
+      name: "CI app tests (the page)"
+    }),
     yield* packageStep({
       partition: "rest-app-companions",
       name: "CI packages (app companions and github-actions)"

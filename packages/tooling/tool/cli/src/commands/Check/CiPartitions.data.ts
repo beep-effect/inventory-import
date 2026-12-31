@@ -26,8 +26,9 @@ import {
 /**
  * The package checks and the catalog's screens: three tasks at a time by default (the app runs two tasks with three
  * test workers), one test worker each except the CLI, the catalog's domain, the CLI's second and third test sets, the
- * app, and the catalog's screens, which take three, the slowest modeling packages and the app's companions, which
- * take two, and the agent record, which takes four. Thirty minutes, since a limit close to a job's own time cancels it on a slow day.
+ * app, the app's tests of the page, and the catalog's screens, which take three, the slowest modeling packages, the app's
+ * companions and the other workspaces, which take two, and the agent record, which takes four. Thirty minutes, since a
+ * limit close to a job's own time cancels it on a slow day.
  */
 const packageChecks = ({
   times,
@@ -266,7 +267,7 @@ export const previousPartitionNames: ReadonlyArray<{
   },
   {
     id: "rest-app",
-    ids: ["rest-app", "rest-app-companions", "rest-agent-record", "rest-short"],
+    ids: ["rest-app", "app-tests-second", "rest-app-companions", "rest-agent-record", "rest-short"],
     name: "Check, test and build of the app and the longest tests"
   },
   {
@@ -456,7 +457,8 @@ export const partitions: ReadonlyArray<Partition> = [
       }),
       extras: []
     }),
-    runner: packageChecks({ times: "turbo-runs-rest" }),
+    // Two test workers: catalog-local's tests take two to three minutes on one, and turbo sometimes starts them late.
+    runner: packageChecks({ times: "turbo-runs-rest", workers: 2 }),
     reach: profiled("rest"),
     weight: 150, // Estimate until the next census.
     alone: O.none(),
@@ -500,9 +502,25 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-app", concurrency: 2, workers: 3 }),
     reach: profiled("rest"),
-    weight: 170, // Estimate until the next census.
+    weight: 140, // Derived: its hosted work, less the tests of the page, which have a partition of their own.
     alone: O.none(),
     replay: O.some(38)
+  }),
+  Partition.make({
+    id: "app-tests-second",
+    name: "The app's tests of the page",
+    required: "Check",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["test:second"],
+      selection: PackageSelection.cases.Named.make({ packages: [appPackage] }),
+      slowSet: O.none(),
+      extras: []
+    }),
+    runner: packageChecks({ times: "turbo-runs-app-tests-second", concurrency: 3, workers: 3 }),
+    reach: profiled("rest"),
+    weight: 70, // Derived from its files' hosted times on three workers, with the generated tests' one task.
+    alone: O.none(),
+    replay: O.some(14)
   }),
   Partition.make({
     id: "rest-app-companions",
@@ -530,7 +548,7 @@ export const partitions: ReadonlyArray<Partition> = [
     // One package whose tests took 185 seconds beside the app's companions, on two workers and often started last.
     runner: packageChecks({ times: "turbo-runs-rest-agent-record", concurrency: 2, workers: 4 }),
     reach: profiled("rest"),
-    weight: 130, // Estimate until the next census.
+    weight: 95, // The two merge groups that ran it whole took 89 and 96.
     alone: O.none(),
     replay: O.some(15)
   }),
