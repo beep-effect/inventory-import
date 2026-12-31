@@ -156,6 +156,80 @@ describe("the note about a file that was turned away", () => {
     })
   )
 
+  // Breaks when the latest save read after a lost Share is announced in the note's place: the person pressed nothing.
+  it.live(
+    "stays when the tab with the worker closes before the page's own Share is answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { source } = (yield* openDevice()).draft.pipe(MutableRef.get, O.getOrThrow)
+      const device = yield* openDevice({ empty: true })
+      const second = yield* openTab({ online: true })
+      const first = yield* openTab({ online: false })
+      // Opened once more, the connected tab waits behind the worker of the other one. Both read by the new worker.
+      const before = readsSent(device)
+      second.runtime.openWorkspace("Local")
+      yield* until(() => readsSent(device) === before + 2)
+      yield* first.opened
+      yield* second.opened
+      yield* savesElsewhere({ device, source })
+      const held = MutableRef.make(O.none<ReturnType<Device["holdRequest"]>>())
+      MutableRef.set(device.refuses, (command) => {
+        if (SharingCommand.guards.Share(command)) MutableRef.set(held, O.some(device.holdRequest()))
+        return O.none()
+      })
+      second.runtime.chooseFile(yard)
+      yield* until(() => held.pipe(MutableRef.get, O.isSome))
+      yield* held.pipe(MutableRef.get, O.getOrThrow).reached
+      const reads = readsSent(device)
+      first.close()
+      O.getOrThrow(A.last(device.workers)).announce()
+      yield* until(() => readsSent(device) > reads)
+      yield* rest
+      yield* second.opened
+      expect(seen(second)).toMatchObject({ page: "Draft", says: turnedAway })
+      expect(MutableRef.get(device.shared)).toEqual(O.none())
+    })
+  )
+
+  // Breaks as the one above does, where the device has no room for the Share.
+  it.live(
+    "stays when the page's own Share is refused for lack of room",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { source } = (yield* openDevice()).draft.pipe(MutableRef.get, O.getOrThrow)
+      const device = yield* openDevice({ empty: true })
+      const tab = yield* openTab({ online: true })
+      yield* savesElsewhere({ device, source })
+      const asked = MutableRef.make(false)
+      MutableRef.set(device.refuses, (command) => {
+        if (!SharingCommand.guards.Share(command)) return O.none()
+        MutableRef.set(asked, true)
+        return O.some("Full")
+      })
+      yield* takes({ tab, file: yard })
+      yield* until(() => MutableRef.get(asked))
+      yield* rest
+      yield* tab.opened
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: turnedAway, retry: false })
+    })
+  )
+
+  // Breaks when the takeover drops the note, or does not see that the disk is full.
+  it.live(
+    "stays beside the last save when this tab takes over a device without room",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { source } = (yield* openDevice()).draft.pipe(MutableRef.get, O.getOrThrow)
+      const { device, tab: first } = yield* prepared()
+      const second = yield* openTab({ online: false })
+      yield* savesElsewhere({ device, source })
+      yield* takes({ tab: second, file: yard })
+      expect(seen(second)).toMatchObject({ says: turnedAway, lastSaveOnly: false })
+      MutableRef.set(device.access, "Reading")
+      first.close()
+      O.getOrThrow(A.last(device.workers)).announce()
+      yield* until(() => seen(second).lastSaveOnly)
+      expect(seen(second)).toMatchObject({ page: "Draft", says: turnedAway })
+    })
+  )
+
   // Breaks when the refusal of the other tab's file is said alone: the person would take it for their own file's.
   it.live(
     "stands before the refusal of the other tab's file",

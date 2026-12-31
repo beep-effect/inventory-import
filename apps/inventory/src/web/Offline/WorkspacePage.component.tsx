@@ -58,11 +58,21 @@ import {
 import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
+const noRoomNote = "This device has no room to save. This is your last save. Free some space, then retry."
+
+/** A message can outlive the room on the device, and does not hide that there is none. */
+const messageNow = ({
+  busy,
+  lastSaveOnly,
+  said
+}: Pick<Workspace, "busy" | "lastSaveOnly"> & { readonly said: string }) =>
+  lastSaveOnly && !busy ? `${said} ${noRoomNote}` : said
+
 function saveMessage(input: Workspace & { readonly shared: O.Option<SharedDraft> }) {
   const { asks, busy, draft, lastSaveOnly, message, shared } = input
-  if (O.isSome(message)) return message.value
+  if (O.isSome(message)) return messageNow({ busy, lastSaveOnly, said: message.value })
   if (busy) return O.isSome(draft) ? "Saving on this device…" : "Working on this device…"
-  if (lastSaveOnly) return "This device has no room to save. This is your last save. Free some space, then retry."
+  if (lastSaveOnly) return noRoomNote
   if (O.isSome(asks)) return null
   if (O.isSome(draft)) return savedSentence({ draft: draft.value, shared })
   return chooseNote

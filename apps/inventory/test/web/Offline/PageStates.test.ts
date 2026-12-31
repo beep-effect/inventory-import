@@ -34,7 +34,9 @@ vi.hoisted(() => {
 afterAll(() => vi.unstubAllGlobals())
 
 const page = Effect.fnUntraced(function* (input: {
-  readonly state?: Partial<Pick<Extract<View, { readonly _tag: "Workspace" }>, "asks" | "draft" | "lastSaveOnly">>
+  readonly state?: Partial<
+    Pick<Extract<View, { readonly _tag: "Workspace" }>, "asks" | "draft" | "lastSaveOnly" | "message">
+  >
   readonly access?: Partial<Pick<Access, "editable" | "paused" | "sharing">>
   readonly removed?: true
   readonly left?: true
@@ -126,6 +128,10 @@ describe("the page of a device without room for the last save", () => {
       const html = yield* page({ state: { draft, lastSaveOnly: true } })
       expect(html).toContain("This device has no room to save. This is your last save. Free some space, then retry.")
       expect(buttons(html)).toContain("Retry")
+      // Breaks when a message that stayed on the page hides it: a bare Retry would stand beside the message.
+      const message = O.some("“late.csv” was not kept, because “shelf.csv” was saved first.")
+      const noted = yield* page({ state: { draft, lastSaveOnly: true, message } })
+      expect(noted).toContain("was saved first. This device has no room to save. This is your last save.")
       const roomy = yield* page({ state: { draft } })
       expect(buttons(roomy)).not.toContain("Retry")
     })

@@ -83,6 +83,26 @@ const picks = (file: File) => {
 }
 const liveText = () => document.body.textContent
 
+// Breaks when the focus is not given back to the button that replaces the one that had it, or is taken from a field the
+// person went to meanwhile.
+it.effect(
+  "gives the focus back after the page was busy, unless something else has it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { draw } = yield* drawn
+    draw({ busy: false, focused: true })
+    draw({ busy: false, focused: false })
+    draw({ busy: true, focused: false })
+    expect(isOnButton()).toBe(false)
+    draw({ busy: false, focused: false })
+    expect(isOnButton()).toBe(true)
+    const field = document.body.appendChild(document.createElement("input"))
+    draw({ busy: true, focused: false })
+    field.focus()
+    draw({ busy: false, focused: false })
+    expect(document.activeElement).toBe(field)
+  })
+)
+
 // Breaks when the button appears anew as the wish for the focus ends, or takes the focus again after the page was busy.
 it.effect(
   "takes the focus once it can, and keeps it when the page hears that it arrived",

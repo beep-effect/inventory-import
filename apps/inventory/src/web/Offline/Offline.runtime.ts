@@ -417,7 +417,10 @@ const fileOf = ({ asks, draft }: Pick<Restored, "asks" | "draft">) =>
  * What the page said before a read or a save of its own, as long as it still shows the same file, or none. Only a press
  * of the person ends a message.
  */
-const stillSaid = (input: { readonly restored: Restored; readonly said: O.Option<string> }): O.Option<string> => {
+const stillSaid = (input: {
+  readonly restored: Pick<Restored, "asks" | "draft">
+  readonly said: O.Option<string>
+}): O.Option<string> => {
   const { restored, said } = input
   const isSame = (state: Pick<Restored, "asks" | "draft">) =>
     Eq.equals(fileOf(state), fileOf(restored)) && O.isSome(state.draft) === O.isSome(restored.draft)
@@ -857,9 +860,13 @@ interface Press {
 /** Nobody knows whether the worker did what it was asked. The next read tells. */
 const mayBeSaved = ({ reason }: OfflineRefusal) => reason === "Save" || reason === "Busy"
 
-/** The press as it was saved, or the latest save where its answer was lost. Only a change of the draft can be retried. */
+/**
+ * The press as it was saved, or the latest save where its answer was lost. Only a change of the draft can be retried.
+ * What was said before a press of the page's own stays, unless the change is not saved.
+ */
 const reconciled = Effect.fnUntraced(function* (
   input: Pick<Press, "owner"> & {
+    readonly said: O.Option<string>
     readonly saving: Effect.Effect<Saved, OfflineRefusal>
     readonly unsaved: (durable: Draft) => boolean
   }
@@ -867,9 +874,9 @@ const reconciled = Effect.fnUntraced(function* (
   { readonly saved: O.Option<Saved>; readonly message: O.Option<string>; readonly failed: boolean },
   OfflineRefusal
 > {
-  const { owner, saving, unsaved } = input
+  const { owner, said, saving, unsaved } = input
   const result = yield* Effect.result(saving)
-  if (Result.isSuccess(result)) return { saved: O.some(result.success), message: O.none(), failed: false }
+  if (Result.isSuccess(result)) return { saved: O.some(result.success), message: said, failed: false }
   const { failure } = result
   if (!mayBeSaved(failure)) return yield* failure
   const saved = yield* owner.send(operation(Command.cases.Read.make({}))).pipe(
@@ -881,8 +888,10 @@ const reconciled = Effect.fnUntraced(function* (
     )
   )
   const failed = O.isNone(saved) || O.exists(saved.value.draft, unsaved)
-  const message = failed ? OfflineRefusal.explain(failure) : "Reopened the latest save on this device."
-  return { saved, message: O.some(message), failed }
+  if (failed) return { saved, message: failure.pipe(OfflineRefusal.explain, O.some), failed }
+  const restored = { asks: O.none(), draft: O.flatMap(saved, ({ draft }) => draft) }
+  const message = O.orElse(stillSaid({ restored, said }), () => O.some("Reopened the latest save on this device."))
+  return { saved, message, failed }
 })
 
 const press = (input: {
@@ -898,17 +907,13 @@ const press = (input: {
   const token = generation
   const save = Effect.gen(function* () {
     if (O.isSome(shared())) yield* recordPress(enrollment)
-    const {
-      failed,
-      message: news,
-      saved
-    } = yield* reconciled({
+    const { failed, message, saved } = yield* reconciled({
       owner,
+      said,
       saving,
       unsaved: ({ revision }) => O.isSome(retry) && revision === draft.revision
     })
     if (token !== generation) return
-    const message = O.orElse(news, () => said)
     // The answer's own report is on the page by now and names the choice of this press.
     keepReport({ expected: enrollment, read: true })
     if (failed || O.isNone(saved)) {
