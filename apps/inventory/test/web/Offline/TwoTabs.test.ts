@@ -54,7 +54,7 @@ const promised = ({ runtime }: Tab) => {
   const { localRegistry, sharingTold } = runtime
   const told = localRegistry.get(sharingTold)
   const state = SharingState.cases.Private.make({})
-  const words = sharingSentence({ paused: false, sending: false, state, told })
+  const words = sharingSentence({ noNewFiles: false, paused: false, sending: false, state, told })
   return { sharingTold: told, words }
 }
 const willBeShared = {

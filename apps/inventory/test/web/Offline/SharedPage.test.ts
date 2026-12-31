@@ -44,7 +44,7 @@ afterAll(() => vi.unstubAllGlobals())
 /** The page of a draft with one typed quantity that stands like this. */
 const drawn = Effect.fnUntraced(function* (input: {
   readonly delivery: ChoiceDelivery
-  readonly access?: Partial<Pick<Access, "editable" | "paused">>
+  readonly access?: Partial<Pick<Access, "editable" | "paused" | "noNewFiles">>
   readonly kept?: KeptBecause
   /** Whether a colleague confirmed the import, and whether the copy here is gone since. */
   readonly confirmed?: "Copy here" | "Copy gone"
@@ -99,6 +99,20 @@ const changedBy = (shown: ChoiceHold["shown"]) => {
 }
 const held = changedBy(O.some(ShownImport.make({ matching: 0 })))
 const answerable = ChoiceDelivery.cases.Unsent.make({ held })
+
+describe("a confirmed import whose copy is gone", () => {
+  // Breaks when the page of a browser that takes no new file asks for one, above or below the Result.
+  it.effect(
+    "names the online import where this browser takes no new file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const closed = yield* drawn({ delivery: unsent, confirmed: "Copy gone", access: { noNewFiles: true } })
+      expect(closed).toContain("The copy on this device is gone. You can import another file online.")
+      expect(closed).not.toMatch(/choose another file/iu)
+      const open = yield* drawn({ delivery: unsent, confirmed: "Copy gone" })
+      expect(open).toContain("The copy on this device is gone. You can choose another file.")
+    })
+  )
+})
 
 describe("a choice held against a colleague's", () => {
   // Breaks when one of the two answers is missing, or one of the two values.

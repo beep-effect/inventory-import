@@ -168,7 +168,9 @@ function SharingStatus({ state }: { readonly state: Workspace }) {
   if (O.isNone(draft)) return access.paused ? <ChoicePaused busy={busy} /> : null
   return (
     <>
-      <span>{sharingSentence({ paused: access.paused, sending: canSend, state: now, told })}</span>
+      <span>
+        {sharingSentence({ noNewFiles: access.noNewFiles, paused: access.paused, sending: canSend, state: now, told })}
+      </span>
       {access.paused ? <Resume busy={busy} sends={!staysPrivate({ state: now, told })} /> : null}
       {SharingState.guards.Shared(now) ? <SharedImport importId={now.importId} another={!access.noNewFiles} /> : null}
     </>
@@ -228,7 +230,8 @@ function NoNewFiles() {
 function DraftOrUpload({ state }: { readonly state: Workspace }) {
   const { access, asks, draft, retry, busy } = state
   const hasLeft = useAtomValue(questionLeft)
-  if (O.isSome(asks)) return <Asks asks={asks.value} busy={busy} editable={access.editable} />
+  if (O.isSome(asks))
+    return <Asks asks={asks.value} busy={busy} editable={access.editable} noNewFiles={access.noNewFiles} />
   if (access.noNewFiles && O.isNone(draft)) return <NoNewFiles />
   return O.isNone(draft) ? (
     <OfflineUpload
@@ -280,7 +283,7 @@ export function WorkspacePage({ state }: WorkspacePageProps) {
         <TurnOffAccess busy={busy} />
       </header>
       <SaveStatus state={state} />
-      <SharedOutcome editable={access.editable} />
+      <SharedOutcome editable={access.editable} noNewFiles={access.noNewFiles} />
       {O.isSome(draft) ? (
         <SharedChoices draft={draft.value} disabled={busy || O.isSome(retry) || !access.editable} />
       ) : null}

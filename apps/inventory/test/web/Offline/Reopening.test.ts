@@ -273,8 +273,24 @@ describe("a file that did not become a draft", () => {
       tab.close()
       MutableHashMap.clear(device.files)
       const again = yield* openTab({ online: false })
-      const says = O.some("The browser cleared your file before it was read. Choose it again.")
+      const says = O.some("The browser cleared your file before it was read. You can choose the file again.")
       expect([seen(again), stored(device)]).toMatchObject([{ page: "File choice", says }, empty])
+    })
+  )
+
+  // Breaks when a browser that takes no new file asks for the cleared one again.
+  it.live(
+    "is to be imported online when the browser cleared it and takes no new file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.reader, readAs(twoSheets))
+      yield* chooses(tab)
+      MutableRef.set(device.site, { kind: "Granted", role: "editor", noNewFiles: true })
+      MutableHashMap.clear(device.files)
+      tab.runtime.openWorkspace("Recheck")
+      yield* until(() => pageOf(tab) === "File choice")
+      const says = O.some("The browser cleared your file before it was read. You can import the file online.")
+      expect([seen(tab), stored(device)]).toMatchObject([{ page: "File choice", says }, empty])
     })
   )
 })

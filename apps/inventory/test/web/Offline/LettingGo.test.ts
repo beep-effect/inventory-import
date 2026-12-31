@@ -120,6 +120,11 @@ const pageOf = ({ runtime }: Tab) => {
     Workspace: ({ draft }) => O.match(draft, { onNone: () => "File choice", onSome: () => "Draft" })
   })
 }
+const messageOf = ({ runtime }: Tab) =>
+  O.some(runtime.localRegistry.get(runtime.view)).pipe(
+    O.filter(runtime.View.$is("Workspace")),
+    O.flatMap(({ message }) => message)
+  )
 /** Gives the page its turns after an answer that must change nothing. */
 const rest = Effect.replicateEffect(settle, 20, { discard: true })
 /** Waits until the worker knows of the confirm the page has read, and the press that told it has ended. */
@@ -147,6 +152,23 @@ describe("the copy of a draft whose import was confirmed", () => {
         O.some([true, 1, "Lee Marsh"])
       )
       expect(device.erased).toHaveLength(1)
+    })
+  )
+
+  // Breaks when the page ends the last draft of a browser that takes no new file by asking for another one.
+  it.live(
+    "sends the person to the online import where this browser takes no new file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "editor", noNewFiles: true })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+      yield* until(() => O.isSome(messageOf(tab)))
+      expect(messageOf(tab)).toEqual(
+        O.some(
+          "The import was confirmed and its Result was read on this device, so the copy here is gone. You can import another file online."
+        )
+      )
     })
   )
 

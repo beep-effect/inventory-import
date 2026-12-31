@@ -15,6 +15,8 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { afterAll, vi } from "vitest"
 
+import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
+
 import { View, questionLeft, removedOnline } from "../../../src/web/Offline/Offline.runtime.ts"
 import type { Access } from "../../../src/web/Offline/Permission.browser.ts"
 import { Question } from "../../../src/web/Offline/Recovery.rules.ts"
@@ -126,6 +128,18 @@ describe("the page once the site offers offline import no more", () => {
       expect([/type="file"/u.test(closed), /type="file"/u.test(open)]).toEqual([false, true])
       expect(closed).toContain("You can import your file online.")
       expect(buttons(closed)).toEqual([off])
+    })
+  )
+
+  // Breaks when the page of no new files hides a workbook that was here before: nobody could finish or remove it.
+  it.effect(
+    "still asks which sheet of a file it already has to read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sheets = [SheetSummary.make({ name: "Items", position: 1, visibility: "visible", rowCount: 12 })]
+      const asks = O.some(Question.Sheet({ draftId: "one", fileName: "yard.xlsx", sheets, suggested: O.none() }))
+      const html = yield* page({ state: { asks }, access: { noNewFiles: true } })
+      expect(buttons(html)).toEqual([off, "Read this sheet", "Remove this file"])
+      expect(html).not.toContain("You can import your file online.")
     })
   )
 })

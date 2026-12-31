@@ -14,7 +14,14 @@ import * as Struct from "effect/Struct"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { Command } from "@inventory/catalog-local/Draft"
 
-import { Recovery, chooseAgain, recover, whyFailed, whyUnopened } from "../../../src/web/Offline/Recovery.rules.ts"
+import {
+  Recovery,
+  chooseAgain,
+  notSaved,
+  recover,
+  whyFailed,
+  whyUnopened
+} from "../../../src/web/Offline/Recovery.rules.ts"
 import { Handover } from "../../../src/web/Offline/values/Handover.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import { preparedRow } from "../support/device.ts"
@@ -126,8 +133,22 @@ describe("the refusal of a file that was let go", () => {
 
   // Breaks when a reader that did not load only asks for a connection: the file is gone, and nothing says so.
   it("always ends in choosing the file again, and says it once", () => {
-    expect(chooseAgain(refusal("Reload the page.")).todo).toBe("Reload the page. Then choose the file again.")
-    expect(chooseAgain(refusal("Split it, and choose it again.")).todo).toBe("Split it, and choose it again.")
+    const todo = (words: string) => chooseAgain({ problem: refusal(words), noNewFiles: false }).todo
+    expect(todo("Reload the page.")).toBe("Reload the page. Then choose the file again.")
+    expect(todo("Split it, and choose it again.")).toBe("Split it, and choose it again.")
+  })
+
+  // Breaks when a browser that takes no new file asks for one: the page it leads to has no file choice.
+  it("ends in the online import where this browser takes no new file", () => {
+    const problem = refusal("Split it, and choose it again.")
+    expect(chooseAgain({ problem, noNewFiles: true }).todo).toBe(
+      "Split it, and choose it again. This browser takes no new file, so import the file online."
+    )
+    const unsaved = (noNewFiles: boolean) => notSaved({ fileName: "a.csv", wasRead: true, noNewFiles }).todo
+    expect([unsaved(true), unsaved(false)]).toEqual([
+      "Free some space, then import the file online.",
+      "Free some space, then choose the file again."
+    ])
   })
 })
 

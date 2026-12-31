@@ -54,7 +54,7 @@ import { Question, letGoElsewhere, savedFirst } from "./Recovery.rules.ts"
 import { readSharedImport } from "./SharedImport.browser.ts"
 import type { OmittedLine, Outcome } from "./SharedOutcome.rules.ts"
 import { confirmsOf, omittedLines, storedResult } from "./SharedOutcome.rules.ts"
-import { copyGoneNote } from "./SharedWords.data.ts"
+import { copyGoneSentence } from "./SharedWords.rules.ts"
 import { asRemoved, hasUncertain, heldBack, importOf, withOpening, withPause } from "./Sharing.rules.ts"
 import { OfflineIndex } from "./values/OfflineIndex.value.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
@@ -406,12 +406,13 @@ const settleAnother = (input: { readonly restored: Restored; readonly row: O.Opt
 }
 
 /** Forgets the sharing of a copy that is gone, and says so. Nothing is said once a cleared draft was acknowledged. */
-const settleGone = (restored: Restored): O.Option<string> => {
+const settleGone = (input: { readonly restored: Restored; readonly access: Access }): O.Option<string> => {
+  const { access, restored } = input
   if (O.isSome(fileOf(restored))) return O.none()
   const wasLost = askedNow().pipe(lostOf, O.isSome)
   const isGone = wasShared && !wasLost
   if (wasShared) forgetShared()
-  return O.liftPredicate(copyGoneNote, () => isGone)
+  return O.liftPredicate(copyGoneSentence(access), () => isGone)
 }
 
 /**
@@ -483,7 +484,7 @@ const read = (input: {
         keepReport({ expected: access.row.enrollment, read: true })
         const unsaved = O.map(retry, () => "Not saved. Your last change is still in this tab.")
         const message = O.firstSomeOf([
-          settleGone(restored),
+          settleGone({ restored, access }),
           note,
           givenUp({ restored, left: input.left === true }),
           unsaved

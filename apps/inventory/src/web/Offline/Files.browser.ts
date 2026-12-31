@@ -30,6 +30,8 @@ import { selected } from "./Access.rules.ts"
 import { fileScope } from "./Cleanup.browser.ts"
 import { readIndex, updateRow } from "./Index.browser.ts"
 import { forgetCopy } from "./LettingGo.browser.ts"
+import type { TakesFiles } from "./NextFile.rules.ts"
+import { nextStep } from "./NextFile.rules.ts"
 import type { Owner, Saved } from "./Owner.browser.ts"
 import { operation } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
@@ -257,7 +259,8 @@ export interface Restored {
 const nothing: Restored = { draft: O.none(), asks: O.none(), note: O.none() }
 const opened = (draft: Draft): Restored => ({ ...nothing, draft: O.some(draft) })
 
-const fileGone = "The browser cleared your file before it was read. Choose it again."
+const fileGone = (takes: TakesFiles) =>
+  `The browser cleared your file before it was read. You can ${nextStep(takes).again}.`
 
 /** What was said of sharing beside the choice of one file. It never speaks for another. */
 interface Promised {
@@ -271,7 +274,7 @@ interface Opening {
   readonly progress: (words: string) => void
 }
 
-interface Reading extends Opening, Promised {
+interface Reading extends Opening, Promised, TakesFiles {
   readonly file: File
 }
 
@@ -350,7 +353,7 @@ const isUnsaved = ({ reason }: OfflineRefusal) => reason === "Save" || reason ==
 const stage = Effect.fnUntraced(function* (
   input: Reading & { readonly read: LocalFile }
 ): Effect.fn.Return<Restored, OfflineRefusal | FileProblem> {
-  const { draftId, expected, file, owner, progress, read } = input
+  const { draftId, expected, file, noNewFiles, owner, progress, read } = input
   const { chunks, start } = read
   const source = yield* Source.makeEffect({ id: draftId, start, chunks }).pipe(Effect.mapError(storage))
   progress(saySavingRows(start.rowCount))
@@ -362,14 +365,14 @@ const stage = Effect.fnUntraced(function* (
   if (O.isSome(draft)) return yield* openRead({ ...input, draft: draft.value, sharing })
   if (O.isSome(failure) && !isUnsaved(failure.value)) return yield* failure.value
   yield* forgetUnread({ expected, draftId })
-  return yield* Effect.fail(notSaved({ fileName: file.name, wasRead: true }))
+  return yield* Effect.fail(notSaved({ fileName: file.name, wasRead: true, noNewFiles }))
 })
 
 // Another tab may have read the same file with success, so the database is asked again before the file goes.
 const refused = Effect.fnUntraced(function* (
   input: Reading & { readonly refusal: RefusedFile }
 ): Effect.fn.Return<Restored, OfflineRefusal | FileProblem> {
-  const { draftId, expected, owner, refusal } = input
+  const { draftId, expected, noNewFiles, owner, refusal } = input
   const { problem } = refusal
   yield* Effect.logDebug("The reader refused a private file.").pipe(Effect.annotateLogs({ "error.type": problem.kind }))
   const { draft, sharing } = yield* readDraft(owner)
@@ -377,7 +380,7 @@ const refused = Effect.fnUntraced(function* (
   const asks = O.map(sheetInstead(refusal), (left) => Question.Sheet({ ...left, draftId }))
   if (O.isSome(asks)) return { ...nothing, asks, note: O.some(problem.problem + " " + problem.todo) }
   yield* forgetUnread({ expected, draftId })
-  return yield* Effect.fail(chooseAgain(problem))
+  return yield* Effect.fail(chooseAgain({ problem, noNewFiles }))
 })
 
 const readFile = Effect.fnUntraced(function* (
@@ -402,11 +405,11 @@ const readFile = Effect.fnUntraced(function* (
 })
 
 // Why the browser did not keep a file: it cannot be read any more, or there was no room for it.
-const whyNotKept = (file: File) =>
+const whyNotKept = ({ file, noNewFiles }: TakesFiles & { readonly file: File }) =>
   fileBytes(file).pipe(
     Effect.match({
       onFailure: () => movedFile(file.name),
-      onSuccess: () => notSaved({ fileName: file.name, wasRead: false })
+      onSuccess: () => notSaved({ fileName: file.name, wasRead: false, noNewFiles })
     })
   )
 
@@ -430,7 +433,7 @@ const chosen = Effect.fnUntraced(function* (input: {
   if (row.leaving && O.isSome(row.file)) yield* forgetCopy({ expected, draftId: row.file.value })
   const kept = yield* keepFile({ expected, file })
   if (O.isSome(kept)) return kept.value
-  const problem = yield* whyNotKept(file)
+  const problem = yield* whyNotKept({ file, noNewFiles: authorized.noNewFiles })
   return yield* Effect.fail(problem)
 })
 
@@ -447,7 +450,7 @@ const turnAway = (input: { readonly restored: Restored; readonly file: File }): 
 const resolve = Effect.fnUntraced(function* (
   input: Opening & Asked
 ): Effect.fn.Return<Restored, OfflineRefusal | FileProblem> {
-  const { expected, owner, progress, promised, sheet } = input
+  const { expected, owner, promised } = input
   const first = yield* readDraft(owner)
   const authorized = yield* authorize({ expected: O.some(expected), write: O.isSome(input.file) })
   const { row, turnedAway } = yield* chosen({ file: input.file, existing: first.draft, authorized, expected })
@@ -472,10 +475,10 @@ const resolve = Effect.fnUntraced(function* (
     Repair: ({ draft: found }) => repair(found),
     ReadFile: ({ draftId, file: kept }) =>
       authorized.editable
-        ? readFile({ draftId, expected, file: kept, owner, progress, sheet, told: row.sharingTold })
+        ? readFile({ ...input, draftId, file: kept, told: row.sharingTold, noNewFiles: authorized.noNewFiles })
         : Effect.succeed(nothing),
     FileGone: ({ draftId }) =>
-      forgetUnread({ expected, draftId }).pipe(Effect.as({ ...nothing, note: O.some(fileGone) })),
+      forgetUnread({ expected, draftId }).pipe(Effect.as({ ...nothing, note: O.some(fileGone(authorized)) })),
     Lost: ({ lost }) => Effect.succeed({ ...nothing, asks: O.some(Question.Lost(lost)) }),
     Mismatch: () => Effect.fail(unopened())
   })

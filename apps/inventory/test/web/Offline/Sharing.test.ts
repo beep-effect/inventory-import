@@ -91,6 +91,7 @@ const choose = Effect.fnUntraced(function* (tab: Tab): Effect.fn.Return<void> {
 const statusOf = ({ runtime }: Tab) =>
   O.map(O.liftPredicate(runtime.localRegistry.get(runtime.view), runtime.View.$is("Workspace")), ({ access }) =>
     sharingSentence({
+      noNewFiles: access.noNewFiles,
       paused: access.paused,
       sending: runtime.localRegistry.get(runtime.sending),
       state: SharingState.cases.Private.make({}),

@@ -13,12 +13,18 @@ import { importAddress } from "@inventory/catalog-web/Import/ImportAddress.rules
 import { sayRowsInSheet } from "@inventory/catalog-web/Upload/RowCount.rules"
 import { Button } from "@inventory/ui/components/button"
 
+import type { TakesFiles } from "./NextFile.rules.ts"
 import { leaveQuestion, readSheet } from "./Offline.runtime.ts"
 import type { LostDraft, SheetQuestion } from "./Recovery.rules.ts"
 import { Question, questionHeading } from "./Recovery.rules.ts"
 
 interface Pressable {
   readonly busy: boolean
+}
+
+/** Whether this member may answer the question, and whether this browser takes another file after it. */
+interface Answerable extends Pressable, TakesFiles {
+  readonly editable: boolean
 }
 
 type Sheet = SheetQuestion["sheets"][number]
@@ -51,11 +57,7 @@ function SheetLine(
   )
 }
 
-function WhichSheet({
-  asked,
-  busy,
-  editable
-}: Pressable & { readonly asked: SheetQuestion; readonly editable: boolean }) {
+function WhichSheet({ asked, busy, editable, noNewFiles }: Answerable & { readonly asked: SheetQuestion }) {
   const { fileName, sheets, suggested } = asked
   return (
     <>
@@ -74,7 +76,7 @@ function WhichSheet({
         ))}
       </ul>
       <Button variant="outline" disabled={busy || !editable} onClick={leaveQuestion}>
-        Choose another file
+        {noNewFiles ? "Remove this file" : "Choose another file"}
       </Button>
     </>
   )
@@ -88,7 +90,13 @@ const leftOnline = ({ importId, removed }: LostDraft) => {
     : "The server has no copy of work that was not shared."
 }
 
-function Cleared({ busy, editable, lost }: Pressable & { readonly lost: LostDraft; readonly editable: boolean }) {
+/** What starting again takes, for a draft of which the server has no import. */
+const startAgain = ({ editable, noNewFiles }: Omit<Answerable, "busy">) => {
+  if (!editable) return "Starting again needs the original file and edit access."
+  return noNewFiles ? "You can import the original file online." : "Choose the original file to start again."
+}
+
+function Cleared({ busy, editable, lost, noNewFiles }: Answerable & { readonly lost: LostDraft }) {
   const { fileName, importId } = lost
   return (
     <>
@@ -101,11 +109,7 @@ function Cleared({ busy, editable, lost }: Pressable & { readonly lost: LostDraf
           Open the online Review
         </a>
       ) : (
-        <p>
-          {editable
-            ? "Choose the original file to start again."
-            : "Starting again needs the original file and edit access."}
-        </p>
+        <p>{startAgain({ editable, noNewFiles })}</p>
       )}
       <Button disabled={busy} onClick={leaveQuestion}>
         I understand
@@ -119,9 +123,8 @@ function Cleared({ busy, editable, lost }: Pressable & { readonly lost: LostDraf
  *
  * @category models
  */
-export interface AsksProps extends Pressable {
+export interface AsksProps extends Answerable {
   readonly asks: Question
-  readonly editable: boolean
 }
 
 // The control the person used before is gone, so the keyboard starts at the question. React calls this on arrival only.
@@ -134,7 +137,7 @@ const focusOnce = (heading: HTMLHeadingElement | null) => {
  *
  * @category constructors
  */
-export function Asks({ asks, busy, editable }: AsksProps) {
+export function Asks({ asks, ...page }: AsksProps) {
   return (
     <section className="mx-auto flex max-w-2xl flex-col items-start gap-4 px-4 py-8 sm:px-9">
       <h1
@@ -146,8 +149,8 @@ export function Asks({ asks, busy, editable }: AsksProps) {
         {questionHeading(asks)}
       </h1>
       {Question.$match(asks, {
-        Sheet: (asked) => <WhichSheet asked={asked} busy={busy} editable={editable} />,
-        Lost: (lost) => <Cleared lost={lost} busy={busy} editable={editable} />
+        Sheet: (asked) => <WhichSheet asked={asked} {...page} />,
+        Lost: (lost) => <Cleared lost={lost} {...page} />
       })}
     </section>
   )

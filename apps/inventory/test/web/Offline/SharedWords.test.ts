@@ -57,11 +57,12 @@ const undo = `Undo of ${press}`
 
 describe("where the draft is", () => {
   const says = (input: {
+    readonly noNewFiles?: boolean
     readonly paused?: boolean
     readonly sending?: boolean
     readonly state: SharingState
     readonly told?: boolean
-  }) => sharingSentence({ paused: false, sending: true, told: true, ...input })
+  }) => sharingSentence({ noNewFiles: false, paused: false, sending: true, told: true, ...input })
   const own = SharingState.cases.Private.make({})
   const uploading = SharingState.cases.Uploading.make({
     key: UploadKey.make(SecureRandom.uuidV4Unsafe()),
@@ -76,6 +77,22 @@ describe("where the draft is", () => {
     expect(says({ state: own, told: false, paused: true })).toBe(
       `${staysHere} Changes are paused because your access changed.`
     )
+  })
+
+  // Breaks when a person is sent to turn offline access off and prepare this browser again, which the site refuses.
+  it("names no new preparation where this browser takes no new file", () => {
+    expect(says({ state: own, told: false, noNewFiles: true })).toBe(
+      `${staysHere} It cannot be shared from here. You can import the original file online. Turning off offline access deletes this copy and its changes.`
+    )
+    expect(says({ state: own, told: false, noNewFiles: true, paused: true })).toBe(
+      `${staysHere} Changes are paused because your access changed.`
+    )
+    const refused = says({
+      state: SharingState.cases.Refused.make({ reason: UploadKeyReused.make({}) }),
+      noNewFiles: true
+    })
+    expect(refused).toContain("deletes this copy and its changes. Then import online.")
+    expect(refused).not.toContain("prepare")
   })
 
   // Breaks when the page says that something is on its way while nothing is sent.

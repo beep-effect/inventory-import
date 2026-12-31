@@ -18,6 +18,8 @@ import type { Draft, RefusedBecause, Request, UnopenedBecause } from "@inventory
 import { Command } from "@inventory/catalog-local/Draft"
 import type { LocalFile } from "@inventory/catalog-web/Reading/values/LocalFile.value"
 
+import type { TakesFiles } from "./NextFile.rules.ts"
+import { nextStep } from "./NextFile.rules.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import type { Prepared } from "./values/Prepared.value.ts"
 
@@ -233,15 +235,21 @@ export const letGoElsewhere = (fileName: string): string => `“${fileName}” w
 export const chosenFirst = (fileName: string): string =>
   `“${fileName}” was not kept, because another tab had already chosen a file.`
 
+const thenDo = ({ problem, words }: { readonly problem: FileProblem; readonly words: string }): FileProblem =>
+  FileProblem.make(Struct.assign(problem, { todo: `${problem.todo} ${words}` }))
+
 /**
- * The refusal of a file that is gone from this device. It always ends in choosing the file again.
+ * The refusal of a file that is gone from this device. It always ends in choosing the file again, or in importing it
+ * online where this browser takes no new file. What has to change in the file itself is said either way.
  *
  * @category getters
  */
-export const chooseAgain = (problem: FileProblem): FileProblem =>
-  /choose/iu.test(problem.todo)
-    ? problem
-    : FileProblem.make(Struct.assign(problem, { todo: `${problem.todo} Then choose the file again.` }))
+export const chooseAgain = (input: TakesFiles & { readonly problem: FileProblem }): FileProblem => {
+  const { noNewFiles, problem } = input
+  const { again } = nextStep(input)
+  if (noNewFiles) return thenDo({ problem, words: `This browser takes no new file, so ${again}.` })
+  return /choose/iu.test(problem.todo) ? problem : thenDo({ problem, words: `Then ${again}.` })
+}
 
 /**
  * What the page says of a file that was changed, moved or deleted after the person chose it.
@@ -257,17 +265,17 @@ export const movedFile = (fileName: string) =>
   })
 
 /**
- * What the page says of a file it could not save, before or after its rows were read. Both ask for the file again, for
- * nothing of it stayed.
+ * What the page says of a file it could not save, before or after its rows were read. Both end in the next step for the
+ * file, for nothing of it stayed.
  *
  * @category getters
  */
-export const notSaved = (input: { readonly fileName: string; readonly wasRead: boolean }) =>
+export const notSaved = (input: TakesFiles & { readonly fileName: string; readonly wasRead: boolean }) =>
   FileProblem.make({
     kind: "Incomplete",
     fileName: input.fileName,
     problem: input.wasRead
       ? `The rows of "${input.fileName}" were not saved on this device, and nothing half saved is left.`
       : `"${input.fileName}" was not kept on this device.`,
-    todo: "Free some space, then choose the file again."
+    todo: `Free some space, then ${nextStep(input).again}.`
   })

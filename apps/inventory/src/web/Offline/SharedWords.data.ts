@@ -84,14 +84,6 @@ export const uploadKeyReused =
   "This upload was already used for another file, so nothing was shared. Your work stays on this device."
 
 /**
- * What the person reads above the file choice once the copy of a shared draft is gone.
- *
- * @category constants
- */
-export const copyGoneNote =
-  "The import was confirmed and its Result was read on this device, so the copy here is gone. You can choose another file."
-
-/**
  * Why no second file can be chosen while a shared draft is on this device.
  *
  * @category constants
@@ -116,12 +108,28 @@ export const howToShare =
   " To share the file, turn off offline access, which deletes this copy and its changes. Then prepare this browser and choose the file again."
 
 /**
+ * Added to {@link staysHere} in place of {@link howToShare}, where this browser takes no new file.
+ *
+ * @category constants
+ */
+export const cannotShare =
+  " It cannot be shared from here. You can import the original file online. Turning off offline access deletes this copy and its changes."
+
+/**
  * Added where the server refused a file, for the way on from it.
  *
  * @category constants
  */
 export const howToReplace =
   " To use another file, turn off offline access, which deletes this copy and its changes. Then import online or prepare this browser again."
+
+/**
+ * Added in place of {@link howToReplace}, where this browser cannot be prepared again.
+ *
+ * @category constants
+ */
+export const howToReplaceOnline =
+  " To use another file, turn off offline access, which deletes this copy and its changes. Then import online."
 
 /**
  * What a change to the account does to the files on this device, said on the Prepare screen.

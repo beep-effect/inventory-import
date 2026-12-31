@@ -28,12 +28,16 @@ import type { Draft } from "@inventory/catalog-local/Draft"
 import { Change } from "@inventory/catalog-local/Draft"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 
+import type { TakesFiles } from "./NextFile.rules.ts"
+import { nextStep } from "./NextFile.rules.ts"
 import {
+  cannotShare,
   changesPaused,
   closedUndoWords,
   closedWords,
   deliveryWords,
   howToReplace,
+  howToReplaceOnline,
   howToShare,
   lateWords,
   staysHere,
@@ -295,11 +299,26 @@ export const staysPrivate = ({ state, told }: { readonly state: SharingState; re
   !told && SharingState.guards.Private(state)
 
 /**
+ * What the person reads above the file choice once the copy of a shared draft is gone.
+ *
+ * @category formatting
+ */
+export const copyGoneSentence = (takes: TakesFiles): string =>
+  `The import was confirmed and its Result was read on this device, so the copy here is gone. You can ${nextStep(takes).another}.`
+
+const staysPrivateSentence = ({ noNewFiles, paused }: TakesFiles & { readonly paused: boolean }): string => {
+  if (paused) return `${staysHere}${changesPaused}`
+  return `${staysHere}${noNewFiles ? cannotShare : howToShare}`
+}
+
+/**
  * Where the draft is and who can see it.
  *
  * @category formatting
  */
 export const sharingSentence = (input: {
+  /** Whether this browser may still be given a file, which the ways on from this one depend on. */
+  readonly noNewFiles: boolean
   readonly paused: boolean
   /** Whether this page may send now. */
   readonly sending: boolean
@@ -307,15 +326,15 @@ export const sharingSentence = (input: {
   /** Whether the file was chosen under the words that it will be shared. */
   readonly told: boolean
 }): string => {
-  const { paused, sending, state, told } = input
-  if (staysPrivate({ state, told })) return `${staysHere}${paused ? changesPaused : howToShare}`
+  const { noNewFiles, paused, sending, state, told } = input
+  if (staysPrivate({ state, told })) return staysPrivateSentence({ noNewFiles, paused })
   if (paused) return pausedSentence(state)
   return SharingState.match(state, {
     Private: () =>
       `On this device for now. It will be shared with colleagues who can see imports.${onceOnline(sending)}`,
     Uploading: () => `Sharing the file. Colleagues can see it once all of it has arrived.${onceOnline(sending)}`,
     Shared: () => `Shared with colleagues who can see imports.${onceOnline(sending)}`,
-    Refused: ({ reason }) => `Not shared. ${fileRefused(reason)}${howToReplace}`
+    Refused: ({ reason }) => `Not shared. ${fileRefused(reason)}${noNewFiles ? howToReplaceOnline : howToReplace}`
   })
 }
 
