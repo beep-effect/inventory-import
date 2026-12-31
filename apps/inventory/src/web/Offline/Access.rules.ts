@@ -26,6 +26,32 @@ import { Prepared } from "./values/Prepared.value.ts"
 export const selected = (index: OfflineIndex) =>
   A.findFirst(index.entries, (row) => O.contains(index.active, row.enrollment.grant))
 
+const holds = (input: { readonly index: OfflineIndex; readonly scope: string }) =>
+  A.some(input.index.entries, ({ clearing, enrollment }) => enrollment.scope === input.scope && !clearing)
+const scopeOf = (index: OfflineIndex) => O.map(selected(index), ({ enrollment }) => enrollment.scope)
+
+/**
+ * Whether the browser still stands where a preparation found it, once the page's files have arrived.
+ *
+ * **Details**
+ *
+ * An online check of the same membership in another tab changes the grant and nothing else. Another tab may also have
+ * prepared this very membership first, or removed the one that was selected before. A membership that was removed
+ * meanwhile is not enrolled again, unless it was already being removed when the preparation began.
+ *
+ * @category predicates
+ */
+export const isSameSelection = (input: {
+  readonly before: OfflineIndex
+  readonly now: OfflineIndex
+  readonly claimed: string
+}): boolean => {
+  const { before, claimed, now } = input
+  if (holds({ index: before, scope: claimed }) && !holds({ index: now, scope: claimed })) return false
+  const is = scopeOf(now)
+  return O.isNone(is) || O.contains(is, claimed) || Eq.equals(scopeOf(before), is)
+}
+
 const fail = (reason: OfflineRefusal["reason"]) => O.some(OfflineRefusal.make({ reason }))
 
 /**
@@ -76,8 +102,7 @@ export const choose = ({ index, row }: { readonly index: OfflineIndex; readonly 
  *
  * **Details**
  *
- * The page of that press says that nothing is shared where sharing is off. A file told before that it will be shared
- * loses the promise then, and never gains it here.
+ * A file that the browser does not know as one to share stays private here.
  *
  * @category constructors
  */
@@ -95,8 +120,7 @@ export const preparedRow = (
     observed: claim.checkedAt,
     file: O.flatMap(stored, (entry) => entry.file),
     fileName: O.flatMap(stored, (entry) => entry.fileName),
-    sharingTold: claim.sharing && O.exists(stored, (entry) => entry.sharingTold),
-    promiseLost: O.exists(stored, (entry) => entry.promiseLost),
+    sharingTold: O.exists(stored, (entry) => entry.sharingTold),
     gaveWay: O.flatMap(stored, (entry) => entry.gaveWay),
     revision: O.flatMap(stored, (entry) => entry.revision),
     pending: O.match(stored, { onNone: () => 0, onSome: (entry) => entry.pending }),
@@ -120,15 +144,10 @@ export const lock = (row: Prepared) => Prepared.make(Struct.assign(row, { locked
 /**
  * A pause outlives the grant that caused it: only the person's own resume makes the draft editable again.
  *
- * **Details**
- *
- * Where the server does not offer sharing, nothing can be sent, so there is nothing to ask before. The pause stays
- * saved and an editor may edit. It holds again as soon as sharing is offered.
- *
  * @category predicates
  */
 export const mayEdit = ({ row, claim }: { readonly row: Prepared; readonly claim: OfflineClaim.Granted }): boolean =>
-  claim.role !== "viewer" && !(claim.sharing && row.paused)
+  claim.role !== "viewer" && !row.paused
 
 /**
  * Whether the membership is paused after a check answered. A viewer's answer always pauses, and an editor's ends a
@@ -174,11 +193,11 @@ export const pausesLate = (input: {
  * @category getters
  */
 export const senderOf = (input: {
-  readonly access: { readonly row: Prepared; readonly editable: boolean; readonly sharing: boolean }
+  readonly access: { readonly row: Prepared; readonly editable: boolean }
   readonly rechecked: boolean
 }): O.Option<MemberKey> => {
   const { access, rechecked } = input
-  return rechecked && access.sharing && access.editable ? O.some(access.row.member) : O.none()
+  return rechecked && access.editable ? O.some(access.row.member) : O.none()
 }
 
 interface AccessCheck {

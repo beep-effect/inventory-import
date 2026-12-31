@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Struct from "effect/Struct"
 import type * as Types from "effect/Types"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -22,7 +23,7 @@ import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import * as Span from "@beep/observability/Span"
 
-import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import { Ready, SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
@@ -43,6 +44,7 @@ import { configuredProviders } from "./SocialSignIn.config.ts"
 import { decodedSeededAccounts, testAccountPassword } from "./TestAccounts.config.ts"
 import { ActingHeaders } from "./internal/actingHeaders.ts"
 import { $I } from "./internal/identity.ts"
+import { offlineOrigin, offlineRights } from "./internal/offlineScopes.ts"
 import { requestSession, signedIn } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
@@ -128,6 +130,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
     readonly profile?: O.Option<AccountEmail>
     readonly demoLinks?: boolean
     readonly sso?: boolean
+    readonly offlineImport?: boolean
     readonly widgetSiteKey?: string | undefined
   }) =>
     Layer.effect(
@@ -148,6 +151,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
           linkedAccounts: O.some(build.postgresAuth !== true),
           connectedApps: O.some(build.postgresAuth !== true || build.trialPluginRoutes === true)
         }
+        const offered = build.offlineImport === true && O.isSome(offlineOrigin(settings))
         const state: SessionsShape["state"] = Effect.fn("Sessions.state")(function* (
           headers: Headers
         ): Effect.fn.Return<SessionState, StorageUnavailable> {
@@ -183,11 +187,18 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
             signUp: signUpOfferOf(settings.signUp)
           })
           const user = yield* signedIn(session)
-          return yield* SessionHandlers.sessionState({
+          const answer = yield* SessionHandlers.sessionState({
             user,
             features,
             impersonatorName: O.flatMap(session, (current) => current.impersonatorName)
           }).pipe(Effect.provideService(MemberDirectory, directory))
+          if (!SessionState.guards.Ready(answer)) return answer
+          if (!offlineRights({ offered, session: answer, member: answer.actor }).prepare) return answer
+          return Ready.make(
+            Struct.assign(answer, {
+              features: SignInFeatures.make(Struct.assign(answer.features, { offlineImport: O.some(true) }))
+            })
+          )
         })
         return Sessions.of({ state })
       })

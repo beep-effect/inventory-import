@@ -44,7 +44,7 @@ afterAll(() => vi.unstubAllGlobals())
 /** The page of a draft with one typed quantity that stands like this. */
 const drawn = Effect.fnUntraced(function* (input: {
   readonly delivery: ChoiceDelivery
-  readonly access?: Partial<Pick<Access, "editable" | "paused" | "sharing">>
+  readonly access?: Partial<Pick<Access, "editable" | "paused" | "noNewFiles">>
   readonly kept?: KeptBecause
   /** Whether a colleague confirmed the import, and whether the copy here is gone since. */
   readonly confirmed?: "Copy here" | "Copy gone"
@@ -54,7 +54,7 @@ const drawn = Effect.fnUntraced(function* (input: {
   const draft = yield* draftWith({ reviewing: true, presses: [typeQuantity("3846")] })
   const { row } = yield* preparedRow({ draftId: draft.source.id })
   const deadline = yield* DateTime.now
-  const access = { row, deadline, editable: true, paused: false, feed: false, sharing: true, ...input.access }
+  const access = { row, deadline, editable: true, paused: false, feed: false, noNewFiles: false, ...input.access }
   const registry = AtomRegistry.make()
   const shared = recordOf({ draft, deliveries: [input.delivery] })
   const gone = input.confirmed === "Copy gone"
@@ -100,6 +100,20 @@ const changedBy = (shown: ChoiceHold["shown"]) => {
 const held = changedBy(O.some(ShownImport.make({ matching: 0 })))
 const answerable = ChoiceDelivery.cases.Unsent.make({ held })
 
+describe("a confirmed import whose copy is gone", () => {
+  // Breaks when the page of a browser that takes no new file asks for one, above or below the Result.
+  it.effect(
+    "names the online import where this browser takes no new file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const closed = yield* drawn({ delivery: unsent, confirmed: "Copy gone", access: { noNewFiles: true } })
+      expect(closed).toContain("The copy on this device is gone. With edit access, you can import another file online.")
+      expect(closed).not.toMatch(/choose another file/iu)
+      const open = yield* drawn({ delivery: unsent, confirmed: "Copy gone" })
+      expect(open).toContain("The copy on this device is gone. With edit access, you can choose another file.")
+    })
+  )
+})
+
 describe("a choice held against a colleague's", () => {
   // Breaks when one of the two answers is missing, or one of the two values.
   it.effect(
@@ -117,16 +131,6 @@ describe("a choice held against a colleague's", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const html = yield* drawn({ delivery: ChoiceDelivery.cases.Unsent.make({ held: changedBy(O.none()) }) })
       expect(buttons(html)).toEqual([off, "Use theirs", "Undo"])
-    })
-  )
-
-  // Breaks when an answer can be pressed that the page would ignore, because sharing is off again.
-  it.effect(
-    "cannot be answered while sharing is off",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const html = yield* drawn({ delivery: answerable, access: { sharing: false } })
-      expect(html).toContain("Sharing is off now, so nothing more is sent.")
-      expect(buttons(html)).toEqual([off, "Undo"])
     })
   )
 
@@ -156,6 +160,16 @@ describe("a choice held against a colleague's", () => {
 })
 
 describe("the page of a shared draft", () => {
+  // Breaks when a person who may only read is promised a file choice that the page will not give them.
+  it.effect(
+    "promises another file only with edit access",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* drawn({ delivery: unsent, access: { editable: false } })
+      expect(html).toContain("With edit access, you can choose another file here once this import is confirmed")
+      expect(html).not.toContain("You can choose another file here")
+    })
+  )
+
   // Breaks when the pause has no reason or no way out, or the page claims that it still sends.
   it.effect(
     "says why sending is paused and offers to resume",
@@ -267,7 +281,7 @@ describe("the page of an import that a colleague confirmed first", () => {
     "still names the choice and offers another file once the copy is gone",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const html = yield* drawn({ delivery: tooLate, confirmed: "Copy gone" })
-      expect(html).toContain("The copy on this device is gone. You can choose another file.")
+      expect(html).toContain("The copy on this device is gone. With edit access, you can choose another file.")
       expect(html).toContain("Quantity on hand, row 2: 3846")
       expect(html).toContain('type="file"')
     })

@@ -92,7 +92,7 @@ const purchasingPolicy = A.join(
   "; "
 )
 
-/** What the offline rehearsal answers about one person's prepared browser. No cache may keep it, a private one included. */
+/** What the site answers about one person's prepared browser. No cache may keep it, a private one included. */
 const isPrivateRead = (path: string) =>
   path === "/api/auth/offline-import" || Str.startsWith("/api/inventory-comparison/")(path)
 
@@ -189,7 +189,7 @@ export const withSecurityHeaders: {
     request: Request
   ): Effect.fn.Return<Response, UnreadablePage, Digest.Digest> {
     const secured = secure(new Response(response.body, response))
-    if (import.meta.env.MODE === "offline-rehearsal" && isPrivateRead(new URL(request.url).pathname)) {
+    if (isPrivateRead(new URL(request.url).pathname)) {
       secured.headers.set("Cache-Control", "private, no-store")
       return secured
     }

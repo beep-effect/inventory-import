@@ -47,7 +47,8 @@ const fileName = "ownership.csv"
 const otherAccount = "other-account.csv"
 const otherOrganization = "other-organization.csv"
 const ended = /This membership ended\./
-const withoutCopy = /This membership ended\.|This browser is not prepared\.|Another tab checked access again/
+const withoutCopy =
+  /This membership ended\.|This browser is not prepared for offline import\.|Another tab checked access again/
 const paused = /Sending is paused because your access changed\./
 
 /** Count the requests this browser sends from now on that would put work of a draft on the site. */
@@ -207,7 +208,7 @@ const anotherAccount = (stand: SharingStand) =>
     yield* keepsOnly(page)({ enrolled: 1, files: 1 })
     yield* screen(run)(page)("73-session-ended")
     const site = yield* anotherTab(stand)(context)
-    yield* prepare(run)({ page: site, member: people.elena, name: "73-elena", sharing: true })
+    yield* prepare(run)({ page: site, member: people.elena, name: "73-elena" })
     yield* step(() => page.reload())
     yield* visible(page)(chooseNote)
     yield* showsNothingOf(page)(fileName)
@@ -225,7 +226,7 @@ const anotherAccount = (stand: SharingStand) =>
     yield* showsNothingOf(site)(fileName, lostFile)
     yield* screen(run)(site)("74-elena-list")
     yield* step(() => context.clearCookies())
-    yield* prepare(run)({ page: site, member: people.marcus, name: "75-marcus-back", sharing: true })
+    yield* prepare(run)({ page: site, member: people.marcus, name: "75-marcus-back" })
     yield* step(() => site.close())
     yield* step(() => page.reload())
     yield* allArrived(page)(4)
@@ -290,7 +291,7 @@ const removal = (stand: SharingStand) =>
     yield* screen(run)(second)("77-removed-member")
     yield* step(() => second.close())
     yield* step(() => context.clearCookies())
-    yield* prepare(run)({ page, member: people.elena, name: "78-elena-back", sharing: true })
+    yield* prepare(run)({ page, member: people.elena, name: "78-elena-back" })
     yield* step(() => page.goto(run.origin + "/offline-import/"))
     yield* readsQuantity(page)({ sku: "SHH-9574", value: "3845" })
     yield* screen(run)(page)("78-elena-kept")

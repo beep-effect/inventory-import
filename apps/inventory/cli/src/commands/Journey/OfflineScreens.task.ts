@@ -164,9 +164,6 @@ export const cacheCheck = Effect.fn("journey.cacheCheck")(function* (
 const sharedOnceOnline =
   "A file you choose from now on is shared with colleagues who can see imports, once you are online and your access is confirmed."
 
-const disclosureOf = (sharing: boolean | undefined) =>
-  sharing === true ? sharedOnceOnline : "This browser never shares your work"
-
 /**
  * Prepare the browser through the operator's explicit action. Verify that ordinary sign-in and presenting the
  * disclosure have not requested any database assets.
@@ -180,7 +177,6 @@ export const prepare = (run: Rehearsal) =>
     readonly name: string
     readonly signedIn?: boolean
     readonly testMissingAsset?: boolean
-    readonly sharing?: boolean
   }): Effect.fn.Return<
     { readonly deadline: string; readonly cached: number; readonly startupEngine: number },
     StepThrew | JourneyFailed
@@ -194,7 +190,7 @@ export const prepare = (run: Rehearsal) =>
     page.context().on("request", count)
     if (input.signedIn !== true) yield* signIn(run)({ page, member })
     yield* step(() => page.goto(run.origin + "/prepare-offline-import"))
-    yield* visible(page)(disclosureOf(input.sharing))
+    yield* visible(page)(sharedOnceOnline)
     yield* visible(page)("Access lasts up to 24 hours")
     yield* screen(run)(page)(name + "-disclosure")
     page.context().off("request", count)
@@ -279,6 +275,17 @@ export const edit = (page: Page) => (value: string) =>
   step(() => field(page).fill(value)).pipe(Effect.andThen(step(() => field(page).press("Enter"))))
 
 /**
+ * The line that says how many choices are saved on this device: in the words of a file that has not started to be
+ * shared, or in those of one that has. A file starts on its own once the device is online.
+ *
+ * @category formatting
+ */
+export const savedChoices = (count: number): RegExp => {
+  const unsettled = count === 0 ? "Every choice has its answer" : `${count} choices? without an answer from the import`
+  return new RegExp(`Saved on this device · (Pending actions ${count}$|${unsettled}$)`)
+}
+
+/**
  * Check row identity, uniqueness, all five counts, and the absence of any available upload or Confirm path.
  *
  * @category programs
@@ -288,7 +295,7 @@ export const reviewed = (page: Page) =>
     readonly value: string
     readonly pending: number
   }): Effect.fn.Return<void, StepThrew | JourneyFailed> {
-    yield* visible(page)("Saved on this device · Pending actions " + input.pending)
+    yield* visible(page)(savedChoices(input.pending))
     yield* visible(page)("Inventory has never synced. Provisional totals · 25 rows")
     yield* visible(page)("Ready 25 · Needs a decision 0 · Cannot import 0 · Left out 0 · Already there 0")
     yield* step(() =>

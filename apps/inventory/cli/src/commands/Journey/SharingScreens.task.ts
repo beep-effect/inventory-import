@@ -155,7 +155,7 @@ export const preparedProfile = (stand: SharingStand) =>
   }): Effect.fn.Return<Profile, Failure, FileSystem.FileSystem | Scope.Scope> {
     const profile = yield* stand.profile
     const session = yield* opened(stand)({ profile, offline: false })
-    yield* prepare(stand.run)({ ...input, page: session.page, sharing: true })
+    yield* prepare(stand.run)({ ...input, page: session.page })
     yield* session.close
     return profile
   })

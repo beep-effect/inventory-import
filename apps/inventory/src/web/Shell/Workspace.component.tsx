@@ -43,6 +43,8 @@ import { Button } from "@inventory/ui/components/button"
 
 import { AppShell } from "./AppShell.component.tsx"
 import { AppSidebar } from "./AppSidebar.component.tsx"
+import { OfflineOffer } from "./OfflineOffer.component.tsx"
+import { keepsOfflineRecord } from "./OfflineRecord.browser.ts"
 import { PageSkeleton } from "./PageSkeleton.component.tsx"
 import type { AppPage } from "./Pages.data.ts"
 import { Qualification } from "./Qualification.component.tsx"
@@ -71,13 +73,10 @@ const activityPageScreen = loadChunk(() => import("@/Activity/ActivityPage.scree
 const organizationScreen = loadChunk(() => import("@inventory/access-web/Organization/Organization.screen")).pipe(
   Effect.map((module) => module.Organization)
 )
-// Only the offline rehearsal has a workspace on this device, so no other build carries the code that reads it.
-const deviceDraftScreen =
-  import.meta.env.MODE === "offline-rehearsal" && window.location.hostname === "127.0.0.1"
-    ? O.some(
-        loadChunk(() => import("@/Offline/DeviceDraft.component")).pipe(Effect.map((module) => module.DeviceDraft))
-      )
-    : O.none()
+// Fetched only in a browser that was prepared for working without a connection.
+const deviceDraftScreen = loadChunk(() => import("@/Offline/DeviceDraft.component")).pipe(
+  Effect.map((module) => module.DeviceDraft)
+)
 const showPeopleView = (view: PeopleView) =>
   navigate(PeopleView.is.people(view) ? "/people" : `/people?view=${view}`, { replace: false })
 
@@ -213,12 +212,10 @@ function SessionNotice() {
 
 /** The choices made offline on this device that the open import does not have. */
 function DeviceNotice(props: { readonly importId: O.Option<ImportId> }) {
-  const shown = O.all({ screen: deviceDraftScreen, importId: props.importId })
-  if (O.isNone(shown)) return null
-  const { importId, screen } = shown.value
+  if (O.isNone(props.importId) || !keepsOfflineRecord()) return null
   return (
     <React.Suspense fallback={null}>
-      <LazyScreen screen={screen} props={{ importId }} />
+      <LazyScreen screen={deviceDraftScreen} props={{ importId: props.importId.value }} />
     </React.Suspense>
   )
 }
@@ -243,7 +240,7 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URL
           <React.Suspense fallback={<PageSkeleton path={current.path} params={params} />}>
             {/* Exercise pages share a path so switching between them keeps their desk open. */}
             {AppPath.match(current.path, {
-              "/": () => <LazyScreen key="/" screen={importPageScreen} props={{}} />,
+              "/": () => <LazyScreen key="/" screen={importPageScreen} props={{ offlineOffer: <OfflineOffer /> }} />,
               "/items": () => <LazyScreen key="/items" screen={itemsPageScreen} props={{}} />,
               "/activity": () => <LazyScreen key="/activity" screen={activityPageScreen} props={{}} />,
               "/people": () => (

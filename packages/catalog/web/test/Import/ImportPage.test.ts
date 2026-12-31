@@ -202,7 +202,15 @@ const readsAnswer = settle.pipe(Effect.andThen(TestClock.adjust("4 millis")), Ef
 /** What the page draws now, as a browser would be given it. */
 const drawn = (registry: AtomRegistry.AtomRegistry) =>
   Effect.sync(() => mounted.mockClear()).pipe(
-    Effect.andThen(rendered(React.createElement(RegistryContext, { value: registry }, React.createElement(ImportPage))))
+    Effect.andThen(
+      rendered(
+        React.createElement(
+          RegistryContext,
+          { value: registry },
+          React.createElement(ImportPage, { offlineOffer: null })
+        )
+      )
+    )
   )
 
 const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))

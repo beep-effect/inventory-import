@@ -4,14 +4,18 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Atom from "effect/reactivity/Atom"
+
+import { perKey } from "@beep/browser/PerKey"
 
 import { sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { request } from "@inventory/client/Http.browser"
 import type { MemberKey } from "@inventory/kernel/Member"
 
-import { prepare } from "./Enrollment.browser.ts"
+import { prepare, renew } from "./Enrollment.browser.ts"
+import { readIndex } from "./Index.browser.ts"
 
 /**
  * Never start preparation as a side effect of reading the session.
@@ -19,6 +23,28 @@ import { prepare } from "./Enrollment.browser.ts"
  * @category programs
  */
 export const prepareBrowser = Atom.fn((member: MemberKey, get) => prepare({ member, view: get(sessionView) }))
+
+/**
+ * Gives this browser the newest offline page where the site prepares no more browsers.
+ *
+ * @category programs
+ */
+export const renewBrowser = Atom.fn((member: MemberKey) => renew(member))
+
+/**
+ * Whether this browser was prepared for the member. It may keep work or none, which only the offline page can tell. One
+ * whose record cannot be read may have been prepared.
+ *
+ * @category getters
+ */
+export const wasPreparedOf = perKey((member: MemberKey) =>
+  Atom.make(
+    readIndex.pipe(
+      Effect.map((index) => A.some(index.entries, (entry) => entry.member === member && !entry.clearing)),
+      Effect.orElseSucceed(() => true)
+    )
+  )
+)
 
 const offered = (path: string) =>
   request(path, { method: "GET", redirect: "error" }).pipe(
@@ -30,14 +56,11 @@ const offered = (path: string) =>
   )
 
 /**
- * Whether a browser prepared here also keeps the organization's stored items, and whether its draft will be shared. A
- * failure means the site did not say, and must never be shown as a no.
+ * Whether a browser prepared here also keeps the organization's stored items. A failure means the site did not say, and
+ * must never be shown as a no.
  *
  * @category getters
  */
 export const browserKeeps = Atom.make(
-  Effect.all(
-    { inventory: offered("/api/inventory-comparison/available"), sharing: offered("/api/draft-sharing/available") },
-    { concurrency: "unbounded" }
-  )
+  offered("/api/inventory-comparison/available").pipe(Effect.map((inventory) => ({ inventory })))
 )

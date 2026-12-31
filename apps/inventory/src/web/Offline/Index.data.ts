@@ -1,5 +1,5 @@
 /**
- * The rehearsal page and its sign-out guard coordinate through one versioned storage key.
+ * The offline page and the sign-out guard coordinate through one versioned storage key.
  *
  * @packageDocumentation
  */

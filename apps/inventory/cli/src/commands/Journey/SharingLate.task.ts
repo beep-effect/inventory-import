@@ -58,7 +58,7 @@ const lateBegin = (stand: SharingStand) =>
     const copy = yield* fault.met
     yield* press(page)("Turn off offline access")
     yield* press(page)("Remove offline work")
-    yield* visible(page)("This browser is not prepared.")
+    yield* visible(page)("This browser is not prepared for offline import.")
     yield* fault.end
     const answer = yield* deliver(context)(copy)
     yield* ensure(`The late begin was answered ${answer.status}.`)(answer.status === 200)
@@ -73,7 +73,7 @@ const lateBegin = (stand: SharingStand) =>
     yield* ensure("A colleague sees an upload whose device gave it up.")(
       (yield* step(() => dana.getByText(begun).count())) === 0
     )
-    yield* prepare(run)({ page, member: people.marcus, name: "10-again", signedIn: true, sharing: true })
+    yield* prepare(run)({ page, member: people.marcus, name: "10-again", signedIn: true })
     yield* session.close
     yield* run.mark("A late begin became no import")
   })

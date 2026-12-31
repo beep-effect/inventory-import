@@ -13,10 +13,8 @@ import { browserKeeps } from "./Prepare.atoms.ts"
 
 interface KeptProps {
   readonly inventory: boolean
-  readonly sharing: boolean
 }
 
-const neverShares = "This browser never shares your work, even after you reconnect."
 const willShare =
   "A file you choose from now on is shared with colleagues who can see imports, once you are online and your access is confirmed. Nothing is added to the inventory until someone confirms it in the online Review."
 
@@ -25,34 +23,20 @@ const willShare =
  *
  * @category constructors
  */
-export function Kept({ inventory, sharing }: KeptProps) {
-  const shares = sharing ? willShare : neverShares
+export function Kept({ inventory }: KeptProps) {
   if (inventory)
     return (
       <p>
         This browser will keep your file, column choices and edits for this organization. It will also keep a copy of
-        the organization’s stored items, with their costs and vendors, to compare your file with. {shares}
+        the organization’s stored items, with their costs and vendors, to compare your file with. {willShare}
       </p>
     )
   return (
     <p>
-      This browser will keep your file, column choices and edits for this organization. {shares} Inventory comparisons
-      are unavailable.
+      This browser will keep your file, column choices and edits for this organization. {willShare} Inventory
+      comparisons are unavailable.
     </p>
   )
-}
-
-type KeptCopyProps = Pick<KeptProps, "sharing">
-
-/**
- * What a browser that clears its data costs the person: with sharing, only what the server has not received.
- *
- * @category constructors
- */
-export function KeptCopy({ sharing }: KeptCopyProps) {
-  return sharing
-    ? "Until your import is shared, the server has no copy to restore if the browser clears its data. A choice the import has not received is lost with it."
-    : "If the browser clears its data, the server has no copy to restore."
 }
 
 /**

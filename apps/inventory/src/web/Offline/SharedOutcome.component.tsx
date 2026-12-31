@@ -23,6 +23,8 @@ import { hasUncertain } from "./Sharing.rules.ts"
  */
 export interface SharedOutcomeProps {
   readonly editable: boolean
+  /** This browser takes no new file, so the page names none to choose. */
+  readonly noNewFiles: boolean
 }
 
 /**
@@ -30,7 +32,7 @@ export interface SharedOutcomeProps {
  *
  * @category constructors
  */
-export function SharedOutcome({ editable }: SharedOutcomeProps) {
+export function SharedOutcome({ editable, noNewFiles }: SharedOutcomeProps) {
   const found = useAtomValue(outcome)
   const uncertain = O.exists(useAtomValue(sharing), hasUncertain)
   if (O.isNone(found)) return null
@@ -57,7 +59,7 @@ export function SharedOutcome({ editable }: SharedOutcomeProps) {
       </div>
       <ResultParts result={result} fileName={view.fileName} />
       <p className="flex flex-wrap gap-x-3 px-4 sm:px-9">
-        <span>{copySentence({ gone, editable, uncertain })}</span>
+        <span>{copySentence({ gone, editable, uncertain, noNewFiles })}</span>
         <a className="underline underline-offset-4" href={importAddress(view.id, "result")}>
           Open the online Result
         </a>

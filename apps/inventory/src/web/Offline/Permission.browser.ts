@@ -1,5 +1,5 @@
 /**
- * A new enrollment pins the preview's verification key. Offline use and later replies must verify against it.
+ * A new enrollment pins the site's verification key. Offline use and later replies must verify against it.
  *
  * @packageDocumentation
  */
@@ -22,6 +22,7 @@ import type { MemberKey } from "@inventory/kernel/Member"
 import { choose, current, lock, mayEdit, refusal, selected } from "./Access.rules.ts"
 import type { IndexChange } from "./Index.browser.ts"
 import { sessionMarker, withIndex } from "./Index.browser.ts"
+import { BrowserBrands } from "./values/BrowserBrands.value.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import { Prepared } from "./values/Prepared.value.ts"
 
@@ -29,15 +30,23 @@ const locked = OfflineRefusal.because("Locked")
 const offline = OfflineRefusal.because("Offline")
 
 /**
- * No data or authorization is available on any other origin or build.
+ * Whether this browser is one that can keep an import without a connection.
+ *
+ * @category predicates
+ */
+export const canKeepOffline = (): boolean =>
+  O.exists(browserWindow(), ({ navigator }) =>
+    BrowserBrands.isChromium("userAgentData" in navigator ? navigator.userAgentData : undefined)
+  )
+
+/**
+ * The page's own address. No data or authorization is available over a connection that is not secure.
  *
  * @category programs
  */
-export const rehearsalOrigin = Effect.suspend(() => {
+export const offlineOrigin = Effect.suspend(() => {
   const window = browserWindow()
-  return import.meta.env.MODE === "offline-rehearsal" &&
-    O.isSome(window) &&
-    window.value.location.hostname === "127.0.0.1"
+  return O.isSome(window) && window.value.isSecureContext
     ? Effect.succeed(window.value.location.origin)
     : Effect.fail(locked())
 })
@@ -91,7 +100,7 @@ export const verifyProof = Effect.fn("Offline.verifyProof")(function* (input: {
 })
 
 /**
- * The rehearsal's sole network operation. It carries the page's member and, for a recheck, two opaque handles.
+ * The check of access, the first request a prepared browser makes. It carries the page's member and, for a recheck, two opaque handles.
  *
  * **Details**
  *
@@ -103,7 +112,7 @@ export const ask = Effect.fn("Offline.ask")(
   function* (
     input: { readonly member: MemberKey } | { readonly previous: Prepared }
   ): Effect.fn.Return<OfflineAnswer, OfflineRefusal> {
-    const origin = yield* rehearsalOrigin
+    const origin = yield* offlineOrigin
     const headers = new Headers({ "content-type": "application/json" })
     headers.set(pageMemberHeader, "member" in input ? input.member : input.previous.member)
     const body = yield* OfflineRequest.encodeJson(
@@ -133,9 +142,9 @@ export const ask = Effect.fn("Offline.ask")(
  * **Details**
  *
  * `feed` is the one place that says whether the server offers the inventory feed. A grant that does not say so does
- * not offer it. `sharing` says the same of sharing a draft. `paused` says that edit
- * permission was lost once and the person has not resumed since. Where sharing is offered, it is why an editor may not
- * change the draft.
+ * not offer it. `noNewFiles` says that the site offers offline import no more: the file this browser holds can be
+ * finished, and no other be chosen. `paused` says that edit permission was lost once and the person has not resumed
+ * since. It is why an editor may not change the draft.
  *
  * @category models
  */
@@ -145,7 +154,7 @@ export interface Access {
   readonly editable: boolean
   readonly paused: boolean
   readonly feed: boolean
-  readonly sharing: boolean
+  readonly noNewFiles: boolean
 }
 
 const eligibleRow = Effect.fnUntraced(function* ({
@@ -174,7 +183,7 @@ export const authorize = (input: { readonly expected: O.Option<Enrollment>; read
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<Access, OfflineRefusal> {
       const row = yield* eligibleRow({ index, expected: input.expected })
       const claim = yield* verifyProof(row).pipe(Effect.tapError(() => put(choose({ index, row: lock(row) }))))
-      const origin = yield* rehearsalOrigin
+      const origin = yield* offlineOrigin
       const now = yield* DateTime.now
       const session = yield* sessionMarker
       const issue = refusal({ row, claim, origin, session, now, write: false })
@@ -187,7 +196,7 @@ export const authorize = (input: { readonly expected: O.Option<Enrollment>; read
       if (input.write && !editable) return yield* locked()
       const observed = Prepared.make(Struct.assign(row, { observed: now }))
       yield* put(choose({ index, row: observed }))
-      const { deadline, feed, sharing } = claim
-      return { row: observed, deadline, editable, paused: row.paused, feed, sharing }
+      const { deadline, feed, noNewFiles } = claim
+      return { row: observed, deadline, editable, paused: row.paused, feed, noNewFiles }
     })
   )

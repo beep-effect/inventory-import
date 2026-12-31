@@ -14,7 +14,7 @@ import { request } from "@inventory/client/Http.browser"
 import type { MemberKey } from "@inventory/kernel/Member"
 
 import { apiPrefix } from "../../api/v1/Version.data.ts"
-import { rehearsalOrigin } from "./Permission.browser.ts"
+import { offlineOrigin } from "./Permission.browser.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 
 const offline = OfflineRefusal.because("Offline")
@@ -30,7 +30,7 @@ export const readSharedImport = Effect.fn("Offline.readSharedImport")(
     readonly member: MemberKey
     readonly importId: ImportId
   }): Effect.fn.Return<ImportView, OfflineRefusal | ImportNotFound> {
-    const origin = yield* rehearsalOrigin
+    const origin = yield* offlineOrigin
     const address = new URL(apiPrefix + "/imports/" + encodeURIComponent(input.importId), origin)
     const response = yield* request(address, {
       headers: { [pageMemberHeader]: input.member },

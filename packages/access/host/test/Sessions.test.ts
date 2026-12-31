@@ -14,15 +14,21 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 
+import { AuthOrganizationId, AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
-import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
+import { AccessMemoryRef, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { accessServices } from "@inventory/access-host/Host"
 import { Sessions } from "@inventory/access-host/SessionIdentity"
+import { OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
+import { dana, danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
 
 type Build = Parameters<typeof accessServices>[0]
 
@@ -134,6 +140,62 @@ for (const stage of [
         expect(state.features.discord).toBe(stage.offered)
         expect(state.features).not.toHaveProperty("discordClientId")
         expect(state.features).not.toHaveProperty("discordClientSecret")
+      })
+    )
+  })
+}
+
+const demo = Member.make(Struct.assign(dana, { organizationId: OrganizationId.make("org_demo_one") }))
+const offline = {
+  member: dana,
+  impersonatorName: O.none<string>(),
+  offlineImport: true,
+  site: "https://inventory.example.com",
+  offered: true
+}
+// Breaks when the page offers what the server would refuse: each row but the first two is one reason to offer nothing.
+for (const stage of [
+  { label: "an editor", ...offline },
+  { label: "an editor on their own computer", ...offline, site: "http://localhost:4173" },
+  {
+    label: "a viewer",
+    ...offline,
+    member: Member.make(Struct.assign(dana, { role: "viewer" as const })),
+    offered: false
+  },
+  { label: "a member of a demo workspace", ...offline, member: demo, offered: false },
+  { label: "an operator acting as them", ...offline, impersonatorName: O.some("Operator"), offered: false },
+  { label: "an editor with the setting off", ...offline, offlineImport: false, offered: false },
+  { label: "an editor over plain HTTP", ...offline, site: "http://inventory.example.com", offered: false }
+]) {
+  const { member, impersonatorName, offlineImport, site } = stage
+  const membership = MemoryMembership.make(Struct.assign(danaMembership, { member }))
+  const activeOrganizationId = O.some(AuthOrganizationId.make(member.organizationId))
+  const opened = danaSession(sevenDayExpiry)
+  const session = AuthSession.make(Struct.assign(opened, { impersonatorName, activeOrganizationId }))
+  const signedIn = accessServices({ production: true, offlineImport }).pipe(
+    Layer.provide(
+      MemberDirectory.memory.pipe(
+        Layer.provide(AccessMemoryRef.seeded({ accounts: [danaAccount], memberships: [membership] }))
+      )
+    ),
+    Layer.provide(BetterAuthTest.signedIn(session)),
+    Layer.provide(
+      ConfigProvider.layer(
+        ConfigProvider.fromUnknown({
+          BETTER_AUTH_URL: site,
+          BETTER_AUTH_SECRET: "local-fictional-test-value-for-the-preview"
+        })
+      )
+    )
+  )
+  layer(signedIn)(`Work without a connection, for ${stage.label}`, (it) => {
+    it.effect(
+      stage.offered ? "is offered" : "is not offered",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Sessions> {
+        const state = yield* answer
+        expect(state.status).toBe("Ready")
+        expect(state.features.offlineImport).toEqual(stage.offered ? O.some(true) : O.none())
       })
     )
   })

@@ -102,20 +102,16 @@ it("locks on rollback or an ambiguous switch and never grants a viewer a write",
   expect(reason({ claim: OfflineClaim.cases.Removed.make(fields), write: false })).toEqual(O.some("Locked"))
 })
 
-// Breaks when a file stays told of sharing although the browser was prepared again while sharing was off, or when
-// preparing again tells a file of sharing, or loses what the stored row knows of it.
-it("keeps what a prepared browser knows of its file, and forgets the promise to share it where sharing is off", () => {
-  const offered = OfflineClaim.cases.Granted.make(Struct.assign(claim, { sharing: true }))
+// Breaks when preparing again says that a file will be shared which was not chosen as one, or loses what the stored row
+// knows of its file.
+it("keeps what a prepared browser knows of its file", () => {
   const again = Enrollment.make({ scope, grant: SecureRandom.uuidV4Unsafe() })
   const answer = { enrollment: again, proof, session, member: row.member, cleanupOwner: scope }
   // No value here is the one a new row starts with, so that a field left out shows.
-  const handover = O.some(
-    Handover.make({ importId, opening: 1, omitted: 1, offered: false, removed: true, resultRead: true })
-  )
+  const handover = O.some(Handover.make({ importId, opening: 1, omitted: 1, removed: true, resultRead: true }))
   const told = Prepared.make(
     Struct.assign(row, {
       fileName: O.some("yard.csv"),
-      promiseLost: true,
       gaveWay: row.file,
       sharingTold: true,
       paused: true,
@@ -125,13 +121,10 @@ it("keeps what a prepared browser knows of its file, and forgets the promise to 
       handover
     })
   )
-  const toldAfter = (input: { readonly claim: OfflineClaim.Granted; readonly stored: O.Option<Prepared> }) =>
-    preparedRow({ ...answer, ...input }).sharingTold
-  expect(toldAfter({ claim: offered, stored: O.some(told) })).toBe(true)
-  expect(toldAfter({ claim, stored: O.some(told) })).toBe(false)
-  expect(toldAfter({ claim: offered, stored: O.some(row) })).toBe(false)
-  expect(toldAfter({ claim: offered, stored: O.none() })).toBe(false)
-  expect(preparedRow({ ...answer, claim: offered, stored: O.some(told) })).toEqual(
+  const toldAfter = (stored: O.Option<Prepared>) => preparedRow({ ...answer, claim, stored }).sharingTold
+  expect(toldAfter(O.some(row))).toBe(false)
+  expect(toldAfter(O.none())).toBe(false)
+  expect(preparedRow({ ...answer, claim, stored: O.some(told) })).toEqual(
     Prepared.make(Struct.assign(told, { enrollment: again, observed: claim.checkedAt }))
   )
 })
@@ -214,8 +207,8 @@ it.effect(
   })
 )
 
-it.effect.each(["feed", "sharing"] as const)(
-  "offers %s only where the signed grant says so",
+it.effect.each(["feed", "noNewFiles"] as const)(
+  "reads %s only where the signed grant says so",
   Effect.fnUntraced(function* (offer): Effect.fn.Return<void, S.SchemaError> {
     const signed = yield* OfflineClaim.encodeJson(claim)
     const older = Str.replace(signed, `,"${offer}":false`, "")
@@ -231,17 +224,27 @@ it.effect.each(["feed", "sharing"] as const)(
   })
 )
 
+// Breaks when a browser prepared under an earlier version of the app can no longer read what the server signed for it.
+it.effect(
+  "reads a grant that still names an offer which is gone",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const signed = yield* OfflineClaim.encodeJson(claim)
+    const older = Str.replace(signed, `"noNewFiles":false`, `"sharing":true`)
+    expect(older).toContain("sharing")
+    const read = yield* OfflineClaim.decodeJson(older)
+    expect(read).toEqual(claim)
+  })
+)
+
 const viewer = OfflineClaim.cases.Granted.make(Struct.assign(claim, { role: "viewer" as const }))
 const pausedRow = Prepared.make(Struct.assign(row, { paused: true }))
 
 // Breaks when a pause is forgotten once the server says editor again, or holds where nothing can be sent.
-it("keeps a paused draft readable and refuses its edits, also under an editor's grant, where sharing is offered", () => {
-  const offered = OfflineClaim.cases.Granted.make(Struct.assign(claim, { sharing: true }))
-  expect(reason({ row: pausedRow, claim: offered })).toEqual(O.some("Locked"))
-  expect(reason({ row: pausedRow, claim: offered, write: false })).toEqual(O.none())
-  expect(mayEdit({ row, claim: offered })).toBe(true)
-  expect(mayEdit({ row: pausedRow, claim: offered })).toBe(false)
-  expect(mayEdit({ row: pausedRow, claim })).toBe(true)
+it("keeps a paused draft readable and refuses its edits, also under an editor's grant", () => {
+  expect(reason({ row: pausedRow, claim })).toEqual(O.some("Locked"))
+  expect(reason({ row: pausedRow, claim, write: false })).toEqual(O.none())
+  expect(mayEdit({ row, claim })).toBe(true)
+  expect(mayEdit({ row: pausedRow, claim })).toBe(false)
   expect(mayEdit({ row, claim: viewer })).toBe(false)
 })
 
@@ -280,11 +283,10 @@ it.effect(
   })
 )
 
-// Breaks when any one of the three reasons to send nothing is dropped.
-it("names a member to send for only after a recheck, where sharing is offered and the draft may be edited", () => {
-  const access = { row, editable: true, sharing: true }
+// Breaks when any one of the reasons to send nothing is dropped.
+it("names a member to send for only after a recheck, where the draft may be edited", () => {
+  const access = { row, editable: true }
   expect(senderOf({ access, rechecked: true })).toEqual(O.some(row.member))
   expect(senderOf({ access, rechecked: false })).toEqual(O.none())
-  expect(senderOf({ access: { ...access, sharing: false }, rechecked: true })).toEqual(O.none())
   expect(senderOf({ access: { ...access, editable: false }, rechecked: true })).toEqual(O.none())
 })

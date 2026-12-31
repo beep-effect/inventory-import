@@ -18,8 +18,18 @@ import { AccountSessionsList } from "./AccountSessionsList.component.tsx"
 
 const copy = AccountSessionsCopy.cases
 
+/**
+ * What the session of this browser does when it is chosen.
+ *
+ * @category models
+ */
+export interface AccountSessionsProps {
+  /** Signs this browser out as the app's own Sign out does, with what that asks and erases. */
+  readonly onSignOut: () => void
+}
+
 /** Show and revoke {@link accountSessions} in {@link AccountSessionsList}. @category constructors */
-export function AccountSessions() {
+export function AccountSessions({ onSignOut }: AccountSessionsProps) {
   const panel = useAtomValue(accountSessions)
   const say = useAtomValue(readerWording).say(accountSessionsBook)
   const { moment } = useAtomValue(readerFormatters)
@@ -50,7 +60,8 @@ export function AccountSessions() {
         return {
           title: device,
           confirm: say(copy.Confirm.make({ device })),
-          consequence: say(copy.Consequence.make({})),
+          consequence: say(row.current ? copy.ConsequenceHere.make({}) : copy.Consequence.make({})),
+          instead: row.current ? O.some(onSignOut) : O.none(),
           details: (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
               {row.current ? <Badge variant="outline">{say(copy.Current.make({}))}</Badge> : null}
