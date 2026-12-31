@@ -7,6 +7,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -33,6 +34,7 @@ import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailSto
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
@@ -62,9 +64,11 @@ import {
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
+import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -402,7 +406,7 @@ const afterWrite: R.ReadonlyRecord<string, (actual: Effect.Success<ReturnType<ty
   }
 }
 
-const draftDatabase = Layer.merge(DraftStoreD1, AuditTrailStoreD1).pipe(
+const draftDatabase = Layer.mergeAll(DraftStoreD1, AuditTrailStoreD1, ImportStoreD1).pipe(
   Layer.provide(SecureRandom.layerWebCrypto),
   Layer.provideMerge(TestDatabase)
 )
@@ -421,6 +425,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       Layer.Success<typeof draftDatabase> | Scope.Scope
     > {
       const d1 = yield* DraftStore
+      const imports = yield* ImportStore
       const sql = yield* SqlClient.SqlClient
       const memory = yield* Layer.build(draftRowsMemory)
       const twin = Context.get(memory, DraftStore)
@@ -470,13 +475,16 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
           sourcePart: 0,
           at
         })
-        const { storedItems } = yield* d1.compared({ importId: generated })
-        expect(A.map(storedItems, (item) => item.sku)).toEqual([createdSku])
+        // No cell of the file names it, so it is known by its key alone.
+        const { storedItems, versioned, takenKeys } = yield* d1.compared({ importId: generated })
+        expect([storedItems, versioned, takenKeys]).toEqual([[], [], [createdSku]])
+        const [createdItem] = yield* imports.items(OrganizationId.make(org))
+        assertDefined(createdItem)
         yield* Ref.update(ref, (s) =>
           Struct.assign(s, {
             compared: HashMap.set(s.compared, generated, {
               table,
-              storedItems,
+              storedItems: [fieldsOf(createdItem)],
               createdIds: ["row-2"],
               suggestions: []
             })

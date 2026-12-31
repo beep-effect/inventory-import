@@ -36,15 +36,23 @@ import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { DraftRowsState } from "@inventory/catalog-domain/Draft/DraftStore.memory"
-import { DraftRowsMemory, draftRowsMemory, writeOnce } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import {
+  DraftRowsMemory,
+  comparedWith,
+  draftRowsMemory,
+  writeOnce
+} from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { matchedLineId } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
@@ -75,11 +83,14 @@ import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRe
 import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { VersionedItem } from "@inventory/catalog-domain/Item/values/VersionedItem.value"
 import type { GroupedSince } from "@inventory/catalog-domain/Review/Review.rejection"
 import type { UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
+import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import type { DecidedSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { NoLongerThere } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
@@ -94,6 +105,7 @@ import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
 import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
 import { columnsByHeading, tagsNone, unitCostListPrice } from "./columnTexts.ts"
+import { columnsUnder, reviewed, stocked, to } from "./matchedColumns.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 import { stagedTableOf } from "./support.ts"
@@ -1173,6 +1185,180 @@ const hosted = Effect.gen(function* () {
     return yield* Ref.get(Context.get(drafts, DraftRowsMemory).ref)
   })
   return { client, sent }
+})
+
+describe("DraftRows, while the items its file names are being written", () => {
+  const itemsOfFile = (table: typeof reviewed): ReadonlyArray<VersionedItem> =>
+    A.filterMap(
+      review({ ...noHistory, formatters: englishReviewFormatters, table, storedItems: [], decisions: {}, choices: [] })
+        .rows,
+      (row) =>
+        O.match(row.item, {
+          onNone: () => Result.failVoid,
+          onSome: (fields) =>
+            Result.succeed(
+              VersionedItem.make({
+                stored: StoredItem.make(
+                  Struct.assign(fields, {
+                    id: ItemId.make(`00000000-0000-4000-8000-00000000000${row.rowNumber}`),
+                    revision: 1,
+                    createdAt: DateTime.makeUnsafe(0),
+                    createdBy: "Ana"
+                  })
+                ),
+                version: O.some("v1")
+              })
+            )
+        })
+    )
+  const before = itemsOfFile(stocked)
+  // Row 6's own item, which the import's confirm creates while the projection goes on.
+  const own = A.filter(itemsOfFile(reviewed), ({ stored }) => stored.sku === "CCC-0001")
+  const columnsWith = (choices: Parameters<typeof columnsUnder>[1]) =>
+    O.getOrThrow(ColumnsText.encodeOption(columnsUnder(reviewed, choices)))
+  const replace = '{"stored":"replace"}'
+  const untilConfirmed = [
+    ofImport(ImportStaged.Event.make(Struct.assign(staged, { rows: 5, columns: columnsWith([]) })), 1),
+    ofImport(counted({ change: 1, row: "row-2", by: "ana", flags: replace }), 2),
+    ofImport(counted({ change: 2, row: "row-3", by: "ana", flags: replace }), 3),
+    // The code of an item no cell names: it is known by its key alone.
+    ofImport(counted({ change: 3, row: "row-4", by: "dana", flags: '{"edits":{"sku":"AAA-0009"}}' }), 4),
+    ofImport(
+      ImportConfirmed.Event.make({
+        change: 4,
+        plan: "confirm-1",
+        created: 1,
+        updated: 2,
+        already: 0,
+        notImported: 2,
+        by: "ana"
+      }),
+      5
+    )
+  ]
+  const onceWritten = [
+    ofImport(
+      ImportTakenBack.Event.make({ change: 5, removed: 0, kept: 1, restored: 2, keptReplaced: 0, by: "ana" }),
+      6
+    ),
+    ofImport(ImportReopened.Event.make({ change: 6, by: "ana" }), 7),
+    // Row 3's cost then reads as the stored item's, so its Replace has nothing left to replace.
+    ofImport(
+      ColumnMatched.Event.make({
+        change: 7,
+        matching: 1,
+        columns: columnsWith([to("unitCost", "List cost")]),
+        by: "ana"
+      }),
+      8
+    ),
+    ofImport(counted({ change: 8, row: "row-6", by: "dana", flags: '{"stored":"keep"}', madeOn: 1 }), 9)
+  ]
+
+  /** What the twin holds once each batch was handed with these items stored, compared as D1 does or with all whole. */
+  const viewOf = Effect.fnUntraced(function* (input: {
+    readonly whole: boolean
+    readonly steps: ReadonlyArray<{
+      readonly stock: ReadonlyArray<VersionedItem>
+      readonly batch: ReadonlyArray<DraftRowsInput>
+    }>
+  }): Effect.fn.Return<unknown, never, Scope.Scope> {
+    const stock = yield* Ref.make<ReadonlyArray<VersionedItem>>([])
+    const comparing = Layer.effect(
+      DraftStore,
+      DraftStore.pipe(
+        Effect.map((drafts) => {
+          const split = comparedWith({ drafts, read: () => Ref.get(stock) })
+          const compared: DraftStoreShape["compared"] = (asked) =>
+            Effect.zipWith(split(asked), Ref.get(stock), (answer, items) =>
+              input.whole
+                ? {
+                    ...answer,
+                    storedItems: A.map(items, ({ stored }) => fieldsOf(stored)),
+                    versioned: items,
+                    takenKeys: []
+                  }
+                : answer
+            )
+          return DraftStore.of(Struct.assign(drafts, { compared }))
+        })
+      )
+    )
+    const built = yield* Layer.build(
+      DraftRowsLive.pipe(
+        Layer.provide(Layer.mock(ImportActs, { append: () => Effect.void })),
+        Layer.provide(EveryoneStillIn),
+        Layer.provide(comparing),
+        Layer.provideMerge(draftRowsMemory)
+      )
+    )
+    const runtime = yield* Layer.build(RuntimeContext.phantom)
+    const { ref } = Context.get(built, DraftRowsMemory)
+    yield* Ref.update(ref, (state) =>
+      Struct.assign(state, {
+        compared: HashMap.set(state.compared, id, {
+          table: reviewed,
+          storedItems: [],
+          createdIds: ["row-6"],
+          suggestions: []
+        })
+      })
+    )
+    yield* Effect.forEach(
+      input.steps,
+      (step) =>
+        Ref.set(stock, step.stock).pipe(
+          Effect.andThen(Context.get(built, DraftRows).handle(step.batch)),
+          Effect.provideContext(runtime)
+        ),
+      { concurrency: 1, discard: true }
+    )
+    const state = yield* Ref.get(ref)
+    return {
+      rows: rowsOf(state),
+      history: historyOf(state),
+      decisionHistory: HashMap.get(state.decisionHistory, id),
+      facts: HashMap.get(state.facts, id),
+      takenBack: takenBackOf(state),
+      place: placeOf(state),
+      activity: HashMap.get(state.activity, id)
+    }
+  })
+  const unnamed = A.map(before, ({ stored, version }) =>
+    VersionedItem.make({
+      stored: StoredItem.make(
+        Struct.assign(stored, { sku: "AAA-0009", id: ItemId.make("00000000-0000-4000-8000-000000000009") })
+      ),
+      version
+    })
+  )
+  const already = [...before, ...A.take(unnamed, 1)]
+  const live = [
+    { stock: already, batch: untilConfirmed },
+    { stock: [...already, ...own], batch: onceWritten }
+  ]
+
+  it.effect(
+    "an item the import itself has written gives what the whole load of the items gives",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const named = yield* viewOf({ whole: false, steps: live })
+      expect(named).toMatchObject({
+        takenBack: O.some([expect.objectContaining({ rowId: "row-3", kind: "Stored", matching: 1 })])
+      })
+      const whole = yield* viewOf({ whole: true, steps: live })
+      expect(named).toEqual(whole)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "built again from its whole history once the items are written, it holds the rows the live one holds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const history = [...untilConfirmed, ...onceWritten]
+      const again = yield* viewOf({ whole: false, steps: [{ stock: [...already, ...own], batch: history }] })
+      const first = yield* viewOf({ whole: false, steps: live })
+      expect(again).toEqual(first)
+    }, Effect.scoped)
+  )
 })
 
 describe("DraftRows on the memory host, from the review's own commands", () => {

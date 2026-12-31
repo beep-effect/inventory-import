@@ -23,7 +23,9 @@ import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.val
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemoryRef, confirmLanded, takeBackLanded } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
-import { DraftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { DraftRowsMemory, comparedWith } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
@@ -31,8 +33,10 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
+import { VersionedItems } from "@inventory/catalog-domain/Item/VersionedItems.port"
 import { itemsOfRow, needsAtStart } from "@inventory/catalog-domain/Review/Review.rules"
 import { CurrentActor } from "@inventory/kernel/Actor"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
 import { ImportCommandsOverCatalog, Models, StageUploadOverCatalog } from "../../../src/server/Models.service.ts"
@@ -75,6 +79,47 @@ export const StageUploadOverTwins = Layer.effect(
     return StageUpload.of({ stage })
   })
 ).pipe(Layer.provide(StageUploadOverCatalog))
+
+/** The model's drafts in the in-memory app, compared with what the store twin holds now, as a press reads D1. */
+const DraftsOverItems = Layer.effect(
+  DraftStore,
+  Effect.gen(function* () {
+    const drafts = yield* DraftStore
+    const items = yield* VersionedItems
+    const compared: DraftStoreShape["compared"] = comparedWith({
+      drafts,
+      read: ({ importId, keys }) =>
+        Effect.flatMap(
+          drafts.organizationOf(importId),
+          O.match({
+            onNone: () => Effect.succeed([]),
+            onSome: (organizationId) => items.among({ organizationId: OrganizationId.make(organizationId), keys })
+          })
+        )
+    })
+    const organizationOf: DraftStoreShape["organizationOf"] = drafts.organizationOf
+    const mySteps: DraftStoreShape["mySteps"] = drafts.mySteps
+    const undoLevel: DraftStoreShape["undoLevel"] = drafts.undoLevel
+    const facts: DraftStoreShape["facts"] = drafts.facts
+    const itemsNamed: DraftStoreShape["itemsNamed"] = drafts.itemsNamed
+    const read: DraftStoreShape["read"] = drafts.read
+    const unwritten: DraftStoreShape["unwritten"] = drafts.unwritten
+    const write: DraftStoreShape["write"] = drafts.write
+    const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = drafts.dropExpiredUpload
+    return DraftStore.of({
+      organizationOf,
+      mySteps,
+      undoLevel,
+      facts,
+      compared,
+      itemsNamed,
+      read,
+      unwritten,
+      write,
+      dropExpiredUpload
+    })
+  })
+)
 
 /**
  * The import's commands in the in-memory app: each is sent to the model as the Worker sends it, and what it did is then
@@ -159,7 +204,7 @@ export const ImportCommandsOverTwins = Layer.effect(
       remove
     })
   })
-).pipe(Layer.provide(ImportCommandsOverCatalog))
+).pipe(Layer.provide(ImportCommandsOverCatalog.pipe(Layer.provide(DraftsOverItems))))
 
 /**
  * Opens a taken back import again in the model, once its take-back is finished, and waits until its review reads it.

@@ -45,7 +45,7 @@ import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmSti
 import { anotherStillWrites } from "@inventory/catalog-domain/Confirm/StillWriting.rules"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
-import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { DraftRowsMemory, comparedWith, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
@@ -125,7 +125,7 @@ const hosted = Effect.fnUntraced(function* ({
     const undoLevel: DraftStoreShape["undoLevel"] = drafts.undoLevel
     const facts: DraftStoreShape["facts"] = drafts.facts
     const compared: DraftStoreShape["compared"] = drafts.compared
-    const stored: DraftStoreShape["stored"] = drafts.stored
+    const itemsNamed: DraftStoreShape["itemsNamed"] = drafts.itemsNamed
     const read: DraftStoreShape["read"] = drafts.read
     const unwritten: DraftStoreShape["unwritten"] = drafts.unwritten
     const write: DraftStoreShape["write"] = drafts.write
@@ -136,7 +136,7 @@ const hosted = Effect.fnUntraced(function* ({
       undoLevel,
       facts,
       compared,
-      stored,
+      itemsNamed,
       read,
       unwritten,
       write,
@@ -264,6 +264,14 @@ const hosted = Effect.fnUntraced(function* ({
   }
 })
 
+/** The items under the SKU keys asked. */
+const itemsUnder: {
+  (keys: ReadonlyArray<string>): (items: ReadonlyArray<StoredItem>) => ReadonlyArray<StoredItem>
+  (items: ReadonlyArray<StoredItem>, keys: ReadonlyArray<string>): ReadonlyArray<StoredItem>
+} = dual(2, (items: ReadonlyArray<StoredItem>, keys: ReadonlyArray<string>) =>
+  A.filter(items, (item) => A.contains(keys, skuKey(item)))
+)
+
 const press = (host: Hosted) => ({
   organizationId: "org_prairie",
   importId,
@@ -271,9 +279,11 @@ const press = (host: Hosted) => ({
   seen: 1,
   shown: "screen digest",
   readLastChange: host.readLastChange,
-  readStoredItems: withVersions({ organizationId: "org_prairie", items: confirmStock }).pipe(
-    Effect.provideService(ItemRowStore, host.itemRows)
-  ),
+  // As the server's reader does, it answers only the items under the keys it is asked for.
+  readStoredItems: (keys: ReadonlyArray<string>) =>
+    withVersions({ organizationId: "org_prairie", items: itemsUnder(confirmStock, keys) }).pipe(
+      Effect.provideService(ItemRowStore, host.itemRows)
+    ),
   // No other import is writing the bolt this press replaces.
   readWriting: () => Effect.succeed(false),
   readAuthor: (memberId: string) => Effect.succeedSome(`Member ${memberId}`),
@@ -289,7 +299,13 @@ const prepare: {
   (input: PrepareInput, host: Hosted): Prepared
 } = dual(2, (input: PrepareInput, host: Hosted): Prepared =>
   prepareConfirm(input).pipe(
-    Effect.provideService(DraftStore, host.drafts),
+    // The comparison is the first of a press's two reads of the stored items.
+    Effect.provideService(
+      DraftStore,
+      Struct.assign(host.drafts, {
+        compared: comparedWith({ drafts: host.drafts, read: ({ keys }) => input.readStoredItems(keys) })
+      })
+    ),
     Effect.provideService(ConfirmPlanStore, host.plans),
     Effect.map(({ command }) => command)
   )
@@ -453,12 +469,13 @@ const editedAfterRead = Effect.fnUntraced(function* ({
 }): Effect.fn.Return<Pick<PrepareInput, "readStoredItems">> {
   const edit = host.itemSent(boltEdited(host)).pipe(Effect.orDie)
   const reads = yield* Ref.make(0)
-  const readStoredItems = reads.pipe(
-    Ref.getAndUpdate(Num.increment),
-    Effect.flatMap((before) =>
-      before === read ? press(host).readStoredItems.pipe(Effect.tap(edit)) : press(host).readStoredItems
+  const readStoredItems = (keys: ReadonlyArray<string>) =>
+    reads.pipe(
+      Ref.getAndUpdate(Num.increment),
+      Effect.flatMap((before) =>
+        before === read ? press(host).readStoredItems(keys).pipe(Effect.tap(edit)) : press(host).readStoredItems(keys)
+      )
     )
-  )
   return { readStoredItems }
 })
 
@@ -758,16 +775,59 @@ describe("preparing a confirm press on the memory host", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | Effect.Success<Prepared>, Scope.Scope> {
       const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       const stock = yield* Ref.make<ReadonlyArray<StoredItem>>(confirmStock)
-      const readStoredItems = stock.pipe(
-        Ref.get,
-        Effect.flatMap((items) => withVersions({ organizationId: ana.organizationId, items })),
-        Effect.provideService(ItemRowStore, host.itemRows)
-      )
+      const readStoredItems = () =>
+        stock.pipe(
+          Ref.get,
+          Effect.flatMap((items) => withVersions({ organizationId: ana.organizationId, items })),
+          Effect.provideService(ItemRowStore, host.itemRows)
+        )
       const readWriting = () => stock.pipe(Ref.set<ReadonlyArray<StoredItem>>(stockWithCrate), Effect.as(false))
       const pressed = { ...press(host), readStoredItems, readWriting }
       yield* refusedUnstaged({ host, pressed })
       const again = yield* prepare(pressed, host)
       expect([again.created, again.updated, again.already]).toEqual([0, 1, 2])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a press is refused when an import stores an item under a SKU a person typed, after the items were read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PrepareFailure | Effect.Success<Prepared> | Effect.Error<ReturnType<Hosted["member"]["DecideRow"]>>,
+      Scope.Scope
+    > {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      yield* host.member.DecideRow({
+        importId,
+        row: RowId.make("row-2"),
+        step: "type-sku",
+        sawGroup: 0,
+        covered: false,
+        asItReads: false,
+        opening: 0,
+        saw: 0,
+        sawUndone: 0,
+        flags: '{"edits":{"sku":"TYP-0009"}}',
+        madeOn: 0,
+        label: "Type a SKU",
+        redoes: O.none(),
+        notice: ""
+      })
+      yield* host.drain
+      const typed = A.map(A.take(stockWithCrate, 1), (crate) =>
+        StoredItem.make(Struct.assign(crate, { sku: "TYP-0009" }))
+      )
+      const stock = yield* Ref.make<ReadonlyArray<StoredItem>>(confirmStock)
+      const readStoredItems = (keys: ReadonlyArray<string>) =>
+        stock.pipe(
+          Ref.get,
+          Effect.map(itemsUnder(keys)),
+          Effect.flatMap((items) => withVersions({ organizationId: ana.organizationId, items })),
+          Effect.provideService(ItemRowStore, host.itemRows)
+        )
+      const readWriting = () =>
+        stock.pipe(Ref.set<ReadonlyArray<StoredItem>>([...confirmStock, ...typed]), Effect.as(false))
+      yield* refusedUnstaged({ host, pressed: { ...press(host), seen: 2, readStoredItems, readWriting } })
     }, Effect.scoped)
   )
 
@@ -903,9 +963,10 @@ describe("preparing a confirm press on the memory host", () => {
       yield* Fiber.join(writing)
       yield* itemsWritten({ host, receipt })
       // Pressed again under the same id, against what is stored by then.
-      const readStoredItems = withVersions({ organizationId: ana.organizationId, items: stockWithCrate }).pipe(
-        Effect.provideService(ItemRowStore, host.itemRows)
-      )
+      const readStoredItems = () =>
+        withVersions({ organizationId: ana.organizationId, items: stockWithCrate }).pipe(
+          Effect.provideService(ItemRowStore, host.itemRows)
+        )
       const again = yield* prepare({ ...second, readStoredItems }, open)
       expect([again.created, again.updated, again.already, again.notImported]).toEqual([0, 0, 2, 2])
       const staged = yield* Effect.flatMap(secondStaged(host), Effect.fromOption)
@@ -971,7 +1032,8 @@ describe("preparing a confirm press on the memory host", () => {
           DraftRead.make(Struct.assign(written, { place: DraftPlace.make({ change: 0, standing: "Open" }) }))
         )
       const comparisons = yield* Ref.make(0)
-      const readStoredItems = comparisons.pipe(Ref.update(Num.increment), Effect.andThen(press(host).readStoredItems))
+      const readStoredItems = (keys: ReadonlyArray<string>) =>
+        comparisons.pipe(Ref.update(Num.increment), Effect.andThen(press(host).readStoredItems(keys)))
       const pending = yield* prepare(
         { ...press(host), readStoredItems },
         { ...host, drafts: { ...host.drafts, read } }

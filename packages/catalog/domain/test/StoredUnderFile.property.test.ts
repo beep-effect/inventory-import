@@ -10,9 +10,11 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -30,7 +32,7 @@ import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/S
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { noHistory, recheckRow, review } from "@inventory/catalog-domain/Review/Review.rules"
-import { storedPieceOf, storedUnderFile } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
+import { storedPageOf, storedPieceOf, storedUnderFile } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
 
 import { confirmStock } from "./confirmFixture.ts"
 import { headings, item, tableOf } from "./matchedColumns.ts"
@@ -195,6 +197,36 @@ describe("the stored items, in pieces", () => {
       expect(A.every(rest, ({ items }) => items.length === 1 || sizeOf(items) <= bytes + 1)).toBe(true)
       expect(A.every(pieces, ({ items }) => items.length <= take)).toBe(true)
     },
+    { arbitrary: { runs: 300 } }
+  )
+
+  it.effect.prop(
+    "read a few at a time, a page holds what the same page cut from all of them holds, and asks for no more than it needs",
+    [
+      Arbitrary.schema(Held),
+      Arbitrary.schema(S.Literals(["", ...codes])),
+      Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 1, maximum: 2_000 }))),
+      Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 1, maximum: 6 }))),
+      Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 1, maximum: 4 })))
+    ],
+    Effect.fnUntraced(function* ([held, after, bytes, take, atOnce]): Effect.fn.Return<void> {
+      const storedItems = heldOnce(held)
+      const asked = yield* Ref.make<ReadonlyArray<string>>([])
+      const page = yield* storedPageOf({
+        keys: A.map(storedItems, skuKey),
+        read: (keys) =>
+          Effect.as(
+            Ref.update(asked, A.appendAll(keys)),
+            A.filter(storedItems, (item) => A.contains(keys, skuKey(item)))
+          ),
+        after: O.some(after),
+        bytes,
+        take,
+        atOnce
+      })
+      expect(page).toEqual(storedPieceOf({ storedItems, after: O.some(after), bytes, take }))
+      expect((yield* Ref.get(asked)).length).toBeLessThan(page.items.length + atOnce + 1)
+    }),
     { arbitrary: { runs: 300 } }
   )
 

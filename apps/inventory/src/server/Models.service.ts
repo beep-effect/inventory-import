@@ -63,7 +63,6 @@ import { foundingIssuerHeader } from "@inventory/access-host/SessionLookup"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ViewReaderShape } from "@inventory/catalog-domain/Assistant/ViewReader.port"
@@ -122,7 +121,6 @@ import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { VersionedItems } from "@inventory/catalog-domain/Item/VersionedItems.port"
 import type { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
-import type { VersionedItem } from "@inventory/catalog-domain/Item/values/VersionedItem.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import type { Decider } from "@inventory/catalog-domain/Suggestion/Decider.external"
 import type { DeciderStatus } from "@inventory/catalog-domain/Suggestion/DeciderStatus.external"
@@ -1206,25 +1204,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const versionedItems = yield* VersionedItems
     const sessions = yield* SessionLookup
 
-    // The items the review compares the rows against, as stored now, with their ids, revisions and versions.
-    const storedFor: {
-      (
-        organizationId: Member["organizationId"]
-      ): (importId: ImportId) => Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
-      (
-        importId: ImportId,
-        organizationId: Member["organizationId"]
-      ): Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
-    } = dual(
-      2,
-      (
-        importId: ImportId,
-        organizationId: Member["organizationId"]
-      ): Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable> =>
-        Effect.flatMap(drafts.compared({ importId }), (compared) =>
-          versionedItems.among({ organizationId, keys: A.dedupe(A.map(compared.storedItems, skuKey)) })
-        )
-    )
     // Waits until `DraftRows` and `ImportBatches` have handled what the receipt recorded. A read that is refused or
     // times out is logged: the command is recorded either way, and the endpoint answers from the rows as they are.
     const settled = Effect.fnUntraced(function* ({
@@ -1353,10 +1332,9 @@ export const ImportCommandsOverCatalog = Layer.effect(
     )
 
     const press: ImportCommandsShape["press"] = Effect.fn("ImportCommands.press")(function* ({
-      importId,
-      actor
+      importId
     }): Effect.fn.Return<O.Option<PressPicture>> {
-      return yield* pressPicture({ importId, readStoredItems: storedFor(importId, actor.organizationId) }).pipe(
+      return yield* pressPicture({ importId }).pipe(
         Effect.provideService(DraftStore, drafts),
         Effect.map((picture) => O.some(PressPicture.make(picture))),
         // A picture that could not be read names no press.
@@ -1382,7 +1360,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         seen,
         shown,
         readLastChange: lastChange({ importId, headers }),
-        readStoredItems: storedFor(importId, actor.organizationId),
+        readStoredItems: (keys) => versionedItems.among({ organizationId: actor.organizationId, keys }),
         readWriting: (items) => stillWriting({ importId, organizationId: actor.organizationId, items, headers }),
         readAuthor: (memberId) =>
           Effect.map(

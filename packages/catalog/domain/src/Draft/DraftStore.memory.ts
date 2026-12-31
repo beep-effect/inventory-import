@@ -29,15 +29,20 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
+import { VersionedItem } from "../Item/values/VersionedItem.value.ts"
+import { storedUnderFile } from "../Review/StoredUnderFile.rules.ts"
 import { $I } from "../internal/identity.ts"
+import type { ImportKey } from "../values/ImportKey.id.ts"
 import { RowKey } from "../values/RowKey.id.ts"
-import type { DraftCompared, DraftStoreShape } from "./DraftStore.port.ts"
+import type { DraftCompared, DraftStoreShape, NamedItems } from "./DraftStore.port.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 import { DecisionHistory } from "./values/DecisionHistory.value.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
@@ -142,6 +147,8 @@ export const emptyDrafts: DraftRowsState = DraftRowsState.empty
 const noFile: DraftCompared = {
   table: O.none(),
   storedItems: [],
+  versioned: [],
+  takenKeys: [],
   createdIds: [],
   suggestions: []
 }
@@ -407,18 +414,29 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         HashMap.get(importId),
         O.match({
           onNone: () => noFile,
-          onSome: (held) => ({ ...held, table: O.some(held.table) })
+          onSome: (held) => {
+            const table = O.some(held.table)
+            const stored = A.filter(state.stored, (entry) => entry.importId === importId)
+            return {
+              ...held,
+              table,
+              ...storedUnderFile({ table, storedItems: held.storedItems }),
+              // The items the test gave whole have no version: nothing here holds the model's rows of them.
+              versioned: A.map(stored, ({ item }) => VersionedItem.make({ stored: item, version: O.none() }))
+            }
+          }
         })
       )
     })
-    const stored: DraftStoreShape["stored"] = Effect.fn("DraftStore.stored")(function* (
-      importId: string
-    ): Effect.fn.Return<ReadonlyArray<StoredItem>> {
-      const state = yield* Ref.get(ref)
-      return A.map(
-        A.filter(state.stored, (entry) => entry.importId === importId),
-        (entry) => entry.item
-      )
+    const itemsNamed: DraftStoreShape["itemsNamed"] = Effect.fn("DraftStore.itemsNamed")(function* (
+      asked: Parameters<DraftStoreShape["itemsNamed"]>[0]
+    ): Effect.fn.Return<O.Option<NamedItems>, StorageUnavailable> {
+      const { storedItems, table } = yield* compared(asked)
+      return O.map(table, () => ({
+        keys: A.map(storedItems, skuKey),
+        read: (keys: ReadonlyArray<string>) =>
+          Effect.succeed(A.filter(storedItems, (item) => A.contains(keys, skuKey(item))))
+      }))
     })
     const unwritten: DraftStoreShape["unwritten"] = Effect.fn("DraftStore.unwritten")(function* ({
       places
@@ -491,7 +509,7 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
       undoLevel,
       facts,
       compared,
-      stored,
+      itemsNamed,
       read,
       unwritten,
       write,
@@ -508,3 +526,41 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
 export const draftRowsMemory: Layer.Layer<DraftStore | DraftRowsMemory> = DraftStoreMemory.pipe(
   Layer.provideMerge(DraftRowsMemory.layer)
 )
+
+/**
+ * A comparison of `drafts` that answers the items `read` gives now, with their versions, split over the file as D1 splits
+ * them. `read` is given the SKU keys of the items the test gave the import.
+ *
+ * **When to use**
+ *
+ * Use when a test changes the stored items between two reads of a press, or stages what the press compared with.
+ *
+ * @category constructors
+ */
+export const comparedWith = ({
+  drafts,
+  read
+}: {
+  readonly drafts: DraftStoreShape
+  readonly read: (asked: {
+    readonly importId: ImportKey
+    readonly keys: ReadonlyArray<string>
+  }) => Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
+}): DraftStoreShape["compared"] =>
+  Effect.fn("DraftStore.comparedWith")(function* (
+    asked: Parameters<DraftStoreShape["compared"]>[0]
+  ): Effect.fn.Return<DraftCompared, StorageUnavailable> {
+    const held = yield* drafts.compared(asked)
+    const keys = [...A.map(held.storedItems, skuKey), ...held.takenKeys]
+    const versioned = yield* read({ importId: asked.importId, keys })
+    const split = storedUnderFile({
+      table: held.table,
+      storedItems: A.map(versioned, ({ stored }) => fieldsOf(stored))
+    })
+    const under = A.map(split.storedItems, skuKey)
+    return {
+      ...held,
+      ...split,
+      versioned: A.filter(versioned, ({ stored }) => A.contains(under, skuKey(stored)))
+    }
+  })
