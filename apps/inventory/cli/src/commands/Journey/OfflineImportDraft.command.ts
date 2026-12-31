@@ -10,7 +10,6 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
-import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -23,7 +22,6 @@ import * as Utf8 from "@beep/text/Utf8"
 import { chooseNote } from "../../../../src/web/Offline/SharedWords.data.ts"
 import { App } from "../../App.service.ts"
 import { example } from "../../Door.data.ts"
-import { publishEvidence } from "./Evidence.task.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import { accessCases, privateIndex } from "./OfflineAccess.task.ts"
@@ -113,7 +111,7 @@ const unprepared = (run: Rehearsal) =>
 const play = Effect.gen(function* () {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
-  const { executablePath, folder, mark } = yield* beginRehearsal(name)
+  const { executablePath, folder, mark, publish } = yield* beginRehearsal(name)
   const clean = app.file("public/samples/items_clean.csv")
   const renamed = folder + "/manual.csv"
   const csv = yield* fs.readFileString(clean).pipe(JourneyFailed.mapError())
@@ -261,7 +259,6 @@ const play = Effect.gen(function* () {
       branch: branch.record
     }
   }
-  const json = Formatter.formatJson(record, { space: 2 })
   const report = A.join(
     [
       "Private CSV rehearsal in Chromium " + record.chromium,
@@ -286,7 +283,7 @@ const play = Effect.gen(function* () {
     ],
     "\n"
   )
-  yield* publishEvidence({ folder, json, report })
+  yield* publish({ record, report })
   yield* Console.log("PASS  " + report)
 })
 

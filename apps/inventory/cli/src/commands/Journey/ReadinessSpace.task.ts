@@ -224,6 +224,8 @@ const asksBeforeLeaving = Effect.fn("journey.readiness.asksBeforeLeaving")(funct
   yield* step(() => dialog.dismiss())
 })
 
+type Counts = Effect.Success<Profile["counts"]>
+
 const stillInThisTab =
   "Not saved. Your last change is still in this tab. This device has no room to save. Free some space, then retry."
 
@@ -235,13 +237,13 @@ const sendsLater = "Nothing is sent until there is room on this device and you r
 
 /**
  * Connects a page whose last value is not saved, while the disk is full: it checks the access, keeps the value with its
- * Retry, sends nothing of the draft and says so. The page stays connected.
+ * Retry, sends nothing of the draft and says so. The page stays connected. Gives the counts from before it connected.
  */
 const sharesNothing = Effect.fnUntraced(function* (input: {
   readonly profile: Profile
   readonly session: Session
   readonly disk: Disk
-}): Effect.fn.Return<void, Failure> {
+}): Effect.fn.Return<Counts, Failure> {
   const { disk, profile, session } = input
   const { page } = session
   yield* disk.fill
@@ -261,17 +263,31 @@ const sharesNothing = Effect.fnUntraced(function* (input: {
   yield* visible(page)(stillInThisTab)
   yield* step(() => page.getByRole("button", { name: "Retry save", exact: true }).waitFor())
   yield* visible(page)(sendsLater)
-  const after = yield* profile.counts
-  yield* ensure("The page shared a draft whose last value is not saved.")(after.sharing === before.sharing)
   const confirm = yield* step(() => page.getByRole("button", { name: /Confirm|^Import [0-9]/ }).count())
   yield* ensure("The page offers to confirm a draft whose last value is not saved.")(confirm === 0)
+  return before
+})
+
+/**
+ * Longer than a sender waits between its first tries. It sends as soon as its worker is open, and after a try without
+ * an answer once more one second later and again after two.
+ */
+const threeTries = "5 seconds"
+
+/** Checks that nothing of the draft was sent since `before`, once a sender would have tried three times. */
+const stillSharesNothing = Effect.fnUntraced(function* (input: {
+  readonly profile: Profile
+  readonly before: Counts
+}): Effect.fn.Return<void, Failure> {
+  const after = yield* Effect.delay(input.profile.counts, threeTries)
+  yield* ensure("The page shared a draft whose last value is not saved.")(after.sharing === input.before.sharing)
 })
 
 /** Waits until the page sends the draft again, and says no more that it waits for room. */
 const sendsAgain = Effect.fnUntraced(function* (input: {
   readonly page: Page
   readonly profile: Profile
-  readonly before: Effect.Success<Profile["counts"]>
+  readonly before: Counts
 }): Effect.fn.Return<void, Failure> {
   const { before, page, profile } = input
   yield* until({
@@ -298,9 +314,10 @@ const savedAfterRoom = Effect.fnUntraced(function* (
     what: "was refused after the room came back",
     enough: (kept) => Effect.succeed(!kept)
   })
-  yield* sharesNothing(input)
+  const unsent = yield* sharesNothing(input)
   const kept = { sku: skuOf(saved), value: valueOf(saved) }
   yield* readsQuantity(page)(kept)
+  yield* stillSharesNothing({ profile, before: unsent })
   yield* disk.free
   yield* screen(input.run)(page)("08-connected-without-room")
   const before = yield* profile.counts
@@ -366,8 +383,9 @@ export const fullDisk = Effect.fn("journey.readiness.fullDisk")(function* (
   )
   yield* screen(run)(page)("07-refused-edit")
   yield* asksBeforeLeaving(page)
-  yield* sharesNothing({ profile, session, disk })
+  const unsent = yield* sharesNothing({ profile, session, disk })
   yield* readsQuantity(page)(refused)
+  yield* stillSharesNothing({ profile, before: unsent })
   yield* step(() => session.context.setOffline(true))
   yield* run.mark("An access check on the full disk kept the value that is not saved, and sent nothing")
 
@@ -391,6 +409,10 @@ export const fullDisk = Effect.fn("journey.readiness.fullDisk")(function* (
   yield* readsQuantity(page)(lastSaved)
   yield* savedAfterRoom({ page, disk, saved, profile, session, run })
   yield* session.close
+  const { sockets, unexpected } = yield* profile.counts
+  yield* ensure(`The private page sent ${unexpected} requests it never should, and opened ${sockets} sockets.`)(
+    unexpected === 0 && sockets === 0
+  )
   return { ...first, savedByReserve: rescued, savedBeforeRefusal: saved }
 })
 

@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Console from "effect/Console"
 import * as Deferred from "effect/Deferred"
@@ -27,7 +28,6 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { App } from "../../App.service.ts"
 import { example } from "../../Door.data.ts"
 import { copiedInventory } from "../OfflineMeasure/PageSite.task.ts"
-import { publishEvidence } from "./Evidence.task.ts"
 import type { BrowserMissing } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import type { Journey } from "./Journey.service.ts"
@@ -60,6 +60,10 @@ interface Played {
 /** How long one drill may take, so that a run always ends. The longest one takes about four minutes. */
 const drillLimit = "10 minutes"
 
+/** The kind of a failure. Its words can hold typed text. */
+const whyOf = (cause: Cause.Cause<Failure>) =>
+  cause.pipe(Cause.findErrorOption, O.match({ onNone: () => "Defect", onSome: ({ _tag }) => _tag }))
+
 /** Plays drills one at a time and keeps what each left in the run's folder, also where a later one fails. */
 const recorder = Effect.fnUntraced(function* (input: {
   readonly folder: string
@@ -90,8 +94,15 @@ const recorder = Effect.fnUntraced(function* (input: {
           duration: drillLimit,
           orElse: () => Effect.fail(JourneyFailed.make({ message: `${drill} did not end within ${drillLimit}.` }))
         }),
-        Effect.tapError(({ _tag }) =>
-          since.pipe(Effect.flatMap((seconds) => keep({ drill, verdict: "FAIL", seconds, reading: { reason: _tag } })))
+        // A defect is a failed drill too, and says so. Only a run somebody cut off did not fail.
+        Effect.tapCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.void
+            : since.pipe(
+                Effect.flatMap((seconds) =>
+                  keep({ drill, verdict: "FAIL", seconds, reading: { reason: whyOf(cause) } })
+                )
+              )
         )
       )
       yield* keep({ drill, verdict: "PASS", seconds: yield* since, reading })
@@ -133,7 +144,7 @@ const play = Effect.fnUntraced(function* ({
 > {
   const begun = yield* Clock.currentTimeMillis
   const app = yield* App
-  const { executablePath, folder, mark } = yield* beginRehearsal(name)
+  const { executablePath, folder, mark, publish } = yield* beginRehearsal(name)
   const built = yield* builtOffline({ otherVersions: false }).pipe(JourneyFailed.mapError())
   const before = yield* builtBefore.pipe(JourneyFailed.mapError())
   const inventory = yield* copiedInventory(storedCount)
@@ -230,7 +241,7 @@ const play = Effect.fnUntraced(function* ({
   const drills = yield* played
   const record = { verdict: "PASS", recovery, seconds, drills }
   const report = `Offline import readiness, ${drills.length} drills in ${seconds} seconds.`
-  yield* publishEvidence({ folder, json: Formatter.formatJson(record, { space: 2 }), report })
+  yield* publish({ record, report })
   yield* Console.log("PASS  " + report)
 })
 

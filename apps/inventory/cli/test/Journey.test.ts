@@ -309,7 +309,8 @@ it.effect(
     }
     const folder = yield* runEvidence(root)
     const said = yield* TestConsole.make
-    const interrupted = yield* beginEvidence(folder).pipe(
+    const ran = { commit: "0123abcd", cleanTree: false, chromium: "Chromium 1", startedAt: "2026-01-01T00:00:00.000Z" }
+    const interrupted = yield* beginEvidence(folder, O.some(ran)).pipe(
       Effect.flatMap((mark) => mark("Confirmation dialog")),
       Effect.andThen(Effect.interrupt),
       Effect.scoped,
@@ -320,6 +321,9 @@ it.effect(
     const record = yield* fs.readFileString(`${folder}/record.json`)
     expect(record).toContain("INTERRUPTED")
     expect(record).toContain("Confirmation dialog")
+    // A run that somebody cut off still says which code it ran.
+    expect(record).toContain('"commit": "0123abcd"')
+    expect(record).toContain('"cleanTree": false')
     const errors = yield* said.errorLines
     expect(errors).toEqual(["Cut off after this step: Confirmation dialog"])
   }, built(NodeServices.layer))

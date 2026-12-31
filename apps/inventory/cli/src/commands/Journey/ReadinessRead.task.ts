@@ -24,8 +24,8 @@ import { whichSheetHeading } from "@inventory/catalog-web/Upload/SheetsToPick.da
 import { chooseNote, lossNote } from "../../../../src/web/Offline/SharedWords.data.ts"
 import { verifiedAfter } from "./ComparisonScreens.task.ts"
 import { countsOf, sampleFile } from "./ImportSample.rules.ts"
-import { StepThrew } from "./Journey.errors.ts"
-import type { Profile } from "./OfflineBrowser.task.ts"
+import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
+import type { Profile, Session } from "./OfflineBrowser.task.ts"
 import { storageEstimate } from "./OfflineBrowser.task.ts"
 import { ensure } from "./OfflineProbe.task.ts"
 import { cold, press, screen, selectFile, visible } from "./OfflineScreens.task.ts"
@@ -293,9 +293,31 @@ const holdReader = (page: Page) =>
     })
   )
 
+/** Closes the browser while it reads a file. It keeps the file, and refuses it after the next start. */
+const refusedAfterRestart = (stand: ReadinessStand) =>
+  Effect.fnUntraced(function* (input: {
+    readonly profile: Profile
+    readonly refused: Effect.Success<ReturnType<typeof refusedFiles>>[number]
+  }): Effect.fn.Return<Session, Failure, Scope.Scope> {
+    const { profile, refused } = input
+    const held = yield* opened(stand)({ profile, offline: true })
+    const { page } = held
+    yield* holdReader(page)
+    yield* cold(held)(chooseNote)
+    yield* selectFile(page)(refused.file.path)
+    yield* step(() => page.waitForFunction(() => window.readerHeld === true, undefined, { timeout: stepLimit }))
+    const { file: kept } = yield* onlyEntry(page)
+    yield* ensure("The file was handed to its reader before this device kept it.")(O.isSome(kept))
+    yield* held.close
+    const again = yield* openedCold(stand)({ profile, words: refused.words })
+    const { file: forgotten } = yield* onlyEntry(again.page)
+    yield* ensure("A refused file is still kept as the one to read.")(O.isNone(forgotten))
+    return again
+  })
+
 /**
- * Refuse files with words a person can act on, one of them only after the tab closed during the read. The browser stays
- * prepared, and the next file is saved.
+ * Refuse files with words a person can act on, and two of them once more after the tab closed during the read. The
+ * browser stays prepared, and the next file is saved.
  *
  * @category programs
  */
@@ -316,25 +338,17 @@ export const refusals = Effect.fn("journey.readiness.refusals")(function* (
   yield* screen(run)(session.page)("04-refused")
   yield* session.close
 
-  const held = yield* opened(stand)({ profile, offline: true })
-  yield* holdReader(held.page)
-  yield* cold(held)(chooseNote)
-  const { page } = held
-  const [late] = refused
-  if (late === undefined) return yield* StepThrew.make({ thrown: "No file to refuse" })
-  yield* selectFile(page)(late.file.path)
-  yield* step(() => page.waitForFunction(() => window.readerHeld === true, undefined, { timeout: stepLimit }))
-  const { file: kept } = yield* onlyEntry(page)
-  yield* ensure("The file was handed to its reader before this device kept it.")(O.isSome(kept))
-  yield* held.close
-
-  const again = yield* openedCold(stand)({ profile, words: late.words })
-  const { file: forgotten } = yield* onlyEntry(again.page)
-  yield* ensure("A refused file is still kept as the one to read.")(O.isNone(forgotten))
+  const [document, long] = refused
+  if (document === undefined || long === undefined)
+    return yield* JourneyFailed.make({ message: "No file to close the browser over" })
+  const second = yield* refusedAfterRestart(stand)({ profile, refused: long })
+  yield* screen(run)(second.page)("04-too-long-after-restart")
+  yield* second.close
+  const again = yield* refusedAfterRestart(stand)({ profile, refused: document })
   yield* screen(run)(again.page)("04-refused-after-restart")
   const good = yield* madeCsv(run)({ name: "after-refusals.csv", rows: 30 })
   yield* saveFile(again.page)(good)
   yield* wholeDraft(again.page)(good)
   yield* again.close
-  return { refused: refused.length + 1, rows: good.rows }
+  return { refused: refused.length + 2, rows: good.rows }
 })
