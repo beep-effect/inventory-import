@@ -120,9 +120,9 @@ const play = Effect.gen(function* () {
   yield* ensure("The control file no longer starts with the expected SKU heading.")(Str.startsWith("sku,")(csv))
   const manual = Str.replace(/^sku,/, "Bin X7,")(csv)
   yield* fs.writeFileString(renamed, manual).pipe(JourneyFailed.mapError())
-  const rehearsal = yield* builtOffline
+  const built = yield* builtOffline({ otherVersions: true })
   yield* mark("Built the local application and checked its sign-in boundary")
-  const { origin, counts } = yield* offlineApp({ feed: O.none() }).pipe(Effect.provideContext(rehearsal))
+  const { origin, counts } = yield* offlineApp({ feed: O.none() }).pipe(Effect.provideContext(built))
   yield* mark("The isolated preview announced its assigned port")
   const run = { origin, folder, mark, clean, renamed }
   const picture = screen(run)

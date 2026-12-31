@@ -1,5 +1,5 @@
 /**
- * The disposable journey alone bundles this migration fixture. The first statement must be rolled back on
+ * Only a private copy of the app bundles this fixture, in the place of the migrations. The first statement must be rolled back on
  * failure or the repaired version will encounter the same duplicate on its first attempt.
  *
  * @packageDocumentation

@@ -95,18 +95,18 @@ Inventory feed running.
   Electric: http://127.0.0.1:${electric}
   Settings for the site: apps/inventory/.wrangler/private-feed/worker.json
 
-Start the offline rehearsal with bun run beep app feed site. Restart one that is already running: it keeps the
-settings it started with.
+Start the site with bun run beep app feed site. Restart one that is already running: it keeps the settings it
+started with.
 Copy the inventory with bun run beep app feed relay --origin <the site's address, as it was printed>.
 Stop the feed and remove its data with bun run beep app feed down.`
 
 /**
- * Said once the rehearsal answers.
+ * Said once the site answers.
  *
  * @category formatting
  */
 export const siteText = (origin: string): string => `
-Offline rehearsal running at ${origin}
+Site with offline import running at ${origin}
 Copy its inventory with bun run beep app feed relay --origin ${origin}
 Ctrl-C stops it and discards its database.`
 
