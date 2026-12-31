@@ -330,6 +330,11 @@ const draftOf = (id: string) =>
 
 const refused = (status: number) => Response.json({}, { status })
 
+/** The answers without a claim, each with the status the server gives it. */
+const refusals = { NoAnswer: 503, Unavailable: 503, SessionExpired: 401, AnotherMember: 409 } as const
+const isRefusal = (answer: SiteAnswer): answer is Extract<SiteAnswer, { readonly kind: keyof typeof refusals }> =>
+  answer.kind in refusals
+
 /** The server's side: a signed answer about the membership that was asked for, or that signs in to prepare. */
 const answering = (input: {
   /** The account and the membership of whoever is signed in. */
@@ -363,9 +368,7 @@ const answering = (input: {
     const asked = yield* S.decodeEffect(S.fromJsonString(OfflineRequest))(body).pipe(Effect.orDie)
     const { account, scope } = OfflineRequest.guards.Recheck(asked) ? asked : own
     const answer = MutableRef.get(site)
-    if (answer.kind === "Unavailable" || answer.kind === "NoAnswer") return refused(503)
-    if (answer.kind === "SessionExpired") return refused(401)
-    if (answer.kind === "AnotherMember") return refused(409)
+    if (isRefusal(answer)) return refused(refusals[answer.kind])
     const checkedAt = yield* DateTime.now
     const proof =
       answer.kind === "Removed"
