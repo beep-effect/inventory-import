@@ -12,11 +12,13 @@ import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import { vi } from "vitest"
+
 import type { DatabaseFailure } from "@beep/pglite/Database"
 import { Database } from "@beep/pglite/Database"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { Command, Draft, Request, SharingCommand } from "@inventory/catalog-local/Draft"
+import { Command, Draft, Request, SharingCommand, Source } from "@inventory/catalog-local/Draft"
 
 import { execute } from "../src/internal/draftStore.ts"
 import { DraftUnreadable } from "../src/internal/draftUnreadable.ts"
@@ -24,7 +26,16 @@ import { migrations } from "../src/internal/migrations.ts"
 import { privateDraft } from "../src/internal/privateDraft.ts"
 import { privatePiece } from "../src/internal/privatePiece.ts"
 import { privatePress } from "../src/internal/privatePress.ts"
-import { draftId, draftSource, enrollment, runDraft, stageDraft, stageEdited, workbookSource } from "./savedDraft.ts"
+import {
+  draftId,
+  draftSource,
+  enrollment,
+  runDraft,
+  stageDraft,
+  stageEdited,
+  typesQuantity,
+  workbookSource
+} from "./savedDraft.ts"
 
 type Failure = DatabaseFailure | S.SchemaError
 
@@ -96,6 +107,26 @@ it.layer(memory)("A damaged draft", (it) => {
       }
       const after = yield* rows
       expect(after).toEqual(before)
+    })
+  )
+})
+
+it.layer(memory)("The rows of a file", (it) => {
+  // Breaks when a change reads the file back that it has just read or stored: a save of a long file then takes twice as
+  // long, close to the time after which a tab gives up.
+  it.effect(
+    "are read once for a change, and not at all once they are stored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Database> {
+      const source = yield* draftSource
+      const pieces = vi.spyOn(Source.Piece, "decodeEffect")
+      yield* runDraft(Command.cases.Stage.make({ source }))
+      expect(pieces).toHaveBeenCalledTimes(0)
+      const { draft: changed } = yield* runDraft(typesQuantity({ revision: 0, value: "3999" }))
+      expect(pieces).toHaveBeenCalledTimes(1)
+      pieces.mockRestore()
+      const reopened = yield* read
+      expect(changed).toEqual(reopened)
+      assertSome(quantity(changed), "3999")
     })
   )
 })

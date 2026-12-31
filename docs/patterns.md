@@ -33,7 +33,9 @@ A long list cannot bind one value per member of it: 100 values are soon passed, 
 is cut into pieces, one bound value each. `test/server/WriteLimits.slow.test.ts` counts what every
 statement binds and how long each bound text is, for a decision on a whole group and for a confirm of 50,000 rows. A piece is cut by the bytes of UTF-8 of the text bound, as D1 counts them,
 never by characters: a "木" is three bytes, and a quote typed into a decision, JSON inside JSON, is escaped twice
-(`jsonPieces` in `packages/catalog/host/src/internal/pieces.ts`).
+(`jsonPieces` in `packages/catalog/host/src/internal/pieces.ts`). The rows of a chosen file are cut by the same rule
+(`cutPieces` in `packages/catalog/domain/src/Staging/Pieces.rules.ts`), so a file with many filled columns goes up in more
+pieces of fewer rows: never take a row's piece from its number.
 A statement that writes rows found by a key in such a piece finds them first, in a subquery that drives from the piece
 (`CROSS JOIN`, kept whole with `LIMIT -1`), and writes them by `rowid`: left to choose, SQLite reads every row of the
 organization and scans the piece for each.

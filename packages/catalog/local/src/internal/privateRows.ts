@@ -16,6 +16,7 @@ import { and, asc, eq, gte } from "drizzle-orm"
 import type { Builders } from "@beep/pglite/Database"
 import { DatabaseFailure } from "@beep/pglite/Database"
 
+import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { FileKind } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
@@ -34,6 +35,9 @@ const stored = Effect.mapError(unreadable)
 /** Which reader made the rows. An earlier version refuses a number it does not know, before it reads the draft. */
 const readerOf = FileKind.match({ Csv: () => 1, Xlsx: () => 2 })
 
+// A piece is stored here with its place around its rows. The rows alone may be as long as `maxChunkChars`.
+const maxBodyChars = maxChunkChars + `{"seq":${maxStagedRows},"rows":}`.length
+
 const sourceFrom = Effect.fnUntraced(function* (input: {
   readonly tx: Builders
   readonly id: Uuid
@@ -47,7 +51,7 @@ const sourceFrom = Effect.fnUntraced(function* (input: {
     .where(eq(privatePiece.draft, id))
     .orderBy(asc(privatePiece.seq))
     .pipe(query)
-  if (!A.every(pieces, (piece, index) => piece.seq === index && piece.body.length <= maxChunkChars))
+  if (!A.every(pieces, (piece, index) => piece.seq === index && piece.body.length <= maxBodyChars))
     return yield* unreadable()
   const chunks = yield* Effect.forEach(pieces, ({ body }) => Source.Piece.decodeEffect(body), {
     concurrency: 1
@@ -78,16 +82,26 @@ const opensOnMatch = (draft: Draft): boolean =>
 /**
  * The whole draft as it is stored, or none when there is none. A history that does not follow cannot be read.
  *
+ * **Details**
+ *
+ * The rows of a file never change once they are stored, and reading them is most of the work. `known` is the file this
+ * transaction has already read or stored, and is not read again.
+ *
  * @category getters
  */
-export const readDraft = Effect.fn("PrivateDraft.read")(function* (
-  tx: Builders
-): Effect.fn.Return<O.Option<Draft>, DatabaseFailure | DraftUnreadable> {
+export const readDraft = Effect.fn("PrivateDraft.read")(function* (input: {
+  readonly tx: Builders
+  readonly known: O.Option<Source>
+}): Effect.fn.Return<O.Option<Draft>, DatabaseFailure | DraftUnreadable> {
+  const { known, tx } = input
   const heads = yield* tx.select().from(privateDraft).pipe(query)
   const head = A.head(heads)
   if (O.isNone(head)) return O.none()
   const { id, cursor, revision, reviewing } = head.value
-  const source = yield* sourceFrom({ tx, id, head: head.value.head })
+  const source = yield* known.pipe(
+    O.filter((file) => file.id === id),
+    O.match({ onNone: () => sourceFrom({ tx, id, head: head.value.head }), onSome: Effect.succeed })
+  )
   const rows = yield* tx
     .select()
     .from(privatePress)
@@ -147,7 +161,7 @@ export const stage = Effect.fn("PrivateDraft.stage")(function* (input: {
     .pipe(query)
   for (const piece of source.chunks) {
     const body = yield* Source.Piece.encodeEffect(piece)
-    if (body.length > maxChunkChars) return yield* refused()
+    if (body.length > maxBodyChars) return yield* refused()
     yield* tx.insert(privatePiece).values({ draft: source.id, seq: piece.seq, body }).pipe(query)
   }
 })

@@ -32,6 +32,28 @@ const page = `<!doctype html><html lang="en"><head><title>Offline measure</title
 <script type="module" src="/page.js"></script></head><body><input type="file" aria-label="File"></body></html>`
 
 /**
+ * Answer requests on a free port of the loopback address until the scope closes. Gives the origin.
+ *
+ * @category programs
+ */
+export const servedLocally = Effect.fnUntraced(function* <E>(
+  answer: Effect.Effect<HttpServerResponse.HttpServerResponse, E, HttpServerRequest.HttpServerRequest>
+): Effect.fn.Return<string, JourneyFailed, Journey | Scope.Scope> {
+  const port = yield* (yield* Journey).freePort.pipe(
+    Effect.mapError(() => JourneyFailed.make({ message: "The system gave no port." }))
+  )
+  const server = yield* BunHttpServer.make({ hostname: "127.0.0.1", port, idleTimeout: 60 }).pipe(
+    JourneyFailed.mapError()
+  )
+  yield* answer.pipe(
+    HttpServer.serveEffect(),
+    Effect.provideService(HttpServer.HttpServer, server),
+    JourneyFailed.mapError()
+  )
+  return `http://127.0.0.1:${port}`
+})
+
+/**
  * Build the page and serve it with the inventory it may copy. Gives the origin.
  *
  * @category programs
@@ -67,14 +89,8 @@ export const measureSite = Effect.fn("OfflineMeasure.site")(function* (input: {
       worker: { format: "es" }
     })
   ).pipe(Effect.mapError(() => JourneyFailed.make({ message: "The measuring page did not build." })))
-  const port = yield* (yield* Journey).freePort.pipe(
-    Effect.mapError(() => JourneyFailed.make({ message: "The system gave no port." }))
-  )
-  const server = yield* BunHttpServer.make({ hostname: "127.0.0.1", port, idleTimeout: 60 }).pipe(
-    JourneyFailed.mapError()
-  )
   const missing = HttpServerResponse.empty({ status: 404 })
-  yield* Effect.gen(function* () {
+  return yield* Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
     const url = HttpServerRequest.toURL(request)
     if (O.isNone(url)) return missing
@@ -87,6 +103,5 @@ export const measureSite = Effect.fn("OfflineMeasure.site")(function* (input: {
       Effect.map((body) => HttpServerResponse.uint8Array(body, { contentType: contentTypeOf(pathname) })),
       Effect.orElseSucceed(() => missing)
     )
-  }).pipe(HttpServer.serveEffect(), Effect.provideService(HttpServer.HttpServer, server), JourneyFailed.mapError())
-  return `http://127.0.0.1:${port}`
+  }).pipe(servedLocally)
 })

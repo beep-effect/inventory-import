@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import * as Eq from "effect/Equal"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -19,7 +20,7 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
+import type { Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { differenceLine, noHistory, review, shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
 
 /**
@@ -63,6 +64,42 @@ export const inventoryCopy = (input: {
   })
 }
 
+interface OfflineDraft {
+  readonly table: StagedTable
+  readonly choices: ReadonlyArray<MappingChoice>
+  readonly decisions: SavedDecisions
+}
+
+interface Asked extends OfflineDraft {
+  readonly storedItems: ReadonlyArray<ItemFields>
+}
+
+/** The last review of each file. A file nothing else holds takes its review along. */
+const reviews = new WeakMap<StagedTable, { readonly asked: Asked; readonly found: Review }>()
+
+const reviewKnown = ({ choices, decisions, table }: OfflineDraft) =>
+  O.fromUndefinedOr(reviews.get(table)).pipe(
+    O.filter(({ asked }) => asked.choices === choices && asked.decisions === decisions)
+  )
+
+/**
+ * The review of a draft on this device, worked out once for a revision and an answer of the copy.
+ *
+ * **Details**
+ *
+ * A long file takes seconds, and the page draws one revision several times: when a save starts, when it ends and at
+ * each answer of the copy. An answer that says the same as the last one changes nothing.
+ *
+ * @category getters
+ */
+export const offlineReview = (asked: Asked): Review => {
+  const known = reviewKnown(asked).pipe(O.filter((last) => Eq.equals(last.asked.storedItems, asked.storedItems)))
+  if (O.isSome(known)) return known.value.found
+  const found = review({ ...asked, formatters: englishReviewFormatters, ...noHistory })
+  reviews.set(asked.table, { asked, found })
+  return found
+}
+
 /** The longest SKU key an item can have. A longer one is no item's, so there is nothing to ask. */
 const longestKey = 64
 
@@ -73,12 +110,12 @@ const askable = (key: string): boolean => Str.isNonEmpty(key) && key.length <= l
  *
  * @category getters
  */
-export const comparedKeys = (draft: {
-  readonly table: StagedTable
-  readonly choices: ReadonlyArray<MappingChoice>
-  readonly decisions: SavedDecisions
-}): ReadonlyArray<string> => {
-  const { rows } = review({ ...draft, formatters: englishReviewFormatters, storedItems: [], ...noHistory })
+export const comparedKeys = (draft: OfflineDraft): ReadonlyArray<string> => {
+  // What is stored changes no key, so the review on screen has them whatever it was compared with.
+  const { rows } = O.match(reviewKnown(draft), {
+    onNone: () => offlineReview({ ...draft, storedItems: [] }),
+    onSome: ({ found }) => found
+  })
   return A.dedupe(
     A.filter(
       A.map(rows, (row) => skuKey({ sku: row.values.sku })),

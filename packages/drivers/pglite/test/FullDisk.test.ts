@@ -9,7 +9,9 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 
@@ -105,7 +107,58 @@ it.live(
 )
 
 it.live(
-  "says that the disk filled between two statements, and saves the whole file once there is room",
+  "stores nothing of a transaction before its commit, and then all of it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
+    const disk = yield* browserTwin
+    const db = yield* opened([first])
+    yield* db.transaction(
+      Effect.fnUntraced(function* (tx): Effect.fn.Return<void, unknown> {
+        // A copy after any of these statements would be refused, and the commit with it.
+        disk.leave(0)
+        yield* tx.insert(note).values({ value: "one" })
+        yield* tx.insert(note).values({ value: "two" })
+        disk.free()
+      })
+    )
+    yield* db.open("Writing")
+    const kept = yield* notes(db)
+    expect(kept).toEqual(["one", "two"])
+  }),
+  30_000
+)
+
+it.live(
+  "answers a save once its files are stored, and a crash before that leaves the save before it whole",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
+    const disk = yield* browserTwin
+    const db = yield* opened([first])
+    yield* write({ db: db, value: "saved" })
+    const answered = MutableRef.make(false)
+    const arrived = yield* disk.hold
+    const save = yield* db
+      .transaction(
+        Effect.fnUntraced(function* (tx): Effect.fn.Return<void, unknown> {
+          yield* tx.insert(note).values({ value: "one" })
+          yield* tx.insert(note).values({ value: "two" })
+        })
+      )
+      .pipe(Effect.andThen(Effect.sync(() => MutableRef.set(answered, true))), Effect.forkChild)
+    const store = yield* arrived
+    // The engine has committed in memory. Whoever opens the database now finds what a crash would have left.
+    expect(MutableRef.get(answered)).toBe(false)
+    const crashed = yield* opened([first]).pipe(Effect.flatMap(notes), Effect.scoped)
+    expect(crashed).toEqual(["saved"])
+    yield* store
+    yield* Fiber.join(save)
+    expect(MutableRef.get(answered)).toBe(true)
+    const later = yield* opened([first]).pipe(Effect.flatMap(notes), Effect.scoped)
+    expect(later).toEqual(["one", "saved", "two"])
+  }),
+  30_000
+)
+
+it.live(
+  "says that the disk filled while a file was saved, and saves the whole file once there is room",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
     const disk = yield* browserTwin
     const db = yield* opened([first])

@@ -25,7 +25,6 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -36,7 +35,7 @@ import { confirmedBeforeTheModel } from "./support/confirmedBefore.ts"
 import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
-import { putChunk, stagedBeforeTheModel } from "./support/upload.ts"
+import { piecesOf, putChunk, stagedBeforeTheModel } from "./support/upload.ts"
 
 const marcus = as("mem_marcus")
 const { organizationId } = marcusMember
@@ -128,7 +127,7 @@ layer(TypedApp)("an import the catalog's model has no record of", (it) => {
       expect(forImported).toEqual(R.map(forImported, () => Result.fail(importGone)))
 
       // The routes of its upload say to choose the file again.
-      const chunks = uploadChunks(table)
+      const chunks = yield* piecesOf(table.rows)
       const piece = yield* putChunk({ client, id: open, chunks, seq: 0 }).pipe(marcus, Effect.result)
       const finish = yield* client.imports.finishUpload({ params: { id: open } }).pipe(marcus, Effect.result)
       const uploadGone = Result.fail(UploadNotFound.make({ detail: ReviewFailure.cases.MissingUpload.make({}) }))
