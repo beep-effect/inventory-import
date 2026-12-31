@@ -636,6 +636,21 @@ describe("a press that could not be saved", () => {
     })
   )
 
+  // Breaks when the reopened page says that its work is on its way although the network is gone since the check.
+  it.live(
+    "says that nothing is on its way after the last save is reopened without a network",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: true })
+      yield* notSaved({ device, tab })
+      tab.disconnect()
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      expect(seen(tab)).toEqual(editing)
+      expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(false)
+    })
+  )
+
   // Breaks when reopening the last save counts as a check.
   it.live(
     "sends nothing after the last save is reopened in a page that was never checked",

@@ -218,6 +218,8 @@ let handover: Prepared["handover"] = O.none()
 let askedOpening = 0
 // The file that all this page knows of a shared import belongs to.
 let about = O.none<string>()
+// Whether the browser says that it has a network. The page's window answers once it has started.
+let hasNetwork = () => true
 // The server answered this page's own check, and the connection was not lost since.
 let reachable = false
 // The network came back while a cell held typed text. A check opens the page again, and the text would go with it.
@@ -762,7 +764,8 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     // Another tab may be letting a confirmed copy go. Whether a copy is here is for the read to tell.
     wasShared = O.exists(access.row.handover, () => access.row.leaving)
     // Reopening the last save asks for no new check, and a page checked before may still read the import.
-    reachable = O.contains(checked, enrollment.grant)
+    // The network may be gone since that check.
+    reachable = hasNetwork() && O.contains(checked, enrollment.grant)
     if (!O.contains(comparedScope, enrollment.scope)) forgetOutcome()
     // The last answer outlives a reconnect of the same membership, and nothing else.
     if (!access.feed || !O.contains(comparedScope, enrollment.scope)) forgetComparison()
@@ -793,7 +796,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     })
     if (token !== generation) return owner.close()
     live = O.some(owner)
-    localRegistry.set(sending, sharesNow(access))
+    localRegistry.set(sending, hasNetwork() && sharesNow(access))
     const retry = waiting.pipe(
       O.filter((prior) => prior.scope === enrollment.scope),
       O.map((prior) => prior.action)
@@ -1456,6 +1459,7 @@ const observeIndex = () => {
  * @category programs
  */
 export const startPage = (page: Window) => {
+  hasNetwork = () => page.navigator.onLine
   const inspect = (force: boolean) => {
     const held = workspace()
     if (O.isNone(held)) return
