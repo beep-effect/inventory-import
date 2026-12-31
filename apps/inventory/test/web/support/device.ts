@@ -131,9 +131,9 @@ interface Device {
   readonly holdAnswer: () => Gate
   /** Holds the next check of the browser's storage. */
   readonly holdProof: () => Gate
-  /** Holds the next request before the worker does anything. A page closed meanwhile takes its worker with it. */
+  /** Holds the next request on its way to the worker, which serves the others meanwhile. A page closed meanwhile takes its worker with it. */
   readonly holdRequest: () => Gate
-  /** Holds the worker's next answer to a request, once it has done what was asked. */
+  /** Holds the worker's next answer to a request, once it has done what was asked. Later requests wait behind it. */
   readonly holdReply: () => Gate
   /** Holds the server's next answer about the shared import once it is given. */
   readonly holdImport: () => Gate
@@ -623,8 +623,13 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
   const requests = turnstile()
   const imports = turnstile()
   const frames = turnstile()
-  const reply = (input: { readonly act: () => void; readonly send: () => void }) => {
-    fork(requests.pass.pipe(Effect.map(input.act), Effect.andThen(replies.pass), Effect.map(input.send)))
+  // One worker takes what has reached it from one queue: nothing else is begun before the answer is sent.
+  const replying = () => {
+    const queue = Semaphore.makeUnsafe(1)
+    return ({ act, send }: { readonly act: () => void; readonly send: () => void }) => {
+      const served = Effect.sync(act).pipe(Effect.andThen(replies.pass), Effect.map(send))
+      fork(requests.pass.pipe(Effect.andThen(queue.withPermits(1)(served))))
+    }
   }
   const erased: Array<ProgressScope> = []
   const eraseFails = MutableRef.make(false)
@@ -675,7 +680,7 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
         workers,
         hear,
         post,
-        reply
+        reply: replying()
       })
       workers.push(worker)
       MutableRef.set(this.#stop, stop)
@@ -774,8 +779,10 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
         O.flatMap((now) => A.head(now.entries))
       ),
     amend: (change) => {
-      const active = O.some(enrollment.grant)
-      const entries = opened.row().pipe(O.map(change), O.toArray)
+      const row = O.map(opened.row(), change)
+      // An online visit gives the browser another grant than the one it was prepared with.
+      const active = O.map(row, ({ enrollment: now }) => now.grant)
+      const entries = O.toArray(row)
       return OfflineIndex.Text.encodeEffect(OfflineIndex.make({ active, entries })).pipe(
         Effect.orDie,
         Effect.map((text) => storage.setItem(indexKey, text))

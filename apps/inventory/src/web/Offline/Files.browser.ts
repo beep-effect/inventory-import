@@ -38,6 +38,7 @@ import {
   Question,
   Recovery,
   chooseAgain,
+  chosenFirst,
   isDoubtful,
   letGoElsewhere,
   movedFile,
@@ -160,13 +161,20 @@ export const recordPress = (expected: Enrollment) =>
  */
 export const savedRow = readIndex.pipe(Effect.map(selected))
 
+/** The record to go on with, and the chosen file it does not name because another tab was first. */
+interface Chosen {
+  readonly row: Prepared
+  readonly turnedAway: O.Option<File>
+}
+
 // `sharing` is what the page said beside the file choice, which outlives a later change of the server's setting. None
-// where the browser had no room for the file: then the record names none either, so another can be chosen at once.
+// where the browser had no room for the file: then the record names none either, so another can be chosen at once. A
+// record that names another tab's file comes back as it is.
 const keepFile = (input: { readonly expected: Enrollment; readonly file: File; readonly sharing: boolean }) =>
   updateRow({
     expected: input.expected,
-    run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<O.Option<Prepared>, OfflineRefusal> {
-      if (O.isSome(row.file)) return yield* busy()
+    run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<O.Option<Chosen>, OfflineRefusal> {
+      if (O.isSome(row.file)) return O.some({ row, turnedAway: O.some(input.file) })
       const file = SecureRandom.uuidV4Unsafe()
       const { name, size } = input.file
       const marked = Prepared.make(
@@ -184,7 +192,7 @@ const keepFile = (input: { readonly expected: Enrollment; readonly file: File; r
         Effect.map(O.exists((blob) => blob.name === name && blob.size === size)),
         Effect.orElseSucceed(() => false)
       )
-      if (isWhole) return O.some(marked)
+      if (isWhole) return O.some({ row: marked, turnedAway: O.none() })
       yield* eraseSignedOutFile(scope).pipe(Effect.mapError(storage))
       yield* keep(row)
       return O.none()
@@ -413,12 +421,11 @@ const chosen = Effect.fnUntraced(function* (input: {
   readonly existing: O.Option<Draft>
   readonly authorized: Access
   readonly expected: Enrollment
-}): Effect.fn.Return<Prepared, OfflineRefusal | FileProblem> {
+}): Effect.fn.Return<Chosen, OfflineRefusal | FileProblem> {
   const { authorized, existing, expected } = input
   const { row, sharing } = authorized
-  if (O.isNone(input.file)) return row
+  if (O.isNone(input.file) || O.isSome(existing)) return { row, turnedAway: input.file }
   const file = input.file.value
-  if (O.isSome(existing)) return yield* busy()
   // No reader takes a longer file, so it is refused before it needs any room here.
   const limitBytes = maxFileBytes.csv
   if (file.size > limitBytes) {
@@ -432,13 +439,23 @@ const chosen = Effect.fnUntraced(function* (input: {
   return yield* Effect.fail(problem)
 })
 
+// Another tab's draft or unread file has the one place there is. The page opens that and names the file chosen here.
+const turnAway = (input: { readonly restored: Restored; readonly file: File }): Restored => {
+  const { file, restored } = input
+  const words = O.match(restored.draft, {
+    onNone: () => chosenFirst(file.name),
+    onSome: ({ source }) => savedFirst({ dropped: O.some(file.name), saved: source.start.head.fileName })
+  })
+  return { ...restored, note: O.some(words) }
+}
+
 const resolve = Effect.fnUntraced(function* (
   input: Opening & Asked
 ): Effect.fn.Return<Restored, OfflineRefusal | FileProblem> {
   const { expected, owner, progress, promised, sheet } = input
   const first = yield* readDraft(owner)
   const authorized = yield* authorize({ expected: O.some(expected), write: O.isSome(input.file) })
-  const row = yield* chosen({ file: input.file, existing: first.draft, authorized, expected })
+  const { row, turnedAway } = yield* chosen({ file: input.file, existing: first.draft, authorized, expected })
   const file = O.isNone(row.file)
     ? O.none<File>()
     : yield* loadFile(fileScope({ row, file: row.file.value })).pipe(Effect.mapError(storage))
@@ -456,7 +473,7 @@ const resolve = Effect.fnUntraced(function* (
     follow({ expected, draft: found }).pipe(
       Effect.flatMap((note) => open(found).pipe(Effect.map((restored) => ({ ...restored, note }))))
     )
-  return yield* Recovery.$match(isDoubtful(seen) ? recover({ row, file, draft }) : seen, {
+  const restored = yield* Recovery.$match(isDoubtful(seen) ? recover({ row, file, draft }) : seen, {
     Nothing: (): Resolved => Effect.succeed(nothing),
     Finish: ({ draftId }) => forgetCopy({ expected, draftId }).pipe(Effect.as(nothing)),
     Open: ({ draft: found }) => open(found),
@@ -469,6 +486,10 @@ const resolve = Effect.fnUntraced(function* (
       forgetUnread({ expected, draftId }).pipe(Effect.as({ ...nothing, note: O.some(fileGone) })),
     Lost: ({ lost }) => Effect.succeed({ ...nothing, asks: O.some(Question.Lost(lost)) }),
     Mismatch: () => Effect.fail(unopened())
+  })
+  return O.match(turnedAway, {
+    onNone: () => restored,
+    onSome: (other) => turnAway({ restored, file: other })
   })
 })
 

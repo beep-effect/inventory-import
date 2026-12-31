@@ -226,6 +226,14 @@ export const savedFirst = (input: { readonly dropped: O.Option<string>; readonly
 export const letGoElsewhere = (fileName: string): string => `“${fileName}” was not kept: another tab let it go.`
 
 /**
+ * What the page says of a file it could not keep, because another tab had chosen one before.
+ *
+ * @category formatting
+ */
+export const chosenFirst = (fileName: string): string =>
+  `“${fileName}” was not kept, because another tab had already chosen a file.`
+
+/**
  * The refusal of a file that is gone from this device. It always ends in choosing the file again.
  *
  * @category getters

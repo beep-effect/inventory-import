@@ -41,15 +41,16 @@ import { comparisonPace } from "./Comparing.data.ts"
 import { compareRound } from "./Comparing.rules.ts"
 import { recheck } from "./Enrollment.browser.ts"
 import type { PressedSheet, Restored } from "./Files.browser.ts"
-import { forgetUnread, record, recordPress, recordSharing, restore, savedRow } from "./Files.browser.ts"
+import { forgetUnread, record, recordPress, recordSharing, restore } from "./Files.browser.ts"
 import { forgetResult, noteFound } from "./Handover.browser.ts"
+import { indexNow } from "./Index.browser.ts"
 import { indexKey } from "./Index.data.ts"
 import { forgetCopy, letGo } from "./LettingGo.browser.ts"
 import type { Operation, Owner, Saved } from "./Owner.browser.ts"
 import { connect, operation } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
 import { authorize } from "./Permission.browser.ts"
-import { Question, savedFirst } from "./Recovery.rules.ts"
+import { Question, letGoElsewhere, savedFirst } from "./Recovery.rules.ts"
 import { readSharedImport } from "./SharedImport.browser.ts"
 import type { OmittedLine, Outcome } from "./SharedOutcome.rules.ts"
 import { confirmsOf, omittedLines, storedResult } from "./SharedOutcome.rules.ts"
@@ -423,13 +424,35 @@ const settleGone = (restored: Restored): O.Option<string> => {
   return O.liftPredicate(copyGoneNote, () => isGone)
 }
 
-/** The workbook this page asked about, where another tab saved a draft before a sheet was chosen. */
-const givenUp = ({ draft }: Restored): O.Option<string> => {
-  const asked = askedNow()
-  if (O.isNone(asked) || O.isNone(draft) || !Question.$is("Sheet")(asked.value)) return O.none()
-  const { draftId, fileName } = asked.value
-  const { id, start } = draft.value.source
-  return O.liftPredicate(savedFirst({ dropped: O.some(fileName), saved: start.head.fileName }), () => draftId !== id)
+/**
+ * What became of the workbook this page asked about, where another tab saved a draft before a sheet was chosen, or let
+ * the workbook go. Of one the person let go here, only a draft that took its place is said.
+ */
+const givenUp = (input: { readonly restored: Restored; readonly left: boolean }): O.Option<string> => {
+  const { left, restored } = input
+  const now = fileOf(restored)
+  return askedNow().pipe(
+    O.filter(Question.$is("Sheet")),
+    O.filter(({ draftId }) => !O.contains(now, draftId)),
+    O.flatMap(({ fileName }) =>
+      O.match(restored.draft, {
+        onNone: () => O.liftPredicate(letGoElsewhere(fileName), () => !left),
+        onSome: ({ source }) => O.some(savedFirst({ dropped: O.some(fileName), saved: source.start.head.fileName }))
+      })
+    )
+  )
+}
+
+/** What the record says of the promise beside the choice of the file on screen. */
+const showPromise = (row: O.Option<Prepared>) => {
+  localRegistry.set(
+    sharingTold,
+    O.exists(row, (entry) => entry.sharingTold)
+  )
+  localRegistry.set(
+    promiseLost,
+    O.exists(row, (entry) => entry.promiseLost)
+  )
 }
 
 const read = (input: {
@@ -438,6 +461,8 @@ const read = (input: {
   readonly file: O.Option<File>
   readonly sheet: O.Option<PressedSheet>
   readonly retry: O.Option<Operation>
+  /** Whether the person has just left the question on screen. */
+  readonly left?: boolean
 }) => {
   const token = generation
   const { access, owner } = input
@@ -445,8 +470,6 @@ const read = (input: {
     if (token === generation) say(words)
   }
   return restore({ ...input, progress }).pipe(
-    Effect.bindTo("restored"),
-    Effect.bind("saved", () => savedRow),
     // Only the kind of failure. A file's name and its cells stay out of every log.
     Effect.tapError((error) =>
       Effect.logDebug("The page did not open the saved work.").pipe(
@@ -460,25 +483,26 @@ const read = (input: {
           publish({ access, draft: O.none(), message: O.some(error.problem + " " + error.todo) })
         } else hide(error)
       },
-      onSuccess: ({ restored, saved }) => {
+      onSuccess: (restored) => {
         if (token !== generation) return
+        // Read in this step: a promise that another tab has kept meanwhile may not be drawn as it was before.
+        const index = indexNow()
+        if (O.isNone(index)) return hide(OfflineRefusal.make({ reason: "Storage" }))
         const { asks, draft, note } = restored
         const file = fileOf(restored)
-        const row = O.filter(saved, (entry) => O.isSome(file) && Eq.equals(entry.file, file))
+        const row = O.filter(selected(index.value), (entry) => O.isSome(file) && Eq.equals(entry.file, file))
         const retry = stillUnsaved({ retry: input.retry, draft })
         waiting = O.none()
-        localRegistry.set(
-          sharingTold,
-          O.exists(row, (entry) => entry.sharingTold)
-        )
-        localRegistry.set(
-          promiseLost,
-          O.exists(row, (entry) => entry.promiseLost)
-        )
+        showPromise(row)
         settleAnother({ restored, row })
         keepReport({ expected: access.row.enrollment, read: true })
         const unsaved = O.map(retry, () => "Not saved. Your last change is still in this tab.")
-        const message = O.firstSomeOf([settleGone(restored), note, givenUp(restored), unsaved])
+        const message = O.firstSomeOf([
+          settleGone(restored),
+          note,
+          givenUp({ restored, left: input.left === true }),
+          unsaved
+        ])
         const lastSaveOnly = O.isSome(draft) && owner.access() === "Reading"
         show(View.Workspace({ access: accessNow(access), asks, draft, message, lastSaveOnly, busy: false, retry }))
         nameOmitted()
@@ -739,7 +763,7 @@ export const leaveQuestion = () => {
           Effect.andThen(
             Effect.suspend(() =>
               token === generation
-                ? read({ owner, access, file: O.none(), sheet: O.none(), retry: O.none() })
+                ? read({ owner, access, file: O.none(), sheet: O.none(), retry: O.none(), left: true })
                 : Effect.void
             )
           ),
@@ -1212,13 +1236,12 @@ const notePress = (isPressing: boolean) => {
   pressedElsewhere = isPressing
 }
 
-/** Whether another tab let go of the copy, or acknowledged the cleared draft, that this page still shows. */
+/** Whether another tab let go of the copy or the workbook, or acknowledged the cleared draft, that this page shows. */
 const isLeftElsewhere = ({ file }: Prepared) =>
   O.exists(
     workspace(),
     ({ asks, draft }) =>
-      (O.isNone(file) && O.isSome(draft)) ||
-      O.exists(asks, (asked) => Question.$is("Lost")(asked) && !O.contains(file, asked.draftId))
+      (O.isNone(file) && O.isSome(draft)) || O.exists(asks, ({ draftId }) => !O.contains(file, draftId))
   )
 
 const observeIndex = (value: O.Option<string>) => {
@@ -1239,7 +1262,10 @@ const observeIndex = (value: O.Option<string>) => {
   // What the record says of another file is shown once that file is.
   same.pipe(
     O.filter(({ file }) => Eq.equals(file, about)),
-    O.map((row) => showHandover(row.handover))
+    O.map((row) => {
+      showHandover(row.handover)
+      showPromise(O.some(row))
+    })
   )
   if (O.exists(same, isLeftElsewhere)) {
     takeover = true
@@ -1253,6 +1279,7 @@ const observeIndex = (value: O.Option<string>) => {
     O.exists(({ pressing }) => pressing),
     notePress
   )
+  shareNew()
   reportOpening()
   letCopyGo()
 }

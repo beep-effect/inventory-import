@@ -14,8 +14,10 @@ import * as Struct from "effect/Struct"
 
 import { afterEach, vi } from "vitest"
 
-import { Command, Draft, Source } from "@inventory/catalog-local/Draft"
+import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
+import { Command, Draft, SharingCommand, Source } from "@inventory/catalog-local/Draft"
 
+import { sharingSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
 import { Handover } from "../../../src/web/Offline/values/Handover.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import { closeTabs, openDevice, openTab, readAs, turnstile } from "../support/device.ts"
@@ -52,6 +54,30 @@ const promise = (device: Device) =>
     promiseLost,
     sharingTold
   }))
+/** What a tab says of sharing the draft on screen. */
+const promised = ({ runtime }: Tab) => {
+  const { localRegistry, promiseLost, sharingTold } = runtime
+  const told = localRegistry.get(sharingTold)
+  const isLost = localRegistry.get(promiseLost)
+  const state = SharingState.cases.Private.make({})
+  const words = sharingSentence({ offered: true, paused: false, promiseLost: isLost, sending: false, state, told })
+  return { promiseLost: isLost, sharingTold: told, words }
+}
+const willBeShared = {
+  promiseLost: false,
+  sharingTold: true,
+  words:
+    "On this device for now. It will be shared with colleagues who can see imports. Nothing is sent until you are online and your access is confirmed."
+}
+/** Both tabs rest, and the browser has told the first of them what the other wrote. */
+const bothHeard = Effect.fnUntraced(function* ({ first, second }: Both): Effect.fn.Return<void> {
+  yield* rest
+  yield* first.opened
+  yield* second.opened
+  first.hearIndex()
+  yield* rest
+  yield* first.opened
+})
 const readsSent = ({ commands }: Device) => A.countBy(commands, Command.guards.Read)
 
 interface Both {
@@ -82,6 +108,8 @@ const savesSlowly = Effect.fnUntraced(function* (input: {
   readonly device: Device
   readonly tab: Tab
 }): Effect.fn.Return<{
+  /** Lets the save arrive, and does not wait for what comes of it. */
+  readonly lets: Effect.Effect<void>
   readonly goesOn: Effect.Effect<void>
 }> {
   const { device, tab } = input
@@ -98,7 +126,10 @@ const savesSlowly = Effect.fnUntraced(function* (input: {
   yield* until(() => held.pipe(MutableRef.get, O.isSome))
   const gate = held.pipe(MutableRef.get, O.getOrThrow)
   yield* gate.reached
-  return { goesOn: gate.release.pipe(Effect.andThen(until(() => pageOf(tab) !== "Question"))) }
+  return {
+    lets: Effect.asVoid(gate.release),
+    goesOn: gate.release.pipe(Effect.andThen(until(() => pageOf(tab) !== "Question")))
+  }
 })
 
 describe("a workbook that one tab saves while the other chooses another file", () => {
@@ -115,6 +146,9 @@ describe("a workbook that one tab saves while the other chooses another file", (
       yield* until(() => pageOf(first) === "Draft")
       expect([pageOf(second), seen(first).says]).toEqual(["Draft", bayGaveWay])
       expect(stored(device)).toEqual({ ...whole, files: 0 })
+      yield* bothHeard({ device, first, second })
+      expect([promised(first), promised(second)]).toEqual([willBeShared, willBeShared])
+      expect(seen(first).says).toEqual(bayGaveWay)
       const again = yield* openTab({ online: false })
       expect(pageOf(again)).toBe("Draft")
     })
@@ -139,6 +173,7 @@ describe("a workbook that one tab saves while the other chooses another file", (
   )
 
   // Breaks when the page takes a record that names nothing for its own: the draft would be called lost, or never shared.
+  // Breaks too when a tab keeps what it first read of the promise: it would say that the file stays on this device.
   it.live(
     "opens and is named again when the other tab only let it go",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -150,6 +185,41 @@ describe("a workbook that one tab saves while the other chooses another file", (
       expect(seen(second)).toMatchObject({ page: "Draft", says: O.none() })
       expect(stored(device)).toEqual({ ...whole, files: 0 })
       expect(promise(device)).toEqual(O.some({ fileName: O.some("yard.xlsx"), sharingTold: true, promiseLost: false }))
+      yield* until(() => pageOf(first) === "Draft")
+      yield* bothHeard({ device, first, second })
+      expect([promised(first), promised(second)]).toEqual([willBeShared, willBeShared])
+    })
+  )
+
+  // Breaks when a tab takes the draft in the database for its own: the record would go on naming the refused file.
+  it.live(
+    "is the only draft when both save a workbook at once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, first, second } = yield* asking()
+      const yard = yield* savesSlowly({ device, tab: first })
+      yield* leaves(second)
+      yield* takes({ tab: second, file: bay })
+      const bayToo = yield* savesSlowly({ device, tab: second })
+      const answered = device.holdReply()
+      yield* yard.lets
+      yield* answered.reached
+      // The worker is still at the first save, so the second waits in its queue.
+      yield* bayToo.lets
+      yield* rest
+      // The first tab stops before it puts the record right, so the record still names the refused file.
+      const repairs = device.holdRequest()
+      yield* answered.release
+      yield* repairs.reached
+      yield* until(() => pageOf(second) === "Draft")
+      expect(seen(second).says).toEqual(bayGaveWay)
+      expect(promise(device)).toMatchObject(O.some({ fileName: O.some("yard.xlsx") }))
+      expect(stored(device)).toEqual({ ...whole, files: 0 })
+      yield* repairs.release
+      yield* until(() => pageOf(first) === "Draft")
+      expect(stages(device)).toBe(2)
+      expect(stored(device)).toEqual({ ...whole, files: 0 })
+      const draft = device.draft.pipe(MutableRef.get, O.getOrThrow)
+      expect(draft.source.start.head.fileName).toBe("yard.xlsx")
     })
   )
 
@@ -201,7 +271,90 @@ describe("a saved draft beside a record that names an unread file", () => {
   )
 })
 
+describe("a promise that another tab still knew", () => {
+  // Breaks when only the words change: the page would promise to share a file, and wait for its next visit to do it.
+  it.live(
+    "is kept by a connected tab that hears of it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { sharingTold: false, promiseLost: true })))
+      const tab = yield* openTab({ online: true })
+      const shares = () => A.countBy(device.commands, SharingCommand.guards.Share)
+      yield* rest
+      expect([promised(tab).sharingTold, shares()]).toEqual([false, 0])
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { sharingTold: true, promiseLost: false })))
+      tab.hearIndex()
+      yield* until(() => shares() === 1)
+      expect(promised(tab).sharingTold).toBe(true)
+    })
+  )
+})
+
+describe("a file chosen where another tab was first", () => {
+  // Breaks when the page locks: the person would read of a change in another tab, and never which file was dropped.
+  it.live(
+    "is named beside the workbook the other tab chose",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      const second = yield* openTab({ online: false })
+      MutableRef.set(device.reader, readAs(twoSheets))
+      yield* chooses(tab)
+      yield* takes({ tab: second, file: bay })
+      const says = O.some("“bay.xlsx” was not kept, because another tab had already chosen a file.")
+      expect(seen(second)).toMatchObject({ page: "Question", says })
+      expect(questionOf(second)).toMatchObject(O.some({ fileName: "yard.xlsx" }))
+      expect(stored(device)).toEqual({ ...empty, named: true, files: 1 })
+    })
+  )
+
+  // Breaks when only an unread file is looked for, and not a saved draft.
+  it.live(
+    "is named beside the draft the other tab saved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const saved = yield* openDevice()
+      const other = saved.draft.pipe(MutableRef.get, O.getOrThrow)
+      const { device, tab } = yield* prepared()
+      // The other tab has saved it, and this one was not told yet.
+      const { id } = other.source
+      MutableRef.set(device.draft, O.some(other))
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { file: O.some(id), revision: O.some(0) })))
+      yield* takes({ tab, file: bay })
+      const says = O.some("“bay.xlsx” was not kept, because “items_clean.csv” was saved first.")
+      expect(seen(tab)).toMatchObject({ page: "Draft", says })
+      expect(MutableHashMap.size(device.files)).toBe(0)
+    })
+  )
+})
+
 describe("a sheet question that is out of date", () => {
+  // Breaks when only a draft or a cleared one is noticed: a press on the old question would end in silence.
+  it.live(
+    "ends, and names the workbook, once another tab let it go",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { first, second } = yield* asking()
+      yield* leaves(first)
+      expect(seen(first)).toMatchObject({ page: "File choice", says: O.none() })
+      second.hearIndex()
+      yield* until(() => pageOf(second) === "File choice")
+      expect(seen(second).says).toEqual(O.some("“yard.xlsx” was not kept: another tab let it go."))
+    })
+  )
+
+  // Breaks when only the browser's word ends the question: a press can come before it.
+  it.live(
+    "names the workbook when a sheet is pressed first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, first, second } = yield* asking()
+      yield* leaves(first)
+      second.runtime.readSheet("Items")
+      yield* rest
+      yield* second.opened
+      const says = O.some("“yard.xlsx” was not kept: another tab let it go.")
+      expect(seen(second)).toMatchObject({ page: "File choice", says })
+      expect(stages(device)).toBe(0)
+    })
+  )
+
   // Breaks when the pressed name is read from another workbook that has a sheet of the same name.
   it.live(
     "answers nothing about the workbook another tab chose",
