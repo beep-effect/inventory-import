@@ -503,7 +503,7 @@ read at `6b557a82a2` on December 29.
 | Waits for | What it gives this goal | Where it stands |
 | --- | --- | --- |
 | [inventory-comparison-feed](../inventory-comparison-feed/PLAN.md) | The offline review's copy of the stored items, finished. Nothing half moved at the commit under review | done, 2026-12-30 |
-| [offline-import-sharing](../offline-import-sharing/PLAN.md) | A draft made offline becomes one shared import. Nothing half moved at the commit under review | active. Step 1 is done, 2 to 8 are `todo` |
+| [offline-import-sharing](../offline-import-sharing/PLAN.md) | A draft made offline becomes one shared import. Nothing half moved at the commit under review | done, 2026-12-30 |
 | [offline-import-readiness](../offline-import-readiness/PLAN.md) | A real file opened offline, and the limits measured. Nothing half moved at the commit under review | active. Steps 1 and 2 are done, 3 to 9 are `todo` |
 | [check-relevance](../check-relevance/PLAN.md) | Settled rules for which checks a change starts, and the reading that judges them | active. Step 6, the reading after, is `todo` |
 | [five-minute-jobs](../five-minute-jobs/PLAN.md) | Settled CI jobs, each p95 at most 300 seconds, and the census that judges them | active. Steps 2 and 3 are `doing`, 4 is `todo` |
@@ -519,9 +519,8 @@ on December 29 without a recorded session, so this goal no longer waits for it.
 
 ## Current blocker
 
-The four active goals at the top of [What waits on other goals](#what-waits-on-other-goals): offline-import-sharing,
-offline-import-readiness, check-relevance and five-minute-jobs. The re-rating starts when all four are done, whenever that
-is.
+The three active goals at the top of [What waits on other goals](#what-waits-on-other-goals): offline-import-readiness,
+check-relevance and five-minute-jobs. The re-rating starts when all three are done, whenever that is.
 
 One test is owed before it too: a take-back of one item replaced more than ten times. The test of twelve was removed on
 December 26 (`89c389c33e`), and Step 9 row 6 has [what is left](history/2026-12-29-step-9-rows-on-main.md#row-6-the-twelve-replacement-test-is-gone).
