@@ -605,7 +605,7 @@ export interface WordedReview {
  * again.
  */
 const wordedAfter =
-  (before: WordedReview, context: RowContext) =>
+  ({ before, context }: { readonly before: WordedReview; readonly context: RowContext }) =>
   (row: ReviewedRow, index: number): ReviewRow =>
     O.match(O.all({ was: A.get(before.current.rows, index), worded: A.get(before.rows, index) }), {
       onNone: () => toRegionRow(row, context),
@@ -652,7 +652,7 @@ export const readerRegionRows = ({
     current.rows,
     O.match(before, {
       onNone: () => (row: ReviewedRow) => toRegionRow(row, context),
-      onSome: (before) => wordedAfter(before, context)
+      onSome: (before) => wordedAfter({ before, context })
     })
   )
 }

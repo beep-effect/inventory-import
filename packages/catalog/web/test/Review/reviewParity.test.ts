@@ -8,6 +8,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as English from "@beep/locale/English"
 
@@ -668,10 +669,9 @@ describe("the rows kept from the review worded before", () => {
       const someOfEachKind = A.flatMap(R.values(A.groupBy(wordedOver(whole)({}, O.none()).rows, kindOf)), (rows) =>
         A.take(rows, A.some(rows, shares) ? 2 : 1)
       )
-      const table: StagedTable = {
-        ...whole,
+      const table: StagedTable = Struct.assign(whole, {
         rows: A.filter(whole.rows, ({ rowNumber }) => A.some(someOfEachKind, ({ id }) => id === `row-${rowNumber}`))
-      }
+      })
       const worded = wordedOver(table)
       const opened = worded(firstDecisions({ table, choices: [], mode: "Apply", itemsOf: itemsOfRow }), O.none())
       expect(A.some(opened.rows, shares)).toBe(true)

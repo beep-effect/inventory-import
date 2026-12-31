@@ -442,8 +442,10 @@ export const followedReview = ({ get, id, reached, sending }: ReviewFollower): (
     MutableRef.get(left).look === reviewLook({ registry, id }) &&
     AsyncResult.isSuccess(now) &&
     reached(now.value) >= mark
+  /** Whether a mark heard may be compared now: the follower stands, and no act of this tab is on its way. */
+  const mayCompare = (): boolean => mounted && !registry.get(sending)
   const settle = (): void => {
-    if (!mounted || O.isNone(waiting) || registry.get(sending)) return
+    if (O.isNone(waiting) || !mayCompare()) return
     const now = registry.get(review)
     if (now.waiting || AsyncResult.isInitial(now)) return
     const heard = waiting.value
