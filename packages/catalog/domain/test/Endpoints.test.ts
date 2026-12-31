@@ -91,6 +91,7 @@ import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/Import
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
@@ -1291,6 +1292,99 @@ describe("a press the model refuses as behind the import, while the stored rows 
         expect(
           A.map([confirm, remove, takeBack], (refused) => (DraftMoved.is(refused) ? refused.change : refused))
         ).toEqual([named, named, named])
+      })
+    )
+  })
+})
+
+// The confirm keeps no review of its own for a refusal: what the refusal says is read once the model has refused.
+describe("a press the model refuses as not what was shown", () => {
+  type Refused = Effect.Error<ReturnType<Endpoints["commit"]>>
+  /** An open import of Marcus's in `fileName`, with the press the screen would send for what it shows. */
+  const shownAs = Effect.fnUntraced(function* (fileName: string) {
+    const view = yield* stage(tableOf({ fileName, lines: fiveLines })).pipe(as(marcus))
+    const press = yield* Effect.fromOption(view.press)
+    return { params: { id: view.id }, payload: ConfirmRequest.make(Struct.assign(confirmPress(), press)) }
+  }, Effect.orDie)
+  const refusing = Effect.fail(NotWhatWasShown.make({}))
+  /** The detail of the refusal `press` is answered with, where the model answers as `answers` says. */
+  const detailOf = Effect.fnUntraced(function* (input: {
+    readonly press: Effect.Success<ReturnType<typeof shownAs>>
+    readonly answers: Partial<ImportCommandsShape>
+  }): Effect.fn.Return<Refused | DraftMoved["detail"], ImportView, Needs> {
+    const imports = yield* endpointsWith(input.answers)
+    const refused = yield* imports.commit(input.press).pipe(as(marcus), Effect.flip)
+    return DraftMoved.is(refused) ? refused.detail : refused
+  })
+
+  layer(App, { buildPerTest: true })("the stored item the refusal names", (it) => {
+    it.effect(
+      "is the one another import stored after this press was reviewed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, Needs> {
+        const press = yield* shownAs("pressed.csv")
+        const other = yield* shownAs("other.csv")
+        const imports = yield* importsEndpoints
+        // The other import's items are stored between this press's own review and the model's answer.
+        const confirm: ImportCommandsShape["confirm"] = () =>
+          imports.commit(other).pipe(as(marcus), Effect.orDie, Effect.andThen(refusing))
+        const detail = yield* detailOf({ press, answers: { confirm } })
+        expect(detail).toEqual(ReviewFailure.cases.StoredSince.make({ sku: "AAA-0001", name: "Oak Crate", others: 2 }))
+      })
+    )
+
+    it.effect(
+      "is none where a decision landed after the press: the rows are no longer the ones the person saw",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, Needs | CatalogMemoryRef> {
+        const imports = yield* importsEndpoints
+        const memory = yield* CatalogMemoryRef
+        const model = yield* ImportCommands
+        const stocked = yield* stage(tableOf({ fileName: "stocked.csv", lines: A.take(fiveLines, 1) })).pipe(
+          as(marcus),
+          Effect.orDie
+        )
+        yield* imports
+          .commit({ params: { id: stocked.id }, payload: ConfirmRequest.make(confirmPress()) })
+          .pipe(as(marcus), Effect.orDie)
+        const lines = A.map(A.take(fiveLines, 2), (line, index) =>
+          index === 0 ? { ...line, name: "Pine Crate" } : line
+        )
+        const { id } = yield* stage(tableOf({ fileName: "replacing.csv", lines })).pipe(as(marcus), Effect.orDie)
+        yield* landed({ memory, id, row: "row-2", decision: RowDecision.fromFlags({ stored: "Replace" }) })
+        const params = { id }
+        const view = yield* imports.get({ params, query: { row: [] } }).pipe(as(marcus), Effect.orDie)
+        const seen = yield* Effect.fromOption(view.press).pipe(Effect.orDie)
+        const press = { params, payload: ConfirmRequest.make(Struct.assign(confirmPress(), seen)) }
+        // The new item's row is left out between the refusal and the read made for its words. A row left out is one no
+        // stored item can have changed, so the replacement would be named as the item that did.
+        const confirm: ImportCommandsShape["confirm"] = () =>
+          landed({ memory, id, row: "row-3", decision: RowDecision.fromFlags({ out: true }) }).pipe(
+            Effect.andThen(refusing)
+          )
+        const reads = yield* Ref.make<ReadonlyArray<number>>([])
+        const reviewed: ImportCommandsShape["reviewed"] = (input) =>
+          Effect.tap(model.reviewed(input), ({ change }) => Ref.update(reads, A.append(change)))
+        const detail = yield* detailOf({ press, answers: { confirm, reviewed } })
+        expect(detail).toEqual(ReviewFailure.cases.ChangedStored.make({}))
+        const changes = yield* Ref.get(reads)
+        expect(changes).toEqual([view.change, view.change + 1])
+      })
+    )
+
+    it.effect(
+      "is none where the import cannot be read again, and the press stays refused",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, Needs> {
+        const press = yield* shownAs("unread.csv")
+        const model = yield* ImportCommands
+        const reads = yield* Ref.make(0)
+        const reviewed: ImportCommandsShape["reviewed"] = (input) =>
+          reads.pipe(
+            Ref.updateAndGet(Num.increment),
+            Effect.flatMap((read) => (read === 1 ? model.reviewed(input) : Effect.fail(unread)))
+          )
+        const detail = yield* detailOf({ press, answers: { confirm: () => refusing, reviewed } })
+        expect(detail).toEqual(ReviewFailure.cases.ChangedStored.make({}))
+        const read = yield* Ref.get(reads)
+        expect(read).toBe(2)
       })
     )
   })
