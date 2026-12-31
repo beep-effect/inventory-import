@@ -21,7 +21,6 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
@@ -38,7 +37,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import { Input } from "@inventory/ui/components/input"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
-import { InventoryCopy, checkPending, provisionalReasons } from "./OfflineComparison.rules.ts"
+import { InventoryCopy, checkPending, offlineReview, provisionalReasons } from "./OfflineComparison.rules.ts"
 import { moneyText } from "./ReviewBody.rules.ts"
 
 /**
@@ -224,7 +223,7 @@ export function OfflineReview(props: OfflineReviewProps) {
   const disabled = props.busy || !props.editable
   const formatters = englishReviewFormatters
   const storedItems = InventoryCopy.$is("Answered")(copy) ? copy.answer.items : []
-  const { counts, rows, sums } = review({ table, choices, decisions, formatters, storedItems, ...noHistory })
+  const { counts, rows, sums } = offlineReview({ table, choices, decisions, storedItems })
   const grid = useDataTable({
     mode: "client",
     columns,
