@@ -83,6 +83,7 @@ export declare namespace NoticeText {
 const roleGiven = {
   cases: Role,
   en: { viewer: "a Viewer", editor: "an Editor", admin: "an Admin" },
+  englishOnly: true,
   es: {},
   "es-MX": {}
 } satisfies Book<typeof Role>
@@ -127,6 +128,7 @@ export const noticeTexts = {
     time: ({ value, formatters }) => formatters.dateIn(value, utc, "HourAndMinute"),
     role: ({ value, say }) => say(value, roleGiven)
   },
+  englishOnly: true,
   es: {},
   "es-MX": {}
 } satisfies Book<typeof NoticeText>

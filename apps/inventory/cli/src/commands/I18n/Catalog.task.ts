@@ -196,6 +196,8 @@ const bookObjects = (source: SourceFile) =>
       value.getProperty("en") === undefined
     )
       return []
+    // Words that are only ever said in English have no Spanish to fill.
+    if (propertyValue(value, "englishOnly")?.getKind() === SyntaxKind.TrueKeyword) return []
     return [{ book: declaration.getName(), value, declaration }]
   })
 

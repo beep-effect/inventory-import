@@ -192,6 +192,8 @@ export type ParameterWords<Cases extends Sayable> = {
  * A parameter with no words of its own is written by the reader's formatters when it is an instant (its day and time)
  * or an exact decimal (every digit it holds); any other value enters the message as it is.
  *
+ * A book with `englishOnly` keeps its translations empty, and the command that fills translations passes over it.
+ *
  * @category models
  */
 export type Book<Cases extends Sayable> = {
@@ -201,6 +203,8 @@ export type Book<Cases extends Sayable> = {
   readonly en: Catalog<Cases>
   /** How a parameter is written, where the reader's formatters do not write it. */
   readonly parameters?: ParameterWords<Cases>
+  /** Set when the words are only ever said in English, so no translation is written for them. */
+  readonly englishOnly?: true
 } & R.ReadonlyRecord<Translated, Translation<Cases>>
 
 // Lengths separate the fields even when the message itself contains a newline or a catalog key.
