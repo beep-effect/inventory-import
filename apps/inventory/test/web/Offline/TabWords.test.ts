@@ -12,10 +12,12 @@ import * as Fiber from "effect/Fiber"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { afterEach, vi } from "vitest"
 
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
 import { Command, Draft, SharingCommand, Source } from "@inventory/catalog-local/Draft"
 
@@ -252,6 +254,78 @@ describe("the note about a file that was turned away", () => {
       const says =
         "“bay.xlsx” was not kept, because another tab had already chosen a file. “yard.xlsx” is damaged. Choose another file."
       expect(seen(second)).toMatchObject({ page: "File choice", says: O.some(says) })
+    })
+  )
+})
+
+describe("what the page says when it checks the access by itself", () => {
+  const turnedAway = O.some("“yard.xlsx” was not kept, because “items_clean.csv” was saved first.")
+  const checksSent = ({ asked }: Device) => A.countBy(asked, ({ path }) => path === "/api/auth/offline-import")
+  const noted = Effect.fnUntraced(function* (): Effect.fn.Return<{ readonly device: Device; readonly tab: Tab }> {
+    const { source } = (yield* openDevice()).draft.pipe(MutableRef.get, O.getOrThrow)
+    const { device, tab } = yield* prepared()
+    yield* savesElsewhere({ device, source })
+    yield* takes({ tab, file: yard })
+    expect(seen(tab)).toMatchObject({ page: "Draft", says: turnedAway })
+    return { device, tab }
+  })
+
+  // Breaks when the read after the check is given none of the words: a person who was away would never see them.
+  it.live(
+    "stays when the network comes back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* noted()
+      const before = checksSent(device)
+      tab.reconnect()
+      yield* until(() => checksSent(device) > before)
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: turnedAway })
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      // Breaks when a person's own press keeps them too.
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: O.none() })
+    })
+  )
+
+  // Breaks when the words are carried without a look at the file they stood beside.
+  it.live(
+    "goes when another draft is open after the check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* noted()
+      const { chunks, start } = yield* readAs([])({ file: bay, sheet: O.none() }).pipe(Effect.orDie)
+      const id = UploadKey.make(SecureRandom.uuidV4Unsafe())
+      yield* savesElsewhere({ device, source: Source.make({ id, start, chunks }) })
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: O.none() })
+    })
+  )
+
+  // Breaks when a page that works without a draft hands on its progress: "Reading rows…" would stay on the screen.
+  it.live(
+    "is not the progress of a file that was being read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.reader, readAs(twoSheets))
+      yield* chooses(tab)
+      const held = MutableRef.make(false)
+      MutableRef.set(device.reader, ({ onProgress }) =>
+        Effect.suspend(() => {
+          onProgress?.({ rowsRead: 40 })
+          MutableRef.set(held, true)
+          return Effect.never
+        })
+      )
+      tab.runtime.readSheet("Items")
+      yield* until(() => MutableRef.get(held))
+      expect(seen(tab).says).toEqual(O.some("Reading rows on this device · 40"))
+      MutableRef.set(device.reader, readAs(twoSheets))
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "Question", says: O.none() })
     })
   )
 })

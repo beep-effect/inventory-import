@@ -128,6 +128,8 @@ export const turnstile = () => {
 interface Asked {
   readonly file: File
   readonly sheet: O.Option<string>
+  /** Tells the page how far the reader is. Only the page itself listens. */
+  readonly onProgress?: (read: { readonly rowsRead: number }) => void
 }
 type Reads = (asked: Asked) => Effect.Effect<LocalFile, RefusedFile>
 

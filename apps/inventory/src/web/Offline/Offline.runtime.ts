@@ -400,6 +400,22 @@ const fileOf = ({ asks, draft }: Pick<Restored, "asks" | "draft">) =>
     O.orElse(() => O.map(asks, ({ draftId }) => draftId))
   )
 
+/** What the page showed before its own check of the access took it off the screen, and what it said beside it. */
+interface Before extends Pick<Restored, "asks" | "draft"> {
+  readonly said: O.Option<string>
+  readonly scope: string
+}
+
+/**
+ * The page as it is now, for a check of its own to come back to. None where its words end with what it was doing: those
+ * about a change that waits for its retry are said anew, and a page that works without a draft tells its progress.
+ */
+const beforeCheck = (): O.Option<Before> =>
+  workspace().pipe(
+    O.filter(({ busy, draft, retry }) => O.isNone(retry) && (!busy || O.isSome(draft))),
+    O.map(({ access, asks, draft, message }) => ({ asks, draft, said: message, scope: access.row.enrollment.scope }))
+  )
+
 /**
  * What the page said before a read or a save of its own, as long as it still shows the same file, or none. Only a press
  * of the person ends a message.
@@ -407,11 +423,17 @@ const fileOf = ({ asks, draft }: Pick<Restored, "asks" | "draft">) =>
 const stillSaid = (input: {
   readonly restored: Pick<Restored, "asks" | "draft">
   readonly said: O.Option<string>
+  readonly before: O.Option<Before>
 }): O.Option<string> => {
-  const { restored, said } = input
+  const { before, restored, said } = input
   const isSame = (state: Pick<Restored, "asks" | "draft">) =>
     Eq.equals(fileOf(state), fileOf(restored)) && O.isSome(state.draft) === O.isSome(restored.draft)
-  return O.filter(said, () => O.exists(workspace(), isSame))
+  return O.filter(said, () =>
+    workspace().pipe(
+      O.orElse(() => before),
+      O.exists(isSame)
+    )
+  )
 }
 
 /** Whether the file this page shows is an import, as the worker's report or the browser's record tells. */
@@ -500,6 +522,8 @@ const read = (input: {
   readonly left?: boolean
   /** What the page said before it read of its own accord. None after a press of the person. */
   readonly said: O.Option<string>
+  /** What was on screen before a check of the page's own, which shows nothing until this read has ended. */
+  readonly before?: O.Option<Before>
 }) => {
   const token = generation
   const { access, owner } = input
@@ -528,7 +552,8 @@ const read = (input: {
         if (O.isNone(index)) return hide(OfflineRefusal.make({ reason: "Storage" }))
         const { asks, draft, note } = restored
         const file = fileOf(restored)
-        const said = stillSaid({ restored, said: input.said })
+        const before = O.flatten(O.fromUndefinedOr(input.before))
+        const said = stillSaid({ restored, said: input.said, before })
         const row = O.filter(selected(index.value), (entry) => O.isSome(file) && Eq.equals(entry.file, file))
         const retry = stillUnsaved({ retry: input.retry, draft })
         waiting = O.none()
@@ -660,6 +685,8 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
   if (mode === "Local" && O.isSome(workspace())) waiting = O.none()
   // The last save opens without a check, so one that is due stays due.
   const isStillDue = mode === "Local" && recheckDue
+  // Only the page's own check is a "Recheck" of what is on screen. Every other opening is a press of the person.
+  const shown = mode === "Recheck" ? beforeCheck() : O.none()
   retire()
   recheckDue = isStillDue
   show(View.Opening())
@@ -715,7 +742,10 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
       O.filter((prior) => prior.scope === enrollment.scope),
       O.map((prior) => prior.action)
     )
-    yield* read({ owner, access, file: O.none(), sheet: O.none(), retry, said: O.none() })
+    // Another member's words are not said here.
+    const before = O.filter(shown, ({ scope }) => scope === enrollment.scope)
+    const said = O.flatMap(before, (page) => page.said)
+    yield* read({ owner, access, file: O.none(), sheet: O.none(), retry, said, before })
   })
   run(
     opening.pipe(
@@ -886,7 +916,9 @@ const reconciled = Effect.fnUntraced(function* (
   const failed = O.isNone(saved) || O.exists(saved.value.draft, unsaved)
   if (failed) return { saved, message: failure.pipe(OfflineRefusal.explain, O.some), failed, lastSaveOnly: false }
   const restored = { asks: O.none(), draft: O.flatMap(saved, ({ draft }) => draft) }
-  const message = O.orElse(stillSaid({ restored, said }), () => O.some("Reopened the latest save on this device."))
+  const message = O.orElse(stillSaid({ restored, said, before: O.none() }), () =>
+    O.some("Reopened the latest save on this device.")
+  )
   return { saved, message, failed, lastSaveOnly: owner.access() === "Reading" }
 })
 
