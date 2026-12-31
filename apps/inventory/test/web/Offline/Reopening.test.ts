@@ -31,10 +31,12 @@ import { Command, Draft } from "@inventory/catalog-local/Draft"
 import { Question } from "../../../src/web/Offline/Recovery.rules.ts"
 import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { closeTabs, openDevice, openTab, readAs, typed } from "../support/device.ts"
+import { buttons } from "../support/markup.ts"
 import type { Device, Tab } from "../support/offlinePage.ts"
 import {
   chooses,
   chosenFile,
+  drawnBy,
   empty,
   isStage,
   pageOf,
@@ -372,7 +374,34 @@ const makesRoomFor = (input: {
     return O.none()
   })
 
+const noRoom = "This device has no room to save. This is your last save. Free some space, then retry."
+
 describe("a device without room", () => {
+  // Breaks when only the page's own read or press tells it: the feed and the sender write too, and once one of them is
+  // refused nothing is sent any more, while the page names no way on.
+  it.live(
+    "offers a Retry once a write nobody pressed for was refused, and no more after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      const { localRegistry, ownerAccess } = tab.runtime
+      const roomy = yield* drawnBy(tab)
+      expect(buttons(roomy)).not.toContain("Retry")
+      MutableRef.set(device.access, "Reading")
+      O.getOrThrow(A.last(device.workers)).announce()
+      yield* until(() => localRegistry.get(ownerAccess) === "Reading")
+      const html = yield* drawnBy(tab)
+      expect(html).toContain(noRoom)
+      expect(buttons(html)).toContain("Retry")
+      MutableRef.set(device.access, "Writing")
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      const after = yield* drawnBy(tab)
+      expect(after).not.toContain("no room")
+      expect(buttons(after)).not.toContain("Retry")
+    })
+  )
+
   // Breaks when the page calls a last save saved work, or refuses an edit before the worker had the chance to try it.
   it.live(
     "shows the last save, and tries an edit all the same",
@@ -438,8 +467,8 @@ describe("a device without room", () => {
     })
   )
 
-  // Breaks when the page takes the worker's access from its own note on the last save, which a refused edit leaves out:
-  // the words on sharing would promise that the file is being sent.
+  // Breaks when the page calls the save under a refused edit the last save, or offers its Retry while it works. Breaks
+  // too when the words on sharing do not hear of the full disk: they would promise that the file is being sent.
   it.live(
     "knows that the worker cannot write beside a refused edit, and that it can again after its Retry",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -453,10 +482,19 @@ describe("a device without room", () => {
       })
       tab.runtime.send(typed(device))
       yield* tab.opened
-      expect(seen(tab)).toMatchObject({ retry: true, lastSaveOnly: false })
       expect(localRegistry.get(ownerAccess)).toBe("Reading")
+      const refused = "Not saved. Check free space and retry. The previous save is still on this device."
+      expect(seen(tab)).toMatchObject({ says: O.some(refused), retry: true })
+      // The refused value is on screen, so nothing there is the last save, and the words say once what to do.
+      const html = yield* drawnBy(tab)
+      expect(html).toContain(refused)
+      expect(html).not.toMatch(/This is your last save|This device has no room/u)
+      expect(A.filter(buttons(html), Str.startsWith("Re"))).toEqual(["Retry save", "Reopen last save"])
       makesRoomFor({ device, which: Command.guards.Continue })
       O.map(retryOf(tab), tab.runtime.send)
+      const working = yield* drawnBy(tab)
+      expect(working).toContain("Saving on this device…")
+      expect(A.filter(buttons(working), Str.startsWith("Re"))).toEqual([])
       yield* tab.opened
       expect(seen(tab)).toMatchObject({ retry: false, lastSaveOnly: false })
       expect(localRegistry.get(ownerAccess)).toBe("Writing")

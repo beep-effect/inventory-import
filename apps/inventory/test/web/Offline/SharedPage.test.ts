@@ -91,7 +91,6 @@ const drawn = Effect.fnUntraced(function* (input: {
     access,
     draft: O.liftPredicate(draft, () => !gone),
     asks: O.none(),
-    lastSaveOnly: false,
     busy: false,
     message: O.none(),
     retry: O.none()

@@ -67,8 +67,6 @@ export type View = Data.TaggedEnum<{
     readonly draft: O.Option<Draft>
     /** What the person has to answer before there is a draft. */
     readonly asks: O.Option<Question>
-    /** The browser had no room to open the draft for writing, so this is the last save. An edit is still tried. */
-    readonly lastSaveOnly: boolean
     readonly busy: boolean
     readonly message: O.Option<string>
     readonly retry: O.Option<Operation>
@@ -281,7 +279,6 @@ const retire = () => {
   localRegistry.set(kept, O.none())
 }
 const shared = () => localRegistry.get(sharing)
-const hasLastSaveOnly = () => localRegistry.get(ownerAccess) === "Reading"
 /**
  * The keyboard's focus has reached the file choice. It goes there once for each question the person leaves.
  *
@@ -386,7 +383,6 @@ const publish = (input: {
   readonly access: Access
   readonly draft: O.Option<Draft>
   readonly message: O.Option<string>
-  readonly lastSaveOnly: boolean
 }) => {
   show(
     View.Workspace({
@@ -602,7 +598,7 @@ const read = (input: {
         if ("problem" in error) {
           settleFocus({ asks: O.none(), draft: O.none(), sheet: input.sheet })
           fileNote = O.some(error.problem + " " + error.todo)
-          publish({ access, draft: O.none(), message: fileNote, lastSaveOnly: false })
+          publish({ access, draft: O.none(), message: fileNote })
         } else hide(error)
       },
       onSuccess: (restored) => {
@@ -627,8 +623,7 @@ const read = (input: {
         const aboutFile = O.firstSomeOf([settleGone({ restored, access }), note, became])
         fileNote = O.orElse(aboutFile, () => fileNote)
         const message = O.firstSomeOf([aboutFile, unsaved, said])
-        const lastSaveOnly = O.isSome(draft) && hasLastSaveOnly()
-        show(View.Workspace({ access: accessNow(access), asks, draft, message, lastSaveOnly, busy: false, retry }))
+        show(View.Workspace({ access: accessNow(access), asks, draft, message, busy: false, retry }))
         nameOmitted()
         goOn()
         lookAtImport()
@@ -961,16 +956,12 @@ const reconciled = Effect.fnUntraced(function* (
     readonly saved: O.Option<Saved>
     readonly message: O.Option<string>
     readonly failed: boolean
-    /** Whether the worker has that save open without room to write. A refused change says so in its own words. */
-    readonly lastSaveOnly: boolean
   },
   OfflineRefusal
 > {
   const { owner, said, saving, unsaved } = input
   const result = yield* Effect.result(saving)
-  if (Result.isSuccess(result))
-    // A press that changed nothing is answered as saved too, also by a worker without room to write.
-    return { saved: O.some(result.success), message: said, failed: false, lastSaveOnly: hasLastSaveOnly() }
+  if (Result.isSuccess(result)) return { saved: O.some(result.success), message: said, failed: false }
   const { failure } = result
   if (!mayBeSaved(failure)) return yield* failure
   const saved = yield* owner.send(operation(Command.cases.Read.make({}))).pipe(
@@ -982,12 +973,12 @@ const reconciled = Effect.fnUntraced(function* (
     )
   )
   const failed = O.isNone(saved) || O.exists(saved.value.draft, unsaved)
-  if (failed) return { saved, message: failure.pipe(whyNotSaved, O.some), failed, lastSaveOnly: false }
+  if (failed) return { saved, message: failure.pipe(whyNotSaved, O.some), failed }
   const restored = { asks: O.none(), draft: O.flatMap(saved, ({ draft }) => draft) }
   const message = O.orElse(stillSaid({ restored, said, before: O.none() }), () =>
     O.some("Reopened the latest save on this device.")
   )
-  return { saved, message, failed, lastSaveOnly: hasLastSaveOnly() }
+  return { saved, message, failed }
 })
 
 const press = (input: {
@@ -1003,7 +994,7 @@ const press = (input: {
   const token = generation
   const save = Effect.gen(function* () {
     if (O.isSome(shared())) yield* recordPress(enrollment)
-    const { failed, lastSaveOnly, message, saved } = yield* reconciled({
+    const { failed, message, saved } = yield* reconciled({
       owner,
       said,
       saving,
@@ -1018,7 +1009,6 @@ const press = (input: {
           access: accessNow(access),
           asks: O.none(),
           draft: O.some(draft),
-          lastSaveOnly: false,
           busy: false,
           message,
           retry
@@ -1032,7 +1022,7 @@ const press = (input: {
     yield* record({ expected: enrollment, draft: stored.value, sharing: reported })
     if (generation !== token) return
     localRegistry.set(kept, unchanged)
-    publish({ access, draft: stored, message, lastSaveOnly })
+    publish({ access, draft: stored, message })
   })
   run(
     save.pipe(

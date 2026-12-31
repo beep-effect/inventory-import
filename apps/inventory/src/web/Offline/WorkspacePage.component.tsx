@@ -60,22 +60,27 @@ import {
   noNewFilesNote
 } from "./SharedWords.data.ts"
 import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
+import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
-type Saving = Workspace & { readonly shared: O.Option<SharedDraft> }
+/** What the page says of the save: the state, how the draft is shared, and whether only the last save could be opened. */
+type Saving = Workspace & { readonly shared: O.Option<SharedDraft>; readonly noRoom: boolean }
 
 /** What a device without room says. A change that waits for its retry is on screen too, so that is no last save. */
 const noRoomNote = ({ retry }: Pick<Workspace, "retry">) =>
   `This device has no room to save. ${O.isSome(retry) ? "" : "This is your last save. "}Free some space, then retry.`
 
+/** The words of a save that was refused for want of room. They name the way on themselves. */
+const refusedForRoom = OfflineRefusal.explain(OfflineRefusal.make({ reason: "Save" }))
+
 /** A message can outlive the room on the device, and does not hide that there is none. */
 const messageNow = ({
   busy,
-  lastSaveOnly,
+  noRoom,
   retry,
   said
-}: Pick<Workspace, "busy" | "lastSaveOnly" | "retry"> & { readonly said: string }) =>
-  lastSaveOnly && !busy ? `${said} ${noRoomNote({ retry })}` : said
+}: Pick<Saving, "busy" | "noRoom" | "retry"> & { readonly said: string }) =>
+  noRoom && !busy && said !== refusedForRoom ? `${said} ${noRoomNote({ retry })}` : said
 
 function restingMessage({ access, asks, draft, shared }: Saving) {
   if (O.isSome(asks)) return null
@@ -84,16 +89,16 @@ function restingMessage({ access, asks, draft, shared }: Saving) {
 }
 
 function saveMessage(input: Saving) {
-  const { busy, draft, lastSaveOnly, message, retry } = input
-  if (O.isSome(message)) return messageNow({ busy, lastSaveOnly, retry, said: message.value })
+  const { busy, draft, message, noRoom, retry } = input
+  if (O.isSome(message)) return messageNow({ busy, noRoom, retry, said: message.value })
   if (busy) return O.isSome(draft) ? "Saving on this device…" : "Working on this device…"
-  if (lastSaveOnly) return noRoomNote({ retry })
+  if (noRoom) return noRoomNote({ retry })
   return restingMessage(input)
 }
 
 /** The ways on after a save that did not happen. None while the page works. */
-function SaveAgain({ state }: { readonly state: Workspace }) {
-  const { access, busy, lastSaveOnly, retry } = state
+function SaveAgain({ noRoom, state }: { readonly noRoom: boolean; readonly state: Workspace }) {
+  const { access, busy, retry } = state
   if (busy) return null
   if (O.isSome(retry))
     return (
@@ -106,7 +111,7 @@ function SaveAgain({ state }: { readonly state: Workspace }) {
         </Button>
       </>
     )
-  return lastSaveOnly ? (
+  return noRoom ? (
     <Button size="sm" variant="outline" onClick={() => openWorkspace("Local")}>
       Retry
     </Button>
@@ -114,15 +119,17 @@ function SaveAgain({ state }: { readonly state: Workspace }) {
 }
 
 function SaveStatus({ state }: { readonly state: Workspace }) {
-  const { asks, busy } = state
+  const { asks, busy, draft } = state
+  // The worker says so by itself too: a write of the feed or of the sender can be refused while nobody presses.
+  const noRoom = useAtomValue(ownerAccess) === "Reading" && O.isSome(draft)
   const shared = useAtomValue(sharing)
   const unchanged = useAtomValue(kept)
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 pt-3 text-sm sm:px-9" role="status">
-      {saveMessage({ ...state, shared })}
+      {saveMessage({ ...state, noRoom, shared })}
       {O.isSome(asks) && !busy ? <span className="sr-only">{questionHeading(asks.value)}</span> : null}
       {O.isSome(unchanged) ? <span>{keptWords[unchanged.value]}</span> : null}
-      <SaveAgain state={state} />
+      <SaveAgain noRoom={noRoom} state={state} />
     </div>
   )
 }
