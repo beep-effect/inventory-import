@@ -32,7 +32,7 @@ import { MemberKey } from "@inventory/kernel/Member"
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import { OfflineIndex } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
-import type { offlineCleanup } from "../../../src/web/Shell/Shell.atoms.ts"
+import type { offlineCleanup, signOutHere, signOutSaid } from "../../../src/web/Shell/Shell.atoms.ts"
 import type { Page } from "../support/page.ts"
 import { answerAt, nobody, openPage, pageStart, signedInAs } from "../support/page.ts"
 import { preparedRow, recordOf } from "../support/preparedRecord.ts"
@@ -70,6 +70,7 @@ afterEach(() => {
   MutableRef.set(requests, 0)
   loaded.mockClear()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 /** A browser database that opens empty and tells which databases were deleted. */
@@ -111,6 +112,8 @@ interface Opened {
   readonly kept: Record<string, string>
   readonly registry: AtomRegistry.AtomRegistry
   readonly cleanup: typeof offlineCleanup
+  /** The two buttons that sign out: the one in the menu, and the one of a page without an organization. */
+  readonly ways: { readonly signOutSaid: typeof signOutSaid; readonly signOutHere: typeof signOutHere }
   /** Presses Sign out and gives what the page asks about, if anything. */
   readonly presses: Effect.Effect<Unsent>
   /** Answers that question with a yes. */
@@ -169,7 +172,7 @@ const opened = Effect.fnUntraced(function* (input: {
       return AsyncResult.isSuccess(result) && !result.waiting
     })
   })
-  return { cleans, cleanup: shell.offlineCleanup, confirms, deleted, kept, marks, page, presses, registry }
+  return { cleans, cleanup: shell.offlineCleanup, confirms, deleted, kept, marks, page, presses, registry, ways: shell }
 })
 
 const dana = signedInAs({ who: "Dana", organization: "Prairie" })
@@ -287,6 +290,27 @@ describe("a sign-out in a prepared browser", () => {
       yield* Deferred.succeed(answered, undefined)
       yield* Fiber.join(first)
       expect([MutableRef.get(requests), t.page.left, t.deleted]).toEqual([1, ["/"], databasesOf(scope)])
+    }, Effect.scoped)
+  )
+
+  // Breaks when one of the two buttons waits for the server without a word: the person presses again, or walks away.
+  it.live.each(["signOutSaid", "signOutHere"] as const)(
+    "says that it is signing out until the server answers, by %s",
+    Effect.fnUntraced(function* (way): Effect.fn.Return<void, never, Scope.Scope> {
+      const answered = yield* Deferred.make<void>()
+      MutableRef.set(leaves, Deferred.await(answered))
+      const t = yield* opened({ answer: dana, record: O.none() })
+      const { toast } = yield* Effect.promise(() => import("@inventory/ui/components/toast"))
+      const says = vi.spyOn(toast, "loading").mockReturnValue("leaving")
+      const ends = vi.spyOn(toast, "dismiss")
+      t.registry.mount(t.ways[way])
+      t.registry.set(t.ways[way], undefined)
+      yield* until(() => MutableRef.get(requests) === 1)
+      expect([says.mock.calls, ends.mock.calls]).toEqual([[["Signing out"]], []])
+      yield* Deferred.succeed(answered, undefined)
+      yield* until(() => A.isReadonlyArrayNonEmpty(t.page.left))
+      yield* until(() => A.isReadonlyArrayNonEmpty(ends.mock.calls))
+      expect(ends.mock.calls).toEqual([["leaving"]])
     }, Effect.scoped)
   )
 

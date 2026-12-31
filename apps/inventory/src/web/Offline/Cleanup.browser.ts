@@ -277,9 +277,10 @@ export const fencePrivate = (session: Departing): Effect.Effect<PrivateFence, Of
  *
  * **Details**
  *
- * With nobody signed in, a sign-out whose end was not known did happen, and its files go. The account that is signed in
- * did not leave: the note of its sign-out goes, unless `isLeaving` says that this page is signing it out now. Files that
- * were marked for removal are erased unless they are its own.
+ * With nobody signed in, a sign-out whose end was not known is taken as done, and its files go. The session may also
+ * have ended by itself after a sign-out that was refused. The account that is signed in did not leave: the note of its
+ * sign-out goes, unless `isLeaving` says that this page is signing it out now. Files that were marked for removal are
+ * erased unless they are its own.
  *
  * **Gotchas**
  *

@@ -301,6 +301,13 @@ export const signInSaid = Atom.fn(
     })
 )
 
+// Without a limit: the answer may still end the session, so nobody could say yet that the person is signed in.
+const leavingSaid = (forgetProgress: Effect.Effect<void>) =>
+  Effect.suspend(() => {
+    const leaving = toast.loading("Signing out")
+    return signOutAfter(forgetProgress).pipe(Effect.ensuring(Effect.sync(() => toast.dismiss(leaving))))
+  })
+
 /**
  * Signing out; a refusal is said, and the person stays signed in.
  * @category programs
@@ -308,11 +315,7 @@ export const signInSaid = Atom.fn(
 export const signOutSaid = Atom.fn((_: void, get) =>
   askBeforeSignOut({
     get,
-    run: (forgetProgress) =>
-      Effect.suspend(() => {
-        const leaving = toast.loading("Signing out")
-        return signOutAfter(forgetProgress).pipe(Effect.ensuring(Effect.sync(() => toast.dismiss(leaving))))
-      }),
+    run: leavingSaid,
     refused: (problem) => Effect.sync(() => toastError(problem, { lead: O.some("You are still signed in.") }))
   })
 )
@@ -324,7 +327,7 @@ export const signOutSaid = Atom.fn((_: void, get) =>
 export const signOutHere = Atom.fn((_: void, get) =>
   askBeforeSignOut({
     get,
-    run: signOutAfter,
+    run: leavingSaid,
     refused: (problem) =>
       Effect.logWarning("Signing out was refused").pipe(Effect.annotateLogs("error.type", problem.name))
   })
