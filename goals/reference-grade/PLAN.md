@@ -498,14 +498,14 @@ before the re-rating. The browser check with two reviewers was not repeated.
 ## What waits on other goals
 
 The re-rating waits for the first five. The commit under review should hold no half-moved goal. Where each stands was
-read at `6b557a82a2` on December 29.
+read at `08520d3378` on December 30, together with the change that closes offline-import-sharing.
 
 | Waits for | What it gives this goal | Where it stands |
 | --- | --- | --- |
 | [inventory-comparison-feed](../inventory-comparison-feed/PLAN.md) | The offline review's copy of the stored items, finished. Nothing half moved at the commit under review | done, 2026-12-30 |
 | [offline-import-sharing](../offline-import-sharing/PLAN.md) | A draft made offline becomes one shared import. Nothing half moved at the commit under review | done, 2026-12-30 |
-| [offline-import-readiness](../offline-import-readiness/PLAN.md) | A real file opened offline, and the limits measured. Nothing half moved at the commit under review | active. Steps 1 and 2 are done, 3 to 9 are `todo` |
-| [check-relevance](../check-relevance/PLAN.md) | Settled rules for which checks a change starts, and the reading that judges them | active. Step 6, the reading after, is `todo` |
+| [offline-import-readiness](../offline-import-readiness/PLAN.md) | A real file opened offline, and the limits measured. Nothing half moved at the commit under review | active. Steps 0 to 4 are done, 5 to 9 are `todo` |
+| [check-relevance](../check-relevance/PLAN.md) | Settled rules for which checks a change starts, and the reading that judges them | active. Step 6, the reading after, is `doing` |
 | [five-minute-jobs](../five-minute-jobs/PLAN.md) | Settled CI jobs, each p95 at most 300 seconds, and the census that judges them | active. Steps 2 and 3 are `doing`, 4 is `todo` |
 | [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) | The review's acts on the model, so the bridge "D1 wins and it is logged" is gone and nothing at the reference point is half moved | done, 2026-12-29 |
 | [repository-acceptance](../repository-acceptance/PLAN.md#closing-review-december-15) | The two reviewers' journey and the staging import with its take-back | Completion gate passed on December 16 |
