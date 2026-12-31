@@ -2226,6 +2226,20 @@ export const reviewScreen = {
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-04",
       reviewed: false
+    }),
+    ProposesScored: modelEntry({
+      text: "{$who} propone {$value}.",
+      sourceHash: "68415689e41885e4acaf907b61860a020bbc7e8b92d5c218018c23391bb4826b",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    ScoreLikelyRight: modelEntry({
+      text: "{$percent}% de probabilidad de que sea correcto",
+      sourceHash: "6dbda208c9d8e250d4102f74572d14de111c274838df130a8b1d3e2ec82350ed",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
     })
   },
   "es-MX": {}

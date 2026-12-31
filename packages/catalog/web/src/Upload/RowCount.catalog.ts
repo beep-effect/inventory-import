@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
+import { modelEntry } from "@beep/locale/Entry"
 
 import { $I } from "../internal/identity.ts"
 
@@ -49,6 +50,21 @@ export const rowCountBook = {
     Saving:
       ".input {$count :integer}\n.match $count\n1 {{Saving 1 row on this device…}}\n* {{Saving {$count} rows on this device…}}"
   },
-  es: {},
+  es: {
+    InSheet: modelEntry({
+      text: ".input {$count :integer}\n.match $count\n1 {{1 fila}}\n* {{{$count} filas}}",
+      sourceHash: "e0d740161e54bfffdda86c5a0d9f162b9e09387cdab6bb41058bb6c481bc8643",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    Saving: modelEntry({
+      text: ".input {$count :integer}\n.match $count\n1 {{Guardando 1 fila en este dispositivo…}}\n* {{Guardando {$count} filas en este dispositivo…}}",
+      sourceHash: "86412a86fd1561751729e19b7e4a5fc04ccdd15555a067caee7ff8df21011080",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    })
+  },
   "es-MX": {}
 } satisfies Book<typeof RowCount>

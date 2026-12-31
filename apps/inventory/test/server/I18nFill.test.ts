@@ -17,6 +17,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { Project, SyntaxKind } from "ts-morph"
@@ -249,6 +250,29 @@ export const book = { cases: {}, en: words(), es: {}, "es-MX": {} }
       )
       const markerExists = yield* fs.exists(marker)
       expect(markerExists).toBe(false)
+    })
+  )
+  it.effect(
+    "passes over a book that is only said in English, exported or not",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed, NodeServices.NodeServices | Scope.Scope> {
+      const { app } = yield* namedCatalog({
+        catalog: catalogPath,
+        sources: {
+          [catalogPath]: `const role = { cases: {}, en: { admin: "an Admin" }, englishOnly: true, es: {}, "es-MX": {} }
+export const mail = { cases: {}, en: { Added: "You were added" }, englishOnly: true, es: {}, "es-MX": {} }
+export const screen = { cases: {}, en: { Ready: "Ready" }, es: {}, "es-MX": {} }
+`
+        }
+      })
+      const rows = yield* catalogRows().pipe(built(app))
+      expect(A.map(rows, ({ key }) => key)).toEqual([catalogPath + "#screen.Ready"])
+    })
+  )
+  it.effect(
+    "reads every catalog of this repository, so a fill never stops at one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed, NodeServices.NodeServices | Scope.Scope> {
+      const rows = yield* catalogRows().pipe(built(App.inFolder(new URL("../..", import.meta.url).pathname)))
+      expect(A.filter(rows, ({ key }) => Str.includes("Notice.catalog.ts#noticeTexts")(key))).toEqual([])
     })
   )
   it.effect(

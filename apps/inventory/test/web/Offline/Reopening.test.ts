@@ -7,13 +7,17 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as TestClock from "effect/testing/TestClock"
 
 import { afterEach, vi } from "vitest"
 
@@ -396,6 +400,32 @@ describe("a device without room", () => {
       yield* tab.opened
       expect(seen(tab)).toEqual({ page: "Draft", says: O.none(), retry: false, lastSaveOnly: false })
       expect(A.last(device.commands)).toEqual(O.some(pressed.command))
+    })
+  )
+})
+
+describe("an edit without an answer", () => {
+  // Breaks when the open page says what a locked one does: that a retry shows what is saved. The page has just read
+  // that, and its Retry sends the edit again.
+  it.effect(
+    "is called not saved once the page read the save before it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      // The page opens on the browser's clock. From then on it has the test's, which may not be behind.
+      const now = TestClock.withLive(Clock.currentTimeMillis)
+      yield* now.pipe(Effect.flatMap(TestClock.setTime))
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      yield* now.pipe(Effect.flatMap(TestClock.setTime))
+      const { installPageRuntime } = yield* Effect.promise(() => import("@beep/browser/PageRuntime"))
+      const clock = yield* Clock.Clock
+      installPageRuntime(ManagedRuntime.make(Layer.succeed(Clock.Clock, clock)))
+      const request = device.holdRequest()
+      tab.runtime.send(typed(device))
+      yield* request.reached
+      yield* TestClock.adjust("3 minutes")
+      yield* tab.opened
+      const says = O.some("Not saved. Your last change is still in this tab.")
+      expect(seen(tab)).toEqual({ page: "Draft", says, retry: true, lastSaveOnly: false })
     })
   )
 })

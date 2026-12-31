@@ -17,7 +17,7 @@ import { modelEntry } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { Role, roleWithArticle } from "./Role.schema.ts"
+import { Role } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -85,6 +85,45 @@ export declare namespace AccessReason {
     | { readonly _tag: "RoleNow"; readonly held: Role.Encoded; readonly organization: string }
     | { readonly _tag: "LeftNow"; readonly organization: string }
 }
+
+/**
+ * The role a member holds now, as the sentence about it names it.
+ *
+ * **Details**
+ *
+ * English says the role with its article. Spanish says it after "el rol de", without one.
+ *
+ * @category constants
+ */
+export const heldRoles = {
+  cases: Role,
+  en: { viewer: "a viewer", editor: "an editor", admin: "an admin" },
+  es: {
+    viewer: modelEntry({
+      text: "visor",
+      sourceHash: "4b9a9c0251e936c755c5f6d4d11d949a31156de4b05e66c899fcd5c612dbd640",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    editor: modelEntry({
+      text: "editor",
+      sourceHash: "090d1d868124e3641d61a07287bcd00770e33a64581c722b5978aae9e180b092",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    admin: modelEntry({
+      text: "administrador",
+      sourceHash: "dfd7b79676483643cf1da04defb4bdacace288ec2d08b86ed2f4e917a0855b74",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-31",
+      reviewed: false
+    })
+  },
+  "es-MX": {}
+} satisfies Book<typeof Role>
+
 /**
  * Messages explaining why a request needs a different sign-in or organization.
  *
@@ -194,11 +233,25 @@ export const accessReasons = {
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-05",
       reviewed: false
+    }),
+    RoleNow: modelEntry({
+      text: "Ahora tiene el rol de {$held} en {$organization}. Esto requiere el rol de administrador: pida ayuda a un administrador de allí.",
+      sourceHash: "bf3e894017886565c0d596ec6d56652e372a70b9a36358fc0d78b0f9005917c3",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    LeftNow: modelEntry({
+      text: "Ya no es miembro de {$organization}, por lo que esta acción no se realizó.",
+      sourceHash: "6b849689333195cab726b437c422d7b27dacb0f231636249a1fc506af4c2c6ca",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
     })
   },
   "es-MX": {},
   parameters: {
-    held: ({ value }) => roleWithArticle(value)
+    held: ({ value, say }) => say(value, heldRoles)
   }
 } satisfies Book<typeof AccessReason>
 /**
