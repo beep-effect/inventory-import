@@ -112,11 +112,15 @@ export const browser = Effect.gen(function* () {
       const one = { lands: yield* Deferred.make<void>(), ended: yield* Deferred.make<void>() }
       out.push(one)
       const behind = (yield* Ref.get(rowsOnTheWay)) ? 1 : 0
+      const through = yield* Ref.get(historyThrough)
       return yield* sender.ImportReview(...asked).pipe(
         Effect.tap(Deferred.await(one.lands)),
         Effect.map((read) =>
           Struct.assign(read, {
-            place: DraftPlace.make({ change: read.place.change - behind, standing: read.place.standing })
+            place: DraftPlace.make({
+              change: Math.min(read.place.change - behind, through),
+              standing: read.place.standing
+            })
           })
         ),
         Effect.tap(
@@ -265,8 +269,8 @@ export const browser = Effect.gen(function* () {
     /** While true, a history asked for without a save's receipt is from before the newest step. */
     historyBehind,
     /**
-     * The last change the undo history reaches. It stops before a group act whose rows are still on their way, whatever
-     * was saved after it and whichever save it waits for.
+     * The last change the undo history reaches, and a review too: the server gives both one place. It stops before a
+     * group act whose rows are still on their way, whatever was saved after it and whichever save they wait for.
      */
     historyThrough,
     /** How many times the undo history was asked for. */

@@ -99,11 +99,25 @@ interface SavedAct {
 
 const newestSavedOf = perKey((_id: ImportId) => Atom.make<SavedAct>({ change: 0, commits: [] }).pipe(Atom.keepAlive))
 
-/** The steps the member can undo and redo on an import, as the model has them, and how far they reach. */
+/** The change the review on screen holds. */
+const changeShown = ({ registry, id }: PageImport): number =>
+  importReviewOf(id)
+    .peek(registry)
+    .pipe(O.match({ onNone: () => 0, onSome: ({ place }) => place.change }))
+
+/**
+ * The steps the member can undo and redo on an import, as the model has them, and how far they reach: to the newest of
+ * them, or to the change of the review on screen as they were asked for where that is later. The server gives reviews
+ * and histories one place, so a step missing from an answer that reaches past it is not the member's to undo.
+ */
 const reviewHistoryOf = perKey((id: ImportId) =>
   catalogModel.queried(
-    (client, { registry }) =>
-      readReviewHistory({ client, importId: id, atLeast: registry.get(newestSavedOf(id)).commits }),
+    (client, { registry }) => {
+      const shown = changeShown({ registry, id })
+      return readReviewHistory({ client, importId: id, atLeast: registry.get(newestSavedOf(id)).commits }).pipe(
+        Effect.map((read) => Struct.assign(read, { reaches: Num.max(read.reaches, shown) }))
+      )
+    },
     { keep: "Page", reactivityKeys: catalogKeys.importRead(id) }
   )
 )
@@ -111,8 +125,8 @@ const reviewHistoryOf = perKey((id: ImportId) =>
 const nothingOffered = ReviewHistory.make({ undo: [], redo: [] })
 
 /**
- * The history where it holds the newest act this tab saved, as its own steps show. That it was asked for with the act's
- * receipt is not enough: it still stops before a group act whose rows are on their way.
+ * The history where it reaches the newest act this tab saved. That it was asked for with the act's receipt is not
+ * enough: it still stops before a group act whose rows are on their way.
  */
 const heldHistoryOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
@@ -177,12 +191,6 @@ const besideAskedOf = perKey((_id: ImportId) =>
   )
 )
 
-/** The change the review on screen holds. */
-const changeShown = ({ registry, id }: PageImport): number =>
-  importReviewOf(id)
-    .peek(registry)
-    .pipe(O.match({ onNone: () => 0, onSome: ({ place }) => place.change }))
-
 /**
  * Asks for the undo history as it is now, whatever is known of the one asked for last.
  *
@@ -208,6 +216,15 @@ export const savedBeside = ({ registry, id, ...saved }: PageImport & SavedAct): 
   MutableRef.update(registry.get(besideAskedOf(id)), Struct.assign({ history: saved.change }))
   askHistory({ registry, id })
 }
+
+/**
+ * Takes the newest saved act a tab's queue holds, which another page can have saved: the one before a reload, or a tab
+ * that closed. Its receipt is not kept, so a history asked for can lack the act, and is asked for again until it holds it.
+ *
+ * @category programs
+ */
+export const keptBeside = ({ registry, id, change }: PageImport & Pick<SavedAct, "change">): void =>
+  registry.update(newestSavedOf(id), (saved) => (change > saved.change ? { change, commits: [] } : saved))
 
 /** Whether the undo history asked for last has ended with no use: it failed, or lacks the newest act this tab saved. */
 const historyFellShort = ({ registry, id }: PageImport): boolean => {
