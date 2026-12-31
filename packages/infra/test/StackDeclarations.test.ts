@@ -834,6 +834,7 @@ layer(
           GivenLocalSettings,
           offlineSettings({
             origin: "http://127.0.0.1:4456",
+            offered: true,
             feed: O.some(Redacted.make("synthetic feed"))
           })
         )
@@ -854,7 +855,7 @@ layer(
   )
 
   it.effect(
-    "leaves the setting of the feed out of an offline preview that has none",
+    "leaves the feed out of an offline preview that has none, and turns offline import off where it is not offered",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RenderError,
@@ -863,11 +864,16 @@ layer(
       yield* localInventory.pipe(
         Effect.provideService(ServeProductionBuild, true),
         Effect.provideService(OfflinePreview, O.some({ root: "/synthetic", port: 4456 })),
-        Effect.provideService(GivenLocalSettings, offlineSettings({ origin: "http://127.0.0.1:4456", feed: O.none() }))
+        Effect.provideService(
+          GivenLocalSettings,
+          offlineSettings({ origin: "http://127.0.0.1:4456", offered: false, feed: O.none() })
+        )
       )
       const stack = yield* Alchemy.Stack
       const operators = yield* readSecret(websiteEnv(stack).AUTH_OPERATOR_EMAILS)
       expect(operators).toBe("priya@example-works.test")
+      const offered = yield* readSecret(websiteEnv(stack).OFFLINE_IMPORT)
+      expect(offered).toBe("off")
       expect(websiteEnv(stack)).not.toHaveProperty("INVENTORY_FEED")
       expect(modelEnv(stack)).not.toHaveProperty("INVENTORY_FEED")
     })
