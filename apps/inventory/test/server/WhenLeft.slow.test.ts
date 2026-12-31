@@ -54,8 +54,8 @@ import { pressed } from "./support/press.ts"
 import { endedInterrupted, recordingTracer } from "./support/spans.ts"
 import { upload } from "./support/upload.ts"
 
-/** The model's live reads a Confirm makes: of an import's rows, and of its state. */
-const liveReads: ReadonlyArray<unknown> = ["ImportReview", "ImportStatus.get"]
+/** The model's live reads a Confirm makes: of a member's own steps, once its rows are written, and of its state. */
+const liveReads: ReadonlyArray<unknown> = ["MySteps", "ImportStatus.get"]
 
 /** When a span ended with an answer, and none while it runs or when it failed or was stopped. */
 const answeredAt = (span: Tracer.NativeSpan): O.Option<bigint> =>
@@ -219,10 +219,12 @@ it.live(
     expect(left()).toBe(true)
     MutableRef.set(leaveAt, O.none())
     // Nothing of the Confirm was stopped. (The model's side of a live read ends as interrupted when its caller closes
-    // it after the answer: the wait for the model's rows, `ImportReview`, host-18, and the reads of the import's state,
+    // it after the answer: the wait for the model's rows, `MySteps`, host-18, and the reads of the import's state,
     // `ImportStatus.get`, before and after the write.)
     const mine = A.drop(spans, before)
     expect(A.filter(mine, (span) => endedInterrupted(span) && !answeredLiveRead({ span, spans: mine }))).toEqual([])
+    // Neither the upload's finish nor the Confirm works out a whole review only to wait for the rows.
+    expect(A.filter(spans, (span) => span.attributes.get("rpc.method") === "ImportReview")).toEqual([])
     // The press, as the handler's own span says it.
     const confirmChecked = lastOf({ spans, name: "imports.confirmChecked" })
     assertTrue(O.isSome(confirmChecked), "no span named imports.confirmChecked")

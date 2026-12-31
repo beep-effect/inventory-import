@@ -1,3 +1,4 @@
+import { assertDefined } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 
 import * as React from "react"
@@ -35,6 +36,22 @@ const action = {
   emptyAction: null
 }
 
+/** The import button's own tag. Its class list names `disabled:` styles whether or not it can be pressed. */
+const importButton = (markup: string): string => {
+  const tag = /<button[^>]*data-import-button[^>]*>/.exec(markup)?.[0]
+  assertDefined(tag)
+  return tag
+}
+
+/** The attribute itself, never a class that names it. */
+const turnedOff = / disabled=""/
+
+it("can be pressed while nothing is held or written", () => {
+  const button = importButton(draw(h(ReviewImportAction, action)))
+  expect(button).toContain("disabled:")
+  expect(button).not.toMatch(turnedOff)
+})
+
 it("shows both the ready and excluded row counts on the import button", () => {
   expect(draw(h(ReviewImportAction, action))).toContain("Import 3, skip 2")
 })
@@ -51,14 +68,14 @@ it("requires a person for a direct import and leaves a dialog opener available f
 it("disables the button and keeps the in-progress count visible while the import is being written", () => {
   const markup = draw(h(ReviewImportAction, { ...action, importing: true }))
   expect(markup).toContain("Importing 3")
-  expect(markup).toContain("disabled")
+  expect(importButton(markup)).toMatch(turnedOff)
 })
 
 it("disables the button and keeps its own words while an import is held and nothing is written", () => {
   const markup = draw(h(ReviewImportAction, { ...action, importHeld: true }))
   expect(markup).toContain("Import 3, skip 2")
   expect(markup).not.toContain("Importing")
-  expect(markup).toContain("disabled")
+  expect(importButton(markup)).toMatch(turnedOff)
 })
 
 it("replaces a finished import button with the caller's next step", () => {

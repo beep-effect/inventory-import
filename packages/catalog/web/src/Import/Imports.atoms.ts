@@ -17,6 +17,8 @@ import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
+import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -31,6 +33,7 @@ import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-cont
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import type { WholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
 import { wholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { Open } from "@inventory/catalog-domain/Import/Import.state"
@@ -41,7 +44,7 @@ import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMa
 import type * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
 import type { PassOutcome } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
-import { apiNow, apiRuntime, invalidate, outlivesThePage, press } from "@inventory/client/Api.runtime"
+import { apiNow, apiRuntime, invalidate, later, outlivesThePage, press } from "@inventory/client/Api.runtime"
 import { newRequestId } from "@inventory/client/Call.runtime"
 import { member as memberAtom } from "@inventory/client/Member.atoms"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
@@ -304,6 +307,23 @@ export const atLeastShown = (input: {
   })
 }
 
+/** The requests for the review that have left: how many, and the page's look at it the last one left in. */
+interface ReviewsLeft {
+  readonly count: number
+  readonly look: unknown
+}
+const reviewsLeft = perKey((_id: ImportId) =>
+  Atom.make(() => MutableRef.make<ReviewsLeft>({ count: 0, look: null })).pipe(Atom.keepAlive)
+)
+
+/**
+ * The page's look at the review now: the registry's node of its read, a new one each time the page takes the read up
+ * again. What changes the import is heard (`catalogKeys.import`) only while it stands, though the answer is kept.
+ * Compared by reference only.
+ */
+const reviewLook = (input: { readonly registry: AtomRegistry.AtomRegistry; readonly id: ImportId }): unknown =>
+  input.registry.getNodes().get(importReviewOf(input.id))
+
 /**
  * The review projected from the model, with every stored item it compares, waiting for any match receipt from this page.
  *
@@ -311,13 +331,108 @@ export const atLeastShown = (input: {
  */
 export const importReviewOf = perKey((id: ImportId) =>
   catalogModel.queried(
-    (client, get, atLeast) => wholeReview({ client, importId: id, atLeast: atLeastShown({ id, get, atLeast }) }),
+    (client, get, atLeast) => {
+      const { registry } = get
+      return Effect.sync(() =>
+        MutableRef.update(registry.get(reviewsLeft(id)), ({ count }) => ({
+          count: count + 1,
+          look: reviewLook({ registry, id })
+        }))
+      ).pipe(
+        Effect.andThen(
+          Effect.suspend(() => wholeReview({ client, importId: id, atLeast: atLeastShown({ id, get, atLeast }) }))
+        )
+      )
+    },
     {
       reactivityKeys: catalogKeys.import(id),
       keep: "Page"
     }
   )
 )
+
+/** The count of matches a review was read at: the latest of the matchings it names. */
+const matchingRead = (read: WholeReview): number =>
+  A.reduce(read.columnsAt, 0, (latest, { matching }) => Num.max(latest, matching))
+
+/** What a follower hears of an import, and how it tells that a review holds it. */
+interface ReviewFollower {
+  readonly get: Atom.AtomContext
+  readonly id: ImportId
+  /** The mark a review has reached, of the kind the follower hears. */
+  readonly reached: (read: WholeReview) => number
+}
+
+/** The newest mark heard and not yet looked for in an answer, and how many requests had left when it was heard. */
+interface MarkWaiting {
+  readonly mark: number
+  readonly left: number
+}
+
+/**
+ * Takes each mark a mounted follower hears of an import, and asks for the review again where the page does not hold it.
+ *
+ * **Details**
+ *
+ * A request that is out is let finish: its answer is compared with the newest mark heard meanwhile, and the review is
+ * asked for once more only where the answer is behind it. A request that left after a mark was heard is that mark's
+ * one request, whoever asked for it and however it ends: a failure after it is left to the read's `back`. An answer the
+ * page held before the follower was mounted is asked for again whatever it has reached, and so is one whose request
+ * left in an earlier look: what changed in between was not heard.
+ *
+ * **Gotchas**
+ *
+ * Only for what carries a number the review names. An item changed elsewhere, the writing's progress and a suggestion
+ * have none: they ask with `askImportAgain`.
+ *
+ * @category constructors
+ */
+export const followedReview = ({ get, id, reached }: ReviewFollower): ((mark: number) => void) => {
+  const { registry } = get
+  const review = importReviewOf(id)
+  const left = registry.get(reviewsLeft(id))
+  let waiting = O.none<MarkWaiting>()
+  let landsHere = false
+  let mounted = true
+  /** Whether the answer landed in this look at the review, and has reached the mark. */
+  const holds = ({
+    now,
+    mark
+  }: {
+    readonly now: AsyncResult.AsyncResult<WholeReview, unknown>
+    readonly mark: number
+  }): boolean =>
+    landsHere &&
+    MutableRef.get(left).look === reviewLook({ registry, id }) &&
+    AsyncResult.isSuccess(now) &&
+    reached(now.value) >= mark
+  const settle = (): void => {
+    if (!mounted || O.isNone(waiting)) return
+    const now = registry.get(review)
+    if (now.waiting || AsyncResult.isInitial(now)) return
+    const heard = waiting.value
+    waiting = O.none()
+    const askedSince = MutableRef.get(left).count > heard.left
+    if (!askedSince && !holds({ now, mark: heard.mark })) registry.refresh(review)
+  }
+  get.subscribe(
+    review,
+    (now) => {
+      if (now.waiting) landsHere = true
+      // After the read has let go of an answer a screen gave it: what is compared is the answer that landed.
+      else if (O.isSome(waiting)) later(registry, settle)
+    },
+    { immediate: true }
+  )
+  get.addFinalizer(() => {
+    mounted = false
+  })
+  return (next) => {
+    const mark = waiting.pipe(O.match({ onNone: () => next, onSome: (before) => Num.max(before.mark, next) }))
+    waiting = O.some({ mark, left: MutableRef.get(left).count })
+    later(registry, settle)
+  }
+}
 
 /**
  * Asks again for an import, and for its review where the page holds one.
@@ -336,7 +451,7 @@ export const askImportAgain = ({
 }
 
 /**
- * Refresh projected match details for a match confirmed in this or another tab.
+ * Refresh projected match details for a match confirmed in this or another tab, where the review read does not hold it.
  *
  * @category constructors
  */
@@ -344,6 +459,7 @@ export const followMatchReviewOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
       let last = O.none<number>()
+      const heard = followedReview({ get, id, reached: matchingRead })
       get.subscribe(
         importMatching.shown(id),
         (reported) => {
@@ -355,7 +471,7 @@ export const followMatchReviewOf = perKey((id: ImportId) =>
           O.map(matching, (next) => {
             if (O.exists(last, (previous) => previous === next)) return
             last = matching
-            get.registry.refresh(importReviewOf(id))
+            heard(next)
           })
         },
         { immediate: true }
