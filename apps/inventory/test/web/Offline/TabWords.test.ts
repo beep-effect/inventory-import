@@ -303,6 +303,26 @@ describe("what the page says when it checks the access by itself", () => {
     })
   )
 
+  // Breaks when the page goes on asking for a file that the check has just found this browser may not be given.
+  it.live(
+    "goes with the file choice it speaks of",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.keepsFiles, false)
+      yield* chooses(tab)
+      const says = O.some('"yard.xlsx" was not kept on this device. Free some space, then choose the file again.')
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "File choice", says })
+      MutableRef.set(device.site, { kind: "Granted", role: "editor", noNewFiles: true })
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "File choice", says: O.none() })
+    })
+  )
+
   // Breaks when a page that works without a draft hands on its progress: "Reading rows…" would stay on the screen.
   it.live(
     "is not the progress of a file that was being read",

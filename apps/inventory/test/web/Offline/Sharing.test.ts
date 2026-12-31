@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -26,6 +27,7 @@ import { Command, SharingCommand } from "@inventory/catalog-local/Draft"
 import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { howToShare, staysHere } from "../../../src/web/Offline/SharedWords.data.ts"
 import { sharingSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
+import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import { confirmedImport } from "../support/confirmedImport.ts"
 import type { SiteAnswer } from "../support/device.ts"
@@ -252,6 +254,27 @@ describe("a browser prepared before the site stopped offering offline import", (
       yield* checkAgain(tab)
       yield* choose(tab)
       expect(chosen(device)).toHaveLength(1)
+    })
+  )
+
+  // Breaks when the page that is left sends the person to a preparation which the site refuses.
+  it.live(
+    "promises no new preparation once its offline access was turned off",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice({ empty: true })
+      MutableRef.set(device.site, switchedOff)
+      const tab = yield* openTab({ online: true })
+      tab.runtime.forgetWorkspace()
+      const { View, localRegistry, view } = tab.runtime
+      const says = () =>
+        View.$match(localRegistry.get(view), {
+          Opening: () => "",
+          Workspace: () => "",
+          Locked: ({ problem }) => OfflineRefusal.explain(problem)
+        })
+      yield* until(() => Str.isNonEmpty(says()))
+      expect(says()).toBe("This browser is not prepared for offline import. The Prepare page says whether it can be.")
+      assertNone(device.row())
     })
   )
 

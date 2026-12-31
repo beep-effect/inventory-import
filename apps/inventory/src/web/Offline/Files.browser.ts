@@ -48,6 +48,7 @@ import {
   recover,
   savedFirst,
   sheetInstead,
+  sheetRefused,
   sheetSavedFirst,
   sheetToAsk
 } from "./Recovery.rules.ts"
@@ -261,8 +262,7 @@ export interface Restored {
 const nothing: Restored = { draft: O.none(), asks: O.none(), note: O.none() }
 const opened = (draft: Draft): Restored => ({ ...nothing, draft: O.some(draft) })
 
-const fileGone = (takes: TakesFiles) =>
-  `The browser cleared your file before it was read. You can ${nextStep(takes).again}.`
+const fileGone = (takes: TakesFiles) => `The browser cleared your file before it was read. ${nextStep(takes).again}`
 
 /** What was said of sharing beside the choice of one file. It never speaks for another. */
 interface Promised {
@@ -383,7 +383,7 @@ const refused = Effect.fnUntraced(function* (
   const { draft, sharing } = yield* readDraft(owner)
   if (O.isSome(draft)) return yield* openRead({ ...input, draft: draft.value, sharing })
   const asks = O.map(sheetInstead(refusal), (left) => Question.Sheet({ ...left, draftId }))
-  if (O.isSome(asks)) return { ...nothing, asks, note: O.some(problem.problem + " " + problem.todo) }
+  if (O.isSome(asks)) return { ...nothing, asks, note: O.some(sheetRefused({ problem, noNewFiles })) }
   yield* forgetUnread({ expected, draftId })
   return yield* Effect.fail(chooseAgain({ problem, noNewFiles }))
 })

@@ -132,6 +132,14 @@ export const howToReplaceOnline =
   " To use another file, turn off offline access, which deletes this copy and its changes. Then import online."
 
 /**
+ * Added where a file was refused and only the online import is left. The reader's own advice speaks of choosing the file
+ * again, which this browser no longer offers.
+ *
+ * @category constants
+ */
+export const onlineSays = " If something in the file has to change, the online import says what."
+
+/**
  * What a change to the account does to the files on this device, said on the Prepare screen.
  *
  * @category constants
@@ -168,7 +176,7 @@ export const fileChoiceNote =
  * @category constants
  */
 export const noNewFilesNote =
-  "Importing without a connection is turned off, so no new file can be chosen here. You can import your file online. Turn off offline access to remove what this browser keeps for it."
+  "Importing without a connection is turned off, so no new file can be chosen here. With edit access, you can import your file online. Turn off offline access to remove what this browser keeps for it."
 
 /**
  * What a browser that clears its data costs the person: only what the server has not received.

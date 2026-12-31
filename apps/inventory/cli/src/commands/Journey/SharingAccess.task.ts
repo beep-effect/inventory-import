@@ -47,7 +47,8 @@ const fileName = "ownership.csv"
 const otherAccount = "other-account.csv"
 const otherOrganization = "other-organization.csv"
 const ended = /This membership ended\./
-const withoutCopy = /This membership ended\.|This browser is not prepared\.|Another tab checked access again/
+const withoutCopy =
+  /This membership ended\.|This browser is not prepared for offline import\.|Another tab checked access again/
 const paused = /Sending is paused because your access changed\./
 
 /** Count the requests this browser sends from now on that would put work of a draft on the site. */

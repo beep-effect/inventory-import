@@ -16,7 +16,7 @@ export interface TakesFiles {
 }
 
 /**
- * The next step, in words that end a sentence.
+ * The next step, each as a sentence of its own.
  *
  * @category models
  */
@@ -30,9 +30,17 @@ export interface NextStep {
 /**
  * Choose a file here, or import it online where this browser takes no new one.
  *
+ * **Details**
+ *
+ * The online import needs edit access, and the sentence says so instead of leaving it out for some readers: a message
+ * can stay on screen while the person's access changes.
+ *
  * @category formatting
  */
 export const nextStep = ({ noNewFiles }: TakesFiles): NextStep =>
   noNewFiles
-    ? { again: "import the file online", another: "import another file online" }
-    : { again: "choose the file again", another: "choose another file" }
+    ? {
+        again: "With edit access, you can import it online.",
+        another: "With edit access, you can import another file online."
+      }
+    : { again: "Choose it again.", another: "You can choose another file." }

@@ -20,6 +20,7 @@ import type { LocalFile } from "@inventory/catalog-web/Reading/values/LocalFile.
 
 import type { TakesFiles } from "./NextFile.rules.ts"
 import { nextStep } from "./NextFile.rules.ts"
+import { onlineSays } from "./SharedWords.data.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import type { Prepared } from "./values/Prepared.value.ts"
 
@@ -267,20 +268,32 @@ export const letGoElsewhere = (fileName: string): string => `“${fileName}” w
 export const chosenFirst = (fileName: string): string =>
   `“${fileName}” was not kept, because another tab had already chosen a file.`
 
-const thenDo = ({ problem, words }: { readonly problem: FileProblem; readonly words: string }): FileProblem =>
-  FileProblem.make(Struct.assign(problem, { todo: `${problem.todo} ${words}` }))
+const advise = ({ problem, todo }: { readonly problem: FileProblem; readonly todo: string }): FileProblem =>
+  FileProblem.make(Struct.assign(problem, { todo }))
 
 /**
- * The refusal of a file that is gone from this device. It always ends in choosing the file again, or in importing it
- * online where this browser takes no new file. What has to change in the file itself is said either way.
+ * The refusal of a file that is gone from this device. It always ends in choosing the file again. Where this browser
+ * takes no new file, the online import takes the place of the reader's advice, which speaks of choosing.
  *
  * @category getters
  */
 export const chooseAgain = (input: TakesFiles & { readonly problem: FileProblem }): FileProblem => {
   const { noNewFiles, problem } = input
-  const { again } = nextStep(input)
-  if (noNewFiles) return thenDo({ problem, words: `This browser takes no new file, so ${again}.` })
-  return /choose/iu.test(problem.todo) ? problem : thenDo({ problem, words: `Then ${again}.` })
+  if (noNewFiles) return advise({ problem, todo: `${nextStep(input).again}${onlineSays}` })
+  if (/choose/iu.test(problem.todo)) return problem
+  return advise({ problem, todo: `${problem.todo} Then choose the file again.` })
+}
+
+/**
+ * What the page says of a sheet that was refused, beside the other sheets of its workbook.
+ *
+ * @category formatting
+ */
+export const sheetRefused = (input: TakesFiles & { readonly problem: FileProblem }): string => {
+  const { noNewFiles, problem } = input
+  return noNewFiles
+    ? `${problem.problem} Pick another sheet. With edit access, you can also mend the file and import it online.`
+    : `${problem.problem} ${problem.todo}`
 }
 
 /**
@@ -309,5 +322,5 @@ export const notSaved = (input: TakesFiles & { readonly fileName: string; readon
     problem: input.wasRead
       ? `The rows of "${input.fileName}" were not saved on this device, and nothing half saved is left.`
       : `"${input.fileName}" was not kept on this device.`,
-    todo: `Free some space, then ${nextStep(input).again}.`
+    todo: input.noNewFiles ? nextStep(input).again : "Free some space, then choose the file again."
   })

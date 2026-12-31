@@ -106,7 +106,7 @@ describe("a confirmed import whose copy is gone", () => {
     "names the online import where this browser takes no new file",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const closed = yield* drawn({ delivery: unsent, confirmed: "Copy gone", access: { noNewFiles: true } })
-      expect(closed).toContain("The copy on this device is gone. You can import another file online.")
+      expect(closed).toContain("The copy on this device is gone. With edit access, you can import another file online.")
       expect(closed).not.toMatch(/choose another file/iu)
       const open = yield* drawn({ delivery: unsent, confirmed: "Copy gone" })
       expect(open).toContain("The copy on this device is gone. You can choose another file.")

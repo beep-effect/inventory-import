@@ -40,6 +40,7 @@ import {
   howToReplaceOnline,
   howToShare,
   lateWords,
+  onlineSays,
   staysHere,
   uploadKeyReused
 } from "./SharedWords.data.ts"
@@ -259,8 +260,12 @@ export const choiceLines = (input: {
     byNeed
   )
 
-const fileRefused = (reason: SharingRefusal): string =>
-  FileProblem.is(reason) ? `${reason.problem} ${reason.todo}` : uploadKeyReused
+const fileRefused = ({ noNewFiles, reason }: TakesFiles & { readonly reason: SharingRefusal }): string => {
+  if (!FileProblem.is(reason)) return `${uploadKeyReused}${noNewFiles ? howToReplaceOnline : howToReplace}`
+  return noNewFiles
+    ? `${reason.problem}${howToReplaceOnline}${onlineSays}`
+    : `${reason.problem} ${reason.todo}${howToReplace}`
+}
 
 /** Added to a sentence that promises something, while nothing is being sent. */
 const onceOnline = (sending: boolean): string =>
@@ -304,7 +309,7 @@ export const staysPrivate = ({ state, told }: { readonly state: SharingState; re
  * @category formatting
  */
 export const copyGoneSentence = (takes: TakesFiles): string =>
-  `The import was confirmed and its Result was read on this device, so the copy here is gone. You can ${nextStep(takes).another}.`
+  `The import was confirmed and its Result was read on this device, so the copy here is gone. ${nextStep(takes).another}`
 
 const staysPrivateSentence = ({ noNewFiles, paused }: TakesFiles & { readonly paused: boolean }): string => {
   if (paused) return `${staysHere}${changesPaused}`
@@ -334,7 +339,7 @@ export const sharingSentence = (input: {
       `On this device for now. It will be shared with colleagues who can see imports.${onceOnline(sending)}`,
     Uploading: () => `Sharing the file. Colleagues can see it once all of it has arrived.${onceOnline(sending)}`,
     Shared: () => `Shared with colleagues who can see imports.${onceOnline(sending)}`,
-    Refused: ({ reason }) => `Not shared. ${fileRefused(reason)}${noNewFiles ? howToReplaceOnline : howToReplace}`
+    Refused: ({ reason }) => `Not shared. ${fileRefused({ reason, noNewFiles })}`
   })
 }
 

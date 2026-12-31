@@ -13,6 +13,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
+import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
@@ -93,6 +94,18 @@ describe("where the draft is", () => {
     })
     expect(refused).toContain("deletes this copy and its changes. Then import online.")
     expect(refused).not.toContain("prepare")
+    // Breaks when the reader's advice, which speaks of choosing here, stands beside the online import.
+    const problem = FileProblem.make({
+      kind: "Unreadable",
+      fileName: "a.csv",
+      problem: "The file is damaged.",
+      todo: "Save it again and choose the file again."
+    })
+    const state = SharingState.cases.Refused.make({ reason: problem })
+    expect(says({ state, noNewFiles: true })).toBe(
+      "Not shared. The file is damaged. To use another file, turn off offline access, which deletes this copy and its changes. Then import online. If something in the file has to change, the online import says what."
+    )
+    expect(says({ state })).toContain("The file is damaged. Save it again and choose the file again. To use another")
   })
 
   // Breaks when the page says that something is on its way while nothing is sent.

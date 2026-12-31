@@ -404,6 +404,7 @@ const fileOf = ({ asks, draft }: Pick<Restored, "asks" | "draft">) =>
 interface Before extends Pick<Restored, "asks" | "draft"> {
   readonly said: O.Option<string>
   readonly scope: string
+  readonly noNewFiles: boolean
 }
 
 /**
@@ -413,7 +414,13 @@ interface Before extends Pick<Restored, "asks" | "draft"> {
 const beforeCheck = (): O.Option<Before> =>
   workspace().pipe(
     O.filter(({ busy, draft, retry }) => O.isNone(retry) && (!busy || O.isSome(draft))),
-    O.map(({ access, asks, draft, message }) => ({ asks, draft, said: message, scope: access.row.enrollment.scope }))
+    O.map(({ access, asks, draft, message }) => ({
+      asks,
+      draft,
+      said: message,
+      scope: access.row.enrollment.scope,
+      noNewFiles: access.noNewFiles
+    }))
   )
 
 /**
@@ -744,7 +751,11 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     )
     // Another member's words are not said here.
     const before = O.filter(shown, ({ scope }) => scope === enrollment.scope)
-    const said = O.flatMap(before, (page) => page.said)
+    // Without a draft the words may tell the person to choose a file here, which holds only while the site says the same.
+    const said = before.pipe(
+      O.filter(({ draft, noNewFiles }) => O.isSome(draft) || noNewFiles === access.noNewFiles),
+      O.flatMap((page) => page.said)
+    )
     yield* read({ owner, access, file: O.none(), sheet: O.none(), retry, said, before })
   })
   run(

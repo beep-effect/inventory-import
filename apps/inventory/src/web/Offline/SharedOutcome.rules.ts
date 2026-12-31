@@ -128,7 +128,7 @@ export const copySentence = (
     readonly uncertain: boolean
   }
 ): string => {
-  if (input.gone) return `The copy on this device is gone. You can ${nextStep(input).another}.`
+  if (input.gone) return `The copy on this device is gone. ${nextStep(input).another}`
   if (!input.editable) return "The copy stays on this device while your access is read only."
   return input.uncertain
     ? "The copy stays on this device until the import has answered every choice."

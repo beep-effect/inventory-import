@@ -53,7 +53,7 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
     OfflineReason.match(problem.reason, {
       Browser: () =>
         "Offline import works in Chrome, Edge and similar browsers. Importing online works in this one. Nothing was stored on this device.",
-      Unprepared: () => "This browser is not prepared. Sign in online and choose Prepare this browser.",
+      Unprepared: () => "This browser is not prepared for offline import. The Prepare page says whether it can be.",
       Locked: () => "Your draft is locked. Check access online to open it again.",
       Expired: () => "Offline access ended. Your work is still here. Check access online.",
       Clock: () => "The device clock moved back. Check access online before reopening your work.",

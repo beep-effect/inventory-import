@@ -128,8 +128,22 @@ describe("the page once the site offers offline import no more", () => {
       const closed = yield* page({ access: { noNewFiles: true } })
       const open = yield* page({})
       expect([/type="file"/u.test(closed), /type="file"/u.test(open)]).toEqual([false, true])
-      expect(closed).toContain("You can import your file online.")
+      expect(closed).toContain("With edit access, you can import your file online.")
       expect(buttons(closed)).toEqual([off])
+    })
+  )
+
+  // Breaks when a viewer is told that they can import, or an editor who paused is told less than another editor.
+  it.effect.each([
+    { who: "a viewer", access: { editable: false, paused: true } },
+    { who: "an editor whose changes are paused", access: { editable: true, paused: true } }
+  ])(
+    "says to $who what importing online needs",
+    Effect.fnUntraced(function* ({ access }): Effect.fn.Return<void> {
+      const html = yield* page({ access: { ...access, noNewFiles: true } })
+      expect(html).toContain("With edit access, you can import your file online.")
+      expect(html).not.toMatch(/(?<!With edit access, )you can import/iu)
+      expect(html).toContain("Import online")
     })
   )
 
@@ -141,7 +155,7 @@ describe("the page once the site offers offline import no more", () => {
       const asks = O.some(Question.Sheet({ draftId: "one", fileName: "yard.xlsx", sheets, suggested: O.none() }))
       const html = yield* page({ state: { asks }, access: { noNewFiles: true } })
       expect(buttons(html)).toEqual([off, "Read this sheet", "Remove this file"])
-      expect(html).not.toContain("You can import your file online.")
+      expect(html).not.toContain("you can import your file online.")
     })
   )
 })

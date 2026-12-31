@@ -167,7 +167,7 @@ describe("the copy of a draft whose import was confirmed", () => {
       yield* until(() => O.isSome(messageOf(tab)))
       expect(messageOf(tab)).toEqual(
         O.some(
-          "The import was confirmed and its Result was read on this device, so the copy here is gone. You can import another file online."
+          "The import was confirmed and its Result was read on this device, so the copy here is gone. With edit access, you can import another file online."
         )
       )
     })
