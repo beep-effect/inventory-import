@@ -17,6 +17,7 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { registryOf } from "@inventory/client/Api.atoms"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import {
   PageHeader,
   PageHeaderActions,
@@ -26,6 +27,7 @@ import {
 } from "@inventory/ui/PageHeader.component"
 import { Button } from "@inventory/ui/components/button"
 
+import { sheetRead } from "../Import/ImportWords.rules.ts"
 import { matchControls } from "./MatchControls.atoms.ts"
 import { matchBindingOf, matchRowOf, matchRowsOf } from "./MatchTable.atoms.ts"
 import { MatchTable, MatchTableNotices } from "./MatchTable.component.tsx"
@@ -56,6 +58,7 @@ export interface OfflineMatchProps {
 export function OfflineMatch(props: OfflineMatchProps) {
   const { table, choices } = props
   const registry = useAtomValue(registryOf)
+  const words = useAtomValue(readerWording)
   const mapping = matchColumns({ table, choices })
   const rows = A.map(mapping, (entry) => matchRowOf({ entry, table }))
   const missing = A.map(
@@ -80,7 +83,14 @@ export function OfflineMatch(props: OfflineMatchProps) {
         <PageHeaderContent>
           <PageHeaderTitle>Match columns</PageHeaderTitle>
           <PageHeaderLine>
-            {table.fileName} · {matched} of {mapping.length} fields matched
+            {A.join(
+              [
+                table.fileName,
+                ...O.toArray(sheetRead({ words, table })),
+                `${matched} of ${mapping.length} fields matched`
+              ],
+              " · "
+            )}
           </PageHeaderLine>
         </PageHeaderContent>
         <PageHeaderActions>

@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
@@ -23,6 +24,7 @@ import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import {
   PageHeader,
@@ -37,6 +39,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import { Input } from "@inventory/ui/components/input"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
+import { sheetRead } from "../Import/ImportWords.rules.ts"
 import { NotImportedColumnsLine } from "../Import/NotImportedColumns.component.tsx"
 import { InventoryCopy, checkPending, offlineReview, provisionalReasons } from "./OfflineComparison.rules.ts"
 import { moneyText } from "./ReviewBody.rules.ts"
@@ -221,6 +224,7 @@ const syncLine = ({ copy, shared }: Pick<OfflineReviewProps, "copy" | "shared">)
  */
 export function OfflineReview(props: OfflineReviewProps) {
   const { table, choices, copy, decisions, edit, onLeave, onType } = props
+  const words = useAtomValue(readerWording)
   const disabled = props.busy || !props.editable
   const formatters = englishReviewFormatters
   const storedItems = InventoryCopy.$is("Answered")(copy) ? copy.answer.items : []
@@ -246,6 +250,10 @@ export function OfflineReview(props: OfflineReviewProps) {
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>Review {table.fileName}</PageHeaderTitle>
+          {O.match(sheetRead({ words, table }), {
+            onNone: () => null,
+            onSome: (sheet) => <PageHeaderLine>{sheet}</PageHeaderLine>
+          })}
           <PageHeaderLine>
             {syncLine({ copy, shared: props.shared })} Provisional totals · {counts.rows} rows ·{" "}
             {moneyText({ formatters, text: sums.readyStockValue })} ready stock
