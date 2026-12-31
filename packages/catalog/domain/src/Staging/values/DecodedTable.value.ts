@@ -30,12 +30,12 @@ const BoundedRows = O.match(O.fromUndefinedOr(StagedTable.fields.rows.ast.checks
 })
 
 /**
- * A `StagedTable` made from rows the store's read or the upload's pieces have just decoded.
+ * A staged file made from rows that are decoded already, which it keeps instead of building them again.
  *
  * **When to use**
  *
- * Use where a whole file's rows are in hand as `StagedRow` values and are put under their head. Use `StagedTable.make`
- * for rows written by hand.
+ * Use where the store's read or the upload's pieces have just decoded a whole file's rows as `StagedRow` values. Use
+ * `StagedTable.make` for rows written by hand.
  *
  * **Details**
  *
@@ -71,6 +71,7 @@ const BoundedRows = O.match(O.fromUndefinedOr(StagedTable.fields.rows.ast.checks
  * ```
  *
  * @see {@link StagedTable} for the schema that checks the rows too
+ * @see {@link DecodedTable.Encoded} for the head's fields and the decoded `rows` a caller supplies
  * @category models
  */
 export class DecodedTable extends S.Opaque<StagedTable, { readonly brand: unique symbol }>()(
