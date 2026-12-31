@@ -112,7 +112,7 @@ const readings = Effect.fnUntraced(function* (input: {
   readonly runs: number
 }): Effect.fn.Return<void, Failure, Services | Scope.Scope> {
   const { runs, wanted } = input
-  const site = yield* pageSite(wanted.items)
+  const site = yield* pageSite(wanted)
   const one = readingOf({ site, wanted }).pipe(
     Effect.flatMap((reading) => printed(FileReading.Json.encodeEffect(reading)))
   )

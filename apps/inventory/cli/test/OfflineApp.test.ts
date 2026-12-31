@@ -1,5 +1,5 @@
 /**
- * What the site of an offline rehearsal is started with. The command that would start it is kept and refused, so no
+ * What the site with offline import is started with. The command that would start it is kept and refused, so no
  * site runs.
  *
  * @packageDocumentation
@@ -32,7 +32,7 @@ for (const { what, offers, given } of [
 ])
   // Breaks when a site takes the feed from the shell that runs the journey.
   it.effect(
-    `starts a rehearsal that offers ${what}, whatever the shell says`,
+    `starts a site that offers ${what}, whatever the shell says`,
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const started = MutableRef.make(A.empty<ChildProcess.Command>())
       const spawner = ChildProcessSpawner.make((command) =>

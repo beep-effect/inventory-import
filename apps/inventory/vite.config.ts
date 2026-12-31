@@ -42,7 +42,6 @@ interface BuildSettings {
   readonly previewOrigin: string | undefined
   readonly previewCompression: boolean
   readonly bundleReport: boolean
-  readonly migrations: string | undefined
   readonly servedByAlchemy: boolean
   readonly localState: string | undefined
 }
@@ -54,7 +53,6 @@ const buildSettings = (mode: string): BuildSettings => {
     "INVENTORY_PREVIEW_ORIGIN",
     "BUNDLE_REPORT",
     "ALCHEMY_CLOUDFLARE_VITE_INJECTED",
-    "INVENTORY_OFFLINE_MIGRATIONS",
     "INVENTORY_LOCAL_STATE"
   ])
   return {
@@ -64,7 +62,6 @@ const buildSettings = (mode: string): BuildSettings => {
     previewOrigin: env["INVENTORY_PREVIEW_ORIGIN"],
     previewCompression: env["PREVIEW_COMPRESSION"] !== "off",
     bundleReport: env["BUNDLE_REPORT"] === "1",
-    migrations: env["INVENTORY_OFFLINE_MIGRATIONS"],
     // The Alchemy development stack injects a Cloudflare plugin with the stack bindings.
     // Starting a second plugin here would start the same Worker twice.
     servedByAlchemy: env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1",
@@ -297,7 +294,7 @@ ${workerPolicy}
  * The offline page is a build of its own, run inside the site's: the page, its service worker and its workers.
  * In one build with the site they would share chunks, and the first screen would carry the offline page's modules.
  */
-const offlineBuild = ({ mode, settings }: { readonly mode: string; readonly settings: BuildSettings }) =>
+const offlineBuild = (mode: string) =>
   Effect.promise(() =>
     build({
       configFile: false,
@@ -321,7 +318,7 @@ const offlineBuild = ({ mode, settings }: { readonly mode: string; readonly sett
           }
         }
       },
-      worker: { format: "es", plugins: () => [privateWorker(trialMigrations({ mode, settings }))] }
+      worker: { format: "es", plugins: () => [privateWorker()] }
     })
   ).pipe(Effect.map((built) => ("output" in built ? built.output : [])))
 
@@ -352,16 +349,14 @@ interface Emitted {
  */
 const offlineSet = Effect.fnUntraced(function* ({
   mode,
-  settings,
   own,
   fail
 }: {
   readonly mode: string
-  readonly settings: BuildSettings
   readonly own: ReadonlyArray<string>
   readonly fail: Fail
 }): Effect.fn.Return<ReadonlyArray<Emitted>, PlatformError.PlatformError | S.SchemaError, FileSystem.FileSystem> {
-  const files = yield* offlineBuild({ mode, settings })
+  const files = yield* offlineBuild(mode)
   const entry = offlineEntry(files)
   if (O.isNone(entry)) return fail("The offline page or its service worker was not built.")
   const { page, worker } = entry.value
@@ -391,15 +386,11 @@ const offlineSet = Effect.fnUntraced(function* ({
 })
 
 // Vite emits worker chunks as assets. Inspect the final HTML and filenames after its HTML plugin finishes.
-const offlineShell = ({ mode, settings }: { readonly mode: string; readonly settings: BuildSettings }): Plugin => ({
+const offlineShell = (mode: string): Plugin => ({
   name: "inventory:offline-shell",
   apply: "build",
   applyToEnvironment: (environment) => environment.name === "client",
   enforce: "post",
-  buildStart() {
-    if (settings.migrations !== undefined && !trialMigrations({ mode, settings }))
-      this.error("INVENTORY_OFFLINE_MIGRATIONS is only for the offline journeys' build. Unset it and build again.")
-  },
   generateBundle: {
     order: "post",
     handler(_options, bundle) {
@@ -411,7 +402,7 @@ const offlineShell = ({ mode, settings }: { readonly mode: string; readonly sett
         Str.startsWith("offline-import/")
       )
       return Effect.runPromise(
-        offlineSet({ mode, settings, own, fail }).pipe(
+        offlineSet({ mode, own, fail }).pipe(
           Effect.map(A.forEach((file) => this.emitFile({ type: "asset", ...file }))),
           Effect.provide(NodeServices.layer)
         )
@@ -420,15 +411,8 @@ const offlineShell = ({ mode, settings }: { readonly mode: string; readonly sett
   }
 })
 
-/**
- * Whether the private database gets the disposable migrations of the upgrade journey. They would change the work people
- * keep, so only the journeys' own build mode takes the setting.
- */
-const trialMigrations = ({ mode, settings }: { readonly mode: string; readonly settings: BuildSettings }): boolean =>
-  mode === "offline-rehearsal" && settings.migrations === "trial"
-
 // Check the modules actually emitted by the worker build, after resolution and tree shaking.
-const privateWorker = (trial: boolean): Plugin => {
+const privateWorker = (): Plugin => {
   const database = MutableRef.make(false)
   return {
     name: "inventory:private-worker",
@@ -442,15 +426,6 @@ const privateWorker = (trial: boolean): Plugin => {
       if (!MutableRef.get(database)) return null
       const name = "offline-import/assets/[name]-[hash]"
       return { ...options, entryFileNames: `${name}.js`, chunkFileNames: `${name}.js`, assetFileNames: `${name}.[ext]` }
-    },
-    resolveId(source, importer) {
-      if (
-        trial &&
-        source === "./internal/migrations.ts" &&
-        O.exists(O.fromUndefinedOr(importer), Str.endsWith("/catalog/local/src/Database.main.ts"))
-      )
-        return fileURLToPath(new URL("../../packages/catalog/local/test/BrowserUpgrade.ts", import.meta.url))
-      return undefined
     },
     generateBundle(_options, bundle) {
       const ids = A.flatMap(R.values(bundle), (file) => (file.type === "chunk" ? file.moduleIds : []))
@@ -469,8 +444,6 @@ const privateWorker = (trial: boolean): Plugin => {
       ]) {
         if (!A.some(ids, Str.includes(dependency))) return this.error("Private worker is missing " + dependency)
       }
-      if (trial !== A.some(ids, Str.endsWith("/catalog/local/test/BrowserUpgrade.ts")))
-        return this.error("Only the disposable journey can include migration fixtures.")
       this.info("Verified the private database worker and its browser dependencies.")
     }
   }
@@ -591,12 +564,11 @@ const firstLoad = {
 /** The configuration for one run of Vite, given the names `.dev.vars` sets. */
 const configFor = ({ mode, local }: { readonly mode: string; readonly local: ReadonlyArray<string> }): UserConfig => {
   const settings = buildSettings(mode)
-  const trial = trialMigrations({ mode, settings })
   return {
     plugins: [
       ...bundleReport(settings),
       usedSourcesOnly("web.main.tsx"),
-      offlineShell({ mode, settings }),
+      offlineShell(mode),
       separateWebsiteRuntime(),
       compressPreview(settings),
       react(),
@@ -624,7 +596,7 @@ const configFor = ({ mode, local }: { readonly mode: string; readonly local: Rea
     // the one a file needs.
     worker: {
       format: "es",
-      plugins: () => [privateWorker(trial)]
+      plugins: () => [privateWorker()]
     }
   }
 }
