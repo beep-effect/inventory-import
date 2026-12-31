@@ -131,7 +131,11 @@ device that lost its last save still makes one import of the file.
 
 ## How large a draft can be
 
-The number of cells decides. These are single readings in Chromium on one Linux machine, not a promise for others:
+An import takes 3,000 rows at most, offline as online, and the reader refuses a longer file before anything is saved.
+A draft saved before that limit may hold up to 50,000 rows and still opens.
+
+How long a person waits goes by the number of cells. These are single readings in Chromium on one Linux machine, not a
+promise for others. Those above 3,000 rows were made before the limit:
 
 | Draft | An edit, until the page rests | Most memory of the page's process |
 | --- | --- | --- |

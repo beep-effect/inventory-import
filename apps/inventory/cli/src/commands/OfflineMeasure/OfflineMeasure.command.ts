@@ -70,12 +70,19 @@ const printed = Effect.fn("OfflineMeasure.printed")(function* (
 })
 
 const sampleRows = 25
+/**
+ * The most rows a file made here has. It is the command's own bound, above what one import takes, so a refusal of a
+ * larger file can be measured too, and a local build with a higher `maxStagedRows` can be read with the same command.
+ */
+const mostRows = 50_000
+/** What a reading past the import limit holds, for the help of each flag that sets rows. */
+const pastLimit = `The app takes ${maxStagedRows} at most: past that the record holds its refusal`
 
 /** Each measured edit changes a row of its own: one, nine more and one from a second tab. */
 const editedRows = 11
 const enoughRows = Flag.filter(
-  Num.between({ minimum: editedRows, maximum: maxStagedRows }),
-  () => `Give a row count from ${editedRows} to ${maxStagedRows}: a run edits ${editedRows} rows.`
+  Num.between({ minimum: editedRows, maximum: mostRows }),
+  () => `Give a row count from ${editedRows} to ${mostRows}: a run edits ${editedRows} rows.`
 )
 
 const sampleFile = Effect.fnUntraced(function* (
@@ -127,7 +134,7 @@ const readings = Effect.fnUntraced(function* (input: {
 }, Effect.scoped)
 
 const repeatFlag = Flag.Int("rows").pipe(
-  Flag.withDescription("Repeat the sample's rows until there are so many, each with a SKU of its own"),
+  Flag.withDescription(`Repeat the sample's rows until there are so many, each with a SKU of its own. ${pastLimit}`),
   enoughRows,
   Flag.withDefault(sampleRows)
 )
@@ -143,13 +150,13 @@ const sampleCommand = Command.make(
   Command.withDescription("Measure the clean sample on the offline page and print one JSON record a run"),
   examples([
     { words: "", does: "Prints the times, peak memory and stored bytes of the clean sample" },
-    { words: "--rows 5000", does: "Measures its rows repeated to 5,000, each with a SKU of its own" },
+    { words: "--rows 3000", does: "Measures its rows repeated to 3,000, each with a SKU of its own" },
     { words: "--items 1000", does: "Measures it beside a copied inventory of 1,000 items" }
   ])
 )
 
 const rowsFlag = Flag.Int("rows").pipe(
-  Flag.withDescription("How many data rows the file has, at most what the reader takes"),
+  Flag.withDescription(`How many data rows the file has. ${pastLimit}`),
   enoughRows
 )
 const columnsFlag = Flag.Int("columns").pipe(
@@ -201,9 +208,9 @@ const fileCommand = Command.make(
 ).pipe(
   Command.withDescription("Measure a synthetic file on the offline page and print one JSON record a run"),
   examples([
-    { words: "--rows 50000", does: "Measures a CSV of 50,000 short rows" },
-    { words: "--rows 50000 --full --upgrade", does: "Measures the longest CSV, first saved by the version before" },
-    { words: "--rows 5000 --workbook --runs 3", does: "Measures a workbook of 5,000 rows three times" }
+    { words: "--rows 3000", does: "Measures a CSV of 3,000 short rows, the most one import takes" },
+    { words: "--rows 3000 --full --upgrade", does: "Measures the longest CSV, first saved by the version before" },
+    { words: "--rows 3000 --workbook --runs 3", does: "Measures a workbook of 3,000 rows three times" }
   ])
 )
 
@@ -214,11 +221,10 @@ const itemsFlag = Flag.Int("items").pipe(
 )
 
 const firstFileFlag = Flag.Int("rows").pipe(
-  Flag.filter(
-    Num.between({ minimum: 1, maximum: maxStagedRows }),
-    () => `Give a row count from 1 to ${maxStagedRows}.`
+  Flag.filter(Num.between({ minimum: 1, maximum: mostRows }), () => `Give a row count from 1 to ${mostRows}.`),
+  Flag.withDescription(
+    `Save a first CSV of so many rows on the full disk, instead of editing the sample. No feed. ${pastLimit}`
   ),
-  Flag.withDescription("Save a first CSV of so many rows on the full disk, instead of editing the sample. No feed"),
   Flag.optional
 )
 
@@ -240,7 +246,7 @@ const spaceCommand = Command.make(
   examples([
     { words: "", does: "Prints what a save does when full, with a copied inventory and its feed" },
     { words: "--items 0", does: "Prints the same without a feed" },
-    { words: "--rows 5000", does: "Prints what the first save of a CSV of 5,000 rows does when full" }
+    { words: "--rows 3000", does: "Prints what the first save of a CSV of 3,000 rows does when full" }
   ])
 )
 

@@ -14,7 +14,7 @@ Read on 2026-12-31 for [step 7](../PLAN.md#step-7-the-full-readings), after [the
 - **A file within every limit was refused** when 500 of its rows held more than about 1.5 million characters. [That is repaired](2026-12-31-files-with-many-filled-columns.md).
 - **The widest file can now be saved and edited, but not pleasantly.** 50,000 rows of 145 columns take two and a half minutes to save and over a minute for each edit, with 4.7 GB of memory.
 
-**The size that counts is 3,000 rows.** An import is to take at most 3,000 rows, online and offline. The orchestrator chose this, as the recommended option, when the question to Benjamin had no answer within the hour. It is being built separately, and nothing here changes a limit on rows or cells. The widest file read at that size, 180 columns with every cell filled, took 12.3 seconds to save, 5.2 for an edit and 6.9 to reopen, with a longest wait of 4.2 seconds and a peak of 1.8 GB. The readings at 50,000 rows stay as what was measured. They no longer decide what is offered.
+**The size that counts is 3,000 rows.** [An import takes at most 3,000 rows](../../../decisions/2026-12-31-an-import-takes-3000-rows.md), online and offline. The orchestrator chose this, as the recommended option, when the question to Benjamin had no answer within the hour. [It was built separately](2026-12-31-the-row-limit.md), and nothing on this page changes a limit on rows or cells. To repeat a reading above it, raise `maxStagedRows` in a local build. The widest file read at that size, 180 columns with every cell filled, took 12.3 seconds to save, 5.2 for an edit and 6.9 to reopen, with a longest wait of 4.2 seconds and a peak of 1.8 GB. The readings at 50,000 rows stay as what was measured. They no longer decide what is offered.
 
 ## By the number of cells
 
@@ -98,7 +98,7 @@ A cell gets a new input when its saved value changes. That input keeps the funct
 
 In a snapshot of the page's memory after ten edits of 1,000 rows, 12 drafts were alive before and 3 after: the one on screen, the one React keeps from the drawing before, and one more behind a button's function.
 
-No test guards this, for a test in Node has no page that keeps an input. To repeat the reading: open a review of 10,000 rows in Chromium, change the quantity in ten rows of one page, and take a heap snapshot in the developer tools, which collects first. Its size is the figure above, and the drafts are the objects with `source`, `revision`, `pending` and `redo`. Here a changed copy of the measuring command did the same for the file of `bun run beep app offline-measure file --rows 10000 --columns 15`, and for 1,000 rows. That copy is not in the repository.
+No test guards this, for a test in Node has no page that keeps an input. To repeat the reading: open a review of 10,000 rows in Chromium, in a build with a higher `maxStagedRows`, change the quantity in ten rows of one page, and take a heap snapshot in the developer tools, which collects first. Its size is the figure above, and the drafts are the objects with `source`, `revision`, `pending` and `redo`. Here a changed copy of the measuring command did the same for the file of `bun run beep app offline-measure file --rows 10000 --columns 15`, and for 1,000 rows. That copy is not in the repository.
 
 ## An edit beside many copied items
 

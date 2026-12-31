@@ -280,6 +280,18 @@ describe("a file problem", () => {
     expect(fileProblemTitle("Incomplete", "items")).toBe("The file did not arrive whole")
   })
 
+  // Breaks when the file's own count, the limit or the way on is left out, or a number loses its comma.
+  it("says how many rows the file has, how many one import takes and what to do", () => {
+    expect(fileProblem.tooManyRows({ fileName, rows: 3_001, limit: 3_000 })).toEqual(
+      FileProblem.make({
+        kind: "TooLarge",
+        fileName,
+        problem: '"items.csv" has 3,001 rows. Up to 3,000 can be imported at a time.',
+        todo: "Split it into files of up to 3,000 rows and import them one after another."
+      })
+    )
+  })
+
   it("reports 201 columns and tells the person which columns to delete", () => {
     const problem = fileProblem.tooManyColumns({ fileName, columns: 201 })
     expect(problem).toEqual(

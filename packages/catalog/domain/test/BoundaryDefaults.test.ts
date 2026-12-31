@@ -15,7 +15,7 @@ import { ProposalReading } from "@inventory/catalog-contract/Import/values/Propo
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ProposalGroup } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
-import { maxPart, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxPart, maxStoredRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
@@ -81,11 +81,11 @@ it.effect(
   "keeps the action notice wire case and fits the worst-case escaped value",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const value = Str.repeat(120)("\u0000")
-    const wire = ActionNotice.cases.ActionSet.make({ count: maxStagedRows, value })
+    const wire = ActionNotice.cases.ActionSet.make({ count: maxStoredRows, value })
     const text = yield* ActionNoticeText.decodeEffect(wire)
     const decoded = yield* ActionNoticeText.encodeEffect(text)
     expect(decoded).toEqual(wire)
-    expect(ActionNoticeText.decodeOption({ ...wire, count: maxStagedRows + 1 })).toEqual(O.none())
+    expect(ActionNoticeText.decodeOption({ ...wire, count: maxStoredRows + 1 })).toEqual(O.none())
     expect(ActionNoticeText.decodeOption({ ...wire, value: `${value}x` })).toEqual(O.none())
     expect(ActionNoticeText.encodeOption(Str.repeat(801)("x"))).toEqual(O.none())
     expect(ActionNoticeText.encodeOption('{"_tag":"UnknownAction"}')).toEqual(O.none())

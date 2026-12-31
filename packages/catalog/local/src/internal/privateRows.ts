@@ -16,7 +16,7 @@ import { and, asc, eq, gte } from "drizzle-orm"
 import type { Builders } from "@beep/pglite/Database"
 import { DatabaseFailure } from "@beep/pglite/Database"
 
-import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxStoredRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { FileKind } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
@@ -36,7 +36,7 @@ const stored = Effect.mapError(unreadable)
 const readerOf = FileKind.match({ Csv: () => 1, Xlsx: () => 2 })
 
 // A piece is stored here with its place around its rows. The rows alone may be as long as `maxChunkChars`.
-const maxBodyChars = maxChunkChars + `{"seq":${maxStagedRows},"rows":}`.length
+const maxBodyChars = maxChunkChars + `{"seq":${maxStoredRows},"rows":}`.length
 
 const sourceFrom = Effect.fnUntraced(function* (input: {
   readonly tx: Builders
