@@ -9,15 +9,23 @@ import { afterEach, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { vi } from "vitest"
 
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { changedKey } from "@inventory/access-web/Session/Session.data"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import { Enrollment } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
 
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
+import { OfflineIndex } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
-import { closeTabs, draftOwner as member, openDevice, openTab } from "../support/device.ts"
+import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
+import { closeTabs, draftAccount, draftOwner as member, openDevice, openTab } from "../support/device.ts"
 
 const newest = "/offline-import/shell-new.js"
 
@@ -31,17 +39,23 @@ const preparedBrowser = Effect.gen(function* () {
 })
 
 // The files of the page itself come from a build, which this test has none of.
+const meanwhile = MutableRef.make<Effect.Effect<void>>(Effect.void)
 const installed = vi.hoisted(() => vi.fn<() => boolean>(() => true))
 const forgotten = vi.hoisted(() => vi.fn<(current: string) => void>())
 vi.mock("../../../src/web/Offline/Shell.browser.ts", () => ({
-  prepareShell: Effect.suspend(() =>
-    installed() ? Effect.succeed(newest) : Effect.fail(OfflineRefusal.make({ reason: "OpenElsewhere" }))
+  prepareShell: Effect.suspend(() => MutableRef.get(meanwhile)).pipe(
+    Effect.andThen(
+      Effect.suspend(() =>
+        installed() ? Effect.succeed(newest) : Effect.fail(OfflineRefusal.make({ reason: "OpenElsewhere" }))
+      )
+    )
   ),
   forgetOlderShells: (current: string) => Effect.sync(() => forgotten(current))
 }))
 
 afterEach(() => {
   closeTabs()
+  MutableRef.set(meanwhile, Effect.void)
   installed.mockReset().mockReturnValue(true)
   forgotten.mockReset()
   vi.unstubAllGlobals()
@@ -54,10 +68,7 @@ it.live(
     const { device, prepare } = yield* preparedBrowser
     const before = device.row()
     Object.assign(window.navigator, { userAgentData: { brands: [{ brand: "Another engine" }] } })
-    const problem = yield* prepare({
-      member,
-      view: SessionView.cases.Loading.make({ probablySignedOut: false, error: O.none() })
-    }).pipe(Effect.flip, Effect.orDie)
+    const problem = yield* prepare({ member, view }).pipe(Effect.flip, Effect.orDie)
     expect(problem.reason).toBe("Browser")
     expect(device.asked).toEqual([])
     expect(device.row()).toEqual(before)
@@ -108,6 +119,90 @@ it.live(
     })
     const problem = yield* renew(member).pipe(Effect.flip, Effect.orDie)
     expect(problem.reason).toBe("Unprepared")
+    expect(device.asked).toEqual([])
+    expect(forgotten).not.toHaveBeenCalled()
+  })
+)
+
+const present = <A>(value: A): O.Some<A> => {
+  const some = O.some(value)
+  expect.assert(O.isSome(some))
+  return some
+}
+const view = SessionView.cases.NoOrganization.make({
+  email: present(draftAccount.email.pipe(O.getOrThrow)),
+  organizations: [],
+  features: present(SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false, signUp: "Closed" })),
+  error: O.none()
+})
+const written = (index: OfflineIndex) =>
+  OfflineIndex.Text.encodeEffect(index).pipe(
+    Effect.orDie,
+    Effect.map((text) => window.localStorage.setItem(indexKey, text))
+  )
+const nothingPrepared = Effect.suspend(() => written(OfflineIndex.empty))
+/** What another tab writes in the record while the page's files are on their way. */
+const checkedIn = ({ row, scope }: { readonly row: Prepared; readonly scope: string }) => {
+  const next = Enrollment.make({ ...row.enrollment, scope, grant: SecureRandom.uuidV4Unsafe() })
+  const entry = Prepared.make(Struct.assign(row, { enrollment: next }))
+  return written(OfflineIndex.make({ active: O.some(next.grant), entries: [entry] }))
+}
+
+// Breaks when the grants are compared: a look at the offline page during a long download would end the preparation.
+it.live.each<{ readonly found: string; readonly before: (row: Prepared) => Effect.Effect<void> }>([
+  { found: "opened the offline page", before: () => Effect.void },
+  { found: "prepared the same membership first", before: () => nothingPrepared }
+])(
+  "goes on where another tab $found while the files were on their way",
+  Effect.fnUntraced(function* ({ before }): Effect.fn.Return<void, OfflineRefusal> {
+    const { device, prepare } = yield* preparedBrowser
+    const row = O.getOrThrow(device.row())
+    yield* before(row)
+    MutableRef.set(meanwhile, checkedIn({ row, scope: device.scope }))
+    const { access } = yield* prepare({ member, view })
+    expect(access.row.enrollment.scope).toBe(device.scope)
+    expect(access.row.file).toEqual(O.some(device.draftId))
+    expect(O.map(device.row(), ({ locked }) => locked)).toEqual(O.some(false))
+  })
+)
+
+// Breaks when the record is looked at only after the files: a membership that was just removed would be enrolled again.
+it.live.each<{ readonly found: string; readonly then: (row: Prepared) => Effect.Effect<void> }>([
+  { found: "removed the membership", then: () => nothingPrepared },
+  { found: "turned to another membership", then: (row) => checkedIn({ row, scope: Str.repeat("c", 64) }) }
+])(
+  "prepares nothing where another tab $found while the files were on their way",
+  Effect.fnUntraced(function* ({ then }): Effect.fn.Return<void> {
+    const { device, prepare } = yield* preparedBrowser
+    const change = then(O.getOrThrow(device.row()))
+    const left = MutableRef.make<string | null>(null)
+    MutableRef.set(
+      meanwhile,
+      Effect.andThen(
+        change,
+        Effect.sync(() => MutableRef.set(left, device.index()))
+      )
+    )
+    const problem = yield* prepare({ member, view }).pipe(Effect.flip, Effect.orDie)
+    expect(problem.reason).toBe("Changed")
+    expect(device.index()).toBe(MutableRef.get(left))
+    expect(forgotten).not.toHaveBeenCalled()
+  })
+)
+
+// Breaks when who is signed in is asked only once the row is locked: the draft of the person before would be shut.
+it.live(
+  "renews nothing, and leaves the record as it was, when somebody else signed in meanwhile",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const { device, renew } = yield* preparedBrowser
+    const before = device.index()
+    MutableRef.set(
+      meanwhile,
+      Effect.sync(() => window.localStorage.setItem(changedKey, "another sign-in"))
+    )
+    const problem = yield* renew(member).pipe(Effect.flip, Effect.orDie)
+    expect(problem.reason).toBe("Changed")
+    expect(device.index()).toBe(before)
     expect(device.asked).toEqual([])
     expect(forgotten).not.toHaveBeenCalled()
   })

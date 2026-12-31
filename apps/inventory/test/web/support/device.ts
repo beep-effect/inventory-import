@@ -328,13 +328,15 @@ const draftOf = (id: string) =>
 
 const refused = (status: number) => Response.json({}, { status })
 
-/** The server's side of a recheck: a signed answer about the membership that was asked for. */
+/** The server's side: a signed answer about the membership that was asked for, or that signs in to prepare. */
 const answering = (input: {
+  /** The account and the membership of whoever is signed in. */
+  readonly own: { readonly account: string; readonly scope: string }
   readonly keys: CryptoKeyPair
   readonly publicKey: Uint8Array
   readonly site: Device["site"]
 }) => {
-  const { keys, publicKey, site } = input
+  const { keys, own, publicKey, site } = input
   const signed = Effect.fnUntraced(function* (claim: OfflineClaim): Effect.fn.Return<OfflineAnswer> {
     const payload = yield* OfflineClaim.encodeJson(claim).pipe(Effect.orDie)
     const bytes = new TextEncoder().encode(payload)
@@ -357,8 +359,7 @@ const answering = (input: {
   })
   const respond = Effect.fnUntraced(function* (body: string): Effect.fn.Return<Response> {
     const asked = yield* S.decodeEffect(S.fromJsonString(OfflineRequest))(body).pipe(Effect.orDie)
-    if (!OfflineRequest.guards.Recheck(asked)) return refused(400)
-    const { account, scope } = asked
+    const { account, scope } = OfflineRequest.guards.Recheck(asked) ? asked : own
     const answer = MutableRef.get(site)
     if (answer.kind === "NoAnswer") return refused(503)
     if (answer.kind === "SessionExpired") return refused(401)
@@ -565,9 +566,9 @@ export const preparedRow = Effect.fnUntraced(function* (input: {
   assertTrue(raw instanceof ArrayBuffer)
   const publicKey = new Uint8Array(raw)
   const site = MutableRef.make<SiteAnswer>({ kind: "Granted", role: "editor" })
-  const { granted, respond } = answering({ keys, publicKey, site })
   const account = Str.repeat("a", 64)
   const enrollment = Enrollment.make({ scope: Str.repeat("b", 64), grant: SecureRandom.uuidV4Unsafe() })
+  const { granted, respond } = answering({ keys, publicKey, site, own: { account, scope: enrollment.scope } })
   const proof = yield* granted({
     account,
     scope: enrollment.scope,

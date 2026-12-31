@@ -26,6 +26,30 @@ import { Prepared } from "./values/Prepared.value.ts"
 export const selected = (index: OfflineIndex) =>
   A.findFirst(index.entries, (row) => O.contains(index.active, row.enrollment.grant))
 
+const scopeOf = (index: OfflineIndex) => O.map(selected(index), ({ enrollment }) => enrollment.scope)
+
+/**
+ * Whether the browser still stands where a preparation found it, once the page's files have arrived.
+ *
+ * **Details**
+ *
+ * An online check of the same membership in another tab changes the grant and nothing else. So does another tab that
+ * prepared this very membership first. A membership that was removed meanwhile is not enrolled again, unless it was
+ * already being removed when the preparation began.
+ *
+ * @category predicates
+ */
+export const isSameSelection = (input: {
+  readonly before: OfflineIndex
+  readonly now: OfflineIndex
+  readonly claimed: string
+}): boolean => {
+  const { before, claimed, now } = input
+  const isRetired = O.isNone(now.active) && O.exists(selected(before), ({ clearing }) => clearing)
+  const [was, is] = [scopeOf(before), scopeOf(now)]
+  return isRetired || Eq.equals(was, is) || (O.isNone(was) && O.contains(is, claimed))
+}
+
 const fail = (reason: OfflineRefusal["reason"]) => O.some(OfflineRefusal.make({ reason }))
 
 /**

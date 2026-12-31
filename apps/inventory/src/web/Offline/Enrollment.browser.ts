@@ -22,6 +22,7 @@ import type { MemberKey } from "@inventory/kernel/Member"
 import {
   choose,
   enrollmentRefusal,
+  isSameSelection,
   lock,
   pausedAfter,
   pausesLate,
@@ -132,8 +133,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
   const enrollment = Enrollment.make({ scope: claim.scope, grant: SecureRandom.uuidV4Unsafe() })
   const row = yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<Prepared, OfflineRefusal> {
-      const retired = O.isNone(index.active) && O.exists(selected(before), (entry) => entry.clearing)
-      if (!retired && !Eq.equals(before.active, index.active)) return yield* changed()
+      if (!isSameSelection({ before, now: index, claimed: claim.scope })) return yield* changed()
       const stored = A.findFirst(index.entries, (entry) => entry.enrollment.scope === claim.scope)
       if (O.exists(stored, (entry) => entry.clearing || entry.account !== claim.account || entry.member !== member))
         return yield* changed()
@@ -245,7 +245,8 @@ const preparedFor =
  *
  * **Details**
  *
- * The page's files come first. Where they cannot be installed, the work stays as it was, open to the copy it has.
+ * The page's files come first. Where they cannot be installed, the work stays as it was, open to the copy it has. It
+ * stays so too where somebody signed in or out while they were on their way.
  *
  * @category programs
  */
@@ -253,11 +254,14 @@ export const renew = Effect.fn("Offline.renew")(function* (
   member: MemberKey
 ): Effect.fn.Return<Preparation, OfflineRefusal> {
   yield* offlineOrigin
+  const session = yield* sessionMarker
   yield* readIndex.pipe(Effect.flatMap(preparedFor(member)))
   const shell = yield* prepareShell
   yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
       const kept = yield* preparedFor(member)(index)
+      const latest = yield* sessionMarker
+      if (!Eq.equals(session, latest)) return yield* changed()
       yield* put(choose({ index, row: lock(kept) }))
     })
   )
