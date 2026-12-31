@@ -10,6 +10,7 @@ import { assertFailure, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -27,6 +28,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import type { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk, chunkRows, piecesCarry, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -39,6 +41,8 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
+import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
 import type { Pieces } from "@inventory/catalog-domain/Staging/Pieces.rules"
 import { textSize } from "@inventory/catalog-domain/Staging/Pieces.rules"
 import { stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
@@ -521,3 +525,61 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto), { buildPerTest:
     })
   )
 })
+
+/** The rows each staging was given, in order, as the store's read gave them. */
+interface StagedRowsSeenShape {
+  readonly rows: Ref.Ref<ReadonlyArray<StagedTable["rows"]>>
+}
+
+class StagedRowsSeen extends Context.Service<StagedRowsSeen, StagedRowsSeenShape>()(
+  "@inventory/catalog-domain/test/Upload.test/StagedRowsSeen"
+) {}
+
+const seeingStage = Layer.effectContext(
+  Effect.gen(function* () {
+    const inner = yield* StageUpload
+    const rows = yield* Ref.make<ReadonlyArray<StagedTable["rows"]>>([])
+    const stage: StageUploadShape["stage"] = (staging) =>
+      Effect.andThen(Ref.update(rows, A.append(staging.table.rows)), inner.stage(staging))
+    return Context.make(StageUpload, StageUpload.of({ stage })).pipe(
+      Context.add(StagedRowsSeen, StagedRowsSeen.of({ rows }))
+    )
+  })
+)
+
+layer(Layer.merge(Layer.provideMerge(seeingStage, catalogOverTwin), SecureRandom.layerWebCrypto))(
+  "the finish of an upload",
+  (it) => {
+    // Breaks when the finish builds the table with `StagedTable.make`: every row and cell would be in memory twice.
+    it.effect(
+      "stages the rows the store read, without building them again",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        FileProblem | Forbidden | UploadKeyReused | UploadNotFound | StorageUnavailable,
+        Effect.Services<typeof importsEndpoints> | ImportStore | StagedRowsSeen
+      > {
+        const imports = yield* importsEndpoints
+        const store = yield* ImportStore
+        const start = yield* imports
+          .beginUpload({
+            payload: { key: UploadKey.make("one-copy"), head: UploadHead.make(uploadHead), rowCount: 1, chunkCount: 1 }
+          })
+          .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+        const request = { params: { id: start.id } }
+        yield* imports
+          .putChunk({ ...request, payload: originalPiece })
+          .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+        const pending = yield* store.findUpload(start.id, marcus)
+        const upload = yield* Effect.fromOption(pending).pipe(Effect.orDie)
+        const pieces = yield* store.uploadChunks(upload, marcus)
+        yield* imports.finishUpload(request).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+        const seen = yield* StagedRowsSeen
+        const stagings = yield* Ref.get(seen.rows)
+        const staged = A.flatten(stagings)
+        const read = A.flatMap(pieces, (piece) => piece.rows)
+        expect(staged).toHaveLength(1)
+        expect(staged[0]).toBe(read[0])
+      })
+    )
+  }
+)
