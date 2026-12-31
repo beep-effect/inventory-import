@@ -43,6 +43,13 @@ const listed = (sheets: O.Option<ReadonlyArray<SheetSummary.Encoded>>): RefusedF
     A.map((sheet) => SheetSummary.make(sheet))
   )
 
+/** The asked sheet where the workbook lists its sheets and that one is not among them. */
+const missingFrom = (input: {
+  readonly sheet: O.Option<string>
+  readonly sheets: RefusedFile["sheets"]
+}): O.Option<string> =>
+  O.filter(input.sheet, (asked) => O.exists(input.sheets, (all) => !A.some(all, ({ name }) => name === asked)))
+
 /**
  * Reads a file into the pieces an upload would send, or fails with the reason the online import gives, and with the
  * sheets of a workbook when they are known.
@@ -79,6 +86,8 @@ export const readLocalFile = Effect.fn("LocalFile.read")(function* (input: {
       })
     )
   const todo = "Choose the file again."
+  const lacksSheet = (input: { readonly name: string; readonly sheets: RefusedFile["sheets"] }) =>
+    unreadable({ problem: `"${fileName}" has no sheet named "${input.name}".`, todo, sheets: input.sheets })
   const incomplete = RefusedFile.make({
     problem: FileProblem.make({
       kind: "Incomplete",
@@ -103,10 +112,15 @@ export const readLocalFile = Effect.fn("LocalFile.read")(function* (input: {
             ? Effect.succeed({ ...received, chunks: A.append(received.chunks, piece) })
             : Effect.fail(incomplete),
         Done: () => Effect.succeed({ ...received, done: true }),
-        Refused: ({ problem, sheets }) =>
-          Effect.fail(
-            RefusedFile.make({ problem: FileProblem.make(problem), sheets: listed(O.fromUndefinedOr(sheets)) })
-          ),
+        Refused: (refusal) => {
+          const problem = FileProblem.make(refusal.problem)
+          const sheets = listed(O.fromUndefinedOr(refusal.sheets))
+          // The reader turns to another sheet where the asked one is not there, and may refuse that one.
+          return O.match(missingFrom({ sheet, sheets }), {
+            onNone: () => Effect.fail(RefusedFile.make({ problem, sheets })),
+            onSome: (name) => lacksSheet({ name, sheets })
+          })
+        },
         Moved: () => unreadable({ problem: "The file changed while it was being read.", todo, sheets: O.none() }),
         Crashed: ({ message }) => unreadable({ problem: message, todo, sheets: O.none() }),
         // Only a file of the prepared app that is not there: a damaged workbook is `Refused`.
@@ -122,9 +136,8 @@ export const readLocalFile = Effect.fn("LocalFile.read")(function* (input: {
   if (!done || O.isNone(head)) return yield* Effect.fail(incomplete)
   const read = head.value
   if (O.isSome(sheet) && read.head.sheet !== sheet.value)
-    return yield* unreadable({
-      problem: `"${fileName}" has no sheet named "${sheet.value}".`,
-      todo,
+    return yield* lacksSheet({
+      name: sheet.value,
       sheets: O.fromNullishOr(read.workbook).pipe(
         O.map((workbook) => workbook.sheets),
         listed

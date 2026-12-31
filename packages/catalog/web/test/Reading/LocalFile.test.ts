@@ -211,6 +211,30 @@ describe("the sheets of a workbook", () => {
   )
 })
 
+describe("a sheet that is not there, in a workbook whose other sheet is refused", () => {
+  const summary = (name: string) => ({ name, position: 1, visibility: "visible" as const, rowCount: 1 })
+  const noRows = {
+    kind: "Unreadable" as const,
+    fileName: "sheets.xlsx",
+    problem: "“Items” has no rows.",
+    todo: "Fix it."
+  }
+
+  // Breaks when the refusal of the sheet the reader turned to is passed on: the person never asked for that one.
+  it.effect.each([
+    { asked: "Bay 3", says: '"sheets.xlsx" has no sheet named "Bay 3".' },
+    { asked: "Items", says: "“Items” has no rows." }
+  ])(
+    "is told of the asked sheet: $asked",
+    Effect.fnUntraced(function* ({ asked, says }): Effect.fn.Return<void> {
+      script([ReadMessage.Refused({ problem: noRows, sheets: [summary("Items")] })])
+      const told = yield* refused({ file: sheets(), sheet: O.some(asked) })
+      expect(told.problem.problem).toBe(says)
+      expect(O.map(told.sheets, (all) => all.length)).toEqual(O.some(1))
+    })
+  )
+})
+
 describe("a refused workbook lists its sheets, so another can be chosen", () => {
   const sheetNames = (refusal: RefusedFile) =>
     O.map(
