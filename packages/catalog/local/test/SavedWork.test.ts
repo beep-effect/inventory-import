@@ -30,6 +30,7 @@ import {
   draftId,
   draftSource,
   enrollment,
+  longSource,
   runDraft,
   stageDraft,
   stageEdited,
@@ -107,6 +108,21 @@ it.layer(memory)("A damaged draft", (it) => {
       }
       const after = yield* rows
       expect(after).toEqual(before)
+    })
+  )
+})
+
+it.layer(memory)("A draft saved before an import took 3,000 rows at most", (it) => {
+  // Breaks when what is read from the device is held to the limit of a new import: the person's work would not open.
+  it.effect(
+    "opens with all its rows and its edit, and takes another",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Database> {
+      yield* stageEdited(longSource(3_001))
+      const found = yield* read
+      expect(O.map(found, ({ source }) => source.start.rowCount)).toEqual(O.some(3_001))
+      assertSome(quantity(found), "3999")
+      const { draft: changed } = yield* runDraft(typesQuantity({ revision: 1, value: "4000" }))
+      assertSome(quantity(changed), "4000")
     })
   )
 })

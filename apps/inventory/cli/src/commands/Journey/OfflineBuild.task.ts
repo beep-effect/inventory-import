@@ -1,14 +1,20 @@
 /**
- * Build the offline rehearsal in a private copy of the app, so that the checkout's own build stays as it is.
+ * Build the app in a private copy, so that the checkout's own build stays as it is.
  *
  * @packageDocumentation
  */
 
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import type * as Path from "effect/Path"
+import type * as Scope from "effect/Scope"
+import type * as Stdio from "effect/Stdio"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { App } from "../../App.service.ts"
+import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { identity } from "../Build/Identity.command.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
@@ -42,26 +48,64 @@ const buildRoot = Effect.gen(function* () {
   return root
 })
 
+/**
+ * Give the copy a private database whose versions the worker's name picks. The copied app finds this package before the
+ * workspace's own, so the app's build is the ordinary one. The fixture stands where the migrations stand. It imports
+ * them by its path in the tests, which from there leads one folder deeper.
+ */
+const withOtherVersions = Effect.fnUntraced(function* (
+  root: string
+): Effect.fn.Return<void, JourneyFailed, App | FileSystem.FileSystem> {
+  const app = yield* App
+  const fs = yield* FileSystem.FileSystem
+  const shipped = app.file("../../packages/catalog/local")
+  const copy = `${root}/catalog/local`
+  const versions = `${copy}/src/internal/migrations.ts`
+  const scope = `${root}/node_modules/@inventory`
+  yield* Effect.gen(function* () {
+    yield* fs.makeDirectory(`${copy}/src/src/internal`, { recursive: true })
+    yield* fs.copy(`${shipped}/package.json`, `${copy}/package.json`)
+    yield* fs.copy(`${shipped}/src`, `${copy}/src`)
+    yield* fs.rename(versions, `${copy}/src/src/internal/migrations.ts`)
+    yield* fs.copy(`${shipped}/test/BrowserUpgrade.ts`, versions)
+    yield* fs.makeDirectory(scope, { recursive: true })
+    yield* fs.symlink(copy, `${scope}/catalog-local`)
+  }).pipe(JourneyFailed.mapError())
+})
+
 const build = Effect.gen(function* () {
   const app = yield* App
   const vite = yield* app.installed("vite/bin/vite.js")
   const code = yield* app.attach({
     command: "node",
-    args: [vite, "build", "--mode", "offline-rehearsal"],
-    env: { WRANGLER_SEND_METRICS: "false", INVENTORY_OFFLINE_MIGRATIONS: "trial" }
+    args: [vite, "build"],
+    env: { WRANGLER_SEND_METRICS: "false" }
   })
-  if (code !== 0) return yield* CommandFailed.make({ message: "Could not build the isolated offline rehearsal." })
+  if (code !== 0) return yield* CommandFailed.make({ message: "Could not build the app in its private copy." })
   yield* identity()
 })
 
 /**
- * The built rehearsal, as the app the preview serves. Its folder is removed when the scope closes.
+ * The ordinary build, as the app the preview serves. Its folder is removed when the scope closes.
+ *
+ * **Details**
+ *
+ * With `otherVersions` the worker's name can pick an older, a newer or a failing version of the private database.
  *
  * @category programs
  */
-export const builtOffline = Effect.gen(function* () {
+export const builtOffline = Effect.fnUntraced(function* ({
+  otherVersions
+}: {
+  readonly otherVersions: boolean
+}): Effect.fn.Return<
+  Context.Context<App>,
+  CommandFailed | JourneyFailed | ToolUnstarted,
+  App | ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path | Scope.Scope | Stdio.Stdio
+> {
   const root = yield* buildRoot
-  const rehearsal = yield* Layer.build(App.inFolder(root))
-  yield* build.pipe(Effect.provideContext(rehearsal))
-  return rehearsal
+  if (otherVersions) yield* withOtherVersions(root)
+  const built = yield* Layer.build(App.inFolder(root))
+  yield* build.pipe(Effect.provideContext(built))
+  return built
 })

@@ -17,7 +17,7 @@ A prepared editor chooses a CSV offline, matches a column and edits a cell. When
 
 ## Non-goals
 
-- No XLSX, no migration of existing browser data and no offer outside the rehearsal build. Those belong to `offline-import-readiness`, the third goal.
+- No XLSX, no migration of existing browser data and no offer of offline import in the app itself. Those belong to `offline-import-readiness`, the third goal.
 - No Confirm offline and no queued Confirm.
 - No second review engine. After the handover the ordinary online Review shows the draft, its shared history and Confirm.
 - No choices on a group of rows made offline. The local draft holds column matches and cell edits only.

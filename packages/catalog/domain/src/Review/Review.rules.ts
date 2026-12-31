@@ -175,6 +175,11 @@ const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowP
  * item per month or lot (parts 1, 2, ...). A row that holds none returns nothing and is still one entry, part 0,
  * with the reason its values give: never dropped.
  *
+ * **Gotchas**
+ *
+ * Today one row is one item, so an import makes no more items than it has rows. `maxPart` bounds the items of one row and
+ * nothing bounds their sum over a file: a reader that makes several items of a row has to.
+ *
  * @category models
  */
 export type ItemsOfRow = (input: {

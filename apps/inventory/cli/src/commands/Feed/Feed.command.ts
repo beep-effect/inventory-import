@@ -29,20 +29,20 @@ const status = runningFeed().pipe(
   Effect.catchTag("CommandFailed", () => Effect.succeed(feedAbsent))
 )
 
-/** The offline rehearsal of this checkout with its feed offered, for as long as the command runs. */
+/** This checkout's app with offline import and its feed offered, for as long as the command runs. */
 const site = Effect.gen(function* () {
   // Asked before the build, which takes a while.
   const feed = yield* offeringFeed()
-  const rehearsal = yield* builtOffline
-  const { origin, exited } = yield* offlineApp({ feed: O.some(feed) }).pipe(Effect.provideContext(rehearsal))
+  const built = yield* builtOffline({ otherVersions: false })
+  const { origin, exited } = yield* offlineApp({ feed: O.some(feed) }).pipe(Effect.provideContext(built))
   yield* Console.log(siteText(origin))
   yield* exited
-  return yield* CommandFailed.make({ message: "The offline rehearsal stopped." })
+  return yield* CommandFailed.make({ message: "The site stopped." })
 }).pipe(Effect.scoped)
 
 const { StepThrew, JourneyFailed } = journeyFailures({
   name: "feed site",
-  stepMessage: () => "The offline rehearsal could not be started."
+  stepMessage: () => "The site could not be started."
 })
 
 const relay = Effect.fn("feed.relay")(function* ({
@@ -83,11 +83,11 @@ export const feedCommand = Command.make("feed").pipe(
       example({ does: "Reports whether the inventory feed is up" })
     ),
     Command.make("site", {}, () => site.pipe(Effect.catchTags({ StepThrew, JourneyFailed }))).pipe(
-      Command.withDescription("Build and serve the offline rehearsal with the feed, until it is stopped"),
-      example({ does: "Serves the offline rehearsal with this checkout's inventory feed until Ctrl-C" })
+      Command.withDescription("Build and serve the app with offline import and the feed, until it is stopped"),
+      example({ does: "Serves the app with offline import and this checkout's inventory feed until Ctrl-C" })
     ),
     Command.make("relay", { origin }, relay).pipe(
-      Command.withDescription("Copy the inventory of a running offline rehearsal into the feed, once"),
+      Command.withDescription("Copy the inventory of a running site into the feed, once"),
       example({ words: "--origin http://localhost:4173", does: "Copies every organization's inventory into the feed" })
     ),
     Command.make("down", {}, () => locked("down")).pipe(

@@ -169,8 +169,8 @@ const isFormatNote = (note: { readonly kind: string }): boolean => NoteKind.is.F
  *
  * **Details**
  *
- * `stagingProblem({ fileName: "items.csv", rowCount: 50001, columnCount: 10 })`
- * O.some of the problem '"items.csv" has 50001 rows. Up to 50000 can be imported at a time.'
+ * `stagingProblem({ fileName: "items.csv", rowCount: 3001, columnCount: 10 })`
+ * O.some of the problem '"items.csv" has 3,001 rows. Up to 3,000 can be imported at a time.'
  *
  * **Example** (Refuse a file beyond the row limit)
  *
@@ -178,9 +178,9 @@ const isFormatNote = (note: { readonly kind: string }): boolean => NoteKind.is.F
  * import * as O from "effect/Option"
  * import { stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
  *
- * const problem = stagingProblem({ fileName: "items.csv", rowCount: 50001, columnCount: 10 })
+ * const problem = stagingProblem({ fileName: "items.csv", rowCount: 3001, columnCount: 10 })
  * O.isSome(problem) && problem.value.problem
- * // => '"items.csv" has 50001 rows. Up to 50000 can be imported at a time.'
+ * // => '"items.csv" has 3,001 rows. Up to 3,000 can be imported at a time.'
  * ```
  *
  * @category getters

@@ -17,7 +17,7 @@ A member's prepared browser holds a verified copy, limited to one organization, 
 
 ## Non-goals
 
-- No draft upload, sharing or Confirm. Those belong to `offline-import-sharing`, the second goal. No XLSX and no offer outside the rehearsal build. Those belong to `offline-import-readiness`, the third.
+- No draft upload, sharing or Confirm. Those belong to `offline-import-sharing`, the second goal. No XLSX and no offer of offline import in the app itself. Those belong to `offline-import-readiness`, the third.
 - The Items page does not read from the copy. The copy carries no aisle label, audit fields, activity, import origins or command receipts.
 - No reuse of the authentication database, no move of inventory writes away from D1 and no hosted resource.
 

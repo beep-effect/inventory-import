@@ -10,12 +10,12 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { codecStatics, emptyWhenLeftOut } from "@beep/schema/Wire"
 
-import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxStoredRows } from "@inventory/catalog-contract/Staging/Staged.read"
 
 import { $I } from "../../internal/identity.ts"
 
-const count = S.Natural.check(S.isLessThanOrEqualTo(maxStagedRows)).annotateKey({
-  description: "The number of rows reported by the action, bounded by the largest staged import"
+const count = S.Natural.check(S.isLessThanOrEqualTo(maxStoredRows)).annotateKey({
+  description: "The number of rows reported by the action, bounded by the largest stored import"
 })
 
 const value = S.String.check(S.isMaxLength(120)).annotateKey({

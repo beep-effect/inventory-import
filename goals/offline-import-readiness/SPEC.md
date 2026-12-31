@@ -23,7 +23,7 @@ The size of file this holds for is measured, with a command that repeats the rea
 
 ## Non-goals
 
-- No second reader and no limits of its own for offline files. No change to the online limits.
+- No second reader and no limits of its own for offline files. The online limits change in one way: [an import takes 3,000 rows at most](../../decisions/2026-12-31-an-import-takes-3000-rows.md), online and offline.
 - No new import rule. Matching, the five outcomes, comparisons, sharing and Confirm stay as the two earlier goals leave them.
 - No second offline draft beside the first.
 - No recovery of a draft from the server before it was shared, and no download of a locked draft. Neither has been decided.
@@ -33,7 +33,7 @@ The size of file this holds for is measured, with a command that repeats the rea
 
 ## Constraints
 
-- The offline path uses [the same reader and limits](../../packages/catalog/domain/src/Reading/Spreadsheet.rules.ts) as the online one: 10 MiB for a CSV, 3 MiB for a workbook and 64 MiB for a workbook once inflated. [Staging](../../packages/catalog/domain/src/Staging/Staging.rules.ts) adds 50,000 rows, 200 columns and the length of headings and cells.
+- The offline path uses [the same reader and limits](../../packages/catalog/domain/src/Reading/Spreadsheet.rules.ts) as the online one: 10 MiB for a CSV, 3 MiB for a workbook and 64 MiB for a workbook once inflated. [Staging](../../packages/catalog/domain/src/Staging/Staging.rules.ts) adds 3,000 rows, 200 columns and the length of headings and cells.
 - Browser migrations are [append-only](../../packages/catalog/local/src/internal/migrations.ts). One that `main` holds is never edited.
 - A failed migration or an incompatible shell locks the database for recovery and [never drops private tables](../../explorations/local-first-import/decisions/2026-12-21-worker-ownership.md).
 - When storage is full, the worker discards the engine without copying anything more, deletes [a reserve kept for this](../../decisions/2026-12-30-a-reserve-is-given-up-first-when-the-disk-is-full.md), opens the last saved state and tries the save once more. The copied inventory stays. A storage error never uploads the file.

@@ -21,6 +21,7 @@ export const SignOutCopy = S.TaggedUnion({
   Files: { count: S.Natural },
   Decisions: { count: S.Natural },
   Unavailable: {},
+  Ask: {},
   Stay: {},
   Leave: {}
 }).pipe($I.annotate("SignOutCopy", { description: "What the sign-out confirmation says" }))
@@ -39,6 +40,7 @@ export declare namespace SignOutCopy {
     | { readonly _tag: "Files"; readonly count: number }
     | { readonly _tag: "Decisions"; readonly count: number }
     | { readonly _tag: "Unavailable" }
+    | { readonly _tag: "Ask" }
     | { readonly _tag: "Stay" }
     | { readonly _tag: "Leave" }
 }
@@ -56,7 +58,9 @@ export const signOutBook = {
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{{$count} file not uploaded}}\n* {{{$count} files not uploaded}}",
     Decisions:
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{{$count} decision not saved}}\n* {{{$count} decisions not saved}}",
-    Unavailable: "This browser could not check your offline files. They may stay on this device after you sign out.",
+    Unavailable:
+      "This browser could not check for offline files. If there are any, they may stay on this device after you sign out.",
+    Ask: "Sign out?",
     Stay: "Stay signed in",
     Leave: "Sign out of all accounts on this browser"
   },
@@ -83,8 +87,8 @@ export const signOutBook = {
       reviewed: false
     }),
     Unavailable: modelEntry({
-      text: "Este navegador no pudo comprobar sus archivos sin conexión. Pueden permanecer en este dispositivo después de cerrar sesión.",
-      sourceHash: "8850e25a617ad1c46e50e3f905f09c1c24d03d750a864d1262609b3e73b26d12",
+      text: "Este navegador no pudo comprobar si hay archivos sin conexión. Si los hay, podrían permanecer en este dispositivo después de que cierre la sesión.",
+      sourceHash: "e12e81469fb3af95e14802544bec78b44276e6e2268f49eb30889aaede15358b",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-31",
       reviewed: false
@@ -101,6 +105,13 @@ export const signOutBook = {
       sourceHash: "e0d3e23cfa4ad3f2412aeeda356171bc5826eb19818f169d86552848329fd5cd",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
+      reviewed: false
+    }),
+    Ask: modelEntry({
+      text: "¿Cerrar sesión?",
+      sourceHash: "c1c084addfcc4f9024f298752975ec818f44cc20e8488145850be452e1832c50",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
       reviewed: false
     })
   },
