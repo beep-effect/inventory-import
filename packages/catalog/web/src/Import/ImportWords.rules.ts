@@ -14,6 +14,7 @@ import type { WordsShape } from "@beep/locale/Words"
 import { DraftBusy, DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import type { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { RefusalWords } from "@inventory/client/SayError.runtime"
 
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
@@ -202,3 +203,26 @@ export const notImportedSentences = (input: {
     : A.map(input.columns, ({ label, filled }) =>
         notImportedColumn({ words: input.words, column: { label: shortName(label), filled } })
       )
+
+/**
+ * The sheet a table was read from, for the line of facts under a step's title: its name as the workbook has it. None
+ * for a CSV, which has no sheets.
+ *
+ * **Example** (Naming the sheet of a workbook)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ * import { sheetRead } from "@inventory/catalog-web/Import/ImportWords.rules"
+ *
+ * sheetRead({ words: englishWords, table: { sheet: O.some("Bay 2") } })
+ * // => O.some("Sheet “Bay 2”")
+ * ```
+ *
+ * @category formatting
+ */
+export const sheetRead = (input: {
+  readonly words: WordsShape
+  readonly table: Pick<StagedTable, "sheet">
+}): O.Option<string> =>
+  O.map(input.table.sheet, (name) => `${input.words.say(reviewScreen)(ReviewScreen.cases.Sheet.make({}))} “${name}”`)

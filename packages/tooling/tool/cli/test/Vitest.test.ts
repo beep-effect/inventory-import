@@ -33,13 +33,50 @@ import { within } from "../src/commands/Hook/Hook.task.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { inTree, repoRunLayer } from "./support/tree.ts"
 
+// Cut from the JUnit report vitest 5.1.2 wrote: a test skipped under each failed set-up, a test that failed, a printed
+// line that looks like the report's own, and the file's own hook.
+const setUpReport = `<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="6" failures="4" errors="0" time="0.3">
+    <testsuite name="test/setup.test.ts" tests="6" failures="4" errors="0" skipped="2" time="0.3">
+        <testcase classname="test/setup.test.ts" name="people &gt; adding &gt; only an admin adds" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="test/setup.test.ts" name="people &gt; the list &gt; reads everyone" time="0.001">
+            <failure message="expected 1 to be 2" type="AssertionError">
+AssertionError: expected 1 to be 2
+            </failure>
+        </testcase>
+        <testcase classname="test/setup.test.ts" name="adding" time="0.005">
+            <system-out>
+&lt;failure message=&quot;printed&quot;&gt;
+            </system-out>
+            <failure message="" type="NotPermitted">
+{ _tag: &apos;NotPermitted&apos; }
+            </failure>
+        </testcase>
+        <testcase classname="test/setup.test.ts" name="Tom &amp; &quot;Ann&quot;&apos;s" time="0.302639433">
+            <failure message="Hook timed out in 300ms.
+If this is a long-running hook, pass a timeout value." type="HookTimeoutError">
+HookTimeoutError: Hook timed out in 300ms.
+            </failure>
+        </testcase>
+        <testcase classname="test/setup.test.ts" name="test/setup.test.ts" time="0.002">
+            <failure message="file set-up" type="Error">
+Error: file set-up
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>
+`
+
 // The stand-in: the files it is given are its tests, `--root` its folder; a file named `hang` never ends.
-const standIn = `import { renameSync, writeFileSync, writeSync } from "node:fs"
+const standIn = `import { readFileSync, renameSync, writeFileSync, writeSync } from "node:fs"
 import { spawn } from "node:child_process"
 const args = process.argv.slice(2)
 const after = (flag) => args[args.indexOf(flag) + 1]
 const root = after("--root")
 const output = args.find((arg) => arg.startsWith("--outputFile.json=")).slice("--outputFile.json=".length)
+const junit = args.find((arg) => arg.startsWith("--outputFile.junit=")).slice("--outputFile.junit=".length)
 const files = args.filter((arg) => arg.endsWith(".test.ts"))
 console.log("ran " + files.join(" "))
 if (files.some((file) => file.includes("hang"))) {
@@ -59,6 +96,7 @@ if (files.some((file) => file.includes("hang"))) {
   const test = { title: "it holds", fullName: "it holds", status: "passed", failureMessages: [] }
   const results = files.map((file) => ({ name: root + "/" + file, status: "passed", message: "", assertionResults: [test] }))
   writeFileSync(output, JSON.stringify({ testResults: results }))
+  if (files.some((file) => file.includes("setup"))) writeFileSync(junit, readFileSync(root + "/setup.xml"))
   // Every test passed, and an error was thrown outside them: vitest ends with 1, and its report says nothing of it.
   if (files.some((file) => file.includes("unhandled"))) process.exitCode = 1
 }
@@ -68,6 +106,8 @@ const tree = {
   "node_modules/vitest/vitest.mjs": standIn,
   "copy/test/a.test.ts": "",
   "copy/test/hang.test.ts": "",
+  "copy/setup.xml": setUpReport,
+  "copy/test/setup.test.ts": "",
   "copy/test/unhandled.test.ts": ""
 }
 
@@ -117,6 +157,31 @@ describe("the mutants' Vitest service", () => {
         expect(Str.trim(answer.tail)).toBe("ran test/a.test.ts")
         const log = yield* repo.text(repo.join(copy, "vitest.log"))
         expect(Str.trim(log)).toBe("ran test/a.test.ts")
+      }).pipe(within(Vitest.layer))
+    )
+  )
+
+  it.live("reads the errors of set-ups from the JUnit report, and none where there is no such report", () =>
+    inTree(
+      tree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const vitest = yield* Vitest
+        const copy = repo.join(repo.root, "copy")
+        const request = { copy, nice: 0, limit: Duration.seconds(20) }
+        const without = yield* vitest.run(Vitest.Request.make({ ...request, files: ["test/a.test.ts"] }))
+        expect(without.failures).toEqual([])
+        const answer = yield* vitest.run(Vitest.Request.make({ ...request, files: ["test/setup.test.ts"] }))
+        expect(A.dedupe(A.map(answer.failures, ({ file }) => file))).toEqual([repo.join(copy, "test/setup.test.ts")])
+        expect(A.map(answer.failures, ({ suite, said }) => [O.getOrElse(suite, () => "(file)"), said])).toEqual([
+          ["people > the list > reads everyone", "AssertionError: expected 1 to be 2"],
+          ["adding", "NotPermitted"],
+          [
+            `Tom & "Ann"'s`,
+            "HookTimeoutError: Hook timed out in 300ms.\nIf this is a long-running hook, pass a timeout value."
+          ],
+          ["(file)", "Error: file set-up"]
+        ])
       }).pipe(within(Vitest.layer))
     )
   )

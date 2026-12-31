@@ -29,15 +29,21 @@ of these classes:
 | Class | What failed | What it means |
 | --- | --- | --- |
 | `rule` | the proof, with a rule violated | the solver found a state and a command on which the changed code breaks a rule: the rule notices the change |
-| `proof` | the proof, with no rule violated | a number the proof test states moved (its count of paths, "some state lets it record"), or the prover did not finish with a rule ("not decided": its time or work limit, or too many paths), could not read the changed code ("not read", "read wrongly"), did not confirm what it found ("not proved"), or marked a rule only because its command may leave the schema: the change is seen, and no rule is shown to forbid it |
-| `story` | only a story | an example shows the change is wrong, but no rule says so: the next change of the same kind may pass both |
+| `proof` | the proof, with no rule violated, or its set-up | a number the proof test states moved (its count of paths, "some state lets it record"), or the prover did not finish with a rule ("not decided": its time or work limit, or too many paths), could not read the changed code ("not read", "read wrongly"), did not confirm what it found ("not proved"), or marked a rule only because its command may leave the schema: the change is seen, and no rule is shown to forbid it |
+| `story` | only a story, or the set-up of a story file | an example shows the change is wrong, but no rule says so: the next change of the same kind may pass both |
 | `neither` | nothing | the change goes unnoticed: a gap, to be closed by a rule or a story |
-| `timeout` | nothing but a test that ran out of time | nothing is known: no rule and no story held it |
-| `error` | a file did not load, or no result | nothing is known |
+| `timeout` | nothing but a test or a set-up that ran out of time | nothing is known: no rule and no story held it |
+| `error` | a file did not load, or failed outside its tests and their set-up, or no result | nothing is known |
 
 A test that ran out of time has noticed nothing, in the proof file or in a story file: the runner counts it apart,
 writes it in the note, and never lets it make a class. So a mutant whose proof only timed out is not `rule`, and one
 whose only failing story timed out is not `story`; a mutant with nothing else is `timeout`, and fails the run.
+
+A set-up is a file's or a describe block's `beforeAll`, where `layer(...)` builds what its tests need. When it fails,
+vitest skips the tests under it and none of them fails. The file still noticed the change, so a run counts the
+set-up as it counts a test of that file and names it (``People: the set-up of "adding" failed``). In the proof's file it
+is never a rule. The error is read from vitest's JUnit report (`junit.xml` in a copy kept with `--keep`), as its JSON
+report leaves it out.
 
 An earlier trial of this model ran 148 of these changes and found 111 held by a rule, 37 by a story only and 0 by
 neither. Each mutant in `mutants.json` keeps what was found for it (`expect`, the rules seen to break in
