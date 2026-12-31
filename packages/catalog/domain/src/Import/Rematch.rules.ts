@@ -41,6 +41,7 @@ import { StoredDifference } from "../Review/Review.rules.ts"
 import { carryDecisions, readsAsItem, review, ruleFixes } from "../Review/Review.rules.ts"
 import { applyPatch } from "../Review/ReviewFold.rules.ts"
 import { Patch as GroupPatch } from "../Review/values/Patch.value.ts"
+import type { TableToReview } from "../Review/values/ReviewTable.value.ts"
 import { ImportEvent } from "./events/ImportEvent.union.ts"
 import type { ColumnsAt } from "./values/ColumnsAt.value.ts"
 import { MatchingColumns } from "./values/ColumnsAt.value.ts"
@@ -216,7 +217,7 @@ const beforeOnly: {
 
 /** What a comparison with the stored items is worked out from: the file, and what the review reads beside it. */
 type ComparedWith = {
-  readonly table: StagedTable
+  readonly table: TableToReview
   readonly storedItems: ReadonlyArray<ItemFields>
   readonly takenKeys: ReadonlyArray<string>
   readonly createdIds: ReadonlyArray<string>

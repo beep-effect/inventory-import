@@ -2,7 +2,8 @@
  * An import the catalog's model no longer holds, though it was staged through it (a server that keeps its models in
  * memory started again), and one stored from before the model: each is gone from the app, over the in-memory twins. The
  * one thing not to break: either reason is enough by itself, for every endpoint that takes the import's id and for both
- * lists, and an import the model holds stays in them.
+ * lists, and an import the model holds stays in them. One removed while its file is read is gone too, and its file is
+ * never answered as an empty one.
  *
  * @packageDocumentation
  */
@@ -10,6 +11,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -26,7 +28,12 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { catalogOverTwin } from "./modelOverTwin.ts"
 import { as, confirmPress, fiveLines, marcus, stage, tableOf, takeBackPress } from "./support.ts"
@@ -65,6 +72,27 @@ const listed = Effect.fnUntraced(function* (
   const open = yield* imports.open().pipe(as(marcus))
   const past = yield* imports.confirmed().pipe(as(marcus))
   return { open: A.map(open.imports, ({ id }) => id), past: A.map(past, ({ id }) => id) }
+})
+
+/** What the endpoints that read a file answer for a confirmed import, each asked while the store holds it. */
+const fileReadsWith = Effect.fnUntraced(function* (input: {
+  readonly table: ImportStoreShape["table"]
+  readonly holding: Effect.Effect<void>
+  readonly id: ImportId
+  readonly change: number
+}): Effect.fn.Return<ReadonlyArray<unknown>, never, Needs | ImportStore> {
+  const held = yield* ImportStore
+  const store = ImportStore.of(Struct.assign(held, { table: input.table }))
+  const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, store))
+  const params = { id: input.id }
+  const payload = DownloadRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), change: input.change })
+  return yield* Effect.all(
+    [
+      Effect.andThen(input.holding, imports.table({ params })).pipe(as(marcus), Effect.result),
+      Effect.andThen(input.holding, imports.download({ params, payload })).pipe(as(marcus), Effect.result)
+    ],
+    { concurrency: 1 }
+  )
 })
 
 /** What each endpoint that takes an import's id answers for `id`, by the endpoint's name. */
@@ -145,6 +173,33 @@ layer(App, { buildPerTest: true })("an import the app holds no longer", (it) => 
       expect(forOpen).toEqual(R.map(forOpen, () => gone))
       const forConfirmed = yield* answersFor({ imports, id: confirmed })
       expect(forConfirmed).toEqual(R.map(forConfirmed, () => gone))
+    })
+  )
+
+  // Breaks when `table` or `download` reads the file without `unlessRemoved`, or when the twin answers no rows for it.
+  it.effect(
+    "is gone when it was removed after it was found and before its file was read, and a failed read stays one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, CatalogMemoryRef | ImportStore | Needs> {
+      const { confirmed: id } = yield* openAndConfirmed()
+      const memory = yield* CatalogMemoryRef
+      const store = yield* ImportStore
+      const found = yield* store.find(id, marcus.organizationId)
+      const { change } = yield* Effect.fromOption(found).pipe(Effect.orDie)
+      const unread = StorageUnavailable.make({ during: "Read" })
+      const failing: ImportStoreShape["table"] = dual(2, (_: Draft, __: OrganizationId) => Effect.fail(unread))
+      const held = yield* Ref.get(memory)
+      const asked = { id, change, holding: Ref.set(memory, held) }
+      const kept = yield* fileReadsWith({ ...asked, table: failing })
+      expect(kept).toEqual([Result.fail(unread), Result.fail(unread)])
+
+      const removed = Ref.update(memory, (state) =>
+        Struct.assign(state, { drafts: A.filter(state.drafts, ({ draft }) => draft.id !== id) })
+      )
+      const racing: ImportStoreShape["table"] = dual(2, (draft: Draft, organizationId: OrganizationId) =>
+        Effect.andThen(removed, store.table(draft, organizationId))
+      )
+      const raced = yield* fileReadsWith({ ...asked, table: racing })
+      expect(raced).toEqual([gone, gone])
     })
   )
 })

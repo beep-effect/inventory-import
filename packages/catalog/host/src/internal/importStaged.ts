@@ -11,16 +11,21 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import type { D1Error } from "@beep/d1/D1Error"
+import type { Drizzle } from "@beep/d1/Drizzle"
 
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import { DecodedTable } from "@inventory/catalog-domain/Staging/values/DecodedTable.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
+import type { EarlierList, PiecesMoved } from "./stagedPieces.ts"
+import { ImportScope, lookedAgain, stagedPieces } from "./stagedPieces.ts"
 import { storageRefused } from "./storage.ts"
 
 /**
@@ -28,19 +33,37 @@ import { storageRefused } from "./storage.ts"
  *
  * @category constructors
  */
-export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" | "findDecisions">) => {
-  const { Scope, findChunks, findDecisions } = deps
+export const stagedOf = Effect.fnUntraced(function* (
+  deps: ImportStoreKit & Pick<ImportReads, "findDecisions">
+): Effect.fn.Return<Pick<ImportStoreShape, "table" | "decisions">, never, Drizzle> {
+  const { Scope, batch, findDecisions } = deps
+  const pieces = yield* stagedPieces
 
   // -- The staged file and its draft ---------------------------------------------------------------------
 
   const table: ImportStoreShape["table"] = dual(
     2,
     Effect.fn("Imports.table")(
-      function* (draft: Draft, organizationId: OrganizationId): Effect.fn.Return<StagedTable, S.SchemaError | D1Error> {
+      function* (
+        draft: Draft,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<StagedTable, S.SchemaError | D1Error | StorageUnavailable> {
         const head = yield* Draft.stagedHead(draft)
-        const chunks = yield* findChunks(Scope.make({ org: organizationId, id: draft.id }))
-        const rows = A.flatMap(chunks, (chunk) => chunk.rowsJson)
-        return DecodedTable.make(Struct.assign(head, { rows }))
+        const asked = ImportScope.make({ organizationId, importId: draft.id })
+        const look = Effect.fnUntraced(function* (
+          earlier: EarlierList
+        ): Effect.fn.Return<
+          ReadonlyArray<ReadonlyArray<StagedRow>>,
+          S.SchemaError | D1Error | StorageUnavailable | PiecesMoved
+        > {
+          const [listed] = yield* batch([pieces.stored.list(asked)])
+          // The import was removed after its draft was read. A draft that counts no row may have no piece.
+          const removed = A.isReadonlyArrayEmpty(listed) && draft.rowCount > 0
+          if (removed) return yield* StorageUnavailable.make({ during: "Read" })
+          return yield* pieces.stored.read({ asked, pieces: listed, earlier, of: (rows) => rows })
+        })
+        const ranges = yield* lookedAgain(look)
+        return DecodedTable.make(Struct.assign(head, { rows: A.flatten(ranges) }))
       },
       storageRefused({ step: "Imports.table", during: "Read" })
     )
@@ -61,4 +84,4 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
   )
 
   return { table, decisions }
-}
+})

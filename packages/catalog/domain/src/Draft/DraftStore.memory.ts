@@ -38,12 +38,19 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { VersionedItem } from "../Item/values/VersionedItem.value.ts"
+import { tableForReview } from "../Review/ReviewTable.rules.ts"
 import { storedUnderFile } from "../Review/StoredUnderFile.rules.ts"
 import { $I } from "../internal/identity.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { RowKey } from "../values/RowKey.id.ts"
-import type { DraftCompared, DraftStoreShape, NamedItems } from "./DraftStore.port.ts"
-import { DraftStore } from "./DraftStore.port.ts"
+import type {
+  ComparedAsked,
+  DraftCompared,
+  DraftComparedInFull,
+  DraftStoreShape,
+  NamedItems
+} from "./DraftStore.port.ts"
+import { DraftStore, noFile } from "./DraftStore.port.ts"
 import { DecisionHistory } from "./values/DecisionHistory.value.ts"
 import { DecisionRow } from "./values/DecisionRow.value.ts"
 import type { DecisionStep } from "./values/DecisionStep.value.ts"
@@ -142,16 +149,6 @@ export declare namespace DraftRowsState {
  * @category constants
  */
 export const emptyDrafts: DraftRowsState = DraftRowsState.empty
-
-/** What an import the test gave nothing for is compared against: no file, and nothing beside it. */
-const noFile: DraftCompared = {
-  table: O.none(),
-  storedItems: [],
-  versioned: [],
-  takenKeys: [],
-  createdIds: [],
-  suggestions: []
-}
 
 /** Where an import nothing was written for stands: as staged. */
 const asStaged = DraftPlace.make({ change: 0, standing: "Open" })
@@ -406,9 +403,9 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
       const state = yield* Ref.get(ref)
       return state.facts.pipe(HashMap.get(importId), O.match({ onNone: A.empty<DraftFact>, onSome: identity }))
     })
-    const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(function* ({
+    const comparedInFull: DraftStoreShape["comparedInFull"] = Effect.fn("DraftStore.comparedInFull")(function* ({
       importId
-    }: Parameters<DraftStoreShape["compared"]>[0]): Effect.fn.Return<DraftCompared> {
+    }: ComparedAsked): Effect.fn.Return<DraftComparedInFull> {
       const state = yield* Ref.get(ref)
       return state.compared.pipe(
         HashMap.get(importId),
@@ -428,10 +425,11 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         })
       )
     })
+    const compared: DraftStoreShape["compared"] = blankedFrom({ facts, comparedInFull })
     const itemsNamed: DraftStoreShape["itemsNamed"] = Effect.fn("DraftStore.itemsNamed")(function* (
       asked: Parameters<DraftStoreShape["itemsNamed"]>[0]
     ): Effect.fn.Return<O.Option<NamedItems>, StorageUnavailable> {
-      const { storedItems, table } = yield* compared(asked)
+      const { storedItems, table } = yield* comparedInFull(asked)
       return O.map(table, () => ({
         keys: A.map(storedItems, skuKey),
         read: (keys: ReadonlyArray<string>) =>
@@ -509,6 +507,7 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
       undoLevel,
       facts,
       compared,
+      comparedInFull,
       itemsNamed,
       read,
       unwritten,
@@ -528,12 +527,31 @@ export const draftRowsMemory: Layer.Layer<DraftStore | DraftRowsMemory> = DraftS
 )
 
 /**
- * A comparison of `drafts` that answers the items `read` gives now, with their versions, split over the file as D1 splits
+ * `compared` from the whole file, as D1 makes it from the pieces: the file is read whole, then the matchings stored by
+ * then, and each cell no review under one of them or under those asked with can read becomes a marker.
+ */
+const blankedFrom = (drafts: Pick<DraftStoreShape, "facts" | "comparedInFull">): DraftStoreShape["compared"] =>
+  Effect.fn("DraftStore.compared")(function* ({
+    matchings: alsoUnder,
+    ...asked
+  }: Parameters<DraftStoreShape["compared"]>[0]): Effect.fn.Return<DraftCompared, StorageUnavailable> {
+    const full = yield* drafts.comparedInFull(asked)
+    const facts = yield* drafts.facts(asked.importId)
+    const stored = A.map(A.filter(facts, DraftFact.guards.Matched), (fact) => fact.columns)
+    const matchings = A.appendAll(stored, O.fromUndefinedOr(alsoUnder).pipe(O.toArray, A.flatten))
+    const keys = [...A.map(full.storedItems, skuKey), ...full.takenKeys]
+    const table = O.map(full.table, (whole) => tableForReview({ table: whole, matchings, keys }))
+    return { ...full, table }
+  })
+
+/**
+ * The comparisons of `drafts` that answer the items `read` gives now, with their versions, split over the file as D1 splits
  * them. `read` is given the SKU keys of the items the test gave the import.
  *
  * **When to use**
  *
- * Use when a test changes the stored items between two reads of a press, or stages what the press compared with.
+ * Use when a test changes the stored items between two reads of a press, or stages what the press compared with. Put
+ * both over the ones of `drafts`, so that a review and the suggestion pass see the same items.
  *
  * @category constructors
  */
@@ -546,11 +564,11 @@ export const comparedWith = ({
     readonly importId: ImportKey
     readonly keys: ReadonlyArray<string>
   }) => Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
-}): DraftStoreShape["compared"] =>
-  Effect.fn("DraftStore.comparedWith")(function* (
-    asked: Parameters<DraftStoreShape["compared"]>[0]
-  ): Effect.fn.Return<DraftCompared, StorageUnavailable> {
-    const held = yield* drafts.compared(asked)
+}): Pick<DraftStoreShape, "compared" | "comparedInFull"> => {
+  const comparedInFull: DraftStoreShape["comparedInFull"] = Effect.fn("DraftStore.comparedWith")(function* (
+    asked: ComparedAsked
+  ): Effect.fn.Return<DraftComparedInFull, StorageUnavailable> {
+    const held = yield* drafts.comparedInFull(asked)
     const keys = [...A.map(held.storedItems, skuKey), ...held.takenKeys]
     const versioned = yield* read({ importId: asked.importId, keys })
     const split = storedUnderFile({
@@ -564,3 +582,6 @@ export const comparedWith = ({
       versioned: A.filter(versioned, ({ stored }) => A.contains(under, skuKey(stored)))
     }
   })
+  const compared: DraftStoreShape["compared"] = blankedFrom({ facts: drafts.facts, comparedInFull })
+  return { compared, comparedInFull }
+}

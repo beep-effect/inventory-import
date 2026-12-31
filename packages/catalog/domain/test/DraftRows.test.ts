@@ -15,6 +15,8 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -26,8 +28,10 @@ import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
@@ -99,10 +103,10 @@ import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/Sugges
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActivityFact, MatchCount, MatchPart } from "@inventory/kernel/ActivityCatalog"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
-import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
+import { DraftRows, DraftRowsLive, writesOf } from "../src/Draft/DraftRows.projection.ts"
 import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
 import { columnsByHeading, tagsNone, unitCostListPrice } from "./columnTexts.ts"
 import { columnsUnder, reviewed, stocked, to } from "./matchedColumns.ts"
@@ -273,12 +277,28 @@ const handedOverOn =
         return yield* Ref.get(ref)
       })
     )
+/** A handler over the twin, to hand batches to, and what it asked of its store. */
+interface Watched {
+  readonly projection: DraftRows["Service"]
+  readonly handle: (...batches: ReadonlyArray<ReadonlyArray<DraftRowsInput>>) => Effect.Effect<void>
+  readonly seen: Effect.Effect<{
+    readonly reads: number
+    readonly writes: ReadonlyArray<ReadonlyArray<DraftWrite>>
+    readonly appended: ReadonlyArray<number>
+    readonly state: DraftRowsState
+  }>
+  readonly seed: (seeded: (state: DraftRowsState) => DraftRowsState) => Effect.Effect<void>
+  readonly drafts: DraftStoreShape
+}
+const changeCounted = (event: DraftRowsInput["event"]): number => ("change" in event ? event.change : 0)
 /**
  * The handler `DraftRowsLive` builds over the twin, with what it asked of it: how often an import's facts were read,
- * the writes of each call, and the change each event appended to the acts counted (0 for a group's rows).
+ * the writes of each call, and the change each event appended to the acts counted (0 for a group's rows). Its file is
+ * read as `given` reads it.
  */
-const changeCounted = (event: DraftRowsInput["event"]): number => ("change" in event ? event.change : 0)
-const watched = Effect.gen(function* () {
+const watchedOver = Effect.fnUntraced(function* (
+  given: (store: DraftStoreShape) => Pick<DraftStoreShape, "compared">
+): Effect.fn.Return<Watched, never, Scope.Scope> {
   const reads = yield* Ref.make(0)
   const writes = yield* Ref.make<ReadonlyArray<ReadonlyArray<DraftWrite>>>([])
   const appended = yield* Ref.make<ReadonlyArray<number>>([])
@@ -290,7 +310,7 @@ const watched = Effect.gen(function* () {
           Effect.andThen(Ref.update(reads, Num.increment), store.facts(importId))
         const write: DraftStoreShape["write"] = (call) =>
           Effect.andThen(Ref.update(writes, A.append(call)), store.write(call))
-        return DraftStore.of(Struct.assign(store, { facts, write }))
+        return DraftStore.of(Struct.assign(store, { facts, write, compared: given(store).compared }))
       })
     )
   )
@@ -322,8 +342,11 @@ const watched = Effect.gen(function* () {
     },
     { concurrency: 1 }
   )
-  return { projection, handle, seen }
+  const { ref } = Context.get(built, DraftRowsMemory)
+  const seed = (seeded: (state: DraftRowsState) => DraftRowsState) => Ref.update(ref, seeded)
+  return { projection, handle, seen, seed, drafts: Context.get(built, DraftStore) }
 })
+const watched = watchedOver((store) => store)
 /** The member record where everyone is still in, each named "Member <id>". */
 const handedOver = handedOverOn(EveryoneStillIn)
 /** A member record that holds nobody: everyone who acted has left. */
@@ -1187,35 +1210,38 @@ const hosted = Effect.gen(function* () {
   return { client, sent }
 })
 
+/** The items a file's own rows make, each stored at its first version. */
+const itemsOfFile = (table: typeof reviewed): ReadonlyArray<VersionedItem> =>
+  A.filterMap(
+    review({ ...noHistory, formatters: englishReviewFormatters, table, storedItems: [], decisions: {}, choices: [] })
+      .rows,
+    (row) =>
+      O.match(row.item, {
+        onNone: () => Result.failVoid,
+        onSome: (fields) =>
+          Result.succeed(
+            VersionedItem.make({
+              stored: StoredItem.make(
+                Struct.assign(fields, {
+                  id: ItemId.make(`00000000-0000-4000-8000-00000000000${row.rowNumber}`),
+                  revision: 1,
+                  createdAt: DateTime.makeUnsafe(0),
+                  createdBy: "Ana"
+                })
+              ),
+              version: O.some("v1")
+            })
+          )
+      })
+  )
+/** The columns' text of `reviewed` under these picks. */
+const columnsWith = (choices: Parameters<typeof columnsUnder>[1]) =>
+  O.getOrThrow(ColumnsText.encodeOption(columnsUnder(reviewed, choices)))
+
 describe("DraftRows, while the items its file names are being written", () => {
-  const itemsOfFile = (table: typeof reviewed): ReadonlyArray<VersionedItem> =>
-    A.filterMap(
-      review({ ...noHistory, formatters: englishReviewFormatters, table, storedItems: [], decisions: {}, choices: [] })
-        .rows,
-      (row) =>
-        O.match(row.item, {
-          onNone: () => Result.failVoid,
-          onSome: (fields) =>
-            Result.succeed(
-              VersionedItem.make({
-                stored: StoredItem.make(
-                  Struct.assign(fields, {
-                    id: ItemId.make(`00000000-0000-4000-8000-00000000000${row.rowNumber}`),
-                    revision: 1,
-                    createdAt: DateTime.makeUnsafe(0),
-                    createdBy: "Ana"
-                  })
-                ),
-                version: O.some("v1")
-              })
-            )
-        })
-    )
   const before = itemsOfFile(stocked)
   // Row 6's own item, which the import's confirm creates while the projection goes on.
   const own = A.filter(itemsOfFile(reviewed), ({ stored }) => stored.sku === "CCC-0001")
-  const columnsWith = (choices: Parameters<typeof columnsUnder>[1]) =>
-    O.getOrThrow(ColumnsText.encodeOption(columnsUnder(reviewed, choices)))
   const replace = '{"stored":"replace"}'
   const untilConfirmed = [
     ofImport(ImportStaged.Event.make(Struct.assign(staged, { rows: 5, columns: columnsWith([]) })), 1),
@@ -1268,7 +1294,7 @@ describe("DraftRows, while the items its file names are being written", () => {
       DraftStore,
       DraftStore.pipe(
         Effect.map((drafts) => {
-          const split = comparedWith({ drafts, read: () => Ref.get(stock) })
+          const { compared: split } = comparedWith({ drafts, read: () => Ref.get(stock) })
           const compared: DraftStoreShape["compared"] = (asked) =>
             Effect.zipWith(split(asked), Ref.get(stock), (answer, items) =>
               input.whole
@@ -1358,6 +1384,224 @@ describe("DraftRows, while the items its file names are being written", () => {
       const first = yield* viewOf({ whole: false, steps: live })
       expect(again).toEqual(first)
     }, Effect.scoped)
+  )
+})
+
+describe("DraftRows and the import's file, the largest thing it holds", () => {
+  const columnsMoved = columnsWith([to("unitCost", "List cost")])
+  const file = {
+    table: reviewed,
+    storedItems: A.map(itemsOfFile(stocked), ({ stored }) => fieldsOf(stored)),
+    createdIds: [],
+    suggestions: []
+  }
+  const withFile = (state: DraftRowsState): DraftRowsState =>
+    Struct.assign(state, { compared: HashMap.set(state.compared, id, file) })
+  const start = ofImport(ImportStaged.Event.make(Struct.assign(staged, { rows: 5, columns: columnsWith([]) })), 1)
+  const groupCount = ofImport(groupCounted(1, 1), 2)
+  const groupRows = ofGroup(groupDecided({ change: 1, patch: leaveOutPatch }))
+  const groupOver = [groupCount, groupRows]
+  const matched = ofImport(
+    ColumnMatched.Event.make({ change: 2, matching: 1, columns: columnsMoved, by: "ana", byName: O.some("Ana") }),
+    3
+  )
+  const unreadable = StorageUnavailable.make({ during: "Read" })
+  /** The handler over a store that no longer reads the file once `before` is written. */
+  const withoutFile = Effect.fnUntraced(function* (
+    ...before: ReadonlyArray<ReadonlyArray<DraftRowsInput>>
+  ): Effect.fn.Return<Watched, never, Scope.Scope> {
+    const lost = yield* Ref.make(false)
+    const over = yield* watchedOver((store) => ({
+      compared: (asked) =>
+        Ref.get(lost).pipe(
+          Effect.flatMap((gone): ReturnType<DraftStoreShape["compared"]> =>
+            gone ? Effect.fail(unreadable) : store.compared(asked)
+          )
+        )
+    }))
+    yield* over.seed(withFile)
+    yield* over.handle(...before)
+    yield* Ref.set(lost, true)
+    return over
+  })
+
+  it.effect(
+    "writes a choice for a group of rows on the file's one matching while the file cannot be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { handle, seen } = yield* withoutFile([start])
+      yield* handle(groupOver, [ofImport(counted({ change: 2, row: "row-2", by: "dana", flags: typed }), 3)])
+      const { state } = yield* seen
+      expect(rowsOf(state)).toEqual(
+        O.some([
+          decisionRow("row-2", { edits: { name: "Hex bolt M8" } }, 2, "dana"),
+          decisionRow("row-3", { out: true }, 1, "ana"),
+          decisionRow("row-4", { out: true }, 1, "ana")
+        ])
+      )
+      expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "Open" })))
+    }, Effect.scoped)
+  )
+
+  const needing: ReadonlyArray<{
+    readonly what: string
+    readonly before: ReadonlyArray<ReadonlyArray<DraftRowsInput>>
+    readonly batch: ReadonlyArray<DraftRowsInput>
+  }> = [
+    { what: "a staging", before: [], batch: [start] },
+    { what: "a match", before: [[start], groupOver], batch: [matched] },
+    {
+      what: "an act after a match",
+      before: [[start], groupOver, [matched]],
+      batch: [ofImport(counted({ change: 3, row: "row-2", by: "dana", flags: typed, madeOn: 1 }), 4)]
+    },
+    {
+      what: "a group's late rows over an earlier match",
+      before: [[start], A.of(groupCount), [matched]],
+      batch: A.of(groupRows)
+    },
+    {
+      what: "a reopen",
+      before: [[start], groupOver],
+      batch: [ofImport(ImportReopened.Event.make({ change: 2, by: "ana" }), 3)]
+    },
+    {
+      what: "a removal",
+      before: [[start], groupOver],
+      batch: [ofImport(ImportRemoved.Event.make({ change: 2, by: "ana" }), 3)]
+    }
+  ]
+  it.effect.each(needing)(
+    "still reads the file for $what, and writes nothing while it cannot be read",
+    Effect.fnUntraced(function* ({ batch, before }): Effect.fn.Return<void, never, Scope.Scope> {
+      const { handle, seen } = yield* withoutFile(...before)
+      const { state: held } = yield* seen
+      const died = yield* handle(batch).pipe(Effect.catchDefect(Effect.succeed))
+      expect(died).toEqual(unreadable)
+      const { state } = yield* seen
+      expect(state).toEqual(held)
+    }, Effect.scoped)
+  )
+
+  // What the words of a made-up act stand for in its events; a flags or a columns text need not read.
+  const rowOf = { Third: "row-3", Fourth: "row-4" }
+  const flagsOf = { Accepted: acceptedCost, Replaced: '{"stored":"replace"}', Typed: typed, Unread: "unread" }
+  const columnsOf = {
+    Moved: columnsMoved,
+    Recoded: columnsWith([to("sku", "Alt code")]),
+    Nothing: columnsWith([]),
+    Unread: "unread"
+  }
+  // A made-up history: what each act is, the row and flags it takes, and how it is handed over.
+  const Acts = S.Array(
+    S.Struct({
+      kind: S.Literals(["Own", "Undo", "Match", "Group", "GroupUndo", "Confirm", "TakeBack"]),
+      // Few rows, flags and columns, each one a match can take something back from, so a short history often has one.
+      row: S.Literals(["Third", "Fourth"]),
+      flags: S.Literals(["Accepted", "Replaced", "Typed", "Unread"]),
+      patch: S.Literals([acceptCostPatch, leaveOutPatch]),
+      columns: S.Literals(["Moved", "Recoded", "Nothing", "Unread"]),
+      /** How many acts later a group's rows are handed over. */
+      late: S.Int.check(S.isBetween({ minimum: 0, maximum: 3 })),
+      /** Whether a new batch begins with it. */
+      cut: S.Boolean
+    })
+  ).check(S.isMinLength(5), S.isMaxLength(12))
+  interface Act {
+    readonly kind: "Own" | "Undo" | "Match" | "Group" | "GroupUndo" | "Confirm" | "TakeBack"
+    readonly row: keyof typeof rowOf
+    readonly flags: keyof typeof flagsOf
+    readonly patch: string
+    readonly columns: keyof typeof columnsOf
+    readonly late: number
+    readonly cut: boolean
+  }
+  type Handed = { readonly at: number; readonly input: DraftRowsInput }
+
+  /** The inputs one act brings, each with where in the history it is handed over. */
+  const inputsOf =
+    (acts: ReadonlyArray<Act>) =>
+    (act: Act, index: number): ReadonlyArray<Handed> => {
+      const change = index + 1
+      const past = A.take(acts, index)
+      const madeOn = A.countBy(past, ({ kind }) => kind === "Match")
+      const own = (holds: number) =>
+        counted({ change, row: rowOf[act.row], by: "dana", flags: flagsOf[act.flags], madeOn, holds })
+      const lastGroup = A.reduce(past, change, (last, { kind }, at) => (kind === "Group" ? at + 1 : last))
+      const groupStep = (named: { readonly step: string; readonly top: number }) =>
+        GroupCounted.Event.make({ change, rows: 2, label: "2 rows", by: "ana", ...named })
+      const event: DraftRowsInput["event"] = {
+        Own: () => own(change),
+        Undo: () => own(0),
+        Match: () =>
+          ColumnMatched.Event.make({
+            change,
+            matching: madeOn + 1,
+            columns: columnsOf[act.columns],
+            by: "ana",
+            byName: O.some("Ana")
+          }),
+        Group: () => groupStep({ step: `g${change}`, top: change }),
+        GroupUndo: () => groupStep({ step: `g${lastGroup}`, top: 0 }),
+        Confirm: () =>
+          ImportConfirmed.Event.make({
+            change,
+            plan: `confirm-${change}`,
+            created: 1,
+            updated: 0,
+            already: 0,
+            notImported: 4,
+            by: "ana"
+          }),
+        TakeBack: () =>
+          ImportTakenBack.Event.make({ change, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+      }[act.kind]()
+      const rows: DraftRowsInput = {
+        ...ofGroup(
+          GroupDecided.Event.make(
+            Struct.assign(groupDecided({ change, patch: act.patch }), { step: `g${change}`, madeOn })
+          )
+        ),
+        source: Group.ref(`${id}/g${change}`),
+        envelope: envelopeAt(`Group/${id}/g${change}`, 1)
+      }
+      const counts = { at: index, input: ofImport(event, change + 1) }
+      return act.kind === "Group" ? [counts, { at: index + act.late, input: rows }] : [counts]
+    }
+  const byPlace = Order.mapInput(Order.Number, ({ at }: Handed) => at)
+  /** The history as it is handed over: each act's inputs in their order, cut where an act begins a new batch. */
+  const batchesOf = (acts: ReadonlyArray<Act>): ReadonlyArray<ReadonlyArray<DraftRowsInput>> => {
+    const batchAt = (at: number): string => `${A.countBy(A.take(acts, at + 1), ({ cut }) => cut)}`
+    const handedOn = A.sort(A.flatMap(acts, inputsOf(acts)), byPlace)
+    // The keys are whole numbers, so the batches come in their order.
+    return A.map(
+      R.values(A.groupBy(handedOn, ({ at }) => batchAt(at))),
+      A.map(({ input }) => input)
+    )
+  }
+
+  it.effect.prop(
+    "writes of any history, however it is cut, what it writes with the file read for every batch",
+    [Arbitrary.schema(Acts)],
+    Effect.fnUntraced(function* ([acts]): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+      const { drafts, handle, seed, seen } = yield* watched
+      yield* seed(withFile)
+      yield* handle([start])
+      const compared = yield* drafts.comparedInFull({ importId: id })
+      assertSome(compared.table, reviewed)
+      yield* Effect.forEach(
+        batchesOf(acts),
+        Effect.fnUntraced(function* (batch): Effect.fn.Return<void, StorageUnavailable> {
+          const stored = yield* drafts.facts(id)
+          yield* handle(batch)
+          const { writes } = yield* seen
+          expect(A.last(writes)).toEqual(
+            O.some(writesOf({ organizationId: O.some("org_prairie"), names: {}, stored, compared, batch }))
+          )
+        }),
+        { concurrency: 1, discard: true }
+      )
+    }, Effect.scoped),
+    { arbitrary: { runs: 300 } }
   )
 })
 
