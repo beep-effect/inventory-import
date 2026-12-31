@@ -7,7 +7,8 @@ description: "What one review of the largest permitted file kept in memory befor
 # A review holds the cells it reads
 
 A review of a stored import decoded the whole file and held it, though it reads the text of only a few columns. A file
-of 3,000 rows and 200 columns just under 10 MiB came close to a Worker's 128 MB. Two changes lower that:
+of 3,000 rows and 200 columns just under 10 MiB kept 58 to 69 MB in memory, before what decoding needs. Two changes lower
+that:
 
 1. `DraftRows` reads the file only for an event that can change its rows.
 2. `DraftStore.compared` answers a `ReviewTable`. A cell whose text no review reads is a marker, `Filled` or `Empty`.
@@ -20,28 +21,27 @@ field, when it is a "Total" cell, or when it names the SKU of a stored item. Not
 
 Each reading ran in one Vitest worker on Node 22.23.4 against the local D1 test database, with synthetic data and no stored
 items. Held memory is `heapUsed` after three forced collections, less the same reading before the call, five times for
-each build. "Before" is the commit with the first change only. Nothing else of this session ran. Other sessions did: the
-load average was between 9 and 20 on 48 processors, so the times are rough.
+each build. "Before" is the commit with the first change only. The order was after, before, before, after. Nothing else of
+this session ran. Other sessions did: the load average was between 16 and 25 on 48 processors, so the times are rough.
 
 | 3,000 rows, 200 columns, 9,776,343 bytes | Before | After |
 | --- | ---: | ---: |
-| Held by the answer of `compared` | 57.8 MB | 8 MB |
-| Held by a whole review (`reviewedImport`) | 68.8 MB | 19 MB |
-| Most held when a statement of `compared` answered | 57.8 MB | 8.8 MB |
+| Held by the answer of `compared` | 57.8 MB | 8.1 MB |
+| Held by a whole review (`reviewedImport`) | 68.9 MB | 19.1 MB |
+| Most held when a statement of `compared` answered | 57.9 MB | 8.9 MB |
 | Statements and batches of `compared` | 6 | 16 |
-| Median time of `compared`, before run first | 671 ms | 795 ms |
-| Median time of `compared`, after run first | 573 ms | 1,252 ms |
+| Median time of `compared`, first and second run | 868 and 720 ms | 749 and 544 ms |
+| Best time of `compared`, first and second run | 709 and 659 ms | 538 and 528 ms |
 
 | `items_messy.csv`, 203 rows, 65,697 bytes | Before | After |
 | --- | ---: | ---: |
 | Held by the answer of `compared` | 0.6 MB | 0.4 MB |
 | Held by a whole review | 1.5 MB | 1.3 MB |
 | Statements and batches of `compared` | 6 | 5 |
-| Median time of `compared` | 18.0 ms | 18.2 ms |
+| Median time of `compared`, first and second run | 29 and 22 ms | 16 and 14 ms |
 
-The best times of the wide file were 635 and 721 ms in the first order, 544 and 748 ms in the second. A processor profile
-shows no single cause: telling the 600,000 cells apart takes about 100 to 150 ms, and the rest is spread over decoding,
-collection and waiting for the database.
+The times settle nothing. An earlier reading, before the last changes to the code, had the wide file slower by roughly 0.1
+to 0.7 s. This one has it faster by roughly 0.1 to 0.2 s. The memory figures were the same in both.
 
 ## Not measured
 
@@ -55,6 +55,9 @@ collection and waiting for the database.
   matching it uses was stored when the file was read. A test stores a matching between the two reads.
 - Reading the text of a marker stops the review and names the column and the field. It never reads as an empty cell.
 - A staging can move the pieces between two ranges. A range that misses a listed piece makes the read start once more.
+  The second look must list the same piece numbers as the first, or the read is refused. The numbers stay the same when
+  the pieces move from the upload to the import. An import removed during the read is answered as gone, never as an empty
+  file.
 - Completeness is checked against the listed piece numbers and not the stored row count. An older import with a wrong
   count still opens.
 - `ReviewTable` is assignable to neither the staged table nor its cells, so it cannot be sent, downloaded or stored as the
