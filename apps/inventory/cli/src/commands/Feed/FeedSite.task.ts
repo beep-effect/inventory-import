@@ -5,7 +5,6 @@
  */
 
 import type * as Config from "effect/Config"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -52,7 +51,7 @@ export const runningFeed = Effect.fn("feed.running")(function* (): Effect.fn.Ret
 })
 
 /**
- * The environment a site starts with to offer the feed: this one, with the feed's settings as `INVENTORY_FEED`.
+ * The settings a site is started with to offer the feed, as text. It fails unless the feed answers.
  *
  * **Details**
  *
@@ -60,17 +59,12 @@ export const runningFeed = Effect.fn("feed.running")(function* (): Effect.fn.Ret
  *
  * @category programs
  */
-export const offeringFeed = Effect.fn("feed.offering")(function* (): Effect.fn.Return<
-  ConfigProvider.ConfigProvider,
-  FeedError,
-  FeedServices
-> {
+export const offeringFeed = Effect.fn("feed.offering")(function* (): Effect.fn.Return<string, FeedError, FeedServices> {
   const feed = yield* feedProject
   const running = yield* runningFeed()
   if (O.isNone(running)) return yield* CommandFailed.make({ message: feedAbsent })
   yield* feed.publishSettings(running.value)
   const settings = yield* feed.settings
   if (O.isNone(settings)) return yield* CommandFailed.make({ message: feedAbsent })
-  const environment = yield* ConfigProvider.ConfigProvider
-  return ConfigProvider.fromUnknown({ INVENTORY_FEED: settings.value }).pipe(ConfigProvider.orElse(environment))
+  return settings.value
 })
