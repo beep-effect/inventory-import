@@ -81,7 +81,7 @@ import { ownValue } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { itemsChangedFailure, storedSinceFailure } from "../Confirm/ConfirmChanged.rules.ts"
+import { comparedKeysOf, itemsChangedFailure, storedSinceFailure } from "../Confirm/ConfirmChanged.rules.ts"
 import { pressPicture } from "../Confirm/ConfirmPress.rules.ts"
 import { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
 import { UploadAttempts } from "../Delivery/UploadAttempts.port.ts"
@@ -596,6 +596,49 @@ export const importsEndpoints = Effect.gen(function* () {
         })
       )
 
+  // What a refused press says of the stored items: an item another import stored since is named first, being proved. The
+  // import is read again for it, so an accepted press holds nothing for a refusal. No item is named where that read
+  // fails, or where it holds a decision made after the press: which item changed is judged from the rows as the person
+  // saw them. The refusal stands either way.
+  const itemsChangedSince = Effect.fn("imports.itemsChangedSince")(
+    function* ({
+      draft,
+      press
+    }: {
+      readonly draft: Draft
+      readonly press: Pick<ConfirmRequest, "seen" | "shown">
+    }): Effect.fn.Return<O.Option<DraftMoved["detail"]>, StorageUnavailable> {
+      // Each review made to look for the item is as large as this one, whose rows are let go first.
+      const { change, choices, compared, decisions, itemChanged, keys, table } = yield* Effect.map(
+        reviewOf(draft),
+        ({ current, ...made }) => ({
+          ...made,
+          itemChanged: itemsChangedFailure({ rows: current.rows, storedItems: made.compared.storedItems }),
+          keys: comparedKeysOf(current.rows)
+        })
+      )
+      if (change !== press.seen) return O.none()
+      const since = yield* storedSinceFailure({
+        compared: A.map(compared.versioned, (item) => item.stored),
+        keys,
+        shown: press.shown,
+        stagedAt: draft.createdAt,
+        rowsWith: (items) =>
+          review({
+            ...compared,
+            formatters: englishReviewFormatters,
+            table,
+            choices,
+            decisions,
+            storedItems: A.map(items, fieldsOf),
+            itemsOf: itemsOfRow
+          }).rows
+      })
+      return O.orElse(since, () => itemChanged)
+    },
+    Effect.catchTag("StorageUnavailable", () => Effect.succeedNone)
+  )
+
   // One confirm: the import as stored, reviewed here and then sent. Whether the screen the person pressed on had read the
   // import's last change, and showed what the confirm would now do, is the model's to judge from the press. A stored item
   // can still be edited after the model took the press: the item keeps that edit and its row is left out and says so.
@@ -616,31 +659,17 @@ export const importsEndpoints = Effect.gen(function* () {
       const draft = yield* asItStands(actor, found)
       yield* Span.note({ "import.change": draft.change })
       if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
-      const reviewed = yield* unlessRemoved({ actor, draft, read: reviewOf(draft) })
-      const { choices, compared, current, decisions, table } = reviewed
-      yield* Span.note(rowCounts(current.counts))
-      // Worked out only for a refused press: an item another import stored since is named first, being proved.
-      const itemsChanged = storedSinceFailure({
-        compared: A.map(compared.versioned, (item) => item.stored),
-        rows: current.rows,
-        shown: payload.shown,
-        stagedAt: draft.createdAt,
-        rowsWith: (items) =>
-          review({
-            ...compared,
-            formatters: englishReviewFormatters,
-            table,
-            choices,
-            decisions,
-            storedItems: A.map(items, fieldsOf),
-            itemsOf: itemsOfRow
-          }).rows
-      }).pipe(
-        Effect.map(O.orElse(() => itemsChangedFailure({ rows: current.rows, storedItems: compared.storedItems })))
-      )
-      yield* sent(confirmSent({ actor, draft, itemsChanged, payload }))
+      // The plan is made from a review of its own, as large as this one, so only the counts are kept here: a Worker's
+      // memory does not hold two reviews of a wide file.
+      const counts = yield* unlessRemoved({
+        actor,
+        draft,
+        read: Effect.map(reviewOf(draft), (made) => made.current.counts)
+      })
+      yield* Span.note(rowCounts(counts))
+      yield* sent(confirmSent({ actor, draft, itemsChanged: itemsChangedSince({ draft, press: payload }), payload }))
       // Counted once the model took the press: a refused one counts nothing.
-      yield* countRows(current.counts)
+      yield* countRows(counts)
     },
     (effect, { id }) => effect.pipe(Span.before({ "import.id": id }), Span.outcome())
   )

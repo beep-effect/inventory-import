@@ -41,7 +41,26 @@ declare global {
     offlineAsked: Array<Asked>
     /** Each message that names a request, in the order they came. */
     offlineAnswered: Array<Answered>
+    /** What the status line says, whether that is work, and how often work began. */
+    offlineWork: { status: string; busy: boolean; spells: number }
   }
+}
+
+/**
+ * Count each time the status line begins to say that the page works. It hears every change of the line, so a spell
+ * between two looks of a wait is counted too. This runs in the page and can use nothing of this module.
+ *
+ * @category programs
+ */
+export const countWork = (): void => {
+  const work = { status: "", busy: false, spells: 0 }
+  window.offlineWork = work
+  new MutationObserver(() => {
+    work.status = document.querySelector("[role=status], [role=alert]")?.textContent ?? ""
+    const busy = /^(?:$|Checking|Working|Saving|Reading)/.test(work.status)
+    if (busy && !work.busy) work.spells++
+    work.busy = busy
+  }).observe(document, { subtree: true, childList: true, characterData: true })
 }
 
 /**
@@ -74,7 +93,7 @@ export const watchRequests = (context: BrowserContext): Effect.Effect<void, Step
         }
       }
     })
-  ).pipe(Effect.asVoid)
+  ).pipe(Effect.andThen(step(() => context.addInitScript(countWork))), Effect.asVoid)
 
 /**
  * The page once it rests: its status line, and what stands above and beside the table.
@@ -93,7 +112,34 @@ const numberIn = (input: { readonly text: string; readonly found: RegExp }): O.O
   Str.match(input.found)(input.text).pipe(O.flatMap(A.get(1)), O.map(Number))
 
 /**
+ * What a wait brings back from the page.
+ *
+ * @category models
+ */
+export interface Read {
+  readonly at: number
+  readonly status: string
+  readonly text: string
+}
+
+const restOf = (read: Read | false): Effect.Effect<Resting> => {
+  if (read === false) return Effect.die(Invariant.make({ message: "The page was asked before it rested" }))
+  const { at, status, text } = read
+  return Effect.succeed({
+    at,
+    status,
+    rows: numberIn({ text, found: /Provisional totals · (\d+) rows/ }),
+    ready: numberIn({ text, found: /Ready (\d+) · Needs a decision/ })
+  })
+}
+
+/**
  * Wait until the page has ended what it was doing. Its status line then differs from `before`, or shows a refusal.
+ *
+ * **When to use**
+ *
+ * For an act after which the line cannot read as before: a file chosen, or a page opened. An edit ends with
+ * {@link restingEdited}, since the line can return to its old text.
  *
  * @category programs
  */
@@ -113,15 +159,76 @@ export const resting = Effect.fn("OfflineMeasure.resting")(function* (input: {
       unhurried
     )
   )
-  const read = yield* step(() => found.jsonValue())
-  if (read === false) return yield* Effect.die(Invariant.make({ message: "The page was asked before it rested" }))
-  const { at, status, text } = read
-  return {
-    at,
-    status,
-    rows: numberIn({ text, found: /Provisional totals · (\d+) rows/ }),
-    ready: numberIn({ text, found: /Ready (\d+) · Needs a decision/ })
-  }
+  return yield* step(() => found.jsonValue()).pipe(Effect.flatMap(restOf))
+})
+
+/**
+ * Finds the quantity cells of the Review table, in the order of its rows.
+ *
+ * @category constants
+ */
+export const quantityCells = 'input[aria-label^="Quantity on hand for "]'
+
+/**
+ * One quantity typed into the Review table, before the key that saves it.
+ *
+ * @category models
+ */
+export interface EditAwaited {
+  /** The cell's place among those {@link quantityCells} finds. */
+  readonly nth: number
+  readonly value: string
+  /** How often the page had begun to work before the edit. */
+  readonly spells: number
+}
+
+/**
+ * How often the page has begun to work until now.
+ *
+ * @category programs
+ */
+export const spellsOf = (page: Page): Effect.Effect<number, StepThrew> =>
+  step(() => page.evaluate(() => window.offlineWork.spells))
+
+/**
+ * The page as it rests after one edit, or `false` while that edit is not on it. This runs in the page and can use
+ * nothing of this module.
+ *
+ * @category programs
+ */
+export const editRested = ({ cells, nth, spells, value }: EditAwaited & { readonly cells: string }): Read | false => {
+  const { busy, spells: now, status } = window.offlineWork
+  if (busy || now === spells) return false
+  const cell = document.querySelectorAll<HTMLInputElement>(cells)[nth]
+  // The attribute is the text the page drew. What was typed is not in it.
+  const isSaved = cell?.matches(`:enabled[value="${value}"]`) === true
+  if (/^Saved on this device\b/.test(status) && !isSaved) return false
+  return { at: performance.timeOrigin + performance.now(), status, text: document.body.textContent ?? "" }
+}
+
+/**
+ * Wait until one edit is saved and on screen, or was refused.
+ *
+ * **Details**
+ *
+ * The page has begun to work since the edit and rests again. That work can be another's, so the cell has to be open
+ * with the new value as its saved text. The page closes the cell until its save is answered, and an open cell takes
+ * that text from the saved draft alone. What was only typed is not in it.
+ *
+ * **Gotchas**
+ *
+ * What the line says cannot tell. It counts the choices without an answer from the import, and an answer that arrives
+ * just after the save brings the old text back.
+ *
+ * @category programs
+ */
+export const restingEdited = Effect.fn("OfflineMeasure.restingEdited")(function* (input: {
+  readonly page: Page
+  readonly edit: EditAwaited
+}): Effect.fn.Return<Resting, StepThrew> {
+  const { edit, page } = input
+  const found = yield* step(() => page.waitForFunction(editRested, { ...edit, cells: quantityCells }, unhurried))
+  return yield* step(() => found.jsonValue()).pipe(Effect.flatMap(restOf))
 })
 
 /**
