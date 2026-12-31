@@ -6,7 +6,6 @@
  * @packageDocumentation
  */
 
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
@@ -33,11 +32,10 @@ const status = runningFeed().pipe(
 /** The offline rehearsal of this checkout with its feed offered, for as long as the command runs. */
 const site = Effect.gen(function* () {
   // Asked before the build, which takes a while.
-  const withFeed = yield* offeringFeed()
+  const feed = yield* offeringFeed()
   const rehearsal = yield* builtOffline
-  const { origin, exited } = yield* offlineApp.pipe(
-    Effect.provideContext(rehearsal),
-    Effect.provideService(ConfigProvider.ConfigProvider, withFeed)
+  const { origin, exited } = yield* offlineApp({ feed: O.some(feed), sharing: false }).pipe(
+    Effect.provideContext(rehearsal)
   )
   yield* Console.log(siteText(origin))
   yield* exited

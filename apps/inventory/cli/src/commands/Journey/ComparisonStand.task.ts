@@ -8,7 +8,6 @@
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import type * as Config from "effect/Config"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -270,11 +269,10 @@ export const comparisonStand = Effect.fn("journey.feed.stand")(function* (): Eff
   const running = yield* runningFeed().pipe(feedStep)
   if (O.isNone(running)) return yield* JourneyFailed.make({ message: feedAbsent })
   const { known, electric } = running.value
-  const offering = yield* offeringFeed().pipe(feedStep)
+  const feed = yield* offeringFeed().pipe(feedStep)
   const rehearsal = yield* builtOffline.pipe(JourneyFailed.mapError())
-  const { origin, outbox, write } = yield* offlineApp.pipe(
-    Effect.provideContext(rehearsal),
-    Effect.provideService(ConfigProvider.ConfigProvider, offering)
+  const { origin, outbox, write } = yield* offlineApp({ feed: O.some(feed), sharing: false }).pipe(
+    Effect.provideContext(rehearsal)
   )
   const ask = psql(known)
   const plain = { origin: new URL(origin), logged: identity }

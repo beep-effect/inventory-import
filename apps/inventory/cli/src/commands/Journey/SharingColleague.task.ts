@@ -136,8 +136,10 @@ const mostPresses = 3
  *
  * **Details**
  *
- * The Review drops a press that meets it while it reads the import again, and a person then presses once more. So does
- * this, only while no Confirm went out, and the checkpoint says how many presses it took.
+ * A press that meets the Review while it is behind the import sends nothing. The Review says so and holds the button,
+ * its label unchanged, until it has read the import again or stops asking for it after a few tries. A person then
+ * presses once more. So does this, only while no Confirm went out, and each press waits for a held button by itself. The
+ * checkpoint says how many presses it took.
  *
  * @category programs
  */
