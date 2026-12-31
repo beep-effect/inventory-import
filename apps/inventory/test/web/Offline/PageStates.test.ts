@@ -19,7 +19,7 @@ import { View, questionLeft, removedOnline } from "../../../src/web/Offline/Offl
 import type { Access } from "../../../src/web/Offline/Permission.browser.ts"
 import { Question } from "../../../src/web/Offline/Recovery.rules.ts"
 import { WorkspacePage } from "../../../src/web/Offline/WorkspacePage.component.tsx"
-import { preparedRow } from "../support/device.ts"
+import { preparedRow, typed } from "../support/device.ts"
 import { buttons } from "../support/markup.ts"
 import { draftWith } from "../support/offlineDraft.ts"
 
@@ -35,7 +35,7 @@ afterAll(() => vi.unstubAllGlobals())
 
 const page = Effect.fnUntraced(function* (input: {
   readonly state?: Partial<
-    Pick<Extract<View, { readonly _tag: "Workspace" }>, "asks" | "draft" | "lastSaveOnly" | "message">
+    Pick<Extract<View, { readonly _tag: "Workspace" }>, "asks" | "draft" | "lastSaveOnly" | "message" | "retry">
   >
   readonly access?: Partial<Pick<Access, "editable" | "paused" | "sharing">>
   readonly removed?: true
@@ -134,6 +134,20 @@ describe("the page of a device without room for the last save", () => {
       expect(noted).toContain("was saved first. This device has no room to save. This is your last save.")
       const roomy = yield* page({ state: { draft } })
       expect(buttons(roomy)).not.toContain("Retry")
+    })
+  )
+
+  // Breaks when the draft on screen is called the last save: the cell shows a change that is not saved.
+  it.effect(
+    "does not call it the last save while a change waits for its retry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const saved = yield* draftWith({ reviewing: false, presses: [] })
+      const message = O.some("Not saved. Your last change is still in this tab.")
+      const retry = O.some(typed({ draftId: saved.source.id }))
+      const html = yield* page({ state: { draft: O.some(saved), lastSaveOnly: true, message, retry } })
+      expect(html).toContain("in this tab. This device has no room to save. Free some space, then retry.")
+      expect(html).not.toContain("This is your last save")
+      expect(buttons(html)).toContain("Retry save")
     })
   )
 })

@@ -58,21 +58,24 @@ import {
 import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
-const noRoomNote = "This device has no room to save. This is your last save. Free some space, then retry."
+/** What a device without room says. A change that waits for its retry is on screen too, so that is no last save. */
+const noRoomNote = ({ retry }: Pick<Workspace, "retry">) =>
+  `This device has no room to save. ${O.isSome(retry) ? "" : "This is your last save. "}Free some space, then retry.`
 
 /** A message can outlive the room on the device, and does not hide that there is none. */
 const messageNow = ({
   busy,
   lastSaveOnly,
+  retry,
   said
-}: Pick<Workspace, "busy" | "lastSaveOnly"> & { readonly said: string }) =>
-  lastSaveOnly && !busy ? `${said} ${noRoomNote}` : said
+}: Pick<Workspace, "busy" | "lastSaveOnly" | "retry"> & { readonly said: string }) =>
+  lastSaveOnly && !busy ? `${said} ${noRoomNote({ retry })}` : said
 
 function saveMessage(input: Workspace & { readonly shared: O.Option<SharedDraft> }) {
-  const { asks, busy, draft, lastSaveOnly, message, shared } = input
-  if (O.isSome(message)) return messageNow({ busy, lastSaveOnly, said: message.value })
+  const { asks, busy, draft, lastSaveOnly, message, retry, shared } = input
+  if (O.isSome(message)) return messageNow({ busy, lastSaveOnly, retry, said: message.value })
   if (busy) return O.isSome(draft) ? "Saving on this device…" : "Working on this device…"
-  if (lastSaveOnly) return noRoomNote
+  if (lastSaveOnly) return noRoomNote({ retry })
   if (O.isSome(asks)) return null
   if (O.isSome(draft)) return savedSentence({ draft: draft.value, shared })
   return chooseNote

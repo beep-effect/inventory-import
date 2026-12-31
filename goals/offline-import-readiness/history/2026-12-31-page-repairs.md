@@ -10,7 +10,7 @@ Written on 2026-12-31. It follows [what steps 5 and 6 built](2026-12-30-the-page
 
 ## The rule
 
-**Only a press of the person ends a message.** The page reads and saves by itself too: when its worker takes over, when another tab saved, when it shares a new draft, when it lets a confirmed copy go. Each of these used to wipe what the page had just said. Now a message stays through them, as long as the page still shows the same file, or still none. A new message replaces it. The page's own Share does not, where its answer was lost or it was refused for lack of room and the latest save could be read. Where the device has no room left, that is said after the message.
+**Only a press of the person ends a message.** The page reads and saves by itself too: when its worker takes over, when another tab saved, when it shares a new draft, when it lets a confirmed copy go. Each of these used to wipe what the page had just said. Now a message stays through them, as long as the page still shows the same file, or still none. A new message replaces it. The page's own Share does not, where its answer was lost or it was refused for lack of room and the latest save could be read. Where the worker could open the draft for reading only, the page says after the message that the device has no room. After a refused Share where the worker still has the draft open for writing, the page says nothing of the room. While a change waits for its retry, the draft on screen is not called the last save.
 
 A new online check still clears it, because the page opens anew.
 

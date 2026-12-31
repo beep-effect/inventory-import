@@ -367,13 +367,13 @@ const publish = (input: {
   readonly access: Access
   readonly draft: O.Option<Draft>
   readonly message: O.Option<string>
+  readonly lastSaveOnly: boolean
 }) => {
   show(
     View.Workspace({
       ...input,
       access: accessNow(input.access),
       asks: O.none(),
-      lastSaveOnly: false,
       busy: false,
       retry: O.none()
     })
@@ -535,7 +535,7 @@ const read = (input: {
         if (token !== generation) return
         if ("problem" in error) {
           settleFocus({ asks: O.none(), draft: O.none(), sheet: input.sheet })
-          publish({ access, draft: O.none(), message: O.some(error.problem + " " + error.todo) })
+          publish({ access, draft: O.none(), message: O.some(error.problem + " " + error.todo), lastSaveOnly: false })
         } else hide(error)
       },
       onSuccess: (restored) => {
@@ -878,12 +878,19 @@ const reconciled = Effect.fnUntraced(function* (
     readonly unsaved: (durable: Draft) => boolean
   }
 ): Effect.fn.Return<
-  { readonly saved: O.Option<Saved>; readonly message: O.Option<string>; readonly failed: boolean },
+  {
+    readonly saved: O.Option<Saved>
+    readonly message: O.Option<string>
+    readonly failed: boolean
+    /** Whether the worker opened that save without room to write. What it said before a save that arrived is over. */
+    readonly lastSaveOnly: boolean
+  },
   OfflineRefusal
 > {
   const { owner, said, saving, unsaved } = input
   const result = yield* Effect.result(saving)
-  if (Result.isSuccess(result)) return { saved: O.some(result.success), message: said, failed: false }
+  if (Result.isSuccess(result))
+    return { saved: O.some(result.success), message: said, failed: false, lastSaveOnly: false }
   const { failure } = result
   if (!mayBeSaved(failure)) return yield* failure
   const saved = yield* owner.send(operation(Command.cases.Read.make({}))).pipe(
@@ -895,10 +902,10 @@ const reconciled = Effect.fnUntraced(function* (
     )
   )
   const failed = O.isNone(saved) || O.exists(saved.value.draft, unsaved)
-  if (failed) return { saved, message: failure.pipe(OfflineRefusal.explain, O.some), failed }
+  if (failed) return { saved, message: failure.pipe(OfflineRefusal.explain, O.some), failed, lastSaveOnly: false }
   const restored = { asks: O.none(), draft: O.flatMap(saved, ({ draft }) => draft) }
   const message = O.orElse(stillSaid({ restored, said }), () => O.some("Reopened the latest save on this device."))
-  return { saved, message, failed }
+  return { saved, message, failed, lastSaveOnly: owner.access() === "Reading" }
 })
 
 const press = (input: {
@@ -914,7 +921,7 @@ const press = (input: {
   const token = generation
   const save = Effect.gen(function* () {
     if (O.isSome(shared())) yield* recordPress(enrollment)
-    const { failed, message, saved } = yield* reconciled({
+    const { failed, lastSaveOnly, message, saved } = yield* reconciled({
       owner,
       said,
       saving,
@@ -943,7 +950,7 @@ const press = (input: {
     yield* record({ expected: enrollment, draft: stored.value, sharing: reported })
     if (generation !== token) return
     localRegistry.set(kept, unchanged)
-    publish({ access, draft: stored, message })
+    publish({ access, draft: stored, message, lastSaveOnly })
   })
   run(
     save.pipe(

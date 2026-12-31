@@ -190,7 +190,7 @@ describe("the note about a file that was turned away", () => {
     })
   )
 
-  // Breaks as the one above does, where the device has no room for the Share.
+  // Breaks as the one above does, where the device has no room for the Share. Breaks too when that is not said.
   it.live(
     "stays when the page's own Share is refused for lack of room",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -202,13 +202,14 @@ describe("the note about a file that was turned away", () => {
       MutableRef.set(device.refuses, (command) => {
         if (!SharingCommand.guards.Share(command)) return O.none()
         MutableRef.set(asked, true)
+        MutableRef.set(device.access, "Reading")
         return O.some("Full")
       })
       yield* takes({ tab, file: yard })
       yield* until(() => MutableRef.get(asked))
       yield* rest
       yield* tab.opened
-      expect(seen(tab)).toMatchObject({ page: "Draft", says: turnedAway, retry: false })
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: turnedAway, retry: false, lastSaveOnly: true })
     })
   )
 
