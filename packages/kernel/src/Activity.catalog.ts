@@ -588,6 +588,69 @@ export const actions = {
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-04",
       reviewed: false
+    }),
+    TeamCreated: modelEntry({
+      text: "Se creó un equipo",
+      sourceHash: "8c2b311a88e5c1100bfba3e139e69e1062e4544be4f4328abbfec9399fc2b9ac",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    TeamRenamed: modelEntry({
+      text: "Cambió el nombre de un equipo",
+      sourceHash: "fa4454c5d0b7276dcff0c98626a1bf8776f0c40537ee5c684325acc0aa614aac",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    TeamDeleted: modelEntry({
+      text: "Eliminó un equipo",
+      sourceHash: "016404443e0b076c0adadaa47cdbe7359dac08f6d524c47098a6f57d8ab65b26",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    TeamMemberAdded: modelEntry({
+      text: "Añadió a alguien a un equipo",
+      sourceHash: "2a7f8680af5712d297e3c5c2d1d88dc8ddb03024e97c0f0ac062a1a06335d4de",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    TeamMemberRemoved: modelEntry({
+      text: "Quitó a alguien de un equipo",
+      sourceHash: "f823266aaa973780289c552c3905af5c6fdb6fb0f113e41c83f7faa714c487c9",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    DefinedRoleGranted: modelEntry({
+      text: "Concedió un rol definido",
+      sourceHash: "d5fa3e1e305c2a8141dbd32f4939af92fb2e9289774c8dbd07835d2b868ac8b8",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    DefinedRoleRevoked: modelEntry({
+      text: "Revocó un rol definido",
+      sourceHash: "85a02bed8499cb887a566e2f902e906dcaab4a4244be4d1e7fde31912af89b3f",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    FinishedTakeBack: modelEntry({
+      text: "Finalizó con retraso una retirada",
+      sourceHash: "fc19f3cf4b6c8b8bee5d8665f20ba9b53b0ee71ccd48abe554d8ddcd3d0d6df1",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    FinishedImport: modelEntry({
+      text: "Finalizó con retraso una importación",
+      sourceHash: "a8d69fa3b7f8d6472a72f95592a78f247d04e8b81fd3c38c4875a1c1688413b0",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
     })
   },
   "es-MX": {}
@@ -786,6 +849,62 @@ export const details = {
       sourceHash: "6978334b40cdc746a68b47662a4e6f6c187d1c76e06474ab19a7a0e8e7c0f976",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-04",
+      reviewed: false
+    }),
+    TeamCreated: modelEntry({
+      text: "{$team}",
+      sourceHash: "f266a528df7bd6b7fbe7db6884a98bbbc76eb55788f16a7c3215e8dc3a433000",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    TeamRenamed: modelEntry({
+      text: "{$from} a {$to}",
+      sourceHash: "8b290fafd27633e80b910b3785738c35bba926e69c80b71a9e7c201787b58a91",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    TeamDeleted: modelEntry({
+      text: "{$team}",
+      sourceHash: "f266a528df7bd6b7fbe7db6884a98bbbc76eb55788f16a7c3215e8dc3a433000",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    TeamMemberAdded: modelEntry({
+      text: "{$name} a {$team}",
+      sourceHash: "e38c20e4183745035c6ba73b941b76eaa365bb88a829462b2247b6e63e1d99c8",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    TeamMemberRemoved: modelEntry({
+      text: "{$name} de {$team}",
+      sourceHash: "621c4d9795ba5a4e04b323d0d8b48b728834f0380d778943dea645e9905a04b6",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    DefinedRoleGranted: modelEntry({
+      text: "{$name}: {$role}",
+      sourceHash: "89bbffaa79db59ab0ddded7fede1711a60f7927ec0b1b2748706a181315bbab3",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    DefinedRoleRevoked: modelEntry({
+      text: "{$name}: {$role}",
+      sourceHash: "89bbffaa79db59ab0ddded7fede1711a60f7927ec0b1b2748706a181315bbab3",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    FinishedTakeBack: modelEntry({
+      text: "{$fileName}: se quitaron {$removed}{$restored}{$kept}",
+      sourceHash: "6cc0ac92581cefe88db927efac194828d057811212822d7c68c599945d992d5a",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-31",
       reviewed: false
     })
   },
