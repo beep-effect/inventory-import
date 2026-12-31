@@ -54,7 +54,7 @@ export const keysUnderFile = (input: {
   readonly keys: ReadonlyArray<string>
 }): { readonly under: ReadonlyArray<string>; readonly others: ReadonlyArray<string> } => {
   const held = MutableHashSet.fromIterable(input.keys)
-  // Only the cells a key is held for are kept: a file can hold 50,000 rows of twenty cells.
+  // Only the cells a key is held for are kept: a stored import can hold 50,000 rows of twenty cells.
   const named = MutableHashSet.empty<string>()
   for (const { rows } of O.toArray(input.table)) {
     for (const { cells } of rows) {
