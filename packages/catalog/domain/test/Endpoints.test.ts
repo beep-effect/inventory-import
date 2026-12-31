@@ -1301,7 +1301,13 @@ describe("a press the model refuses as behind the import, while the stored rows 
 describe("a press the model refuses as not what was shown", () => {
   type Refused = Effect.Error<ReturnType<Endpoints["commit"]>>
   /** An open import of Marcus's in `fileName`, with the press the screen would send for what it shows. */
-  const shownAs = Effect.fnUntraced(function* (fileName: string) {
+  const shownAs = Effect.fnUntraced(function* (
+    fileName: string
+  ): Effect.fn.Return<
+    Parameters<Endpoints["commit"]>[0],
+    Effect.Error<ReturnType<typeof stage>> | Effect.Error<ReturnType<typeof Effect.fromOption>>,
+    Needs
+  > {
     const view = yield* stage(tableOf({ fileName, lines: fiveLines })).pipe(as(marcus))
     const press = yield* Effect.fromOption(view.press)
     return { params: { id: view.id }, payload: ConfirmRequest.make(Struct.assign(confirmPress(), press)) }

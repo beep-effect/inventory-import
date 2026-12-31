@@ -1135,12 +1135,25 @@ describe("preparing a confirm press on the memory host", () => {
           { ...washer, SKU: "AAA-0013", Name: "" }
         ]
       })
-      const decided = (row: string, by: string, decision: RowDecision) =>
-        DecisionRow.make({ row: RowId.make(row), by, holds: 1, decision })
       const decisions = [
-        decided("row-2", "priya", RowDecision.fromFlags({ kept: true })),
-        decided("row-4", "marcus", RowDecision.fromFlags({ out: true })),
-        decided("row-5", "elena", RowDecision.fromFlags({ edits: { name: "Screw" } }))
+        DecisionRow.make({
+          row: RowId.make("row-2"),
+          by: "priya",
+          holds: 1,
+          decision: RowDecision.fromFlags({ kept: true })
+        }),
+        DecisionRow.make({
+          row: RowId.make("row-4"),
+          by: "marcus",
+          holds: 1,
+          decision: RowDecision.fromFlags({ out: true })
+        }),
+        DecisionRow.make({
+          row: RowId.make("row-5"),
+          by: "elena",
+          holds: 1,
+          decision: RowDecision.fromFlags({ edits: { name: "Screw" } })
+        })
       ]
       const { open, second } = yield* secondImport({ host, decisions, table })
       yield* prepare(second, open)
