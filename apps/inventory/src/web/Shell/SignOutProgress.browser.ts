@@ -18,6 +18,7 @@ import type { SessionView } from "@inventory/access-web/Session/values/SessionVi
 import { entriesToSend, tabQueueOf, waitingAtOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { pendingReviewActs, screenParts } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { storedFromText, toWaiting } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+import { ReviewActEntry } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { uploadInProgress } from "@inventory/catalog-web/Upload/UploadProgress.atoms"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import { retireProgressWrites } from "@inventory/review/SavedProgress/ProgressWrites.browser"
@@ -108,6 +109,7 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
   const commands = A.flatMap(keys, (key) =>
     O.exists(screenParts(key), ([kind, , entry]) => kind === "import" && entry === "acts")
       ? registry.get(tabQueueOf(key)).pipe(
+          O.map(A.filter(ReviewActEntry.isUnsaved)),
           O.orElse(() => sharedStorage.read(key).pipe(O.flatMap(pendingReviewActs))),
           A.fromOption,
           A.flatten

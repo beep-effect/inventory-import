@@ -17,7 +17,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { invalidate } from "@inventory/client/Api.runtime"
 
 import { catalogKeys } from "../Catalog.data.ts"
-import { importReviewOf, suggestionPassOf } from "../Import/Imports.atoms.ts"
+import { suggestionPassOf } from "../Import/Imports.atoms.ts"
 import { reviewLocalOf } from "./ReviewDraft.atoms.ts"
 import { ReviewLocal } from "./values/ReviewLocal.value.ts"
 
@@ -58,7 +58,7 @@ export const followSuggestionPassOf = perKey((id: ImportId) =>
               reviewLocalOf(id),
               ReviewLocal.make(Struct.assign(get.registry.get(reviewLocalOf(id)), { suggested: pass.last }))
             )
-            get.registry.refresh(importReviewOf(id))
+            // The review is registered under the import's keys: this asks for it, once.
             invalidate([...catalogKeys.import(id), ...catalogKeys.activity])
           })
         },

@@ -19,8 +19,10 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -325,6 +327,113 @@ describe("what a read shows besides the answer a screen gave", () => {
       yield* settle
       const now = registry.get(rows)
       expect([AsyncResult.isFailure(now), now.waiting, asked]).toEqual([true, false, 2])
+      // Breaks when the failure falls back on the request's own last answer, which is older than the one shown.
+      const behind = () => [registry.get(rows).pipe(AsyncResult.value), rows.peek(registry)]
+      expect(behind()).toEqual([O.some("a save's own answer"), O.some("a save's own answer")])
+      registry.refresh(rows)
+      yield* settle
+      expect([...behind(), asked]).toEqual([O.some("a save's own answer"), O.some("a save's own answer"), 3])
+    })
+  )
+
+  it.effect(
+    "a failure has the server's own answer behind it once a request answered after the given one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      let asked = 0
+      const layer = Layer.sync(GoneServer, () => {
+        const rows: GoneServerShape["rows"] = Effect.suspend(() =>
+          ++asked % 2 === 1 ? Effect.succeed(`server's rows ${asked}`) : Effect.fail(Gone.make({}))
+        )
+        return GoneServer.of({ rows })
+      })
+      const api = makeApiAtoms(GoneServer)
+      const rows = api.query((server) => server.rows, { keep: "Unwatched", reactivityKeys: O.none() })
+      const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.some(50) })
+      registry.mount(rows)
+      yield* settle
+      registry.set(rows, "a save's own answer")
+      const askedAgain = Effect.gen(function* () {
+        registry.refresh(rows)
+        yield* settle
+        return registry.get(rows).pipe(AsyncResult.value, assertedValue)
+      })
+      const seen = [yield* askedAgain, yield* askedAgain, yield* askedAgain]
+      // Breaks when a request that answers does not let go of the answer the failure before it kept.
+      expect([...seen, asked]).toEqual(["a save's own answer", "server's rows 3", "server's rows 3", 4])
+    })
+  )
+
+  it.effect(
+    "an answer given just after a request failed stays shown, and is said once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      let asked = 0
+      const layer = Layer.sync(GoneServer, () => {
+        const rows: GoneServerShape["rows"] = Effect.suspend(() =>
+          ++asked === 1 ? Effect.succeed("server's rows 1") : Effect.fail(Gone.make({}))
+        )
+        return GoneServer.of({ rows })
+      })
+      const api = makeApiAtoms(GoneServer)
+      const rows = api.query((server) => server.rows, { keep: "Unwatched", reactivityKeys: O.none() })
+      const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.some(50) })
+      registry.mount(rows)
+      yield* settle
+      const said: Array<string> = []
+      const stop = registry.subscribe(rows, (now) => {
+        said.push(
+          `${now._tag}${now.waiting ? ", waiting" : ""}: ${registry.get(rows).pipe(AsyncResult.value, assertedValue)}`
+        )
+        // A save answers in the moment the request fails, before the failure is settled.
+        if (AsyncResult.isFailure(now) && !now.waiting && said.length < 3) registry.set(rows, "a save's own answer")
+      })
+      registry.refresh(rows)
+      yield* settle
+      stop()
+      // Breaks when the failure is put over whatever answer is there once it is settled: the save's is hidden by it.
+      expect(said).toEqual(["Failure: server's rows 1", "Success: a save's own answer"])
+      expect([AsyncResult.isSuccess(registry.get(rows)), rows.peek(registry), asked]).toEqual([
+        true,
+        O.some("a save's own answer"),
+        2
+      ])
+    })
+  )
+
+  it.effect(
+    "a new answer given lets go of the one a failure had kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      let asked = 0
+      const layer = Layer.sync(GoneServer, () => {
+        const rows: GoneServerShape["rows"] = Effect.suspend(() =>
+          ++asked === 1 ? Effect.succeed("server's rows 1") : Effect.fail(Gone.make({}))
+        )
+        return GoneServer.of({ rows })
+      })
+      const api = makeApiAtoms(GoneServer)
+      const rows = api.query((server) => server.rows, { keep: "Unwatched", reactivityKeys: O.none() })
+      const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.some(50) })
+      registry.mount(rows)
+      yield* settle
+      const kept = () =>
+        A.filterMap(
+          A.fromIterable(registry.getNodes().values()),
+          Filter.fromPredicateOption((node) => O.filter(node.valueOption(), P.hasProperty("failedOver")))
+        )
+      registry.set(rows, "the first save's")
+      const said: Array<string> = []
+      const stop = registry.subscribe(rows, (now) => {
+        said.push(`${now._tag}: ${registry.get(rows).pipe(AsyncResult.value, assertedValue)}`)
+      })
+      registry.refresh(rows)
+      yield* settle
+      stop()
+      // Once as the request ends and once as the failure is settled. Breaks when the answer is kept in one write and let
+      // go of in another: followers are told of the save's answer once more in between.
+      expect(said).toEqual(["Success: the first save's", "Failure: the first save's"])
+      expect(kept()).toMatchObject([{ given: O.none(), failedOver: { value: { answer: "the first save's" } } }])
+      registry.set(rows, "the second save's")
+      // Breaks when a new answer leaves the older one where a failure kept it: a large one is then held for nothing.
+      expect(kept()).toMatchObject([{ given: { value: { answer: "the second save's" } }, failedOver: O.none() }])
     })
   )
 
