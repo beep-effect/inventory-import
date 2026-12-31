@@ -46,7 +46,7 @@ import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatch
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { registryOf } from "@inventory/client/Api.atoms"
-import { apiRuntime, later, press as submit } from "@inventory/client/Api.runtime"
+import { apiRuntime, press as submit } from "@inventory/client/Api.runtime"
 import { heldLocks, holdLock } from "@inventory/client/Locks.browser"
 import { member, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
@@ -100,7 +100,7 @@ import {
   reviewQueueKey,
   saveReviewQueue
 } from "../Draft/ReviewActStorage.rules.ts"
-import { queueHistoryPress, readReviewHistory, reviewNoticeFromText } from "../Draft/ReviewHistoryAct.rules.ts"
+import { queueHistoryPress, reviewNoticeFromText } from "../Draft/ReviewHistoryAct.rules.ts"
 import { queuePressOnReview } from "../Draft/ReviewPressAct.rules.ts"
 import { QueuedActRefused, attemptQueuedReviewAct } from "../Draft/SendQueuedReviewAct.rules.ts"
 import { staysAfterUndoFor } from "../Draft/UndoStays.rules.ts"
@@ -113,11 +113,11 @@ import { Retry } from "../Draft/values/Retry.value.ts"
 import { ActHeld, ActNotSaved, ActWaiting, ReviewActEntry } from "../Draft/values/ReviewActEntry.value.ts"
 import { Side } from "../Draft/values/Side.value.ts"
 import { SinceDecided } from "../Draft/values/SinceDecided.value.ts"
-import { importViewOf } from "../Import/ImportView.atoms.ts"
-import { askImportAgain, countReviewsLeft, followedReview, importReviewOf } from "../Import/Imports.atoms.ts"
+import { countReviewsLeft, followedReview, importReviewOf } from "../Import/Imports.atoms.ts"
 import { askedOnce, askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
+import { askBeside, askReviewAgain, heardBeside, reviewHistoryOf } from "./ReviewBeside.atoms.ts"
 
 type ReviewRead = WholeReview
 type Registry = AtomRegistry.AtomRegistry
@@ -131,9 +131,6 @@ type QueueFailure =
 
 const reads = (id: ImportId) => ({ keep: "Page" as const, reactivityKeys: catalogKeys.importRead(id) })
 
-const history = perKey((id: ImportId) =>
-  catalogModel.queried((client) => readReviewHistory({ client, importId: id }), reads(id))
-)
 const changes = catalogModel.watched((client, id: ImportId) => client.ImportActs.watch(id).pipe(askedWhenRefused))
 
 type Queue = ReadonlyArray<ReviewActEntry>
@@ -803,11 +800,6 @@ const takeUp = Effect.fnUntraced(function* ({
   }
 })
 
-const askAgain = ({ registry, id }: { readonly registry: Registry; readonly id: ImportId }): void => {
-  askImportAgain({ registry, id })
-  registry.refresh(history(id))
-}
-
 /**
  * Asks again for what a saved act changed besides the review, which its save brought. The review is asked for as well
  * where a request for it is still out, whose answer can be from before the act and would take the act's row back, and
@@ -823,9 +815,8 @@ const askAfterSave = ({
   readonly left: number
 }): void => {
   if (registry.get(importReviewOf(id)).waiting || countReviewsLeft({ registry, id }) > left)
-    return askAgain({ registry, id })
-  importViewOf(id).askAgain(registry, O.none())
-  registry.refresh(history(id))
+    return askReviewAgain({ registry, id })
+  askBeside({ registry, id })
 }
 
 const isGroupUndo = QueuedCommand.guards.UndoGroup
@@ -1190,10 +1181,10 @@ const runQueue = apiRuntime.fn<Input>()(
         .ask((client) => wholeReview({ client, importId: id, atLeast: commits }))
         .pipe(Effect.exit)
       if (!stillHere()) return
-      if (Exit.isFailure(read)) return askAgain({ registry, id })
+      if (Exit.isFailure(read)) return askReviewAgain({ registry, id })
       registry.set(importReviewOf(id), read.value)
       yield* letGoReadBack({ registry, id, key })
-      if (read.value.place.change < change) return askAgain({ registry, id })
+      if (read.value.place.change < change) return askReviewAgain({ registry, id })
       askAfterSave({ registry, id, left })
     })
 
@@ -1250,7 +1241,7 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         )
       )
-      if (stillHere()) askAgain({ registry, id })
+      if (stillHere()) askReviewAgain({ registry, id })
     })
 
     /** Claim and send the next act of the queue: true to go on, false when the queue is done or this tab must stop. */
@@ -1352,11 +1343,7 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
           // No act yet: the review that is out, or shown, is the import as it was staged.
           if (O.isNone(entry)) return
           heard(entry.value.event.change)
-          // The import and the undo history name no change to compare: both are asked again at every entry.
-          later(get.registry, () => {
-            importViewOf(id).askAgain(get.registry, O.none())
-            get.registry.refresh(history(id))
-          })
+          heardBeside({ registry: get.registry, id, change: entry.value.event.change, sending: sendingOf(id) })
         },
         { immediate: true }
       )
@@ -1370,7 +1357,7 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
         submit({ registry, write: reviewLanded, value: { registry, id, key: key.value }, ended: () => undefined })
       })
       get.mount(importReviewOf(id).back)
-      get.mount(history(id).back)
+      get.mount(reviewHistoryOf(id).back)
       get.mount(groupsMoved(id).back)
     }),
     0
@@ -1395,7 +1382,7 @@ export const liveReviewPressOf = perKey((id: ImportId) =>
  * @category constructors
  */
 export const liveReviewHistoryOf = perKey((id: ImportId) => ({
-  stacks: Atom.map(history(id), (answer) =>
+  stacks: Atom.map(reviewHistoryOf(id), (answer) =>
     answer.pipe(
       AsyncResult.value,
       O.match({

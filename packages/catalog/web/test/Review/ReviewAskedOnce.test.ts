@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
+import * as TestClock from "effect/testing/TestClock"
 
 import { afterEach, beforeEach, vi } from "vitest"
 
@@ -278,5 +279,83 @@ it.effect(
     yield* page.land
     expect(shown(page.registry)).toEqual({ change: O.some(2), waiting: false })
     expect(page.asked()).toBe(4)
+  })
+)
+
+it.effect(
+  "asks for the import's own view once for a decision made here, after its review and not beside it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    const viewed = page.viewed()
+    yield* page.pressed(2)
+    // Breaks when an act heard while its save is still being read back asks for the view at once.
+    expect([page.asked(), page.viewed()]).toEqual([2, viewed])
+    yield* page.land
+    // Breaks when the act is asked for once more as it is heard again, its rows arrived.
+    yield* page.rowsArrive
+    expect([page.asked(), page.viewed()]).toEqual([2, viewed + 1])
+  })
+)
+
+it.effect(
+  "asks for the import's own view after a colleague's act that was heard while a save here was being read back",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    const viewed = page.viewed()
+    yield* page.pressed(2)
+    yield* page.decided(3)
+    expect(page.viewed()).toBe(viewed)
+    yield* page.land
+    // One request, which left after both acts.
+    expect(page.viewed()).toBe(viewed + 1)
+    yield* page.land
+    // Breaks when a later act is taken for one the view has been asked for already.
+    yield* page.decided(4)
+    expect(page.viewed()).toBe(viewed + 2)
+  })
+)
+
+it.effect(
+  "asks for the import's own view after a colleague's act while a save here hangs, within 30 seconds",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* Ref.set(page.savesHang, true)
+    yield* page.pressed(2)
+    const viewed = page.viewed()
+    yield* page.decided(3)
+    expect(page.viewed()).toBe(viewed)
+    // Breaks when an act heard waits for the sending to stop without a limit.
+    yield* TestClock.adjust("30 seconds")
+    yield* settle
+    expect(page.viewed()).toBe(viewed + 1)
+  })
+)
+
+it.effect(
+  "asks for the import's own view only once the review asked for after a failed read has ended",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    const viewed = page.viewed()
+    yield* Ref.set(page.lost, true)
+    yield* page.pressed(2)
+    yield* page.land
+    // Breaks when both are asked for at the same moment.
+    expect([page.asked(), page.viewed()]).toEqual([3, viewed])
+    yield* page.land
+    // Breaks when only a review that landed has the view asked for.
+    expect([page.asked(), page.viewed()]).toEqual([3, viewed + 1])
+    yield* page.pressed(3)
+    yield* page.land
+    yield* page.land
+    // Breaks when the first failure is remembered as still waiting for its review.
+    expect(page.viewed()).toBe(viewed + 2)
   })
 )
