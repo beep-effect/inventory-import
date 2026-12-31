@@ -231,7 +231,8 @@ export const forgetUnread = (input: { readonly expected: Enrollment; readonly dr
   })
 
 // The draft is the saved work, so a record without one follows it, and the unread file it named goes. What was said
-// beside that file says nothing of this one. The words tell the person which file was not kept.
+// beside that file says nothing of this one. The words tell the person which file was not kept, and the record keeps
+// its id, so that the tab which asks about that file says the same.
 const follow = (input: { readonly expected: Enrollment; readonly draft: Draft }) =>
   updateRow({
     expected: input.expected,
@@ -242,7 +243,8 @@ const follow = (input: { readonly expected: Enrollment; readonly draft: Draft })
       if (O.isSome(row.file) && O.isSome(row.revision)) return yield* unopened()
       if (O.isSome(row.file))
         yield* eraseSignedOutFile(fileScope({ row, file: row.file.value })).pipe(Effect.mapError(storage))
-      const next = { file: O.some(id), fileName: O.some(fileName), sharingTold: false, promiseLost: true }
+      const named = { file: O.some(id), fileName: O.some(fileName), gaveWay: row.file }
+      const next = { ...named, sharingTold: false, promiseLost: true }
       yield* keep(Prepared.make(Struct.assign(row, next)))
       return O.map(row.file, () => savedFirst({ dropped: row.fileName, saved: fileName }))
     })
@@ -328,13 +330,16 @@ const trySave = Effect.fnUntraced(function* (input: {
 const again = ({ draftId, expected, file, owner, progress, told }: Reading): Resolved => {
   const promised = O.some({ draftId, told })
   return resolve({ expected, owner, progress, promised, file: O.none(), sheet: O.none() }).pipe(
-    Effect.map((restored) => {
+    Effect.bindTo("restored"),
+    Effect.bind("row", () => savedRow),
+    Effect.map(({ restored, row }) => {
+      const gaveWay = O.exists(row, (entry) => O.contains(entry.gaveWay, draftId))
       const words = O.match(restored.draft, {
         onNone: () => O.some(letGoElsewhere(file.name)),
         onSome: ({ source }) =>
           source.id === draftId
             ? O.none<string>()
-            : O.some(openedInstead({ dropped: file.name, opened: source.start.head.fileName }))
+            : O.some(openedInstead({ dropped: file.name, gaveWay, opened: source.start.head.fileName }))
       })
       return { ...restored, note: O.orElse(restored.note, () => words) }
     })

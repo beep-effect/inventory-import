@@ -116,6 +116,7 @@ it("keeps what a prepared browser knows of its file, and forgets the promise to 
     Struct.assign(row, {
       fileName: O.some("yard.csv"),
       promiseLost: true,
+      gaveWay: row.file,
       sharingTold: true,
       paused: true,
       sharedFile: row.file,

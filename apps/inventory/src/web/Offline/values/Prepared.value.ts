@@ -59,6 +59,14 @@ export class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol
         description: "Nobody knows what the page said beside the file choice, so the file stays private without a cause"
       })
     ),
+    gaveWay: S.OptionFromNullOr(Uuid).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.withDecodingDefaultTypeKey(Effect.succeedNone),
+      S.annotateKey({
+        description:
+          "The unread file this record named when the draft of another tab was saved first, for the tab that asks about it"
+      })
+    ),
     revision: S.OptionFromNullOr(S.Natural).annotateKey({
       description: "Absent until every numbered piece is durable"
     }),
@@ -120,6 +128,7 @@ export declare namespace Prepared {
     readonly fileName?: string | null
     readonly sharingTold?: boolean
     readonly promiseLost?: boolean
+    readonly gaveWay?: string | null
     readonly revision: number | null
     readonly pending: number
     readonly sharedFile?: string | null

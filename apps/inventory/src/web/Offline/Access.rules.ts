@@ -97,6 +97,7 @@ export const preparedRow = (
     fileName: O.flatMap(stored, (entry) => entry.fileName),
     sharingTold: claim.sharing && O.exists(stored, (entry) => entry.sharingTold),
     promiseLost: O.exists(stored, (entry) => entry.promiseLost),
+    gaveWay: O.flatMap(stored, (entry) => entry.gaveWay),
     revision: O.flatMap(stored, (entry) => entry.revision),
     pending: O.match(stored, { onNone: () => 0, onSome: (entry) => entry.pending }),
     sharedFile: O.flatMap(stored, (entry) => entry.sharedFile),

@@ -459,18 +459,25 @@ const settleGone = (restored: Restored): O.Option<string> => {
 
 /**
  * What became of the workbook this page asked about, where another tab saved a draft before a sheet was chosen, or let
- * the workbook go. Of one the person let go here, only a draft that took its place is said.
+ * the workbook go. Of one the person let go here, only a draft that took its place is said, without a cause.
  */
-const givenUp = (input: { readonly restored: Restored; readonly left: boolean }): O.Option<string> => {
-  const { left, restored } = input
+const givenUp = (input: {
+  readonly restored: Restored
+  readonly row: O.Option<Prepared>
+  readonly left: boolean
+}): O.Option<string> => {
+  const { left, restored, row } = input
   const now = fileOf(restored)
   return askedNow().pipe(
     O.filter(Question.$is("Sheet")),
     O.filter(({ draftId }) => !O.contains(now, draftId)),
-    O.flatMap(({ fileName }) =>
+    O.flatMap(({ draftId, fileName }) =>
       O.match(restored.draft, {
         onNone: () => O.liftPredicate(letGoElsewhere(fileName), () => !left),
-        onSome: ({ source }) => O.some(openedInstead({ dropped: fileName, opened: source.start.head.fileName }))
+        onSome: ({ source }) => {
+          const gaveWay = !left && O.exists(row, (entry) => O.contains(entry.gaveWay, draftId))
+          return O.some(openedInstead({ dropped: fileName, gaveWay, opened: source.start.head.fileName }))
+        }
       })
     )
   )
@@ -550,7 +557,7 @@ const read = (input: {
         const message = O.firstSomeOf([
           settleGone(restored),
           note,
-          givenUp({ restored, left: input.left === true }),
+          givenUp({ restored, row, left: input.left === true }),
           unsaved,
           said
         ])

@@ -10,7 +10,7 @@ Written on 2026-12-31. It follows [what steps 5 and 6 built](2026-12-30-the-page
 
 ## The rule
 
-**Only a press of the person ends a message.** The page reads and saves by itself too: when its worker takes over, when another tab saved, when it shares a new draft, when it lets a confirmed copy go. Each of these used to wipe what the page had just said. Now a message stays through them, as long as the page still shows the same file, or still none. A new message replaces it.
+**Only a press of the person ends a message.** The page reads and saves by itself too: when its worker takes over, when another tab saved, when it shares a new draft, when it lets a confirmed copy go. Each of these used to wipe what the page had just said. Now a message stays through them, as long as the page still shows the same file, or still none. A new message replaces it. The page's own Share does not, where its answer was lost or it was refused for lack of room and the latest save could be read. Where the device has no room left, that is said after the message.
 
 A new online check still clears it, because the page opens anew.
 
@@ -19,10 +19,11 @@ A new online check still clears it, because the page opens anew.
 - **Two sheets of one workbook.** The tab that comes second names the sheet it did not read, and the one that was saved first.
 - **A file refused in another tab's place.** Where the other tab's file is refused, the page names the file chosen here as well, before the reason.
 - **A workbook the person let go.** Where another tab's draft opens instead, the page names both files and no cause. Either tab may have let the workbook go.
+- **A workbook that gave way to a saved draft.** The tab that puts the record right writes in it which unread file gave way (`gaveWay`). The tab that asks about that file then says that the other one was saved first, whichever of the two tabs came to the record first. Before, that was chance: CI read the sentence without a cause where every run here had read the other. Where the record tells nothing, the page still names no cause.
 - **A cleared draft.** The page says what the online import had when this browser last heard of it, and that it may have been removed since. Offline it cannot know.
 - **The note that a confirmed copy is gone** needs a copy that was here. A tab that opens while another one acknowledges a cleared draft says nothing of a confirmed import.
 - **A change in the record** is read from the record. The browser may hand over a text that is older than what the page has read.
-- **The keyboard** goes back to the question after a sheet that was refused, each time, and once to "Choose file" when no question is left.
+- **The keyboard** goes back to the question after a sheet that was refused, each time, and once to "Choose file" when no question is left. A button that had the focus gets it back after the page was busy, unless something else has it by then.
 - **The checks of a file.** Asking for a sheet that is not there answers with that. The schemas of what the reader hands over admit no name, sheet or format the reader cannot make.
 
 ## Seen on screen
@@ -42,7 +43,7 @@ Headless Chromium against the rehearsal build with sharing on. The files were ma
 | Chose a sheet with headings and no rows, twice, then "Choose another file" | The reason each time, with the focus on the question's heading. Then the focus on "Choose file". A later refused file did not take the focus |
 | Chose a damaged workbook | The reason, and "accepted" nowhere, the text for screen readers included |
 
-Only in a test: a late text of the record from the browser.
+Only in a test: the cause read from the record, a late text of the record from the browser, a message beside a device without room, a message after a lost or refused Share, and the focus given back after the page was busy. All but the late text were repaired after this look. "A later refused file did not take the focus" now holds only where the button did not have it.
 
 ## Left
 
