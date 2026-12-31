@@ -32,11 +32,12 @@ export const prepareBrowser = Atom.fn((member: MemberKey, get) => prepare({ memb
 export const renewBrowser = Atom.fn((member: MemberKey) => renew(member))
 
 /**
- * Whether this browser keeps work of the member. One whose record cannot be read may keep some.
+ * Whether this browser was prepared for the member. It may keep work or none, which only the offline page can tell. One
+ * whose record cannot be read may have been prepared.
  *
  * @category getters
  */
-export const keepsWorkOf = perKey((member: MemberKey) =>
+export const wasPreparedFor = perKey((member: MemberKey) =>
   Atom.make(
     readIndex.pipe(
       Effect.map((index) => A.some(index.entries, (entry) => entry.member === member && !entry.clearing)),

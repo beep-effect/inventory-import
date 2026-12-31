@@ -152,7 +152,7 @@ const seenBy = Effect.fnUntraced(function* (input: {
   yield* until(() => A.isReadonlyArrayNonEmpty(page.asked))
   answerAt(page, 0, signedInAs({ who: "Dana", organization: "Prairie", offline: input.offline }), 200)
   yield* until(() => O.isSome(registry.get(session.sessionView).actor))
-  const keeps = atoms.keepsWorkOf(preparedMember)
+  const keeps = atoms.wasPreparedFor(preparedMember)
   registry.mount(keeps)
   yield* until(() => !AsyncResult.isInitial(registry.get(keeps)))
   yield* settle
@@ -207,7 +207,9 @@ it.live(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const record = yield* recordOf([preparedRow])
     const seen = yield* seenBy({ brands: chromium, offline: false, record: O.some(record) })
-    expect(seen.page).toContain("This browser still keeps the work you prepared earlier.")
+    expect(seen.page).toContain("This browser was prepared earlier and may still keep work.")
+    // The record does not say whether a draft is there, nor what this member may do with one.
+    expect(seen.page).not.toMatch(/still keeps|send it|remove it/u)
     expect(seen.page).toContain('href="/offline-import/"')
     expect(seen.page).toContain("Get the newest version</button>")
     expect(seen.page).not.toContain(press)

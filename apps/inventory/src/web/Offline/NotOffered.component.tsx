@@ -10,7 +10,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { MemberKey } from "@inventory/kernel/Member"
 
-import { keepsWorkOf, renewBrowser } from "./Prepare.atoms.ts"
+import { renewBrowser, wasPreparedFor } from "./Prepare.atoms.ts"
 import { PrepareAction } from "./PrepareAction.component.tsx"
 
 interface NotOfferedProps {
@@ -18,12 +18,12 @@ interface NotOfferedProps {
 }
 
 /**
- * The way back to work this browser still keeps, or the way to the online import.
+ * The way back to what a browser prepared earlier may still keep, or the way to the online import.
  *
  * @category constructors
  */
 export function NotOffered({ member }: NotOfferedProps) {
-  const kept = AsyncResult.value(useAtomValue(keepsWorkOf(member)))
+  const kept = AsyncResult.value(useAtomValue(wasPreparedFor(member)))
   if (O.isNone(kept)) return null
   if (!kept.value)
     return (
@@ -35,8 +35,8 @@ export function NotOffered({ member }: NotOfferedProps) {
   return (
     <>
       <p>
-        You cannot prepare a new file: importing without a connection is turned off here, or needs edit access. This
-        browser still keeps the work you prepared earlier. You can open it, send it or remove it.
+        This browser was prepared earlier and may still keep work. Open offline import to see what is there and what you
+        can do with it.
       </p>
       <a href="/offline-import/" className="font-medium underline underline-offset-4">
         Open offline import
