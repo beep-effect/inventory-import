@@ -25,6 +25,7 @@ import { FieldColumns, fieldColumnsOf } from "@inventory/catalog-domain/Import/v
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+import type { TableToReview } from "@inventory/catalog-domain/Review/values/ReviewTable.value"
 
 import { stagedTableOf } from "./support.ts"
 
@@ -167,7 +168,7 @@ export const keep = Patch.cases.Keep.make({ kind: "Keep" })
 
 /** The reader over `table`, comparing with `storedItems` (none unless a case needs them). */
 export const read = (input: {
-  readonly table?: StagedTable
+  readonly table?: TableToReview
   readonly storedItems?: ReadonlyArray<ItemFields>
   readonly columnsAt: ColumnsAt
   readonly own?: R.ReadonlyRecord<string, OwnMade>

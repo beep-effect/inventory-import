@@ -5,7 +5,6 @@
  */
 
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -13,6 +12,7 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 
 import { $I } from "../../internal/identity.ts"
+import { rowsWithinLimit } from "../../internal/rowsWithinLimit.ts"
 
 /** The type is the proof that each row was checked: only `StagedRow`'s own decoding or `make` gives one. */
 const isDecodedRows = (input: unknown): input is ReadonlyArray<StagedRow> => A.isArray(input)
@@ -21,12 +21,6 @@ const KeptRows = S.declare(isDecodedRows, {
   expected: "rows that are decoded already",
   toCodecArbitrary: () =>
     S.link<ReadonlyArray<StagedRow>>()(StagedTable.fields.rows, SchemaTransformation.passthrough())
-})
-
-// The number of rows a file may have is `StagedTable`'s own check, so the two never differ.
-const BoundedRows = O.match(O.fromUndefinedOr(StagedTable.fields.rows.ast.checks), {
-  onNone: () => KeptRows,
-  onSome: (checks) => KeptRows.check(...checks)
 })
 
 /**
@@ -77,7 +71,7 @@ const BoundedRows = O.match(O.fromUndefinedOr(StagedTable.fields.rows.ast.checks
 export class DecodedTable extends S.Opaque<StagedTable, { readonly brand: unique symbol }>()(
   S.Struct({
     ...StagedTable.fields,
-    rows: BoundedRows.annotateKey({ description: "The data rows as they were decoded, in file order" })
+    rows: rowsWithinLimit(KeptRows).annotateKey({ description: "The data rows as they were decoded, in file order" })
   }).pipe(
     $I.annotate("DecodedTable", {
       description:

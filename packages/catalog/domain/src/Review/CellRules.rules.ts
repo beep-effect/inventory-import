@@ -11,14 +11,17 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import type * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { shownText } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
+import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import {
   DateReadings,
@@ -34,6 +37,8 @@ import {
   twoDigitYear
 } from "./CellReading.rules.ts"
 import { DateField } from "./values/DateField.value.ts"
+import type { CellMarker, ReviewCell, RowToReview } from "./values/ReviewTable.value.ts"
+import { CellMarker as Marker } from "./values/ReviewTable.value.ts"
 
 /**
  * Whether the text can be stored as an SKU.
@@ -134,6 +139,14 @@ export const shownAt: {
 )
 
 /**
+ * What a cell shows with the spaces round it taken off, when that is anything.
+ *
+ * @category getters
+ */
+export const filledText = (cell: StagedCell): O.Option<string> =>
+  O.liftPredicate(Str.trim(shownText(cell)), Str.isNonEmpty)
+
+/**
  * What a cell shows with the spaces round it taken off, when that is anything: none for a cell the row ends before,
  * an empty one, or one holding only spaces. For counting filled cells and for showing a few values of a column.
  *
@@ -183,12 +196,69 @@ export const filledAt: {
    * ```
    */
   (row: StagedRow, index: number): O.Option<string>
-} = dual(2, (row: StagedRow, index: number): O.Option<string> =>
-  cellAt(row, index).pipe(
-    O.map((cell) => Str.trim(shownText(cell))),
-    O.filter(Str.isNonEmpty)
+} = dual(2, (row: StagedRow, index: number): O.Option<string> => O.flatMap(cellAt(row, index), filledText))
+
+/**
+ * Whether only a marker is left of a cell of a `ReviewTable`: its text was not kept, since no review reads it.
+ *
+ * @category predicates
+ */
+export const isBlanked = (cell: ReviewCell): cell is CellMarker => P.isString(cell)
+
+/**
+ * Whether a cell shows anything but spaces, for a cell that kept its text and one that left a marker alike. A cell the
+ * row ends before shows nothing.
+ *
+ * **Example** (Count a marker as the cell it stands for)
+ *
+ * ```ts
+ * import { isFilledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * const row = { rowNumber: 2, cells: ["Filled", "Empty"] } as const
+ * isFilledAt({ row, index: 0 }) // => true
+ * isFilledAt({ row, index: 1 }) // => false
+ * isFilledAt({ row, index: 2 }) // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const isFilledAt = (input: { readonly row: RowToReview; readonly index: number }): boolean =>
+  O.exists(A.get(input.row.cells, input.index), (cell) =>
+    isBlanked(cell) ? Marker.is.Filled(cell) : !isBlank(shownText(cell))
   )
-)
+
+/**
+ * The cell a field is read from, when the row reaches that column.
+ *
+ * **Gotchas**
+ *
+ * A marker here is a defect. Its text was left out because no matching the table was made with gives the column to a
+ * field, so whoever made the table did not know of the matching the review is under. The defect names the column and
+ * the field, never what the file holds.
+ *
+ * **Example** (Read no cell past the end of a short row)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { keptCellAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+ *
+ * keptCellAt({ row: { rowNumber: 2, cells: [] }, index: 0, field: "sku" }) // => O.none()
+ * ```
+ *
+ * @category getters
+ */
+export const keptCellAt = (input: {
+  readonly row: RowToReview
+  readonly index: number
+  readonly field: Field
+}): O.Option<StagedCell> =>
+  O.map(A.get(input.row.cells, input.index), (cell) =>
+    Result.getOrThrowWith(isBlanked(cell) ? Result.failVoid : Result.succeed(cell), () =>
+      Invariant.make({
+        message: `the text of column ${input.index + 1} was not kept, and a review reads ${fieldLabels[input.field]} from it`
+      })
+    )
+  )
 
 /**
  * Whether a cell says only that its row adds the file up: "Total", "Totals", "Grand total", with a colon or not.

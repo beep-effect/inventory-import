@@ -14,7 +14,6 @@ import type * as O from "effect/Option"
 
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -25,6 +24,7 @@ import type { ConfirmStillSaving } from "../Confirm/ConfirmStillSaving.rejection
 import type { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
 import type { DraftCompared } from "../Draft/DraftStore.port.ts"
 import type { Review } from "../Review/Review.rules.ts"
+import type { TableToReview } from "../Review/values/ReviewTable.value.ts"
 import { $I } from "../internal/identity.ts"
 import type { Change } from "../values/Change.value.ts"
 import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, StillBeingTakenBack } from "./Import.rejection.ts"
@@ -107,7 +107,7 @@ export type RemoveRefused =
  */
 export type ReviewedImport = {
   readonly change: Change
-  readonly table: StagedTable
+  readonly table: TableToReview
   readonly compared: Omit<DraftCompared, "table">
   readonly choices: ReadonlyArray<MappingChoice>
   readonly decisions: SavedDecisions
