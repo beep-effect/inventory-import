@@ -3,9 +3,12 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Base64 from "effect/encoding/Base64"
 import * as Hex from "effect/encoding/Hex"
@@ -20,11 +23,12 @@ import react from "@vitejs/plugin-react"
 import compression from "compression"
 import { visualizer } from "rollup-plugin-visualizer"
 import type { Plugin, PluginOption, Rolldown, UserConfig } from "vite"
-import { defineConfig, loadEnv } from "vite"
+import { build, defineConfig, loadEnv } from "vite"
 
 import { devVarsNames } from "./src/build/LocalSettings.rules.ts"
-import { shellFiles } from "./src/build/OfflineShell.rules.ts"
+import { offlineOnFirstScreen, shellFiles } from "./src/build/OfflineShell.rules.ts"
 import { ReachableSources, Walk } from "./src/build/ReachableSources.service.ts"
+import { ShellFile, ShellFiles } from "./src/web/Offline/values/ShellFiles.value.ts"
 
 // Vite serves the React app and the Cloudflare plugin runs the API Worker in workerd.
 
@@ -38,7 +42,7 @@ interface BuildSettings {
   readonly previewOrigin: string | undefined
   readonly previewCompression: boolean
   readonly bundleReport: boolean
-  readonly migrationProof: boolean
+  readonly migrations: string | undefined
   readonly servedByAlchemy: boolean
   readonly localState: string | undefined
 }
@@ -60,7 +64,7 @@ const buildSettings = (mode: string): BuildSettings => {
     previewOrigin: env["INVENTORY_PREVIEW_ORIGIN"],
     previewCompression: env["PREVIEW_COMPRESSION"] !== "off",
     bundleReport: env["BUNDLE_REPORT"] === "1",
-    migrationProof: env["INVENTORY_OFFLINE_MIGRATIONS"] === "trial",
+    migrations: env["INVENTORY_OFFLINE_MIGRATIONS"],
     // The Alchemy development stack injects a Cloudflare plugin with the stack bindings.
     // Starting a second plugin here would start the same Worker twice.
     servedByAlchemy: env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1",
@@ -211,43 +215,48 @@ const digest = (source: string | Uint8Array) =>
     )
   ).pipe(Effect.map((bytes) => new Uint8Array(bytes)))
 
-const htmlAsset = (file: Rolldown.OutputBundle[string] | undefined) =>
-  file?.type === "asset" && typeof file.source === "string" ? O.some({ file, html: file.source }) : O.none()
+const listed = ({ path, source }: { readonly path: string; readonly source: string | Uint8Array }) =>
+  digest(source).pipe(Effect.map((hash) => ShellFile.make({ path, integrity: `sha256-${Base64.encode(hash)}` })))
 
-const rehearsalEntry = (bundle: Rolldown.OutputBundle) => {
-  const page = htmlAsset(bundle["src/build/offline.html"])
-  const online = htmlAsset(bundle["index.html"])
-  const chunks = A.filter(R.values(bundle), (file) => file.type === "chunk")
-  const worker = A.findFirst(chunks, (file) => file.name === "Shell.main")
-  if (O.isNone(page) || O.isNone(online) || O.isNone(worker)) return O.none()
-  return O.some({
-    template: page.value.html,
-    online: online.value.file,
-    index: online.value.html,
-    worker: worker.value
-  })
+const htmlAsset = (file: Rolldown.OutputBundle[string] | undefined) =>
+  file?.type === "asset" && typeof file.source === "string" ? O.some(file.source) : O.none()
+
+/** Ends the build with a message that names this file's plugin: Rollup's own way for a plugin to fail. */
+type Fail = (message: string) => never
+
+type Built = Rolldown.OutputBundle[string]
+
+/** A built file's content, whichever way the bundler holds it. */
+const contentOf = (file: Built) => (file.type === "chunk" ? file.code : file.source)
+
+const textOf = (file: Built) => {
+  const content = contentOf(file)
+  if (typeof content === "string") return content
+  return Str.endsWith(".js")(file.fileName) ? new TextDecoder().decode(content) : ""
 }
 
-const rehearsalAssets = ({
-  bundle,
-  template,
-  serviceWorker,
+const offlineEntry = (files: ReadonlyArray<Built>) => {
+  const page = A.findFirst(files, (file) => file.fileName === "src/build/offline.html")
+  const worker = A.findFirst(files, (file) => file.type === "chunk" && file.name === "Shell.main")
+  return O.all({ page: O.map(page, textOf), worker: O.map(worker, textOf) })
+}
+
+const offlineAssets = ({
+  files,
+  page,
+  worker,
   fail
 }: {
-  readonly bundle: Rolldown.OutputBundle
-  readonly template: string
-  readonly serviceWorker: string
-  readonly fail: (message: string) => never
+  readonly files: ReadonlyArray<Built>
+  readonly page: string
+  readonly worker: string
+  readonly fail: Fail
 }) => {
-  const files = A.map(R.values(bundle), (file) => {
-    const source = file.type === "chunk" ? file.code : file.source
-    return {
-      path: file.fileName,
-      text:
-        typeof source === "string" ? source : Str.endsWith(".js")(file.fileName) ? new TextDecoder().decode(source) : ""
-    }
+  const paths = shellFiles({
+    html: page,
+    serviceWorker: worker,
+    files: A.map(files, (file) => ({ path: file.fileName, text: textOf(file) }))
   })
-  const paths = shellFiles({ html: template, serviceWorker, files })
   const database = A.findFirst(paths, (path) => Str.startsWith("offline-import/assets/Database.main-")(path))
   if (
     O.isNone(database) ||
@@ -256,115 +265,218 @@ const rehearsalAssets = ({
     ) ||
     !A.every([".woff2", ".css", ".wasm", ".data"], (ext) => A.some(paths, (path) => Str.endsWith(ext)(path)))
   ) {
-    return fail(`Incomplete rehearsal assets: ${A.join(paths, ", ")}`)
+    return fail(`Incomplete offline page: ${A.join(paths, ", ")}`)
   }
-  return { paths, database: database.value }
+  return { database: database.value, assets: A.filter(files, (file) => A.contains(paths, file.fileName)) }
 }
 
+/** The headers of the static files, with the offline page's own: a year in the cache, and one worker that may compile. */
+const offlineHeaders = Effect.fnUntraced(function* ({
+  database,
+  fail
+}: {
+  readonly database: string
+  readonly fail: Fail
+}): Effect.fn.Return<string, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const headers = yield* fs.readFileString(fileURLToPath(new URL("./public/_headers", import.meta.url)))
+  const policy = A.findFirst(Str.split(headers, "\n"), (line) => Str.includes("Content-Security-Policy:")(line))
+  if (O.isNone(policy)) return fail("No static page policy.")
+  const workerPolicy = Str.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")(policy.value)
+  return `${headers}
+/offline-import/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/${database}
+  ! Content-Security-Policy
+${workerPolicy}
+`
+})
+
+/**
+ * The offline page is a build of its own, run inside the site's: the page, its service worker and its workers.
+ * In one build with the site they would share chunks, and the first screen would carry the offline page's modules.
+ */
+const offlineBuild = ({ mode, settings }: { readonly mode: string; readonly settings: BuildSettings }) =>
+  Effect.promise(() =>
+    build({
+      configFile: false,
+      root: fileURLToPath(new URL(".", import.meta.url)),
+      mode,
+      logLevel: "warn",
+      publicDir: false,
+      plugins: [usedSourcesOnly("Offline/Offline.main.tsx"), react(), tailwindcss()],
+      resolve: { alias: { "@": web } },
+      build: {
+        write: false,
+        assetsInlineLimit: 0,
+        // A worker's script must itself be within the service worker's scope on a cold launch.
+        assetsDir: "offline-import/assets",
+        rolldownOptions: {
+          input: ["src/build/offline.html", "src/web/Offline/Shell.main.ts"],
+          output: {
+            // The service worker's imports are relative to the folder it is registered in.
+            entryFileNames: (chunk) =>
+              chunk.name === "Shell.main" ? "offline-import/[name]-[hash].js" : "offline-import/assets/[name]-[hash].js"
+          }
+        }
+      },
+      worker: { format: "es", plugins: () => [privateWorker(trialMigrations({ mode, settings }))] }
+    })
+  ).pipe(Effect.map((built) => ("output" in built ? built.output : [])))
+
+const firstScreenProblem = (bundle: Rolldown.OutputBundle) => {
+  const online = htmlAsset(bundle["index.html"])
+  if (O.isNone(online)) return O.some("The site has no page.")
+  const found = offlineOnFirstScreen({
+    html: online.value,
+    files: A.map(R.values(bundle), (file) => ({
+      path: file.fileName,
+      imports: file.type === "chunk" ? file.imports : [],
+      modules: file.type === "chunk" ? file.moduleIds : []
+    }))
+  })
+  return A.isReadonlyArrayNonEmpty(found)
+    ? O.some(`The first screen must not load the offline import: ${A.join(found, ", ")}`)
+    : O.none()
+}
+
+interface Emitted {
+  readonly fileName: string
+  readonly source: string | Uint8Array
+}
+
+/**
+ * Everything the offline page adds to the site. `own` are the files of its folder that the site's build made already:
+ * the site's prepare page starts the same database worker, so both builds must name the same files.
+ */
+const offlineSet = Effect.fnUntraced(function* ({
+  mode,
+  settings,
+  own,
+  fail
+}: {
+  readonly mode: string
+  readonly settings: BuildSettings
+  readonly own: ReadonlyArray<string>
+  readonly fail: Fail
+}): Effect.fn.Return<ReadonlyArray<Emitted>, PlatformError.PlatformError | S.SchemaError, FileSystem.FileSystem> {
+  const files = yield* offlineBuild({ mode, settings })
+  const entry = offlineEntry(files)
+  if (O.isNone(entry)) return fail("The offline page or its service worker was not built.")
+  const { page, worker } = entry.value
+  const { assets, database } = offlineAssets({ files, page, worker, fail })
+  const other = A.findFirst(own, (path) => !A.some(assets, (file) => file.fileName === path))
+  if (O.isSome(other)) return fail(`The site and the offline page built different files: ${other.value}`)
+  const headers = yield* offlineHeaders({ database, fail })
+  const first = yield* listed({ path: "/offline-import/", source: page })
+  const rest = yield* Effect.forEach(assets, (file) => listed({ path: `/${file.fileName}`, source: contentOf(file) }), {
+    concurrency: 1
+  })
+  const kept = A.prepend(rest, first)
+  const version = yield* digest(A.join([worker, headers, ...A.map(kept, (file) => file.integrity)], "\n"))
+  const name = `offline-import/shell-${Hex.encode(version)}.js`
+  const list = yield* ShellFiles.FromJson.encodeEffect(ShellFiles.make({ worker: `/${name}`, files: kept }))
+  const answered = A.map(assets, (file) => `"/${file.fileName}":true`)
+  return [
+    ...A.map(
+      A.filter(assets, (file) => !A.contains(own, file.fileName)),
+      (file) => ({ fileName: file.fileName, source: contentOf(file) })
+    ),
+    { fileName: "_headers", source: headers },
+    { fileName: "offline-import/index.html", source: page },
+    { fileName: name, source: `const offlinePaths = {${A.join(answered, ",")}};\n${worker}` },
+    { fileName: ShellFiles.path, source: list }
+  ]
+})
+
 // Vite emits worker chunks as assets. Inspect the final HTML and filenames after its HTML plugin finishes.
-const offlineShell = (offline: boolean): Plugin => ({
+const offlineShell = ({ mode, settings }: { readonly mode: string; readonly settings: BuildSettings }): Plugin => ({
   name: "inventory:offline-shell",
   apply: "build",
   applyToEnvironment: (environment) => environment.name === "client",
   enforce: "post",
+  buildStart() {
+    if (settings.migrations !== undefined && !trialMigrations({ mode, settings }))
+      this.error("INVENTORY_OFFLINE_MIGRATIONS is only for the offline journeys' build. Unset it and build again.")
+  },
   generateBundle: {
     order: "post",
     handler(_options, bundle) {
-      if (!offline) {
-        if (
-          A.some(R.values(bundle), (file) =>
-            /^(?:offline-import|src\/build\/offline\.html)|\/(?:Database\.main-|pglite-|initdb-)/.test(file.fileName)
-          )
-        )
-          return this.error("The ordinary site must not emit the offline importer or its database engine.")
-        return
-      }
-      const entry = rehearsalEntry(bundle)
-      if (O.isNone(entry)) return this.error("Missing rehearsal entry.")
-      const { template, online, worker, index } = entry.value
-      const script = worker.code
       const fail = (message: string) => this.error(message)
-      const { paths, database } = rehearsalAssets({ bundle, template, serviceWorker: script, fail })
-      const emit = (fileName: string) => (source: string) => this.emitFile({ type: "asset", fileName, source })
-      delete bundle["src/build/offline.html"]
-      delete bundle[worker.fileName]
+      const problem = firstScreenProblem(bundle)
+      if (O.isSome(problem)) return fail(problem.value)
+      const own = A.filter(
+        A.map(R.values(bundle), (file) => file.fileName),
+        Str.startsWith("offline-import/")
+      )
       return Effect.runPromise(
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem
-          const headers = yield* fs.readFileString(fileURLToPath(new URL("./public/_headers", import.meta.url)))
-          const policy = A.findFirst(Str.split(headers, "\n"), (line) => Str.includes("Content-Security-Policy:")(line))
-          if (O.isNone(policy)) return fail("No static page policy.")
-          const workerPolicy = Str.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")(policy.value)
-          emit("_headers")(`${headers}\n/${database}\n  ! Content-Security-Policy\n${workerPolicy}\n`)
-          const entries = yield* Effect.forEach(
-            ["offline-import/", ...paths],
-            (path) => {
-              const file = bundle[path]
-              const body = path === "offline-import/" ? template : file?.type === "chunk" ? file.code : file?.source
-              if (body === undefined) return fail(`Missing rehearsal asset ${path}`)
-              return digest(body).pipe(
-                Effect.map((hash) => `<meta name="offline-file" content="/${path} sha256-${Base64.encode(hash)}">`)
-              )
-            },
-            { concurrency: 1 }
-          )
-          const manifest = A.join(entries, "\n")
-          const version = yield* digest(script + manifest + headers).pipe(Effect.map(Hex.encode))
-          const name = `offline-import/shell-${version}.js`
-          emit("offline-import/index.html")(template)
-          emit(name)(
-            `const offlinePaths = {${A.join(
-              A.map(paths, (path) => `"/${path}":true`),
-              ","
-            )}};\n${script}`
-          )
-          online.source = Str.replace(
-            "</head>",
-            `${manifest}\n<meta name="offline-worker" data-count="${entries.length}" content="/${name}">\n</head>`
-          )(index)
-        }).pipe(Effect.provide(NodeServices.layer))
+        offlineSet({ mode, settings, own, fail }).pipe(
+          Effect.map(A.forEach((file) => this.emitFile({ type: "asset", ...file }))),
+          Effect.provide(NodeServices.layer)
+        )
       )
     }
   }
 })
+
+/**
+ * Whether the private database gets the disposable migrations of the upgrade journey. They would change the work people
+ * keep, so only the journeys' own build mode takes the setting.
+ */
+const trialMigrations = ({ mode, settings }: { readonly mode: string; readonly settings: BuildSettings }): boolean =>
+  mode === "offline-rehearsal" && settings.migrations === "trial"
 
 // Check the modules actually emitted by the worker build, after resolution and tree shaking.
-const privateWorker = (trial: boolean): Plugin => ({
-  name: "inventory:private-worker",
-  enforce: "pre",
-  resolveId(source, importer) {
-    if (
-      trial &&
-      source === "./internal/migrations.ts" &&
-      O.exists(O.fromUndefinedOr(importer), Str.endsWith("/catalog/local/src/Database.main.ts"))
-    )
-      return fileURLToPath(new URL("../../packages/catalog/local/test/BrowserUpgrade.ts", import.meta.url))
-    return undefined
-  },
-  generateBundle(_options, bundle) {
-    const ids = A.flatMap(R.values(bundle), (file) => (file.type === "chunk" ? file.moduleIds : []))
-    if (!A.some(ids, Str.endsWith("/catalog/local/src/Database.main.ts"))) return
-    const forbidden = A.findFirst(ids, (id) =>
-      /(?:^node:|\/packages\/[^/]+\/host\/|\/drivers\/d1\/|\/drizzle-kit\/|\/drizzle-orm\/(?:node-postgres\/|(?:[\w-]+\/)?migrator\.(?:[cm]?js|ts)$)|\/@effect\/sql-d1\/)/.test(
-        id
+const privateWorker = (trial: boolean): Plugin => {
+  const database = MutableRef.make(false)
+  return {
+    name: "inventory:private-worker",
+    enforce: "pre",
+    // Vite makes the plugin anew for each worker, so what `options` finds holds for this one alone.
+    options({ input }) {
+      MutableRef.set(database, P.isString(input) && Str.endsWith("/catalog/local/src/Database.main.ts")(input))
+    },
+    // Every build puts this worker and its files in the offline page's folder, whichever page starts it.
+    outputOptions(options) {
+      if (!MutableRef.get(database)) return null
+      const name = "offline-import/assets/[name]-[hash]"
+      return { ...options, entryFileNames: `${name}.js`, chunkFileNames: `${name}.js`, assetFileNames: `${name}.[ext]` }
+    },
+    resolveId(source, importer) {
+      if (
+        trial &&
+        source === "./internal/migrations.ts" &&
+        O.exists(O.fromUndefinedOr(importer), Str.endsWith("/catalog/local/src/Database.main.ts"))
       )
-    )
-    if (O.isSome(forbidden)) return this.error("Cannot load this module in the private worker: " + forbidden.value)
-    for (const dependency of [
-      "/@electric-sql/pglite/",
-      "/@effect/sql-pglite/",
-      "/drizzle-orm/effect-pglite/",
-      "/drivers/pglite/src/Database.service.ts"
-    ]) {
-      if (!A.some(ids, Str.includes(dependency))) return this.error("Private worker is missing " + dependency)
+        return fileURLToPath(new URL("../../packages/catalog/local/test/BrowserUpgrade.ts", import.meta.url))
+      return undefined
+    },
+    generateBundle(_options, bundle) {
+      const ids = A.flatMap(R.values(bundle), (file) => (file.type === "chunk" ? file.moduleIds : []))
+      if (!A.some(ids, Str.endsWith("/catalog/local/src/Database.main.ts"))) return
+      const forbidden = A.findFirst(ids, (id) =>
+        /(?:^node:|\/packages\/[^/]+\/host\/|\/drivers\/d1\/|\/drizzle-kit\/|\/drizzle-orm\/(?:node-postgres\/|(?:[\w-]+\/)?migrator\.(?:[cm]?js|ts)$)|\/@effect\/sql-d1\/)/.test(
+          id
+        )
+      )
+      if (O.isSome(forbidden)) return this.error("Cannot load this module in the private worker: " + forbidden.value)
+      for (const dependency of [
+        "/@electric-sql/pglite/",
+        "/@effect/sql-pglite/",
+        "/drizzle-orm/effect-pglite/",
+        "/drivers/pglite/src/Database.service.ts"
+      ]) {
+        if (!A.some(ids, Str.includes(dependency))) return this.error("Private worker is missing " + dependency)
+      }
+      if (trial !== A.some(ids, Str.endsWith("/catalog/local/test/BrowserUpgrade.ts")))
+        return this.error("Only the disposable journey can include migration fixtures.")
+      this.info("Verified the private database worker and its browser dependencies.")
     }
-    if (trial !== A.some(ids, Str.endsWith("/catalog/local/test/BrowserUpgrade.ts")))
-      return this.error("Only the disposable journey can include migration fixtures.")
-    this.info("Verified the private database worker and its browser dependencies.")
   }
-})
+}
 
-const usedSourcesOnly = (offline: boolean): Plugin => ({
+const usedSourcesOnly = (entry: string): Plugin => ({
   name: "inventory:used-sources",
   apply: "build",
   enforce: "pre",
@@ -378,23 +490,16 @@ const usedSourcesOnly = (offline: boolean): Plugin => ({
     return Effect.runPromise(
       ReachableSources.pipe(
         Effect.flatMap((walk) =>
-          Effect.forEach(
-            offline ? ["web.main.tsx", "Offline/Offline.main.tsx"] : ["web.main.tsx"],
-            (entry) =>
-              walk.reachable(
-                Walk.make({
-                  entry: `${web}/${entry}`,
-                  root: web,
-                  alias: web,
-                  packages: screenPackages,
-                  except: developmentPages
-                })
-              ),
-            { concurrency: 1 }
+          walk.reachable(
+            Walk.make({
+              entry: `${web}/${entry}`,
+              root: web,
+              alias: web,
+              packages: screenPackages,
+              except: developmentPages
+            })
           )
         ),
-        Effect.map(A.flatten),
-        Effect.map(A.dedupe),
         Effect.map((files) => {
           const sources = A.join(
             A.map(files, (file) => `@source "${file}";`),
@@ -486,12 +591,12 @@ const firstLoad = {
 /** The configuration for one run of Vite, given the names `.dev.vars` sets. */
 const configFor = ({ mode, local }: { readonly mode: string; readonly local: ReadonlyArray<string> }): UserConfig => {
   const settings = buildSettings(mode)
-  const offline = mode === "offline-rehearsal"
+  const trial = trialMigrations({ mode, settings })
   return {
     plugins: [
       ...bundleReport(settings),
-      usedSourcesOnly(offline),
-      offlineShell(offline),
+      usedSourcesOnly("web.main.tsx"),
+      offlineShell({ mode, settings }),
       separateWebsiteRuntime(),
       compressPreview(settings),
       react(),
@@ -513,33 +618,13 @@ const configFor = ({ mode, local }: { readonly mode: string; readonly local: Rea
     optimizeDeps: { entries: ["index.html", "../../packages/catalog/web/src/Reading/Reader.main.ts"] },
     // Keep every asset a file. Vite would otherwise inline small font subsets as data: URIs,
     // which the content security policy (font-src 'self') rightly blocks.
-    // Dedicated worker scripts must themselves be within the service worker scope on a cold launch.
-    build: { assetsInlineLimit: 0, assetsDir: offline ? "offline-import/assets" : "assets" },
-    environments: {
-      // The server and its production identity check share the ordinary asset layout.
-      ssr: { build: { assetsDir: "assets" } },
-      client: {
-        build: offline
-          ? {
-              rolldownOptions: {
-                input: ["index.html", "src/build/offline.html", "src/web/Offline/Shell.main.ts"],
-                output: {
-                  // Resolve the service worker's module imports relative to its final registration directory.
-                  entryFileNames: (chunk) =>
-                    chunk.name === "Shell.main"
-                      ? "offline-import/[name]-[hash].js"
-                      : "offline-import/assets/[name]-[hash].js"
-                }
-              }
-            }
-          : firstLoad
-      }
-    },
+    build: { assetsInlineLimit: 0 },
+    environments: { client: { build: firstLoad } },
     // The file reader's worker is an ES module, so it loads the CSV reader or the workbook reader as a chunk of its own, only
     // the one a file needs.
     worker: {
       format: "es",
-      plugins: () => (offline ? [privateWorker(settings.migrationProof)] : [])
+      plugins: () => [privateWorker(trial)]
     }
   }
 }

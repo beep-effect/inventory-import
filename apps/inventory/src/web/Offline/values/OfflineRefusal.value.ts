@@ -11,6 +11,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../../internal/identity.ts"
 
 const OfflineReason = LiteralKit([
+  "Browser",
   "Unprepared",
   "Locked",
   "Expired",
@@ -20,6 +21,7 @@ const OfflineReason = LiteralKit([
   "Removed",
   "Cleanup",
   "Storage",
+  "OpenElsewhere",
   "Save",
   "Newer",
   "NotUpgraded",
@@ -49,7 +51,9 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
   static readonly because = (reason: OfflineRefusal["reason"]) => () => this.make({ reason })
   static readonly explain = (problem: OfflineRefusal) =>
     OfflineReason.match(problem.reason, {
-      Unprepared: () => "This browser is not prepared. Sign in online and choose Prepare this browser.",
+      Browser: () =>
+        "Offline import works in Chrome, Edge and similar browsers. Importing online works in this one. Nothing was stored on this device.",
+      Unprepared: () => "This browser is not prepared for offline import. The Prepare page says whether it can be.",
       Locked: () => "Your draft is locked. Check access online to open it again.",
       Expired: () => "Offline access ended. Your work is still here. Check access online.",
       Clock: () => "The device clock moved back. Check access online before reopening your work.",
@@ -60,6 +64,7 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
         "Cleanup is waiting for another tab or browser storage. This work stays locked. Close other tabs and retry.",
       Storage: () =>
         "Offline storage is unavailable. Check free space, browser permissions and your connection, then retry.",
+      OpenElsewhere: () => "The offline page is open in another tab. Close it, then retry.",
       Save: () => "Not saved. Check free space and retry. The previous save is still on this device.",
       Newer: () =>
         "A newer version of the app saved this work. It is still on this device. Prepare online to get that version.",
@@ -80,6 +85,7 @@ export declare namespace OfflineRefusal {
   export interface Encoded {
     readonly _tag: "OfflineRefusal"
     readonly reason:
+      | "Browser"
       | "Unprepared"
       | "Locked"
       | "Expired"
@@ -89,6 +95,7 @@ export declare namespace OfflineRefusal {
       | "Removed"
       | "Cleanup"
       | "Storage"
+      | "OpenElsewhere"
       | "Save"
       | "Newer"
       | "NotUpgraded"

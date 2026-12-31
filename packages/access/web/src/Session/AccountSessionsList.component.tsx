@@ -47,6 +47,8 @@ interface AccountSessionsListProps<R> {
     readonly details: React.ReactNode
     readonly confirm: string
     readonly consequence: string
+    /** What the confirmation does in place of removing the row. */
+    readonly instead: O.Option<() => void>
   }
 }
 
@@ -83,7 +85,7 @@ function ListRows<R extends Row>({ list, words, describe }: AccountSessionsListP
   ) : (
     <ul className="divide-y border-y">
       {A.map(items, (row) => {
-        const { title, details, confirm, consequence } = describe(row)
+        const { title, details, confirm, consequence, instead } = describe(row)
         const pending = removing && state.row.id === row.id
         return (
           <li
@@ -98,8 +100,12 @@ function ListRows<R extends Row>({ list, words, describe }: AccountSessionsListP
               open={confirming && state.row.id === row.id}
               onOpenChange={(open, { returnValue }) => {
                 if (open) send(Message.Choose({ id: row.id }))
-                else if (returnValue === "confirm") send(Message.Confirm())
-                else send(Message.Cancel())
+                else if (returnValue !== "confirm") send(Message.Cancel())
+                else if (O.isNone(instead)) send(Message.Confirm())
+                else {
+                  send(Message.Cancel())
+                  instead.value()
+                }
               }}
             >
               <AlertDialogTrigger

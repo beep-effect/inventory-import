@@ -5,10 +5,13 @@
  */
 
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { MemberId, OrganizationId, RequestId, UserId } from "@inventory/kernel/Ids"
 
 import { $I } from "../../internal/identity.ts"
+
+const workspacePrefix = "org_demo_"
 
 /**
  * An issued invitation claimed by one new account
@@ -29,11 +32,14 @@ export class DemoGrant extends S.Opaque<DemoGrant, { readonly brand: unique symb
 
   /** The same invitation always founds the same organization with the same first administrator. */
   static readonly workspace = (grant: DemoGrant) => ({
-    organizationId: OrganizationId.make(`org_demo_${grant.invitationId}`),
+    organizationId: OrganizationId.make(`${workspacePrefix}${grant.invitationId}`),
     memberId: MemberId.make(`mem_demo_${grant.invitationId}`),
     userId: grant.userId,
     name: "Supplier demo"
   })
+
+  /** Whether an organization is one that {@link DemoGrant.workspace} founds, whoever acts in it. */
+  static readonly isWorkspace = (organization: OrganizationId): boolean => Str.startsWith(workspacePrefix)(organization)
 }
 
 export declare namespace DemoGrant {

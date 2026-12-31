@@ -243,14 +243,20 @@ export const SignInRoute = BetterAuth.route({
 })
 
 /**
- * Mount the personal preview's signed membership check only on its configured local origin.
+ * Mount the signed membership check a prepared browser asks for.
+ *
+ * **Gotchas**
+ *
+ * It answers where new browsers are no longer offered it as well: a person who was removed must still be told so, and
+ * one with an unfinished file must be able to finish it.
  *
  * @category layers
  */
 export const offlineAccessRoute = (site: {
-  readonly origin: string
+  /** Whether a browser may be prepared. */
+  readonly offered: boolean
+  /** Whether this server also serves the inventory feed. */
   readonly feed: boolean
-  readonly sharing: boolean
 }) =>
   HttpRouter.use(
     Effect.fnUntraced(function* (

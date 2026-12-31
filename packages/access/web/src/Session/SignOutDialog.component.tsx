@@ -6,6 +6,7 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import { readerWording } from "@inventory/client/Reader.atoms"
 import {
@@ -28,17 +29,19 @@ import { SignOutCopy, signOutBook } from "./SignOut.catalog.ts"
 export interface SignOutDialogProps {
   readonly files: number
   readonly decisions: number
+  /** Whether this browser could not say what it keeps for working without a connection. */
+  readonly unavailable: boolean
   readonly onConfirm: (discard: boolean) => void
 }
 
 /**
- * Shows the exact counts using {@link signOutBook} and lets the person keep working by staying signed in.
+ * Shows the exact counts, and what could not be counted, using {@link signOutBook} and lets the person keep working by staying signed in.
  *
  * @category constructors
  */
-export function SignOutDialog({ files, decisions, onConfirm }: SignOutDialogProps) {
+export function SignOutDialog({ files, decisions, unavailable, onConfirm }: SignOutDialogProps) {
   const say = useAtomValue(readerWording).say(signOutBook)
-  const { Decisions, Files, Leave, Stay, Title } = SignOutCopy.cases
+  const { Decisions, Files, Leave, Stay, Title, Unavailable } = SignOutCopy.cases
   const counts = A.join(
     A.getSomes([
       files > 0 ? O.some(say(Files.make({ count: files }))) : O.none(),
@@ -46,6 +49,8 @@ export function SignOutDialog({ files, decisions, onConfirm }: SignOutDialogProp
     ]),
     ", "
   )
+  const lost = Str.isEmpty(counts) ? O.none() : O.some(`${counts}.`)
+  const unknown = unavailable ? O.some(say(Unavailable.make({}))) : O.none()
   return (
     <AlertDialog
       open
@@ -57,7 +62,7 @@ export function SignOutDialog({ files, decisions, onConfirm }: SignOutDialogProp
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{say(Title.make({}))}</AlertDialogTitle>
-          <AlertDialogDescription>{counts}.</AlertDialogDescription>
+          <AlertDialogDescription>{A.join(A.getSomes([lost, unknown]), " ")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="sm:flex-wrap">
           <AlertDialogClose size="touch" className="h-auto min-h-11 whitespace-normal" value="cancel">

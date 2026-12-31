@@ -13,7 +13,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { UploadKeyReused } from "@inventory/catalog-contract/Staging/UploadAttempt.rejection"
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
@@ -28,6 +28,7 @@ import { WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejectio
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 import { Draft } from "@inventory/catalog-local/Draft"
 
+import { howToShare, staysHere } from "../../../src/web/Offline/SharedWords.data.ts"
 import {
   choiceLines,
   deviceDraftSentence,
@@ -57,13 +58,12 @@ const undo = `Undo of ${press}`
 
 describe("where the draft is", () => {
   const says = (input: {
-    readonly offered?: boolean
+    readonly noNewFiles?: boolean
     readonly paused?: boolean
     readonly sending?: boolean
     readonly state: SharingState
     readonly told?: boolean
-    readonly promiseLost?: boolean
-  }) => sharingSentence({ offered: true, paused: false, promiseLost: false, sending: true, told: true, ...input })
+  }) => sharingSentence({ noNewFiles: false, paused: false, sending: true, told: true, ...input })
   const own = SharingState.cases.Private.make({})
   const uploading = SharingState.cases.Uploading.make({
     key: UploadKey.make(SecureRandom.uuidV4Unsafe()),
@@ -71,41 +71,41 @@ describe("where the draft is", () => {
   })
   const sharedNow = SharingState.cases.Shared.make({ importId: sharedImport })
 
-  // Breaks when a page without sharing says anything else than before.
-  it("says that a draft is never shared only where sharing is not offered and nothing was sent", () => {
-    expect(says({ offered: false, state: own, told: false })).toBe("This device only · Never shared")
-    expect(says({ offered: false, state: sharedNow })).toMatch(/^Shared with colleagues/)
-    expect(says({ offered: false, state: uploading })).not.toContain("Never shared")
-    expect(says({ state: own })).not.toContain("Never shared")
-  })
-
-  // Breaks when a file that is shared by itself once sharing is on again is said to be private for good.
-  it("says that a file chosen while sharing was on is shared once it is on again", () => {
-    expect(says({ offered: false, state: own })).toBe(
-      "On this device only. Sharing is off now. This file is shared once sharing is on again and you are online."
-    )
-  })
-
-  // Breaks when a file whose person has to press Resume first is said to be shared by itself.
-  it("says that a paused file waits for Resume sharing once sharing is on again", () => {
-    expect(says({ offered: false, state: own, paused: true })).toBe(
-      "On this device only. Sharing is off now. Your access changed, so this file is not shared by itself. Once sharing is on again and you may edit, press Resume sharing."
-    )
-    expect(says({ offered: false, state: own, told: false, paused: true })).toBe("This device only · Never shared")
-  })
-
-  // Breaks when a file chosen while sharing was off is said to be shared later, a pause to hold its sending, or a
+  // Breaks when a file nobody chose as one to share is said to be shared later, a pause to hold its sending, or a
   // person who may not prepare this browser is told to.
-  it("says that a file chosen while sharing was off stays on this device", () => {
-    const stays =
-      "On this device only. Sharing was off when you chose this file or at a time you prepared this browser since, so it stays on this device."
-    expect(says({ state: own, told: false })).toBe(
-      `${stays} To share the file, turn off offline access, which deletes this copy and its changes. Then prepare this browser and choose the file again.`
-    )
+  it("says that a file not chosen as one to share stays on this device", () => {
+    expect(says({ state: own, told: false })).toBe(`${staysHere}${howToShare}`)
     expect(says({ state: own, told: false, paused: true })).toBe(
-      `${stays} Changes are paused because your access changed.`
+      `${staysHere} Changes are paused because your access changed.`
     )
-    expect(says({ offered: false, state: own, told: false })).toBe("This device only · Never shared")
+  })
+
+  // Breaks when a person is sent to turn offline access off and prepare this browser again, which the site refuses.
+  it("names no new preparation where this browser takes no new file", () => {
+    expect(says({ state: own, told: false, noNewFiles: true })).toBe(
+      `${staysHere} It cannot be shared from here. You can import the original file online. Turning off offline access deletes this copy and its changes.`
+    )
+    expect(says({ state: own, told: false, noNewFiles: true, paused: true })).toBe(
+      `${staysHere} Changes are paused because your access changed.`
+    )
+    const refused = says({
+      state: SharingState.cases.Refused.make({ reason: UploadKeyReused.make({}) }),
+      noNewFiles: true
+    })
+    expect(refused).toContain("deletes this copy and its changes. Then import online.")
+    expect(refused).not.toContain("prepare")
+    // Breaks when the reader's advice, which speaks of choosing here, stands beside the online import.
+    const problem = FileProblem.make({
+      kind: "Unreadable",
+      fileName: "a.csv",
+      problem: "The file is damaged.",
+      todo: "Save it again and choose the file again."
+    })
+    const state = SharingState.cases.Refused.make({ reason: problem })
+    expect(says({ state, noNewFiles: true })).toBe(
+      "Not shared. The file is damaged. To use another file, turn off offline access, which deletes this copy and its changes. Then import online. If something in the file has to change, the online import says what."
+    )
+    expect(says({ state })).toContain("The file is damaged. Save it again and choose the file again. To use another")
   })
 
   // Breaks when the page says that something is on its way while nothing is sent.
@@ -127,6 +127,7 @@ describe("where the draft is", () => {
     )
     const refused = SharingState.cases.Refused.make({ reason: UploadKeyReused.make({}) })
     expect(says({ state: refused })).toContain("nothing was shared")
+    expect(says({ state: refused })).toContain("To use another file, turn off offline access")
     // A file saved before the limit came down: the page says its count and the way on.
     const tooLong = fileProblem.tooManyRows({ fileName: "items.csv", rows: 3_001, limit: 3_000 })
     expect(says({ state: SharingState.cases.Refused.make({ reason: tooLong }) })).toContain(
@@ -380,18 +381,18 @@ describe("how a choice stands", () => {
 describe("what the online Review says of this device's choices", () => {
   // Breaks when a choice is said to be missing while only its undo or its answer is.
   it("claims no more than this device knows", () => {
-    expect(deviceDraftSentence({ left: 1, omitted: 1, offered: true })).toEqual({
+    expect(deviceDraftSentence({ left: 1, omitted: 1 })).toEqual({
       title: "This import may still lack 1 choice or undo made on this device",
       text: "Colleagues may not see your work as you left it. The offline workspace names each one and what it waits for."
     })
-    expect(deviceDraftSentence({ left: 2, omitted: 2, offered: true }).title).toContain("2 choices or undos")
+    expect(deviceDraftSentence({ left: 2, omitted: 2 }).title).toContain("2 choices or undos")
   })
 
-  // Breaks when the notice names a cause it does not know, or says that sharing is off after it was turned on again.
-  it("names no cause where sharing was off when the offline workspace last checked", () => {
-    expect(deviceDraftSentence({ left: 0, omitted: 2, offered: false })).toEqual({
-      title: "This import may lack 2 choices or undos made on this device",
-      text: "The offline workspace names each one. Sharing was off when it last checked."
+  // Breaks when the notice says that something is still on its way after the import was confirmed without it.
+  it("says that the confirm came first once nothing is left to send", () => {
+    expect(deviceDraftSentence({ left: 0, omitted: 2 })).toEqual({
+      title: "2 choices or undos made on this device came too late for this import's confirm",
+      text: "The offline workspace names each one."
     })
   })
 })

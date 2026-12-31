@@ -64,12 +64,16 @@ export const databaseUrl = ({
   return Redacted.make(url.href)
 }
 
+const loopbackHosts = ["127.0.0.1", "localhost"]
+
 /**
- * Whether the relay may send its secret there: this computer's own loopback address and nowhere else.
+ * Whether the relay may send its secret there: this computer's own loopback address, by number or by name, and nowhere
+ * else.
  *
  * @category predicates
  */
-export const isLoopback = ({ protocol, hostname }: URL): boolean => protocol === "http:" && hostname === "127.0.0.1"
+export const isLoopback = ({ protocol, hostname }: URL): boolean =>
+  protocol === "http:" && A.contains(loopbackHosts, hostname)
 
 /**
  * Said once the feed answers. It names no secret.
@@ -93,7 +97,7 @@ Inventory feed running.
 
 Start the offline rehearsal with bun run beep app feed site. Restart one that is already running: it keeps the
 settings it started with.
-Copy the inventory with bun run beep app feed relay --origin <the site's http://127.0.0.1 address>.
+Copy the inventory with bun run beep app feed relay --origin <the site's address, as it was printed>.
 Stop the feed and remove its data with bun run beep app feed down.`
 
 /**

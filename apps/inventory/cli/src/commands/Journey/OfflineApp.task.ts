@@ -101,12 +101,10 @@ const writeTo =
       catch: StepThrew.fromCause
     })
 
-/** What a rehearsal's site offers beside the offline page. */
+/** What a rehearsal's site is given beside its own settings. */
 interface Offers {
   /** The inventory feed's settings, as `offeringFeed` gives them. */
   readonly feed: O.Option<string>
-  /** Whether an offline draft can be shared with colleagues. */
-  readonly sharing: boolean
 }
 
 /**
@@ -133,14 +131,13 @@ export interface OfflineSite {
  *
  * **Gotchas**
  *
- * The site offers what the caller names and nothing else. `INVENTORY_FEED` and `INVENTORY_SHARING` of the shell that
- * runs the command are not passed on.
+ * The site offers the feed only where the caller names one. `INVENTORY_FEED` of the shell that runs the command is not
+ * passed on.
  *
  * @category programs
  */
 export const offlineApp = Effect.fn("Journey.offlineApp")(function* ({
-  feed,
-  sharing
+  feed
 }: Offers): Effect.fn.Return<
   OfflineSite,
   JourneyFailed | StepThrew,
@@ -173,8 +170,8 @@ export const offlineApp = Effect.fn("Journey.offlineApp")(function* ({
             INVENTORY_OFFLINE_ROOT: app.dir,
             INVENTORY_OFFLINE_PORT: `${port}`,
             NO_COLOR: "1",
-            // Absent, the preview offers neither the inventory feed nor the sharing of an offline draft.
-            ...R.getSomes({ INVENTORY_FEED: feed, INVENTORY_SHARING: sharing ? O.some("on") : O.none() })
+            // Absent, the preview offers no inventory feed.
+            ...R.getSomes({ INVENTORY_FEED: feed })
           }
         }
       )

@@ -16,7 +16,6 @@ import { afterEach, vi } from "vitest"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
-import { ChoiceHold, HoldReason } from "@inventory/catalog-domain/Delivery/values/ChoiceHold.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import { SharingCommand } from "@inventory/catalog-local/Draft"
@@ -24,8 +23,8 @@ import { MemberKey } from "@inventory/kernel/Member"
 
 import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { closeTabs, draftOwner as member, openDevice, openTab, typed } from "../support/device.ts"
-import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
-import { settle, until } from "../support/root.ts"
+import { sharedImport as importId } from "../support/offlineDraft.ts"
+import { until } from "../support/root.ts"
 
 afterEach(() => {
   closeTabs()
@@ -83,8 +82,26 @@ describe("the online Review on the device that has the draft", () => {
       const own = yield* online.deviceDraft({ member, importId })
       const ofAnother = yield* online.deviceDraft({ member: MemberKey.make("mem_other/org_prairie"), importId })
       const elsewhere = yield* online.deviceDraft({ member, importId: other })
-      expect(own).toEqual(O.some({ importId, left: 1, omitted: 2, offered: true }))
+      expect(own).toEqual(O.some({ importId, left: 1, omitted: 2 }))
       expect([ofAnother, elsewhere]).toEqual([O.none(), O.none()])
+    })
+  )
+
+  // Breaks when switching offline import off lets go of the hold on Import while a choice is still on the device.
+  it.live(
+    "waits for the offline choices also once the site offers offline import no more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+      const { device, online, tab, told } = yield* sharing([unsent])
+      const left = online.deviceDraft({ member, importId }).pipe(Effect.map(O.map((found) => found.left)))
+      MutableRef.set(device.site, { kind: "Granted", role: "editor", noNewFiles: true })
+      tab.runtime.openWorkspace("Recheck")
+      yield* tab.opened
+      const held = yield* left
+      expect(held).toEqual(O.some(1))
+      O.map(A.last(device.workers), (worker) => worker.tell(SharedDraft.make(Struct.assign(told, { choices: [] }))))
+      yield* until(() => O.exists(known(device), (now) => now.omitted === 0))
+      const released = yield* left
+      expect(released).toEqual(O.some(0))
     })
   )
 
@@ -100,34 +117,6 @@ describe("the online Review on the device that has the draft", () => {
       expect(O.map(device.row(), Struct.pick(["pending", "pressing"]))).toEqual(O.some({ pending: 0, pressing: true }))
       const found = yield* online.deviceDraft({ member, importId })
       expect(O.map(found, Struct.pick(["left", "omitted"]))).toEqual(O.some({ left: 1, omitted: 1 }))
-    })
-  )
-
-  // Breaks when Import waits for a choice that nothing can send any more, or the page keeps quiet about it.
-  it.live(
-    "holds nothing back once sharing is off again, and still counts the held and the sent choice",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
-      const why = HoldReason.cases.CellChanged.make({ mine: "8", reads: O.some("9"), by: O.none() })
-      const held = ChoiceDelivery.cases.Unsent.make({ held: O.some(ChoiceHold.make({ shown: O.none(), why })) })
-      const sent = ChoiceDelivery.cases.Sent.make({ sent: yield* frozen() })
-      const { device, online, tab } = yield* sharing([held, sent])
-      const waits = yield* online.deviceDraft({ member, importId })
-      expect(O.map(waits, Struct.pick(["left", "omitted"]))).toEqual(O.some({ left: 2, omitted: 2 }))
-      MutableRef.set(device.site, { kind: "Granted", role: "editor", sharing: false })
-      tab.runtime.openWorkspace("Recheck")
-      yield* tab.opened
-      yield* Effect.replicateEffect(settle, 20, { discard: true })
-      const found = yield* online.deviceDraft({ member, importId })
-      expect(O.map(found, Struct.pick(["left", "omitted"]))).toEqual(O.some({ left: 0, omitted: 2 }))
-      yield* online.noteImport({ member, importId, opening: 1, resultShown: false })
-      const noted = yield* online.deviceDraft({ member, importId })
-      expect(noted).toEqual(found)
-      MutableRef.set(device.site, { kind: "Granted", role: "editor", sharing: true })
-      tab.runtime.openWorkspace("Recheck")
-      yield* tab.opened
-      yield* Effect.replicateEffect(settle, 20, { discard: true })
-      const again = yield* online.deviceDraft({ member, importId })
-      expect(again).toEqual(waits)
     })
   )
 
@@ -181,7 +170,7 @@ describe("the online Review on the device that has the draft", () => {
       yield* online.noteImport({ member, importId, opening: 2, resultShown: true })
       yield* online.noteImport({ member, importId, opening: 1, resultShown: false })
       // A viewer's copy stays, so what the index holds of the import can still be read.
-      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer" })
       tab.runtime.openWorkspace("Recheck")
       yield* tab.opened
       expect(O.map(known(device), Struct.pick(["opening", "resultRead"]))).toEqual(

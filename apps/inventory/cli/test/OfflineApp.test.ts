@@ -23,15 +23,14 @@ import { built, journeyServices, ranIn } from "./support/folder.ts"
 const refused = PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" })
 
 for (const { what, offers, given } of [
-  { what: "neither the feed nor sharing", offers: { feed: O.none(), sharing: false }, given: {} },
-  { what: "sharing alone", offers: { feed: O.none(), sharing: true }, given: { INVENTORY_SHARING: "on" } },
+  { what: "no feed", offers: { feed: O.none() }, given: {} },
   {
-    what: "this checkout's feed alone",
-    offers: { feed: O.some("the feed's own"), sharing: false },
+    what: "this checkout's feed",
+    offers: { feed: O.some("the feed's own") },
     given: { INVENTORY_FEED: "the feed's own" }
   }
 ])
-  // Breaks when a site takes the feed or sharing from the shell that runs the journey.
+  // Breaks when a site takes the feed from the shell that runs the journey.
   it.effect(
     `starts a rehearsal that offers ${what}, whatever the shell says`,
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
@@ -44,7 +43,7 @@ for (const { what, offers, given } of [
       )
       const ran = yield* ranIn({
         tree: { "node_modules/alchemy/bin/cli.js": "" },
-        env: { PATH: "/bin", INVENTORY_FEED: "the shell's", INVENTORY_SHARING: "on" },
+        env: { PATH: "/bin", INVENTORY_FEED: "the shell's" },
         run: offlineApp(offers).pipe(
           Effect.flip,
           Effect.asVoid,
@@ -56,9 +55,7 @@ for (const { what, offers, given } of [
       const settings = started.pipe(
         MutableRef.get,
         A.map((command) =>
-          command._tag === "StandardCommand"
-            ? Struct.pick(command.options.env ?? {}, ["INVENTORY_FEED", "INVENTORY_SHARING"])
-            : command._tag
+          command._tag === "StandardCommand" ? Struct.pick(command.options.env ?? {}, ["INVENTORY_FEED"]) : command._tag
         )
       )
       expect(settings).toEqual([given])

@@ -37,7 +37,7 @@ const play = Effect.gen(function* () {
   const { origin } = stand
   const clean = app.file("public/samples/items_clean.csv")
   const run = { origin, folder, mark, clean, renamed: clean }
-  const freshProfile = offlineProfile({ origin, executablePath, feed: true })
+  const freshProfile = offlineProfile({ origin, executablePath, feed: true, unshared: true })
 
   const manager = yield* freshProfile
   const administrator = yield* connected(run)(manager)

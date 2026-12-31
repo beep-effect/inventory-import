@@ -19,6 +19,8 @@ import type { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delive
 import { plural } from "@inventory/catalog-domain/Words.rules"
 import type { Draft } from "@inventory/catalog-local/Draft"
 
+import type { TakesFiles } from "./NextFile.rules.ts"
+import { nextStep } from "./NextFile.rules.ts"
 import { choiceLabel, refusalSentence } from "./SharedWords.rules.ts"
 
 /**
@@ -119,12 +121,14 @@ export const omittedSentence = (omitted: Outcome["omitted"]): string =>
  *
  * @category formatting
  */
-export const copySentence = (input: {
-  readonly gone: boolean
-  readonly editable: boolean
-  readonly uncertain: boolean
-}): string => {
-  if (input.gone) return "The copy on this device is gone. You can choose another file."
+export const copySentence = (
+  input: TakesFiles & {
+    readonly gone: boolean
+    readonly editable: boolean
+    readonly uncertain: boolean
+  }
+): string => {
+  if (input.gone) return `The copy on this device is gone. ${nextStep(input).another}`
   if (!input.editable) return "The copy stays on this device while your access is read only."
   return input.uncertain
     ? "The copy stays on this device until the import has answered every choice."

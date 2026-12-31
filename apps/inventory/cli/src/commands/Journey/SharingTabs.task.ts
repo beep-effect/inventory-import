@@ -12,7 +12,8 @@ import * as Str from "effect/String"
 
 import type { Page } from "playwright-core"
 
-import { copyGoneNote, deliveryWords } from "../../../../src/web/Offline/SharedWords.data.ts"
+import { deliveryWords } from "../../../../src/web/Offline/SharedWords.data.ts"
+import { copyGoneSentence } from "../../../../src/web/Offline/SharedWords.rules.ts"
 import type { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { ensure } from "./OfflineProbe.task.ts"
 import { press, screen, visible } from "./OfflineScreens.task.ts"
@@ -146,7 +147,7 @@ export const twoTabs = (stand: SharingStand) =>
     yield* session.reconnect
     yield* comesToSay(second)("This import lacks 1 choice or undo made on this device:")
     yield* screen(run)(second)("52-too-late")
-    yield* comesToSay(second)(copyGoneNote)
+    yield* comesToSay(second)(copyGoneSentence({ noNewFiles: false }))
     const file = yield* sharedFile(store)(fileName)
     yield* ensure("A choice made after the Confirm reached the import.")(file.edits === 1 && file.items === 25)
     yield* session.close

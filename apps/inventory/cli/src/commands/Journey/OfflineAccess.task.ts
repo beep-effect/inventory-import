@@ -24,7 +24,7 @@ import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import type { Profile } from "./OfflineBrowser.task.ts"
 import { ensure, firstWorker, interruptNext, observe, stateOf } from "./OfflineProbe.task.ts"
-import { disconnected } from "./OfflineRecovery.task.ts"
+import { disconnected, expectedTraffic } from "./OfflineRecovery.task.ts"
 import type { Rehearsal } from "./OfflineScreens.task.ts"
 import { cold, edit, prepare, press, reviewed, screen, selectFile, signIn, visible } from "./OfflineScreens.task.ts"
 import { step } from "./Sample.task.ts"
@@ -174,7 +174,7 @@ const retryEntry = (run: Rehearsal) =>
       yield* visible(page)(chooseNote)
       const requests = yield* editor.counts
       yield* ensure("Retry used the wrong permission path or sent work.")(
-        requests.access === (online ? 1 : 0) && requests.unexpected === 0 && requests.sockets === 0
+        expectedTraffic({ connected: online })(requests)
       )
       yield* screen(run)(page)(online ? "30-connected-retry" : "30-offline-retry")
       yield* session.close
