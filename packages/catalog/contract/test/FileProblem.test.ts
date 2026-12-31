@@ -82,12 +82,12 @@ const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
     .handle("beginUpload", ({ payload }) =>
       Effect.succeed(
         payload.head.fileName === refusedFile
-          ? Result.fail(fileProblem.tooLong({ fileName: refusedFile, part: "Headings" }))
+          ? Result.fail(fileProblem.tooLong({ fileName: refusedFile, sheet: O.none(), part: "Headings" }))
           : Result.succeed(AttemptAnswer.make({ id, stands: "Uploading" }))
       )
     )
-    .handle("putChunk", () => Effect.succeed(Result.fail(fileProblem.noRows({ fileName }))))
-    .handle("finishUpload", () => Effect.succeed(Result.fail(fileProblem.noRows({ fileName }))))
+    .handle("putChunk", () => Effect.succeed(Result.fail(fileProblem.noRows({ fileName, sheet: O.none() }))))
+    .handle("finishUpload", () => Effect.succeed(Result.fail(fileProblem.noRows({ fileName, sheet: O.none() }))))
     .handle("discardUpload", unexpected)
     .handle("get", unexpected)
     .handle("download", unexpected)
@@ -275,9 +275,9 @@ describe("a file problem", () => {
     })
   )
 
-  it("gives each kind its heading, using the screen's noun for an empty file", () => {
-    expect(fileProblemTitle("Empty", "items")).toBe("This file has no items")
-    expect(fileProblemTitle("Empty", "invoices")).toBe("This file has no invoices")
+  it("gives each kind its heading, using the screen's noun where nothing was found", () => {
+    expect(fileProblemTitle("Empty", "items")).toBe("No items found")
+    expect(fileProblemTitle("Empty", "invoices")).toBe("No invoices found")
     expect(fileProblemTitle("WrongType", "items")).toBe("This file is not a spreadsheet")
     expect(fileProblemTitle("NoHeaderRow", "items")).toBe("No column names found")
     expect(fileProblemTitle("TooLarge", "items")).toBe("This file is too large")
@@ -306,6 +306,30 @@ describe("a file problem", () => {
     expect(fileProblem.tooManyColumns({ ...workbook, columns: 201 }).problem).toBe(
       'The sheet "Movements" of "stock.xlsx" has 201 columns.'
     )
+    expect(fileProblem.tooLong({ ...workbook, part: "Cells" }).problem).toBe(
+      'The sheet "Movements" of "stock.xlsx" has cells too long to store.'
+    )
+    expect(fileProblem.tooLong({ ...workbook, part: "Headings" }).problem).toBe(
+      'The sheet "Movements" of "stock.xlsx" has notes or headings too long to store.'
+    )
+  })
+
+  // Breaks when one empty sheet is said of the whole workbook, or the person is sent away from its other sheets.
+  it("says of an empty sheet that it is the sheet, and that another one can hold the rows", () => {
+    const todo = "Choose the sheet or file that holds the rows to import."
+    const archive = { fileName: "stock.xlsx", sheet: O.some("Archive") }
+    expect(fileProblem.noRows(archive)).toEqual(
+      expect.objectContaining({
+        problem: 'The sheet "Archive" of "stock.xlsx" has column names but no rows under them.',
+        todo
+      })
+    )
+    expect(fileProblem.noValues({ ...archive, where: 'in the sheet "Archive"' })).toEqual(
+      expect.objectContaining({ problem: '"stock.xlsx" has no values in the sheet "Archive".', todo })
+    )
+    expect(fileProblem.noValues({ ...archive, sheet: O.none(), where: "on any sheet" }).todo).toBe(
+      "Choose the file that holds the rows to import."
+    )
   })
 
   it("reports 201 columns and tells the person which columns to delete", () => {
@@ -323,14 +347,14 @@ describe("a file problem", () => {
   it("tells the person which content to shorten and how to retry an incomplete upload", () => {
     for (const [problem, kind, title, text, todo] of [
       [
-        fileProblem.tooLong({ fileName, part: "Cells" }),
+        fileProblem.tooLong({ fileName, sheet: O.none(), part: "Cells" }),
         "TooLarge",
         "This file is too large",
         '"items.csv" has cells too long to store.',
         "Shorten the longest descriptions and choose it again."
       ],
       [
-        fileProblem.tooLong({ fileName, part: "Headings" }),
+        fileProblem.tooLong({ fileName, sheet: O.none(), part: "Headings" }),
         "TooLarge",
         "This file is too large",
         '"items.csv" has notes or headings too long to store.',

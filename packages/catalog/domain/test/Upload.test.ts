@@ -217,7 +217,7 @@ describe("pieces", () => {
 describe("staging bounds", () => {
   const fileName = "bounds.csv"
   it.each([
-    { rowCount: 0, columnCount: 1, expected: O.some(fileProblem.noRows({ fileName })) },
+    { rowCount: 0, columnCount: 1, expected: O.some(fileProblem.noRows({ fileName, sheet: O.none() })) },
     {
       rowCount: 3_001,
       columnCount: 1,
@@ -234,11 +234,12 @@ describe("staging bounds", () => {
   })
 
   // Breaks when the sheet a count is of does not reach the sentence.
-  it("names the sheet that is too long or too wide", () => {
+  it("names the sheet that is empty, too long or too wide", () => {
     const sheet = O.some("Movements")
     const said = (counts: { readonly rowCount: number; readonly columnCount: number }) =>
       O.map(stagingProblem({ fileName: "stock.xlsx", sheet, ...counts }), ({ problem }) => problem)
     const named = O.some(expect.stringContaining('The sheet "Movements" of "stock.xlsx" has'))
+    expect(said({ rowCount: 0, columnCount: 1 })).toEqual(named)
     expect(said({ rowCount: 3_001, columnCount: 1 })).toEqual(named)
     expect(said({ rowCount: 1, columnCount: maxColumns + 1 })).toEqual(named)
   })

@@ -17,13 +17,13 @@
             "short": "The heading the screen gives each kind of file problem, with what a row of the file is called on that screen.",
             "whenToUse": "Use when a screen that asks for a file shows a `FileProblem` and needs its heading in that screen's own word for a row.",
             "details": "`noun` is the screen's word for one row of the file, plural: `\"items\"` on the item import, `\"invoices\"` on an invoice import. Only the `Empty` kind uses it; every other kind takes its heading from `fileProblemTitles`.\n\nThe sentences under the heading are the problem's own (`problem` and `todo`), never this function's.",
-            "gotchas": "The word belongs to the screen, never to the file: passing the file's name as `noun` gives \"This file has no stock.xlsx\"."
+            "gotchas": "The word belongs to the screen, never to the file: passing the file's name as `noun` gives \"No stock.xlsx found\"."
           },
           "examples": [
             {
               "title": "Heading an empty file on the item import",
               "body": null,
-              "code": "import { fileProblemTitle } from \"@inventory/catalog-contract/Staging/values/FileProblem.value\"\n\nfileProblemTitle(\"Empty\", \"items\") // \"This file has no items\"\nfileProblemTitle(\"TooLarge\", \"items\") // \"This file is too large\""
+              "code": "import { fileProblemTitle } from \"@inventory/catalog-contract/Staging/values/FileProblem.value\"\n\nfileProblemTitle(\"Empty\", \"items\") // \"No items found\"\nfileProblemTitle(\"TooLarge\", \"items\") // \"This file is too large\""
             }
           ],
           "overloads": [
@@ -34,7 +34,7 @@
               "example": {
                 "title": "In a pipe",
                 "body": null,
-                "code": "import { pipe } from \"effect/Function\"\n\npipe(\"Empty\", fileProblemTitle(\"invoices\")) // \"This file has no invoices\""
+                "code": "import { pipe } from \"effect/Function\"\n\npipe(\"Empty\", fileProblemTitle(\"invoices\")) // \"No invoices found\""
               }
             },
             {

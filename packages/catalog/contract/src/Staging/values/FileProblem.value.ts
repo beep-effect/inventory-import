@@ -104,7 +104,7 @@ export declare namespace FileProblem {
  * ```ts
  * import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
  *
- * fileProblemTitle("Empty", "invoices") // => "This file has no invoices"
+ * fileProblemTitle("Empty", "invoices") // => "No invoices found"
  * ```
  *
  * @category formatting
@@ -118,7 +118,7 @@ export const fileProblemTitle: {
    * ```ts
    * import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
    *
-   * fileProblemTitle("items")("Empty") // => "This file has no items"
+   * fileProblemTitle("items")("Empty") // => "No items found"
    * ```
    */
   (noun: string): (kind: FileProblemKind) => string
@@ -135,7 +135,7 @@ export const fileProblemTitle: {
    */
   (kind: FileProblemKind, noun: string): string
 } = dual(2, (kind: FileProblemKind, noun: string): string =>
-  kind === "Empty" ? `This file has no ${noun}` : fileProblemTitles[kind]
+  kind === "Empty" ? `No ${noun} found` : fileProblemTitles[kind]
 )
 
 /**
@@ -145,7 +145,7 @@ export const fileProblemTitle: {
  */
 export const fileProblemTitles: R.ReadonlyRecord<FileProblemKind, string> = {
   WrongType: "This file is not a spreadsheet",
-  Empty: "This file has no rows",
+  Empty: "No rows found",
   NoHeaderRow: "No column names found",
   TooLarge: "This file is too large",
   Unreadable: "This file could not be read",
@@ -213,6 +213,9 @@ const sheetOf = (input: { readonly fileName: string; readonly sheet: string }): 
 type Counted = { readonly fileName: string; readonly sheet: O.Option<string> }
 const counted = ({ fileName, sheet }: Counted): string =>
   O.match(sheet, { onNone: () => quoted(fileName), onSome: (sheet) => `The ${sheetOf({ fileName, sheet })}` })
+/** The way on from a place with nothing to import. A workbook can hold the rows on another of its sheets. */
+const chooseTheRows = (sheet: O.Option<string>): string =>
+  `Choose the ${O.isSome(sheet) ? "sheet or file" : "file"} that holds the rows to import.`
 const megabytes = (bytes: number): string => `${(bytes / 1024 / 1024).toFixed(1)} MB`
 const again = "Choose the file again."
 
@@ -307,21 +310,21 @@ export const fileProblem = {
       problem: `${quoted(input.fileName)} is empty.`,
       todo: "Choose the file that holds the rows to import."
     }),
-  /** Nothing in the place read (`where`: "in the file", `in the sheet "Empty"`, "on any sheet"). */
-  noValues: (input: { readonly fileName: string; readonly where: string }) =>
+  /** Nothing in the place read (`where`: "in the file", `in the sheet "Empty"`, "on any sheet"); `sheet` when it is one. */
+  noValues: (input: Counted & { readonly where: string }) =>
     FileProblem.make({
       kind: "Empty",
       fileName: input.fileName,
       problem: `${quoted(input.fileName)} has no values ${input.where}.`,
-      todo: "Choose the file that holds the rows to import."
+      todo: chooseTheRows(input.sheet)
     }),
-  /** Column names and nothing under them. */
-  noRows: (input: { readonly fileName: string }) =>
+  /** Column names and nothing under them, in the file or the one `sheet` of it that was read. */
+  noRows: (input: Counted) =>
     FileProblem.make({
       kind: "Empty",
       fileName: input.fileName,
-      problem: `${quoted(input.fileName)} has column names but no rows under them.`,
-      todo: "Choose the file that holds the rows to import."
+      problem: `${counted(input)} has column names but no rows under them.`,
+      todo: chooseTheRows(input.sheet)
     }),
   /** No row of the first `rows` reads as column names (words in two or more cells), in the file or one `sheet` of it. */
   NoHeaderRow: (input: { readonly fileName: string; readonly rows: number; readonly sheet: O.Option<string> }) =>
@@ -360,18 +363,18 @@ export const fileProblem = {
       problem: `${counted(input)} has ${input.columns} columns.`,
       todo: "Delete the ones that are not about items and choose it again."
     }),
-  /** A piece of rows, or the column names and notes, too long for one stored value. */
-  tooLong: (input: { readonly fileName: string; readonly part: LongPart }) =>
+  /** A piece of rows, or the column names and notes, too long for one stored value, in the file or the one `sheet` of it that was read. */
+  tooLong: (input: Counted & { readonly part: LongPart }) =>
     FileProblem.make({
       kind: "TooLarge",
       fileName: input.fileName,
       ...LongPart.match(input.part, {
         Cells: () => ({
-          problem: `${quoted(input.fileName)} has cells too long to store.`,
+          problem: `${counted(input)} has cells too long to store.`,
           todo: "Shorten the longest descriptions and choose it again."
         }),
         Headings: () => ({
-          problem: `${quoted(input.fileName)} has notes or headings too long to store.`,
+          problem: `${counted(input)} has notes or headings too long to store.`,
           todo: "Shorten the column names and choose it again."
         })
       })

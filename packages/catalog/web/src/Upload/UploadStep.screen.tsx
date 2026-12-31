@@ -67,8 +67,11 @@ export function UploadStep(props: UploadStepProps) {
   const openImports = resultOf(imports)
   const lines = O.match(openImports.data, { onNone: A.empty, onSome: (data) => data.imports })
   const busy = UploadState.isBusy(state)
-  const read = (chosen: { readonly file: File; readonly sheet: O.Option<string> }) =>
+  const read = (chosen: { readonly file: File; readonly sheet: O.Option<string> }) => {
+    // What was said of an earlier file goes, so that it cannot stand in for the reason this one fails.
+    sayProblem(O.none())
     sendFile({ progress, start, ...chosen })
+  }
   const send = (file: File) => read({ file, sheet: O.none() })
   // A file whose upload stopped with the page. Not offered once an import of it exists.
   const stopped = stoppedOf(progress.saved)
@@ -81,7 +84,10 @@ export function UploadStep(props: UploadStepProps) {
     canImport: props.canImport
   })
   const outdated = UploadState.State.guards.Outdated(state)
-  const resume = () => O.map(stopped, ({ file }) => continueFile({ progress, start, stopped: file, sayProblem }))
+  const resume = () => {
+    sayProblem(O.none())
+    return O.map(stopped, ({ file }) => continueFile({ progress, start, stopped: file, sayProblem }))
+  }
   const takes = props.canImport && !busy
   return (
     <div

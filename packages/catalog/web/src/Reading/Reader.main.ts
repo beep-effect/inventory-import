@@ -111,10 +111,11 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
     Csv: () => O.none()
   })(table.format)
   const sheets = O.map(workbook, (read) => read.sheets)
+  const sheet = O.map(workbook, (read) => read.sheet)
   const refused = (problem: FileProblem) => refuse(RefusedFile.make({ problem, sheets }))
   const problem = stagingProblem({
     fileName: table.fileName,
-    sheet: O.map(workbook, (read) => read.sheet),
+    sheet,
     rowCount: table.rows.length,
     columnCount: table.columns.length
   })
@@ -132,10 +133,10 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
   )
   // The server refuses a head or a single row over this size with the same words; saying it here sends nothing.
   if (!headFits(head)) {
-    return refused(fileProblem.tooLong({ fileName: head.fileName, part: "Headings" }))
+    return refused(fileProblem.tooLong({ fileName: head.fileName, sheet, part: "Headings" }))
   }
   if (O.isNone(cut)) {
-    return refused(fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
+    return refused(fileProblem.tooLong({ fileName: head.fileName, sheet, part: "Cells" }))
   }
   const chunks = cut.value
   post(

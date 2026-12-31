@@ -278,7 +278,7 @@ describe("an upload", () => {
       const over = yield* talking(() => begunAs(Result.fail(tooLong)))
       const long = yield* over.delivery.begin(start).pipe(Effect.result)
       assertFailure(long, FileNotTaken.make({ reason: tooLong }))
-      const reason = fileProblem.noRows({ fileName: "test.csv" })
+      const reason = fileProblem.noRows({ fileName: "test.csv", sheet: O.none() })
       const empty = yield* talking(() => importAs(Result.fail(reason)))
       const finished = yield* empty.delivery.finish(importId).pipe(Effect.result)
       assertFailure(finished, FileNotTaken.make({ reason }))
