@@ -27,6 +27,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -34,7 +35,6 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
-import { uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -81,7 +81,7 @@ const storedLarge = Effect.fn("test.storedLarge")(function* (
 ): Effect.fn.Return<ImportId, StoringErrors, ImportStore | Models | SqlClient.SqlClient | Scope.Scope> {
   const table = yield* stage(fileOf(fileName))
   const { rows, ...head } = table
-  const pieces = uploadChunks({ rows })
+  const pieces = A.chunksOf(rows, chunkRows)
   const store = yield* ImportStore
   const begun = yield* store.beginUpload(
     StagedHead.make(head),

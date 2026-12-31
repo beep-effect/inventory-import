@@ -6,19 +6,24 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSome } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -34,8 +39,18 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { Pieces } from "@inventory/catalog-domain/Staging/Pieces.rules"
+import { textSize } from "@inventory/catalog-domain/Staging/Pieces.rules"
 import { stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
-import { abandonedAfter, chunkProblem, savedRows, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
+import {
+  abandonedAfter,
+  chunkProblem,
+  fitsStored,
+  maxChunkBytes,
+  maxChunkChars,
+  savedRows,
+  uploadChunks
+} from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -43,31 +58,118 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { catalogOverTwin } from "./modelOverTwin.ts"
 import { as, dana, elena, marcus, stagedTableOf } from "./support.ts"
 
+// Rows in their wire form, the form a piece is measured and sent in.
+const shortRows = (count: number): ReadonlyArray<StagedRow.Encoded> =>
+  A.makeBy(count, (i) => ({ rowNumber: i + 2, cells: [{ text: `SKU-${i}` }] }))
+
+/** Rows alike, one after another: how many, and how much text each holds. No row of them is too long to store alone. */
+class RowRun extends S.Opaque<RowRun, { readonly brand: unique symbol }>()(
+  S.Struct({
+    count: S.Int.check(S.isBetween({ minimum: 1, maximum: 40 })),
+    cells: S.Int.check(S.isBetween({ minimum: 1, maximum: 20 })),
+    chars: S.Literals([4, 3_000, 32_000]),
+    // literal-case: exact cell characters, of one byte and of three
+    char: S.Literals(["a", "€"])
+  })
+) {}
+const rowsOf = (runs: ReadonlyArray<RowRun>): ReadonlyArray<StagedRow.Encoded> =>
+  A.map(
+    A.flatMap(runs, ({ count, cells, chars, char }) =>
+      A.makeBy(count, () => A.makeBy(cells, () => ({ text: Str.repeat(chars)(char) })))
+    ),
+    (cells, i) => ({ rowNumber: i + 2, cells })
+  )
+
+const cut = Effect.fnUntraced(function* (
+  rows: ReadonlyArray<StagedRow.Encoded>
+): Effect.fn.Return<Pieces<StagedRow.Encoded>, S.SchemaError | Cause.NoSuchElementError> {
+  const pieces = yield* uploadChunks({ rows })
+  return yield* Effect.fromOption(pieces)
+})
+
+/** The size of a piece as it is stored, measured on its whole text. */
+const storedSize = (rows: ReadonlyArray<StagedRow.Encoded>) =>
+  Effect.map(UnknownValue.FromJson.encodeEffect(rows), textSize)
+
 describe("pieces", () => {
   it("counts acknowledged rows while other pieces are still in flight", () => {
     expect(savedRows({ chunkSizes: [500, 500, 200], acknowledged: [2, 0, 2, 9] })).toBe(700)
   })
 
-  const rows = A.makeBy(1_201, (i) =>
-    StagedRow.make({
-      rowNumber: i + 2,
-      cells: [StagedCell.make({ text: `SKU-${i}`, shown: O.none() })]
+  const rows = shortRows(1_201)
+
+  // Breaks when rows are cut by 500 alone (a piece too long to store), or when a piece ends before it must.
+  it.effect.prop(
+    "cuts rows of any length in order, none lost, each piece as full as one stored value and 500 rows allow",
+    [Arbitrary.array(Arbitrary.schema(RowRun), { minLength: 1, maxLength: 5 })],
+    Effect.fnUntraced(function* ([runs]): Effect.fn.Return<void, S.SchemaError | Cause.NoSuchElementError> {
+      const file = rowsOf(runs)
+      const pieces = yield* cut(file)
+      expect(A.flatten(pieces)).toEqual(file)
+      const sizes = yield* Effect.forEach(pieces, storedSize, { concurrency: 1 })
+      expect(A.every(pieces, ({ length }) => Num.between(length, { minimum: 1, maximum: chunkRows }))).toBe(true)
+      expect(A.every(sizes, fitsStored)).toBe(true)
+      const fuller = A.zipWith(pieces, A.drop(pieces, 1), (piece, next) => A.append(piece, A.headNonEmpty(next)))
+      const fullerSizes = yield* Effect.forEach(fuller, storedSize, { concurrency: 1 })
+      expect(A.some(A.zip(fuller, fullerSizes), ([piece, size]) => piece.length <= chunkRows && fitsStored(size))).toBe(
+        false
+      )
+      const chunks = A.map(pieces, (piece, seq) => ({ seq, rows: piece }))
+      const sent = { fileName: "wide.csv", rowCount: file.length, chunkCount: pieces.length, chunks }
+      expect(piecesCarry(sent)).toBe(true)
+      expect(chunkProblem(sent)).toEqual(O.none())
+    }),
+    { arbitrary: { runs: 30 } }
+  )
+
+  // Breaks when only the characters are counted: these rows hold half the characters allowed, and too many bytes.
+  it.effect(
+    "cuts rows of three-byte characters by their bytes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Cause.NoSuchElementError> {
+      const file = rowsOf([RowRun.make({ count: 24, cells: 1, chars: 32_000, char: "€" })])
+      const whole = yield* storedSize(file)
+      expect(whole.chars).toBeLessThan(maxChunkChars)
+      expect(whole.bytes).toBeGreaterThan(maxChunkBytes)
+      const pieces = yield* cut(file)
+      expect(A.map(pieces, ({ length }) => length)).toEqual([20, 4])
     })
   )
 
-  it.prop(
-    "splits any file into pieces of at most 500, in order, losing none, that the server accepts as a whole",
-    { count: S.Int.check(S.isBetween({ minimum: 1, maximum: 3_000 })) },
-    ({ count }) => {
-      const file = A.makeBy(count, (i) =>
-        StagedRow.make({
-          rowNumber: i + 2,
-          cells: [StagedCell.make({ text: `SKU-${i}`, shown: O.none() })]
-        })
+  it.effect.each([
+    { name: "characters", char: "a", most: maxChunkChars, cells: 46 },
+    { name: "bytes", char: "€", most: maxChunkBytes, cells: 20 }
+  ] as const)(
+    "takes a row that alone holds every one of the $name allowed, and no file with a row of one more",
+    Effect.fnUntraced(function* ({ char, most, cells }): Effect.fn.Return<void, S.SchemaError> {
+      const short = shortRows(1)
+      const long = (last: string) => [
+        {
+          rowNumber: 3,
+          cells: A.append(
+            A.makeBy(cells, () => ({ text: Str.repeat(32_000)(char) })),
+            { text: last }
+          )
+        }
+      ]
+      const { chars, bytes } = yield* storedSize(long(""))
+      const filler = Str.repeat(most - (char === "a" ? chars : bytes))("a")
+      const exact = yield* uploadChunks({ rows: A.appendAll(short, long(filler)) })
+      assertSome(
+        O.map(exact, (pieces) => A.map(pieces, ({ length }) => length)),
+        [1, 1]
       )
-      const pieces = uploadChunks({ rows: file })
-      expect(A.every(pieces, (piece) => A.isReadonlyArrayNonEmpty(piece) && piece.length <= chunkRows)).toBe(true)
-      expect(A.flatten(pieces)).toEqual(file)
+      const over = yield* uploadChunks({ rows: A.appendAll(short, long(`${filler}a`)) })
+      assertNone(over)
+    })
+  )
+
+  it.effect.prop(
+    "splits any file of short rows into pieces of at most 500, in order, losing none, that the server accepts as a whole",
+    { count: S.Int.check(S.isBetween({ minimum: 1, maximum: 3_000 })) },
+    Effect.fnUntraced(function* ({ count }): Effect.fn.Return<void, S.SchemaError | Cause.NoSuchElementError> {
+      const file = shortRows(count)
+      const pieces = yield* cut(file)
+      expect(pieces).toEqual(A.chunksOf(file, chunkRows))
       expect(piecesCarry({ rowCount: count, chunkCount: pieces.length })).toBe(true)
       const chunks = A.map(pieces, (piece, seq) => ({ seq, rows: piece }))
       const check = (sent: typeof chunks) =>
@@ -75,19 +177,22 @@ describe("pieces", () => {
       expect(check(chunks)).toEqual(O.none())
       // Any one piece missing: the server says so instead of importing part of the file.
       if (chunks.length > 1) expect(check(A.drop(chunks, 1))).not.toEqual(O.none())
-    }
+    })
   )
 
-  it("splits 1,201 rows into 500, 500 and 201, and refuses a count of pieces that cannot carry them", () => {
-    const pieces = uploadChunks({ rows })
-    expect(A.map(pieces, (piece) => piece.length)).toEqual([chunkRows, chunkRows, 201])
-    expect(piecesCarry({ rowCount: rows.length, chunkCount: 2 })).toBe(false)
-    expect(piecesCarry({ rowCount: rows.length, chunkCount: 0 })).toBe(false)
-  })
+  it.effect(
+    "splits 1,201 rows into 500, 500 and 201, and refuses a count of pieces that cannot carry them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Cause.NoSuchElementError> {
+      const pieces = yield* cut(rows)
+      expect(A.map(pieces, (piece) => piece.length)).toEqual([chunkRows, chunkRows, 201])
+      expect(piecesCarry({ rowCount: rows.length, chunkCount: 2 })).toBe(false)
+      expect(piecesCarry({ rowCount: rows.length, chunkCount: 0 })).toBe(false)
+    })
+  )
 
   it("accepts every piece once and in order, and refuses a missing, repeated or overlapping piece", () => {
-    const pieces = A.map(uploadChunks({ rows }), (piece, seq) => ({ seq, rows: piece }))
-    const check = (chunks: typeof pieces) =>
+    const pieces = A.map(A.chunksOf(rows, chunkRows), (piece, seq) => ({ seq, rows: piece }))
+    const check = (chunks: ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow.Encoded> }>) =>
       chunkProblem({ fileName: "items.csv", rowCount: rows.length, chunkCount: 3, chunks })
     expect(check(pieces)).toEqual(O.none())
     expect(check(A.take(pieces, 2))).toEqual(
@@ -177,7 +282,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
       const rows = A.makeBy(3_001, (i) =>
         StagedRow.make({ rowNumber: i + 2, cells: [StagedCell.make({ text: `SKU-${i}`, shown: O.none() })] })
       )
-      const pieces = uploadChunks({ rows })
+      const pieces = A.chunksOf(rows, chunkRows)
       const begun = yield* store.beginUpload(StagedHead.make(uploadHead), marcus, UploadKey.make("begun-before"), {
         rowCount: rows.length,
         chunkCount: pieces.length

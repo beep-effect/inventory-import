@@ -296,10 +296,13 @@ describe("a file over a limit is refused with its reason", () => {
       ","
     )}\n`
   const long = Str.repeat(32_768)("x")
-  // Each cell and heading is short enough to keep, and together they are more than one stored piece may hold.
-  const manyLong = `SKU,Item\n${A.join(
-    A.makeBy(500, (n) => `A-${n},${Str.repeat(3100)("x")}`),
-    "\n"
+  // Each cell and heading is short enough to keep, and together those of one row are more than one stored value holds.
+  const heavyRow = `${A.join(
+    A.makeBy(50, (n) => `Name ${n}`),
+    ","
+  )}\n${A.join(
+    A.makeBy(50, () => Str.repeat(32_000)("x")),
+    ","
   )}\n`
   const headings = A.makeBy(50, (n) => `${n}${Str.repeat(32_000)("x")}`)
   const heavyHeadings = `${A.join(headings, ",")}\n${A.join(
@@ -317,7 +320,7 @@ describe("a file over a limit is refused with its reason", () => {
     { over: "200 columns", text: wide(201), problem: "has 201 columns." },
     { over: "a cell's length", text: `SKU,Item\nA-1,${long}\n`, problem: "has cells too long to store." },
     { over: "a heading's length", text: `SKU,${long}\nA-1,B\n`, problem: "has notes or headings too long to store." },
-    { over: "a piece's size in cells", text: manyLong, problem: "has cells too long to store." },
+    { over: "one row's size", text: heavyRow, problem: "has cells too long to store." },
     { over: "a head's size", text: heavyHeadings, problem: "has notes or headings too long to store." }
   ])(
     "$over",

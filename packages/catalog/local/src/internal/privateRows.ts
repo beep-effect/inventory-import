@@ -16,6 +16,7 @@ import { and, asc, eq, gte } from "drizzle-orm"
 import type { Builders } from "@beep/pglite/Database"
 import { DatabaseFailure } from "@beep/pglite/Database"
 
+import { maxStoredRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { FileKind } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
@@ -34,6 +35,9 @@ const stored = Effect.mapError(unreadable)
 /** Which reader made the rows. An earlier version refuses a number it does not know, before it reads the draft. */
 const readerOf = FileKind.match({ Csv: () => 1, Xlsx: () => 2 })
 
+// A piece is stored here with its place around its rows. The rows alone may be as long as `maxChunkChars`.
+const maxBodyChars = maxChunkChars + `{"seq":${maxStoredRows},"rows":}`.length
+
 const sourceFrom = Effect.fnUntraced(function* (input: {
   readonly tx: Builders
   readonly id: Uuid
@@ -47,7 +51,7 @@ const sourceFrom = Effect.fnUntraced(function* (input: {
     .where(eq(privatePiece.draft, id))
     .orderBy(asc(privatePiece.seq))
     .pipe(query)
-  if (!A.every(pieces, (piece, index) => piece.seq === index && piece.body.length <= maxChunkChars))
+  if (!A.every(pieces, (piece, index) => piece.seq === index && piece.body.length <= maxBodyChars))
     return yield* unreadable()
   const chunks = yield* Effect.forEach(pieces, ({ body }) => Source.Piece.decodeEffect(body), {
     concurrency: 1
@@ -157,7 +161,7 @@ export const stage = Effect.fn("PrivateDraft.stage")(function* (input: {
     .pipe(query)
   for (const piece of source.chunks) {
     const body = yield* Source.Piece.encodeEffect(piece)
-    if (body.length > maxChunkChars) return yield* refused()
+    if (body.length > maxBodyChars) return yield* refused()
     yield* tx.insert(privatePiece).values({ draft: source.id, seq: piece.seq, body }).pipe(query)
   }
 })

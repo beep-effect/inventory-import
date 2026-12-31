@@ -1,7 +1,9 @@
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 // Stages a table the way the browser does, through the real upload endpoints: begin with the head, send every
 // chunk, finish. Tests that need an import to work on start here, so they exercise the one staging path there is.
 // Each step answers a StagingOutcome; these helpers turn a FileProblem into the test's failure, as the browser does.
@@ -13,6 +15,7 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
@@ -27,6 +30,16 @@ type Client = HttpApiClient.ForApi<typeof Api>
 
 // Each upload a test starts gets its own key, a fresh version 4 UUID, as each file the browser starts to send does.
 const nextKey = Effect.sync(() => UploadKey.make(SecureRandom.uuidV4Unsafe()))
+
+/** The rows in the pieces the browser sends them in. A test's file has no row too long to store. */
+export const piecesOf = Effect.fn("piecesOf")(function* (
+  rows: StagedTable["rows"]
+): Effect.fn.Return<ReadonlyArray<StagedTable["rows"]>, S.SchemaError | Cause.NoSuchElementError> {
+  const wire = yield* S.encodeEffect(StagedRow.Collection)(rows)
+  const cut = yield* uploadChunks({ rows: wire })
+  const pieces = yield* Effect.fromOption(cut)
+  return yield* S.decodeEffect(S.Array(StagedRow.Collection))(pieces)
+}, Effect.orDie)
 
 interface BegunUpload {
   readonly id: ImportId
@@ -46,7 +59,7 @@ export const beginUpload = Effect.fn("beginUpload")(function* (input: {
 }): Effect.fn.Return<BegunUpload, Effect.Error<ReturnType<Client["imports"]["beginUpload"]>> | FileProblem> {
   const { client, table } = input
   const { rows, ...head } = table
-  const chunks = uploadChunks({ rows })
+  const chunks = yield* piecesOf(rows)
   const key = yield* O.match(input.key, { onNone: () => nextKey, onSome: Effect.succeed })
   const begun = yield* client.imports.beginUpload({
     payload: { key, head: UploadHead.make(head), rowCount: rows.length, chunkCount: chunks.length }

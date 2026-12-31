@@ -50,6 +50,7 @@ export const slowSets: R.ReadonlyRecord<"first" | "second" | "third" | "fourth",
     "test/server/Tenancy.slow.test.ts",
     "test/server/TrialDeparture.slow.test.ts",
     "test/server/UploadOnTheModel.slow.test.ts",
+    "test/server/ViewIsPicture.slow.test.ts",
     "test/server/WriteLimits.slow.test.ts"
   ],
   second: [

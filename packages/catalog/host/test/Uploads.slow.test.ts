@@ -20,7 +20,7 @@ import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -199,6 +199,52 @@ layer(stores)("D1 staged uploads", (it) => {
       const chunks = yield* sql`SELECT seq, rowCount, length(rowsJson) AS chars FROM importUploadChunk
       WHERE organizationId = ${editor.organizationId} AND uploadId = ${upload.value.id}`
       expect(chunks).toEqual([{ seq: 0, rowCount: 1, chars: maxChunkChars }])
+    })
+  )
+
+  // Breaks when rows are cut by 500 alone: 500 of these pass the characters of one stored value.
+  it.effect(
+    "stores a file of 200 filled columns in uneven pieces and reads every row back in order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | StorageUnavailable | FileProblem | Cause.NoSuchElementError,
+      ImportStore
+    > {
+      const store = yield* ImportStore
+      const rows = A.makeBy(1_100, (index) =>
+        StagedRow.make({
+          rowNumber: index + 2,
+          cells: A.makeBy(200, (column) => StagedCell.make({ text: `${1_000 + index + column}`, shown: O.none() }))
+        })
+      )
+      const wire = yield* S.encodeEffect(StagedRow.Collection)(rows)
+      const cut = yield* uploadChunks({ rows: wire })
+      const pieces = yield* Effect.fromOption(cut)
+      expect(A.every(pieces, (piece) => piece.length < 500)).toBe(true)
+      const begun = yield* store.beginUpload(head, editor, UploadKey.make("10000000-0000-4000-8000-000000000021"), {
+        rowCount: rows.length,
+        chunkCount: pieces.length
+      })
+      const id = yield* Effect.fromResult(begun)
+      const upload = yield* store.findUpload(id, editor).pipe(Effect.flatMap(Effect.fromOption))
+      yield* Effect.forEach(
+        pieces,
+        Effect.fnUntraced(function* (piece, seq): Effect.fn.Return<
+          void,
+          S.SchemaError | StorageUnavailable | FileProblem
+        > {
+          const decoded = yield* S.decodeEffect(StagedRow.Collection)(piece)
+          yield* Effect.flatMap(store.putChunk(upload, editor, seq, decoded), Effect.fromResult)
+        }),
+        { concurrency: 1, discard: true }
+      )
+      const stored = yield* store.uploadChunks(upload, editor)
+      expect(A.map(stored, (chunk) => chunk.rows.length)).toEqual(A.map(pieces, (piece) => piece.length))
+      const finished = yield* store.finishUpload(upload, editor, 0)
+      expect(finished).toBe(true)
+      const draft = yield* store.find(id, editor.organizationId).pipe(Effect.flatMap(Effect.fromOption))
+      const table = yield* store.table(draft, editor.organizationId)
+      expect(table.rows).toEqual(rows)
     })
   )
 

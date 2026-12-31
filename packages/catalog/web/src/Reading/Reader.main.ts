@@ -21,13 +21,14 @@ import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProb
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
 import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
+import { textSize } from "@inventory/catalog-domain/Staging/Pieces.rules"
 import {
   stageTable,
   stagingProblem,
   stagingTextProblem,
   withoutRowLists
 } from "@inventory/catalog-domain/Staging/Staging.rules"
-import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { fitsStored, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
@@ -91,16 +92,16 @@ const encodingDefect = ({
   return Effect.die(Invariant.make({ message: `Could not encode staged ${stage} (${detail})` }))
 }
 
-/** True when the value fits one stored piece: the server refuses a longer one with the same words. */
-const fits = (value: object): boolean => stringify(value).length <= maxChunkChars
-
 const encodedHead = (head: StagedHead): Effect.Effect<StagedHead.Encoded> =>
   StagedHead.encodeEffect(head).pipe(Effect.catch((error) => encodingDefect({ stage: "head", error })))
+
+/** True when the head fits one stored value: the server refuses a longer one with the same words. */
+const headFits = (head: StagedHead.Encoded): boolean => fitsStored(textSize(stringify(head)))
 
 /** The head as it is sent: whole when it fits, else without the rows its notes name, which can be a whole sheet's. */
 const sentHead = Effect.fnUntraced(function* (head: StagedHead): Effect.fn.Return<StagedHead.Encoded> {
   const whole = yield* encodedHead(head)
-  if (fits(whole)) return whole
+  if (headFits(whole)) return whole
   return yield* encodedHead(StagedHead.make(Struct.assign(head, { notes: withoutRowLists(head.notes) })))
 })
 
@@ -120,23 +121,22 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
   const tooLong = stagingTextProblem(table)
   if (O.isSome(tooLong)) return refused(tooLong.value)
   const { rows, ...stagedHead } = stageTable({ table })
-  // Keep the staging refusals above ahead of encoding, as for chunks below.
-  // The complete head crosses in its schema's encoded form, just as the chunks do. Rows the reader made always encode:
-  // a head or a chunk that does not is the reader's own failure, not the file's, and crashes with its stack.
+  // Keep the staging refusals above ahead of encoding, as for the rows below.
+  // The complete head crosses in its schema's encoded form, just as the rows do. Rows the reader made always encode:
+  // a head or a row that does not is the reader's own failure, not the file's, and crashes with its stack.
   const head = yield* sentHead(StagedHead.make(stagedHead))
-  const chunks = yield* Effect.forEach(
-    uploadChunks({ rows }),
-    (chunk, index) =>
-      StagedRows.encodeEffect(chunk).pipe(Effect.catch((error) => encodingDefect({ stage: `chunk ${index}`, error }))),
-    { concurrency: 1 }
+  const cut = yield* StagedRows.encodeEffect(rows).pipe(
+    Effect.flatMap((wire) => uploadChunks({ rows: wire })),
+    Effect.catch((error) => encodingDefect({ stage: "rows", error }))
   )
-  // The server refuses a chunk or a head over this size with the same words; saying it here sends nothing.
-  if (!fits(head)) {
+  // The server refuses a head or a single row over this size with the same words; saying it here sends nothing.
+  if (!headFits(head)) {
     return refused(fileProblem.tooLong({ fileName: head.fileName, part: "Headings" }))
   }
-  if (!A.every(chunks, fits)) {
+  if (O.isNone(cut)) {
     return refused(fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
   }
+  const chunks = cut.value
   post(
     ReadMessage.Head({
       head,
