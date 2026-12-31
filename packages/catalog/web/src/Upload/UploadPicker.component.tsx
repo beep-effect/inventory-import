@@ -28,6 +28,8 @@ const pickable = ".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.xlsb,.ods"
 export interface UploadPickerProps {
   readonly canImport: boolean
   readonly lead: boolean
+  /** True where the button takes the keyboard's focus as it appears. */
+  readonly focused?: boolean
   /** False where only the box itself takes a dropped file. */
   readonly pageTakesFiles?: boolean
   readonly onFile: (file: File) => void
@@ -39,6 +41,8 @@ export interface UploadPickerProps {
  * @category constructors
  */
 export function UploadPicker(props: UploadPickerProps) {
+  // A button that is still disabled cannot take the focus, so it appears anew once it can.
+  const takesFocus = props.focused === true && props.canImport
   const picker = React.useRef<HTMLDivElement>(null)
   return (
     <FileUpload
@@ -70,8 +74,10 @@ export function UploadPicker(props: UploadPickerProps) {
         {/* A plain button that opens the picker: wrapped in the upload's own trigger it stops being counted
             as the screen's one filled button. */}
         <Button
+          key={takesFocus ? "focused" : "plain"}
           variant={props.lead ? "default" : "outline"}
           disabled={!props.canImport}
+          autoFocus={takesFocus}
           onClick={(event) => {
             event.stopPropagation()
             O.map(inputInPicker(picker), (input) => input.click())
