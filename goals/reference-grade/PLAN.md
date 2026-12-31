@@ -498,7 +498,7 @@ before the re-rating. The browser check with two reviewers was not repeated.
 ## What waits on other goals
 
 The re-rating waits for the first five. The commit under review should hold no half-moved goal. Where each stands was
-read at `08520d3378` on December 30, together with the change that closes offline-import-sharing.
+read at `487a579a85` on December 30, together with the change that closes offline-import-sharing.
 
 | Waits for | What it gives this goal | Where it stands |
 | --- | --- | --- |
