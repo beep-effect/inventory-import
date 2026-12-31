@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
@@ -26,7 +27,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
-import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+import { ActSaved, ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { StoredReviewQueue } from "@inventory/catalog-web/Draft/values/StoredReviewQueue.value"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -298,11 +299,23 @@ it.live(
         })
       })
     })
+    // Breaks when a decision the server has is counted with those a person would lose, as text or as the tab holds it.
+    const saved = ActSaved.make({
+      act: QueuedReviewAct.make(
+        Struct.assign(entry.act, { commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62") })
+      ),
+      change: 4
+    })
+    const savedText = yield* StoredReviewQueue.FromJson.encodeEffect(O.some([saved])).pipe(Effect.orDie)
+    const savedQueue = progressKey({ ...own, screen: `import:${importId}:acts:tab-three` })
+    const savedHere = progressKey({ ...own, screen: `import:${importId}:acts:tab-four` })
     const encoded = yield* StoredReviewQueue.FromJson.encodeEffect(O.some([entry])).pipe(Effect.orDie)
     const kept = {
       [upload]: "synthetic upload",
       [queue]: encoded,
       [otherTabQueue]: encoded,
+      [savedQueue]: savedText,
+      [savedHere]: savedText,
       [conversation]: "synthetic prompt",
       [undo]: "synthetic undo",
       [waiting]: "null",
@@ -327,6 +340,8 @@ it.live(
     )
     const shell = yield* Effect.promise(() => import("../../../src/web/Shell/Shell.atoms.ts"))
     const { registry } = page
+    const drafts = yield* Effect.promise(() => import("@inventory/catalog-web/Draft/Draft.atoms"))
+    registry.set(drafts.tabQueueOf(savedHere), O.some([saved]))
     registry.mount(shell.signOutConfirmation)
     registry.set(shell.signOutSaid, undefined)
     yield* AtomRegistry.getResult(registry, shell.signOutSaid, { suspendOnWaiting: true })

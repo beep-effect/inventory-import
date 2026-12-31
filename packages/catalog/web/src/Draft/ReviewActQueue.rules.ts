@@ -10,12 +10,15 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import type { RequestId } from "@inventory/kernel/Ids"
 
 import { QueuedCommand } from "./values/QueuedCommand.value.ts"
 import { QueuedReviewAct } from "./values/QueuedReviewAct.value.ts"
-import { ActSent, ActWaiting, ReviewActEntry } from "./values/ReviewActEntry.value.ts"
+import { ActSaved, ActSent, ActWaiting, ReviewActEntry } from "./values/ReviewActEntry.value.ts"
 import { ReviewActSend } from "./values/ReviewActSend.value.ts"
 
 const isRow = QueuedCommand.guards.DecideRow
@@ -29,8 +32,57 @@ const sameRowView = Equivalence.Struct({
   sawGroup: Equivalence.Number
 })
 
+const isGroup = QueuedCommand.guards.DecideGroup
+
+const groupHolds = ({ group, row }: { readonly group: DecideGroup.Command; readonly row: DecideRow.Command["row"] }) =>
+  O.exists(GroupRows.decodeOption(group.rows), (patches) => A.some(patches, (rows) => A.contains(rows, row)))
+
+/** A row press over one saved act: the person saw that act on the row, though the review they pressed on is older. */
+const rowOverSaved = ({
+  command,
+  saved: { act, change }
+}: {
+  readonly command: DecideRow.Command
+  readonly saved: ActSaved
+}): DecideRow.Command => {
+  const saved = act.command
+  if (isRow(saved) && saved.row === command.row && change > command.saw)
+    return DecideRow.Command.make(Struct.assign(command, { saw: change, covered: false, asItReads: false }))
+  if (!isGroup(saved) || change <= command.sawGroup) return command
+  // The model asks every row press for the import's last group, whichever rows that group holds.
+  return groupHolds({ group: saved, row: command.row })
+    ? DecideRow.Command.make(Struct.assign(command, { sawGroup: change, covered: true, asItReads: false }))
+    : DecideRow.Command.make(Struct.assign(command, { sawGroup: change }))
+}
+
+/**
+ * A press made while acts are saved and not read back carries what they recorded, else the model refuses it for the
+ * person's own act. A group press names every change its sender has: only a saved act that is the very next one is known
+ * to be the only thing between.
+ */
+const overSaved = ({
+  queue,
+  command
+}: {
+  readonly queue: ReadonlyArray<ReviewActEntry>
+  readonly command: QueuedCommand
+}): QueuedCommand =>
+  A.reduce(A.filter(queue, ReviewActEntry.guards.Saved), command, (current, saved): QueuedCommand => {
+    const seenNext = (seen: number) => (saved.change === seen + 1 ? saved.change : seen)
+    return QueuedCommand.match(current, {
+      DecideRow: (row) => rowOverSaved({ command: row, saved }),
+      DecideGroup: (group) => DecideGroup.Command.make(Struct.assign(group, { seen: seenNext(group.seen) })),
+      UndoGroup: (undo) => UndoGroup.Command.make(Struct.assign(undo, { seen: seenNext(undo.seen) })),
+      UndoRowStep: (undo) => undo
+    })
+  })
+
 /**
  * Link a new row press to the pending press it follows on the same view of that row.
+ *
+ * **Details**
+ *
+ * A press over acts that are saved and not read back yet first takes in the changes they recorded.
  *
  * @category constructors
  */
@@ -93,8 +145,9 @@ export const waitingReviewPress: {
    * ```
    */
   (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct): ActWaiting
-} = dual(2, (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct): ActWaiting => {
-  const { command } = act
+} = dual(2, (queue: ReadonlyArray<ReviewActEntry>, pressed: QueuedReviewAct): ActWaiting => {
+  const command = overSaved({ queue, command: pressed.command })
+  const act = QueuedReviewAct.make(Struct.assign(pressed, { command }))
   if (!isRow(command) || O.isSome(command.redoes)) return ActWaiting.make({ act })
   // A group command or an undo on this row breaks the sequence. Other rows can progress independently.
   const prior = A.findLast(queue, ({ act: { command: other } }) =>
@@ -212,7 +265,11 @@ export const acknowledgeAct: {
 )
 
 /**
- * Acknowledge this receipt and pass its row change on to the waiting presses that explicitly followed it.
+ * Mark the act as saved in its place and pass its row change on to the waiting presses that explicitly followed it.
+ *
+ * **Details**
+ *
+ * An act that changed nothing leaves the queue at once: the review it was made on shows it already.
  *
  * @category combinators
  */
@@ -220,9 +277,10 @@ export const applyReviewReceipt: {
   /**
    * Data-last. Supply the acknowledged press and its recorded change before the queue.
    *
-   * **Example** (Clearing the last outstanding send)
+   * **Example** (Keeping a saved act until a review holds it)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { pipe } from "effect/Function"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -240,8 +298,8 @@ export const applyReviewReceipt: {
    *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
    *   })
    * })
-   * pipe([ActSent.make({ act })], applyReviewReceipt(act, 4)).length
-   * // => 0
+   * pipe([ActSent.make({ act })], applyReviewReceipt(act, 4), A.map((entry) => entry.state))
+   * // => ["Saved"]
    * ```
    */
   (act: QueuedReviewAct, change: number): (queue: ReadonlyArray<ReviewActEntry>) => ReadonlyArray<ReviewActEntry>
@@ -270,7 +328,7 @@ export const applyReviewReceipt: {
    * const next = QueuedReviewAct.make({ ...act, commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62") })
    * const sent = ActSent.make({ act })
    * const waiting = waitingReviewPress([sent], next)
-   * const [remaining] = applyReviewReceipt([sent, waiting], act, 4)
+   * const [, remaining] = applyReviewReceipt([sent, waiting], act, 4)
    * const command = remaining?.act.command
    * command?._tag === "DecideRow" && command.saw === 4
    * // => true
@@ -280,7 +338,14 @@ export const applyReviewReceipt: {
 } = dual(
   3,
   (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct, change: number): ReadonlyArray<ReviewActEntry> => {
-    const remaining = acknowledgeAct(queue, act.commandId)
+    const remaining =
+      change > 0
+        ? A.map(queue, (entry) =>
+            ReviewActEntry.guards.Sent(entry) && entry.act.commandId === act.commandId
+              ? ActSaved.make({ act: entry.act, change })
+              : entry
+          )
+        : acknowledgeAct(queue, act.commandId)
     if (!isRow(act.command)) return remaining
     // A no-op records zero. It can still pass on the change an earlier press in this sequence recorded.
     const saw = Math.max(change, act.command.saw)
@@ -291,13 +356,23 @@ export const applyReviewReceipt: {
       return ActWaiting.make({
         act: QueuedReviewAct.make(
           Struct.assign(entry.act, {
-            command: DecideRow.Command.make({ ...command, saw, covered: false, asItReads: false })
+            command: DecideRow.Command.make(Struct.assign(command, { saw, covered: false, asItReads: false }))
           })
         )
       })
     })
   }
 )
+
+/**
+ * Whether an entry is a saved act that a review at this change holds, so the queue need not draw it any more.
+ *
+ * @category predicates
+ */
+export const isReadBack =
+  (reached: number) =>
+  (entry: ReviewActEntry): boolean =>
+    ReviewActEntry.guards.Saved(entry) && entry.change <= reached
 
 /**
  * On reload any send can have landed. Requeue it in place with its unchanged command id.

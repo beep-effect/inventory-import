@@ -11,6 +11,7 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { Change } from "@inventory/catalog-domain/values/Change.value"
 import { RequestId } from "@inventory/kernel/Ids"
 
 import { $I } from "../../internal/identity.ts"
@@ -27,7 +28,7 @@ import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
  * @see {@link ReviewActState.Encoded} for the input alternatives including `"Waiting"` and `"Sent"`
  * @category models
  */
-export const ReviewActState = LiteralKit(["Waiting", "Sent", "Held", "NotSaved"]).pipe(
+export const ReviewActState = LiteralKit(["Waiting", "Sent", "Saved", "Held", "NotSaved"]).pipe(
   $I.annotate("ReviewActState", {
     description: "The progress of a review act through its tab's queue"
   })
@@ -35,12 +36,12 @@ export const ReviewActState = LiteralKit(["Waiting", "Sent", "Held", "NotSaved"]
 export type ReviewActState = typeof ReviewActState.Type
 export declare namespace ReviewActState {
   /**
-   * `ReviewActState` encodes as `"Waiting"`, `"Sent"`, `"Held"`, or `"NotSaved"`.
+   * `ReviewActState` encodes as `"Waiting"`, `"Sent"`, `"Saved"`, `"Held"`, or `"NotSaved"`.
    *
    * @see {@link ReviewActState} for the schema that distinguishes the cases including `"Waiting"` and `"Sent"`
    * @category models
    */
-  export type Encoded = "Waiting" | "Sent" | "Held" | "NotSaved"
+  export type Encoded = "Waiting" | "Sent" | "Saved" | "Held" | "NotSaved"
 }
 
 const refusalKey = QueuedActRefused.pipe(
@@ -119,6 +120,45 @@ export declare namespace ActSent {
 }
 
 /**
+ * A review act the model has stored, no review read back yet that holds it
+ *
+ * **Details**
+ *
+ * It is saved for good: never sent again and never counted as not saved. It stays in the queue so that its row goes on
+ * showing what the person chose, until a review that has reached `change` lands. An act that changed nothing has no
+ * such entry: the review it was made on holds it already.
+ *
+ * @see {@link ActSaved.Encoded} for fields such as `act` and `change`
+ * @category models
+ */
+export class ActSaved extends S.Opaque<ActSaved, { readonly brand: unique symbol }>()(
+  S.Struct({
+    act: QueuedReviewAct,
+    change: Change.annotateKey({
+      description: "The change the receipt recorded, which a review must reach to hold the act"
+    }),
+    state: S.tag(ReviewActState.Enum.Saved)
+  }).pipe(
+    $I.annotate("ActSaved", {
+      description: "A review act the model has stored, no review read back yet that holds it"
+    })
+  )
+) {}
+export declare namespace ActSaved {
+  /**
+   * The encoded form accepted by the `ActSaved` schema, with `act`, `change`, `state`.
+   *
+   * @see {@link ActSaved} for the schema that checks fields such as `act` and `change`
+   * @category models
+   */
+  export interface Encoded {
+    readonly act: QueuedReviewAct.Encoded
+    readonly change: Change.Encoded
+    readonly state: "Saved"
+  }
+}
+
+/**
  * A review act the model holds for a choice
  *
  * **Details**
@@ -185,20 +225,27 @@ export declare namespace ActNotSaved {
  *
  * **Details**
  *
- * The {@link ReviewActState} tag selects one of four cases: {@link ActWaiting}, {@link ActSent},
- * {@link ActHeld} or {@link ActNotSaved}.
+ * The {@link ReviewActState} tag selects one of five cases: {@link ActWaiting}, {@link ActSent},
+ * {@link ActSaved}, {@link ActHeld} or {@link ActNotSaved}.
  *
  * @see {@link ReviewActEntry.Encoded} for the input alternatives including `ActWaiting.Encoded` and `ActSent.Encoded`
  * @category models
  */
 export const ReviewActEntry = ReviewActState.mapMembers(() =>
-  Tuple.make(ActWaiting, ActSent, ActHeld, ActNotSaved)
+  Tuple.make(ActWaiting, ActSent, ActSaved, ActHeld, ActNotSaved)
 ).pipe(
   $I.annotate("ReviewActEntry", { description: "One entry of the tab's review queue" }),
   S.toTaggedUnion("state"),
   withStatics((schema) => ({
     /** Whether the model refused the act or the tab could not save it. */
     isRefused: schema.isAnyOf([ReviewActState.Enum.Held, ReviewActState.Enum.NotSaved]),
+    /** Whether the server is not known to have the act: what a person would lose with the queue. */
+    isUnsaved: schema.isAnyOf([
+      ReviewActState.Enum.Waiting,
+      ReviewActState.Enum.Sent,
+      ReviewActState.Enum.Held,
+      ReviewActState.Enum.NotSaved
+    ]),
     Collection: schema.pipe(
       S.Array,
       withStatics((entries) => ({ empty: entries.make([]) }))
@@ -213,5 +260,5 @@ export declare namespace ReviewActEntry {
    * @see {@link ReviewActEntry} for the schema that distinguishes the cases including `ActWaiting.Encoded` and `ActSent.Encoded`
    * @category models
    */
-  export type Encoded = ActWaiting.Encoded | ActSent.Encoded | ActHeld.Encoded | ActNotSaved.Encoded
+  export type Encoded = ActWaiting.Encoded | ActSent.Encoded | ActSaved.Encoded | ActHeld.Encoded | ActNotSaved.Encoded
 }

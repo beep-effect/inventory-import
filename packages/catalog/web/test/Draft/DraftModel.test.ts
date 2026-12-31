@@ -802,9 +802,12 @@ it("a receipt advances only the waiting press linked to it, even after restoring
   const claimed = O.getOrThrow(sendNextAct(restored))
   const remaining = applyReviewReceipt(claimed.queue, claimed.act, 4)
   expect(remaining).toMatchObject([
+    { act: original, change: 4, state: "Saved" },
     { act: { commandId: later.commandId, command: { saw: 4, sawGroup: 0, madeOn: 0, sawUndone: 0 } } },
     { act: independent }
   ])
+  // Nothing was recorded, so there is no change a review could reach: the act would stay in the queue for good.
+  expect(applyReviewReceipt(claimed.queue, claimed.act, 0)).toHaveLength(2)
 })
 
 it.effect(
