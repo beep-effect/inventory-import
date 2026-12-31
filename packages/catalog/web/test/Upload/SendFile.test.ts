@@ -30,7 +30,7 @@ const screen = (kept: O.Option<File>) => {
       assertDefined(file)
       saved.push(file)
     },
-    file: (use: (file: O.Option<File>) => void) => use(kept),
+    file: (hand: (file: O.Option<File>) => void) => hand(kept),
     clear: () => done.push("clear")
   }
   const start = (upload: UploadStart) => started.push(upload)
