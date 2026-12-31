@@ -54,7 +54,7 @@ For 50,000 rows of 145 columns the worker needed about 40 seconds, and the page 
 | [One answer of the worker](../../../apps/inventory/src/web/Offline/Owner.browser.ts) | 30 seconds | 3 minutes |
 | [The worker's question to the page](../../../packages/catalog/local/src/internal/askPage.ts) | 10 seconds | 1 minute |
 
-A tab that waited in vain says "This device did not finish in time. Your saved work is still here. Retry." For a first save, where that is not known, it says that it could not be confirmed that the file was saved, and to choose it again. The question is asked once and not repeated, for a repeated save would only add to the wait.
+A tab that waited in vain says "This device did not finish in time. Nothing was removed from this device. Retry." For a first save, where that is not known, it says that it could not be confirmed that the file was saved, and to choose it again. The question is asked once and not repeated, for a repeated save would only add to the wait.
 
 ### The widest file with the new limits
 

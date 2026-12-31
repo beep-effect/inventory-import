@@ -57,8 +57,8 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
       Browser: () =>
         "Offline import works in Chrome, Edge and similar browsers. Importing online works in this one. Nothing was stored on this device.",
       Unprepared: () => "This browser is not prepared for offline import. The Prepare page says whether it can be.",
-      Locked: () => "Your draft is locked. Check access online to open it again.",
-      Expired: () => "Offline access ended. Your work is still here. Check access online.",
+      Locked: () => "Offline import is locked on this device. Check access online to open it again.",
+      Expired: () => "Offline access ended. Nothing was removed from this device. Check access online.",
       Clock: () => "The device clock moved back. Check access online before reopening your work.",
       Changed: () => "The account or organization changed. Check access online.",
       Renewed: () => "Another tab checked access again and took over. Check access here to go on in this tab.",
@@ -75,8 +75,8 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
       Unopened: () => "Your saved work could not be opened. It was not changed. Retry.",
       Full: () => "This device has no room to open your saved work. It is still here. Free some space, then retry.",
       Busy: () => "Another tab changed the draft. Reopen it to see the current version.",
-      Unanswered: () => "This device did not finish in time. Your saved work is still here. Retry.",
-      Offline: () => "Connect to check access. Your work stays locked on this device."
+      Unanswered: () => "This device did not finish in time. Nothing was removed from this device. Retry.",
+      Offline: () => "Connect to check access. Until then offline import stays locked on this device."
     })
 }
 export declare namespace OfflineRefusal {

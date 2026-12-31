@@ -119,7 +119,7 @@ const readings = Effect.fnUntraced(function* (input: {
   readonly runs: number
 }): Effect.fn.Return<void, Failure, Services | Scope.Scope> {
   const { runs, wanted } = input
-  const site = yield* pageSite(wanted.items)
+  const site = yield* pageSite(wanted)
   const one = readingOf({ site, wanted }).pipe(
     Effect.tap((reading) => printed(FileReading.Json.encodeEffect(reading))),
     // The record holds what was reached. The command still ends in a failure, so that nobody takes it for a whole run.

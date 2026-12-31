@@ -37,8 +37,9 @@
     "oxfmt.scratchpad.config.ts",
     // The app's cloudflare.config.ts names the Worker's entry by path, which fallow's Wrangler plugin does not read.
     "apps/inventory/src/server/worker.main.ts",
-    // Only the local CSV build gives Vite this service worker by path and resolves its migration fixture by path.
+    // vite.config.ts gives the offline page's build this service worker by path.
     "apps/inventory/src/web/Offline/Shell.main.ts",
+    // The offline journey's private copy of the app takes this fixture by path, in the place of the migrations.
     "packages/catalog/local/test/BrowserUpgrade.ts",
     // `offline-measure` gives Vite this page by path.
     "apps/inventory/cli/src/commands/OfflineMeasure/MeasurePage.main.ts",

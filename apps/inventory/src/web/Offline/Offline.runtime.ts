@@ -226,6 +226,8 @@ let stayingRetried = false
 let pressedElsewhere = false
 // The last message about a file. No other message outlives a check of the page's own, which may have ended its reason.
 let fileNote = O.none<string>()
+// The last message that only tells what became of a workbook. It asks for nothing, so no change of rights can end it.
+let fate = O.none<string>()
 // The review cells a person typed into and has not left. What they hold is saved nowhere yet.
 let typed = HashMap.empty<TypedCell["row"], TypedCell["holds"]>()
 // The worker stopped while a cell held typed text. Locking the page waits, so that the text is not lost with it.
@@ -449,12 +451,13 @@ const beforeCheck = (): O.Option<Before> =>
 
 /**
  * What a check of the page's own leaves of the words beside the file choice. That a copy is gone stays true, with the way
- * on that the check has found. Other words without a draft may tell the person to choose a file here. That holds only
- * while the site takes one and the person may give it.
+ * on that the check has found. What became of a workbook stays true as it was said. Other words without a draft may tell
+ * the person to choose a file here. That holds only while the site takes one and the person may give it.
  */
 const saidAfterCheck = (input: { readonly page: Before; readonly access: Access }): O.Option<string> => {
   const { access, page } = input
   if (O.contains(page.said, copyGoneSentence(page))) return O.some(copyGoneSentence(access))
+  if (O.isSome(page.said) && Eq.equals(page.said, fate)) return fate
   const isSameChoice = page.editable === access.editable && page.noNewFiles === access.noNewFiles
   return O.filter(page.said, () => O.isSome(page.draft) || isSameChoice)
 }
@@ -606,11 +609,9 @@ const read = (input: {
         settleFocus({ asks, draft, sheet: input.sheet })
         keepReport({ expected: access.row.enrollment, read: true })
         const unsaved = O.map(retry, () => "Not saved. Your last change is still in this tab.")
-        const aboutFile = O.firstSomeOf([
-          settleGone({ restored, access }),
-          note,
-          givenUp({ restored, row, left: input.left === true })
-        ])
+        const became = givenUp({ restored, row, left: input.left === true })
+        fate = O.orElse(became, () => fate)
+        const aboutFile = O.firstSomeOf([settleGone({ restored, access }), note, became])
         fileNote = O.orElse(aboutFile, () => fileNote)
         const message = O.firstSomeOf([aboutFile, unsaved, said])
         const lastSaveOnly = O.isSome(draft) && owner.access() === "Reading"
