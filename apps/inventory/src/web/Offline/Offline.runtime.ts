@@ -447,6 +447,18 @@ const beforeCheck = (): O.Option<Before> =>
   )
 
 /**
+ * What a check of the page's own leaves of the words beside the file choice. That a copy is gone stays true, with the way
+ * on that the check has found. Other words without a draft may tell the person to choose a file here. That holds only
+ * while the site takes one and the person may give it.
+ */
+const saidAfterCheck = (input: { readonly page: Before; readonly access: Access }): O.Option<string> => {
+  const { access, page } = input
+  if (O.contains(page.said, copyGoneSentence(page))) return O.some(copyGoneSentence(access))
+  const isSameChoice = page.editable === access.editable && page.noNewFiles === access.noNewFiles
+  return O.filter(page.said, () => O.isSome(page.draft) || isSameChoice)
+}
+
+/**
  * What the page said before a read or a save of its own, as long as it still shows the same file, or none. Only a press
  * of the person ends a message.
  */
@@ -775,14 +787,9 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     )
     // Another member's words are not said here.
     const before = O.filter(shown, ({ scope }) => scope === enrollment.scope)
-    // Without a draft the words may tell the person to choose a file here. That holds only while the site takes one and
-    // the person may give it.
-    const isSameChoice = ({ editable, noNewFiles }: Before) =>
-      editable === access.editable && noNewFiles === access.noNewFiles
-    const said = before.pipe(
-      O.filter((page) => O.isSome(page.draft) || isSameChoice(page)),
-      O.flatMap((page) => page.said)
-    )
+    const said = O.flatMap(before, (page) => saidAfterCheck({ page, access }))
+    // The words may have changed, and the next check keeps only those of the last note.
+    fileNote = O.orElse(said, () => fileNote)
     yield* read({ owner, access, file: O.none(), sheet: O.none(), retry, said, before })
   })
   run(

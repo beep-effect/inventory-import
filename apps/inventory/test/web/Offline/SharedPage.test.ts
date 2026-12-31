@@ -160,6 +160,16 @@ describe("a choice held against a colleague's", () => {
 })
 
 describe("the page of a shared draft", () => {
+  // Breaks when a person who may only read is promised a file choice that the page will not give them.
+  it.effect(
+    "promises another file only with edit access",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const html = yield* drawn({ delivery: unsent, access: { editable: false } })
+      expect(html).toContain("With edit access, you can choose another file here once this import is confirmed")
+      expect(html).not.toContain("You can choose another file here")
+    })
+  )
+
   // Breaks when the pause has no reason or no way out, or the page claims that it still sends.
   it.effect(
     "says why sending is paused and offers to resume",

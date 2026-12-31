@@ -89,7 +89,7 @@ export const uploadKeyReused =
  * @category constants
  */
 export const nextFileNote =
-  "You can choose another file here once this import is confirmed and its Result was read on this device."
+  "With edit access, you can choose another file here once this import is confirmed and its Result was read on this device."
 
 /**
  * What the person reads of a file that is not shared by itself: the browser has no record that they chose it under the

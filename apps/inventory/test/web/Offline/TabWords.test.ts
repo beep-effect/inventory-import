@@ -499,6 +499,32 @@ describe("a confirmed copy that went while its letting go was interrupted", () =
       expect(seen(tab)).toMatchObject({ says: O.some(copyGoneSentence({ noNewFiles: false })) })
     })
   )
+
+  // Breaks when the words go with the file choice they name, or when only the first of two checks keeps them. The person
+  // was away, and nothing else tells them where the file went.
+  it.live(
+    "is still spoken of, with the way on that is left, once a check finds other rights",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const handover = O.some(Handover.make({ importId, opening: 0, omitted: 0, resultRead: true, removed: false }))
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { handover, leaving: true })))
+      MutableRef.set(device.draft, O.none())
+      const tab = yield* openTab({ online: true })
+      yield* until(() => pageOf(tab) === "File choice")
+      yield* tab.opened
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { handover: O.none(), leaving: false })))
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer", noNewFiles: true })
+      const says = O.some(copyGoneSentence({ noNewFiles: true }))
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "File choice", says })
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "File choice", says })
+    })
+  )
 })
 
 describe("where the keyboard goes after a pressed sheet", () => {
