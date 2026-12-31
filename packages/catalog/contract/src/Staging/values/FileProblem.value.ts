@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import * as English from "@beep/locale/English"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
@@ -341,8 +342,8 @@ export const fileProblem = {
     FileProblem.make({
       kind: "TooLarge",
       fileName: input.fileName,
-      problem: `${quoted(input.fileName)} has ${input.rows} rows. Up to ${input.limit} can be imported at a time.`,
-      todo: "Split the file and import the parts."
+      problem: `${quoted(input.fileName)} has ${English.formatters.count(input.rows)} rows. Up to ${English.formatters.count(input.limit)} can be imported at a time.`,
+      todo: `Split it into files of up to ${English.formatters.count(input.limit)} rows and import them one after another.`
     }),
   /** More columns than an item list has any use for. */
   tooManyColumns: (input: { readonly fileName: string; readonly columns: number }) =>

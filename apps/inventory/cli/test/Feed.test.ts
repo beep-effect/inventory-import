@@ -106,7 +106,7 @@ const ended = ({ stdout, code }: { readonly stdout: string; readonly code: numbe
 
 const worker = ".cloudflare/output/v1/workers/inventory"
 
-/** What the rehearsal's build reads of a checkout, with the two tools it looks for. */
+/** What the build of the site reads of a checkout, with the two tools it looks for. */
 const checkout = {
   ...R.fromIterableWith(
     [

@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -19,6 +20,7 @@ import { afterEach, vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
@@ -38,7 +40,7 @@ import { readBytes } from "../support/fixture.ts"
 import type { ModuleNotLoaded } from "../support/promised.ts"
 import { notLoaded } from "../support/promised.ts"
 import { stage } from "../support/stage.ts"
-import { built, workbookStart } from "../xlsxCorpus.ts"
+import { built, text, workbookStart, worksheet } from "../xlsxCorpus.ts"
 import { xlsxParityCases } from "../xlsxParityCases.ts"
 
 import "../../src/Reading/Reader.main.ts"
@@ -275,6 +277,16 @@ describe("a file over a limit is refused with its reason", () => {
       A.makeBy(count, (n) => `A-${n},Bolt`),
       "\n"
     )}\n`
+  const workbookOf = (count: number) => {
+    const line = (written: { readonly row: number; readonly code: string; readonly item: string }) =>
+      `<row r="${written.row}">${text(`A${written.row}`, written.code)}${text(`B${written.row}`, written.item)}</row>`
+    const lines = A.join(
+      A.makeBy(count, (n) => line({ row: n + 2, code: `A-${n}`, item: "Bolt" })),
+      ""
+    )
+    const sheet = worksheet(`${line({ row: 1, code: "SKU", item: "Item" })}${lines}`, "")
+    return Effect.map(built({ ...workbookStart, sheet }), (bytes) => new File([new Uint8Array(bytes)], "items.xlsx"))
+  }
   const wide = (count: number) =>
     `${A.join(
       A.makeBy(count, (n) => `Name ${n}`),
@@ -304,7 +316,7 @@ describe("a file over a limit is refused with its reason", () => {
   }
 
   it.effect.each([
-    { over: "50,000 rows", text: rowsOf(50_001), problem: "has 50001 rows. Up to 50000 can be imported at a time." },
+    { over: "3,000 rows", text: rowsOf(3_001), problem: "has 3,001 rows. Up to 3,000 can be imported at a time." },
     { over: "200 columns", text: wide(201), problem: "has 201 columns." },
     { over: "a cell's length", text: `SKU,Item\nA-1,${long}\n`, problem: "has cells too long to store." },
     { over: "a heading's length", text: `SKU,${long}\nA-1,B\n`, problem: "has notes or headings too long to store." },
@@ -316,6 +328,35 @@ describe("a file over a limit is refused with its reason", () => {
       useReader()
       const refused = yield* refusal({ file: textFile(text), sheet: noSheet })
       expect(refused).toMatchObject({ kind: "TooLarge", problem: `"items.csv" ${problem}` })
+    })
+  )
+
+  // Breaks when the heading or a blank row is counted as data, or a total row is not.
+  it.effect.each([
+    { file: "3,000 rows, a heading and a blank row", text: `${rowsOf(3_000)}\n\n`, rows: O.some(3_000) },
+    { file: "2,999 rows and a total row", text: `${rowsOf(2_999)}Total,1\n`, rows: O.some(3_000) },
+    { file: "3,000 rows and a total row", text: `${rowsOf(3_000)}Total,1\n`, rows: O.none() }
+  ])(
+    "counts the data rows of $file",
+    Effect.fnUntraced(function* ({ text, rows }): Effect.fn.Return<void> {
+      useReader()
+      const read = yield* readLocally({ file: textFile(text), sheet: noSheet })
+      expect(O.map(Result.getSuccess(read), ({ rowCount }) => rowCount)).toEqual(rows)
+    })
+  )
+
+  // Breaks when a workbook is held to another limit than a CSV, or its refusal loses the count or the way on.
+  it.effect(
+    "3,000 rows of a workbook",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      useReader()
+      const read = (count: number) =>
+        workbookOf(count).pipe(Effect.flatMap((file) => readLocally({ file, sheet: noSheet })))
+      const full = yield* read(3_000)
+      expect(O.map(Result.getSuccess(full), ({ rowCount }) => rowCount)).toEqual(O.some(3_000))
+      const over = yield* read(3_001)
+      const refused = fileProblem.tooManyRows({ fileName: "items.xlsx", rows: 3_001, limit: 3_000 })
+      expect(Result.getFailure(over)).toEqual(O.some(refused))
     })
   )
 

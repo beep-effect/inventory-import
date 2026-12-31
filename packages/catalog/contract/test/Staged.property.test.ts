@@ -21,7 +21,7 @@ import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxStagedRows, maxStoredRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk, UploadStart, chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedCell, shownText } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -165,7 +165,7 @@ describe("a staged head's notes", () => {
     ([note]) => {
       // A label merged down a whole worksheet: 1,048,576 rows, Excel's last, far more than an import stages.
       const sheet = A.makeBy(1048576, Num.increment)
-      expect(sheet.length).toBeGreaterThan(maxStagedRows)
+      expect(sheet.length).toBeGreaterThan(maxStoredRows)
       expect(StagedNote.is(Struct.assign(note, { rows: sheet }))).toBe(true)
     },
     { arbitrary: { runs: 5 } }
@@ -191,13 +191,27 @@ const start = {
 }
 const starts = new TestSchema.Asserts(UploadStart)
 
+// Breaks when the two bounds are made one: the imports and drafts saved under a higher limit would no longer be read.
+it("a stored import may hold more rows than a new one may have", () => {
+  expect(maxStagedRows).toBe(3_000)
+  expect(maxStoredRows).toBeGreaterThan(maxStagedRows)
+})
+
 describe("the start of an upload", () => {
+  // Breaks when the wire holds an upload to the import limit: the person would read a bad request, not the file's words.
+  it("may announce more rows than one import takes, so the server can say what is wrong", () => {
+    const announces = (rowCount: number) =>
+      S.decodeUnknownOption(UploadStart)({ ...start, rowCount, chunkCount: Math.ceil(rowCount / chunkRows) })
+    expect(O.map(announces(maxStagedRows + 1), ({ rowCount }) => rowCount)).toEqual(O.some(3_001))
+    expect(announces(maxStoredRows + 1)).toEqual(O.none())
+  })
+
   it.prop(
-    "announces at least one row and no more than an import stages",
+    "announces at least one row and no more than a stored import holds",
     [Arbitrary.schema(UploadStart)],
     ([start]) => {
       expect(start.rowCount).toBeGreaterThanOrEqual(1)
-      expect(start.rowCount).toBeLessThanOrEqual(maxStagedRows)
+      expect(start.rowCount).toBeLessThanOrEqual(maxStoredRows)
       expect(start.chunkCount).toBeGreaterThanOrEqual(1)
     },
     runs
@@ -279,7 +293,7 @@ describe("the start of an upload", () => {
       expect(UploadStart.is({ ...start, chunkCount: pieces })).toBe(true)
       const lastSeq = UploadChunk.fields.seq
       assertTrue(S.is(lastSeq)(start.chunkCount - 1))
-      expect(S.is(lastSeq)(start.chunkCount)).toBe(start.chunkCount < maxStagedRows)
+      expect(S.is(lastSeq)(start.chunkCount)).toBe(start.chunkCount < maxStoredRows)
     },
     runs
   )

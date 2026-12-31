@@ -103,13 +103,15 @@ The recorded readings are of the 25-row sample only: [2026-12-23](../offline-imp
 
 | Reading | Files |
 | --- | --- |
-| Time and peak memory of reading, staging, first review, reopening and one saved edit | The 25-row sample, 5,000 rows, 50,000 rows (about 3.3 MB of CSV) and a CSV just under 10 MiB with 50,000 long rows, because more rows are refused. Workbooks of 5,000 rows and just under 3 MiB |
+| Time and peak memory of reading, staging, first review, reopening and one saved edit | The 25-row sample, 3,000 rows (about 0.2 MB of CSV) and a CSV just under 10 MiB with 3,000 long rows, because more rows are refused. Workbooks of 3,000 rows and just under 3 MiB |
 | Bytes stored on the device after staging and after ten edits | The same |
 | Time for the save to pass between tabs and commit, against the 30 seconds after which a tab gives up | The same |
 | Time to open after an upgrade from the version before | The largest CSV |
-| The same readings with a copied inventory of 1,000 and 20,000 items | The 25-row sample and 50,000 rows |
+| The same readings with a copied inventory of 1,000 and 20,000 items | The 25-row sample and 3,000 rows |
 
-Each reading names the browser and its version, the machine, the commit and the command. The sizes are test sizes. They are not limits, and nobody has set a limit for the offline page beyond the online ones.
+Each reading names the browser and its version, the machine, the commit and the command. The offline page has the limits of the online import and none of its own.
+
+[An import takes 3,000 rows at most](../../decisions/2026-12-31-an-import-takes-3000-rows.md) since 2026-12-31. The limit was 50,000 rows before, and the readings taken until then go up to that. A CSV of 3,000 rows can still come just under 10 MiB: `offline-measure file --rows 3000 --full` makes one of 10,433,553 bytes, about 3,480 to a row, and one cell may hold 32,767 characters.
 
 ## Step 0: The packet
 
@@ -119,7 +121,7 @@ This SPEC and PLAN, the goal's link in the [brief's map](../../explorations/loca
 
 **Waits on:** nothing.
 
-**Exists.** One worker, [Reader.main.ts](../../packages/catalog/web/src/Reading/Reader.main.ts), reads both formats. It applies the [size limits](../../packages/catalog/domain/src/Reading/Spreadsheet.rules.ts) and then the [staging limits](../../packages/catalog/domain/src/Staging/Staging.rules.ts): 50,000 rows, 200 columns and the length of headings and cells. It takes a file and a sheet, names every sheet of a workbook, and without a sheet reads the one with the most data. [`readLocalCsv`](https://github.com/beep-effect/inventory-import/blob/487a579a8508b8bfd805673c2ed0ba4c152a7b9b/packages/catalog/web/src/Reading/LocalCsv.rules.ts) is the offline entry. It asks for no sheet and refuses any name but `.csv`, and any workbook.
+**Exists.** One worker, [Reader.main.ts](../../packages/catalog/web/src/Reading/Reader.main.ts), reads both formats. It applies the [size limits](../../packages/catalog/domain/src/Reading/Spreadsheet.rules.ts) and then the [staging limits](../../packages/catalog/domain/src/Staging/Staging.rules.ts): 3,000 rows (50,000 when this step was built), 200 columns and the length of headings and cells. It takes a file and a sheet, names every sheet of a workbook, and without a sheet reads the one with the most data. [`readLocalCsv`](https://github.com/beep-effect/inventory-import/blob/487a579a8508b8bfd805673c2ed0ba4c152a7b9b/packages/catalog/web/src/Reading/LocalCsv.rules.ts) is the offline entry. It asks for no sheet and refuses any name but `.csv`, and any workbook.
 
 **New.** Schema first: a value for a file read on the device, which holds the upload's start, its pieces, and for a workbook the sheets and the one that was read. Then `readLocalFile`, which takes the file, an optional sheet, a key and the progress callback. It keeps every check of today: pieces in order, their sizes, and a finished read.
 
@@ -207,7 +209,7 @@ The reserve is made again later, not straight after the save. PGlite exports `Id
 - Never close the engine in the ordinary way after a refusal. Closing copies its files, and the refused edit comes back as saved. The driver's scope closes it that way today.
 - Never answer "not saved" before the rescue has ended.
 - Keep the Web Lock from the discard to the second try. The driver takes it in the same scope as the engine, so closing that scope lets another tab's worker in.
-- The first save of 50,000 rows and its second try together come close to the 30 seconds after which the page gives up. The page waits for the commit with progress, which step 5 builds.
+- The first save of 50,000 rows, the limit at the time, and its second try together come close to the 30 seconds after which the page gives up. The page waits for the commit with progress, which step 5 builds.
 - Do not make the reserve again in the same breath. The next edit was refused in 2 of 3 runs.
 - Do not trust the browser's estimate. It reported 10.7 GB free while the save was refused.
 - A `BEGIN` that fails while copying has begun in memory, and Effect's client sends no `ROLLBACK`.
@@ -290,12 +292,14 @@ It ends in one of two ways. Either each file within the reader's limits can be r
 
 **Waits on:** step 7.
 
-**Exists.** The build named `offline-rehearsal`, on `127.0.0.1`, started by the [local stack](../../packages/infra/src/internal/inventoryOffline.ts) with test accounts. The build, the address and the accounts are checked in these places:
+**Now.** The ordinary build holds offline import, and the server's setting `OFFLINE_IMPORT` turns it on. The journeys and the measuring command run that build on the [local stack](../../packages/infra/src/internal/inventoryOffline.ts). [What step 8 built](history/2026-12-31-the-offer.md) describes it. The rest of this step is the plan as it was written.
+
+**Existed before.** A build of its own for local trials, on `127.0.0.1`, started by the local stack with test accounts. The build, the address and the accounts were checked in these places:
 
 | Side | Files, in `apps/inventory/` unless said otherwise |
 | --- | --- |
 | Build | `vite.config.ts` (the shell, the private worker's check) |
-| Server | `src/server/WorkerApp.layer.ts`, `App.layer.ts`, `Security.rules.ts` and `env.d.ts` (the setting `OFFLINE_IMPORT_PREVIEW`) |
+| Server | `src/server/WorkerApp.layer.ts`, `App.layer.ts`, `Security.rules.ts` and `env.d.ts` (the setting `OFFLINE_IMPORT_PREVIEW`, now `OFFLINE_IMPORT`) |
 | Grant | [offlineAccess.ts](../../packages/access/host/src/internal/offlineAccess.ts) in the access host: a local address, test accounts switched on, and only the seeded accounts |
 | Offline page | `src/web/Offline/Offline.main.tsx`, `Permission.browser.ts`, `Shell.browser.ts`, `Shell.main.ts` (the address only) |
 | App | `src/web/Shell/App.component.tsx`, `Shell.atoms.ts`, `SignOutProgress.browser.ts` |
@@ -331,14 +335,14 @@ The prepare page is at `/prepare-offline-import`. No menu leads there.
 
 It runs in Chromium, which is the browser this repository's journeys drive. Quota and process memory are read through Chromium's own tools, so those drills cannot run elsewhere.
 
-**Files.** `OfflineImportReadiness.command.ts` (*new*) and task files beside it in `apps/inventory/cli/src/commands/Journey/`, the journey list, `localOnlyJourneys` in [CiPartitions.check.ts](../../packages/tooling/tool/cli/src/commands/Laws/CiPartitions.check.ts), [docs/commands.md](../../docs/commands.md) by its generator, `history/`, and the pages that describe the rehearsal.
+**Files.** `OfflineImportReadiness.command.ts` (*new*) and task files beside it in `apps/inventory/cli/src/commands/Journey/`, the journey list, `localOnlyJourneys` in [CiPartitions.check.ts](../../packages/tooling/tool/cli/src/commands/Laws/CiPartitions.check.ts), [docs/commands.md](../../docs/commands.md) by its generator, `history/`, and the pages that describe the offline journeys.
 
 **Proof.** The full local acceptance is these commands on one commit: `bun run beep app journey import-sample`, `offline-import-draft`, `inventory-comparison-feed`, `offline-import-sharing` and `offline-import-readiness`. Then 20 recorded runs of the storage, upgrade and ownership drills, which may run back to back. The closing pull request holds Markdown only, and `bun run beep goals done offline-import-readiness` prints `goals/offline-import-readiness: complete`.
 
 **Traps.**
 
 - Clearing storage through the browser's tools clears what it is told to. A real eviction takes what the browser chooses. Drill three cases: the database alone, the file alone, and everything.
-- The [upgrade task](../../apps/inventory/cli/src/commands/Journey/OfflineUpgrade.task.ts) changes only the migrations: one build holds the trial ones, and the worker's name picks them. Its page and schemas are always the current ones. To show an older app under newer data, this journey needs a second build with one migration less. That is new work.
+- The [upgrade task](../../apps/inventory/cli/src/commands/Journey/OfflineUpgrade.task.ts) changes only the migrations. It makes a private copy of the ordinary build whose database package also holds an older, a newer and a failing version, and the worker's name picks one. Its page and schemas are always the current ones. To show an older app under newer data, this journey needs a second build with one migration less. That is new work.
 - A run that fails for a reason of the machine is recorded too, and the count starts again.
 
 ## What the design leaves unproved

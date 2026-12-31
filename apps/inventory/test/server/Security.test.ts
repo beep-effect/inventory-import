@@ -14,7 +14,7 @@ import { RequestRejected } from "@beep/locale/RequestValidation"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxStoredRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
@@ -280,7 +280,7 @@ layer(App)("the API over HTTP", (it) => {
             path: ["payload", "rowCount"],
             issue: Issue.cases.Check.make({
               id: "effect/schema/isBetween",
-              payload: { minimum: 1, maximum: maxStagedRows }
+              payload: { minimum: 1, maximum: maxStoredRows }
             })
           }
         ])

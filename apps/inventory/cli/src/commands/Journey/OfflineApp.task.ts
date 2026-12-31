@@ -1,5 +1,5 @@
 /**
- * Serve one built inventory app for a cold-start rehearsal. Closing the scope stops Alchemy and its children
+ * Serve one built inventory app with offline import turned on. Closing the scope stops Alchemy and its children
  * before removing their private runtime directory. No development profile or shared database is opened.
  *
  * @packageDocumentation
@@ -101,14 +101,14 @@ const writeTo =
       catch: StepThrew.fromCause
     })
 
-/** What a rehearsal's site is given beside its own settings. */
+/** What the site is given beside its own settings. */
 interface Offers {
   /** The inventory feed's settings, as `offeringFeed` gives them. */
   readonly feed: O.Option<string>
 }
 
 /**
- * One rehearsal's running site and its isolated database.
+ * The running site and its isolated database.
  *
  * @category models
  */

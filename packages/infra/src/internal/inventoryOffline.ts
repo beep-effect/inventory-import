@@ -47,7 +47,8 @@ export const offlineSettings = ({
 })
 
 /**
- * Only this entry point enables offline enrollment, bound to its own loopback listener.
+ * The stack the offline journeys run, on a loopback listener of its own. It serves the production build with offline
+ * import turned on.
  *
  * @category programs
  */

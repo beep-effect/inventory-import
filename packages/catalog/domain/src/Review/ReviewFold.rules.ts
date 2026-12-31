@@ -378,7 +378,7 @@ export const coveredIn: {
 
 /**
  * Every row's decision, read through its groups: what `foldRow` gives each row an instance names, by visiting only the
- * rows the groups name. A file's 50,000 rows are not each asked of every group.
+ * rows the groups name. The rows of a large file are not each asked of every group.
  *
  * @category getters
  */
