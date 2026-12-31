@@ -10,7 +10,6 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -19,7 +18,6 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -31,7 +29,7 @@ import type { SpanAttributes } from "@beep/observability/Keys"
 import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
 
-import { ConfirmRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportView, OpenImports, openImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import {
   AlreadyImported,
@@ -43,6 +41,7 @@ import {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type {
   DownloadRequest,
+  PressPicture,
   RemoveRequest,
   ReviewDownloadRequest,
   TakeBackRequest
@@ -52,18 +51,12 @@ import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportPlace } from "@inventory/catalog-contract/Import/values/ImportPlace.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
-import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { OpenImportLine } from "@inventory/catalog-contract/Import/values/OpenImportLine.value"
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { PressStanding } from "@inventory/catalog-contract/Import/values/PressStanding.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
-import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome, sayOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
@@ -75,10 +68,9 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity, activityActionWord } from "@inventory/kernel/Activity"
 import type { DownloadFact } from "@inventory/kernel/ActivityCatalog"
@@ -90,6 +82,7 @@ import { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { itemsChangedFailure, storedSinceFailure } from "../Confirm/ConfirmChanged.rules.ts"
+import { pressPicture } from "../Confirm/ConfirmPress.rules.ts"
 import { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
 import { UploadAttempts } from "../Delivery/UploadAttempts.port.ts"
 import { UploadAttempt } from "../Delivery/values/UploadAttempt.value.ts"
@@ -98,18 +91,16 @@ import { takeBackUnderWay, toldHistoryOf } from "../Draft/StoredHistory.rules.ts
 import { StoredEvent } from "../Draft/values/StoredEvent.value.ts"
 import type { WrittenResult } from "../Draft/values/StoredResult.value.ts"
 import { FixedCounts, StoredResult } from "../Draft/values/StoredResult.value.ts"
-import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import { notImportedCsv } from "../Review/NotImported.rules.ts"
 import type { Review } from "../Review/Review.rules.ts"
-import { carryDecisions, noHistory, review, ruleFixes } from "../Review/Review.rules.ts"
+import { itemsOfRow, review } from "../Review/Review.rules.ts"
 import { stagingProblem } from "../Staging/Staging.rules.ts"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
-import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { UploadCommands } from "../Upload/UploadCommands.port.ts"
 import { $I } from "../internal/identity.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
 import { importRows } from "./Import.metrics.ts"
-import type { ImportCommandsShape } from "./ImportCommands.port.ts"
+import type { ImportCommandsShape, ReviewedImport } from "./ImportCommands.port.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
 import { ImportStore, draftTries } from "./ImportStore.port.ts"
 import { StageUpload } from "./StageUpload.port.ts"
@@ -142,22 +133,6 @@ type Press = {
 type Sending = <A, E>(send: Effect.Effect<A, E>) => Effect.Effect<A, E>
 
 const failure = ReviewFailure.cases
-
-/** An import's review as the server works it out, with what it was worked out from. */
-type ServerReview = {
-  readonly table: StagedTable
-  readonly suggestions: ReadonlyArray<Suggestion>
-  readonly choices: ReadonlyArray<MappingChoice>
-  readonly storedItems: ReadonlyArray<ItemFields>
-  /** The stored items behind `storedItems`, each with its id and the revision the review compared the file with. */
-  readonly compared: ReadonlyArray<StoredItem>
-  readonly createdRows: ReadonlyArray<number>
-  readonly createdIds: ReadonlyArray<RowId>
-  readonly decisions: SavedDecisions
-  readonly saved: SavedDecisions
-  readonly authors: R.ReadonlyRecord<string, string>
-  readonly current: Review
-}
 
 /** A row a confirm created an item from: its row in the file, and its part when the row holds several items. */
 type CreatedFrom = { readonly rowNumber: number; readonly part: O.Option<number> }
@@ -276,10 +251,7 @@ const contentionRetry = {
  */
 export const importsEndpoints = Effect.gen(function* () {
   const imports = yield* ImportStore
-  const suggestionStore = yield* SuggestionStore
   const random = yield* SecureRandom.SecureRandom
-  // How a row becomes items: the screen's own `itemsOfRow`, so both review the same items.
-  const itemsOf = yield* ItemsOfRow
   // An upload becomes an import through the catalog's model, whose projection writes the draft.
   const stageUpload = yield* StageUpload
   // Confirm, Take back, Remove and the reopen are commands of the catalog's model, whose projections write the rows.
@@ -354,161 +326,29 @@ export const importsEndpoints = Effect.gen(function* () {
     Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" })
   )
 
-  // Which codes of this import the organization already has: the file's own, and any the person typed. Asked
-  // with the keys, never by listing every item. `keys` are the keys asked, `found` the items as stored.
-  const storedAmongFile: {
-    (
-      table: StagedTable,
-      choices: ReadonlyArray<MappingChoice>,
-      decisions: ReadonlyArray<RowDecision>
-    ): (
-      actor: Member
-    ) => Effect.Effect<
-      { readonly keys: ReadonlyArray<string>; readonly found: ReadonlyArray<StoredItem> },
-      StorageUnavailable
-    >
-    (
-      actor: Member,
-      table: StagedTable,
-      choices: ReadonlyArray<MappingChoice>,
-      decisions: ReadonlyArray<RowDecision>
-    ): Effect.Effect<
-      { readonly keys: ReadonlyArray<string>; readonly found: ReadonlyArray<StoredItem> },
-      StorageUnavailable
-    >
-  } = dual(
-    4,
-    Effect.fn("imports.storedAmongFile")(function* (
-      actor: Member,
-      table: StagedTable,
-      choices: ReadonlyArray<MappingChoice>,
-      decisions: ReadonlyArray<RowDecision>
-    ): Effect.fn.Return<
-      { readonly keys: ReadonlyArray<string>; readonly found: ReadonlyArray<StoredItem> },
-      StorageUnavailable
-    > {
-      const blank = review({
-        formatters: englishReviewFormatters,
-        ...noHistory,
-        table,
-        choices,
-        decisions: {},
-        storedItems: [],
-        itemsOf
-      })
-      const typed = A.filterMap(
-        decisions,
-        Filter.fromPredicateOption((decision) => R.get(decision.edits, "sku"))
+  // The one review of an import on the server, the one its confirm is planned from, so the counts the screen shows are
+  // the confirm's own. Its span says the import, its rows by outcome and the cells the rules fixed. Never a row's value.
+  const reviewOf = Effect.fn("imports.reviewOf")(
+    (draft: Draft): Effect.Effect<ReviewedImport, StorageUnavailable> => commands.reviewed({ importId: draft.id }),
+    (effect, draft) =>
+      effect.pipe(
+        Span.before({ "import.id": draft.id }),
+        Span.after((made) => ({
+          ...rowCounts(made.current.counts),
+          "import.review.fixed_cells": made.current.fixed.cells
+        })),
+        Span.outcome()
       )
-      const keys = A.dedupe(
-        A.filter(
-          [...A.map(blank.rows, (row) => skuKey({ sku: row.file.sku })), ...A.map(typed, (sku) => skuKey({ sku }))],
-          Str.isNonEmpty
-        )
-      )
-      const found = yield* imports.storedAmong(keys, actor.organizationId)
-      return { keys, found }
-    })
   )
 
-  // The stored items the review compares the file's rows with.
-  const storedFor: {
-    (
-      table: StagedTable,
-      choices: ReadonlyArray<MappingChoice>,
-      decisions: SavedDecisions
-    ): (actor: Member) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
-    (
-      actor: Member,
-      table: StagedTable,
-      choices: ReadonlyArray<MappingChoice>,
-      decisions: SavedDecisions
-    ): Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
-  } = dual(
-    4,
-    Effect.fn("imports.storedFor")(function* (
-      actor: Member,
-      table: StagedTable,
-      choices: ReadonlyArray<MappingChoice>,
-      decisions: SavedDecisions
-    ): Effect.fn.Return<ReadonlyArray<StoredItem>, StorageUnavailable> {
-      const { found } = yield* storedAmongFile(actor, table, choices, R.values(decisions))
-      return found
-    })
-  )
-
-  // The one place a review is worked out on the server, so the commit applies decisions exactly as the screen did.
-  // The stored draft is normalised first: a lossless fix the person did not take is held back, whatever was saved.
-  // `known` is the staged table when the caller already holds it (an upload that just finished), saving a read.
-  // `created` is what earlier confirms of the import created, from the store its caller reads.
-  const reviewOf: {
-    (
-      draft: Draft,
-      table: StagedTable,
-      created: ReadonlyArray<CreatedFrom>
-    ): (actor: Member) => Effect.Effect<ServerReview, StorageUnavailable>
-    (
-      actor: Member,
-      draft: Draft,
-      table: StagedTable,
-      created: ReadonlyArray<CreatedFrom>
-    ): Effect.Effect<ServerReview, StorageUnavailable>
-  } = dual(
-    4,
-    // Its span says the import, its rows by outcome and the cells the rules fixed. Never a row's value.
-    Effect.fn("imports.reviewOf")(
-      function* (
-        actor: Member,
-        draft: Draft,
-        table: StagedTable,
-        created: ReadonlyArray<CreatedFrom>
-      ): Effect.fn.Return<ServerReview, StorageUnavailable> {
-        const choices = yield* imports.choices(draft)
-        const stored = yield* imports.decisions(draft.id, actor.organizationId)
-        const compared = yield* storedFor(actor, table, choices, stored.decisions)
-        const storedItems = A.map(compared, fieldsOf)
-        const createdIds = A.map(created, rowId)
-        // The rows behind them, as the view has always said them: one number per row, however many items it holds.
-        const createdRows = A.dedupe(A.map(created, (item) => item.rowNumber))
-        const decisions = carryDecisions({ table, choices, decisions: stored.decisions, mode: ruleFixes, itemsOf })
-        // The stored suggestions: the review turns each into a proposal that waits, here exactly as on the screen.
-        const suggestions = yield* suggestionStore.list(draft.id, actor.organizationId)
-        return {
-          table,
-          suggestions,
-          choices,
-          storedItems,
-          compared,
-          createdRows,
-          createdIds,
-          decisions,
-          // What is stored, before the rules' own fixes are held back: the rows that have a decision of their own.
-          saved: stored.decisions,
-          authors: stored.authors,
-          current: review({
-            formatters: englishReviewFormatters,
-            table,
-            choices,
-            decisions,
-            storedItems,
-            takenKeys: [],
-            createdIds,
-            itemsOf,
-            suggestions
-          })
-        }
-      },
-      <E, R>(effect: Effect.Effect<ServerReview, E, R>, _actor: Member, draft: Draft) =>
-        effect.pipe(
-          Span.before({ "import.id": draft.id }),
-          Span.after((made) => ({
-            ...rowCounts(made.current.counts),
-            "import.review.fixed_cells": made.current.fixed.cells
-          })),
-          Span.outcome()
-        )
+  // What a press on that review names. A digest that could not be made names no press, and the import still opens.
+  const pressOf = (reviewed: ReviewedImport): Effect.Effect<O.Option<PressPicture>> =>
+    pressPicture(reviewed).pipe(
+      Effect.asSome,
+      Effect.catchCause((cause) =>
+        Effect.as(Effect.logWarning("No press could be read for the import", cause), O.none())
+      )
     )
-  )
 
   // The rows whose items the import created and still has. They are read from the items, not from the last confirm's
   // outcomes, which say "already there" of an item an earlier confirm created.
@@ -575,16 +415,11 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly draft: Draft
     readonly requested: ReadonlyArray<RowId>
   }): Effect.fn.Return<ImportView, StorageUnavailable> {
-    const table = yield* imports.table(draft, actor.organizationId)
     const events = yield* results.history({ importId: draft.id, organizationId: actor.organizationId })
     const result = yield* resultShown({ actor, draft })
     const created = yield* createdStill({ actor, draft })
-    const { storedItems, decisions, current, choices, createdRows, createdIds, suggestions } = yield* reviewOf(
-      actor,
-      draft,
-      table,
-      created
-    )
+    const reviewed = yield* reviewOf(draft)
+    const { choices, compared, current, decisions } = reviewed
     const preview = yield* previews.preview(draft.id, actor.organizationId)
     // The press of a take-back leaves nothing in force to take back, though its items go one by one after it.
     const inForce = StoredTakeBackPreview.match(preview, {
@@ -595,8 +430,7 @@ export const importsEndpoints = Effect.gen(function* () {
     const takeBack = TakeBackPreviewRead.toState(takeBackUnderWay(events) ? TakeBackPreviewRead.nothing() : inForce)
     // What matches took back is named only while the import is open: once confirmed there is nothing left to decide.
     const takenBack = DraftStatus.is.Open(draft.status) ? draft.takenBack : []
-    // What a press names when the server can read the model's picture of the import.
-    const press = yield* commands.press({ importId: draft.id, actor })
+    const press = yield* pressOf(reviewed)
     const ids = HashSet.fromIterable(requested)
     return ImportView.make({
       rowDetails: A.isReadonlyArrayEmpty(requested)
@@ -610,14 +444,15 @@ export const importsEndpoints = Effect.gen(function* () {
       startedBy: draft.actorName,
       createdAt: draft.createdAt,
       rowCount: draft.rowCount,
-      storedItems,
+      storedItems: compared.storedItems,
       mapping: current.mapping,
       choices,
       unusedColumns: current.unusedColumns,
-      createdRows,
-      createdIds,
+      // One number per row, however many items it holds.
+      createdRows: A.dedupe(A.map(created, (item) => item.rowNumber)),
+      createdIds: A.map(compared.createdIds, (id) => RowId.make(id)),
       decisions,
-      suggestions,
+      suggestions: compared.suggestions,
       change: draft.change,
       progress: {
         needsAtStart: draft.needsAtStart,
@@ -765,30 +600,27 @@ export const importsEndpoints = Effect.gen(function* () {
       const draft = yield* asItStands(actor, found)
       yield* Span.note({ "import.change": draft.change })
       if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
-      const table = yield* imports.table(draft, actor.organizationId)
-      const created = yield* createdStill({ actor, draft })
-      const reviewed = yield* reviewOf(actor, draft, table, created)
-      const { current, storedItems } = reviewed
+      const { choices, compared, current, decisions, table } = yield* reviewOf(draft)
       yield* Span.note(rowCounts(current.counts))
       // Worked out only for a refused press: an item another import stored since is named first, being proved.
       const itemsChanged = storedSinceFailure({
-        compared: reviewed.compared,
+        compared: A.map(compared.versioned, (item) => item.stored),
         rows: current.rows,
         shown: payload.shown,
         stagedAt: draft.createdAt,
         rowsWith: (items) =>
           review({
+            ...compared,
             formatters: englishReviewFormatters,
             table,
-            choices: reviewed.choices,
-            decisions: reviewed.decisions,
+            choices,
+            decisions,
             storedItems: A.map(items, fieldsOf),
-            takenKeys: [],
-            createdIds: reviewed.createdIds,
-            itemsOf,
-            suggestions: reviewed.suggestions
+            itemsOf: itemsOfRow
           }).rows
-      }).pipe(Effect.map(O.orElse(() => itemsChangedFailure({ rows: current.rows, storedItems }))))
+      }).pipe(
+        Effect.map(O.orElse(() => itemsChangedFailure({ rows: current.rows, storedItems: compared.storedItems })))
+      )
       yield* sent(confirmSent({ actor, draft, itemsChanged, payload }))
       // Counted once the model took the press: a refused one counts nothing.
       yield* countRows(current.counts)

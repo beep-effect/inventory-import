@@ -40,7 +40,7 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
-import { prepareConfirm } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
+import { prepareConfirm, pressPicture, reviewedImport } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
 import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmStillSaving.rejection"
 import { anotherStillWrites } from "@inventory/catalog-domain/Confirm/StillWriting.rules"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
@@ -56,6 +56,7 @@ import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecid
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import type { ReviewedImport } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { notThere } from "@inventory/catalog-domain/Import/ImportReader.rules"
 import { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
@@ -72,7 +73,7 @@ import type { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRo
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
@@ -481,6 +482,69 @@ const editedAfterRead = Effect.fnUntraced(function* ({
 
 /** Each planned row as its SKU and what happens to it. */
 const outcomesOf = A.map((row: PlannedRow) => [row.sku, row.status] as const)
+
+/** What the import's view is made from: the server's own review of it, with the stored items as `read` answers them. */
+const reviewedWith = (input: {
+  readonly host: Hosted
+  readonly importId: ImportId
+  readonly read: PrepareInput["readStoredItems"]
+}) =>
+  reviewedImport({ importId: input.importId }).pipe(
+    Effect.provideService(
+      DraftStore,
+      Struct.assign(input.host.drafts, {
+        compared: comparedWith({ drafts: input.host.drafts, read: ({ keys }) => input.read(keys) })
+      })
+    )
+  )
+
+describe("the review an import's view is made from", () => {
+  it.effect(
+    "names the press of the item it compared with when another import replaces that item meanwhile, and it is refused",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PrepareFailure | Effect.Error<ConfirmEffect> | Effect.Success<ConfirmEffect>,
+      Scope.Scope
+    > {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      const replaced = A.map(confirmStock, (item) =>
+        item.id === boltId ? StoredItem.make(Struct.assign(item, { revision: item.revision + 1 })) : item
+      )
+      const reads = yield* Ref.make(0)
+      // The bolt is replaced right after the first read of the stored items: every later read answers it as it is then.
+      const read: PrepareInput["readStoredItems"] = (keys) =>
+        reads.pipe(
+          Ref.getAndUpdate(Num.increment),
+          Effect.flatMap((before) =>
+            before === 0
+              ? press(host).readStoredItems(keys)
+              : withVersions({ organizationId: ana.organizationId, items: itemsUnder(replaced, keys) }).pipe(
+                  Effect.provideService(ItemRowStore, host.itemRows)
+                )
+          )
+        )
+      const reviewed = yield* reviewedWith({ host, importId, read })
+      const picture = yield* pressPicture(reviewed)
+      const shown = yield* shownDigest
+      expect(picture).toEqual(PressPicture.make({ seen: 1, shown }))
+      const before = host.commits()
+      const command = yield* prepare({ ...press(host), readStoredItems: read, seen: 1, shown: picture.shown }, host)
+      const refused = yield* Effect.flip(host.server.ConfirmImport(command, { commandId }))
+      expect(refused).toEqual(NotWhatWasShown.make({}))
+      expect(host.commits()).toBe(before)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "fails for an import the store holds no file of, never a review of no rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ReviewedImport, Scope.Scope> {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      const read = press(host).readStoredItems
+      const refused = yield* Effect.flip(reviewedWith({ host, importId: laterImport, read }))
+      expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
+    }, Effect.scoped)
+  )
+})
 
 describe("preparing a confirm press on the memory host", () => {
   it.effect(

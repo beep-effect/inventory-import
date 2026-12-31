@@ -23,7 +23,7 @@ import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/va
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
 import { Command, Draft, Intent, SharingCommand } from "@inventory/catalog-local/Draft"
 
-import { copyGoneNote } from "../../../src/web/Offline/SharedWords.data.ts"
+import { copyGoneSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
 import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { confirmedImport } from "../support/confirmedImport.ts"
 import {
@@ -121,6 +121,11 @@ const pageOf = ({ runtime }: Tab) => {
     Workspace: ({ draft }) => O.match(draft, { onNone: () => "File choice", onSome: () => "Draft" })
   })
 }
+const messageOf = ({ runtime }: Tab) =>
+  O.some(runtime.localRegistry.get(runtime.view)).pipe(
+    O.filter(runtime.View.$is("Workspace")),
+    O.flatMap(({ message }) => message)
+  )
 /** Gives the page its turns after an answer that must change nothing. */
 const rest = Effect.replicateEffect(settle, 20, { discard: true })
 /** Waits until the worker knows of the confirm the page has read, and the press that told it has ended. */
@@ -148,6 +153,23 @@ describe("the copy of a draft whose import was confirmed", () => {
         O.some([true, 1, "Lee Marsh"])
       )
       expect(device.erased).toHaveLength(1)
+    })
+  )
+
+  // Breaks when the page ends the last draft of a browser that takes no new file by asking for another one.
+  it.live(
+    "sends the person to the online import where this browser takes no new file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* confirmed({ deliveries: [], stored: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "editor", noNewFiles: true })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => isGone(device) && pageOf(tab) === "File choice")
+      yield* until(() => O.isSome(messageOf(tab)))
+      expect(messageOf(tab)).toEqual(
+        O.some(
+          "The import was confirmed and its Result was read on this device, so the copy here is gone. With edit access, you can import another file online."
+        )
+      )
     })
   )
 
@@ -266,7 +288,7 @@ describe("the copy of a draft whose import was confirmed", () => {
     "stays for a viewer, who still reads the Result",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const device = yield* confirmed({ deliveries: [], stored: true })
-      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer" })
       const tab = yield* openTab({ online: true })
       yield* until(() => O.isSome(outcomeOn(tab)))
       yield* rest
@@ -366,7 +388,7 @@ describe("the copy of a draft whose import was confirmed", () => {
           Locked: () => O.none<string>(),
           Workspace: ({ message }) => message
         })
-      expect(says()).toEqual(O.some(copyGoneNote))
+      expect(says()).toEqual(O.some(copyGoneSentence({ noNewFiles: false })))
       // Breaks when a read of the page's own ends the note: this tab's worker takes over, and it reads once more.
       const reads = () => A.countBy(device.commands, Command.guards.Read)
       const before = reads()
@@ -375,7 +397,7 @@ describe("the copy of a draft whose import was confirmed", () => {
       yield* until(() => reads() === before + 1)
       yield* second.opened
       yield* rest
-      expect(says()).toEqual(O.some(copyGoneNote))
+      expect(says()).toEqual(O.some(copyGoneSentence({ noNewFiles: false })))
     })
   )
 
@@ -742,7 +764,7 @@ describe("the copy of a draft whose import was removed online", () => {
     readonly tab: Tab
   }): Effect.fn.Return<void> {
     const { device, tab } = input
-    MutableRef.set(device.site, { kind: "Granted", role: "editor", sharing: true })
+    MutableRef.set(device.site, { kind: "Granted", role: "editor" })
     const heard = MutableRef.get(device.importsRead)
     tab.runtime.resumeSharing()
     yield* tab.opened
@@ -764,7 +786,7 @@ describe("the copy of a draft whose import was removed online", () => {
         O.map((record) => SharedDraft.make(Struct.assign(record, { opening: 1 })))
       )
       MutableRef.set(device.imported, O.none())
-      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer" })
       const tab = yield* openTab({ online: true })
       yield* until(() => O.exists(device.row(), ({ handover }) => O.isSome(handover)))
       const { noteImport } = yield* Effect.promise(() => import("../../../src/web/Offline/Handover.browser.ts"))
@@ -795,7 +817,7 @@ describe("the copy of a draft whose import was removed online", () => {
     "stays removed when an older answer of the server comes late",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const device = yield* confirmed({ deliveries: [], stored: true })
-      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer" })
       const answer = device.holdImport()
       const tab = yield* openTab({ online: true })
       yield* answer.reached
@@ -851,7 +873,7 @@ describe("the copy of a draft whose import was removed online", () => {
     "stays with a value typed after Resume although its Result was drawn here",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const device = yield* confirmed({ deliveries: [], stored: true })
-      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer" })
       const tab = yield* openTab({ online: true })
       yield* until(() => O.isSome(outcomeOn(tab)))
       yield* rest

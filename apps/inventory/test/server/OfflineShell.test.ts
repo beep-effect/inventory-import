@@ -1,12 +1,13 @@
 /**
- * The built rehearsal must reach worker-only assets without selecting the rest of the site.
+ * The offline page must reach worker-only assets without selecting the rest of the site, and the site's first screen
+ * must reach none of them: a person who never works offline downloads no database engine.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
 
-import { shellFiles } from "../../src/build/OfflineShell.rules.ts"
+import { offlineOnFirstScreen, shellFiles } from "../../src/build/OfflineShell.rules.ts"
 
 const asset = (name: string) => `offline-import/assets/${name}-12345678`
 
@@ -43,5 +44,49 @@ describe("shellFiles", () => {
         ]
       })
     ).toEqual([page, css, worker, chunk, wasm, data, font, shared])
+  })
+})
+
+describe("offlineOnFirstScreen", () => {
+  const entry = { path: "assets/index-12345678.js", imports: ["assets/vendor-12345678.js"], modules: ["/web.main.tsx"] }
+  const vendor = { path: "assets/vendor-12345678.js", imports: [], modules: ["/node_modules/react/index.js"] }
+  const prepare = {
+    path: "assets/Prepare.screen-12345678.js",
+    imports: [entry.path, `${asset("Database.main")}.js`],
+    modules: ["/src/web/Offline/Prepare.screen.tsx"]
+  }
+  const engine = {
+    path: `${asset("Database.main")}.js`,
+    imports: [],
+    modules: ["/packages/catalog/local/src/Database.main.ts"]
+  }
+  const html = `<script type="module" crossorigin src="/${entry.path}"></script>`
+
+  it("allows a site whose engine only the prepare page loads", () => {
+    expect(offlineOnFirstScreen({ html, files: [entry, vendor, prepare, engine] })).toEqual([])
+  })
+
+  it("finds what the page names itself", () => {
+    const preload = `${html}<link rel="modulepreload" crossorigin href="/${engine.path}">`
+    expect(offlineOnFirstScreen({ html: preload, files: [entry, vendor, engine] })).toEqual([engine.path])
+  })
+
+  it("finds what a shared chunk imports at once", () => {
+    const files = [entry, { ...vendor, imports: [engine.path] }, engine]
+    expect(offlineOnFirstScreen({ html, files })).toEqual([engine.path])
+  })
+
+  it.each([
+    "/node_modules/@electric-sql/pglite/dist/index.js",
+    "/packages/catalog/local/src/Draft.schema.ts",
+    "/apps/inventory/src/web/Offline/Cleanup.browser.ts"
+  ])("finds %s folded into a chunk with another name", (module) => {
+    const folded = { ...vendor, modules: [...vendor.modules, module] }
+    expect(offlineOnFirstScreen({ html, files: [entry, folded] })).toEqual([vendor.path])
+  })
+
+  it("allows the module that holds only the storage key", () => {
+    const folded = { ...vendor, modules: ["/apps/inventory/src/web/Offline/Index.data.ts"] }
+    expect(offlineOnFirstScreen({ html, files: [entry, folded] })).toEqual([])
   })
 })

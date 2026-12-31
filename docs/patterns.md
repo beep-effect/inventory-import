@@ -460,14 +460,13 @@ of each press), `packages/catalog/host/src/TakeBackPreviewStore.adapter.ts` (the
 A file with a row per item and a quantity column per month, or a row that lists two lots, holds several records in
 one row. The import does this end to end: one function says how a row becomes records, and the review, the screen,
 the confirm, the result and the take-back key each record on its own id. Files: `packages/catalog/domain/src/Review/Review.rules.ts`
-(`ItemsOfRow`, `recordsOfRow`, `rowId`, `rowPlace`), `packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`, `packages/catalog/host/src/ImportOutcomeRow.table.ts` (`part`),
+(`ItemsOfRow`, `recordsOfRow`, `rowId`, `rowPlace`), `packages/catalog/host/src/ImportOutcomeRow.table.ts` (`part`),
 `packages/catalog/host/src/ItemRow.table.ts` (`sourcePart`) and `packages/catalog/web/src/Review/ImportReview.rules.ts`. The gallery's "One line, several records"
 (`/gallery/review?state=months`) shows the region with it.
 
 - **Say it once, in the domain.** `itemsOfRow` in `packages/catalog/domain/src/Review/Review.rules.ts` says how a row becomes items; the review screen
-  uses it, and the server reviews with `ItemsOfRow` (`packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`), which defaults to it. Never give the server another in the app: the
-  confirm would then write records the screen never showed. A test may provide its own with
-  `Effect.provideService(ItemsOfRow, ...)`.
+  and the server's own review both use it. Never give the server another: the confirm would then write records the
+  screen never showed.
 - **A record has its own id; its row keeps its number.** Each record of a row has a `part` (1, 2, ...) and the
   file's word for it (`label`, "Feb"). Its id is `rowId({ rowNumber, part })`, `row-8.2`; decisions, rivals,
   rechecks (`recheckRow` takes the id), what an earlier confirm created (`createdIds`) and the stored outcomes are

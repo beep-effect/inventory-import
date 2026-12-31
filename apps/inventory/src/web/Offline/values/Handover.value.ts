@@ -28,13 +28,6 @@ export class Handover extends S.Opaque<Handover, { readonly brand: unique symbol
       description: "How often the import had been confirmed when it was last read here"
     }),
     omitted: S.Natural.annotateKey({ description: "Choices or undos of this device that the import does not have" }),
-    offered: S.Boolean.pipe(
-      S.withConstructorDefault(Effect.succeed(true)),
-      S.withDecodingDefaultTypeKey(Effect.succeed(true)),
-      S.annotateKey({
-        description: "Sharing was on when the offline page last checked. While it is off nothing is sent"
-      })
-    ),
     removed: S.Boolean.pipe(
       S.withConstructorDefault(Effect.succeed(false)),
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
@@ -60,7 +53,6 @@ export declare namespace Handover {
     readonly importId: ImportId.Encoded
     readonly opening: number
     readonly omitted: number
-    readonly offered?: boolean
     readonly removed?: boolean
     readonly resultRead: boolean
   }

@@ -70,7 +70,7 @@ const uploadStep = Effect.fnUntraced(function* (kept: Record<string, string>): E
       React.createElement(
         atomReact.RegistryContext,
         { value: registry },
-        React.createElement(step.UploadStep, { canImport: true, viewOnly: false })
+        React.createElement(step.UploadStep, { canImport: true, viewOnly: false, offlineOffer: null })
       )
     )
   )

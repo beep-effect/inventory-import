@@ -144,6 +144,7 @@
     "drizzle-kit": "catalog:",
     "drizzle-orm": "catalog:",
     "esbuild": "0.28.2",
+    "jsdom": "catalog:",
     "messageformat": "4.1.0",
     "n3": "catalog:",
     "oxlint": "catalog:",

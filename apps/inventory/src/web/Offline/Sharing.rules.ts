@@ -70,8 +70,6 @@ const isSettled = ChoiceDelivery.isAnyOf(["Accepted", "TakenBack", "Cancelled"])
 export const handoverOf = (input: {
   readonly stored: O.Option<Handover>
   readonly shared: SharedDraft
-  /** Whether sharing is on under the grant of this page. */
-  readonly offered: boolean
 }): O.Option<Handover> => {
   const { choices, opening, sharing } = input.shared
   const { state } = sharing
@@ -83,7 +81,6 @@ export const handoverOf = (input: {
     Handover.make({
       importId,
       omitted,
-      offered: input.offered,
       opening: O.match(stored, { onNone: () => opening, onSome: (known) => Num.max(known.opening, opening) }),
       removed: O.exists(stored, (known) => known.removed),
       resultRead: omitted === 0 && O.exists(stored, (known) => known.resultRead)
@@ -109,15 +106,14 @@ export const withOpening = (input: {
 }
 
 /**
- * The access of a membership whose sending is paused. The draft stays readable, and editable only where nothing can be
- * sent because sharing is not offered.
+ * The access of a membership whose sending is paused. The draft stays readable.
  *
  * @category converting
  */
 export const withPause = (access: Access): Access => ({
   ...access,
   paused: true,
-  editable: access.editable && !access.sharing
+  editable: false
 })
 
 /**

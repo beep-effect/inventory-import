@@ -25,9 +25,15 @@ import { sharedImport } from "../support/offlineDraft.ts"
 vi.hoisted(() => vi.stubGlobal("HTMLElement", class {}))
 afterAll(() => vi.unstubAllGlobals())
 
-const drawn = (input: { readonly asks: Question; readonly editable?: false }) =>
+const drawn = (input: { readonly asks: Question; readonly editable?: false; readonly noNewFiles?: true }) =>
   ReactDOMServer.renderToStaticMarkup(
-    React.createElement(Asks, { answered: 0, asks: input.asks, busy: false, editable: input.editable !== false })
+    React.createElement(Asks, {
+      answered: 0,
+      asks: input.asks,
+      busy: false,
+      editable: input.editable !== false,
+      noNewFiles: input.noNewFiles === true
+    })
   )
 const locked = (reason: OfflineRefusal["reason"]) =>
   ReactDOMServer.renderToStaticMarkup(
@@ -48,6 +54,15 @@ describe("the sheet question", () => {
     expect(html).toContain("1,240 rows · suggested")
     expect(html).toContain("(hidden) · 1 row")
     expect(buttons(html)).toEqual(["Read this sheet", "Read this sheet", "Choose another file"])
+  })
+
+  // Breaks when the button promises a file choice that this browser no longer has.
+  it("only removes the file where this browser takes no new one", () => {
+    expect(buttons(drawn({ asks, noNewFiles: true }))).toEqual([
+      "Read this sheet",
+      "Read this sheet",
+      "Remove this file"
+    ])
   })
 
   // Breaks when a viewer can press what the page would ignore, or lets a workbook go that they cannot choose again.
@@ -80,6 +95,16 @@ describe("a draft the browser cleared", () => {
     expect(html).toContain("Choose the original file to start again.")
   })
 
+  // Breaks when the person is asked for a file that this browser takes no more, or a viewer is told they can import.
+  it("sends the person to the online import where this browser takes no new file", () => {
+    const lost = { draftId: "one", fileName: O.some("yard.csv"), removed: false, importId: O.none() }
+    const html = drawn({ asks: Question.Lost(lost), noNewFiles: true })
+    expect(html).toContain("You can import the original file online.")
+    expect(html).not.toContain("Choose the original file")
+    const viewed = drawn({ asks: Question.Lost(lost), noNewFiles: true, editable: false })
+    expect(viewed).toContain("Starting again needs the original file and edit access.")
+  })
+
   // Breaks when a member without edit access is sent to a file choice they cannot use, or cannot leave the question.
   it("tells a viewer that a new start needs edit access, and lets them acknowledge", () => {
     const lost = { draftId: "one", fileName: O.none(), removed: false, importId: O.none() }
@@ -94,6 +119,7 @@ describe("a page that stays closed", () => {
   const offers: Record<OfflineRefusal["reason"], ReadonlyArray<string>> = {
     Cleanup: ["Retry"],
     Storage: ["Retry"],
+    OpenElsewhere: ["Retry"],
     NotUpgraded: ["Retry"],
     Unopened: ["Retry"],
     Full: ["Retry"],
@@ -108,6 +134,7 @@ describe("a page that stays closed", () => {
     Offline: ["Check access online"],
     Newer: [],
     Unprepared: [],
+    Browser: [],
     Removed: []
   }
 

@@ -41,7 +41,7 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { AppShell } from "./AppShell.component.tsx"
 import { settingsPages } from "./Pages.data.ts"
-import { developmentSignIn, signOutHere } from "./Shell.atoms.ts"
+import { developmentSignIn, signOutSaid } from "./Shell.atoms.ts"
 import { SignOutConfirmation } from "./SignOutConfirmation.component.tsx"
 import { DevelopmentSignIn } from "./values/DevelopmentSignIn.value.ts"
 
@@ -110,7 +110,7 @@ export type SignedInProps = {
 
 function FirstOrganization() {
   const say = useAtomValue(settingsLabels)
-  const leave = useAtomSet(signOutHere)
+  const leave = useAtomSet(signOutSaid)
   return (
     <>
       <OperatorBanner />

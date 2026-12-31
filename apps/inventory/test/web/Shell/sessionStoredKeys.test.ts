@@ -331,7 +331,7 @@ it.live(
     registry.set(shell.signOutSaid, undefined)
     yield* AtomRegistry.getResult(registry, shell.signOutSaid, { suspendOnWaiting: true })
     expect(O.map(registry.get(shell.signOutConfirmation), ({ unsent }) => unsent)).toEqual(
-      O.some({ files: 1, decisions: 1 })
+      O.some({ files: 1, decisions: 1, unavailable: false })
     )
     expect(page.page.left).toEqual([])
     registry.set(shell.confirmSignOut, false)

@@ -37,6 +37,7 @@ export const AccountSessionsCopy = S.TaggedUnion({
   Removing: {},
   Confirm: { device: Device },
   Consequence: {},
+  ConsequenceHere: {},
   Cancel: {},
   Removed: {},
   RemoveFailed: {}
@@ -72,6 +73,7 @@ export const accountSessionsBook = {
     Removing: "Signing out…",
     Confirm: "Sign out of {$device}?",
     Consequence: "This ends the selected session on that device.",
+    ConsequenceHere: "This signs you out of all accounts on this browser.",
     Cancel: "Cancel",
     Removed: "Session signed out.",
     RemoveFailed: "The session could not be signed out. Try again."
@@ -173,6 +175,13 @@ export const accountSessionsBook = {
       sourceHash: "798863d0ca124c9bbdc5d9c9783f22690403a1d91201fa503fbcfcdba5823bcb",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-17",
+      reviewed: false
+    }),
+    ConsequenceHere: modelEntry({
+      text: "Esto cierra la sesión de todas las cuentas de este navegador.",
+      sourceHash: "73209bdf130082ed7b40af67b94562e43a4e2c3d953824048d19cbb93ff70b48",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
       reviewed: false
     }),
     Cancel: modelEntry({

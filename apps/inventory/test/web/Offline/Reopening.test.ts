@@ -154,6 +154,28 @@ describe("a workbook", () => {
     })
   )
 
+  // Breaks when the reader's advice is repeated where the file it asks for cannot be chosen.
+  it.live(
+    "names the online import beside a refused sheet where this browser takes no new file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.reader, readAs(twoSheets))
+      yield* chooses(tab)
+      const question = questionOf(tab).pipe(O.filter(Question.$is("Sheet")), O.getOrThrow)
+      MutableRef.set(device.site, { kind: "Granted", role: "editor", noNewFiles: true })
+      tab.runtime.openWorkspace("Recheck")
+      yield* tab.opened
+      const refusal = RefusedFile.make({ problem: damaged.problem, sheets: O.some(question.sheets) })
+      MutableRef.set(device.reader, () => Effect.fail(refusal))
+      tab.runtime.readSheet("Items")
+      yield* until(() => O.isSome(seen(tab).says))
+      yield* tab.opened
+      const says =
+        "The workbook is damaged. Pick another sheet. With edit access, you can also mend the file and import it online."
+      expect(seen(tab)).toMatchObject({ page: "Question", says: O.some(says) })
+    })
+  )
+
   // Breaks when the unread workbook stays behind: no other file could be chosen.
   it.live(
     "is let go when the person wants another file",
@@ -275,6 +297,24 @@ describe("a file that did not become a draft", () => {
       const again = yield* openTab({ online: false })
       const says = O.some("The browser cleared your file before it was read. Choose it again.")
       expect([seen(again), stored(device)]).toMatchObject([{ page: "File choice", says }, empty])
+    })
+  )
+
+  // Breaks when a browser that takes no new file asks for the cleared one again.
+  it.live(
+    "is to be imported online when the browser cleared it and takes no new file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.reader, readAs(twoSheets))
+      yield* chooses(tab)
+      MutableRef.set(device.site, { kind: "Granted", role: "editor", noNewFiles: true })
+      MutableHashMap.clear(device.files)
+      tab.runtime.openWorkspace("Recheck")
+      yield* until(() => pageOf(tab) === "File choice")
+      const says = O.some(
+        "The browser cleared your file before it was read. With edit access, you can import the file online."
+      )
+      expect([seen(tab), stored(device)]).toMatchObject([{ page: "File choice", says }, empty])
     })
   )
 })

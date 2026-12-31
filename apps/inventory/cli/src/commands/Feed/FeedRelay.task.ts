@@ -72,7 +72,9 @@ export const relayed = Effect.fn("feed.relayed")(function* ({
   App | FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | SecureRandom.SecureRandom
 > {
   if (!isLoopback(origin))
-    return yield* CommandFailed.make({ message: "The relay reads only a site on this computer: http://127.0.0.1:…" })
+    return yield* CommandFailed.make({
+      message: "The relay reads only a site on this computer: http://127.0.0.1:… or http://localhost:…"
+    })
   const feed = yield* feedProject
   const secrets = yield* feed.secrets
   if (O.isNone(secrets)) return yield* CommandFailed.make({ message: feedAbsent })

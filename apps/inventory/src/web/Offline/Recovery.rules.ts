@@ -18,6 +18,9 @@ import type { Draft, RefusedBecause, Request, UnopenedBecause } from "@inventory
 import { Command } from "@inventory/catalog-local/Draft"
 import type { LocalFile } from "@inventory/catalog-web/Reading/values/LocalFile.value"
 
+import type { TakesFiles } from "./NextFile.rules.ts"
+import { nextStep } from "./NextFile.rules.ts"
+import { onlineSays } from "./SharedWords.data.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import type { Prepared } from "./values/Prepared.value.ts"
 
@@ -265,15 +268,33 @@ export const letGoElsewhere = (fileName: string): string => `“${fileName}” w
 export const chosenFirst = (fileName: string): string =>
   `“${fileName}” was not kept, because another tab had already chosen a file.`
 
+const advise = ({ problem, todo }: { readonly problem: FileProblem; readonly todo: string }): FileProblem =>
+  FileProblem.make(Struct.assign(problem, { todo }))
+
 /**
- * The refusal of a file that is gone from this device. It always ends in choosing the file again.
+ * The refusal of a file that is gone from this device. It always ends in choosing the file again. Where this browser
+ * takes no new file, the online import takes the place of the reader's advice, which speaks of choosing.
  *
  * @category getters
  */
-export const chooseAgain = (problem: FileProblem): FileProblem =>
-  /choose/iu.test(problem.todo)
-    ? problem
-    : FileProblem.make(Struct.assign(problem, { todo: `${problem.todo} Then choose the file again.` }))
+export const chooseAgain = (input: TakesFiles & { readonly problem: FileProblem }): FileProblem => {
+  const { noNewFiles, problem } = input
+  if (noNewFiles) return advise({ problem, todo: `${nextStep(input).again}${onlineSays}` })
+  if (/choose/iu.test(problem.todo)) return problem
+  return advise({ problem, todo: `${problem.todo} Then choose the file again.` })
+}
+
+/**
+ * What the page says of a sheet that was refused, beside the other sheets of its workbook.
+ *
+ * @category formatting
+ */
+export const sheetRefused = (input: TakesFiles & { readonly problem: FileProblem }): string => {
+  const { noNewFiles, problem } = input
+  return noNewFiles
+    ? `${problem.problem} Pick another sheet. With edit access, you can also mend the file and import it online.`
+    : `${problem.problem} ${problem.todo}`
+}
 
 /**
  * What the page says of a file that was changed, moved or deleted after the person chose it.
@@ -303,17 +324,17 @@ export const unconfirmed = (fileName: string) =>
   })
 
 /**
- * What the page says of a file it could not save, before or after its rows were read. Both ask for the file again, for
- * nothing of it stayed.
+ * What the page says of a file it could not save, before or after its rows were read. Both end in the next step for the
+ * file, for nothing of it stayed.
  *
  * @category getters
  */
-export const notSaved = (input: { readonly fileName: string; readonly wasRead: boolean }) =>
+export const notSaved = (input: TakesFiles & { readonly fileName: string; readonly wasRead: boolean }) =>
   FileProblem.make({
     kind: "Incomplete",
     fileName: input.fileName,
     problem: input.wasRead
       ? `The rows of "${input.fileName}" were not saved on this device, and nothing half saved is left.`
       : `"${input.fileName}" was not kept on this device.`,
-    todo: "Free some space, then choose the file again."
+    todo: input.noNewFiles ? nextStep(input).again : "Free some space, then choose the file again."
   })

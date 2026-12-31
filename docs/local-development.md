@@ -102,8 +102,8 @@ removed directly through Docker, rerun `up` to rediscover its ports.
 ## Inventory feed for the offline rehearsal
 
 The offline rehearsal can keep a copy of the organization's stored items in the browser. The copy reaches it through
-PostgreSQL and Electric, which run in Docker on loopback ports under this checkout's own Compose project. An ordinary
-build serves none of it.
+PostgreSQL and Electric, which run in Docker on loopback ports under this checkout's own Compose project. Any
+production build serves it where the server's setting `INVENTORY_FEED` is set, and none of it where it is not.
 
 1. Run `bun run beep app feed up`. It makes the passwords on the first start, waits until both services answer and
    writes the site's settings to `apps/inventory/.wrangler/private-feed/worker.json`. It prints no secret.

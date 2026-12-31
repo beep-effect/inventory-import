@@ -14,12 +14,8 @@ import * as Str from "effect/String"
 
 import type { Locator, Page } from "playwright-core"
 
-import {
-  chooseNote,
-  copyGoneNote,
-  deliveryWords,
-  fileChoiceNote
-} from "../../../../src/web/Offline/SharedWords.data.ts"
+import { chooseNote, deliveryWords, fileChoiceNote } from "../../../../src/web/Offline/SharedWords.data.ts"
+import { copyGoneSentence } from "../../../../src/web/Offline/SharedWords.rules.ts"
 import { changeCost, importOne } from "./ComparisonScreens.task.ts"
 import type { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { privateCounts } from "./OfflineAccess.task.ts"
@@ -170,7 +166,7 @@ export const ownConfirm = (stand: SharingStand) =>
     yield* openReview(online)({ address: yield* reviewAddress(again.page), fileName })
     yield* imported(stand)(online)({ fileName, button: "Import 25 items", parts: "Imported 24 + Updated 1" })
     yield* screen(run)(online)("32-online-result")
-    yield* comesToSay(again.page)(copyGoneNote)
+    yield* comesToSay(again.page)(copyGoneSentence({ noNewFiles: false }))
     yield* screen(run)(again.page)("33-own-result")
     yield* fileShows(store)({ fileName, what: "A confirmed import", enough: ({ items }) => items === 24 })
     const after = yield* inventoryOf(store)(example)
@@ -215,7 +211,7 @@ export const colleagueConfirms = (stand: SharingStand) =>
     yield* visible(page)("The copy stays on this device until the import has answered every choice.")
     yield* screen(run)(page)("41-colleague-first")
     yield* fault.end
-    yield* comesToSay(page)(copyGoneNote)
+    yield* comesToSay(page)(copyGoneSentence({ noNewFiles: false }))
     yield* visible(page)(/This import lacks 2 choices or undos made on this device/)
     yield* screen(run)(page)("42-copy-gone")
     yield* step(() => page.reload())

@@ -8,12 +8,10 @@
  */
 
 interface Env {
-  /** Exact loopback origin set only by the ephemeral personal offline journey. */
-  readonly OFFLINE_IMPORT_PREVIEW?: string
-  /** The local inventory feed's services and secrets, as JSON. Read only by the ephemeral personal offline journey. */
+  /** `on` offers importing a file without a connection. Absent or anything else is off. */
+  readonly OFFLINE_IMPORT?: string
+  /** The inventory feed's services and secrets, as JSON. Absent, no comparison is offered offline. */
   readonly INVENTORY_FEED?: string
-  /** `on` lets a draft prepared offline be shared. Read only by the ephemeral personal offline journey. */
-  readonly INVENTORY_SHARING?: string
   /** Uncached PostgreSQL connection for the dedicated authentication trial. */
   readonly AUTH_DATABASE?: Hyperdrive
   /** Bearer credential for the synthetic organization’s directory. */

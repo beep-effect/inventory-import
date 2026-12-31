@@ -61,7 +61,6 @@ import * as FoundOrganization from "@inventory/access-domain/People/commands/Fou
 import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
 import { foundingIssuerHeader } from "@inventory/access-host/SessionLookup"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { UploadStanding } from "@inventory/catalog-contract/Staging/UploadAttempt.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -70,7 +69,7 @@ import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
-import { prepareConfirm, pressPicture, waitForDraftRows } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
+import { prepareConfirm, reviewedImport, waitForDraftRows } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
 import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmStillSaving.rejection"
 import { anotherStillWrites, confirmHeldOf } from "@inventory/catalog-domain/Confirm/StillWriting.rules"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
@@ -1331,18 +1330,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
       Effect.scoped
     )
 
-    const press: ImportCommandsShape["press"] = Effect.fn("ImportCommands.press")(function* ({
-      importId
-    }): Effect.fn.Return<O.Option<PressPicture>> {
-      return yield* pressPicture({ importId }).pipe(
-        Effect.provideService(DraftStore, drafts),
-        Effect.map((picture) => O.some(PressPicture.make(picture))),
-        // A picture that could not be read names no press.
-        Effect.catchCause((cause) =>
-          Effect.as(Effect.logWarning("No press could be read for the import", cause), O.none())
-        )
-      )
-    })
+    const reviewed: ImportCommandsShape["reviewed"] = (input) =>
+      reviewedImport(input).pipe(Effect.provideService(DraftStore, drafts))
 
     const confirm: ImportCommandsShape["confirm"] = Effect.fn("ImportCommands.confirm")(function* ({
       importId,
@@ -1494,7 +1483,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
     return ImportCommands.of({
       known,
       confirmInForce,
-      press,
+      reviewed,
       confirm,
       takeBack,
       heldConfirm,

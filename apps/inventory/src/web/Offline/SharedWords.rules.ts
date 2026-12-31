@@ -28,16 +28,19 @@ import type { Draft } from "@inventory/catalog-local/Draft"
 import { Change } from "@inventory/catalog-local/Draft"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 
+import type { TakesFiles } from "./NextFile.rules.ts"
+import { nextStep } from "./NextFile.rules.ts"
 import {
+  cannotShare,
   changesPaused,
-  chosenUnshared,
   closedUndoWords,
   closedWords,
   deliveryWords,
+  howToReplace,
+  howToReplaceOnline,
   howToShare,
   lateWords,
-  sharedOnceOn,
-  sharedOnceResumed,
+  onlineSays,
   staysHere,
   uploadKeyReused
 } from "./SharedWords.data.ts"
@@ -257,8 +260,12 @@ export const choiceLines = (input: {
     byNeed
   )
 
-const fileRefused = (reason: SharingRefusal): string =>
-  FileProblem.is(reason) ? `${reason.problem} ${reason.todo}` : uploadKeyReused
+const fileRefused = ({ noNewFiles, reason }: TakesFiles & { readonly reason: SharingRefusal }): string => {
+  if (!FileProblem.is(reason)) return `${uploadKeyReused}${noNewFiles ? howToReplaceOnline : howToReplace}`
+  return noNewFiles
+    ? `${reason.problem}${howToReplaceOnline}${onlineSays}`
+    : `${reason.problem} ${reason.todo}${howToReplace}`
+}
 
 /** Added to a sentence that promises something, while nothing is being sent. */
 const onceOnline = (sending: boolean): string =>
@@ -288,32 +295,26 @@ export const staysOnline = ({ state, removed }: { readonly state: SharingState; 
   removed ? "" : leftOnline(state)
 
 /**
- * Whether a draft stays on this device although sharing is offered: the person was told that it is never shared.
+ * Whether a draft stays on this device: nothing says that the person chose its file under the words that it will be
+ * shared.
  *
  * @category predicates
  */
 export const staysPrivate = ({ state, told }: { readonly state: SharingState; readonly told: boolean }): boolean =>
   !told && SharingState.guards.Private(state)
 
-/** Where the draft is while the setting is off. */
-const offSentence = ({
-  paused,
-  state,
-  told
-}: {
-  readonly paused: boolean
-  readonly state: SharingState
-  readonly told: boolean
-}): string =>
-  SharingState.match(state, {
-    Private: () => {
-      if (!told) return "This device only · Never shared"
-      return paused ? sharedOnceResumed : sharedOnceOn
-    },
-    Uploading: () => "Sharing is off now, so nothing more is sent.",
-    Shared: () => "Shared with colleagues. Sharing is off now, so nothing more is sent.",
-    Refused: () => "Sharing is off now, so nothing more is sent."
-  })
+/**
+ * What the person reads above the file choice once the copy of a shared draft is gone.
+ *
+ * @category formatting
+ */
+export const copyGoneSentence = (takes: TakesFiles): string =>
+  `The import was confirmed and its Result was read on this device, so the copy here is gone. ${nextStep(takes).another}`
+
+const staysPrivateSentence = ({ noNewFiles, paused }: TakesFiles & { readonly paused: boolean }): string => {
+  if (paused) return `${staysHere}${changesPaused}`
+  return `${staysHere}${noNewFiles ? cannotShare : howToShare}`
+}
 
 /**
  * Where the draft is and who can see it.
@@ -321,27 +322,24 @@ const offSentence = ({
  * @category formatting
  */
 export const sharingSentence = (input: {
-  readonly offered: boolean
+  /** Whether this browser may still be given a file, which the ways on from this one depend on. */
+  readonly noNewFiles: boolean
   readonly paused: boolean
   /** Whether this page may send now. */
   readonly sending: boolean
   readonly state: SharingState
-  /** Whether the file was chosen under the words that it will be shared, and nothing said otherwise since. */
+  /** Whether the file was chosen under the words that it will be shared. */
   readonly told: boolean
-  /** Whether nobody knows any more what was said beside the file choice. No cause is given then. */
-  readonly promiseLost: boolean
 }): string => {
-  const { offered, paused, promiseLost, sending, state, told } = input
-  if (!offered) return offSentence({ paused, state, told })
-  if (staysPrivate({ state, told }))
-    return `${promiseLost ? staysHere : chosenUnshared}${paused ? changesPaused : howToShare}`
+  const { noNewFiles, paused, sending, state, told } = input
+  if (staysPrivate({ state, told })) return staysPrivateSentence({ noNewFiles, paused })
   if (paused) return pausedSentence(state)
   return SharingState.match(state, {
     Private: () =>
       `On this device for now. It will be shared with colleagues who can see imports.${onceOnline(sending)}`,
     Uploading: () => `Sharing the file. Colleagues can see it once all of it has arrived.${onceOnline(sending)}`,
     Shared: () => `Shared with colleagues who can see imports.${onceOnline(sending)}`,
-    Refused: ({ reason }) => `Not shared. ${fileRefused(reason)}`
+    Refused: ({ reason }) => `Not shared. ${fileRefused({ reason, noNewFiles })}`
   })
 }
 
@@ -402,22 +400,14 @@ export const savedSentence = (input: { readonly draft: Draft; readonly shared: O
  * **Details**
  *
  * `left` choices can still get in, so they hold Import back. Once none is left, the rest came too late for a confirm.
- * Where sharing was off when the offline workspace last checked, the notice names no cause: a confirm may have come first,
- * and sharing may be on again.
  *
  * @category formatting
  */
 export const deviceDraftSentence = (input: {
   readonly left: number
   readonly omitted: number
-  readonly offered: boolean
 }): { readonly title: string; readonly text: string } => {
-  const { left, offered, omitted } = input
-  if (!offered)
-    return {
-      title: `This import may lack ${plural(omitted, "choice or undo", "choices or undos")} made on this device`,
-      text: "The offline workspace names each one. Sharing was off when it last checked."
-    }
+  const { left, omitted } = input
   return left > 0
     ? {
         title: `This import may still lack ${plural(left, "choice or undo", "choices or undos")} made on this device`,

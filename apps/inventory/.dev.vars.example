@@ -34,6 +34,16 @@ TYPESAFE_AI_API_KEY=
 # Empty means no fallback model.
 # AI_FALLBACK_MODELS=google/gemini-3.8-flash
 
+# --- Importing without a connection -------------------------------------------------------------------------------
+
+# on or off. Default off. on offers "Work without a connection" at Import, in a production build reached over HTTPS or
+# on this computer (open it at http://localhost:4173 under `vite preview`). Off, no browser is prepared and no new file
+# is taken. A browser prepared earlier can still finish the file it holds.
+# OFFLINE_IMPORT=on
+# Secret. The inventory feed's services and secrets, as one line of JSON. Unset, an offline file is not compared with the
+# stored items. `bun cli/src/bin.main.ts feed` starts the local ones.
+# INVENTORY_FEED=
+
 # --- Team channel -------------------------------------------------------------------------------------------------
 
 # Secret. Optional Discord bot token for team import notices. Only the model Worker is given it. Blank disables delivery.

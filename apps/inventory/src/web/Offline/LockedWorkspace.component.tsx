@@ -25,6 +25,7 @@ export interface LockedWorkspaceProps {
 const retried = HashSet.make<ReadonlyArray<OfflineRefusal["reason"]>>(
   "Cleanup",
   "Storage",
+  "OpenElsewhere",
   "NotUpgraded",
   "Unopened",
   "Full",
@@ -37,7 +38,7 @@ function LockedAction({ problem, onRetry }: LockedWorkspaceProps) {
   const { reason } = problem
   if (HashSet.has(retried, reason)) return <Button onClick={onRetry}>Retry</Button>
   // Nothing on this device helps against a newer version. The link below gets it.
-  if (reason === "Unprepared" || reason === "Removed" || reason === "Newer") return null
+  if (reason === "Browser" || reason === "Unprepared" || reason === "Removed" || reason === "Newer") return null
   return <Button onClick={() => openWorkspace("Recheck")}>Check access online</Button>
 }
 

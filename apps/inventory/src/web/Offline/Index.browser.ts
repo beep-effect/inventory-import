@@ -25,7 +25,7 @@ const storage = OfflineRefusal.because("Storage")
 const textOf = (key: string) => sharedStorage.attempt(storageText(key))
 
 /**
- * A new sign-in, organization or sign-out changes this value, even when no rehearsal tab is open.
+ * A new sign-in, organization or sign-out changes this value, even when no tab of the offline page is open.
  *
  * @category programs
  */
