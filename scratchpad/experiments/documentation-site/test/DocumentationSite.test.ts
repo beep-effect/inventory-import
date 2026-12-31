@@ -48,9 +48,9 @@ describe("documentation-site", () => {
   )
 
   it("the model's examples say what the real export returns", () => {
-    expect(fileProblemTitle("Empty", "items")).toBe("This file has no items")
+    expect(fileProblemTitle("Empty", "items")).toBe("No items found")
     expect(fileProblemTitle("TooLarge", "items")).toBe("This file is too large")
-    expect(fileProblemTitle("invoices")("Empty")).toBe("This file has no invoices")
+    expect(fileProblemTitle("invoices")("Empty")).toBe("No invoices found")
     expect(fileProblemTitle("NoHeaderRow", "items")).toBe("No column names found")
   })
 

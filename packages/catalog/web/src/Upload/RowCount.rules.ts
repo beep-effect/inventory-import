@@ -1,5 +1,5 @@
 /**
- * The row counts the offline page says before a file has a review.
+ * The row counts said before a file has a review.
  *
  * @packageDocumentation
  */

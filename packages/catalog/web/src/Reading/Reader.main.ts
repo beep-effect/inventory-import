@@ -20,7 +20,6 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
-import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import { textSize } from "@inventory/catalog-domain/Staging/Pieces.rules"
 import {
   stageTable,
@@ -107,13 +106,16 @@ const sentHead = Effect.fnUntraced(function* (head: StagedHead): Effect.fn.Retur
 
 /** The table read: refused, or its head and chunks posted to the page, in its schema's encoded form. */
 const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.Return<void> {
-  const sheets = SpreadsheetTable.Format.match({
-    Xlsx: (format) => O.some(format.sheets),
-    Csv: () => O.none<ReadonlyArray<SheetSummary>>()
+  const workbook = SpreadsheetTable.Format.match({
+    Xlsx: ({ chosen, sheets }) => O.some({ sheet: chosen.name, sheets }),
+    Csv: () => O.none()
   })(table.format)
+  const sheets = O.map(workbook, (read) => read.sheets)
+  const sheet = O.map(workbook, (read) => read.sheet)
   const refused = (problem: FileProblem) => refuse(RefusedFile.make({ problem, sheets }))
   const problem = stagingProblem({
     fileName: table.fileName,
+    sheet,
     rowCount: table.rows.length,
     columnCount: table.columns.length
   })
@@ -131,10 +133,10 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
   )
   // The server refuses a head or a single row over this size with the same words; saying it here sends nothing.
   if (!headFits(head)) {
-    return refused(fileProblem.tooLong({ fileName: head.fileName, part: "Headings" }))
+    return refused(fileProblem.tooLong({ fileName: head.fileName, sheet, part: "Headings" }))
   }
   if (O.isNone(cut)) {
-    return refused(fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
+    return refused(fileProblem.tooLong({ fileName: head.fileName, sheet, part: "Cells" }))
   }
   const chunks = cut.value
   post(

@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as Zip from "effect/encoding/Zip"
 
 import { stylesWith } from "@beep/xlsx/XlsxWorkbooks"
@@ -21,13 +22,26 @@ const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships
 const pkg = "http://schemas.openxmlformats.org/package/2006/relationships"
 const office = "application/vnd.openxmlformats-officedocument.spreadsheetml"
 
-/** A one-sheet workbook from hand-written parts: the sheet's XML, and a styles part whose style n is the nth code. */
-export const workbookStart = { codes: A.empty<string>(), strings: `${head}<sst xmlns="${main}"/>` }
-export const built = (input: {
+/** A sheet after the first: its name and its XML. */
+type OtherSheet = { readonly name: string; readonly xml: string }
+
+/**
+ * A workbook from hand-written parts: the XML of its sheet "Items" and of the `others` after it, and a styles part
+ * whose style n is the nth code.
+ */
+export const workbookStart = {
+  codes: A.empty<string>(),
+  others: A.empty<OtherSheet>(),
+  strings: `${head}<sst xmlns="${main}"/>`
+}
+export const built = Effect.fnUntraced(function* (input: {
   readonly sheet: string
   readonly codes: ReadonlyArray<string>
   readonly strings: string
-}) => {
+  readonly others: ReadonlyArray<OtherSheet>
+}): Effect.fn.Return<Uint8Array> {
+  const others = A.map(input.others, (other, at) => ({ ...other, part: `sheet${at + 2}.xml`, id: `rId${at + 4}` }))
+  const each = (say: (other: (typeof others)[number]) => string): string => A.join(A.map(others, say), "")
   const styles = stylesWith({ codes: input.codes, applyNumberFormat: true })
   const types =
     `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
@@ -35,6 +49,7 @@ export const built = (input: {
     `<Default Extension="xml" ContentType="application/xml"/>` +
     `<Override PartName="/xl/workbook.xml" ContentType="${office}.sheet.main+xml"/>` +
     `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="${office}.worksheet+xml"/>` +
+    each(({ part }) => `<Override PartName="/xl/worksheets/${part}" ContentType="${office}.worksheet+xml"/>`) +
     `<Override PartName="/xl/styles.xml" ContentType="${office}.styles+xml"/>` +
     `<Override PartName="/xl/sharedStrings.xml" ContentType="${office}.sharedStrings+xml"/></Types>`
   const parts: ReadonlyArray<readonly [string, string]> = [
@@ -45,25 +60,29 @@ export const built = (input: {
     ],
     [
       "xl/workbook.xml",
-      `${head}<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="Items" sheetId="1" r:id="rId1"/></sheets></workbook>`
+      `${head}<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="Items" sheetId="1" r:id="rId1"/>` +
+        each(({ name, id }) => `<sheet name="${name}" sheetId="${Str.slice(3)(id)}" r:id="${id}"/>`) +
+        `</sheets></workbook>`
     ],
     [
       "xl/_rels/workbook.xml.rels",
       `${head}<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/>` +
+        each(({ id, part }) => `<Relationship Id="${id}" Type="${rel}/worksheet" Target="worksheets/${part}"/>`) +
         `<Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/>` +
         `<Relationship Id="rId3" Type="${rel}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`
     ],
     ["xl/styles.xml", styles],
     ["xl/sharedStrings.xml", input.strings],
-    ["xl/worksheets/sheet1.xml", input.sheet]
+    ["xl/worksheets/sheet1.xml", input.sheet],
+    ...A.map(others, ({ part, xml }): readonly [string, string] => [`xl/worksheets/${part}`, xml])
   ]
-  return Stream.fromIterable(A.map(parts, ([path, text]) => Zip.file(path, text))).pipe(
+  return yield* Stream.fromIterable(A.map(parts, ([path, text]) => Zip.file(path, text))).pipe(
     Stream.pipeThroughChannel(Zip.encode()),
     Stream.runCollect,
     Effect.map(Bytes.concat),
     Effect.orDie
   )
-}
+})
 /** A text cell at `ref`. */
 export const text: {
   (value: string): (ref: string) => string

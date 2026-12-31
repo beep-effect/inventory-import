@@ -7,9 +7,14 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as O from "effect/Option"
+
+import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
+import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 
 import type { ReadProgress } from "./SpreadsheetReader.rules.ts"
 import type { ReaderReply } from "./values/ReaderReply.value.ts"
@@ -30,6 +35,22 @@ export type ReadMessage = ReaderReply
  * @category constants
  */
 export const ReadMessage = Data.taggedEnum<ReadMessage>()
+
+/**
+ * The refusal as the page holds it: the problem, and the sheets of its workbook where the reader listed them.
+ *
+ * @category constructors
+ */
+export const refusedFileOf = (
+  refusal: Pick<Extract<ReadMessage, { readonly _tag: "Refused" }>, "problem" | "sheets">
+): RefusedFile =>
+  RefusedFile.make({
+    problem: FileProblem.make(refusal.problem),
+    sheets: O.map(
+      O.fromUndefinedOr(refusal.sheets),
+      A.map((sheet) => SheetSummary.make(sheet))
+    )
+  })
 
 /**
  * The reader's last word: the file is read (`Done`), cannot be staged (`Refused`), moved on disk (`Moved`), the

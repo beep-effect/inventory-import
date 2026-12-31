@@ -17,7 +17,7 @@ import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFil
 import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 
 import { reader } from "./Reader.browser.ts"
-import { ReadMessage } from "./Reader.rules.ts"
+import { ReadMessage, refusedFileOf } from "./Reader.rules.ts"
 import type { ReadProgress } from "./SpreadsheetReader.rules.ts"
 import { LocalFile } from "./values/LocalFile.value.ts"
 import { ReadRequest } from "./values/ReadRequest.value.ts"
@@ -113,11 +113,11 @@ export const readLocalFile = Effect.fn("LocalFile.read")(function* (input: {
             : Effect.fail(incomplete),
         Done: () => Effect.succeed({ ...received, done: true }),
         Refused: (refusal) => {
-          const problem = FileProblem.make(refusal.problem)
-          const sheets = listed(O.fromUndefinedOr(refusal.sheets))
+          const refused = refusedFileOf(refusal)
+          const { sheets } = refused
           // The reader turns to another sheet where the asked one is not there, and may refuse that one.
           return O.match(missingFrom({ sheet, sheets }), {
-            onNone: () => Effect.fail(RefusedFile.make({ problem, sheets })),
+            onNone: () => Effect.fail(refused),
             onSome: (name) => lacksSheet({ name, sheets })
           })
         },

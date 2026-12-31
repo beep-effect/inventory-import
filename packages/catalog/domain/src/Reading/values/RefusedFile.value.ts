@@ -35,7 +35,9 @@ export class RefusedFile extends S.Opaque<RefusedFile, { readonly brand: unique 
       description: "Why a file was refused, and the sheets another could be chosen from"
     })
   )
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace RefusedFile {
   /**
    * The `RefusedFile` shape as it is encoded.

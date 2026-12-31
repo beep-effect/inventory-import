@@ -5,12 +5,11 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 
 import { importAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
-import { sayRowsInSheet } from "@inventory/catalog-web/Upload/RowCount.rules"
+import { SheetList } from "@inventory/catalog-web/Upload/SheetList.component"
 import { Button } from "@inventory/ui/components/button"
 
 import type { TakesFiles } from "./NextFile.rules.ts"
@@ -27,54 +26,17 @@ interface Answerable extends Pressable, TakesFiles {
   readonly editable: boolean
 }
 
-type Sheet = SheetQuestion["sheets"][number]
-
-const rowsOf = ({ rowCount }: Sheet) => sayRowsInSheet(rowCount)
-
-function SheetLine(
-  props: Pressable & { readonly sheet: Sheet; readonly isSuggested: boolean; readonly editable: boolean }
-) {
-  const { busy, editable, isSuggested, sheet } = props
-  return (
-    <li className="flex items-center justify-between gap-4 border-b py-2 last:border-b-0">
-      <span className="min-w-0">
-        <span className="font-medium break-words">{sheet.name}</span>
-        <span className="text-muted-foreground">
-          {sheet.visibility === "visible" ? null : " (hidden)"} · {rowsOf(sheet)}
-          {isSuggested ? " · suggested" : null}
-        </span>
-      </span>
-      <Button
-        size="sm"
-        variant={isSuggested ? "default" : "outline"}
-        disabled={busy || !editable}
-        aria-label={`Read sheet ${sheet.name}`}
-        onClick={() => readSheet(sheet.name)}
-      >
-        Read this sheet
-      </Button>
-    </li>
-  )
-}
-
 function WhichSheet({ asked, busy, editable, noNewFiles }: Answerable & { readonly asked: SheetQuestion }) {
   const { fileName, sheets, suggested } = asked
   return (
     <>
-      <p className="text-sm">
-        “{fileName}” has {sheets.length} sheets with rows. Only the one you choose is read.
-      </p>
-      <ul className="w-full border-y text-sm">
-        {A.map(sheets, (sheet) => (
-          <SheetLine
-            key={sheet.position}
-            sheet={sheet}
-            isSuggested={O.contains(suggested, sheet.name)}
-            busy={busy}
-            editable={editable}
-          />
-        ))}
-      </ul>
+      <SheetList
+        fileName={fileName}
+        sheets={sheets}
+        suggested={suggested}
+        disabled={busy || !editable}
+        onRead={readSheet}
+      />
       <Button variant="outline" disabled={busy || !editable} onClick={leaveQuestion}>
         {noNewFiles ? "Remove this file" : "Choose another file"}
       </Button>

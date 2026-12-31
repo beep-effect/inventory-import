@@ -194,7 +194,7 @@ unique `label`, the file's column `letter`), `rows` (each with `rowNumber` as Ex
 `type` text, number, date, boolean, empty or error, and `text` with nothing coerced), `headerRowNumber`, `format`
 (CSV delimiter and encoding, or every sheet and which one was chosen and why) and `notes`: what was skipped or needs a
 look, as sentences to show. A file that cannot be read is a `FileProblem`, data and not an error: its `kind`, `problem`
-(what is wrong, naming the file) and `todo` (what to do), shown under the heading from `fileProblemTitle(kind, "items")`. An empty file reads “This file has no items”. Cases
+(what is wrong, naming the file) and `todo` (what to do), shown under the heading from `fileProblemTitle(kind, "items")`. An empty file reads “No items found”. Cases
 and tests: `packages/catalog/web/test/Reading/readSpreadsheet.test.ts`.
 
 ```tsx

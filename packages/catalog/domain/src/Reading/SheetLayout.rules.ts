@@ -310,7 +310,9 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   const where = O.match(input.sheetName, { onNone: () => "the file", onSome: (name) => `the sheet "${name}"` })
   const filled = A.filter(grid.rows, (row) => !isBlank(row))
   if (A.isReadonlyArrayEmpty(filled)) {
-    return yield* Effect.fail(fileProblem.noValues({ fileName: input.fileName, where: `in ${where}` }))
+    return yield* Effect.fail(
+      fileProblem.noValues({ fileName: input.fileName, sheet: input.sheetName, where: `in ${where}` })
+    )
   }
   const widest = A.reduce(A.take(filled, 50), 0, (n, row) => Math.max(n, filledCount(row)))
   const need = widest === 1 ? 1 : Math.max(2, Math.ceil(widest / 2))
@@ -752,7 +754,9 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
   const largest = A.max(Order.mapInput(Order.Number, (entry: Entry) => entry.sheet.filledCells))
   const asked = O.flatMap(input.sheet, (name) => A.findFirst(entries, (entry) => entry.sheet.name === name))
   if (!A.isReadonlyArrayNonEmpty(withData)) {
-    return yield* Effect.fail(refused(fileProblem.noValues({ fileName: input.fileName, where: "on any sheet" })))
+    return yield* Effect.fail(
+      refused(fileProblem.noValues({ fileName: input.fileName, sheet: O.none(), where: "on any sheet" }))
+    )
   }
   const chosen = O.getOrElse(asked, () =>
     largest(A.isReadonlyArrayNonEmpty(visibleWithData) ? visibleWithData : withData)

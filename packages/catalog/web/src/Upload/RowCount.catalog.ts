@@ -1,5 +1,5 @@
 /**
- * Wording for the row counts the offline page shows before a file has a review.
+ * Wording for the row counts shown before a file has a review.
  *
  * @packageDocumentation
  */
@@ -11,7 +11,7 @@ import type { Book } from "@beep/locale/Catalog"
 import { $I } from "../internal/identity.ts"
 
 /**
- * A number of rows the offline page says before the review opens.
+ * A number of rows said before the review opens.
  *
  * **Details**
  *
@@ -23,7 +23,7 @@ import { $I } from "../internal/identity.ts"
 export const RowCount = S.TaggedUnion({
   InSheet: { count: S.Natural },
   Saving: { count: S.Natural }
-}).pipe($I.annotate("RowCount", { description: "A number of rows the offline page says before the review opens." }))
+}).pipe($I.annotate("RowCount", { description: "A number of rows said before the review opens." }))
 export type RowCount = typeof RowCount.Type
 export declare namespace RowCount {
   /**

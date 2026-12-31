@@ -57,10 +57,7 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
   return StagedTable.make({
     fileName: table.fileName,
     kind: table.kind,
-    sheet: SpreadsheetTable.Format.match({
-      Xlsx: (format) => O.some(format.chosen.name),
-      Csv: () => O.none<string>()
-    })(table.format),
+    sheet: sheetRead(table),
     headerRowNumber: table.headerRowNumber,
     columns: A.map(table.columns, (column) =>
       StagedColumn.make({ index: column.index, letter: column.letter, label: column.label })
@@ -159,6 +156,13 @@ export const withoutRowLists = (notes: ReadonlyArray<StagedNote>): ReadonlyArray
 
 const isWarning = (note: { readonly level: "Info" | "Warning" }): boolean => note.level === "Warning"
 
+/** The sheet a workbook's table was read from; a CSV has none. */
+const sheetRead = (table: Pick<SpreadsheetTable, "format">): O.Option<string> =>
+  SpreadsheetTable.Format.match({
+    Xlsx: ({ chosen }) => O.some(chosen.name),
+    Csv: () => O.none<string>()
+  })(table.format)
+
 // The reader writes one of these for each number format Excel shows another way: the notes a file can have most of.
 const isFormatNote = (note: { readonly kind: string }): boolean => NoteKind.is.FormatNotShown(note.kind)
 
@@ -187,15 +191,18 @@ const isFormatNote = (note: { readonly kind: string }): boolean => NoteKind.is.F
  */
 export const stagingProblem = (input: {
   readonly fileName: string
+  /** The sheet of a workbook the counts are of, so that the sentence can name it. */
+  readonly sheet?: O.Option<string>
   readonly rowCount: number
   readonly columnCount: number
 }): O.Option<FileProblem> => {
   const { fileName, rowCount, columnCount } = input
-  if (rowCount <= 0) return O.some(fileProblem.noRows({ fileName }))
+  const sheet = O.flatten(O.fromUndefinedOr(input.sheet))
+  if (rowCount <= 0) return O.some(fileProblem.noRows({ fileName, sheet }))
   if (rowCount > maxStagedRows) {
-    return O.some(fileProblem.tooManyRows({ fileName, rows: rowCount, limit: maxStagedRows }))
+    return O.some(fileProblem.tooManyRows({ fileName, sheet, rows: rowCount, limit: maxStagedRows }))
   }
-  if (columnCount > maxColumns) return O.some(fileProblem.tooManyColumns({ fileName, columns: columnCount }))
+  if (columnCount > maxColumns) return O.some(fileProblem.tooManyColumns({ fileName, sheet, columns: columnCount }))
   return O.none()
 }
 
@@ -205,8 +212,10 @@ export const stagingProblem = (input: {
  * @category getters
  */
 export const stagingTextProblem = (table: SpreadsheetTable): O.Option<FileProblem> => {
+  const { fileName } = table
+  const sheet = sheetRead(table)
   if (A.some(table.columns, (column) => !StagedColumn.isLabel(column.label))) {
-    return O.some(fileProblem.tooLong({ fileName: table.fileName, part: "Headings" }))
+    return O.some(fileProblem.tooLong({ fileName, sheet, part: "Headings" }))
   }
   return A.some(table.rows, (row) =>
     A.some(
@@ -214,7 +223,7 @@ export const stagingTextProblem = (table: SpreadsheetTable): O.Option<FileProble
       (cell) => !StagedCell.isText(cell.text) || O.exists(shownOf(cell), (shown) => !StagedCell.isText(shown))
     )
   )
-    ? O.some(fileProblem.tooLong({ fileName: table.fileName, part: "Cells" }))
+    ? O.some(fileProblem.tooLong({ fileName, sheet, part: "Cells" }))
     : O.none()
 }
 

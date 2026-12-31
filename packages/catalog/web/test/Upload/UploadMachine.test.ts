@@ -16,9 +16,11 @@ import * as S from "effect/Schema"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import { rowsAbout, savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { progressOf } from "@inventory/catalog-web/Upload/Upload.rules"
 import * as UploadState from "@inventory/catalog-web/Upload/Upload.state"
+import { RefusedWorkbook } from "@inventory/catalog-web/Upload/values/RefusedWorkbook.value"
 import { rowsOf } from "@inventory/catalog-web/Upload/values/RowEstimate.value"
 
 const reading = ({
@@ -54,7 +56,7 @@ describe("upload transitions", () => {
   const staged = UploadState.State.cases.Saving.make({ fileName, uploadId, rowsSaved: 7, rows })
   const preparing = UploadState.State.cases.Preparing.make({ fileName, uploadId, rows })
   const problem = fileProblem.emptyFile({ fileName })
-  const refused = UploadState.State.cases.Refused.make({ problem })
+  const refused = UploadState.State.cases.Refused.make({ problem, workbook: O.none() })
 
   it("Started opens the chosen file at zero with an unknown total", () => {
     const result = UploadState.update(UploadState.initial, UploadState.Message.cases.Started.make({ fileName }))
@@ -108,8 +110,26 @@ describe("upload transitions", () => {
   })
 
   it("Refused retains the original file problem", () => {
-    const message = UploadState.Message.cases.Refused.make({ problem })
+    const message = UploadState.Message.cases.Refused.make({ problem, workbook: O.none() })
     expect(UploadState.update(opened, message)).toEqual({ state: refused, intents: [] })
+  })
+
+  // Breaks when the workbook is dropped on the way: the refusal would offer no other sheet.
+  it("Refused keeps the workbook whose other sheets can be read, and asks for one", () => {
+    const sheet = { visibility: "visible" as const, rowCount: 20 }
+    const workbook = RefusedWorkbook.make({
+      file: new File(["a"], "stock.xlsx"),
+      sheets: [
+        SheetSummary.make({ ...sheet, name: "Items", position: 1 }),
+        SheetSummary.make({ ...sheet, name: "Stock", position: 2 })
+      ]
+    })
+    const { state } = UploadState.update(
+      opened,
+      UploadState.Message.cases.Refused.make({ problem, workbook: O.some(workbook) })
+    )
+    expect(state).toEqual(UploadState.State.cases.Refused.make({ problem, workbook: O.some(workbook) }))
+    expect(A.map([state, refused, opened], UploadState.asksSheet)).toEqual([true, false, false])
   })
 
   it("Outdated retains the chosen file name for reload", () => {

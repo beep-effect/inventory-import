@@ -7,6 +7,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
@@ -24,7 +25,7 @@ import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
  *
  * @category models
  */
-type Progress = Pick<ReturnType<typeof useSavedProgress>, "keepFile" | "save" | "clear">
+type Progress = Pick<ReturnType<typeof useSavedProgress>, "keepFile" | "save" | "file" | "clear">
 
 /**
  * Keeps the file until the upload ends and starts it. Arrived or cancelled, nothing is left to continue; a file that
@@ -34,26 +35,36 @@ type Progress = Pick<ReturnType<typeof useSavedProgress>, "keepFile" | "save" | 
  * @category programs
  */
 export const sendFile = (input: {
-  readonly progress: Progress
+  readonly progress: Omit<Progress, "file">
   readonly start: (start: UploadStart) => void
   readonly file: File
+  /** The sheet the person picked; none lets the reader choose. */
+  readonly sheet: O.Option<string>
 }): void => {
-  const { progress, file } = input
+  const { progress, file, sheet } = input
   progress.keepFile(file)
   progress.save({
     step: "upload",
-    file: StoredFile.decodeOption({ name: file.name, size: file.size, lastModified: file.lastModified, sheet: null })
+    file: StoredFile.decodeOption({
+      name: file.name,
+      size: file.size,
+      lastModified: file.lastModified,
+      sheet: null
+    }).pipe(O.flatMap((stored) => StoredFile.makeOption(Struct.assign(stored, { sheet }))))
   })
   const clear = () => progress.clear()
   input.start({
     file,
-    sheet: O.none(),
+    sheet,
     // A save that failed keeps the file, for Continue; any other ending lets it go.
     onEnd: (end) =>
       UploadEnd.match(end, {
         Arrived: clear,
         Cancelled: clear,
-        Refused: clear,
+        // Kept while another sheet can be picked: after a refresh, Continue reads it again and asks again.
+        Refused: ({ asks }) => {
+          if (!asks) clear()
+        },
         // Refused for good by the server: Continue would only be refused again.
         Rejected: clear,
         Failed: ({ step }) => {
@@ -63,6 +74,29 @@ export const sendFile = (input: {
         Outdated: () => {}
       })
   })
+}
+
+/**
+ * Reads a file kept in this browser again, from the sheet that was being read. Says so where it is no longer kept.
+ *
+ * @category programs
+ */
+export const continueFile = (input: {
+  readonly progress: Progress
+  readonly start: (start: UploadStart) => void
+  readonly stopped: StoredFile
+  readonly sayProblem: (problem: O.Option<string>) => void
+}): void => {
+  const { progress, start, stopped } = input
+  progress.file((file) =>
+    O.match(file, {
+      onSome: (file) => sendFile({ progress, start, file, sheet: stopped.sheet }),
+      onNone: () => {
+        progress.clear()
+        input.sayProblem(O.some(`${stopped.name} is no longer kept in this browser. Choose it again.`))
+      }
+    })
+  )
 }
 
 /**

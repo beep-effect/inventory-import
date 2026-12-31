@@ -15,8 +15,9 @@ import { UploadFailureStep } from "./UploadFailureStep.value.ts"
  * **Details**
  *
  * A caller can keep the chosen file for Continue until it receives this outcome. `Refused` is the file's own
- * problem; `Rejected` is the server refusing the save for good (a bad request, a missing upload, a role), where
- * asking again gets the same answer; `Failed` is a failure another try may pass (the network, a server error).
+ * problem, and `asks` whether the person can still pick another of its sheets; `Rejected` is the server refusing the
+ * save for good (a bad request, a missing upload, a role), where asking again gets the same answer; `Failed` is a
+ * failure another try may pass (the network, a server error).
  * Its {@link UploadFailureStep} tells the caller whether reading or saving failed.
  *
  * @see {@link UploadEnd.Encoded} for the cases tagged `Arrived` and `Cancelled` among others
@@ -25,7 +26,7 @@ import { UploadFailureStep } from "./UploadFailureStep.value.ts"
 export const UploadEnd = S.TaggedUnion({
   Arrived: {},
   Cancelled: {},
-  Refused: {},
+  Refused: { asks: S.Boolean.annotateKey({ description: "Whether another sheet of the workbook can be read" }) },
   Rejected: {},
   Failed: { step: UploadFailureStep },
   Outdated: {}
@@ -45,7 +46,7 @@ export declare namespace UploadEnd {
   export type Encoded =
     | { readonly _tag: "Arrived" }
     | { readonly _tag: "Cancelled" }
-    | { readonly _tag: "Refused" }
+    | { readonly _tag: "Refused"; readonly asks: boolean }
     | { readonly _tag: "Rejected" }
     | { readonly _tag: "Failed"; readonly step: UploadFailureStep.Encoded }
     | { readonly _tag: "Outdated" }

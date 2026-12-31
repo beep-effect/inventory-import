@@ -40,6 +40,7 @@ import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHea
 import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
 import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { nextMicrotask, onceEnded } from "@inventory/client/Api.rules"
 import { invalidate } from "@inventory/client/Api.runtime"
@@ -64,14 +65,16 @@ import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { importTableOf, importViewOf, openWorkbookOf } from "../Import/ImportView.atoms.ts"
 import { OpenWorkbook } from "../Import/values/OpenWorkbook.value.ts"
 import { reader } from "../Reading/Reader.browser.ts"
-import { ReadMessage } from "../Reading/Reader.rules.ts"
+import { ReadMessage, refusedFileOf } from "../Reading/Reader.rules.ts"
 import { ReadRequest } from "../Reading/values/ReadRequest.value.ts"
 import { ReaderProgress } from "../Reading/values/ReaderProgress.value.ts"
 import { StagedRows } from "../Reading/values/StagedRows.value.ts"
 import { ReaderWorkbook } from "../Reading/values/WorkbookDetails.value.ts"
 import { $I } from "../internal/identity.ts"
+import { sheetsToPick } from "./SheetsToPick.rules.ts"
 import * as UploadState from "./Upload.state.ts"
 import { uploadState } from "./UploadProgress.atoms.ts"
+import { RefusedWorkbook } from "./values/RefusedWorkbook.value.ts"
 import { UploadEnd } from "./values/UploadEnd.value.ts"
 import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
 
@@ -94,14 +97,15 @@ class LeftBehind extends S.TaggedError<LeftBehind, { readonly brand: unique symb
 }
 
 /**
- * What the upload can end in short of an import: the file's own problem (from the reader or the server's answer), the
- * file changed on disk after it was chosen, a chunk of the reader's code that did not load (a newer version is out),
- * the reader failing, the person leaving its organization, or a request failing (a typed refusal, the network, an
+ * What the upload can end in short of an import: the file's own problem (the reader's refusal, or the server's
+ * answer), the file changed on disk after it was chosen, a chunk of the reader's code that did not load (a newer
+ * version is out), the reader failing, the person leaving its organization, or a request failing (a typed refusal, the network, an
  * answer that did not decode).
  */
 // literal-case: catalog HTTP API endpoint names
 type Refused<K extends "beginUpload" | "putChunk" | "finishUpload"> = Effect.Error<ReturnType<Client["imports"][K]>>
 type UploadError =
+  | RefusedFile
   | FileProblem
   | FileMoved
   | ChunkNotLoaded
@@ -307,8 +311,7 @@ const program: {
           )
         }),
         Done: () => Effect.void,
-        Refused: ({ problem: { kind, fileName: name, problem, todo } }) =>
-          Effect.fail(FileProblem.make({ kind, fileName: name, problem, todo })),
+        Refused: (refusal) => Effect.fail(refusedFileOf(refusal)),
         // The file's own: said, and never retried.
         Moved: ({ error }) =>
           FileMoved.decodeEffect(error).pipe(
@@ -436,6 +439,25 @@ const failedEnd = ({ error, cause }: { readonly error: unknown; readonly cause: 
   const rejected = !read && !NotSignedIn.is(error) && !isTransient(error) && cause.pipe(Cause.findErrorOption, O.isSome)
   const step = read ? UploadFailureStep.Enum.Read : UploadFailureStep.Enum.Save
   return { end: rejected ? UploadEnd.cases.Rejected.make({}) : UploadEnd.cases.Failed.make({ step }), step }
+}
+
+/**
+ * What an upload shows of the file's own problem, whichever side found it. The file is held with it where the reader
+ * listed sheets to choose from: only a refusal of the reader's can end in another sheet.
+ */
+const refusalOf = (input: {
+  readonly error: unknown
+  readonly file: File
+}): O.Option<{ readonly problem: FileProblem; readonly workbook: O.Option<RefusedWorkbook> }> => {
+  const { error, file } = input
+  if (FileProblem.is(error)) return O.some({ problem: error, workbook: O.none() })
+  if (!RefusedFile.is(error)) return O.none()
+  const { problem, sheets } = error
+  const workbook = sheets.pipe(
+    O.flatMap(sheetsToPick),
+    O.map((sheets) => RefusedWorkbook.make({ file, sheets }))
+  )
+  return O.some({ problem, workbook })
 }
 
 /** Starts reading and sending `file`; `onEnd` is told how it ended. Ignored while another upload is under way. */
@@ -572,6 +594,8 @@ const start = (input: {
     readonly running: Running
   }) => {
     const { onEnd, uploadId, leaving, ended } = running
+    const refusal = refusalOf({ error, file })
+    const reason = O.match(refusal, { onNone: () => error, onSome: ({ problem }) => problem })
     // Nothing half-sent stays behind, as its member (a switch waits for this); the server would also delete it within
     // the hour.
     catalogRuntime().runFork(
@@ -582,12 +606,12 @@ const start = (input: {
     // Its own reason, said where the person is next when they are leaving its organization: what the screen holds of
     // it is that organization's, and is let go with it.
     if (leaving || !sameMemberKey(registry.get(memberKey), startedAs)) {
-      void toast.error(`${file.name} was not uploaded`, { description: sayError(error, { fields: {} }).sentence })
+      void toast.error(`${file.name} was not uploaded`, { description: sayError(reason, { fields: {} }).sentence })
     }
     // The file's own problem is said as data: what is wrong with it and what to do.
-    if (FileProblem.is(error)) {
-      onEnd(UploadEnd.cases.Refused.make({}))
-      send(registry, UploadState.Message.cases.Refused.make({ problem: error }))
+    if (O.isSome(refusal)) {
+      onEnd(UploadEnd.cases.Refused.make({ asks: O.isSome(refusal.value.workbook) }))
+      send(registry, UploadState.Message.cases.Refused.make(refusal.value))
       return
     }
     // The page is older than the server: said with a Reload button, and the chosen file kept, so saved progress offers

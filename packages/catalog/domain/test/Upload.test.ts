@@ -221,25 +221,42 @@ describe("pieces", () => {
 describe("staging bounds", () => {
   const fileName = "bounds.csv"
   it.each([
-    { rowCount: 0, columnCount: 1, expected: O.some(fileProblem.noRows({ fileName })) },
+    { rowCount: 0, columnCount: 1, expected: O.some(fileProblem.noRows({ fileName, sheet: O.none() })) },
     {
       rowCount: 3_001,
       columnCount: 1,
-      expected: O.some(fileProblem.tooManyRows({ fileName, rows: 3_001, limit: 3_000 }))
+      expected: O.some(fileProblem.tooManyRows({ fileName, sheet: O.none(), rows: 3_001, limit: 3_000 }))
     },
     {
       rowCount: 1,
       columnCount: maxColumns + 1,
-      expected: O.some(fileProblem.tooManyColumns({ fileName, columns: maxColumns + 1 }))
+      expected: O.some(fileProblem.tooManyColumns({ fileName, sheet: O.none(), columns: maxColumns + 1 }))
     },
     { rowCount: 3_000, columnCount: maxColumns, expected: O.none() }
   ])("checks $rowCount rows and $columnCount columns", ({ rowCount, columnCount, expected }) => {
     expect(stagingProblem({ fileName, rowCount, columnCount })).toEqual(expected)
   })
+
+  // Breaks when the sheet a count is of does not reach the sentence.
+  it("names the sheet that is empty, too long or too wide", () => {
+    const sheet = O.some("Movements")
+    const said = (counts: { readonly rowCount: number; readonly columnCount: number }) =>
+      O.map(stagingProblem({ fileName: "stock.xlsx", sheet, ...counts }), ({ problem }) => problem)
+    const named = O.some(expect.stringContaining('The sheet "Movements" of "stock.xlsx" has'))
+    expect(said({ rowCount: 0, columnCount: 1 })).toEqual(named)
+    expect(said({ rowCount: 3_001, columnCount: 1 })).toEqual(named)
+    expect(said({ rowCount: 1, columnCount: maxColumns + 1 })).toEqual(named)
+  })
 })
 
 const uploadFile = stagedTableOf({ fileName: "pieces.csv", headings: ["sku"], lines: [{ sku: "original" }] })
 const { rows: originalRows, ...uploadHead } = uploadFile
+/** The head of one sheet of a workbook, so that a refusal has a sheet to name. */
+const sheetHead = Struct.assign(uploadHead, {
+  fileName: "pieces.xlsx",
+  kind: "Xlsx" as const,
+  sheet: O.some("Movements")
+})
 const originalPiece = UploadChunk.make({ seq: 0, rows: originalRows })
 
 layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoints", (it) => {
@@ -259,14 +276,17 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
           .beginUpload({
             payload: {
               key: UploadKey.make(`rows-${rowCount}`),
-              head: UploadHead.make(uploadHead),
+              head: UploadHead.make(sheetHead),
               rowCount,
               chunkCount: Math.ceil(rowCount / chunkRows)
             }
           })
           .pipe(as(marcus))
       const refused = yield* begin(3_001)
-      assertFailure(refused, fileProblem.tooManyRows({ fileName: uploadHead.fileName, rows: 3_001, limit: 3_000 }))
+      assertFailure(
+        refused,
+        fileProblem.tooManyRows({ fileName: sheetHead.fileName, sheet: sheetHead.sheet, rows: 3_001, limit: 3_000 })
+      )
       const after = yield* Ref.get(ref)
       expect(after.uploads).toEqual(held.uploads)
       yield* Effect.flatMap(begin(3_000), Effect.fromResult)
@@ -287,7 +307,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
         StagedRow.make({ rowNumber: i + 2, cells: [StagedCell.make({ text: `SKU-${i}`, shown: O.none() })] })
       )
       const pieces = A.chunksOf(rows, chunkRows)
-      const begun = yield* store.beginUpload(StagedHead.make(uploadHead), marcus, UploadKey.make("begun-before"), {
+      const begun = yield* store.beginUpload(StagedHead.make(sheetHead), marcus, UploadKey.make("begun-before"), {
         rowCount: rows.length,
         chunkCount: pieces.length
       })
@@ -298,7 +318,10 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
         discard: true
       })
       const done = yield* imports.finishUpload({ params: { id } }).pipe(as(marcus))
-      assertFailure(done, fileProblem.tooManyRows({ fileName: uploadHead.fileName, rows: 3_001, limit: 3_000 }))
+      assertFailure(
+        done,
+        fileProblem.tooManyRows({ fileName: sheetHead.fileName, sheet: sheetHead.sheet, rows: 3_001, limit: 3_000 })
+      )
     })
   )
 

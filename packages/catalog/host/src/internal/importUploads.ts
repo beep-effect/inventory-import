@@ -256,7 +256,7 @@ export const uploadsOf = Effect.fnUntraced(function* (
       )
       // D1 refuses a value over 2 MB. Say so in words before it does.
       if (!OneValue.is(headJson)) {
-        return Result.fail(fileProblem.tooLong({ fileName: head.fileName, part: "Headings" }))
+        return Result.fail(fileProblem.tooLong({ fileName: head.fileName, sheet: head.sheet, part: "Headings" }))
       }
       const org = actor.organizationId
       const [, started] = yield* batch([
@@ -324,7 +324,7 @@ export const uploadsOf = Effect.fnUntraced(function* (
       yield* Span.note({ "upload.chars": json.length })
       yield* Meter.put(uploadPieceChars, {}, json.length)
       if (!OneValue.is(json)) {
-        return Result.fail(fileProblem.tooLong({ fileName: upload.fileName, part: "Cells" }))
+        return Result.fail(fileProblem.tooLong({ fileName: upload.fileName, sheet: O.none(), part: "Cells" }))
       }
       const [elapsed] = yield* run(
         insertChunk({

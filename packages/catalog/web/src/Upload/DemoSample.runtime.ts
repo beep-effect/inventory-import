@@ -92,7 +92,12 @@ const sampleReceiver = (input: UploadOffer & { readonly registry: AtomRegistry.A
       send: (file) => {
         // The user may have navigated or picked another file while the sample was in flight.
         if (!mayTake()) return
-        sendFile({ progress, file, start: (upload) => start({ ...upload, mayOpen: emptyUploadAddress }) })
+        sendFile({
+          progress,
+          file,
+          sheet: O.none(),
+          start: (upload) => start({ ...upload, mayOpen: emptyUploadAddress })
+        })
       },
       sayProblem: (problem) => {
         if (mayTake()) registry.set(uploadProblem, problem)
