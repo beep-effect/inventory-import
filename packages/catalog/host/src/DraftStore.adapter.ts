@@ -94,7 +94,7 @@ import { $I } from "./internal/identity.ts"
 import { memberNameOf } from "./internal/memberName.ts"
 import { fieldsFromJson, jsonPieces, piece } from "./internal/pieces.ts"
 import { marking, unmarked } from "./internal/projectionMarkers.ts"
-import type { PiecesMoved, StagedPiece } from "./internal/stagedPieces.ts"
+import type { EarlierList, PiecesMoved, StagedPiece } from "./internal/stagedPieces.ts"
 import { ImportScope, UploadAsked, lookedAgain, stagedPieces } from "./internal/stagedPieces.ts"
 import { storageRefused } from "./internal/storage.ts"
 
@@ -234,13 +234,14 @@ declare namespace HeadRow {
 /** Which pieces are read, and what is kept of each range of their rows. */
 type PiecesRead<Kept> = {
   readonly pieces: ReadonlyArray<StagedPiece>
+  readonly earlier: EarlierList
   readonly of: (rows: ReadonlyArray<StagedRow>) => Kept
 }
 /** A stored file: its head, and its rows read a range at a time. */
 type StagedFile = {
   readonly head: O.Option<StagedHead>
   readonly read: <Kept>(
-    read: Pick<PiecesRead<Kept>, "of">
+    read: Omit<PiecesRead<Kept>, "pieces">
   ) => Effect.Effect<ReadonlyArray<Kept>, ScopeError | PiecesMoved>
 }
 /** A file and what is stored beside it, seen at one moment. */
@@ -584,13 +585,18 @@ export const DraftStoreD1 = Layer.effect(
       const scope = yield* scopeOf({ importId: input.asked.importId, staged })
       if (O.isNone(scope)) return O.none()
       const { organizationId } = scope.value
-      const look = Effect.gen(function* () {
+      const look = Effect.fnUntraced(function* (
+        earlier: EarlierList
+      ): Effect.fn.Return<O.Option<FileRead<Kept>>, ScopeError | StorageUnavailable | PiecesMoved> {
         const { file, keys, matchings } = yield* lookAt({ scope: scope.value, staged })
         if (O.isNone(file.head)) return O.none()
         const head = file.head.value
         // An incoming match or SKU edit can introduce a key before its facts are written. So the keys under every
         // column's cells are told from the others, whichever act the review is asked about.
-        const ranges = yield* file.read({ of: input.kept({ head, matchings, keys: HashSet.fromIterable(keys) }) })
+        const ranges = yield* file.read({
+          earlier,
+          of: input.kept({ head, matchings, keys: HashSet.fromIterable(keys) })
+        })
         const split = keysSplitBy({ keys, named: A.flatMap(ranges, ({ named }) => named) })
         return O.some({ organizationId, head, rows: A.flatMap(ranges, ({ kept }) => kept), ...split })
       })

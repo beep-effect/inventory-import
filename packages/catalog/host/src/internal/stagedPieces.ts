@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -118,27 +119,33 @@ declare namespace PieceRows {
 }
 
 /**
- * A piece that was listed is not there any more: the file was staged, or removed, since
+ * The pieces of a file are not those that were listed: the file was staged, or removed, since
  *
- * @see {@link PiecesMoved.Encoded} for the error, which carries nothing
+ * @see {@link PiecesMoved.Encoded} for the `listed` numbers a second look must find again
  * @category errors
  */
 export class PiecesMoved extends S.TaggedError<PiecesMoved, { readonly brand: unique symbol }>($I.id("PiecesMoved"))(
   "PiecesMoved",
-  {},
-  { description: "A piece that was listed is not there any more: the file was staged, or removed, since" }
+  {
+    listed: S.Array(S.Int).pipe(S.annotateKey({ description: "The numbers of the pieces the read began with" }))
+  },
+  { description: "The pieces of a file are not those that were listed: the file was staged, or removed, since" }
 ) {}
 export declare namespace PiecesMoved {
   /**
-   * `PiecesMoved` encoded: its tag alone.
+   * `PiecesMoved` encoded: its tag and the numbers listed.
    *
    * @see {@link PiecesMoved} for the error a reader looks once more on
    * @category models
    */
   export interface Encoded {
     readonly _tag: "PiecesMoved"
+    readonly listed: ReadonlyArray<number>
   }
 }
+
+/** The piece numbers the look before this one listed; none in the first look. */
+export type EarlierList = O.Option<ReadonlyArray<number>>
 
 /** The listed pieces in runs of neighbours, each run no longer than one piece may be: what one statement answers. */
 const rangesOf = (pieces: ReadonlyArray<StagedPiece>) =>
@@ -149,26 +156,34 @@ const rangesOf = (pieces: ReadonlyArray<StagedPiece>) =>
     fits: ({ chars }) => chars <= maxChunkChars
   })
 
-/** Reads the listed pieces a range at a time and gives each range's rows to `of`, whose answers alone are kept. */
+/**
+ * Reads the listed pieces a range at a time and gives each range's rows to `of`, whose answers alone are kept. A list
+ * that is not the one an earlier look began with is refused before a row is read.
+ */
 const readerOf =
   <Asked, E>(find: (range: Ranged<Asked>) => Effect.Effect<ReadonlyArray<PieceRows>, E>) =>
   <Kept>(input: {
     readonly asked: Asked
     readonly pieces: ReadonlyArray<StagedPiece>
+    readonly earlier: EarlierList
     readonly of: (rows: ReadonlyArray<StagedRow>) => Kept
-  }): Effect.Effect<ReadonlyArray<Kept>, E | PiecesMoved> =>
-    Effect.forEach(
+  }): Effect.Effect<ReadonlyArray<Kept>, E | PiecesMoved> => {
+    const all = A.map(input.pieces, ({ seq }) => seq)
+    const moved = PiecesMoved.make({ listed: all })
+    if (O.exists(input.earlier, (earlier) => !Eq.equals(earlier, all))) return Effect.fail(moved)
+    return Effect.forEach(
       rangesOf(input.pieces),
       Effect.fnUntraced(function* (range): Effect.fn.Return<Kept, E | PiecesMoved> {
         const listed = A.map(range, ({ seq }) => seq)
         const found = yield* find({ asked: input.asked, from: A.headNonEmpty(listed), to: A.lastNonEmpty(listed) })
         const there = A.map(found, ({ seq }) => seq)
-        if (!Eq.equals(there, listed)) return yield* PiecesMoved.make({})
+        if (!Eq.equals(there, listed)) return yield* moved
         return input.of(A.flatMap(found, ({ rowsJson }) => rowsJson))
       }),
       // One after another: the text of two ranges is never held together.
       { concurrency: 1 }
     )
+  }
 
 /**
  * The statements that list a file's pieces and the readers of what they listed: for a staged file, and for an upload
@@ -260,19 +275,20 @@ export const stagedPieces = Effect.gen(function* () {
 })
 
 /**
- * Looks at the whole file once more when a listed piece was gone, and refuses the read if one is gone again.
+ * Looks at the whole file once more when a listed piece was gone, and refuses the read unless the second look lists the
+ * same pieces and finds them all.
  *
  * **When to use**
  *
  * Use around the list and the reads together: a staging that ends between them moves the pieces of the upload to the
- * import, where the second look finds them.
+ * import, where the second look finds them under the numbers they had.
  *
  * @category combinators
  */
 export const lookedAgain = <A>(
-  look: Effect.Effect<A, S.SchemaError | D1Error | StorageUnavailable | PiecesMoved>
+  look: (earlier: EarlierList) => Effect.Effect<A, S.SchemaError | D1Error | StorageUnavailable | PiecesMoved>
 ): Effect.Effect<A, S.SchemaError | D1Error | StorageUnavailable> =>
-  look.pipe(
-    Effect.catchTag("PiecesMoved", () => look),
+  look(O.none()).pipe(
+    Effect.catchTag("PiecesMoved", ({ listed }) => look(O.some(listed))),
     Effect.catchTag("PiecesMoved", () => Effect.fail(StorageUnavailable.make({ during: "Read" })))
   )

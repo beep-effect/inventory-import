@@ -14,15 +14,17 @@ import type { D1Error } from "@beep/d1/D1Error"
 import type { Drizzle } from "@beep/d1/Drizzle"
 
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import { DecodedTable } from "@inventory/catalog-domain/Staging/values/DecodedTable.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
+import type { EarlierList, PiecesMoved } from "./stagedPieces.ts"
 import { ImportScope, lookedAgain, stagedPieces } from "./stagedPieces.ts"
 import { storageRefused } from "./storage.ts"
 
@@ -48,9 +50,17 @@ export const stagedOf = Effect.fnUntraced(function* (
       ): Effect.fn.Return<StagedTable, S.SchemaError | D1Error | StorageUnavailable> {
         const head = yield* Draft.stagedHead(draft)
         const asked = ImportScope.make({ organizationId, importId: draft.id })
-        const look = Effect.gen(function* () {
+        const look = Effect.fnUntraced(function* (
+          earlier: EarlierList
+        ): Effect.fn.Return<
+          ReadonlyArray<ReadonlyArray<StagedRow>>,
+          S.SchemaError | D1Error | StorageUnavailable | PiecesMoved
+        > {
           const [listed] = yield* batch([pieces.stored.list(asked)])
-          return yield* pieces.stored.read({ asked, pieces: listed, of: (rows) => rows })
+          // The import was removed after its draft was read. A draft that counts no row may have no piece.
+          const removed = A.isReadonlyArrayEmpty(listed) && draft.rowCount > 0
+          if (removed) return yield* StorageUnavailable.make({ during: "Read" })
+          return yield* pieces.stored.read({ asked, pieces: listed, earlier, of: (rows) => rows })
         })
         const ranges = yield* lookedAgain(look)
         return DecodedTable.make(Struct.assign(head, { rows: A.flatten(ranges) }))

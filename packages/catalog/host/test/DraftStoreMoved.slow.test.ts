@@ -1,8 +1,9 @@
 /**
  * What `DraftStoreD1` answers when the store changes between two of its reads. The pieces of an upload move to the
  * import when it is staged, between the list of the pieces and the reads of their rows: the file is then read from the
- * import, whole. A piece gone again is a refused read, never a shorter file. And a matching stored between a review's
- * two reads leaves the review as it was.
+ * import, whole. The second look must list the pieces the first one did: one that is gone, once or again, is a refused
+ * read, never a shorter file, and so is an import removed before its rows were read. And a matching stored between a
+ * review's two reads leaves the review as it was.
  *
  * @packageDocumentation
  */
@@ -151,24 +152,56 @@ layer(fixture)("D1 draft comparison while the store changes", (it) => {
     })
   )
 
-  it.effect(
-    "refuses the read when a piece is gone in both looks, and never answers a shorter file",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      StorageUnavailable,
-      DraftStore | ImportStore | AfterBatch | SqlClient.SqlClient
-    > {
+  // Breaks when `lookedAgain` does not hand the first list to the second look, or `readerOf` does not compare the two.
+  it.effect.each([
+    { what: "in the first look alone", key: "32", gone: [2] },
+    { what: "in both looks", key: "34", gone: [2, 1] }
+  ])(
+    "refuses the read when a piece is gone $what, and never answers a shorter file",
+    Effect.fnUntraced(function* ({
+      gone,
+      key
+    }): Effect.fn.Return<void, StorageUnavailable, DraftStore | ImportStore | AfterBatch | SqlClient.SqlClient> {
       const drafts = yield* DraftStore
       const sql = yield* SqlClient.SqlClient
       const { next } = yield* AfterBatch
-      const upload = yield* sentUp("10000000-0000-4000-8000-000000000032")
+      const upload = yield* sentUp(`10000000-0000-4000-8000-0000000000${key}`)
       const drop = (seq: number): Effect.Effect<void> =>
         sql`DELETE FROM importUploadChunk WHERE uploadId = ${upload.id} AND seq = ${seq}`.pipe(
           Effect.asVoid,
           Effect.orDie
         )
-      MutableRef.set(next, [drop(2), drop(1)])
+      MutableRef.set(next, A.map(gone, drop))
       const refused = yield* drafts.compared(pendingOf(upload)).pipe(Effect.flip, Effect.orDie)
+      expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
+      expect(MutableRef.get(next)).toEqual([])
+    })
+  )
+
+  // The first breaks when `Imports.table` takes an empty list for a file with no row, the second when it does and the
+  // two looks are not compared.
+  it.effect.each([
+    { what: "after its draft was read", key: "35", pause: false },
+    { what: "after its pieces were listed", key: "36", pause: true }
+  ])(
+    "refuses the file of an import removed $what, and never answers an empty one",
+    Effect.fnUntraced(function* ({
+      key,
+      pause
+    }): Effect.fn.Return<void, StorageUnavailable | StagedTable, ImportStore | AfterBatch | SqlClient.SqlClient> {
+      const imports = yield* ImportStore
+      const sql = yield* SqlClient.SqlClient
+      const { next } = yield* AfterBatch
+      const upload = yield* sentUp(`10000000-0000-4000-8000-0000000000${key}`)
+      const stage = yield* staging(upload)
+      yield* stage
+      const found = yield* imports.find(upload.id, organizationId)
+      const draft = yield* Effect.fromOption(found).pipe(Effect.orDie)
+      const stored = yield* imports.table(draft, organizationId)
+      expect(stored).toEqual(whole)
+      const removal = sql`DELETE FROM importChunk WHERE importId = ${upload.id}`.pipe(Effect.asVoid, Effect.orDie)
+      yield* pause ? Effect.sync(() => MutableRef.set(next, [removal])) : removal
+      const refused = yield* imports.table(draft, organizationId).pipe(Effect.flip)
       expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
       expect(MutableRef.get(next)).toEqual([])
     })

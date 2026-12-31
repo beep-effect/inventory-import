@@ -958,7 +958,7 @@ export const importsEndpoints = Effect.gen(function* () {
   }): Effect.fn.Return<StagedTable, ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
-    return yield* imports.table(draft, actor.organizationId)
+    return yield* unlessRemoved({ actor, draft, read: imports.table(draft, actor.organizationId) })
   })
 
   // Asked from the rows alone, so a page loaded again while an import is written is answered at once.
@@ -1045,7 +1045,8 @@ export const importsEndpoints = Effect.gen(function* () {
       label: O.map(row.part, String),
       reason: sayOutcomeReason(words)(row.reason)
     }))
-    const csv = notImportedCsv({ table: yield* imports.table(draft, actor.organizationId), rows, words })
+    const table = yield* unlessRemoved({ actor, draft, read: imports.table(draft, actor.organizationId) })
+    const csv = notImportedCsv({ table, rows, words })
     const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(csv)))
     const hex = yield* S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(digest)).pipe(
       ownValue("Imports.download: the CSV hash could not be encoded as hex")
