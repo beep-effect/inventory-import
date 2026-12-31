@@ -976,6 +976,19 @@ const takeUp = Effect.fnUntraced(function* ({
   }
 })
 
+/** Shows the review a save brought, unless one that landed meanwhile holds a later act: that act would be taken back. */
+const showUnlessOlder = ({
+  registry,
+  id,
+  read
+}: Pick<QueueOf, "registry" | "id"> & { readonly read: ReviewRead }): void => {
+  const isOlder = registry.get(importReviewOf(id)).pipe(
+    AsyncResult.value,
+    O.exists(({ place }) => place.change > read.place.change)
+  )
+  if (!isOlder) registry.set(importReviewOf(id), read)
+}
+
 /**
  * Asks again for what a saved act changed besides the review, which its save brought. The review is asked for as well
  * where a request for it is still out, whose answer can be from before the act and would take the act's row back, and
@@ -1391,7 +1404,7 @@ const runQueue = apiRuntime.fn<Input>()(
         .pipe(numberedReview({ registry, id }), Effect.exit)
       if (!stillHere()) return
       if (Exit.isFailure(read)) return askAfterFailedRead({ registry, id, key, cause: read.cause })
-      registry.set(importReviewOf(id), read.value)
+      showUnlessOlder({ registry, id, read: read.value })
       yield* letGoReadBack({ registry, id, key })
       askAfterSave({ registry, id, left, isBehind: read.value.place.change < change })
     })

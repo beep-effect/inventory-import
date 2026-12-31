@@ -713,3 +713,31 @@ it.effect.each([
     expect(waits).toEqual([0, 1, 0, 1, 0])
   })
 )
+
+it.effect(
+  "does not take a colleague's later decision off the page where its own read lands after a newer review",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* page.pressed(2)
+    yield* page.decided(9)
+    page.registry.refresh(importReviewOf(importId))
+    yield* settle
+    yield* page.landLast
+    expect([shown(page.registry).change, page.isOut(9)]).toEqual([O.some(2), true])
+    yield* page.land
+    // Breaks when the save shows its own read whatever is on screen: row 9 is undecided again.
+    expect([shown(page.registry).change, page.isOut(9)]).toEqual([O.some(2), true])
+    yield* Ref.set(page.failure, serverBroke)
+    yield* Ref.set(page.lost, true)
+    yield* page.land
+    expect({ ...said(page), ninth: page.isOut(9) }).toEqual({
+      notSaved: 0,
+      holding: 0,
+      isOut: true,
+      sent: 1,
+      ninth: true
+    })
+  })
+)
