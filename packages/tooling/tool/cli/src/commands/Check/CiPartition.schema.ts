@@ -47,6 +47,7 @@ export const PartitionId = LiteralKit([
   "rest-short",
   "rest-docs",
   "rest-app",
+  "app-tests-second",
   "rest-app-companions",
   "rest-agent-record",
   "laws-promises",
@@ -112,6 +113,7 @@ export declare namespace PartitionId {
     | "rest-short"
     | "rest-docs"
     | "rest-app"
+    | "app-tests-second"
     | "rest-app-companions"
     | "rest-agent-record"
     | "laws-promises"
