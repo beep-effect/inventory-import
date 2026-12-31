@@ -33,7 +33,7 @@ Steps 1, 2 and 3 can start now and at the same time. No running lane owns the co
 | 4 | Nothing more, step 6 is in `main` | Step 5, which appends the fourth browser migration |
 | 5 to 9 | Step 8, and [pull request 2553](https://github.com/beep-effect/inventory-import/pull/2553), the follow-up of step 7 | Step 8 |
 
-Step 5 waits for the last step of the sharing goal for two reasons. Sharing step 7 is the last to change the page's files. And steps 5 and 6 change words that the `offline-import-draft` journey waits for, while the last steps of both running goals still need that journey to pass.
+Step 5 waited for the last step of the sharing goal for two reasons. Sharing step 7 was the last to change the page's files. And steps 5 and 6 change words that the `offline-import-draft` journey waits for, which the last steps of the feed goal and the sharing goal needed to pass. Both goals are closed, so step 5 can start.
 
 Benjamin answered the packet's three questions on 2026-12-29, so no step waits for them. If step 7 finds that a file within the reader's limits cannot be held, step 8 waits for his answer to that.
 
