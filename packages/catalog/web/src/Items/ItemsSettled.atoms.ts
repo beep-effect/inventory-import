@@ -41,6 +41,16 @@ const organizationShown = Atom.map(
 )
 
 /**
+ * How many imports and take-backs have finished with the items of the organization on screen: none until told. Each
+ * screen that follows it compares with the last count it saw itself.
+ *
+ * @category constants
+ */
+export const settledCount: Atom.Atom<O.Option<number>> = Atom.readable((get) =>
+  O.flatMap(get(organizationShown), (organizationId) => AsyncResult.value(get(settledCountOf(organizationId))))
+)
+
+/**
  * Follows the organization's finished imports and take-backs while the Items page is open, and asks for the page's
  * rows and its filters' values once more for each. The page mounts it; it holds no value.
  *
@@ -58,22 +68,14 @@ const organizationShown = Atom.map(
  * @category constants
  */
 export const itemsSettledFollowed: Atom.Atom<void> = Atom.readable((get) => {
-  O.map(get(organizationShown), (organizationId) =>
-    get.subscribe(
-      settledCountOf(organizationId),
-      (read) => {
-        read.pipe(
-          AsyncResult.value,
-          O.map((settled) => {
-            const before = get.registry.get(lastSeen)
-            get.registry.set(lastSeen, O.some(settled))
-            if (O.exists(before, (count) => count !== settled))
-              invalidate([...catalogKeys.items, ...catalogKeys.itemFacets])
-          })
-        )
-      },
-      { immediate: true }
-    )
+  get.subscribe(
+    settledCount,
+    O.map((settled) => {
+      const before = get.registry.get(lastSeen)
+      get.registry.set(lastSeen, O.some(settled))
+      if (O.exists(before, (count) => count !== settled)) invalidate([...catalogKeys.items, ...catalogKeys.itemFacets])
+    }),
+    { immediate: true }
   )
 })
 

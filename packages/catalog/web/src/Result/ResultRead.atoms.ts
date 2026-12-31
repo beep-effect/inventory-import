@@ -230,7 +230,7 @@ const modelAnswerOf = perKey((id: ImportId) =>
         )
       )
     },
-    { reactivityKeys: catalogKeys.import(id), keep: "Page" }
+    { reactivityKeys: catalogKeys.importRead(id), keep: "Page" }
   )
 )
 

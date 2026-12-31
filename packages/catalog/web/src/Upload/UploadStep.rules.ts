@@ -8,8 +8,8 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import type { OpenImportLine } from "@inventory/catalog-contract/Import/values/OpenImportLine.value"
 import type { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 import type { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
 
@@ -44,20 +44,20 @@ export const stoppedOf = (saved: O.Option<SavedProgress>): O.Option<Stopped> =>
  */
 export const continueOffered = (input: {
   readonly stopped: O.Option<Stopped>
-  readonly views: ReadonlyArray<{ readonly fileName: string; readonly createdAt: DateTime.Utc }>
+  readonly lines: ReadonlyArray<{ readonly fileName: string; readonly createdAt: DateTime.Utc }>
   readonly busy: boolean
   readonly canImport: boolean
 }): boolean => {
   const landed = O.exists(input.stopped, ({ file, savedAt }) =>
     A.some(
-      input.views,
-      (view) => view.fileName === file.name && DateTime.isGreaterThanOrEqualTo(view.createdAt, savedAt)
+      input.lines,
+      (line) => line.fileName === file.name && DateTime.isGreaterThanOrEqualTo(line.createdAt, savedAt)
     )
   )
   return O.isSome(input.stopped) && !landed && !input.busy && input.canImport
 }
 
-const wroteItems = (event: ImportView["history"][number]): boolean =>
+const wroteItems = (event: OpenImportLine["history"][number]): boolean =>
   ImportEvent.guards.Confirmed(event) && event.created + event.updated > 0
 
 /**
@@ -66,9 +66,9 @@ const wroteItems = (event: ImportView["history"][number]): boolean =>
  *
  * @category predicates
  */
-export const removeOffered = ({ createdRows, history }: Pick<ImportView, "createdRows" | "history">): boolean => {
+export const removeOffered = ({ itemsStored, history }: Pick<OpenImportLine, "itemsStored" | "history">): boolean => {
   const sinceTakenBack = A.takeWhile(A.reverse(history), (event) => !ImportEvent.guards.TakenBack(event))
-  return A.isReadonlyArrayEmpty(createdRows) && !A.some(sinceTakenBack, wroteItems)
+  return !itemsStored && !A.some(sinceTakenBack, wroteItems)
 }
 
 /**
@@ -83,7 +83,7 @@ export const removeOffered = ({ createdRows, history }: Pick<ImportView, "create
  *
  * @category getters
  */
-export const removalNote = (history: ImportView["history"]): RemovalNote => {
+export const removalNote = (history: OpenImportLine["history"]): RemovalNote => {
   if (!A.some(history, wroteItems)) return RemovalNote.cases.NothingImported.make({})
   const told = A.filter(history, (event) => ImportEvent.guards.TakenBack(event) || wroteItems(event))
   if (!O.exists(A.last(told), ImportEvent.guards.TakenBack)) return RemovalNote.cases.StillImported.make({})

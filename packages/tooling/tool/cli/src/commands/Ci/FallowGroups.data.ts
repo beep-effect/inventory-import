@@ -425,6 +425,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Import/values/ImportListQuery.value.ts",
       "src/Import/values/ImportNotice.value.ts",
       "src/Import/values/MovesJson.value.ts",
+      "src/Import/values/OpenDraft.value.ts",
       "src/Import/values/PastImportListQuery.value.ts",
       "src/Import/values/WithdrawnActs.value.ts",
       "src/Suggestion/Suggestions.handler.ts"

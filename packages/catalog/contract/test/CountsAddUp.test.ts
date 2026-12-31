@@ -152,7 +152,7 @@ describe("the import's counts", () => {
     },
     {
       refused: "a negative count of older open imports",
-      decode: OpenImports.decodeEffect({ views: [], older: -1 })
+      decode: OpenImports.decodeEffect({ imports: [], older: -1 })
     },
     {
       refused: "a confirm that created a negative number of items",

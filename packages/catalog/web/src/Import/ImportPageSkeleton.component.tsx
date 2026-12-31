@@ -16,11 +16,14 @@ import { ReviewStepSkeleton } from "../Review/ReviewStepSkeleton.component.tsx"
 import { ImportStep } from "./values/ImportStep.value.ts"
 
 /**
- * The step on its way, and the file's name once the import is loaded.
+ * The step on its way, and the file's name and size once the page knows them.
  *
  * @category models
  */
-export type ImportPageSkeletonProps = { readonly step: ImportStep; readonly fileName: O.Option<string> }
+export type ImportPageSkeletonProps = {
+  readonly step: ImportStep
+  readonly file: O.Option<{ readonly fileName: string; readonly rowCount: number }>
+}
 
 /**
  * The skeleton of the step on its way: the review's with the file's title once it is known, Match's, or the result's
@@ -36,9 +39,12 @@ export function ImportPageSkeleton(props: ImportPageSkeletonProps) {
   return ImportStep.match(props.step, {
     review: () => (
       <ReviewStepSkeleton
-        {...O.match(props.fileName, {
-          onNone: () => ({}),
-          onSome: (fileName) => ({ title: sayReview(ReviewScreen.cases.Title.make({ fileName })) })
+        {...O.match(props.file, {
+          onNone: () => ({ reading: sayReview(ReviewScreen.cases.ReadingImport.make({})) }),
+          onSome: ({ fileName, rowCount }) => ({
+            title: sayReview(ReviewScreen.cases.Title.make({ fileName })),
+            reading: sayReview(ReviewScreen.cases.ReadingRows.make({ fileName, count: rowCount }))
+          })
         })}
       />
     ),

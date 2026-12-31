@@ -21,7 +21,6 @@ import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecisi
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { openImports, pastImports, reopenImport, takeBackImport } from "@inventory/catalog-web/Import/Imports.atoms"
-import { putView } from "@inventory/catalog-web/Import/Imports.runtime"
 import { itemsPage } from "@inventory/catalog-web/Items/Items.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
@@ -42,27 +41,6 @@ vi.hoisted(() => {
     })
   })
 })
-
-it.effect(
-  "an answer never replaces a view of a later change",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const registry = yield* registryOnTestClock({
-      ...registryStart,
-      endpoints: { imports: { get: () => Effect.succeed(viewAt({ change: 1 })) } }
-    })
-    const read = importViewOf(importId)
-    registry.mount(read)
-    yield* settle
-    // A colleague's decision moves the change.
-    const held = viewAt({ change: 8 })
-    registry.set(read, held)
-    putView({ registry, view: viewAt({ change: 5 }) })
-    expect(read.peek(registry)).toEqual(O.some(held))
-    const later = viewAt({ change: 9 })
-    putView({ registry, view: later })
-    expect(read.peek(registry)).toEqual(O.some(later))
-  })
-)
 
 it.effect(
   "a Result refresh waits for this import's take-back before it asks the server to recover a cut-off write",
@@ -218,7 +196,7 @@ it.effect(
           open: () =>
             Effect.sync(() => {
               openReads += 1
-              return OpenImports.make({ views: [], older: 0 })
+              return OpenImports.make({ imports: [], older: 0 })
             }),
           // Sent as the browser keeps it when the page is left (`keepalive`), like the take-back.
           reopen: ({ params }) =>

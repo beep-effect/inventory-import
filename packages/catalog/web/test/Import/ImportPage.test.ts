@@ -28,6 +28,7 @@ import { vi } from "vitest"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import type { PressStanding } from "@inventory/catalog-contract/Import/values/PressStanding.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
@@ -58,7 +59,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { emptyTable } from "../support/catalog.ts"
-import { importNo, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import { importNo, lineAt, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
 import { modelWorld } from "../support/modelWorld.ts"
 import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
 import { rendered } from "../support/render.ts"
@@ -455,14 +456,17 @@ describe("the import page", () => {
       const reader = yield* Effect.fromOption(memberOf({ ...memberStart, id: "mem_dana", account: "mem_dana" }))
       const model = yield* modelWorld({ importId: id, table: emptyTable, owner, members: [owner, reader] })
       const client = yield* model.memberAs(reader)
-      const card = yield* pageStart
+      const opened = yield* pageStart
+      const card = lineAt({ id, fileName: opened.fileName, change: pressOf(opened.press).seen })
       const commands: Array<string> = []
       const sender = yield* registryOnTestClock({
         ...registryStart,
         endpoints: {
           imports: {
             open: () =>
-              Effect.sync(() => OpenImports.make({ views: A.isReadonlyArrayEmpty(commands) ? [card] : [], older: 0 })),
+              Effect.sync(() =>
+                OpenImports.make({ imports: A.isReadonlyArrayEmpty(commands) ? [card] : [], older: 0 })
+              ),
             remove: ({ params, payload }) =>
               model.server
                 .RemoveImport({ importId: params.id, seen: payload.seen }, { commandId: payload.commandId })
@@ -494,7 +498,7 @@ describe("the import page", () => {
       const initial = yield* AtomRegistry.getResult(page.registry, importMatching.shown(id))
       expect(State.guards.Open(initial.state)).toBe(true)
       const listed = yield* AtomRegistry.getResult(sender, openImports)
-      expect(listed.views).toEqual([card])
+      expect(listed.imports).toEqual([card])
       // The sender is on Upload. Leave the other registry's Review address in place when its screen is drawn.
       const reviewAddress = window.location.search
       yield* Effect.acquireUseRelease(
@@ -515,7 +519,7 @@ describe("the import page", () => {
       expect(breadcrumb()).toEqual(O.none())
       expect(page.server.current.reads).toBe(reads)
       const remaining = yield* AtomRegistry.getResult(sender, openImports)
-      expect(remaining.views).toEqual([])
+      expect(remaining.imports).toEqual([])
       const entries = yield* client.ImportStatus.list(id, { atLeast: [] })
       expect(commands).toHaveLength(1)
       const removals = A.filter(entries.entries, ({ event }) => ImportRemoved.Event.is(event))

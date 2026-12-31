@@ -78,6 +78,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { unsafeAssert } from "@beep/unsafe-assert"
 
 import { ImportView, PastImportList } from "@inventory/catalog-contract/Import/Import.read"
+import { OpenImportLine } from "@inventory/catalog-contract/Import/values/OpenImportLine.value"
 import { ItemFacets, ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -418,6 +419,20 @@ export const viewAt = (parts: Partial<ImportView>): ImportView =>
     history: [],
     // No match took anything back, unless the test says otherwise.
     takenBack: [],
+    ...parts
+  })
+
+/** An open import as the first screen's list names it: never confirmed, unless the test says otherwise. */
+export const lineAt = (parts: Partial<OpenImportLine>): OpenImportLine =>
+  OpenImportLine.make({
+    id: importId,
+    fileName: "items.csv",
+    startedBy: "Dana Whitfield",
+    createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
+    rowCount: 0,
+    change: 0,
+    history: [],
+    itemsStored: false,
     ...parts
   })
 

@@ -25,9 +25,10 @@ import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { Draft } from "../Import/values/Draft.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
+import { OpenDraft } from "../Import/values/OpenDraft.value.ts"
 import { SavedDecisionRow, StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
 import type { TwinParts } from "./memoryState.ts"
-import { ChoicesJson, sameDraft } from "./memoryState.ts"
+import { ChoicesJson, createdRowsOf, sameDraft } from "./memoryState.ts"
 
 /**
  * Build the in-memory operations that read review drafts.
@@ -53,7 +54,7 @@ export const memoryDrafts = ({
   const listOpen: ImportStoreShape["listOpen"] = Effect.fn("ImportStore.listOpen")(function* ({
     organizationId,
     limit
-  }: ImportListQuery): Effect.fn.Return<{ readonly drafts: ReadonlyArray<Draft>; readonly total: number }> {
+  }: ImportListQuery): Effect.fn.Return<{ readonly drafts: ReadonlyArray<OpenDraft>; readonly total: number }> {
     const state = yield* Ref.get(ref)
     const open = A.reverse(
       A.sort(
@@ -67,7 +68,13 @@ export const memoryDrafts = ({
         Order.mapInput(DateTime.Order, (entry: MemDraft) => entry.draft.createdAt)
       )
     )
-    return { drafts: A.map(A.take(open, limit), (entry) => entry.draft), total: open.length }
+    const drafts = A.map(A.take(open, limit), ({ draft }) =>
+      OpenDraft.make({
+        draft,
+        itemsStored: A.isReadonlyArrayNonEmpty(createdRowsOf(state, organizationId, draft.id))
+      })
+    )
+    return { drafts, total: open.length }
   })
   const decisions: ImportStoreShape["decisions"] = dual(2, (self: string, organizationId: OrganizationId) => {
     const perform: {

@@ -26,6 +26,7 @@ import { ImportResult } from "./values/ImportResult.value.ts"
 import { ImportStatus } from "./values/ImportStatus.value.ts"
 import { MappingChoice } from "./values/MappingChoice.value.ts"
 import { MatchTakeBack } from "./values/MatchTakeBack.value.ts"
+import { OpenImportLine } from "./values/OpenImportLine.value.ts"
 import { PastImport } from "./values/PastImport.value.ts"
 import { Proposal } from "./values/Proposal.value.ts"
 import { RowReason } from "./values/RowReason.value.ts"
@@ -186,8 +187,8 @@ export declare namespace ImportView {
 }
 
 /**
- * How many open imports the first screen is sent in full. Each one is sent with its review worked out (the same
- * review the screen runs, over every row of the file), so the list is capped and the rest are only counted.
+ * How many open imports the first screen lists. The rest are only counted: the screen asks for the count of rows left
+ * to decide of each one listed, and the server works that count out over every row of the file.
  *
  * @category constants
  */
@@ -196,18 +197,22 @@ export const openImportsShown = 5
 /**
  * The organization's imports open for review, so the first screen can offer to continue or remove each
  *
- * @see {@link OpenImports.Encoded} for the `views` and `older` fields
+ * **Details**
+ *
+ * How many rows of each are left to decide is not here: that count is read with the import (`ImportView.progress`).
+ *
+ * @see {@link OpenImports.Encoded} for the `imports` and `older` fields
  * @category models
  */
 export class OpenImports extends S.Opaque<OpenImports, { readonly brand: unique symbol }>()(
   S.Struct({
-    views: S.Array(ImportView)
+    imports: S.Array(OpenImportLine)
       .check(S.isMaxLength(openImportsShown))
       .annotateKey({
         description: `The open imports, newest first, at most ${openImportsShown}`
       }),
     older: S.Natural.annotateKey({
-      description: "How many more open imports there are, older than those in views. Zero when every one is shown"
+      description: "How many more open imports there are, older than those in imports. Zero when every one is listed"
     })
   }).pipe(
     $I.annotate("OpenImports", {
@@ -222,11 +227,11 @@ export declare namespace OpenImports {
   /**
    * `OpenImports` on the wire.
    *
-   * @see {@link OpenImports} for the schema that checks the `views` and `older` fields
+   * @see {@link OpenImports} for the schema that checks the `imports` and `older` fields
    * @category models
    */
   export interface Encoded {
-    readonly views: ReadonlyArray<ImportView.Encoded>
+    readonly imports: ReadonlyArray<OpenImportLine.Encoded>
     readonly older: number
   }
 }

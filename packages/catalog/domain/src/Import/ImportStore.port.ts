@@ -30,6 +30,7 @@ import { $I } from "../internal/identity.ts"
 import type { Draft } from "./values/Draft.value.ts"
 import type { FailedWrite } from "./values/FailedWrite.value.ts"
 import type { ImportListQuery } from "./values/ImportListQuery.value.ts"
+import type { OpenDraft } from "./values/OpenDraft.value.ts"
 import type { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
@@ -676,11 +677,12 @@ export interface ImportStoreShape {
   }
   /**
    * The organization's open imports, newest first, at most `limit` of them, and how many are open in all, so the
-   * first screen can say how many it left out.
+   * first screen can say how many it left out. Each says whether an item it created is still stored, and no file's rows
+   * are read for it.
    */
   readonly listOpen: (
     query: ImportListQuery
-  ) => Effect.Effect<{ readonly drafts: ReadonlyArray<Draft>; readonly total: number }, StorageUnavailable>
+  ) => Effect.Effect<{ readonly drafts: ReadonlyArray<OpenDraft>; readonly total: number }, StorageUnavailable>
   /**
    * The organization's imports that were confirmed at least once, last confirmed first, at most `limit`, each
    * with how many items in the system came from it now, and how many such imports there are in all.

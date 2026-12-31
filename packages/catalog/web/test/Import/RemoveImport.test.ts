@@ -23,7 +23,7 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { confirmedImports } from "@inventory/catalog-web/Activity/PastImports.atoms"
-import { importTableOf, openWorkbookOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { importTableOf, importViewOf, openWorkbookOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { OpenWorkbook } from "@inventory/catalog-web/Import/values/OpenWorkbook.value"
 import { settle, testTime } from "@inventory/client/TestWorld"
@@ -33,7 +33,7 @@ import { settle, testTime } from "@inventory/client/TestWorld"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { emptyTable } from "../support/catalog.ts"
-import { importNo, viewAt } from "../support/catalog.ts"
+import { importNo, lineAt, viewAt } from "../support/catalog.ts"
 import { removalWorld } from "../support/removal.ts"
 
 // Removing reads the browser's address (it leaves one that names the import: `RemoveImportAddress.test.ts`); here it
@@ -51,13 +51,8 @@ type Remove = (request: {
 /** A server with two open imports; `remove` answers as the test says, on `time` (the test's clock). */
 const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<never> }) => {
   const { remove, time } = options
-  const first = viewAt({
-    id: importNo(21),
-    change: 1,
-    fileName: "a.csv",
-    press: O.some(PressPicture.make({ seen: 4, shown: "" }))
-  })
-  const second = viewAt({ id: importNo(22), change: 1, fileName: "b.csv" })
+  const first = lineAt({ id: importNo(21), change: 4, fileName: "a.csv" })
+  const second = lineAt({ id: importNo(22), change: 1, fileName: "b.csv" })
   // An import removed, or found already gone, is no longer in the list the server answers (`gone`).
   const asked = { open: 0, past: 0, table: 0, gone: MutableHashSet.empty<ImportId>() }
   return removalWorld({
@@ -69,7 +64,7 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
         Effect.sync(() => {
           asked.open++
           return OpenImports.make({
-            views: A.filter([first, second], (view) => !MutableHashSet.has(asked.gone, view.id)),
+            imports: A.filter([first, second], (line) => !MutableHashSet.has(asked.gone, line.id)),
             older: 0
           })
         }),
@@ -98,7 +93,7 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
       const listed = () =>
         page.registry.get(openImports).pipe(
           AsyncResult.value,
-          O.map((list) => A.map(list.views, (view) => view.fileName))
+          O.map((list) => A.map(list.imports, (line) => line.fileName))
         )
       return { ...page, asked, listed }
     })
@@ -179,6 +174,12 @@ describe("removing an open import", () => {
         })
       )
       yield* settle
+      // A count has told of a later change than the list did. The person was asked with the list's history, so the
+      // press names the list's change, and the server gets to refuse it.
+      t.registry.set(
+        importViewOf(t.first.id),
+        viewAt({ id: t.first.id, change: 9, press: O.some(PressPicture.make({ seen: 9, shown: "" })) })
+      )
       const removal = removeImportOf(t.first.id)
       t.registry.mount(removal)
       t.registry.set(removal, t.first)
@@ -249,8 +250,8 @@ describe("removing an open import", () => {
           })
         })
       )
-      for (const view of [t.first, t.second]) {
-        t.registry.set(openWorkbookOf(view.id), book)
+      for (const line of [t.first, t.second]) {
+        t.registry.set(openWorkbookOf(line.id), book)
       }
       yield* t.press(t.first)
       yield* settle
