@@ -13,6 +13,7 @@ import * as Result from "effect/Result"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { unitsToDecimal } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -67,7 +68,12 @@ export const reviewDraft = (input: {
   const columnsAt = columnsUpTo(input)
   return O.match(compared.table, {
     // No file held for the import: no column to choose, so no choices, and no row to review.
-    onNone: () => ({ current: nothingReviewed, choices: A.empty<MappingChoice>(), columnsAt }),
+    onNone: () => ({
+      current: nothingReviewed,
+      choices: A.empty<MappingChoice>(),
+      decisions: noDecisions,
+      columnsAt
+    }),
     onSome: (table) => {
       const choices = choicesAt({ head: StagedHead.make(table), columnsAt })
       // Each row's decision, carried as every review carries the stored ones: a lossless fix nobody took held back.
@@ -86,10 +92,13 @@ export const reviewDraft = (input: {
         decisions,
         itemsOf: itemsOfRow
       })
-      return { current, choices, columnsAt }
+      return { current, choices, decisions, columnsAt }
     }
   })
 }
+
+/** The decisions on no row. */
+const noDecisions: SavedDecisions = {}
 
 /** The review of no file: no column matched, no row, every count none and every sum nothing. */
 const nothingReviewed = Review.make({

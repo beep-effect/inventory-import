@@ -1,6 +1,6 @@
 /**
  * How the import endpoints (Confirm, Take back, Remove, and the reopen they depend on, and a request for suggestions)
- * record their command in the catalog's model, as the signed-in person, what a press names, and what the model holds of
+ * record their command in the catalog's model, as the signed-in person, the review a press is judged by, and what the model holds of
  * an import. Each send waits until `DraftRows` has written the event, so the view the endpoint answers names the
  * import's new last change. The one thing not to break: the model alone decides whether a press stands, and every send
  * carries the press's own command id, so a press sent again is answered with the first receipt.
@@ -12,7 +12,9 @@ import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 
-import type { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
+import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -21,7 +23,10 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ConfirmStillSaving } from "../Confirm/ConfirmStillSaving.rejection.ts"
 import type { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
+import type { DraftCompared } from "../Draft/DraftStore.port.ts"
+import type { Review } from "../Review/Review.rules.ts"
 import { $I } from "../internal/identity.ts"
+import type { Change } from "../values/Change.value.ts"
 import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, StillBeingTakenBack } from "./Import.rejection.ts"
 import type { ConfirmPlanExpired, NotWhatWasShown, PlanBehind } from "./commands/ConfirmImport.command.ts"
 import type { HasItemsInForce } from "./commands/RemoveImport.command.ts"
@@ -90,7 +95,27 @@ export type RemoveRefused =
   | StillBeingTakenBack
 
 /**
- * The import's commands as the endpoints send them, and what a press names.
+ * One review of an import, with everything it was worked out from in the same read.
+ *
+ * **Details**
+ *
+ * `change` is the last change its stored rows had reached. `decisions` are carried as every review carries them, a
+ * lossless fix nobody took held back. `compared` is given to a review whole: it answers a typed SKU that is stored
+ * under no cell of the file only by its `takenKeys`.
+ *
+ * @category models
+ */
+export type ReviewedImport = {
+  readonly change: Change
+  readonly table: StagedTable
+  readonly compared: Omit<DraftCompared, "table">
+  readonly choices: ReadonlyArray<MappingChoice>
+  readonly decisions: SavedDecisions
+  readonly current: Review
+}
+
+/**
+ * The import's commands as the endpoints send them, and the review a press is judged by.
  *
  * @category services
  */
@@ -110,13 +135,10 @@ export interface ImportCommandsShape {
     readonly importId: ImportId
   }) => Effect.Effect<O.Option<string>, StorageUnavailable>
   /**
-   * What a press of the import names now: the last change `DraftRows` wrote, and what a confirm would do. None when
-   * it could not be read.
+   * The import reviewed once, as a confirm would be planned from now. An import whose rows or file cannot be read fails
+   * `StorageUnavailable`, never answers a review of nothing.
    */
-  readonly press: (input: {
-    readonly importId: ImportId
-    readonly actor: Member
-  }) => Effect.Effect<O.Option<PressPicture>>
+  readonly reviewed: (input: { readonly importId: ImportId }) => Effect.Effect<ReviewedImport, StorageUnavailable>
   /**
    * Waits for `DraftRows` to reach the import's last change (at most 10 seconds), stages the plan under `commandId`
    * and sends `ConfirmImport` under it. A resend under the same id is answered with the first receipt. `NotOpen`

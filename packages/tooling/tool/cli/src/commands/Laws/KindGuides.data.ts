@@ -106,10 +106,7 @@ export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
     copy: O.some("packages/catalog/domain/src/Review/Deciding.decision.ts"),
     laws: [...blockLaws]
   }),
-  reference: KindGuide.make({
-    copy: O.some("packages/catalog/domain/src/Review/ItemsOfRow.reference.ts"),
-    laws: [...blockLaws]
-  }),
+  reference: KindGuide.make({ laws: [...blockLaws] }),
   context: KindGuide.make({
     copy: O.some("packages/catalog/domain/src/Actor/Actor.context.ts"),
     laws: [...placed]

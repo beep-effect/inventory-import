@@ -20,8 +20,7 @@
     // replayed until one of them changes, or the limits its vitest config takes from the root: an edit to
     // a handler, a store or a rule of this package that the commands do not import does not run the proofs again.
     // The catalog contract transit covers runtime schemas the proof imports, including RowDecision through FlagsText.
-    // A handler's own default is a `.reference.ts`
-    // (`Review/ItemsOfRow.reference.ts`), never a `.context.ts` (Benjamin, 2026-11-26, and again on 2026-11-27).
+    // A handler's own default is a `.reference.ts`, never a `.context.ts` (Benjamin, 2026-11-26, and again on 2026-11-27).
     "prove": {
       "dependsOn": [
         "@inventory/patches#patches:installed",

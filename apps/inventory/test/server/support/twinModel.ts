@@ -188,14 +188,14 @@ export const ImportCommandsOverTwins = Layer.effect(
     })
     const known: ImportCommandsShape["known"] = hosted.known
     const confirmInForce: ImportCommandsShape["confirmInForce"] = hosted.confirmInForce
-    const press: ImportCommandsShape["press"] = hosted.press
+    const reviewed: ImportCommandsShape["reviewed"] = hosted.reviewed
     const heldConfirm: ImportCommandsShape["heldConfirm"] = hosted.heldConfirm
     const confirmWaits: ImportCommandsShape["confirmWaits"] = hosted.confirmWaits
     const remove: ImportCommandsShape["remove"] = hosted.remove
     return ImportCommands.of({
       known,
       confirmInForce,
-      press,
+      reviewed,
       confirm,
       takeBack,
       heldConfirm,

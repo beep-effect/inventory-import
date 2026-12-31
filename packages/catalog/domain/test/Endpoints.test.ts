@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, layer } from "@effect/vitest"
+import { describe, expect, layer, vi } from "@effect/vitest"
 import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
@@ -82,7 +82,7 @@ import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultS
 import { StoredEvent } from "@inventory/catalog-domain/Draft/values/StoredEvent.value"
 import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
-import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
+import type { ImportCommandsShape, ReviewedImport } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportListStoreMemory } from "@inventory/catalog-domain/Import/ImportListStore.memory"
 import { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
@@ -542,7 +542,7 @@ describe("an import, over the twins", () => {
 
 layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it) => {
   it.effect(
-    "restarts the sparse view when a write lands between reading the draft and its decisions",
+    "restarts the sparse view when a write lands between reading the draft and its review",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | DraftBusy
@@ -554,30 +554,27 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
       | StorageUnavailable,
       Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef | InstrumentedImports
     > {
-      const inner = yield* ImportStore
+      const inner = yield* ImportCommands
       const memory = yield* CatalogMemoryRef
       const fixture = yield* InstrumentedImports
       const staged = yield* stage(tableOf({ fileName: "raced-read.csv", lines: fiveLines })).pipe(as(marcus))
       const calls = yield* Ref.make(0)
       const alwaysRacing = yield* Ref.make(false)
-      const decisions: ImportStoreShape["decisions"] = dual(
-        2,
-        Effect.fnUntraced(function* (
-          ...[id, organizationId]: Parameters<ImportStoreShape["decisions"]>
-        ): Effect.fn.Return<Effect.Success<ReturnType<ImportStoreShape["decisions"]>>, StorageUnavailable> {
-          const call = yield* Ref.updateAndGet(calls, Num.increment)
-          if (call === 1 || (yield* Ref.get(alwaysRacing))) {
-            yield* landed({
-              memory,
-              id,
-              row: "row-5",
-              decision: RowDecision.fromFlags({ edits: { name: `Copper Plate ${call}` } })
-            })
-          }
-          return yield* inner.decisions(id, organizationId)
-        })
-      )
-      const imports = fixture.withImportStore(ImportStore.of({ ...inner, decisions }))
+      const reviewed: ImportCommandsShape["reviewed"] = Effect.fnUntraced(function* ({
+        importId: id
+      }): Effect.fn.Return<ReviewedImport, StorageUnavailable> {
+        const call = yield* Ref.updateAndGet(calls, Num.increment)
+        if (call === 1 || (yield* Ref.get(alwaysRacing))) {
+          yield* landed({
+            memory,
+            id,
+            row: "row-5",
+            decision: RowDecision.fromFlags({ edits: { name: `Copper Plate ${call}` } })
+          })
+        }
+        return yield* inner.reviewed({ importId: id })
+      })
+      const imports = fixture.withReviewed(reviewed)
       const params = { id: staged.id }
       const row = [RowId.make("row-5")]
       const fresh = yield* imports.get({ params, query: { row } }).pipe(as(marcus))
@@ -604,7 +601,7 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
   )
 
   it.effect(
-    "reads the import again when a decision lands between the draft and its decisions",
+    "reads the import again when a decision lands between the draft and its review",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | DraftBusy
@@ -616,26 +613,23 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
       | StorageUnavailable,
       Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef | InstrumentedImports
     > {
-      const inner = yield* ImportStore
+      const inner = yield* ImportCommands
       const memory = yield* CatalogMemoryRef
       const fixture = yield* InstrumentedImports
       const staged = yield* stage(tableOf({ fileName: "decided-between-reads.csv", lines: fiveLines })).pipe(as(marcus))
-      // The row a colleague decides at the next read of the decisions, once.
+      // The row a colleague decides at the next review of the import, once.
       const next = yield* Ref.make(O.none<string>())
-      const decisions: ImportStoreShape["decisions"] = dual(
-        2,
-        Effect.fnUntraced(function* (
-          ...[id, organizationId]: Parameters<ImportStoreShape["decisions"]>
-        ): Effect.fn.Return<Effect.Success<ReturnType<ImportStoreShape["decisions"]>>, StorageUnavailable> {
-          const due = yield* Ref.getAndSet(next, O.none())
-          yield* O.match(due, {
-            onNone: () => Effect.void,
-            onSome: (row) => landed({ memory, id, row, decision: RowDecision.fromFlags({ out: true }) })
-          })
-          return yield* inner.decisions(id, organizationId)
+      const reviewed: ImportCommandsShape["reviewed"] = Effect.fnUntraced(function* ({
+        importId: id
+      }): Effect.fn.Return<ReviewedImport, StorageUnavailable> {
+        const due = yield* Ref.getAndSet(next, O.none())
+        yield* O.match(due, {
+          onNone: () => Effect.void,
+          onSome: (row) => landed({ memory, id, row, decision: RowDecision.fromFlags({ out: true }) })
         })
-      )
-      const imports = fixture.withImportStore(ImportStore.of({ ...inner, decisions }))
+        return yield* inner.reviewed({ importId: id })
+      })
+      const imports = fixture.withReviewed(reviewed)
       const params = { id: staged.id }
       yield* Ref.set(next, O.some("row-2"))
       const whole = yield* imports.get({ params, query: { row: [] } }).pipe(as(marcus))
@@ -1614,8 +1608,11 @@ describe("a confirm that failed on our side", () => {
         const table: ImportStoreShape["table"] = dual(2, (_draft: Draft, _organizationId: OrganizationId) =>
           Effect.fail(unread)
         )
+        const commands = yield* ImportCommands
+        const reviewed: ImportCommandsShape["reviewed"] = () => Effect.fail(unread)
         const imports = yield* importsEndpoints.pipe(
-          Effect.provideService(ImportStore, ImportStore.of({ ...inner, table }))
+          Effect.provideService(ImportStore, ImportStore.of({ ...inner, table })),
+          Effect.provideService(ImportCommands, ImportCommands.of({ ...commands, reviewed }))
         )
         const listed = yield* imports.open().pipe(as(marcus))
         expect(listed).toEqual({
@@ -1635,6 +1632,21 @@ describe("a confirm that failed on our side", () => {
         })
         const read = yield* imports.get({ params: { id: view.id }, query: { row: [] } }).pipe(as(marcus), Effect.flip)
         expect(read).toEqual(unread)
+      })
+    )
+
+    it.effect(
+      "opens an import whose press could not be made, with its counts and no press",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<ReturnType<Endpoints["get"]>>, Needs> {
+        const view = yield* opened
+        const imports = yield* importsEndpoints
+        const refused = vi.spyOn(crypto.subtle, "digest").mockRejectedValueOnce("refused")
+        const read = yield* imports
+          .get({ params: { id: view.id }, query: { row: [] } })
+          .pipe(as(marcus), Effect.ensuring(Effect.sync(() => refused.mockRestore())))
+        expect(pressOf(view.press).seen).toBe(view.change)
+        expect(read.press).toEqual(O.none())
+        expect(read.progress).toEqual(view.progress)
       })
     )
 
