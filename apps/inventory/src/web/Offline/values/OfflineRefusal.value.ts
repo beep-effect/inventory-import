@@ -13,6 +13,7 @@ import { $I } from "../../../internal/identity.ts"
 const OfflineReason = LiteralKit([
   "Browser",
   "Unprepared",
+  "NotPrepared",
   "Locked",
   "Expired",
   "Clock",
@@ -54,6 +55,8 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
       Browser: () =>
         "Offline import works in Chrome, Edge and similar browsers. Importing online works in this one. Nothing was stored on this device.",
       Unprepared: () => "This browser is not prepared for offline import. The Prepare page says whether it can be.",
+      NotPrepared: () =>
+        "The app could not confirm with the site that you may prepare this browser. Nothing on this device was changed. Check your connection, then try again.",
       Locked: () => "Offline import is locked on this device. Check access online to open it again.",
       Expired: () => "Offline access ended. Nothing was removed from this device. Check access online.",
       Clock: () => "The device clock moved back. Check access online before reopening your work.",
@@ -87,6 +90,7 @@ export declare namespace OfflineRefusal {
     readonly reason:
       | "Browser"
       | "Unprepared"
+      | "NotPrepared"
       | "Locked"
       | "Expired"
       | "Clock"

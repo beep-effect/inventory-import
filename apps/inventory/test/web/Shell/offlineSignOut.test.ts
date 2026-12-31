@@ -21,6 +21,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
 import { makeDemoBrowser, makeSessionBrowser } from "@beep/better-auth/Client"
@@ -100,7 +102,12 @@ const databases = () => {
   return deleted
 }
 
-type Unsent = O.Option<{ readonly files: number; readonly decisions: number; readonly unavailable: boolean }>
+type Unsent = O.Option<{
+  readonly files: number
+  readonly decisions: number
+  readonly offline: number
+  readonly unavailable: boolean
+}>
 
 /** What a sign-out wrote on a row: that one may be under way, or that the row must go. */
 type Marks = Pick<Prepared, "clearing" | "signingOut">
@@ -117,6 +124,8 @@ interface Opened {
   readonly leave: typeof signOutSaid
   /** Presses Sign out and gives what the page asks about, if anything. */
   readonly presses: Effect.Effect<Unsent>
+  /** The title and the sentence of that question as the person reads them. */
+  readonly reads: () => { readonly title: O.Option<string>; readonly says: O.Option<string> }
   /** Answers that question with a yes. */
   readonly confirms: Effect.Effect<void>
   /** The marks of each row the browser still keeps. */
@@ -124,6 +133,10 @@ interface Opened {
   /** Opens the shell's own look at what an earlier sign-out left, and waits for its end. */
   readonly cleans: Effect.Effect<void>
 }
+
+/** The words of one part of a drawn dialog. */
+const textOf = ({ html, slot }: { readonly html: string; readonly slot: string }) =>
+  Str.match(new RegExp(`data-slot="${slot}"[^>]*>([^<]*)<`, "u"))(html).pipe(O.flatMap(A.get(1)))
 
 /** A page of the app that is signed in, or not, as `answer` says, in a browser that keeps `record`. */
 const opened = Effect.fnUntraced(function* (input: {
@@ -138,11 +151,13 @@ const opened = Effect.fnUntraced(function* (input: {
   const deleted = databases()
   countLoads()
   vi.resetModules()
-  const [root, session, shell] = yield* Effect.all(
+  const [root, session, shell, atomReact, dialog] = yield* Effect.all(
     [
       Effect.promise(() => import("../../../src/web/Runtime/Page.runtime.ts")),
       importSession,
-      Effect.promise(() => import("../../../src/web/Shell/Shell.atoms.ts"))
+      Effect.promise(() => import("../../../src/web/Shell/Shell.atoms.ts")),
+      Effect.promise(() => import("@effect/atom-react")),
+      Effect.promise(() => import("../../../src/web/Shell/SignOutConfirmation.component.tsx"))
     ],
     { concurrency: "unbounded" }
   )
@@ -157,6 +172,19 @@ const opened = Effect.fnUntraced(function* (input: {
     yield* AtomRegistry.getResult(registry, shell.signOutSaid, { suspendOnWaiting: true })
     return asks()
   }).pipe(Effect.orDie)
+  const reads = () => {
+    const html = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(
+        atomReact.RegistryContext,
+        { value: registry },
+        React.createElement(dialog.SignOutConfirmation)
+      )
+    )
+    return {
+      title: textOf({ html, slot: "alert-dialog-title" }),
+      says: textOf({ html, slot: "alert-dialog-description" })
+    }
+  }
   const confirms = Effect.gen(function* () {
     registry.set(shell.confirmSignOut, true)
     yield* AtomRegistry.getResult(registry, shell.confirmSignOut, { suspendOnWaiting: true })
@@ -182,6 +210,7 @@ const opened = Effect.fnUntraced(function* (input: {
     marks,
     page,
     presses,
+    reads,
     registry,
     leave: shell.signOutSaid
   }
@@ -191,7 +220,14 @@ const dana = signedInAs({ who: "Dana", organization: "Prairie" })
 const marcus = signedInAs({ who: "Marcus", organization: "Prairie" })
 const { scope } = preparedRow.enrollment
 const databasesOf = (of: string) => ["/pglite/private-csv-" + of, Enrollment.reserve(of)]
-const asked = { files: 1, decisions: 2, unavailable: false }
+const asked = { files: 1, decisions: 2, offline: 3, unavailable: false }
+const reading = ({ title, says }: { readonly title: string; readonly says: string }) => ({
+  title: O.some(title),
+  says: O.some(says)
+})
+const counted = "1 file not uploaded, 2 decisions not saved"
+const discards = "Sign out and discard unsaved work?"
+const stays = "Offline files on this device could not be locked or removed. They will stay after you sign out."
 const empty = Prepared.make(Struct.assign(preparedRow, { file: O.none(), revision: O.none(), pending: 0 }))
 const marked = Prepared.make(Struct.assign(preparedRow, { clearing: true, locked: true }))
 const marcusRow = Prepared.make(
@@ -374,24 +410,41 @@ describe("a sign-out in a prepared browser", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* opened({ answer: dana, record: O.some("not a record") })
       const before = yield* t.presses
-      expect([before, t.page.left]).toEqual([O.some({ files: 0, decisions: 0, unavailable: true }), []])
+      expect([before, t.page.left]).toEqual([O.some({ files: 0, decisions: 0, offline: 0, unavailable: true }), []])
       yield* t.confirms
       expect(t.page.left).toEqual(["/"])
       expect(t.kept[indexKey]).toBe("not a record")
     }, Effect.scoped)
   )
 
-  // Breaks when the session ends although nothing could be marked for removal, and nobody is told.
+  // Breaks when the session ends although nothing could be marked for removal, and nobody is told. Or when a record that
+  // was read is said to be unchecked, or when work that stays on the device is said to be discarded.
   it.live(
-    "warns before it goes on where the mark cannot be saved",
+    "says that the files stay where the mark cannot be saved, and goes on once that was read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const record = yield* recordOf([preparedRow])
+      const t = yield* opened({ answer: dana, record: O.some(record) })
+      Object.defineProperty(t.kept, indexKey, { value: record, writable: false })
+      const before = yield* t.presses
+      expect(before).toEqual(O.some(asked))
+      expect(t.reads()).toEqual(reading({ title: discards, says: `${counted}.` }))
+      yield* t.confirms
+      expect(t.page.left).toEqual([])
+      expect(t.reads()).toEqual(reading({ title: "Sign out?", says: `${counted}. ${stays}` }))
+      yield* t.confirms
+      expect(t.page.left).toEqual(["/"])
+    }, Effect.scoped)
+  )
+
+  // Breaks when a prepared browser without a file is let go in silence: what is on the device could not be locked.
+  it.live(
+    "says so too where no work was counted",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const record = yield* recordOf([empty])
       const t = yield* opened({ answer: dana, record: O.some(record) })
       Object.defineProperty(t.kept, indexKey, { value: record, writable: false })
-      const before = yield* t.presses
-      expect([before, t.page.left]).toEqual([O.some({ files: 0, decisions: 0, unavailable: true }), []])
-      yield* t.confirms
-      expect(t.page.left).toEqual(["/"])
+      yield* t.presses
+      expect([t.reads(), t.page.left]).toEqual([reading({ title: "Sign out?", says: stays }), []])
     }, Effect.scoped)
   )
 })
@@ -409,7 +462,7 @@ it.live(
     yield* Effect.replicateEffect(settle, 20, { discard: true })
     expect(loaded).not.toHaveBeenCalled()
     const before = yield* t.presses
-    expect([before, t.page.left]).toEqual([O.some({ files: 0, decisions: 0, unavailable: true }), []])
+    expect([before, t.page.left]).toEqual([O.some({ files: 0, decisions: 0, offline: 0, unavailable: true }), []])
     yield* t.confirms
     expect([t.page.left, t.deleted]).toEqual([["/"], []])
   }, Effect.scoped)

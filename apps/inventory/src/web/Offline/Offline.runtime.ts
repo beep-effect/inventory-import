@@ -596,7 +596,7 @@ const read = (input: {
         // Read in this step: a promise that another tab has kept meanwhile may not be drawn as it was before.
         const index = indexNow()
         if (O.isNone(index)) return hide(OfflineRefusal.make({ reason: "Storage" }))
-        const { asks, draft, note } = restored
+        const { asks, draft, letGo, note } = restored
         const file = fileOf(restored)
         const before = O.flatten(O.fromUndefinedOr(input.before))
         const said = stillSaid({ restored, said: input.said, before })
@@ -609,7 +609,7 @@ const read = (input: {
         keepReport({ expected: access.row.enrollment, read: true })
         const unsaved = O.map(retry, () => "Not saved. Your last change is still in this tab.")
         const became = givenUp({ restored, row, left: input.left === true })
-        fate = O.orElse(became, () => fate)
+        fate = O.firstSomeOf([O.filter(note, () => letGo), became, fate])
         const aboutFile = O.firstSomeOf([settleGone({ restored, access }), note, became])
         fileNote = O.orElse(aboutFile, () => fileNote)
         const message = O.firstSomeOf([aboutFile, unsaved, said])
