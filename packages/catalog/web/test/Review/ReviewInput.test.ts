@@ -286,7 +286,7 @@ const onceSaved = Effect.fnUntraced(function* (registry: AtomRegistry.AtomRegist
 })
 
 /** The names shown for who decided the two rows. */
-const namesOn = (rows: ReadonlyArray<ReviewRow>) => A.map(rows, ({ decidedBy }) => O.getOrNull(decidedBy))
+const namesOn = (rows: ReadonlyArray<ReviewRow>) => A.map(rows, ({ decidedBy }) => decidedBy)
 
 const leaveOut = Act.cases.Row.make({
   type: "Row",
@@ -302,14 +302,14 @@ describe("the review of every row", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry, reads } = yield* reviewPage()
       const { times, rows } = yield* drawn(registry)
-      expect([times(), namesOn(rows())]).toEqual([1, [null, null]])
+      expect([times(), namesOn(rows())]).toEqual([1, [O.none(), O.none()]])
       const asked = MutableRef.get(reads)
       registry.set(liveReviewPressOf(importId), leaveOut)
       const unsaved = yield* onceSaved(registry)
       expect(unsaved).toBe(0)
       yield* readAgain(registry)
       expect(MutableRef.get(reads)).toBeGreaterThan(asked)
-      expect([times(), namesOn(rows())]).toEqual([2, ["Dana Whitfield", null]])
+      expect([times(), namesOn(rows())]).toEqual([2, [O.some("Dana Whitfield"), O.none()]])
     })
   )
 
@@ -319,7 +319,7 @@ describe("the review of every row", () => {
       const { registry, marcusLeavesOut } = yield* reviewPage()
       const { times, rows } = yield* drawn(registry)
       yield* marcusLeavesOut("row-3")
-      expect([times(), namesOn(rows())]).toEqual([2, [null, "Marcus Oyelaran"]])
+      expect([times(), namesOn(rows())]).toEqual([2, [O.none(), O.some("Marcus Oyelaran")]])
     })
   )
 
@@ -332,7 +332,7 @@ describe("the review of every row", () => {
       yield* onceSaved(registry)
       MutableRef.set(namesByChange, { "1": "Marcus Oyelaran" })
       yield* readAgain(registry)
-      expect([times(), namesOn(rows())]).toEqual([2, ["Marcus Oyelaran", null]])
+      expect([times(), namesOn(rows())]).toEqual([2, [O.some("Marcus Oyelaran"), O.none()]])
     })
   )
 

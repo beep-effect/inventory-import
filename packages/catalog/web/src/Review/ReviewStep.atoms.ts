@@ -26,6 +26,7 @@ import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
 import { linesAtOnce } from "../Draft/LeftOver.data.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
+import type { WordedReview } from "./ImportReview.rules.ts"
 import {
   openAfterRecheck,
   readerColumns,
@@ -36,8 +37,15 @@ import {
   regionRivalGroups
 } from "./ImportReview.rules.ts"
 import { liveReviewDecisionsOf, liveReviewReadyOf } from "./LiveReview.atoms.ts"
+import type { ReviewInput } from "./ReviewDraft.atoms.ts"
 import { reviewInputOf } from "./ReviewDraft.atoms.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
+
+/** A review worked out and worded, with the suggestions and the columns it is drawn with. */
+interface WorkedOut extends WordedReview {
+  readonly suggestions: ReviewInput["suggestions"]
+  readonly columns: ReadonlyArray<ReviewColumn>
+}
 
 /**
  * The review of every row with the decisions the catalog's live review holds: the same pure review the server runs at
@@ -47,15 +55,21 @@ import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
  * never the read itself, which also changes when it is asked for again and when it comes back the same.
  */
 const workedOutOf = perKey((id: ImportId) =>
-  Atom.readable((get) => {
+  Atom.readable((get): O.Option<WorkedOut> => {
     const input = get(reviewInputOf(id))
     const decisions = get(liveReviewDecisionsOf(id))
     if (O.isNone(input) || O.isNone(decisions)) return O.none()
-    const current = review({ ...input.value, decisions: decisions.value })
+    const before = O.flatten(get.self<O.Option<WorkedOut>>())
+    const worded = {
+      current: review({ ...input.value, decisions: decisions.value }),
+      decisions: decisions.value,
+      words: get(readerWording)
+    }
+    const { current } = worded
     return O.some({
-      current,
+      ...worded,
+      rows: readerRegionRows({ ...worded, before }),
       suggestions: input.value.suggestions,
-      rows: readerRegionRows({ current, decisions: decisions.value, words: get(readerWording) }),
       columns: readerColumns({
         columns: regionColumns(current.mapping, current.unusedColumns, input.value.table),
         words: get(readerWording),

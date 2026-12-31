@@ -11,7 +11,11 @@ import * as S from "effect/Schema"
 
 import * as English from "@beep/locale/English"
 
-import { englishReason, englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import {
+  englishReason,
+  englishReviewFormatters,
+  englishWords
+} from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -27,8 +31,10 @@ import {
   review
 } from "@inventory/catalog-domain/Review/Review.rules"
 import { storedChoice } from "@inventory/catalog-web/Review/ImportReview.data"
+import type { WordedReview } from "@inventory/catalog-web/Review/ImportReview.rules"
 import {
   openAfterRecheck,
+  readerRegionRows,
   regionKinds,
   regionRivalGroups,
   toRegionDecisions,
@@ -628,6 +634,82 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
       s.press({ type: "Edit" as const, rowId: "row-2", column: storedChoice, value: answer })
       const settled = { Keep: "Already", Replace: "Ready" } as const
       expect(A.map(s.agree().current.rows, (row) => row.status)).toEqual([settled[answer]])
+    })
+  )
+})
+
+describe("the rows kept from the review worded before", () => {
+  const wordedOver =
+    (table: StagedTable) =>
+    (decisions: SavedDecisions, before: O.Option<WordedReview>): WordedReview => {
+      const parts = {
+        current: review({
+          ...noHistory,
+          formatters: englishReviewFormatters,
+          table,
+          choices: [],
+          decisions,
+          storedItems: []
+        }),
+        decisions,
+        words: englishWords
+      }
+      return { ...parts, rows: readerRegionRows({ ...parts, before }) }
+    }
+
+  it.effect(
+    "read the same as all of them worded again, for a row of each kind of problem and each way to decide it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const whole = yield* stage(sample("items_messy.csv"))
+      const kindOf = (row: ReviewRow) =>
+        O.match(ReviewRow.problemOf(row), { onNone: () => "none", onSome: ({ kind }) => kind })
+      const shares = (row: ReviewRow) => O.exists(ReviewRow.problemOf(row), ({ rivals }) => O.isSome(rivals))
+      // One row of each kind of problem, two where rows share a SKU, so that the many reviews below stay short.
+      const someOfEachKind = A.flatMap(R.values(A.groupBy(wordedOver(whole)({}, O.none()).rows, kindOf)), (rows) =>
+        A.take(rows, A.some(rows, shares) ? 2 : 1)
+      )
+      const table: StagedTable = {
+        ...whole,
+        rows: A.filter(whole.rows, ({ rowNumber }) => A.some(someOfEachKind, ({ id }) => id === `row-${rowNumber}`))
+      }
+      const worded = wordedOver(table)
+      const opened = worded(firstDecisions({ table, choices: [], mode: "Apply", itemsOf: itemsOfRow }), O.none())
+      expect(A.some(opened.rows, shares)).toBe(true)
+      const typedSkuOf = (row: ReviewRow) => ({ edits: R.filter(row.cells, (_, column) => column === "sku") })
+      const acceptable = A.dedupe(
+        A.flatMap(opened.current.rows, ({ proposals }) => A.map(proposals, ({ field }) => field))
+      )
+      const ways = [
+        () => ({ out: true }),
+        () => ({ kept: true }),
+        () => ({ accepted: acceptable }),
+        // Its own SKU typed again: a row that shares it is read differently though its own review stays the same.
+        typedSkuOf,
+        () => O.match(A.head(opened.rows), { onNone: () => ({ edits: {} }), onSome: typedSkuOf }),
+        () => ({})
+      ]
+      // One way over every row before the next, so that a group of rows sharing a SKU grows and shrinks around a row.
+      A.reduce(
+        A.flatMap(ways, (way) => A.map(opened.rows, (row) => [row.id, RowDecision.fromFlags(way(row))] as const)),
+        opened,
+        (before, [id, decision]) => {
+          const now = worded(R.set(before.decisions, id, decision), O.some(before))
+          expect(now.rows).toStrictEqual(worded(now.decisions, O.none()).rows)
+          return now
+        }
+      )
+    })
+  )
+
+  it.effect(
+    "are the same objects, but for the row decided and those that share a SKU",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const table = yield* stage(sample("items_clean.csv"))
+      const worded = wordedOver(table)
+      const opened = worded({}, O.none())
+      const now = worded({ "row-3": RowDecision.fromFlags({ out: true }) }, O.some(opened))
+      const made = A.filter(now.rows, (row) => !A.some(opened.rows, (held) => held === row))
+      expect(A.map(made, ({ id }) => id)).toEqual(["row-3"])
     })
   )
 })

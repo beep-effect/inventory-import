@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
 import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as Iterable from "effect/Iterable"
@@ -587,20 +588,53 @@ const toRegionRow: {
 })
 
 /**
+ * A review with its rows as the person reads them, and what those rows were worded from.
+ *
+ * @category models
+ */
+export interface WordedReview {
+  readonly current: Review
+  readonly decisions: SavedDecisions
+  readonly words: WordsShape
+  readonly rows: ReadonlyArray<ReviewRow>
+}
+
+/**
+ * Words a review's rows, handing back the row worded before where nothing it is worded from changed: its own review and
+ * decision, in the same words. A row read with its group of shared SKUs changes with the others, so it is always worded
+ * again.
+ */
+const wordedAfter =
+  (before: WordedReview, context: RowContext) =>
+  (row: ReviewedRow, index: number): ReviewRow =>
+    O.match(O.all({ was: A.get(before.current.rows, index), worded: A.get(before.rows, index) }), {
+      onNone: () => toRegionRow(row, context),
+      onSome: ({ was, worded }) =>
+        before.words === context.words &&
+        !A.some(row.problems, (problem) => O.isSome(problem.rivals)) &&
+        Eq.equals(was, row) &&
+        Eq.equals(decisionOfRow(before.decisions, row.id), decisionOfRow(context.decisions, row.id))
+          ? worded
+          : toRegionRow(row, context)
+    })
+
+/**
  * The rows the person reviews: every item row of the file, the ones whose SKU is already stored as `stored` rows
  * (counted apart, nothing to decide), so the tabs add up to the file and a second load of the same file says so.
+ *
+ * **Details**
+ *
+ * With the review worded `before`, a row that did not change is handed back as the object it was. Wording a row takes
+ * far longer than comparing it, and a decision changes few of a file's rows.
  *
  * @category converting
  */
 export const readerRegionRows = ({
   current,
   decisions,
-  words
-}: {
-  readonly current: Review
-  readonly decisions: SavedDecisions
-  readonly words: WordsShape
-}): ReadonlyArray<ReviewRow> => {
+  words,
+  before
+}: Omit<WordedReview, "rows"> & { readonly before: O.Option<WordedReview> }): ReadonlyArray<ReviewRow> => {
   // Each group of rows sharing a SKU is worked out once here, never once per row: a SKU on thousands of rows would
   // otherwise cost the square of them.
   const context: RowContext = {
@@ -614,7 +648,13 @@ export const readerRegionRows = ({
       )
     )
   }
-  return A.map(current.rows, (row) => toRegionRow(row, context))
+  return A.map(
+    current.rows,
+    O.match(before, {
+      onNone: () => (row: ReviewedRow) => toRegionRow(row, context),
+      onSome: (before) => wordedAfter(before, context)
+    })
+  )
 }
 
 /**
@@ -664,7 +704,7 @@ export const toRegionRows: {
    */
   (current: Review, decisions: SavedDecisions): ReadonlyArray<ReviewRow>
 } = dual(2, (current: Review, decisions: SavedDecisions): ReadonlyArray<ReviewRow> =>
-  readerRegionRows({ current, decisions, words: englishWords })
+  readerRegionRows({ current, decisions, words: englishWords, before: O.none() })
 )
 
 /**
