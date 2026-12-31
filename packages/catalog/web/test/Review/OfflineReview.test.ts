@@ -28,12 +28,15 @@ import { MappingChoice } from "@inventory/catalog-contract/Import/values/Mapping
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { firstDecisions, itemsOfRow, noHistory, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
+import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { OfflineMatch } from "@inventory/catalog-web/Match/OfflineMatch.screen"
+import { readSpreadsheet } from "@inventory/catalog-web/Reading/Spreadsheet.rules"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 import { InventoryCopy, comparedKeys, offlineReview } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 import { OfflineReview } from "@inventory/catalog-web/Review/OfflineReview.screen"
 
 import { sample, textFile } from "../support/files.ts"
+import { readBytes } from "../support/fixture.ts"
 import { stage } from "../support/stage.ts"
 
 vi.hoisted(() => {
@@ -131,6 +134,68 @@ it.effect.each([
     )
     expect(html).toContain(says)
     expect(Str.includes("Extra 1”")(html)).toBe(extra === 1)
+  })
+)
+
+/** The lines under the title of both offline steps, for one table. */
+const headerLines = (table: StagedTable) => {
+  const page = { table, choices: [], busy: false, editable: true, history: null }
+  const lines = (element: React.ReactElement) =>
+    A.getSomes(
+      A.map(A.fromIterable(Str.matchAll(/<p data-slot="page-header-line"[^>]*>(.*?)<\/p>/g)(render(element))), A.get(1))
+    )
+  return {
+    match: lines(React.createElement(OfflineMatch, { ...page, revision: 0, choose: vi.fn(), onContinue: vi.fn() })),
+    review: lines(
+      React.createElement(OfflineReview, {
+        ...page,
+        decisions: {},
+        copy: InventoryCopy.NotOffered(),
+        shared: false,
+        unsaved: O.none(),
+        edit: vi.fn(),
+        onType: vi.fn(),
+        onLeave: vi.fn()
+      })
+    )
+  }
+}
+
+// Breaks when the person cannot see which sheet of the workbook the draft holds.
+it.effect(
+  "names the sheet that was read on both steps, a very long name whole",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const bytes = readBytes(new URL("../fixtures/spreadsheet/sheets.xlsx", import.meta.url))
+    const table = yield* readSpreadsheet({
+      file: new File([bytes], "sheets.xlsx"),
+      sheet: O.some("Bay 2"),
+      onProgress: () => {}
+    }).pipe(
+      Effect.map((read) => stageTable({ table: read })),
+      Effect.orDie
+    )
+    const lines = headerLines(table)
+    expect(lines.match).toEqual([expect.stringMatching(/^sheets\.xlsx · Sheet “Bay 2” · \d+ of \d+ fields matched$/)])
+    expect(lines.review).toEqual([
+      "Sheet “Bay 2”",
+      expect.stringMatching(/^Inventory has never synced\. Provisional totals · /)
+    ])
+    const long = Str.repeat("Stock", 40)
+    const longLines = headerLines(Struct.assign(table, { sheet: O.some(long) }))
+    expect(longLines.match).toEqual([expect.stringContaining(`sheets.xlsx · Sheet “${long}” · `)])
+    expect(A.head(longLines.review)).toEqual(O.some(`Sheet “${long}”`))
+  })
+)
+
+it.effect(
+  "names no sheet for a CSV",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const table = yield* stage(sample("items_clean.csv"))
+    const lines = headerLines(table)
+    expect(lines.match).toEqual([expect.stringMatching(/^items_clean\.csv · \d+ of \d+ fields matched$/)])
+    expect(lines.review).toEqual([
+      expect.stringMatching(/^Inventory has never synced\. Provisional totals · 25 rows · /)
+    ])
   })
 )
 
