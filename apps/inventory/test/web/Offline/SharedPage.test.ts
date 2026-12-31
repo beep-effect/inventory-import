@@ -109,7 +109,7 @@ describe("a confirmed import whose copy is gone", () => {
       expect(closed).toContain("The copy on this device is gone. With edit access, you can import another file online.")
       expect(closed).not.toMatch(/choose another file/iu)
       const open = yield* drawn({ delivery: unsent, confirmed: "Copy gone" })
-      expect(open).toContain("The copy on this device is gone. You can choose another file.")
+      expect(open).toContain("The copy on this device is gone. With edit access, you can choose another file.")
     })
   )
 })
@@ -271,7 +271,7 @@ describe("the page of an import that a colleague confirmed first", () => {
     "still names the choice and offers another file once the copy is gone",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const html = yield* drawn({ delivery: tooLate, confirmed: "Copy gone" })
-      expect(html).toContain("The copy on this device is gone. You can choose another file.")
+      expect(html).toContain("The copy on this device is gone. With edit access, you can choose another file.")
       expect(html).toContain("Quantity on hand, row 2: 3846")
       expect(html).toContain('type="file"')
     })

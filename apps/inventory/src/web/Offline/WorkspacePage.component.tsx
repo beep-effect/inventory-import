@@ -6,7 +6,6 @@
 
 import { useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as Atom from "effect/reactivity/Atom"
 
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
@@ -33,12 +32,14 @@ import {
   focusArrived,
   forgetWorkspace,
   kept,
+  linkToFocus,
   localRegistry,
+  onlineLink,
   openWorkspace,
   questionLeft,
   removedOnline,
   resumeSharing,
-  say,
+  sayOfFile,
   send,
   sending,
   sharing,
@@ -233,8 +234,6 @@ function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
 
 // A link takes no focus by an attribute. The page holds its link here, and the link takes the focus once it is both on
 // the page and wished for, whichever comes first.
-const onlineLink = Atom.make<O.Option<HTMLAnchorElement>>(O.none()).pipe(Atom.keepAlive)
-const linkToFocus = Atom.make((get) => (get(questionLeft) ? get(onlineLink) : O.none<HTMLAnchorElement>()))
 const holdLink = (link: HTMLAnchorElement | null) => localRegistry.set(onlineLink, O.fromNullOr(link))
 const focusLink = O.map((link: HTMLAnchorElement) => link.focus())
 
@@ -272,7 +271,7 @@ function DraftOrUpload({ state }: { readonly state: Workspace }) {
       choose={chooseFile}
       busy={busy}
       editable={access.editable}
-      onProblem={say}
+      onProblem={sayOfFile}
       focused={hasLeft}
       onFocused={focusArrived}
       note={O.some(fileChoiceNote)}

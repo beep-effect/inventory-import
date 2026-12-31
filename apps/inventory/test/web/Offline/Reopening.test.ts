@@ -312,7 +312,7 @@ describe("a file that did not become a draft", () => {
       tab.runtime.openWorkspace("Recheck")
       yield* until(() => pageOf(tab) === "File choice")
       const says = O.some(
-        "The browser cleared your file before it was read. With edit access, you can import it online."
+        "The browser cleared your file before it was read. With edit access, you can import the file online."
       )
       expect([seen(tab), stored(device)]).toMatchObject([{ page: "File choice", says }, empty])
     })

@@ -142,11 +142,11 @@ describe("the refusal of a file that was let go", () => {
   it("ends in the online import where this browser takes no new file", () => {
     const problem = refusal("Split it, and choose it again.")
     expect(chooseAgain({ problem, noNewFiles: true }).todo).toBe(
-      "With edit access, you can import it online. If something in the file has to change, the online import says what."
+      "With edit access, you can import the file online. If something in the file has to change, the online import says what."
     )
     const unsaved = (noNewFiles: boolean) => notSaved({ fileName: "a.csv", wasRead: true, noNewFiles }).todo
     expect([unsaved(true), unsaved(false)]).toEqual([
-      "With edit access, you can import it online.",
+      "With edit access, you can import the file online.",
       "Free some space, then choose the file again."
     ])
   })

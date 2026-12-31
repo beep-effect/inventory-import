@@ -119,6 +119,20 @@ export const sharingTold = Atom.make(false).pipe(Atom.keepAlive)
 export const questionLeft = Atom.make(false).pipe(Atom.keepAlive)
 
 /**
+ * The link to the online import that the page shows in the place of the file choice, while it is drawn.
+ *
+ * @category constants
+ */
+export const onlineLink = Atom.make<O.Option<HTMLAnchorElement>>(O.none()).pipe(Atom.keepAlive)
+
+/**
+ * The link to the online import once the keyboard should go there, whichever comes first: the link or the wish.
+ *
+ * @category getters
+ */
+export const linkToFocus = Atom.make((get) => (get(questionLeft) ? get(onlineLink) : O.none<HTMLAnchorElement>()))
+
+/**
  * How often a pressed sheet ended in a question again, so that the keyboard goes back to the question each time. A read
  * of the page's own does not count.
  *
@@ -210,6 +224,8 @@ let staying = O.none<{ readonly record: SharedDraft; readonly revision: number }
 let stayingRetried = false
 // Another tab had a press under way when this page last read the browser's index.
 let pressedElsewhere = false
+// The last message about a file. No other message outlives a check of the page's own, which may have ended its reason.
+let fileNote = O.none<string>()
 // The review cells a person typed into and has not left. What they hold is saved nowhere yet.
 let typed = HashMap.empty<TypedCell["row"], TypedCell["holds"]>()
 // The worker stopped while a cell held typed text. Locking the page waits, so that the text is not lost with it.
@@ -370,13 +386,18 @@ const publish = (input: {
   goOn()
 }
 
+const say = (message: string) => {
+  O.map(workspace(), (state) => show(View.Workspace({ ...state, message: O.some(message) })))
+}
+
 /**
  * Keep a validation refusal beside the file picker without opening any file.
  *
  * @category programs
  */
-export const say = (message: string) => {
-  O.map(workspace(), (state) => show(View.Workspace({ ...state, message: O.some(message) })))
+export const sayOfFile = (message: string) => {
+  fileNote = O.some(message)
+  say(message)
 }
 
 // A reconnect may have interrupted a press or followed a quota refusal. Never repeat it.
@@ -405,11 +426,12 @@ interface Before extends Pick<Restored, "asks" | "draft"> {
   readonly said: O.Option<string>
   readonly scope: string
   readonly noNewFiles: boolean
+  readonly editable: boolean
 }
 
 /**
- * The page as it is now, for a check of its own to come back to. None where its words end with what it was doing: those
- * about a change that waits for its retry are said anew, and a page that works without a draft tells its progress.
+ * The page as it is now, for a check of its own to come back to. Of its words only a note about a file is kept. None
+ * where a change waits for its retry, which is said anew, and where a page without a draft is at work.
  */
 const beforeCheck = (): O.Option<Before> =>
   workspace().pipe(
@@ -417,9 +439,10 @@ const beforeCheck = (): O.Option<Before> =>
     O.map(({ access, asks, draft, message }) => ({
       asks,
       draft,
-      said: message,
+      said: O.filter(message, (words) => O.contains(fileNote, words)),
       scope: access.row.enrollment.scope,
-      noNewFiles: access.noNewFiles
+      noNewFiles: access.noNewFiles,
+      editable: access.editable
     }))
   )
 
@@ -549,7 +572,8 @@ const read = (input: {
         if (token !== generation) return
         if ("problem" in error) {
           settleFocus({ asks: O.none(), draft: O.none(), sheet: input.sheet })
-          publish({ access, draft: O.none(), message: O.some(error.problem + " " + error.todo), lastSaveOnly: false })
+          fileNote = O.some(error.problem + " " + error.todo)
+          publish({ access, draft: O.none(), message: fileNote, lastSaveOnly: false })
         } else hide(error)
       },
       onSuccess: (restored) => {
@@ -569,13 +593,13 @@ const read = (input: {
         settleFocus({ asks, draft, sheet: input.sheet })
         keepReport({ expected: access.row.enrollment, read: true })
         const unsaved = O.map(retry, () => "Not saved. Your last change is still in this tab.")
-        const message = O.firstSomeOf([
+        const aboutFile = O.firstSomeOf([
           settleGone({ restored, access }),
           note,
-          givenUp({ restored, row, left: input.left === true }),
-          unsaved,
-          said
+          givenUp({ restored, row, left: input.left === true })
         ])
+        fileNote = O.orElse(aboutFile, () => fileNote)
+        const message = O.firstSomeOf([aboutFile, unsaved, said])
         const lastSaveOnly = O.isSome(draft) && owner.access() === "Reading"
         show(View.Workspace({ access: accessNow(access), asks, draft, message, lastSaveOnly, busy: false, retry }))
         nameOmitted()
@@ -751,9 +775,12 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     )
     // Another member's words are not said here.
     const before = O.filter(shown, ({ scope }) => scope === enrollment.scope)
-    // Without a draft the words may tell the person to choose a file here, which holds only while the site says the same.
+    // Without a draft the words may tell the person to choose a file here. That holds only while the site takes one and
+    // the person may give it.
+    const isSameChoice = ({ editable, noNewFiles }: Before) =>
+      editable === access.editable && noNewFiles === access.noNewFiles
     const said = before.pipe(
-      O.filter(({ draft, noNewFiles }) => O.isSome(draft) || noNewFiles === access.noNewFiles),
+      O.filter((page) => O.isSome(page.draft) || isSameChoice(page)),
       O.flatMap((page) => page.said)
     )
     yield* read({ owner, access, file: O.none(), sheet: O.none(), retry, said, before })

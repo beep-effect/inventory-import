@@ -32,15 +32,15 @@ export interface NextStep {
  *
  * **Details**
  *
- * The online import needs edit access, and the sentence says so instead of leaving it out for some readers: a message
- * can stay on screen while the person's access changes.
+ * Another file needs edit access, and so does the online import. The sentences say so instead of leaving it out for some
+ * readers: a message can stay on screen while the person's access changes.
  *
  * @category formatting
  */
 export const nextStep = ({ noNewFiles }: TakesFiles): NextStep =>
   noNewFiles
     ? {
-        again: "With edit access, you can import it online.",
+        again: "With edit access, you can import the file online.",
         another: "With edit access, you can import another file online."
       }
-    : { again: "Choose it again.", another: "You can choose another file." }
+    : { again: "Choose it again.", another: "With edit access, you can choose another file." }

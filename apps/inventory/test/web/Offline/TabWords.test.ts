@@ -11,19 +11,23 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { afterEach, vi } from "vitest"
 
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
+import type { RefusedBecause } from "@inventory/catalog-local/Draft"
 import { Command, Draft, SharingCommand, Source } from "@inventory/catalog-local/Draft"
 
 import { copyGoneSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
 import { Handover } from "../../../src/web/Offline/values/Handover.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
+import type { SiteAnswer } from "../support/device.ts"
 import { closeTabs, openDevice, openTab, readAs, typed } from "../support/device.ts"
 import { sharedImport as importId } from "../support/offlineDraft.ts"
 import type { Device, Tab } from "../support/offlinePage.ts"
@@ -303,10 +307,14 @@ describe("what the page says when it checks the access by itself", () => {
     })
   )
 
-  // Breaks when the page goes on asking for a file that the check has just found this browser may not be given.
-  it.live(
-    "goes with the file choice it speaks of",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  // Breaks when the page goes on asking for a file that the check has just found this browser, or this person, may not
+  // give it.
+  it.live.each<{ readonly found: string; readonly answer: SiteAnswer }>([
+    { found: "the site takes no new file", answer: { kind: "Granted", role: "editor", noNewFiles: true } },
+    { found: "the person may only read", answer: { kind: "Granted", role: "viewer" } }
+  ])(
+    "goes with the file choice it speaks of, where $found",
+    Effect.fnUntraced(function* ({ answer }): Effect.fn.Return<void> {
       const { device, tab } = yield* prepared()
       MutableRef.set(device.keepsFiles, false)
       yield* chooses(tab)
@@ -315,11 +323,63 @@ describe("what the page says when it checks the access by itself", () => {
       yield* tab.opened
       yield* rest
       expect(seen(tab)).toMatchObject({ page: "File choice", says })
-      MutableRef.set(device.site, { kind: "Granted", role: "editor", noNewFiles: true })
+      MutableRef.set(device.site, answer)
       tab.reconnect()
       yield* tab.opened
       yield* rest
       expect(seen(tab)).toMatchObject({ page: "File choice", says: O.none() })
+    })
+  )
+
+  // Breaks when the picker's own refusal is not told as one about a file.
+  it.live(
+    "stays where the picker refused a file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { tab } = yield* prepared()
+      tab.runtime.sayOfFile("“plan.pdf” is not a spreadsheet.")
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "File choice", says: O.some("“plan.pdf” is not a spreadsheet.") })
+    })
+  )
+
+  // Breaks when every message outlives the check: the page would say that saving stopped while it saves again.
+  it.live(
+    "is not that saving stopped, once another worker saves",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      const isTyped = MutableRef.make(true)
+      tab.runtime.typeInCell({ row: RowId.make("row-2"), holds: () => MutableRef.get(isTyped) })
+      A.forEach(device.workers, (worker) => worker.fail())
+      yield* until(() => O.exists(seen(tab).says, Str.startsWith("Saving stopped on this device.")))
+      MutableRef.set(isTyped, false)
+      tab.reconnect()
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: O.none() })
+    })
+  )
+
+  // Breaks as the one above does: the page would say that the draft is shared and that it was not saved.
+  it.live(
+    "is not that the page's own Share was not saved, once there is room again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const isFull = MutableRef.make(false)
+      MutableRef.set(device.refuses, (command) => {
+        if (SharingCommand.guards.Share(command)) MutableRef.set(isFull, true)
+        return O.liftPredicate<RefusedBecause>("Full", () => MutableRef.get(isFull))
+      })
+      const tab = yield* openTab({ online: true })
+      yield* until(() => O.exists(seen(tab).says, Str.startsWith("Not saved.")))
+      MutableRef.set(device.refuses, () => O.none())
+      tab.reconnect()
+      yield* until(() => A.some(device.commands, SharingCommand.guards.Share))
+      yield* tab.opened
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: O.none(), retry: false })
     })
   )
 
