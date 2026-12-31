@@ -5,15 +5,19 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import type { WordsShape } from "@beep/locale/Words"
 
 import { DraftBusy, DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
+import type { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import type { RefusalWords } from "@inventory/client/SayError.runtime"
 
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
+import { maxNamedColumns } from "./ImportWords.data.ts"
 
 /** Refused because the import's items are still being written, whichever press it was. */
 const isStillWriting = reviewFailures.cases.isAnyOf(["StillWriting", "StillWritingDownload"])
@@ -136,6 +140,9 @@ export const heldBackSentence = (input: {
   return say(c.HeldReady.make({ why: rows }))
 }
 
+/** A file column no field reads, with how many rows hold a value in it. */
+type NotImported = Pick<UnusedColumn, "label" | "filled">
+
 /**
  * A column of the file no field of an item reads, said the same on every step: it is not imported, and how many rows
  * hold a value in it.
@@ -143,12 +150,55 @@ export const heldBackSentence = (input: {
  * **Example** (Explaining an unused column with values)
  *
  * ```ts
+ * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
  * import { notImportedColumn } from "@inventory/catalog-web/Import/ImportWords.rules"
  *
- * notImportedColumn({ label: "Internal Notes", filled: 20 }) // => "“Internal Notes” is not imported (20 rows have a value)"
+ * notImportedColumn({ words: englishWords, column: { label: "Internal Notes", filled: 20 } })
+ * // => "“Internal Notes” is not imported (20 rows have a value)"
  * ```
  *
  * @category formatting
  */
-export const notImportedColumn = (column: { readonly label: string; readonly filled: number }): string =>
-  `“${column.label}” is not imported (${column.filled} ${column.filled === 1 ? "row has" : "rows have"} a value)`
+export const notImportedColumn = (input: { readonly words: WordsShape; readonly column: NotImported }): string =>
+  input.words.say(reviewScreen)(
+    ReviewScreen.cases.UnusedColumn.make({ label: input.column.label, count: input.column.filled })
+  )
+
+/**
+ * Whether the columns are counted in one line rather than each named. A column with no value counts too.
+ *
+ * @category predicates
+ */
+export const columnsAreCounted = (columns: ReadonlyArray<unknown>): boolean => columns.length > maxNamedColumns
+
+/** The characters of a column's name a sentence holds: three long names still leave a phone room for its rows. */
+const maxNameLength = 40
+
+// A cut between the two halves of a character leaves the first half, which is drawn as a broken one.
+const cutBefore = (input: { readonly name: string; readonly end: string }): string =>
+  `${Str.replace(Str.takeLeft(input.name, maxNameLength - Str.length(input.end)), /[\uD800-\uDBFF]$/, "")}${input.end}`
+
+// The place the reader writes after the name of a second column of the same name stays: it alone tells the two apart.
+const shortName = (name: string): string =>
+  Str.length(name) <= maxNameLength
+    ? name
+    : O.match(Str.match(name, / \(column [A-Z]+\)$/), {
+        onNone: () => cutBefore({ name, end: "…" }),
+        onSome: ([place]) => cutBefore({ name, end: `…${place}` })
+      })
+
+/**
+ * A sentence for each column that is not imported while they are few, a very long name cut short but for the
+ * place that tells it from its namesake; none once they are counted.
+ *
+ * @category formatting
+ */
+export const notImportedSentences = (input: {
+  readonly words: WordsShape
+  readonly columns: ReadonlyArray<NotImported>
+}): ReadonlyArray<string> =>
+  columnsAreCounted(input.columns)
+    ? []
+    : A.map(input.columns, ({ label, filled }) =>
+        notImportedColumn({ words: input.words, column: { label: shortName(label), filled } })
+      )

@@ -9,7 +9,6 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -20,6 +19,7 @@ import { apiNow } from "@inventory/client/Api.runtime"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 
+import { NotImportedColumnsLine } from "../Import/NotImportedColumns.component.tsx"
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 import { ChangedList } from "./ChangedList.component.tsx"
 import { importHistoryOf } from "./ResultStep.atoms.ts"
@@ -32,7 +32,7 @@ import {
   importFinishedLateSentence,
   items,
   noLongerTakenBack,
-  omittedSentence,
+  putsBackSentences,
   undoesSentence
 } from "./ResultStep.rules.ts"
 
@@ -204,14 +204,13 @@ function ModelHistory(props: HistoryOfProps) {
  */
 export function ResultNotices(props: ResultNoticesProps) {
   const { view, availability } = props
-  const omitted = omittedSentence({ view, result: props.result })
   return (
     <>
       {props.offered && availability !== "Ready" ? <TakeBackWait availability={availability} /> : null}
       <FinishedLate view={view} />
       <ChangedSince view={view} />
       <KeptItems view={view} />
-      {Str.isEmpty(omitted) ? null : <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">{omitted}</p>}
+      <NotImportedColumnsLine before={putsBackSentences({ view, result: props.result })} columns={view.unusedColumns} />
       <ModelHistory view={view} />
     </>
   )

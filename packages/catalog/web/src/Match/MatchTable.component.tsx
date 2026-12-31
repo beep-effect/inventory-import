@@ -12,6 +12,7 @@ import * as Result from "effect/Result"
 
 import type { MatchHow } from "@inventory/catalog-contract/Import/values/MatchHow.value"
 import type { MatchRow } from "@inventory/catalog-contract/Import/values/MatchRow.value"
+import type { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { HeldTable } from "@inventory/data-table/HeldTable.component"
@@ -22,7 +23,7 @@ import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@inventory/ui/components/select"
 import { toast } from "@inventory/ui/components/toast"
 
-import { notImportedColumn } from "../Import/ImportWords.rules.ts"
+import { NotImportedColumnsLine } from "../Import/NotImportedColumns.component.tsx"
 import { matchControls } from "./MatchControls.atoms.ts"
 import { howWords } from "./MatchStep.data.ts"
 
@@ -160,7 +161,7 @@ export function MatchTable({ binding }: MatchTableProps) {
  */
 export interface MatchTableNoticesProps {
   readonly missing: ReadonlyArray<string>
-  readonly unused: ReadonlyArray<{ readonly label: string; readonly filled: number }>
+  readonly unused: ReadonlyArray<UnusedColumn>
   readonly fileName: string
   readonly wrongFile: boolean
 }
@@ -190,11 +191,7 @@ export function MatchTableNotices({ missing, unused, fileName, wrongFile }: Matc
           )
         }
       })}
-      {A.isReadonlyArrayEmpty(unused) ? null : (
-        <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">
-          {A.join(A.map(unused, notImportedColumn), " · ")}
-        </p>
-      )}
+      <NotImportedColumnsLine before={[]} columns={unused} />
     </>
   )
 }

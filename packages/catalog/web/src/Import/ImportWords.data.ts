@@ -36,3 +36,11 @@ export const importWords = {
  * @category constants
  */
 export const reviewStepWords: Partial<ReviewWords> = { stored: importWords.Already, all: importWords.all }
+
+/**
+ * The most columns that are not imported a step names in its own line. Past it the line gives their number, and a press
+ * lists them.
+ *
+ * @category constants
+ */
+export const maxNamedColumns = 3

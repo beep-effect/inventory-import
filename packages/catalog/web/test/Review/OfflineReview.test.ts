@@ -101,6 +101,38 @@ it.effect(
   })
 )
 
+// Breaks when the offline review is silent about the columns it does not import, or names all of them.
+it.effect.each([
+  { extra: 1, says: "“Extra 1” is not imported (25 rows have a value)" },
+  { extra: 4, says: "4 columns are not imported" }
+])(
+  "says that $extra columns of the file are not imported",
+  Effect.fnUntraced(function* ({ extra, says }): Effect.fn.Return<void> {
+    const text = yield* Effect.promise(() => sample("items_clean.csv").text())
+    const lines = A.map(A.filter(Str.split(text, /\r?\n/), Str.isNonEmpty), (line, row) =>
+      A.join([line, ...A.makeBy(extra, (index) => (row === 0 ? `Extra ${index + 1}` : "7"))], ",")
+    )
+    const html = render(
+      React.createElement(OfflineReview, {
+        table: yield* stage(textFile(A.join(lines, "\n"))),
+        choices: [],
+        decisions: {},
+        copy: InventoryCopy.NotOffered(),
+        shared: false,
+        unsaved: O.none(),
+        busy: false,
+        editable: true,
+        history: null,
+        edit: vi.fn(),
+        onType: vi.fn(),
+        onLeave: vi.fn()
+      })
+    )
+    expect(html).toContain(says)
+    expect(Str.includes("Extra 1”")(html)).toBe(extra === 1)
+  })
+)
+
 const lastCheck = S.decodeEffect(CoverageMarker)({
   generation: "0199f0a0-0000-4000-8000-000000000001",
   cut: {
