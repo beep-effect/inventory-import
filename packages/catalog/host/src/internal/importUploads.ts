@@ -6,7 +6,6 @@
  */
 
 import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -27,7 +26,6 @@ import { Drizzle } from "@beep/d1/Drizzle"
 import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
 import { withStatics } from "@beep/schema/SchemaUtils"
-import * as Utf8 from "@beep/text/Utf8"
 
 import { activity } from "@inventory/access-host/Activity.table"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -39,7 +37,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
-import { maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { textSize } from "@inventory/catalog-domain/Staging/Pieces.rules"
+import { fitsStored } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { Invariant, ownValue } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
@@ -55,20 +54,17 @@ import { $I } from "./identity.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import { Acting, UploadInsert } from "./importRows.ts"
-import { valueBytes } from "./pieces.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
 /**
- * A JSON text that fits one column: within the characters the browser cuts its pieces to (`maxChunkChars`), and within
- * the bytes D1 holds in a value (`valueBytes`). A piece of "€" stays under the first and passes the second: each is
- * three bytes. Anything longer is the person's `tooLong` sentence, said before the write; the insert binds through it
- * too, so a statement never sends D1 a value it would refuse.
+ * A JSON text that fits one column, by the rule the browser cuts its pieces by (`fitsStored`). Anything longer is the
+ * person's `tooLong` sentence, said before the write; the insert binds through it too, so a statement never sends D1 a
+ * value it would refuse.
  */
 const OneValue = S.String.check(
-  S.isMaxLength(maxChunkChars),
-  S.makeFilter((json: string) => ByteSize.isLessThanOrEqualTo(Utf8.size(json), valueBytes), {
-    description: "No more bytes than D1 holds in one value"
+  S.makeFilter((json: string) => fitsStored(textSize(json)), {
+    description: "No more characters or bytes than one stored value holds"
   })
 ).pipe(
   $I.annotate("OneValue", { description: "A JSON text that fits one D1 value" }),

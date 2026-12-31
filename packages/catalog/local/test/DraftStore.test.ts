@@ -19,11 +19,14 @@ import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { Database, DatabaseFailure } from "@beep/pglite/Database"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { Change, Command, Draft, Enrollment, Reply, Request, Source } from "@inventory/catalog-local/Draft"
 
 import { execute } from "../src/internal/draftStore.ts"
@@ -225,3 +228,44 @@ it.layer(Database.layer({ dataDir: "memory://", migrations, beforeOpen: Effect.v
     })
   )
 })
+
+it.layer(Database.layer({ dataDir: "memory://", migrations, beforeOpen: Effect.void }))(
+  "A private CSV of long rows",
+  (it) => {
+    // Breaks when the whole stored piece, its place included, is held to the characters its rows alone may have.
+    it.effect(
+      "stores and reads a piece whose rows are exactly as long as the reader may cut them",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure | S.SchemaError, Database> {
+        const long = Str.repeat(32_000)("a")
+        const rowsWith = (last: string) => [
+          {
+            rowNumber: 2,
+            cells: A.append(
+              A.makeBy(46, () => ({ text: long })),
+              { text: last }
+            )
+          }
+        ]
+        const empty = yield* UnknownValue.FromJson.encodeEffect(rowsWith(""))
+        const rows = rowsWith(Str.repeat(maxChunkChars - empty.length)("a"))
+        const cut = yield* uploadChunks({ rows })
+        assertSome(
+          O.map(cut, (pieces) => A.map(pieces, (piece) => piece.length)),
+          [1]
+        )
+        const columns = A.makeBy(47, (index) => ({ index, label: `Column ${index + 1}`, letter: columnLetter(index) }))
+        const source = yield* Source.decodeEffect({
+          id,
+          start: { ...start, head: { ...start.head, columns } },
+          chunks: [{ seq: 0, rows }]
+        })
+        yield* run(Command.cases.Stage.make({ source }))
+        const stored = yield* run(read)
+        assertSome(
+          O.map(stored, (draft) => draft.source),
+          source
+        )
+      })
+    )
+  }
+)
