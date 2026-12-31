@@ -17,6 +17,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -60,6 +61,7 @@ import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
+import type { ImportReviewRead } from "@inventory/catalog-domain/Draft/values/ImportReviewRead.value"
 import { ReviewProgress } from "@inventory/catalog-domain/Draft/values/ImportReviewRead.value"
 import type { ConfirmedSince, WithdrawnSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -69,9 +71,10 @@ import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-
 import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
-import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import type {
   DecidedBeforeTheConfirm,
   GroupedAfter,
@@ -856,6 +859,115 @@ describe("ImportReview, before the rows of an act are written", () => {
   )
 })
 
+/** A second matching of the import: the SKU read from the sixth column, "Bin", which no field had until now. */
+const skuInBin = DraftFact.cases.Matched.make({
+  matching: 1,
+  change: 1,
+  columns: pipe(
+    matchColumns({
+      table: compared.table,
+      choices: [MappingChoice.make({ field: "sku", column: O.some(5), by: "Person", at: 1 })]
+    }),
+    fieldColumnsOf,
+    ColumnsText.encodeOption,
+    O.getOrThrow
+  )
+})
+
+/** The facts the twin holds of the import. */
+const heldFacts = (state: { readonly facts: HashMap.HashMap<string, ReadonlyArray<DraftFact>> }) =>
+  state.facts.pipe(HashMap.get(importId), O.toArray, A.flatten)
+
+/** The draft rows' twin, where the second matching is stored as soon as the review has read its facts or the file. */
+const matchedBetween: Layer.Layer<DraftStore | DraftRowsMemory> = Layer.effect(
+  DraftStore,
+  Effect.gen(function* (): Effect.fn.Return<DraftStoreShape, never, DraftStore | DraftRowsMemory> {
+    const store = yield* DraftStore
+    const { ref } = yield* DraftRowsMemory
+    const matchOnce = Ref.update(ref, (state) => {
+      // `DraftRows` reads the facts too: what is waited for is the review's own read, once the start is written.
+      const again = A.some(heldFacts(state), (fact) => DraftFact.guards.Matched(fact) && fact.matching === 1)
+      if (again || !HashMap.has(state.starts, importId)) return state
+      return Struct.assign(state, {
+        facts: HashMap.modify(state.facts, importId, A.append(skuInBin)),
+        places: HashMap.set(state.places, importId, DraftPlace.make({ change: skuInBin.change, standing: "Open" }))
+      })
+    })
+    const facts: DraftStoreShape["facts"] = (id) => Effect.tap(store.facts(id), matchOnce)
+    const compared: DraftStoreShape["compared"] = (asked) => Effect.tap(store.compared(asked), matchOnce)
+    const comparedInFull: DraftStoreShape["comparedInFull"] = store.comparedInFull
+    const organizationOf: DraftStoreShape["organizationOf"] = store.organizationOf
+    const itemsNamed: DraftStoreShape["itemsNamed"] = store.itemsNamed
+    const read: DraftStoreShape["read"] = store.read
+    const unwritten: DraftStoreShape["unwritten"] = store.unwritten
+    const mySteps: DraftStoreShape["mySteps"] = store.mySteps
+    const undoLevel: DraftStoreShape["undoLevel"] = store.undoLevel
+    const write: DraftStoreShape["write"] = store.write
+    const dropExpiredUpload: DraftStoreShape["dropExpiredUpload"] = store.dropExpiredUpload
+    return DraftStore.of({
+      compared,
+      comparedInFull,
+      dropExpiredUpload,
+      facts,
+      itemsNamed,
+      mySteps,
+      organizationOf,
+      read,
+      undoLevel,
+      unwritten,
+      write
+    })
+  })
+).pipe(Layer.provide(DraftStoreMemory), Layer.provideMerge(DraftRowsMemory.layer))
+
+describe("ImportReview, when a matching is stored while it reads", () => {
+  // Breaks when the query reads what the review is compared with before its place.
+  it.effect(
+    "answers the review under the matchings it read, whose cells the file still has",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const [calm, raced] = yield* Effect.forEach(
+        [drafts, matchedBetween],
+        Effect.fnUntraced(function* (
+          over
+        ): Effect.fn.Return<{ readonly read: ImportReviewRead; readonly matchings: number }, unknown, Scope.Scope> {
+          const host = yield* hostedOn(over)
+          const asAna = yield* host.clientsAs(sessionAs(ana))
+          yield* asAna.server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+          const receipt = yield* asAna.server
+            .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+            .pipe(Effect.catchTag("NotUploading", Effect.die))
+          yield* Ref.update(host.written, (state) =>
+            Struct.assign(state, {
+              // The three rows with a sixth cell each, so that every row has one in the column matched later.
+              compared: HashMap.set(
+                state.compared,
+                importId,
+                Struct.assign(compared, {
+                  table: StagedTable.make(
+                    Struct.assign(compared.table, {
+                      rows: A.map(compared.table.rows, ({ cells, rowNumber }) => ({
+                        rowNumber,
+                        cells: [...cells, StagedCell.make({ text: `BIN-000${rowNumber}`, shown: O.none() })]
+                      }))
+                    })
+                  )
+                })
+              )
+            })
+          )
+          const read = yield* asAna.member.ImportReview({ importId }, { atLeast: receipt.commits })
+          const stored = yield* Ref.get(host.written)
+          const matchings = A.filter(heldFacts(stored), DraftFact.guards.Matched)
+          return { read, matchings: matchings.length }
+        }, Effect.orDie),
+        { concurrency: 1 }
+      )
+      expect([calm?.matchings, raced?.matchings]).toEqual([1, 2])
+      expect(raced?.read).toEqual(calm?.read)
+    }, Effect.scoped)
+  )
+})
+
 /** The draft rows' twin, whose writes never finish: `DraftRows` never handles what it is given. */
 const stalled: Layer.Layer<DraftStore | DraftRowsMemory> = Layer.effect(
   DraftStore,
@@ -867,6 +979,7 @@ const stalled: Layer.Layer<DraftStore | DraftRowsMemory> = Layer.effect(
     const organizationOf: DraftStoreShape["organizationOf"] = store.organizationOf
     const facts: DraftStoreShape["facts"] = store.facts
     const compared: DraftStoreShape["compared"] = store.compared
+    const comparedInFull: DraftStoreShape["comparedInFull"] = store.comparedInFull
     const itemsNamed: DraftStoreShape["itemsNamed"] = store.itemsNamed
     const read: DraftStoreShape["read"] = store.read
     const unwritten: DraftStoreShape["unwritten"] = store.unwritten
@@ -879,6 +992,7 @@ const stalled: Layer.Layer<DraftStore | DraftRowsMemory> = Layer.effect(
       undoLevel,
       facts,
       compared,
+      comparedInFull,
       itemsNamed,
       read,
       unwritten,

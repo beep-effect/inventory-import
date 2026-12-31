@@ -1294,7 +1294,7 @@ describe("DraftRows, while the items its file names are being written", () => {
       DraftStore,
       DraftStore.pipe(
         Effect.map((drafts) => {
-          const split = comparedWith({ drafts, read: () => Ref.get(stock) })
+          const { compared: split } = comparedWith({ drafts, read: () => Ref.get(stock) })
           const compared: DraftStoreShape["compared"] = (asked) =>
             Effect.zipWith(split(asked), Ref.get(stock), (answer, items) =>
               input.whole
@@ -1586,7 +1586,7 @@ describe("DraftRows and the import's file, the largest thing it holds", () => {
       const { drafts, handle, seed, seen } = yield* watched
       yield* seed(withFile)
       yield* handle([start])
-      const compared = yield* drafts.compared({ importId: id })
+      const compared = yield* drafts.comparedInFull({ importId: id })
       assertSome(compared.table, reviewed)
       yield* Effect.forEach(
         batchesOf(acts),

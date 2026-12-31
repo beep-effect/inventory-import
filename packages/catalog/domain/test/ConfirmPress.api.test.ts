@@ -70,6 +70,7 @@ import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { withVersions } from "@inventory/catalog-domain/Item/VersionedItems.memory"
 import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRowsState.value"
+import { tableForReview } from "@inventory/catalog-domain/Review/ReviewTable.rules"
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
@@ -126,6 +127,7 @@ const hosted = Effect.fnUntraced(function* ({
     const undoLevel: DraftStoreShape["undoLevel"] = drafts.undoLevel
     const facts: DraftStoreShape["facts"] = drafts.facts
     const compared: DraftStoreShape["compared"] = drafts.compared
+    const comparedInFull: DraftStoreShape["comparedInFull"] = drafts.comparedInFull
     const itemsNamed: DraftStoreShape["itemsNamed"] = drafts.itemsNamed
     const read: DraftStoreShape["read"] = drafts.read
     const unwritten: DraftStoreShape["unwritten"] = drafts.unwritten
@@ -137,6 +139,7 @@ const hosted = Effect.fnUntraced(function* ({
       undoLevel,
       facts,
       compared,
+      comparedInFull,
       itemsNamed,
       read,
       unwritten,
@@ -304,7 +307,7 @@ const prepare: {
     Effect.provideService(
       DraftStore,
       Struct.assign(host.drafts, {
-        compared: comparedWith({ drafts: host.drafts, read: ({ keys }) => input.readStoredItems(keys) })
+        ...comparedWith({ drafts: host.drafts, read: ({ keys }) => input.readStoredItems(keys) })
       })
     ),
     Effect.provideService(ConfirmPlanStore, host.plans),
@@ -415,9 +418,11 @@ const secondImport = Effect.fnUntraced(function* (input: {
   const { host, decisions, table } = input
   const written = yield* host.drafts.read(importId)
   const facts = yield* host.drafts.facts(importId)
-  const compared = yield* host.drafts.compared({ importId })
+  const full = yield* host.drafts.comparedInFull({ importId })
   const read = DraftRead.make(Struct.assign(written, { decisions }))
-  const against = Struct.assign(compared, { table: O.some(table) })
+  const matchings = A.map(A.filter(facts, DraftFact.guards.Matched), (fact) => fact.columns)
+  const keys = [...A.map(full.storedItems, skuKey), ...full.takenKeys]
+  const against = Struct.assign(full, { table: O.some(tableForReview({ table, matchings, keys })) })
   return {
     open: {
       ...host,
@@ -425,7 +430,8 @@ const secondImport = Effect.fnUntraced(function* (input: {
         ...host.drafts,
         read: () => Effect.succeed(read),
         facts: () => Effect.succeed(facts),
-        compared: () => Effect.succeed(against)
+        compared: () => Effect.succeed(against),
+        comparedInFull: () => Effect.succeed(Struct.assign(full, { table: O.some(table) }))
       }
     },
     second: {
@@ -493,7 +499,7 @@ const reviewedWith = (input: {
     Effect.provideService(
       DraftStore,
       Struct.assign(input.host.drafts, {
-        compared: comparedWith({ drafts: input.host.drafts, read: ({ keys }) => input.read(keys) })
+        ...comparedWith({ drafts: input.host.drafts, read: ({ keys }) => input.read(keys) })
       })
     )
   )

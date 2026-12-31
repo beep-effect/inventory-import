@@ -86,7 +86,7 @@ const DraftsOverItems = Layer.effect(
   Effect.gen(function* () {
     const drafts = yield* DraftStore
     const items = yield* VersionedItems
-    const compared: DraftStoreShape["compared"] = comparedWith({
+    const both = comparedWith({
       drafts,
       read: ({ importId, keys }) =>
         Effect.flatMap(
@@ -97,6 +97,8 @@ const DraftsOverItems = Layer.effect(
           })
         )
     })
+    const compared: DraftStoreShape["compared"] = both.compared
+    const comparedInFull: DraftStoreShape["comparedInFull"] = both.comparedInFull
     const organizationOf: DraftStoreShape["organizationOf"] = drafts.organizationOf
     const mySteps: DraftStoreShape["mySteps"] = drafts.mySteps
     const undoLevel: DraftStoreShape["undoLevel"] = drafts.undoLevel
@@ -112,6 +114,7 @@ const DraftsOverItems = Layer.effect(
       undoLevel,
       facts,
       compared,
+      comparedInFull,
       itemsNamed,
       read,
       unwritten,
