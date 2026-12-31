@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 
 import type { BrowserContext, Page, Request } from "playwright-core"
 
-import { deliveryWords } from "../../../../src/web/Offline/SharedWords.data.ts"
+import { chooseNote, deliveryWords } from "../../../../src/web/Offline/SharedWords.data.ts"
 import type { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { hidden, privateCounts, removeMember, setRole } from "./OfflineAccess.task.ts"
 import type { Profile, Session } from "./OfflineBrowser.task.ts"
@@ -141,7 +141,7 @@ const viewer = (stand: SharingStand) =>
     yield* fileShows(store)({ fileName, what: "A choice after Resume", enough: (file) => file.edits === 2 })
   })
 
-// The empty page names the sample it takes, so only the files of the drills and their rows count.
+// Only the files of the drills and their rows count.
 const showsNothingOf = (page: Page) =>
   Effect.fnUntraced(function* (...files: ReadonlyArray<string>): Effect.fn.Return<void, Failure> {
     const text = yield* step(() => page.locator("body").innerText())
@@ -209,7 +209,7 @@ const anotherAccount = (stand: SharingStand) =>
     const site = yield* anotherTab(stand)(context)
     yield* prepare(run)({ page: site, member: people.elena, name: "73-elena", sharing: true })
     yield* step(() => page.reload())
-    yield* visible(page)("Choose a synthetic CSV")
+    yield* visible(page)(chooseNote)
     yield* showsNothingOf(page)(fileName)
     yield* nothingSent("With another account signed in")
     const theirs = yield* sampleCopy(run)({ name: otherAccount })

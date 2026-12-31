@@ -19,7 +19,7 @@ import { browserLocks } from "@beep/browser/Window"
 
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
-import type { Enrollment } from "@inventory/catalog-local/Draft"
+import { Enrollment } from "@inventory/catalog-local/Draft"
 import { holdLock } from "@inventory/client/Locks.browser"
 import { eraseSignedOutFile } from "@inventory/review/SavedProgress/SavedFile.browser"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
@@ -44,11 +44,9 @@ export const fileScope = ({ row, file }: { readonly row: Prepared; readonly file
   screen: file
 })
 
-const eraseDatabase = (scope: string) =>
+const eraseDatabase = (name: string) =>
   Effect.callback<void, OfflineRefusal>((resume) => {
-    const request = O.flatMap(fileDatabase(), (db) =>
-      O.liftThrowable(() => db.deleteDatabase("/pglite/private-csv-" + scope))()
-    )
+    const request = O.flatMap(fileDatabase(), (db) => O.liftThrowable(() => db.deleteDatabase(name))())
     const refuse = () => resume(Effect.fail(cleanup()))
     if (O.isNone(request)) return refuse()
     // A retiring worker can still have an IndexedDB handle when its Web Lock is released.
@@ -83,7 +81,8 @@ const erase = Effect.fn("Offline.erase")(
         Effect.mapError(cleanup)
       )
     }
-    yield* eraseDatabase(scope)
+    yield* eraseDatabase("/pglite/private-csv-" + scope)
+    yield* eraseDatabase(Enrollment.reserve(scope))
     yield* withIndex(
       Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
         if (!A.some(index.entries, marked)) return

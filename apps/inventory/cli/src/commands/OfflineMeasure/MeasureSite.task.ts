@@ -11,7 +11,6 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
-import * as Digest from "effect/crypto/Digest"
 import * as HttpServer from "effect/http/HttpServer"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -29,26 +28,19 @@ const contentTypeOf = (path: string): string =>
       ? "application/wasm"
       : "application/octet-stream"
 
-/** The app keeps only files its page names by size and digest. Naming the synthetic file lets it through that door. */
-const pageFor = Effect.fnUntraced(function* (bytes: Uint8Array): Effect.fn.Return<string, never, Digest.Digest> {
-  const digest = yield* Digest.Digest
-  const hash = yield* digest.digestHex(Digest.sha256, bytes)
-  return `<!doctype html><html lang="en"><head><title>Offline measure</title>
-<meta name="offline-sample" content="${bytes.length}-${hash}">
+const page = `<!doctype html><html lang="en"><head><title>Offline measure</title>
 <script type="module" src="/page.js"></script></head><body><input type="file" aria-label="File"></body></html>`
-})
 
 /**
- * Build the page and serve it with the file it may open and the inventory it may copy. Gives the origin.
+ * Build the page and serve it with the inventory it may copy. Gives the origin.
  *
  * @category programs
  */
 export const measureSite = Effect.fn("OfflineMeasure.site")(function* (input: {
   readonly folder: string
-  readonly file: Uint8Array
   readonly inventory: SyntheticInventory
-}): Effect.fn.Return<string, JourneyFailed, App | Digest.Digest | Journey | FileSystem.FileSystem | Scope.Scope> {
-  const { file, folder, inventory } = input
+}): Effect.fn.Return<string, JourneyFailed, App | Journey | FileSystem.FileSystem | Scope.Scope> {
+  const { folder, inventory } = input
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
   const site = `${folder}/site`
@@ -75,7 +67,6 @@ export const measureSite = Effect.fn("OfflineMeasure.site")(function* (input: {
       worker: { format: "es" }
     })
   ).pipe(Effect.mapError(() => JourneyFailed.make({ message: "The measuring page did not build." })))
-  const page = yield* pageFor(file)
   const port = yield* (yield* Journey).freePort.pipe(
     Effect.mapError(() => JourneyFailed.make({ message: "The system gave no port." }))
   )

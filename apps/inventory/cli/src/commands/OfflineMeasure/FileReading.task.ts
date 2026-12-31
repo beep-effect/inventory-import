@@ -162,7 +162,7 @@ export const readingOf = Effect.fn("OfflineMeasure.readingOf")(function* (input:
   const path = `${folder}/${kind === "Csv" ? "measured.csv" : "measured.xlsx"}`
   yield* fs.writeFile(path, bytes).pipe(JourneyFailed.mapError())
   const inventory = yield* syntheticInventory(0).pipe(JourneyFailed.mapError())
-  const origin = yield* measureSite({ folder, file: bytes, inventory })
+  const origin = yield* measureSite({ folder, inventory })
   const profile = yield* measureProfile({ folder, origin })
   const session = yield* opened({ profile, path })
   const first = yield* firstSession({ kind, session })

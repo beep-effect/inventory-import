@@ -176,6 +176,9 @@ const unsaved = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void,
   )
 })
 
+/** Chromium goes on using the room it last worked out for up to 30 seconds after the limit changed. */
+const limitApplies = "35 seconds"
+
 const refuseSave = Effect.fnUntraced(function* ({
   page,
   origin
@@ -190,10 +193,12 @@ const refuseSave = Effect.fnUntraced(function* ({
   yield* ensure("Chromium did not expose the one-byte storage limit to the application.")(
     budget.overrideActive && budget.usage > budget.quota && budget.quota === 1 && reported.quota === 1
   )
+  yield* Effect.sleep(limitApplies)
   yield* edit(page)("3999")
   yield* visible(page)("Not saved.")
   yield* unsaved(page)
   yield* step(() => cdp.send("Storage.overrideQuotaForOrigin", { origin }))
+  yield* Effect.sleep(limitApplies)
   // Detaching a second DevTools session resets Chromium offline emulation. Closing the profile releases it.
   const disconnected = yield* step(() => page.evaluate(() => !navigator.onLine))
   yield* ensure("The quota exercise changed connectivity.")(disconnected)

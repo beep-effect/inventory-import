@@ -23,6 +23,7 @@ import { offlineScopeHeader } from "@inventory/access-host/OfflineMember"
 import { RelayOutcome } from "@inventory/catalog-domain/Comparison/values/RelayOutcome.value"
 
 import { feedPaths } from "../../../../src/server/ComparisonFeed.data.ts"
+import { chooseNote } from "../../../../src/web/Offline/SharedWords.data.ts"
 import { relayText } from "../Feed/Feed.rules.ts"
 import type { EntryFault } from "./ComparisonFaults.task.ts"
 import { changeCost, compared, connected, importOne, insert, verifiedAfter } from "./ComparisonScreens.task.ts"
@@ -297,7 +298,7 @@ export const removedWhileHeld = ({
     const { page } = session
     yield* prepare(run)({ page, member: marcus, name: "13-member" })
     yield* session.navigate
-    yield* visible(page)("Choose a synthetic CSV")
+    yield* visible(page)(chooseNote)
     yield* selectFile(page)(run.clean)
     yield* verifiedAfter(page)("")
     yield* compared(page)({ ready: 23, decide: 1, already: 1, pending: 0 })

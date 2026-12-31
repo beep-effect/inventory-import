@@ -16,7 +16,7 @@ interface KeptProps {
   readonly sharing: boolean
 }
 
-const neverShares = "This rehearsal never shares your work, even after you reconnect."
+const neverShares = "This browser never shares your work, even after you reconnect."
 const willShare =
   "A file you choose from now on is shared with colleagues who can see imports, once you are online and your access is confirmed. Nothing is added to the inventory until someone confirms it in the online Review."
 

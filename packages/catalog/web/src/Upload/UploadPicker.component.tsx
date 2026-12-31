@@ -28,7 +28,8 @@ const pickable = ".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.xlsb,.ods"
 export interface UploadPickerProps {
   readonly canImport: boolean
   readonly lead: boolean
-  readonly csvOnly?: boolean
+  /** False where only the box itself takes a dropped file. */
+  readonly pageTakesFiles?: boolean
   readonly onFile: (file: File) => void
   readonly onProblem: (problem: O.Option<string>) => void
 }
@@ -43,7 +44,7 @@ export function UploadPicker(props: UploadPickerProps) {
     <FileUpload
       ref={picker}
       label="Items file"
-      accept={props.csvOnly === true ? ".csv" : pickable}
+      accept={pickable}
       maxFiles={1}
       value={[]}
       disabled={!props.canImport}
@@ -57,20 +58,14 @@ export function UploadPicker(props: UploadPickerProps) {
       }
       onReject={(rejected) =>
         O.map(A.head(rejected), ({ file, reasons }) =>
-          props.onProblem(
-            O.some(
-              props.csvOnly === true
-                ? "Choose one .csv file for offline review."
-                : rejectedSentence({ fileName: file.name, reasons })
-            )
-          )
+          props.onProblem(O.some(rejectedSentence({ fileName: file.name, reasons })))
         )
       }
     >
       <FileUploadDropzone className="min-h-40">
         {/* Nobody drags a file on a phone. */}
         <span className="text-center text-sm text-muted-foreground max-md:hidden">
-          {props.csvOnly === true ? "Drop a CSV file here" : "Drop a file here, or anywhere on this page"}
+          {props.pageTakesFiles === false ? "Drop a file here" : "Drop a file here, or anywhere on this page"}
         </span>
         {/* A plain button that opens the picker: wrapped in the upload's own trigger it stops being counted
             as the screen's one filled button. */}

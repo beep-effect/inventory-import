@@ -1,11 +1,12 @@
 /**
- * Choose a CSV for this device without mounting the shared imports or sample loaders.
+ * Choose a spreadsheet for this device without mounting the shared imports or sample loaders.
  *
  * @packageDocumentation
  */
 
 import * as O from "effect/Option"
 
+import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
 
 import { UploadPicker } from "./UploadPicker.component.tsx"
@@ -24,8 +25,11 @@ export interface OfflineUploadProps {
   readonly note: O.Option<string>
 }
 
+const megabytes = (bytes: number) => `${bytes / (1024 * 1024)} MB`
+const limits = `.csv up to ${megabytes(maxFileBytes.csv)} or .xlsx up to ${megabytes(maxFileBytes.xlsx)}`
+
 /**
- * The Upload step for a local CSV.
+ * The Upload step for a file that stays on this device.
  *
  * @category constructors
  */
@@ -36,13 +40,13 @@ export function OfflineUpload(props: OfflineUploadProps) {
         <PageHeader>
           <PageHeaderContent>
             <PageHeaderTitle>Import items</PageHeaderTitle>
-            <PageHeaderLine>.csv only</PageHeaderLine>
+            <PageHeaderLine>{limits}</PageHeaderLine>
           </PageHeaderContent>
         </PageHeader>
         <div className="flex flex-col gap-4 px-4 sm:px-9">
           {O.isSome(props.note) ? <p className="text-sm">{props.note.value}</p> : null}
           <UploadPicker
-            csvOnly
+            pageTakesFiles={false}
             lead
             canImport={props.editable && !props.busy}
             onFile={props.choose}

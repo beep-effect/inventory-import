@@ -14,7 +14,12 @@ import * as Str from "effect/String"
 
 import type { Locator, Page } from "playwright-core"
 
-import { copyGoneNote, deliveryWords, fileChoiceNote } from "../../../../src/web/Offline/SharedWords.data.ts"
+import {
+  chooseNote,
+  copyGoneNote,
+  deliveryWords,
+  fileChoiceNote
+} from "../../../../src/web/Offline/SharedWords.data.ts"
 import { changeCost, importOne } from "./ComparisonScreens.task.ts"
 import type { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { privateCounts } from "./OfflineAccess.task.ts"
@@ -64,12 +69,12 @@ const staysGone = (stand: SharingStand) =>
     yield* noCopy(session.page)
     const twin = yield* anotherTab(stand)(session.context)
     yield* step(() => twin.goto(run.origin + "/offline-import/"))
-    yield* visible(twin)("Choose a synthetic CSV")
+    yield* visible(twin)(chooseNote)
     // The files are counted while the browser is online. Counting them ends its offline emulation.
     yield* noCopy(twin)
     yield* session.close
     const off = yield* opened(stand)({ profile, offline: true })
-    yield* cold(off)("Choose a synthetic CSV")
+    yield* cold(off)(chooseNote)
     yield* visible(off.page)(fileChoiceNote)
     const path = yield* sampleCopy(run)({ name: second })
     yield* selectFile(off.page)(path)
@@ -214,7 +219,7 @@ export const colleagueConfirms = (stand: SharingStand) =>
     yield* visible(page)(/This import lacks 2 choices or undos made on this device/)
     yield* screen(run)(page)("42-copy-gone")
     yield* step(() => page.reload())
-    yield* visible(page)("Choose a synthetic CSV")
+    yield* visible(page)(chooseNote)
     yield* staysGone(stand)({ session, profile, second: "second-after-colleague.csv", picture: "43-second-file" })
     yield* takenBack(stand)(dana)(fileName)
   })

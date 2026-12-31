@@ -9,12 +9,15 @@ import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 
 import type { Page } from "playwright-core"
 
 import { indexKey } from "../../../../src/web/Offline/Index.data.ts"
+import { chooseNote } from "../../../../src/web/Offline/SharedWords.data.ts"
 import { OfflineIndex } from "../../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { captureFailure } from "./Evidence.task.ts"
 import type { StepThrew } from "./Journey.errors.ts"
@@ -78,8 +81,14 @@ export const privateCounts = Effect.fn("journey.privateCounts")(function* (page:
     clearing: A.countBy(entries, (row) => row.clearing),
     locked: A.countBy(entries, (row) => row.locked),
     files: objectStoreDataEntries.length,
-    // The reserve holds random bytes and no work. It outlives a removal until the cleanup deletes it too.
-    databases: A.countBy(databaseNames, (name) => /private-csv-.*(?<!-reserve)$/.test(name))
+    // A workspace and its reserve count once, so either one left behind by a removal counts.
+    databases: pipe(
+      databaseNames,
+      A.filter(Str.includes("private-csv-")),
+      A.map(Str.replace(/-reserve$/, "")),
+      A.dedupe,
+      A.length
+    )
   }
 })
 
@@ -155,14 +164,14 @@ const retryEntry = (run: Rehearsal) =>
       const session = yield* disconnected(run)(editor)
       const { page } = session
       yield* firstWorker(page)("private-csv-rejected")
-      yield* cold(session)(/This version could not open/)
-      yield* hidden(page)(/This version could not open/)
+      yield* cold(session)(/The update of your saved work did not finish/)
+      yield* hidden(page)(/The update of your saved work did not finish/)
       if (online) {
         yield* session.reconnect
         yield* step(() => page.waitForFunction(() => navigator.onLine))
       }
       yield* press(page)("Retry")
-      yield* visible(page)("Choose a synthetic CSV")
+      yield* visible(page)(chooseNote)
       const requests = yield* editor.counts
       yield* ensure("Retry used the wrong permission path or sent work.")(
         requests.access === (online ? 1 : 0) && requests.unexpected === 0 && requests.sockets === 0
@@ -177,7 +186,7 @@ const interruptStaging = (run: Rehearsal) =>
   Effect.fnUntraced(function* (editor: Profile): Effect.fn.Return<string, Failure, Scope.Scope> {
     const session = yield* disconnected(run)(editor)
     const { page } = session
-    yield* cold(session)("Choose a synthetic CSV")
+    yield* cold(session)(chooseNote)
     yield* interruptNext(page)
     yield* selectFile(page)(run.clean)
     yield* step(() => page.waitForFunction(() => window.csvObservations.stopped))

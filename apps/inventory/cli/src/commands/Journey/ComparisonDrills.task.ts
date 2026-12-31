@@ -14,6 +14,7 @@ import type * as Scope from "effect/Scope"
 
 import type { Page } from "playwright-core"
 
+import { chooseNote } from "../../../../src/web/Offline/SharedWords.data.ts"
 import type { ShapeAnswers } from "./ComparisonScreens.task.ts"
 import {
   answeredUntil,
@@ -103,7 +104,7 @@ export const comparisonCases = ({ run, stand, admin }: Drill) =>
     const { page } = session
     yield* prepare(run)({ page, member: dana, name: "02-prepared" })
     yield* session.navigate
-    yield* visible(page)("Choose a synthetic CSV")
+    yield* visible(page)(chooseNote)
     yield* reader.start
     const start = yield* Clock.currentTimeMillis
     yield* selectFile(page)(run.clean)

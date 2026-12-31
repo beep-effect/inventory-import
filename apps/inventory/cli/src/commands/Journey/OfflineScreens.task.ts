@@ -165,7 +165,7 @@ const sharedOnceOnline =
   "A file you choose from now on is shared with colleagues who can see imports, once you are online and your access is confirmed."
 
 const disclosureOf = (sharing: boolean | undefined) =>
-  sharing === true ? sharedOnceOnline : "This rehearsal never shares your work"
+  sharing === true ? sharedOnceOnline : "This browser never shares your work"
 
 /**
  * Prepare the browser through the operator's explicit action. Verify that ordinary sign-in and presenting the

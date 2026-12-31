@@ -13,6 +13,7 @@ import type * as Scope from "effect/Scope"
 
 import type { Page } from "playwright-core"
 
+import { chooseNote } from "../../../../src/web/Offline/SharedWords.data.ts"
 import { captureFailure, shownDialog } from "./Evidence.task.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
@@ -76,7 +77,7 @@ const block = (page: Page) =>
 const choose = (run: Rehearsal) => (page: Page) =>
   Effect.fnUntraced(function* (quantity: string): Effect.fn.Return<void, Failure> {
     yield* step(() => page.goto(run.origin + "/offline-import/"))
-    yield* visible(page)("Choose a synthetic CSV")
+    yield* visible(page)(chooseNote)
     yield* selectFile(page)(run.clean)
     yield* reviewed(page)({ value: "3845", pending: 0 })
     yield* edit(page)(quantity)
@@ -141,7 +142,7 @@ export const cleanupCases = (run: Rehearsal) =>
     yield* picture(other)("41-session-lost")
     yield* prepare(run)({ page, member: dana, name: "42-first" })
     yield* step(() => other.reload())
-    yield* visible(other)("Choose a synthetic CSV")
+    yield* visible(other)(chooseNote)
     const empty = yield* step(() => other.getByText("SHH-9574").count())
     yield* ensure("The next account inherited the other account's rows.")(empty === 0)
     yield* choose(run)(other)("3846")

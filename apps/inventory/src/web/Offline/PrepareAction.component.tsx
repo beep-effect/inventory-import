@@ -46,7 +46,7 @@ export function PrepareAction({ member, viewer }: PrepareActionProps) {
         <p>
           {status.value.persistent
             ? "Persistent storage granted."
-            : "Browser storage can be cleared under disk pressure. Keep your original CSV."}
+            : "Browser storage can be cleared under disk pressure. Keep the original file."}
         </p>
         <a href="/offline-import/" className="font-medium underline underline-offset-4">
           Open offline import

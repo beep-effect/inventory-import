@@ -15,7 +15,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { BrowserContext, Page, Request } from "playwright-core"
 
-import { deliveryWords } from "../../../../src/web/Offline/SharedWords.data.ts"
+import { chooseNote, deliveryWords } from "../../../../src/web/Offline/SharedWords.data.ts"
 import { captureFailure } from "./Evidence.task.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
@@ -161,7 +161,7 @@ export const preparedProfile = (stand: SharingStand) =>
   })
 
 /**
- * A copy of the clean sample under a name of its own. The private page takes no other contents. With `renamed` the SKU
+ * A copy of the clean sample under a name of its own. With `renamed` the SKU
  * column has a heading the site cannot match by itself.
  *
  * @category programs
@@ -234,7 +234,7 @@ export const chosenOffline = (stand: SharingStand) =>
     readonly path: string
   }): Effect.fn.Return<Session, Failure, Scope.Scope> {
     const session = yield* opened(stand)({ profile: input.profile, offline: true })
-    yield* cold(session)("Choose a synthetic CSV")
+    yield* cold(session)(chooseNote)
     yield* selectFile(session.page)(input.path)
     return session
   })

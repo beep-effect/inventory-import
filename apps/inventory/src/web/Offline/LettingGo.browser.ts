@@ -69,6 +69,7 @@ export const forgetCopy = (input: {
       const next = Prepared.make(
         Struct.assign(row, {
           file: O.none<string>(),
+          fileName: O.none<string>(),
           sharingTold: false,
           revision: O.none<number>(),
           sharedFile: O.none<string>(),

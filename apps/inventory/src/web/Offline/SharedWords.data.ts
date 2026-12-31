@@ -154,3 +154,11 @@ export const changesPaused = " Changes are paused because your access changed."
  */
 export const fileChoiceNote =
   "Colleagues who can see imports will see this one. It is shared by itself once you are online and your access is confirmed. Nothing is added to the inventory until someone confirms it in the online Review."
+
+/**
+ * What a browser may do with work that the server lacks, said on the Prepare screen and beside the file choice.
+ *
+ * @category constants
+ */
+export const chooseNote =
+  "Your browser can clear work that was not shared, for example when the device runs out of space. Keep the original file."

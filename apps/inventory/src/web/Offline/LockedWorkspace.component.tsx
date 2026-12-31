@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as HashSet from "effect/HashSet"
+
 import { Button } from "@inventory/ui/components/button"
 
 import { openWorkspace } from "./Offline.runtime.ts"
@@ -19,11 +21,20 @@ export interface LockedWorkspaceProps {
   readonly onRetry: () => void
 }
 
+/** What another try can end. */
+const retried = HashSet.make<ReadonlyArray<OfflineRefusal["reason"]>>(
+  "Cleanup",
+  "Storage",
+  "NotUpgraded",
+  "Unopened",
+  "Full"
+)
+
 function LockedAction({ problem, onRetry }: LockedWorkspaceProps) {
   const { reason } = problem
-  if (reason === "Cleanup" || reason === "Upgrade" || reason === "Storage")
-    return <Button onClick={onRetry}>Retry</Button>
-  if (reason === "Unprepared" || reason === "Removed") return null
+  if (HashSet.has(retried, reason)) return <Button onClick={onRetry}>Retry</Button>
+  // Nothing on this device helps against a newer version. The link below gets it.
+  if (reason === "Unprepared" || reason === "Removed" || reason === "Newer") return null
   return <Button onClick={() => openWorkspace("Recheck")}>Check access online</Button>
 }
 

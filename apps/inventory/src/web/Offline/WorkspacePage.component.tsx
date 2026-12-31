@@ -23,6 +23,7 @@ import {
 } from "@inventory/ui/components/alert-dialog"
 import { Button } from "@inventory/ui/components/button"
 
+import { Asks } from "./Asks.component.tsx"
 import { Deadline } from "./Deadline.component.tsx"
 import { LocalDraft } from "./LocalDraft.component.tsx"
 import type { View } from "./Offline.runtime.ts"
@@ -41,19 +42,29 @@ import {
 } from "./Offline.runtime.ts"
 import { SharedChoices } from "./SharedChoices.component.tsx"
 import { SharedOutcome } from "./SharedOutcome.component.tsx"
-import { changesPaused, fileChoiceNote, importRemoved, keptWords, nextFileNote } from "./SharedWords.data.ts"
+import {
+  changesPaused,
+  chooseNote,
+  fileChoiceNote,
+  importRemoved,
+  keptWords,
+  nextFileNote
+} from "./SharedWords.data.ts"
 import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
-function saveMessage({ message, busy, draft, shared }: Workspace & { readonly shared: O.Option<SharedDraft> }) {
+function saveMessage(input: Workspace & { readonly shared: O.Option<SharedDraft> }) {
+  const { asks, busy, draft, lastSaveOnly, message, shared } = input
   if (O.isSome(message)) return message.value
-  if (busy) return "Saving on this device…"
+  if (busy) return O.isSome(draft) ? "Saving on this device…" : "Working on this device…"
+  if (lastSaveOnly) return "This device has no room to save. This is your last save. Free some space, then retry."
+  if (O.isSome(asks)) return null
   if (O.isSome(draft)) return savedSentence({ draft: draft.value, shared })
-  return "Choose a synthetic CSV. Use items_clean.csv or change only its sku heading to Bin X7."
+  return chooseNote
 }
 
 function SaveStatus({ state }: { readonly state: Workspace }) {
-  const { access, retry, busy } = state
+  const { access, retry, busy, lastSaveOnly } = state
   const shared = useAtomValue(sharing)
   const unchanged = useAtomValue(kept)
   return (
@@ -69,6 +80,11 @@ function SaveStatus({ state }: { readonly state: Workspace }) {
             Reopen last save
           </Button>
         </>
+      ) : null}
+      {lastSaveOnly && O.isNone(retry) && !busy ? (
+        <Button size="sm" variant="outline" onClick={() => openWorkspace("Local")}>
+          Retry
+        </Button>
       ) : null}
     </div>
   )
@@ -165,7 +181,8 @@ function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
 
 /** The choice of a file until there is a draft, then the draft. */
 function DraftOrUpload({ state }: { readonly state: Workspace }) {
-  const { access, draft, retry, busy } = state
+  const { access, asks, draft, retry, busy } = state
+  if (O.isSome(asks)) return <Asks asks={asks.value} busy={busy} editable={access.editable} />
   return O.isNone(draft) ? (
     <OfflineUpload
       choose={chooseFile}
@@ -206,7 +223,7 @@ export function WorkspacePage({ state }: WorkspacePageProps) {
     <main className="flex h-dvh min-h-0 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3 text-sm sm:px-9">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <strong>Offline rehearsal</strong>
+          <strong>Offline import</strong>
           {removed ? <ImportRemoved state={state} /> : <SharingStatus state={state} />}
           {!access.editable ? <strong>Read only</strong> : null}
           <span className="text-muted-foreground">

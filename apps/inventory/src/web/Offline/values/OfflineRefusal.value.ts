@@ -1,5 +1,5 @@
 /**
- * Safe reasons the rehearsal cannot display or change a private draft.
+ * Safe reasons the page cannot display or change a private draft.
  *
  * @packageDocumentation
  */
@@ -21,7 +21,10 @@ const OfflineReason = LiteralKit([
   "Cleanup",
   "Storage",
   "Save",
-  "Upgrade",
+  "Newer",
+  "NotUpgraded",
+  "Unopened",
+  "Full",
   "Busy",
   "Offline"
 ]).pipe($I.annotate("OfflineReason", { description: "Why offline access or a local save stopped" }))
@@ -58,7 +61,11 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
       Storage: () =>
         "Offline storage is unavailable. Check free space, browser permissions and your connection, then retry.",
       Save: () => "Not saved. Check free space and retry. The previous save is still on this device.",
-      Upgrade: () => "This version could not open your workspace. Your saved work is still on this device.",
+      Newer: () =>
+        "A newer version of the app saved this work. It is still on this device. Prepare online to get that version.",
+      NotUpgraded: () => "The update of your saved work did not finish. Nothing was changed. Retry.",
+      Unopened: () => "Your saved work could not be opened. It was not changed. Retry.",
+      Full: () => "This device has no room to open your saved work. It is still here. Free some space, then retry.",
       Busy: () => "Another tab changed the draft. Reopen it to see the current version.",
       Offline: () => "Connect to check access. Your work stays locked on this device."
     })
@@ -83,7 +90,10 @@ export declare namespace OfflineRefusal {
       | "Cleanup"
       | "Storage"
       | "Save"
-      | "Upgrade"
+      | "Newer"
+      | "NotUpgraded"
+      | "Unopened"
+      | "Full"
       | "Busy"
       | "Offline"
   }

@@ -413,7 +413,8 @@ describe("a sender in another tab", () => {
       yield* checkAgain(tab)
       expect(seen(tab)).toBe("Removed")
       expect(device.row()).toEqual(O.none())
-      expect(device.deleted).toEqual(["/pglite/private-csv-" + device.scope])
+      const database = "/pglite/private-csv-" + device.scope
+      expect(device.deleted).toEqual([database, database + "-reserve"])
       const writes = yield* older.mayWrite
       expect(writes).toBe(false)
       second.hearIndex()
