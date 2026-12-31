@@ -321,19 +321,6 @@ export const signOutSaid = Atom.fn((_: void, get) =>
 )
 
 /**
- * Signing out from the page that waits for a first organization. A refusal leaves the person where they are.
- * @category programs
- */
-export const signOutHere = Atom.fn((_: void, get) =>
-  askBeforeSignOut({
-    get,
-    run: leavingSaid,
-    refused: (problem) =>
-      Effect.logWarning("Signing out was refused").pipe(Effect.annotateLogs("error.type", problem.name))
-  })
-)
-
-/**
  * Signs in as the first test account once, in development, when nobody is signed in and nobody signed out here: an
  * atom that does it when read, then asks who is signed in again. "Failed" draws the sign-in page instead, with the
  * test accounts on it; the reason is for whoever is debugging.

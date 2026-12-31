@@ -32,7 +32,7 @@ import { MemberKey } from "@inventory/kernel/Member"
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import { OfflineIndex } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
-import type { offlineCleanup, signOutHere, signOutSaid } from "../../../src/web/Shell/Shell.atoms.ts"
+import type { offlineCleanup, signOutSaid } from "../../../src/web/Shell/Shell.atoms.ts"
 import type { Page } from "../support/page.ts"
 import { answerAt, nobody, openPage, pageStart, signedInAs } from "../support/page.ts"
 import { preparedRow, recordOf } from "../support/preparedRecord.ts"
@@ -112,8 +112,8 @@ interface Opened {
   readonly kept: Record<string, string>
   readonly registry: AtomRegistry.AtomRegistry
   readonly cleanup: typeof offlineCleanup
-  /** The two buttons that sign out: the one in the menu, and the one of a page without an organization. */
-  readonly ways: { readonly signOutSaid: typeof signOutSaid; readonly signOutHere: typeof signOutHere }
+  /** What every button that signs out presses, also on the page without an organization. */
+  readonly leave: typeof signOutSaid
   /** Presses Sign out and gives what the page asks about, if anything. */
   readonly presses: Effect.Effect<Unsent>
   /** Answers that question with a yes. */
@@ -172,7 +172,18 @@ const opened = Effect.fnUntraced(function* (input: {
       return AsyncResult.isSuccess(result) && !result.waiting
     })
   })
-  return { cleans, cleanup: shell.offlineCleanup, confirms, deleted, kept, marks, page, presses, registry, ways: shell }
+  return {
+    cleans,
+    cleanup: shell.offlineCleanup,
+    confirms,
+    deleted,
+    kept,
+    marks,
+    page,
+    presses,
+    registry,
+    leave: shell.signOutSaid
+  }
 })
 
 const dana = signedInAs({ who: "Dana", organization: "Prairie" })
@@ -293,24 +304,47 @@ describe("a sign-out in a prepared browser", () => {
     }, Effect.scoped)
   )
 
-  // Breaks when one of the two buttons waits for the server without a word: the person presses again, or walks away.
-  it.live.each(["signOutSaid", "signOutHere"] as const)(
-    "says that it is signing out until the server answers, by %s",
-    Effect.fnUntraced(function* (way): Effect.fn.Return<void, never, Scope.Scope> {
+  // Breaks when the button waits for the server without a word: the person presses again, or walks away.
+  it.live(
+    "says that it is signing out until the server answers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const answered = yield* Deferred.make<void>()
       MutableRef.set(leaves, Deferred.await(answered))
       const t = yield* opened({ answer: dana, record: O.none() })
       const { toast } = yield* Effect.promise(() => import("@inventory/ui/components/toast"))
       const says = vi.spyOn(toast, "loading").mockReturnValue("leaving")
       const ends = vi.spyOn(toast, "dismiss")
-      t.registry.mount(t.ways[way])
-      t.registry.set(t.ways[way], undefined)
+      t.registry.mount(t.leave)
+      t.registry.set(t.leave, undefined)
       yield* until(() => MutableRef.get(requests) === 1)
       expect([says.mock.calls, ends.mock.calls]).toEqual([[["Signing out"]], []])
       yield* Deferred.succeed(answered, undefined)
       yield* until(() => A.isReadonlyArrayNonEmpty(t.page.left))
       yield* until(() => A.isReadonlyArrayNonEmpty(ends.mock.calls))
       expect(ends.mock.calls).toEqual([["leaving"]])
+    }, Effect.scoped)
+  )
+
+  // Breaks when the button only logs a refusal: the person leaves the computer and thinks they are signed out.
+  it.live(
+    "says that the person is still signed in after a refusal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      MutableRef.set(leaves, Effect.fail(BetterAuthRefused.unanswered()))
+      const t = yield* opened({ answer: dana, record: O.none() })
+      const { toast } = yield* Effect.promise(() => import("@inventory/ui/components/toast"))
+      const says = vi.spyOn(toast, "error")
+      t.registry.mount(t.leave)
+      t.registry.set(t.leave, undefined)
+      yield* until(() => t.page.asked.length === 2)
+      answerAt(t.page, 1, dana, 200)
+      yield* until(() => A.isReadonlyArrayNonEmpty(says.mock.calls))
+      expect(says.mock.calls).toEqual([
+        [
+          "That did not work",
+          expect.objectContaining({ description: expect.stringMatching(/^You are still signed in\./u) })
+        ]
+      ])
+      expect(t.page.left).toEqual([])
     }, Effect.scoped)
   )
 
