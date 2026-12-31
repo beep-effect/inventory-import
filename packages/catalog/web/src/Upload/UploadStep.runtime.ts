@@ -7,6 +7,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
@@ -49,7 +50,7 @@ export const sendFile = (input: {
       size: file.size,
       lastModified: file.lastModified,
       sheet: null
-    }).pipe(O.flatMap((stored) => StoredFile.makeOption({ ...stored, sheet })))
+    }).pipe(O.flatMap((stored) => StoredFile.makeOption(Struct.assign(stored, { sheet }))))
   })
   const clear = () => progress.clear()
   input.start({
