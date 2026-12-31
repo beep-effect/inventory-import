@@ -45,6 +45,7 @@ import type { ConfirmPictureRow } from "./ConfirmDigest.rules.ts"
 import { confirmPicture, digestOf } from "./ConfirmDigest.rules.ts"
 import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
 import { ConfirmStillSaving } from "./ConfirmStillSaving.rejection.ts"
+import type { ConfirmReplacement } from "./values/ConfirmReplacement.value.ts"
 import { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
 import { StagedReplacement } from "./values/StagedReplacement.value.ts"
 
@@ -121,6 +122,70 @@ export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (
   return PressPicture.make({ seen: reviewed.change, shown })
 })
 
+/** The version of each stored item a plan was compared with, by the item's id: all that is kept of those items. */
+type ComparedVersions = HashMap.HashMap<VersionedItem["stored"]["id"], VersionedItem["version"]>
+
+/** The digest of what a confirm of the review would do, and the stored items it would replace. */
+const pressedOf = Effect.fnUntraced(function* (
+  reviewed: Parameters<typeof pictureOf>[0]
+): Effect.fn.Return<{ readonly digest: Digest; readonly replaced: ReadonlyArray<ConfirmReplacement> }> {
+  const picture = pictureOf(reviewed)
+  const digest = yield* digestOf(picture)
+  const replaced = A.filterMap(
+    picture,
+    Filter.fromPredicateOption((row) => (row.update ? O.map(row.compared, ([target]) => target) : O.none()))
+  )
+  return { digest, replaced }
+})
+
+/**
+ * What the stored rows plan now: the plan with its digest, the change it was made at and the stored items it was compared
+ * with.
+ *
+ * **Gotchas**
+ *
+ * A running function keeps every value it has named until it returns. The file's table, the review and the picture are
+ * each the size of the file, so each is named only in the function that needs it, and none of them is held while the
+ * plan is staged.
+ */
+const plannedNow = Effect.fn("Confirm.plannedNow")(function* (input: {
+  readonly importId: ImportKey
+  readonly readAuthor: ReadAuthor
+}): Effect.fn.Return<
+  {
+    readonly planAt: Change
+    readonly digest: Digest
+    readonly plan: ConfirmPlan
+    readonly replaced: ReadonlyArray<ConfirmReplacement>
+    readonly versions: ComparedVersions
+  },
+  StorageUnavailable,
+  DraftStore
+> {
+  const { compared, current, deciders, planAt } = yield* Effect.map(readReviewed(input), (reviewed) => ({
+    compared: { versioned: reviewed.compared.versioned },
+    current: reviewed.current,
+    deciders: A.map(reviewed.written.decisions, (row) => Tuple.make(row.row, row.by)),
+    planAt: reviewed.written.place.change
+  }))
+  const { digest, replaced } = yield* pressedOf({ compared, current })
+  const names = yield* Effect.forEach(
+    A.dedupe(A.map(deciders, ([, by]) => by)),
+    (by) => Effect.map(input.readAuthor(by), (name) => Tuple.make(by, name)),
+    { concurrency: 1 }
+  )
+  const nameOf = R.fromEntries(names)
+  // By the row decided, as the plan looks them up: one member can have decided many rows.
+  const authors = R.getSomes(R.fromIterableWith(deciders, ([row, by]) => [row, O.flatten(R.get(nameOf, by))] as const))
+  return {
+    planAt,
+    digest,
+    plan: confirmPlan({ draft: input.importId, review: current, authors }),
+    replaced,
+    versions: HashMap.fromIterable(A.map(compared.versioned, (item) => Tuple.make(item.stored.id, item.version)))
+  }
+})
+
 /**
  * Whether one of the items `writes` names was written between the two reads: an item stored since, or one on another
  * version, whether another import or a person moved it.
@@ -128,24 +193,26 @@ export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (
 const writtenMeanwhile = (input: {
   readonly organizationId: string
   readonly writes: ReadonlyArray<ItemInstance>
-  readonly before: ReadonlyArray<VersionedItem>
+  readonly before: ComparedVersions
   readonly now: ReadonlyArray<VersionedItem>
 }): boolean => {
   const asked = HashSet.fromIterable(input.writes)
-  const compared = HashMap.fromIterable(A.map(input.before, (item) => Tuple.make(item.stored.id, item)))
   return A.some(
     input.now,
     ({ stored, version }) =>
       HashSet.has(asked, itemKeyOf({ organizationId: input.organizationId, sku: skuKey(stored) }))
-      && compared.pipe(
+      && input.before.pipe(
         HashMap.get(stored.id),
         O.match({
           onNone: () => true,
-          onSome: (was) => !Eq.equals(was.version, version)
+          onSome: (was) => !Eq.equals(was, version)
         })
       )
   )
 }
+
+/** The name kept for a member who decided a row, or none. */
+type ReadAuthor = (memberId: string) => Effect.Effect<O.Option<string>, StorageUnavailable>
 
 /** The organization's items stored now under these SKU keys, each with its version. */
 type ReadStoredItems = (keys: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
@@ -159,7 +226,7 @@ const refuseStillWriting = Effect.fnUntraced(function* (input: {
   readonly organizationId: string
   readonly writes: ReadonlyArray<ItemInstance>
   readonly plan: ConfirmPlan
-  readonly compared: ReadonlyArray<VersionedItem>
+  readonly compared: ComparedVersions
   readonly readStoredItems: ReadStoredItems
   readonly readWriting: (items: A.NonEmptyReadonlyArray<ItemInstance>) => Effect.Effect<boolean, StorageUnavailable>
 }): Effect.fn.Return<void, ItemsStillBeingWritten | StorageUnavailable> {
@@ -204,7 +271,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
   readonly shown: Digest
   readonly readLastChange: Effect.Effect<Change, E, R>
   readonly readStoredItems: ReadStoredItems
-  readonly readAuthor: (memberId: string) => Effect.Effect<O.Option<string>, StorageUnavailable>
+  readonly readAuthor: ReadAuthor
   /** Whether another import is still writing any of these items, the ones the confirm would create or replace. */
   readonly readWriting: (items: A.NonEmptyReadonlyArray<ItemInstance>) => Effect.Effect<boolean, StorageUnavailable>
   readonly timeout?: Duration.Input
@@ -227,39 +294,25 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
         ...input,
         readPlace: Effect.map(drafts.read(input.importId), (read) => read.place.change)
       })
-      const reviewed = yield* readReviewed(input).pipe(Effect.provideService(DraftStore, drafts))
-      const { written, current } = reviewed
-      const compared = reviewed.compared.versioned
-      const picture = pictureOf(reviewed)
-      const digest = yield* digestOf(picture)
-      const names = yield* Effect.forEach(
-        A.dedupe(A.map(written.decisions, (row) => row.by)),
-        (by) => Effect.map(input.readAuthor(by), (name) => Tuple.make(by, name)),
-        { concurrency: 1 }
+      const { digest, plan, planAt, replaced, versions } = yield* plannedNow(input).pipe(
+        Effect.provideService(DraftStore, drafts)
       )
-      const authors = R.getSomes(R.fromEntries(names))
-      const plan = confirmPlan({ draft: input.importId, review: current, authors })
       const writes = itemsWrittenBy({ organizationId: input.organizationId, plan })
       yield* refuseStillWriting({
         organizationId: input.organizationId,
         writes,
         plan,
-        compared,
+        compared: versions,
         readStoredItems: input.readStoredItems,
         readWriting: input.readWriting
       })
-      const replaced = A.filterMap(
-        picture,
-        Filter.fromPredicateOption((row) => (row.update ? O.map(row.compared, ([target]) => target) : O.none()))
-      )
-      const versions = HashMap.fromIterable(A.map(compared, (item) => Tuple.make(item.stored.id, item.version)))
       return yield* plans.stage({
         organizationId: input.organizationId,
         plan: StagedConfirmPlan.make({
           commandId: input.commandId,
           seen: input.seen,
           shown: input.shown,
-          planAt: written.place.change,
+          planAt,
           digest,
           plan,
           replacements: A.map(replaced, (target) =>

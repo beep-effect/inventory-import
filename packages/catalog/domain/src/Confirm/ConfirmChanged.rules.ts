@@ -142,6 +142,19 @@ export const itemsChangedReason = (input: Parameters<typeof itemsChangedFailure>
   O.map(itemsChangedFailure(input), englishFailure)
 
 /**
+ * The SKU keys of the stored items the rows are compared with: all that `storedSinceFailure` needs of a review.
+ *
+ * @category getters
+ */
+export const comparedKeysOf = (rows: ReadonlyArray<ReviewedRow>): HashSet.HashSet<string> =>
+  HashSet.fromIterable(
+    A.filterMap(
+      A.filter(rows, isCompared),
+      Filter.fromPredicateOption((row) => row.comparedSku)
+    )
+  )
+
+/**
  * The refusal that names the items another import stored since the screen was shown, or none when that is not proved.
  *
  * **Details**
@@ -155,22 +168,18 @@ export const itemsChangedReason = (input: Parameters<typeof itemsChangedFailure>
  */
 export const storedSinceFailure = Effect.fn("Confirm.storedSinceFailure")(function* (input: {
   readonly compared: ReadonlyArray<StoredItem>
-  readonly rows: ReadonlyArray<ReviewedRow>
+  /** The keys of the review the refusal is about (`comparedKeysOf`). Its rows are not held while others are made. */
+  readonly keys: HashSet.HashSet<string>
   readonly shown: Digest
   readonly stagedAt: DateTime.Utc
   readonly rowsWith: (storedItems: ReadonlyArray<StoredItem>) => ReadonlyArray<ReviewedRow>
 }): Effect.fn.Return<O.Option<ReviewFailure.StoredSince>> {
-  const keys = HashSet.fromIterable(
-    A.filterMap(
-      A.filter(input.rows, isCompared),
-      Filter.fromPredicateOption((row) => row.comparedSku)
-    )
-  )
   const newest = A.take(
     A.sort(
       A.filter(
         input.compared,
-        (item) => DateTime.isGreaterThanOrEqualTo(item.createdAt, input.stagedAt) && HashSet.has(keys, skuKey(item))
+        (item) =>
+          DateTime.isGreaterThanOrEqualTo(item.createdAt, input.stagedAt) && HashSet.has(input.keys, skuKey(item))
       ),
       newestFirst
     ),

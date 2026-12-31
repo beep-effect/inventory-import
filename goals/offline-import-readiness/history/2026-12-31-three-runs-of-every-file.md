@@ -1,7 +1,7 @@
 ---
 type: History
 title: Three runs of every file the plan names
-description: The table of readings of step 7 filled in on one commit, with all three numbers of each reading, and why some edits beside a copied inventory take longer.
+description: The table of readings of step 7 filled in on one commit, with all three numbers of each reading, and a fault of the command that made some edits beside a copied inventory look longer.
 ---
 
 # Three runs of every file the plan names
@@ -11,7 +11,7 @@ Read on 2026-12-31 for [step 7](../PLAN.md#step-7-the-full-readings), on `main` 
 - **Every file was read, saved, reviewed, edited and reopened in all three runs.** Nothing was refused.
 - **The longest wait for one answer was 2.8 seconds**, of the 30 the plan measures against. A tab gives up after three minutes now.
 - **The longest file of 3,000 rows is on screen 4.2 to 4.4 seconds after it was chosen.** One edit takes 1.4. Beside 20,000 copied items choosing takes 8.4 to 8.6.
-- **The three runs agree closely, except beside copied items.** There one of the nine edits can take about two seconds longer. [The cause](#an-edit-after-a-check-of-the-copy) was looked for and found in part.
+- **The three runs agree closely, except for the nine edits beside copied items.** [The command timed some of those wrongly](#a-fault-in-timing-an-edit): they can be about two seconds too long. The error only lengthens a time. All ten files will be read again with the repaired command.
 
 ## Conditions
 
@@ -72,8 +72,8 @@ Seconds.
 | The sample beside 1,000 items | 0.33, 0.37, 0.35 | 2.37, 2.27, 2.52 | 2.45, 2.58, 2.20 |
 | The sample beside 20,000 items | 0.35, 0.34, 0.35 | 2.49, 2.43, 2.30 | 2.34, 2.28, 2.38 |
 | CSV, 3,000 rows | 0.93, 0.99, 0.94 | 8.53, 8.61, 9.86 | 2.84, 3.25, 3.05 |
-| CSV, 3,000 rows beside 1,000 items | 1.17, 1.46, 1.17 | 11.22, 13.79, 13.90 | 2.86, 3.20, 3.29 |
-| CSV, 3,000 rows beside 20,000 items | 1.72, 1.77, 1.77 | 18.24, 18.72, 16.10 | 3.21, 3.03, 3.11 |
+| CSV, 3,000 rows beside 1,000 items | 1.17, 1.46, 1.17 | 11.22, 13.79, 13.90 (can be 2 s too long) | 2.86, 3.20, 3.29 |
+| CSV, 3,000 rows beside 20,000 items | 1.72, 1.77, 1.77 | 18.24, 18.72, 16.10 (can be 2 s too long) | 3.21, 3.03, 3.11 |
 | CSV, 3,000 long rows | 1.39, 1.42, 1.42 | 11.30, 12.13, 12.18 | 3.25, 3.44, 3.28 |
 | CSV, 3,000 long rows, saved by the version before | 1.41, 1.37, 1.41 | 11.30, 12.10, 12.11 | 3.55, 3.29, 3.23 |
 | Workbook, 3,000 rows | 1.04, 0.96, 0.99 | 8.63, 9.18, 8.84 | 2.86, 3.21, 2.97 |
@@ -134,17 +134,27 @@ Megabytes, by the browser's own estimate. The app's files are in it.
 | Workbook, 3,000 rows | 68; 69; 68 | 69; 69; 69 |
 | Workbook, 3,000 long rows | 88; 88; 89 | 86; 86; 86 |
 
-## An edit after a check of the copy
+## A fault in timing an edit
 
-The longest drawing among the nine edits differs between runs beside copied items: 0.89, 3.01, 2.85 seconds with 1,000 items and 3.46, 3.61, 1.44 with 20,000. Without copied items it was 0.67, 0.59, 0.85 for the same file. The nine edits together differ by about the same: 11.2, 13.8 and 13.9 seconds with 1,000 items, and 18.2, 18.7 and 16.1 with 20,000.
+**This section first said that an edit costs about two seconds more after the page has checked its copy. That was wrong.** It was concluded from three runs, and later runs contradict it: in one, the slow edit came three edits after the check. The page is not slower there. The measuring command stopped its clock too late.
 
-Three more runs with 1,000 items, on the same commit with the measuring command changed to print each edit and each request, show when it happens. They are not among the readings.
+**The fault.** The command took an edit as finished once the status line no longer said "Saving on this device…" and differed from what it said before the edit. It looked every 50 milliseconds. For a shared draft that line counts the choices the import has not answered. When an answer arrives just after a save, the count returns to its old value between two looks. The command then waited for the next answer.
 
-- The page asks its copy again [every 10 seconds](../../../apps/inventory/src/web/Offline/Comparing.data.ts). Nine edits take longer than that, so one such round falls among them.
-- In two runs the round was answered during the eighth of the nine edits. The ninth then took 3.3 and 3.4 seconds. Every other edit took 1.2 to 1.7.
-- In the other run the round had no answer by the end of that edit, and no edit was slow.
+**The evidence**, from runs of 3,000 rows beside 1,000 items with temporary changes to the command. They are not among the readings.
 
-So an edit that follows an answered round costs about two seconds more. What the page does in those two seconds was not looked into. Nor was the one wait of 1.05 seconds in the second tab, where the two other runs waited 0.34 and 0.36.
+- One slow edit was logged with every change of the line. It said "9 choices" before the edit, "10 choices" after 1.29 seconds with the cells open again, "9 choices" after 1.32 and "8 choices" after 3.40. Only then did the command stop.
+- In the processor profiles of two other slow edits the page was idle for 2.5 and 2.7 seconds, against 0.3 in an ordinary edit.
+- The line was logged for that one slow edit only. The others fit the same cause, but nobody saw their lines.
+
+**What it touches.** The cells "Nine more edits" of the two files of 3,000 rows beside copied items, and the longest drawing among those edits: 0.89, 3.01, 2.85 seconds with 1,000 items and 3.46, 3.61, 1.44 with 20,000. Those can be about two seconds too long. No other row shows such a jump. A time too long cannot pass a file wrongly, so the limits do not depend on it.
+
+**The repair.** An edit now ends when the page has worked since the key was pressed, rests again, and the edited cell is open with the new value as its saved text. What was only typed does not count. Choosing a file and opening the page keep the old rule, because the line cannot return to its old text there.
+
+Three runs of 3,000 rows beside 1,000 items with a first form of the repair took 11.24, 11.57 and 11.88 seconds for the nine edits, with 0.89, 1.03 and 1.05 for the longest drawing. One run with its final form took 11.29, with 0.91. No edit stood out. These are not readings either.
+
+After each check of its copy, [every 10 seconds](../../../apps/inventory/src/web/Offline/Comparing.data.ts), the page draws once more even when nothing changed. In two profiles that took about 30 milliseconds in the review. It stays as it is.
+
+The one wait of 1.05 seconds in the second tab, where the two other runs waited 0.34 and 0.36, was not looked into.
 
 ## What was not read
 
