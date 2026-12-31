@@ -38,6 +38,7 @@ import { ImportPageBody } from "./ImportPageBody.component.tsx"
 import { ImportPageSkeleton } from "./ImportPageSkeleton.component.tsx"
 import { ImportPageSteps } from "./ImportPageSteps.component.tsx"
 import { importPageViewOf, importTableOf } from "./ImportView.atoms.ts"
+import { lineHeldOf, noLine } from "./Imports.atoms.ts"
 import { followPressOf } from "./PressBefore.atoms.ts"
 import { ImportStep } from "./values/ImportStep.value.ts"
 
@@ -105,7 +106,9 @@ export function ImportPage() {
       O.map((address) => navigate(address, { replace: false }))
     )
 
-  const skeleton = <ImportPageSkeleton step={step} fileName={O.map(view.data, (value) => value.fileName)} />
+  // Named from the import once it is here, and until then from the list the person came from, if they did.
+  const line = useAtomValue(O.match(importId, { onNone: () => noLine, onSome: lineHeldOf }))
+  const skeleton = <ImportPageSkeleton step={step} file={O.orElse(view.data, () => line)} />
   const body = (drawStep: () => React.ReactNode) => (
     <ImportPageBody
       importId={importId}

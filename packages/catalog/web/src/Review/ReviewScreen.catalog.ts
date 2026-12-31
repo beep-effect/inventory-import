@@ -138,6 +138,8 @@ export const ReviewScreen = S.TaggedUnion({
   Dismiss: {},
   SaveAgain: {},
   ReviewLoading: {},
+  ReadingImport: {},
+  ReadingRows: { fileName: S.String, count: S.Natural },
   RowsOfFile: {},
   RowsOfFileLoading: {},
   ImportWaitsForUnsaved: {},
@@ -363,6 +365,8 @@ export declare namespace ReviewScreen {
     | { readonly _tag: "Dismiss" }
     | { readonly _tag: "SaveAgain" }
     | { readonly _tag: "ReviewLoading" }
+    | { readonly _tag: "ReadingImport" }
+    | { readonly _tag: "ReadingRows"; readonly fileName: string; readonly count: number }
     | { readonly _tag: "RowsOfFile" }
     | { readonly _tag: "RowsOfFileLoading" }
     | { readonly _tag: "ImportWaitsForUnsaved" }
@@ -601,6 +605,9 @@ export const reviewScreen = {
     Dismiss: "Dismiss",
     SaveAgain: "Save again",
     ReviewLoading: "The review, loading",
+    ReadingImport: "Reading the import",
+    ReadingRows:
+      ".input {$count :integer}\n.match $count\n1 {{Reading the 1 row of {$fileName}}}\n* {{Reading the {$count} rows of {$fileName}}}",
     RowsOfFile: "Rows of the file",
     RowsOfFileLoading: "Rows of the file, loading",
     ImportWaitsForUnsaved: "A decision above the review is not saved. Settle it there, then press Import again.",
@@ -2061,6 +2068,20 @@ export const reviewScreen = {
       sourceHash: "27f55b968fcd83667b57567566fc6ad99cd9e1ff2909d03415bb0fa55311790f",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-04",
+      reviewed: false
+    }),
+    ReadingImport: modelEntry({
+      text: "Leyendo la importación",
+      sourceHash: "859ca822e954526f6e433386db49abf38635caa393db11cccab0322c84f71dba",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    ReadingRows: modelEntry({
+      text: ".input {$count :integer}\n.match $count\n1 {{Leyendo la única fila de {$fileName}}}\n* {{Leyendo las {$count} filas de {$fileName}}}",
+      sourceHash: "523538e3b613a0b1b5e18584e28d1a26bcdfbb4953f8f9361cd2c0550f1ff8c2",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-31",
       reviewed: false
     }),
     ReviewLoading: modelEntry({

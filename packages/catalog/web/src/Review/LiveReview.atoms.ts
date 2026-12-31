@@ -119,7 +119,7 @@ type QueueFailure =
   | Effect.Error<ReturnType<typeof queueHistoryPress>>
   | Effect.Error<ReturnType<typeof retryQueuedReviewAct>>
 
-const reads = (id: ImportId) => ({ keep: "Page" as const, reactivityKeys: [catalogKeys.import(id)] })
+const reads = (id: ImportId) => ({ keep: "Page" as const, reactivityKeys: catalogKeys.importRead(id) })
 
 const history = perKey((id: ImportId) =>
   catalogModel.queried((client) => readReviewHistory({ client, importId: id }), reads(id))

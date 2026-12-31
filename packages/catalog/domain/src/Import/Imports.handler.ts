@@ -53,6 +53,7 @@ import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEve
 import { ImportPlace } from "@inventory/catalog-contract/Import/values/ImportPlace.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { OpenImportLine } from "@inventory/catalog-contract/Import/values/OpenImportLine.value"
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { PressStanding } from "@inventory/catalog-contract/Import/values/PressStanding.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
@@ -118,6 +119,7 @@ import { DraftStatus } from "./values/DraftStatus.value.ts"
 import { FailedKind, failedAction } from "./values/FailedKind.value.ts"
 import { FailedWrite } from "./values/FailedWrite.value.ts"
 import { ImportListQuery } from "./values/ImportListQuery.value.ts"
+import type { OpenDraft } from "./values/OpenDraft.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
 import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredTakeBackPreview } from "./values/StoredTakeBackPreview.value.ts"
@@ -1238,9 +1240,30 @@ export const importsEndpoints = Effect.gen(function* () {
       )
     )
 
-  // Any member may read the list. Each view runs the full review of its file, which is why only the newest
-  // `openImportsShown` are sent and the rest are counted. Once the model has forgotten one of the newest, a server that
-  // keeps its models in memory started again and the older ones are forgotten too, so none is counted.
+  // The draft was read before this history, so a removal can never name a change newer than what the person is told.
+  const lineOf = ({
+    actor,
+    open: { draft, itemsStored }
+  }: {
+    readonly actor: Member
+    readonly open: OpenDraft
+  }): Effect.Effect<OpenImportLine, StorageUnavailable> =>
+    Effect.map(results.history({ importId: draft.id, organizationId: actor.organizationId }), (events) =>
+      OpenImportLine.make({
+        id: draft.id,
+        fileName: draft.fileName,
+        startedBy: draft.actorName,
+        createdAt: draft.createdAt,
+        rowCount: draft.rowCount,
+        change: draft.change,
+        history: toldHistoryOf(events),
+        itemsStored
+      })
+    )
+
+  // Any member may read the list. No file's rows are read for it: how many are left to decide is asked of one import at
+  // a time (`get`). Once the model has forgotten one of the newest, a server that keeps its models in memory started
+  // again and the older ones are forgotten too, so none is counted.
   const open = Effect.fn("imports.open")(function* (): Effect.fn.Return<OpenImports, StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
     const listed = yield* imports.listOpen(
@@ -1249,22 +1272,20 @@ export const importsEndpoints = Effect.gen(function* () {
         limit: openImportsShown
       })
     )
-    const drafts = yield* Effect.filter(
-      A.map(listed.drafts, ({ draft }) => draft),
-      ({ id }) => commands.known({ importId: id }),
-      { concurrency: 1 }
-    )
+    const known = yield* Effect.filter(listed.drafts, ({ draft }) => commands.known({ importId: draft.id }), {
+      concurrency: 1
+    })
     // One whose confirm the model took is not the person's to review again, so it is left out.
     // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
-    const asTheyStand = yield* Effect.forEach(
-      drafts,
-      (draft) => Effect.map(heldInList({ actor, draft }), (held) => heldAs({ draft, held })),
+    const toReview = yield* Effect.filter(
+      known,
+      ({ draft }) =>
+        Effect.map(heldInList({ actor, draft }), (held) => DraftStatus.is.Open(heldAs({ draft, held }).status)),
       { concurrency: 1 }
     )
-    const toReview = A.filter(asTheyStand, (draft) => DraftStatus.is.Open(draft.status))
-    const views = yield* Effect.forEach(toReview, (draft) => viewOf(actor, draft), { concurrency: 1 })
-    const older = drafts.length < listed.drafts.length ? 0 : Math.max(0, listed.total - listed.drafts.length)
-    return OpenImports.make({ views, older })
+    const lines = yield* Effect.forEach(toReview, (open) => lineOf({ actor, open }), { concurrency: 1 })
+    const older = known.length < listed.drafts.length ? 0 : Math.max(0, listed.total - listed.drafts.length)
+    return OpenImports.make({ imports: lines, older })
   })
 
   const confirmed = Effect.fn("imports.confirmed")(function* (): Effect.fn.Return<

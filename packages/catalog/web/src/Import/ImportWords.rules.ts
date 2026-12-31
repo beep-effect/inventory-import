@@ -42,6 +42,8 @@ export const importRefusalFor =
  */
 export const wholeNumber = new Intl.NumberFormat()
 
+const ofRows = (rows: number): string => `of ${wholeNumber.format(rows)} ${rows === 1 ? "row" : "rows"}`
+
 /**
  * What is left to do on an open import, for its card on the Upload step: the rows that wait for a decision and the
  * rows that cannot be imported as written, each under its own name and with the number the review shows for it.
@@ -62,13 +64,35 @@ export const leftToDecide = (progress: {
   readonly cannot: number
   readonly rows: number
 }): string => {
-  const of = `of ${wholeNumber.format(progress.rows)} ${progress.rows === 1 ? "row" : "rows"}`
+  const of = ofRows(progress.rows)
   const decision = wholeNumber.format(progress.decision)
   const cannot = wholeNumber.format(progress.cannot)
   if (progress.decision === 0 && progress.cannot === 0) return "Nothing left to decide"
   if (progress.decision === 0) return `${cannot} ${of} cannot be imported`
   const needs = `${decision} ${of} ${progress.decision === 1 ? "needs" : "need"} a decision`
   return progress.cannot === 0 ? needs : `${needs}, ${cannot} cannot be imported`
+}
+
+/**
+ * `leftToDecide` in the past tense, for a count that is no longer sure: the file may have changed since it was made.
+ *
+ * **Example** (Saying what an earlier count found)
+ *
+ * ```ts
+ * import { wasLeftToDecide } from "@inventory/catalog-web/Import/ImportWords.rules"
+ *
+ * wasLeftToDecide({ decision: 24, cannot: 21, rows: 200 }) // => "24 of 200 rows needed a decision, 21 could not be imported"
+ * ```
+ *
+ * @category formatting
+ */
+export const wasLeftToDecide = (progress: Parameters<typeof leftToDecide>[0]): string => {
+  const of = ofRows(progress.rows)
+  const cannot = wholeNumber.format(progress.cannot)
+  if (progress.decision === 0 && progress.cannot === 0) return "Nothing was left to decide"
+  if (progress.decision === 0) return `${cannot} ${of} could not be imported`
+  const needed = `${wholeNumber.format(progress.decision)} ${of} needed a decision`
+  return progress.cannot === 0 ? needed : `${needed}, ${cannot} could not be imported`
 }
 
 /**

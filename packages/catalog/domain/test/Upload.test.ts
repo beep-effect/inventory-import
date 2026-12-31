@@ -157,7 +157,7 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
       const done = yield* imports.finishUpload(request).pipe(as(marcus))
       expect(done).toEqual(Result.fail(fileProblem.Incomplete({ fileName: uploadHead.fileName, how: "Missing" })))
       const open = yield* imports.open().pipe(as(marcus))
-      expect(A.some(open.views, (view) => view.id === start.id)).toBe(false)
+      expect(A.some(open.imports, (view) => view.id === start.id)).toBe(false)
       const state = yield* Ref.get(ref)
       expect(A.filter(state.activity, (line) => line.action === "UploadedAFile")).toEqual([])
     })

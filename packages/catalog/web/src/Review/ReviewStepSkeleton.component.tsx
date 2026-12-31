@@ -16,11 +16,12 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
 /**
- * What `ReviewStepSkeleton` takes: the review's title when the page knows it.
+ * What `ReviewStepSkeleton` takes: the review's title when the page knows it, and what is being read while the import
+ * itself is on its way.
  *
  * @category models
  */
-export type ReviewStepSkeletonProps = { readonly title?: string }
+export type ReviewStepSkeletonProps = { readonly title?: string; readonly reading?: string }
 
 /**
  * The review while its code or its rows are on their way, in the review's own bands: the title row, the filter row,
@@ -38,6 +39,15 @@ export function ReviewStepSkeleton(props: ReviewStepSkeletonProps) {
       <Skeleton className="h-5 w-64" />
     ) : (
       <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{props.title}</h1>
+    )
+  // On a large file the first read takes seconds: said in the place of the first box, so nothing moves.
+  const reading = (box: string) =>
+    props.reading === undefined ? (
+      <Skeleton className={box} />
+    ) : (
+      <p role="status" className="min-w-0 truncate text-sm text-muted-foreground">
+        {props.reading}
+      </p>
     )
   return (
     <section aria-busy="true" aria-label={say(c.ReviewLoading.make({}))} className="flex h-full min-h-0 flex-col">
@@ -64,14 +74,14 @@ export function ReviewStepSkeleton(props: ReviewStepSkeletonProps) {
             </div>
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-3 border-y p-4">
-            <Skeleton className="h-4 w-32" />
+            {reading("h-4 w-32")}
             <Skeleton className="h-64 w-full" />
           </div>
         </>
       ) : (
         <>
           <div className={`flex h-11 flex-none items-center gap-3 pb-1 ${gutter}`}>
-            <Skeleton className="h-8 w-72" />
+            {reading("h-8 w-72")}
             <span className="flex-1" />
             <Skeleton className="h-8 w-32" />
           </div>

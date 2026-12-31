@@ -7,7 +7,7 @@
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type { OpenImportLine } from "@inventory/catalog-contract/Import/values/OpenImportLine.value"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import {
   AlertDialog,
@@ -31,7 +31,7 @@ import { removalNote, removeOffered } from "./UploadStep.rules.ts"
  *
  * @category models
  */
-export type RemoveImportProps = { readonly view: ImportView }
+export type RemoveImportProps = { readonly line: OpenImportLine }
 
 /**
  * Removes an import after asking: the decisions made on it go with it. Draws nothing where `removeOffered` says no: while
@@ -40,22 +40,22 @@ export type RemoveImportProps = { readonly view: ImportView }
  * @category constructors
  */
 export function RemoveImport(props: RemoveImportProps) {
-  const { view } = props
-  const removing = useAtomValue(removeImportOf(view.id)).waiting
-  const remove = useAtomSet(removeImportOf(view.id))
+  const { line } = props
+  const removing = useAtomValue(removeImportOf(line.id)).waiting
+  const remove = useAtomSet(removeImportOf(line.id))
   const say = useAtomValue(readerWording).say(removalNotes)
-  if (!removeOffered(view)) return null
+  if (!removeOffered(line)) return null
   return (
     <AlertDialog>
       <AlertDialogTrigger render={<Button variant="ghost" disabled={removing} />}>
-        Remove<span className="sr-only"> {view.fileName}</span>
+        Remove<span className="sr-only"> {line.fileName}</span>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Remove {view.fileName}?</AlertDialogTitle>
+          <AlertDialogTitle>Remove {line.fileName}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This deletes the {count(view.rowCount, "row")} it loaded from this file and any decisions made on them.{" "}
-            {say(removalNote(view.history))}
+            This deletes the {count(line.rowCount, "row")} it loaded from this file and any decisions made on them.{" "}
+            {say(removalNote(line.history))}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -63,11 +63,11 @@ export function RemoveImport(props: RemoveImportProps) {
           <AlertDialogClose
             value="confirm"
             variant="default"
-            data-agent-confirm={`Deletes ${view.fileName} and the decisions made on its rows`}
+            data-agent-confirm={`Deletes ${line.fileName} and the decisions made on its rows`}
             // The card goes at once; a refusal puts it back and says why, and the server's yes is said the moment it
             // comes. An address that names it is left first (`removeImportOf`).
             action={() => {
-              remove(view)
+              remove(line)
             }}
           >
             Remove

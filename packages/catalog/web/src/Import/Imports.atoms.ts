@@ -1,8 +1,8 @@
 /**
  * The imports as atoms: the open and past imports, removing one, its column match and the review the model projects,
  * and the requests that change an import (reopen, take back, the ask for suggestions). The rule this file protects:
- * what one screen learned (a card's view, a request's answer) is put in place for the next screen, which then does
- * not wait on a request; nothing of a removed import is kept in the tab; and a press the model predicts is decided by
+ * what one screen learned from a request's answer is put in place for the next screen, which then does not wait on
+ * another; nothing of a removed import is kept in the tab; and a press the model predicts is decided by
  * the import's own `predict`, never by a rule of the screen's.
  *
  * @packageDocumentation
@@ -30,6 +30,7 @@ import { perKey } from "@beep/browser/PerKey"
 
 import type { ImportView, OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
+import type { OpenImportLine } from "@inventory/catalog-contract/Import/values/OpenImportLine.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -64,7 +65,6 @@ import { forgetDraft } from "../Draft/Draft.runtime.ts"
 import { expectItemsSettled } from "../Items/ItemsSettled.atoms.ts"
 import { importTableOf, importViewOf, openWorkbookOf, takeBacksOutOf } from "./ImportView.atoms.ts"
 import { afterImportChange } from "./Imports.data.ts"
-import { putView } from "./Imports.runtime.ts"
 import { askedWhenRefused } from "./ReaderRefused.runtime.ts"
 
 /** What an import's request can fail with: the endpoint's refusals, and a write not sent after a switch of organization. */
@@ -73,13 +73,41 @@ type ImportEndpointError<K extends keyof Client["imports"]> =
   | NotSentElsewhere
 
 /**
- * The imports open for review, newest first, each a file of its own: the first screen offers to continue or
- * remove each. The server sends the newest few in full and counts the rest (`older`). Shown through removals.
+ * The imports open for review as the server lists them, removals under way included: for code that looks at the list
+ * without asking for it (`peek`), or asks for it again. A screen shows `openImports`.
  *
  * @category constants
  */
-export const openImports = shown(
-  catalogApi.query((api) => api.imports.open(), { keep: "Unwatched", reactivityKeys: O.some(catalogKeys.openImports) })
+export const openImportList = catalogApi.query((api) => api.imports.open(), {
+  keep: "Unwatched",
+  reactivityKeys: O.some(catalogKeys.openImports)
+})
+
+/**
+ * The imports open for review, newest first, each a file of its own: the first screen offers to continue or
+ * remove each. The server names the newest few and counts the rest (`older`). Shown through removals.
+ *
+ * @category constants
+ */
+export const openImports = shown(openImportList)
+
+/**
+ * The line of no import: where the address names none.
+ *
+ * @category constants
+ */
+export const noLine = Atom.make(O.none<OpenImportLine>())
+
+/**
+ * What the list this tab holds says of one import, looked at once and never asked for: the file's name and size while
+ * the import itself is on its way.
+ *
+ * @category constructors
+ */
+export const lineHeldOf = perKey((id: ImportId) =>
+  Atom.readable(({ registry }) =>
+    O.flatMap(openImportList.peek(registry), ({ imports }) => A.findFirst(imports, (line) => line.id === id))
+  )
 )
 
 /**
@@ -115,14 +143,12 @@ export const removeImportOf = perKey((id: ImportId) =>
   optimisticWrite({
     // The address may still name it (its own Upload step): the page leaves it first, or it would go on asking for
     // an import that is gone.
-    // The press's own id, made once and sent again with any retry, and the import's last change as the card's view
-    // named it.
-    send: (view: ImportView) =>
+    // The press's own id, made once and sent again with any retry, and the change the list named beside the history the
+    // person was asked with: never a later one a count has told of, which would remove what they were not told of.
+    send: (line: OpenImportLine) =>
       Effect.sync(() => leaveIfNamed(id)).pipe(
         Effect.andThen(
-          Effect.sync(() =>
-            RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: pressOf(view.press).seen })
-          )
+          Effect.sync(() => RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: line.change }))
         ),
         Effect.flatMap((payload) =>
           catalogApi.send((api) => outlivesThePage(api.imports.remove({ params: { id }, payload })))
@@ -130,16 +156,16 @@ export const removeImportOf = perKey((id: ImportId) =>
         Effect.catchTag("ImportNotFound", () => Effect.void)
       ),
     changes: [
-      optimisticChange(openImports, (list: OpenImports, _view: ImportView) =>
+      optimisticChange(openImports, (list: OpenImports, _line: OpenImportLine) =>
         Struct.assign(list, {
-          views: A.filter(list.views, (entry) => entry.id !== id)
+          imports: A.filter(list.imports, (entry) => entry.id !== id)
         })
       )
     ],
-    failed: (view) => `${view.fileName} was not removed.`,
-    onAnswer: dual(3, (_answer: void, view: ImportView, registry: AtomRegistry.AtomRegistry): void => {
+    failed: (line) => `${line.fileName} was not removed.`,
+    onAnswer: dual(3, (_answer: void, line: OpenImportLine, registry: AtomRegistry.AtomRegistry): void => {
       // Said when the server answers, not after the list has been read again: that read can take seconds.
-      toast(`Removed ${view.fileName}`)
+      toast(`Removed ${line.fileName}`)
       importViewOf(id).letGo(registry)
       importTableOf(id).letGo(registry)
       // The draft goes too, with the rows kept for it by this tab, by tabs that are gone and by an older page; a tab
@@ -153,18 +179,6 @@ export const removeImportOf = perKey((id: ImportId) =>
     settled: O.some([...catalogKeys.pastImports, ...catalogKeys.activity])
   })
 )
-
-/**
- * Puts a view the screen already has in place for the next screen (the card's Continue): one write for every card,
- * so a card mounts no read of its own and the first screen asks for no import it only lists. Never over a later
- * picture the tab already holds, like every other answer put in place: the list the card comes from can be behind
- * what the import's own screens have since been told.
- *
- * @category programs
- */
-export const giveView = Atom.fnSync((view: ImportView, get) => {
-  putView({ registry: get.registry, view })
-})
 
 type StatusEntry = Parameters<typeof ImportStatus.evolve>[1]
 type StatusState = Parameters<typeof ImportStatus.evolve>[0]
@@ -345,7 +359,7 @@ export const importReviewOf = perKey((id: ImportId) =>
       )
     },
     {
-      reactivityKeys: catalogKeys.import(id),
+      reactivityKeys: catalogKeys.importRead(id),
       keep: "Page"
     }
   )

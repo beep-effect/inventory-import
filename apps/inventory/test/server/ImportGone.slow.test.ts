@@ -138,7 +138,7 @@ layer(TypedApp)("an import the catalog's model has no record of", (it) => {
 
       const waiting = yield* client.imports.open().pipe(marcus)
       const past = yield* client.imports.confirmed().pipe(marcus)
-      expect([waiting.views, waiting.older, past]).toEqual([[], 0, []])
+      expect([waiting.imports, waiting.older, past]).toEqual([[], 0, []])
       const after = yield* Effect.all([storedOf(open), storedOf(imported)], { concurrency: 1 })
       const trailAfter = yield* client.activity.recent().pipe(marcus)
       expect([after, trailAfter]).toEqual([before, trail])

@@ -5,17 +5,18 @@
  * @packageDocumentation
  */
 
-import { useAtomRefresh } from "@effect/atom-react"
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type { OpenImportLine } from "@inventory/catalog-contract/Import/values/OpenImportLine.value"
 import { sayError } from "@inventory/client/SayError.rules"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 
 import { openImports } from "../Import/Imports.atoms.ts"
+import { countLanded } from "./OpenCounts.atoms.ts"
 import { OpenImport } from "./OpenImport.component.tsx"
 import { olderSentence } from "./UploadStep.rules.ts"
 
@@ -93,7 +94,7 @@ export function UploadOpenStopped(props: UploadOpenStoppedProps) {
  * @category models
  */
 export type UploadOpenListProps = {
-  readonly views: ReadonlyArray<ImportView>
+  readonly lines: ReadonlyArray<OpenImportLine>
   readonly older: O.Option<number>
   readonly offered: boolean
   readonly canImport: boolean
@@ -106,14 +107,19 @@ export type UploadOpenListProps = {
  * @category constructors
  */
 export function UploadOpenList(props: UploadOpenListProps) {
+  const landed = useAtomValue(countLanded)
   const older = O.filter(props.older, (count) => count > 0)
   return (
     <>
-      {A.isReadonlyArrayEmpty(props.views) ? null : (
+      {/* One for the list, there before a count lands: a card that said its own would talk over the others. */}
+      <p role="status" className="sr-only">
+        {landed}
+      </p>
+      {A.isReadonlyArrayEmpty(props.lines) ? null : (
         <ul aria-label="Files not imported yet" className="flex flex-col gap-2">
-          {A.map(props.views, (view, index) => (
-            <li key={view.id}>
-              <OpenImport view={view} lead={index === 0 && !props.offered} canImport={props.canImport} />
+          {A.map(props.lines, (line, index) => (
+            <li key={line.id}>
+              <OpenImport line={line} lead={index === 0 && !props.offered} canImport={props.canImport} />
             </li>
           ))}
         </ul>

@@ -59,11 +59,11 @@ const takenBack = (kept: number) =>
 describe("the first screen's offers", () => {
   it("offers Continue for a stopped file until an import of it exists", () => {
     const offer = { stopped, busy: false, canImport: true }
-    expect(continueOffered({ ...offer, views: [] })).toBe(true)
-    expect(continueOffered({ ...offer, views: [{ fileName: "items.csv", createdAt: savedAt }] })).toBe(false)
-    expect(continueOffered({ ...offer, views: [], busy: true })).toBe(false)
-    expect(continueOffered({ ...offer, views: [], canImport: false })).toBe(false)
-    expect(continueOffered({ ...offer, stopped: O.none(), views: [] })).toBe(false)
+    expect(continueOffered({ ...offer, lines: [] })).toBe(true)
+    expect(continueOffered({ ...offer, lines: [{ fileName: "items.csv", createdAt: savedAt }] })).toBe(false)
+    expect(continueOffered({ ...offer, lines: [], busy: true })).toBe(false)
+    expect(continueOffered({ ...offer, lines: [], canImport: false })).toBe(false)
+    expect(continueOffered({ ...offer, stopped: O.none(), lines: [] })).toBe(false)
   })
 
   it("says what a refused file is not, in the person's words", () => {
@@ -105,7 +105,7 @@ describe("the first screen's offers", () => {
   })
 
   it("offers Remove only while no confirm that wrote stands", () => {
-    const offered = (history: Parameters<typeof removalNote>[0]) => removeOffered({ createdRows: [], history })
+    const offered = (history: Parameters<typeof removalNote>[0]) => removeOffered({ itemsStored: false, history })
     const updatedOnly = confirmed({ created: 0, updated: 2 })
     const wroteNothing = confirmed({ created: 0, updated: 0 })
     expect(offered([])).toBe(true)
@@ -114,5 +114,12 @@ describe("the first screen's offers", () => {
     expect(offered([updatedOnly, takenBack(0)])).toBe(true)
     expect(offered([updatedOnly, takenBack(0), wroteNothing])).toBe(true)
     expect(offered([updatedOnly, takenBack(0), updatedOnly])).toBe(false)
+  })
+
+  it("does not offer Remove while an item the import created is stored, whatever its history says", () => {
+    expect(removeOffered({ itemsStored: true, history: [] })).toBe(false)
+    expect(removeOffered({ itemsStored: true, history: [confirmed({ created: 2, updated: 0 }), takenBack(1)] })).toBe(
+      false
+    )
   })
 })
