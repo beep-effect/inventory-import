@@ -61,7 +61,7 @@ import { $I } from "../../internal/identity.ts"
 import { stopwatch } from "../../internal/time.ts"
 import type { GivenFiles, Part, Turn } from "./MutantPlan.rules.ts"
 import { evidenceOf, fileOf, labelOf, nightIn, nightOf, partIn, partOf, partOn, turnIn } from "./MutantPlan.rules.ts"
-import type { Mutant, VitestReport } from "./Mutants.schema.ts"
+import type { Mutant, SuiteFailure, TestCase, TestFile, VitestReport } from "./Mutants.schema.ts"
 import { classOf, keysIn, noteOf, passThroughTrial, tookOf, trialClassWords, verdictWords } from "./Mutants.schema.ts"
 import {
   FailingVerdict,
@@ -1204,7 +1204,9 @@ class Read extends S.Opaque<Read, { readonly brand: unique symbol }>()(
     other: S.Array(S.String).pipe(S.annotateKey({ description: "Other failures in the proof" })),
     stories: S.Array(S.String).pipe(S.annotateKey({ description: "Failing story tests" })),
     timeouts: S.Array(S.String).pipe(S.annotateKey({ description: "Tests that ran out of time" })),
-    unloaded: S.Array(S.String).pipe(S.annotateKey({ description: "Files that could not load" })),
+    unloaded: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Files that could not load, or failed outside their tests" })
+    ),
     missing: S.Array(S.String).pipe(S.annotateKey({ description: "Requested files absent from the report" })),
     nonePassed: S.Array(S.String).pipe(S.annotateKey({ description: "Requested files with no passing test" }))
   }).pipe($I.annotate("MutantRead", { description: "Evidence from a mutant proof and its stories" }))
@@ -1224,6 +1226,69 @@ interface Asked {
 }
 
 /**
+ * The set-ups of a file that failed: an error of the file, or of a describe block, with every test under it skipped. A
+ * test that ran shows the set-up passed, so the error is a tear-down's; and a file with a test still pending never
+ * ended (its worker died), so nothing is read from it.
+ */
+const failedSetUps = ({
+  result,
+  failures
+}: {
+  readonly result: TestFile
+  readonly failures: ReadonlyArray<SuiteFailure>
+}): ReadonlyArray<SuiteFailure> => {
+  const tests = result.assertionResults
+  if (A.some(tests, (test) => TestStatus.is.pending(test.status))) return []
+  return A.filter(failures, ({ suite }) => {
+    const under = A.filter(tests, (test) =>
+      O.match(suite, {
+        onNone: () => true,
+        onSome: (title) => A.contains(test.ancestorTitles, title)
+      })
+    )
+    return A.isReadonlyArrayNonEmpty(under) && A.every(under, (test) => TestStatus.is.skipped(test.status))
+  })
+}
+
+/** What one test file of a report says of the change: its failed tests, and its failed set-ups beside them. */
+const fileEvidence = ({
+  result,
+  setUps,
+  isProof
+}: {
+  readonly result: TestFile
+  readonly setUps: ReadonlyArray<SuiteFailure>
+  readonly isProof: boolean
+}): Pick<Read, "rules" | "other" | "stories" | "timeouts" | "unloaded"> => {
+  const failed = A.filter(result.assertionResults, (test) => TestStatus.is.failed(test.status))
+  const label = labelOf(result.name)
+  const nothing = { unloaded: [], timeouts: [], rules: [], other: [], stories: [] }
+  if (FileStatus.is.failed(result.status) && A.isReadonlyArrayEmpty(failed) && A.isReadonlyArrayEmpty(setUps)) {
+    // Tests were found, so the file loaded: its worker died, or a tear-down failed. Neither is a test noticing.
+    const how = A.isReadonlyArrayEmpty(result.assertionResults) ? "did not load" : "failed outside its tests"
+    return { ...nothing, unloaded: [`${label}: ${how}: ${short(result.message, 80)}`] }
+  }
+  const title = (test: TestCase) => `${label}: ${Str.isNonEmpty(test.title) ? test.title : test.fullName}`
+  const setUpOf = ({ suite }: SuiteFailure) =>
+    O.match(suite, { onNone: () => "the set-up of the file", onSome: (name) => `the set-up of "${name}"` })
+  const setUpTitle = (setUp: SuiteFailure) => `${label}: ${setUpOf(setUp)} failed`
+  const said = (test: TestCase) => A.getSomes(test.failureMessages)
+  const [late, real] = A.partition(
+    failed,
+    Filter.fromPredicate((test) => Str.includes(timedOut)(A.join(said(test), " ")))
+  )
+  const [slow, broke] = A.partition(
+    setUps,
+    Filter.fromPredicate((setUp) => Str.includes(timedOut)(setUp.said))
+  )
+  const timeouts = [...A.map(late, title), ...A.map(slow, setUpTitle)]
+  if (!isProof) return { ...nothing, timeouts, stories: [...A.map(real, title), ...A.map(broke, setUpTitle)] }
+  const why = A.isReadonlyArrayNonEmpty(real) ? whyProof(A.flatMap(real, said)) : nothing
+  const unready = A.map(broke, (setUp) => `${setUpOf(setUp)} failed: ${short(setUp.said, 140)}`)
+  return { ...nothing, timeouts, rules: why.rules, other: [...why.other, ...unready] }
+}
+
+/**
  * Reads vitest's report of a mutant's proof and story files. A file is matched by its whole path in the copy: vitest
  * runs every file whose path holds a filter it is given, so a filter for one proof also runs a file of the same name in
  * a deeper folder whose path ends the same way, and such a file is no file asked for, read for nothing.
@@ -1232,20 +1297,23 @@ interface Asked {
  */
 const readReport: {
   (
+    failures: ReadonlyArray<SuiteFailure>,
     proof: O.Option<Asked>,
     stories: ReadonlyArray<Asked>,
     normalize: (path: string) => string
   ): (report: VitestReport) => Read
   (
     report: VitestReport,
+    failures: ReadonlyArray<SuiteFailure>,
     proof: O.Option<Asked>,
     stories: ReadonlyArray<Asked>,
     normalize: (path: string) => string
   ): Read
 } = dual(
-  4,
+  5,
   (
     report: VitestReport,
+    failures: ReadonlyArray<SuiteFailure>,
     proof: O.Option<Asked>,
     stories: ReadonlyArray<Asked>,
     normalize: (path: string) => string
@@ -1254,32 +1322,12 @@ const readReport: {
     const askedPaths = HashSet.fromIterable(A.map(asked, (file) => file.path))
     const results = A.filter(report.testResults, (result) => HashSet.has(askedPaths, normalize(result.name)))
     const perFile = A.map(results, (result) => {
-      const failed = A.filter(result.assertionResults, (test) => TestStatus.is.failed(test.status))
-      const label = labelOf(result.name)
-      const title = (test: (typeof failed)[number]) =>
-        `${label}: ${Str.isNonEmpty(test.title) ? test.title : test.fullName}`
-      if (FileStatus.is.failed(result.status) && A.isReadonlyArrayEmpty(failed)) {
-        return {
-          unloaded: [`${label}: did not load: ${short(result.message, 80)}`],
-          timeouts: [],
-          rules: [],
-          other: [],
-          stories: []
-        }
-      }
-      const said = (test: (typeof failed)[number]) => A.getSomes(test.failureMessages)
-      const late = A.filter(failed, (test) => Str.includes(timedOut)(A.join(said(test), " ")))
-      const real = A.filter(failed, (test) => !A.contains(late, test))
-      const isProof = O.exists(proof, (file) => normalize(result.name) === file.path)
-      const why =
-        isProof && A.isReadonlyArrayNonEmpty(real) ? whyProof(A.flatMap(real, said)) : { rules: [], other: [] }
-      return {
-        unloaded: A.empty<string>(),
-        timeouts: A.map(late, title),
-        rules: why.rules,
-        other: why.other,
-        stories: isProof ? A.empty<string>() : A.map(real, title)
-      }
+      const path = normalize(result.name)
+      return fileEvidence({
+        result,
+        setUps: failedSetUps({ result, failures: A.filter(failures, (each) => each.file === path) }),
+        isProof: O.exists(proof, (file) => path === file.path)
+      })
     })
     const passedIn = HashSet.fromIterable(
       A.map(
@@ -2486,7 +2534,7 @@ export const mutants: {
             notes: [...notes, `no result: ${short(answer.tail, 200)}`]
           }),
         onSome: (report) => {
-          const read = readReport(report, O.map(proof, asked), A.map(stories, asked), repo.normalize)
+          const read = readReport(report, answer.failures, O.map(proof, asked), A.map(stories, asked), repo.normalize)
           const trial = trialOf(name, ran, read, notes)
           if (O.isSome(mutant) || !Trial.guards.Neither(trial)) return trial
           // The unchanged copy passes only when each file it was given passed a test and vitest ended with 0.
