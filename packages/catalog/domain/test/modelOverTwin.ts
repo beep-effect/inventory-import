@@ -60,7 +60,7 @@ import {
   WrittenResult
 } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
 import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
-import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
+import type { ImportCommandsShape, ReviewedImport } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
@@ -72,8 +72,15 @@ import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackI
 import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
-import { ItemsOfRow } from "@inventory/catalog-domain/Review/ItemsOfRow.reference"
-import { carryDecisions, needsAtStart, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
+import { VersionedItem } from "@inventory/catalog-domain/Item/values/VersionedItem.value"
+import {
+  carryDecisions,
+  itemsOfRow,
+  needsAtStart,
+  review,
+  ruleFixes
+} from "@inventory/catalog-domain/Review/Review.rules"
+import { storedUnderFile } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { UploadCommands } from "@inventory/catalog-domain/Upload/UploadCommands.port"
@@ -92,7 +99,6 @@ const commandsOverTwin = Effect.gen(function* () {
   const imports = yield* ImportStore
   const suggestions = yield* SuggestionStore
   const memory = yield* CatalogMemoryRef
-  const itemsOf = yield* ItemsOfRow
   const random = yield* SecureRandom.SecureRandom
   const known: ImportCommandsShape["known"] = () => Effect.succeed(true)
   const confirmInForce: ImportCommandsShape["confirmInForce"] = ({ importId }) =>
@@ -105,7 +111,55 @@ const commandsOverTwin = Effect.gen(function* () {
         )
       )
     )
-  const press: ImportCommandsShape["press"] = () => Effect.succeedNone
+  // The import as the twins hold it, reviewed: what the endpoints answer and what its confirm is planned from.
+  const reviewed: ImportCommandsShape["reviewed"] = Effect.fnUntraced(
+    function* ({ importId }): Effect.fn.Return<ReviewedImport, StorageUnavailable | Cause.NoSuchElementError> {
+      const state = yield* Ref.get(memory)
+      const { organizationId, draft } = yield* Effect.fromOption(
+        A.findFirst(state.drafts, (entry) => entry.draft.id === importId)
+      )
+      const table = yield* imports.table(draft, organizationId)
+      const choices = yield* imports.choices(draft)
+      const saved = yield* imports.decisions(importId, organizationId)
+      const created = yield* imports.createdRows(importId, organizationId)
+      const stored = A.map(
+        A.filter(state.items, (one) => one.organizationId === organizationId),
+        (one) => one.item
+      )
+      const split = storedUnderFile({ table: O.some(table), storedItems: A.map(stored, fieldsOf) })
+      const named = A.map(split.storedItems, skuKey)
+      const compared = {
+        ...split,
+        versioned: A.filterMap(
+          stored,
+          Filter.fromPredicateOption((item) =>
+            A.contains(named, skuKey(item)) ? O.some(VersionedItem.make({ stored: item, version: O.none() })) : O.none()
+          )
+        ),
+        createdIds: A.map(created, (row) =>
+          rowId({ rowNumber: row.rowNumber, part: row.part === 0 ? O.none() : O.some(row.part) })
+        ),
+        suggestions: yield* suggestions.list(importId, organizationId)
+      }
+      const decisions = carryDecisions({
+        table,
+        choices,
+        decisions: saved.decisions,
+        mode: ruleFixes,
+        itemsOf: itemsOfRow
+      })
+      const current = review({
+        ...compared,
+        formatters: englishReviewFormatters,
+        table,
+        choices,
+        decisions,
+        itemsOf: itemsOfRow
+      })
+      return { change: draft.change, table, compared, choices, decisions, current }
+    },
+    Effect.catchTag("NoSuchElementError", () => StorageUnavailable.make({ during: "Read" }))
+  )
   // Every command the model takes is one change of the import, whatever else of its draft it moves.
   const onDraft = ({ importId, moved }: { readonly importId: ImportId; readonly moved: (draft: Draft) => Draft }) =>
     Ref.update(memory, (state) =>
@@ -138,57 +192,33 @@ const commandsOverTwin = Effect.gen(function* () {
   })
   // Reviews the import as it is stored and writes its confirm. The answer names the stored items it replaces, as they
   // stood when it was sent: what the model's staged plan names.
-  const confirm: ImportCommandsShape["confirm"] = Effect.fnUntraced(
-    function* ({
-      actor,
-      commandId,
-      importId
-    }): Effect.fn.Return<ConfirmTaken, NotOpen | StorageUnavailable | Cause.NoSuchElementError> {
-      const { confirms } = yield* Ref.get(memory)
-      if (A.some(confirms, (one) => one.id === commandId)) return taken
-      const draft = yield* Effect.flatMap(imports.find(importId, actor.organizationId), Effect.fromOption)
-      const table = yield* imports.table(draft, actor.organizationId)
-      const choices = yield* imports.choices(draft)
-      const saved = yield* imports.decisions(importId, actor.organizationId)
-      const created = yield* imports.createdRows(importId, actor.organizationId)
-      const proposed = yield* suggestions.list(importId, actor.organizationId)
-      const { items } = yield* Ref.get(memory)
-      const stored = A.map(
-        A.filter(items, (one) => one.organizationId === actor.organizationId),
-        (one) => one.item
-      )
-      const current = review({
-        formatters: englishReviewFormatters,
-        table,
-        choices,
-        decisions: carryDecisions({ table, choices, decisions: saved.decisions, mode: ruleFixes, itemsOf }),
-        storedItems: A.map(stored, fieldsOf),
-        createdIds: A.map(created, (row) =>
-          rowId({ rowNumber: row.rowNumber, part: row.part === 0 ? O.none() : O.some(row.part) })
-        ),
-        itemsOf,
-        takenKeys: [],
-        suggestions: proposed
-      })
-      const plan = confirmPlan({ draft: importId, review: current, authors: saved.authors })
-      yield* confirmLanded({ memory, actor, importId, press: ConfirmId.make(commandId), plan })
-      // The landing itself asks whether the import is open: another press may have confirmed it while this one read it.
-      const { confirms: landed } = yield* Ref.get(memory)
-      if (!A.some(landed, (one) => one.id === commandId)) return yield* NotOpen.make({})
-      return ConfirmTaken.make({
-        replacements: A.filterMap(
-          A.filter(plan.rows, PlannedRow.guards.Update),
-          Filter.fromPredicateOption((row) =>
-            O.map(
-              A.findFirst(stored, (item) => skuKey(item) === skuKey(row.item)),
-              (item) => ConfirmReplacement.make({ row: skipKeyOf(row), itemId: item.id, revision: item.revision })
-            )
+  const confirm: ImportCommandsShape["confirm"] = Effect.fnUntraced(function* ({
+    actor,
+    commandId,
+    importId
+  }): Effect.fn.Return<ConfirmTaken, NotOpen | StorageUnavailable> {
+    const { confirms } = yield* Ref.get(memory)
+    if (A.some(confirms, (one) => one.id === commandId)) return taken
+    const { compared, current } = yield* reviewed({ importId })
+    const { authors } = yield* imports.decisions(importId, actor.organizationId)
+    const plan = confirmPlan({ draft: importId, review: current, authors })
+    yield* confirmLanded({ memory, actor, importId, press: ConfirmId.make(commandId), plan })
+    // The landing itself asks whether the import is open: another press may have confirmed it while this one read it.
+    const { confirms: landed } = yield* Ref.get(memory)
+    if (!A.some(landed, (one) => one.id === commandId)) return yield* NotOpen.make({})
+    return ConfirmTaken.make({
+      replacements: A.filterMap(
+        A.filter(plan.rows, PlannedRow.guards.Update),
+        Filter.fromPredicateOption((row) =>
+          O.map(
+            A.findFirst(compared.versioned, ({ stored }) => skuKey(stored) === skuKey(row.item)),
+            ({ stored: item }) =>
+              ConfirmReplacement.make({ row: skipKeyOf(row), itemId: item.id, revision: item.revision })
           )
         )
-      })
-    },
-    Effect.catchTag("NoSuchElementError", () => StorageUnavailable.make({ during: "Read" }))
-  )
+      )
+    })
+  })
   // The import as the person who presses holds it: none for a stranger's, or where nobody presses.
   const pressedOn = Effect.fnUntraced(function* (
     importId: ImportId
@@ -277,7 +307,7 @@ const commandsOverTwin = Effect.gen(function* () {
   return ImportCommands.of({
     known,
     confirmInForce,
-    press,
+    reviewed,
     confirm,
     takeBack,
     heldConfirm,
@@ -289,9 +319,8 @@ const commandsOverTwin = Effect.gen(function* () {
 
 const stageOverTwin = Effect.gen(function* () {
   const imports = yield* ImportStore
-  const itemsOf = yield* ItemsOfRow
   const stage: StageUploadShape["stage"] = ({ upload, table, actor }) =>
-    imports.finishUpload(upload, actor, needsAtStart({ table, itemsOf }))
+    imports.finishUpload(upload, actor, needsAtStart({ table, itemsOf: itemsOfRow }))
   return StageUpload.of({ stage })
 })
 

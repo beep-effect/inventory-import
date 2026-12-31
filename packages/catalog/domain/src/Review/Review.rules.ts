@@ -191,7 +191,7 @@ export const oneItemPerRow: ItemsOfRow = ({ file }) => [RowItem.make({ part: O.n
 
 /**
  * How this project's files turn rows into items. One line to change, like `ruleFixes`: the review screen and the server
- * both review with it (the server through `ItemsOfRow` in `ItemsOfRow`, which defaults to it).
+ * both review with it.
  *
  * @category constants
  */
