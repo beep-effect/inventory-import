@@ -7,6 +7,7 @@
 
 import { describe, expect, expectTypeOf, it, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import type { Brand } from "effect/Brand"
 import type { NoSuchElementError } from "effect/Cause"
 import * as DateTime from "effect/DateTime"
@@ -19,12 +20,17 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as English from "@beep/locale/English"
+import * as Formatters from "@beep/locale/Formatters"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
+import { wordsFor } from "@beep/locale/Words"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { AccessReason, Forbidden, sayAccessReason } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden, accessReasons, sayAccessReason } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact, DownloadFact, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
@@ -32,7 +38,7 @@ import { CurrentAgent, asAgent } from "@inventory/kernel/Agent"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import type { Role } from "@inventory/kernel/Role"
+import { Role } from "@inventory/kernel/Role"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 // An agent acts with the lower of two roles: the person's and its own maximum. Neither reason names the person.
@@ -471,6 +477,21 @@ describe("a refusal that reads the record's role", () => {
     expect(sayAccessReason(AccessReason.cases.RoleNow.make({ held: "editor", organization: "Prairie Supply" }))).toBe(
       "You are now an editor in Prairie Supply. This needs the admin role: ask an admin there."
     )
+  })
+
+  it("names the role held now in Spanish too, with no English left in the sentence", () => {
+    const spanish = wordsFor(
+      Formatters.make(Reader.make(Struct.assign(English.formatters.reader, { tag: readerTags.spanish })))
+    )
+    const said = A.map(Role.literals, (held) =>
+      spanish.say(AccessReason.cases.RoleNow.make({ held, organization: "Prairie Supply" }), accessReasons)
+    )
+    const rest = "en Prairie Supply. Esto requiere el rol de administrador: pida ayuda a un administrador de allí."
+    expect(said).toEqual([
+      `Ahora tiene el rol de visor ${rest}`,
+      `Ahora tiene el rol de editor ${rest}`,
+      `Ahora tiene el rol de administrador ${rest}`
+    ])
   })
 
   it("says the person is no longer a member when the record holds no role for them", () => {
