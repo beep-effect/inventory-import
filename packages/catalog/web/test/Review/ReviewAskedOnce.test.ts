@@ -432,3 +432,22 @@ it.effect(
     expect([page.asked(), shown(page.registry).waiting]).toEqual([2, false])
   })
 )
+
+it.effect(
+  "is asked for once by a second tab that hears a decision of the first, and so is the import's own view",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { page: opening } = yield* browser
+    const first = yield* opening
+    const second = yield* opening
+    yield* first.drawn
+    yield* second.drawn
+    yield* first.land
+    const [asked, viewed] = [first.asked(), first.viewed()]
+    yield* first.pressed(2)
+    yield* first.land
+    yield* first.land
+    // Breaks when the second tab holds the act back for a save that is not its own.
+    expect(shown(second.registry)).toEqual({ change: O.some(1), waiting: false })
+    expect([first.asked() - asked, first.viewed() - viewed]).toEqual([2, 2])
+  })
+)
