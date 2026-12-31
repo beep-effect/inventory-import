@@ -1327,7 +1327,11 @@ export const startPage = (page: Window) => {
     if (event.persisted) enter()
   })
   page.addEventListener("online", () => {
-    if (O.isNone(workspace())) return
+    // The saved work is still being read. The check waits for it, or nobody would ask again.
+    if (O.isNone(workspace())) {
+      recheckDue = View.$is("Opening")(localRegistry.get(view))
+      return
+    }
     if (!isTyping()) return openWorkspace("Recheck")
     recheckDue = true
     // The worker was not told that the network was gone. One that was given a sender goes on sending until the check.

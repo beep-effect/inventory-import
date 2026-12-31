@@ -34,7 +34,7 @@ import type { IndexChange } from "./Index.browser.ts"
 import { readIndex, sessionMarker, withIndex } from "./Index.browser.ts"
 import { proveStorage } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
-import { ask, authorize, availableStorage, rehearsalOrigin, verifyProof } from "./Permission.browser.ts"
+import { ask, authorize, availableStorage, canKeepOffline, offlineOrigin, verifyProof } from "./Permission.browser.ts"
 import { forgetOlderShells, prepareShell } from "./Shell.browser.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import { Prepared } from "./values/Prepared.value.ts"
@@ -62,7 +62,7 @@ const eligible = Effect.fn("Offline.eligible")(function* (row: Prepared): Effect
   const issue = refusal({
     row,
     claim,
-    origin: yield* rehearsalOrigin,
+    origin: yield* offlineOrigin,
     session: yield* sessionMarker,
     now: yield* DateTime.now,
     write: false
@@ -94,7 +94,18 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
 })
 
 /**
- * Prepare only from an explicit press on a live, signed-in page. A new pin is trusted here alone.
+ * What a preparation leaves: the access it ended with, and whether the browser promised not to clear its storage.
+ *
+ * @category models
+ */
+export interface Preparation {
+  readonly access: Access
+  readonly persistent: boolean
+}
+
+/**
+ * Prepare only from an explicit press on a live, signed-in page. A new pin is trusted here alone. A browser that cannot
+ * keep the import is refused before anything is asked or stored.
  *
  * @category programs
  */
@@ -104,8 +115,9 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
 }: {
   readonly member: MemberKey
   readonly view: SessionView
-}): Effect.fn.Return<{ readonly access: Access; readonly persistent: boolean }, OfflineRefusal> {
-  yield* rehearsalOrigin
+}): Effect.fn.Return<Preparation, OfflineRefusal> {
+  if (!canKeepOffline()) return yield* OfflineRefusal.make({ reason: "Browser" })
+  yield* offlineOrigin
   const session = yield* sessionMarker
   const before = yield* readIndex
   const proof = yield* ask({ member })
@@ -193,7 +205,7 @@ export const recheck = Effect.fn("Offline.recheck")(function* ({
   const claim = yield* verifyProof({ proof, pin: previous.pin })
   const latest = yield* sessionMarker
   if (
-    claim.origin !== (yield* rehearsalOrigin) ||
+    claim.origin !== (yield* offlineOrigin) ||
     claim.account !== previous.account ||
     claim.scope !== previous.enrollment.scope ||
     !Eq.equals(session, latest)
@@ -213,4 +225,32 @@ export const recheck = Effect.fn("Offline.recheck")(function* ({
   )
   yield* saveAnswer({ row, claim, resume })
   return yield* activate(row)
+})
+
+/**
+ * Gives a browser that was prepared earlier the newest copy of the offline page, and opens its work with it.
+ *
+ * **When to use**
+ *
+ * The site prepares no more browsers, and this one still keeps work that a newer version of the page has to open. It
+ * adds no membership and trusts no new key.
+ *
+ * @category programs
+ */
+export const renew = Effect.fn("Offline.renew")(function* (
+  member: MemberKey
+): Effect.fn.Return<Preparation, OfflineRefusal> {
+  yield* offlineOrigin
+  yield* withIndex(
+    Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
+      const kept = A.findFirst(index.entries, (entry) => entry.member === member && !entry.clearing)
+      if (O.isNone(kept)) return yield* OfflineRefusal.make({ reason: "Unprepared" })
+      yield* put(choose({ index, row: lock(kept.value) }))
+    })
+  )
+  const access = yield* recheck({ resume: false })
+  const persistent = yield* persistence
+  const shell = yield* prepareShell
+  yield* forgetOlderShells(shell)
+  return { access, persistent }
 })

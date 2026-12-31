@@ -104,6 +104,7 @@ describe("a page that stays closed", () => {
     Offline: ["Check access online"],
     Newer: [],
     Unprepared: [],
+    Browser: [],
     Removed: []
   }
 

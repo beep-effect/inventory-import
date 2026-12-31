@@ -21,7 +21,7 @@ import { settingsLabels } from "@inventory/access-web/Session/Settings.atoms"
 import { TestAccountsCard } from "@inventory/access-web/SignIn/TestAccountsCard.component"
 
 import type { settingsPages } from "./Pages.data.ts"
-import { signInSaid } from "./Shell.atoms.ts"
+import { signInSaid, signOutSaid } from "./Shell.atoms.ts"
 
 type SettingsSectionProps = { readonly section: (typeof settingsPages)[number]["label"] }
 
@@ -66,6 +66,7 @@ function DevelopmentAccounts() {
 export function SettingsSection({ section }: SettingsSectionProps) {
   const { features } = useAtomValue(sessionView)
   const say = useAtomValue(settingsLabels)
+  const signOut = useAtomSet(signOutSaid)
   if (section === "Profile") return <ProfileSettings features={features} />
   if (section === "Security") return <Security />
   if (section === "Apps")
@@ -76,7 +77,7 @@ export function SettingsSection({ section }: SettingsSectionProps) {
     )
   return (
     <>
-      <AccountSessions />
+      <AccountSessions onSignOut={() => signOut()} />
       <BrowserAccounts />
       <BrowserHandoff />
       <DevelopmentAccounts />

@@ -33,6 +33,7 @@ import {
   closedUndoWords,
   closedWords,
   deliveryWords,
+  howToReplace,
   howToShare,
   lateWords,
   staysHere,
@@ -314,7 +315,7 @@ export const sharingSentence = (input: {
       `On this device for now. It will be shared with colleagues who can see imports.${onceOnline(sending)}`,
     Uploading: () => `Sharing the file. Colleagues can see it once all of it has arrived.${onceOnline(sending)}`,
     Shared: () => `Shared with colleagues who can see imports.${onceOnline(sending)}`,
-    Refused: ({ reason }) => `Not shared. ${fileRefused(reason)}`
+    Refused: ({ reason }) => `Not shared. ${fileRefused(reason)}${howToReplace}`
   })
 }
 

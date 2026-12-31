@@ -11,6 +11,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../../internal/identity.ts"
 
 const OfflineReason = LiteralKit([
+  "Browser",
   "Unprepared",
   "Locked",
   "Expired",
@@ -49,6 +50,8 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
   static readonly because = (reason: OfflineRefusal["reason"]) => () => this.make({ reason })
   static readonly explain = (problem: OfflineRefusal) =>
     OfflineReason.match(problem.reason, {
+      Browser: () =>
+        "Offline import works in Chrome, Edge and similar browsers. Importing online works in this one. Nothing was stored on this device.",
       Unprepared: () => "This browser is not prepared. Sign in online and choose Prepare this browser.",
       Locked: () => "Your draft is locked. Check access online to open it again.",
       Expired: () => "Offline access ended. Your work is still here. Check access online.",
@@ -80,6 +83,7 @@ export declare namespace OfflineRefusal {
   export interface Encoded {
     readonly _tag: "OfflineRefusal"
     readonly reason:
+      | "Browser"
       | "Unprepared"
       | "Locked"
       | "Expired"

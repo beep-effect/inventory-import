@@ -61,6 +61,22 @@ const backOnline = Effect.fnUntraced(function* (holds: () => boolean): Effect.fn
   return { device, tab }
 })
 
+// Breaks when the news is dropped because nothing is open yet: the page stays offline until the person presses.
+it.live(
+  "checks once the saved work is open when the network comes back while it is still being read",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const device = yield* openDevice()
+    const tab = yield* openTab({ online: false })
+    tab.close()
+    tab.comeBack({ online: false })
+    expect(seen(tab).page).toBe("Opening")
+    tab.reconnect()
+    yield* until(() => seen(tab).sending)
+    yield* tab.opened
+    expect([seen(tab), device.asked.length]).toEqual([checked, 1])
+  })
+)
+
 describe("the check of a page whose network came back while a person types", () => {
   // Breaks when the page opens again at once: the cell leaves the screen without a blur, and its text is saved nowhere.
   it.live(

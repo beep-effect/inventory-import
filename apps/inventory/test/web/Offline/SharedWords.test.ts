@@ -97,6 +97,7 @@ describe("where the draft is", () => {
     )
     const refused = SharingState.cases.Refused.make({ reason: UploadKeyReused.make({}) })
     expect(says({ state: refused })).toContain("nothing was shared")
+    expect(says({ state: refused })).toContain("To use another file, turn off offline access")
   })
 })
 

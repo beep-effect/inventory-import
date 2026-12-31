@@ -75,19 +75,13 @@ const activate = Effect.fnUntraced(function* ({
 })
 
 /**
- * Install the loopback build and wait for its own worker to control the next rehearsal navigation.
+ * Install the offline page and wait until its own worker answers the next visit to it.
  *
  * @category programs
  */
 export const prepareShell = Effect.gen(function* () {
   const window = browserWindow()
-  if (
-    import.meta.env.MODE !== "offline-rehearsal" ||
-    O.isNone(window) ||
-    window.value.location.hostname !== "127.0.0.1"
-  ) {
-    return yield* unavailable()
-  }
+  if (O.isNone(window)) return yield* unavailable()
   const page = window.value
   const { worker: name, files } = yield* published(page)
   const requests = yield* Effect.forEach(files, assetRequest, { concurrency: 1 })

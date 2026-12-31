@@ -24,6 +24,7 @@ import { openedOf } from "../Catalog/Drawn.rules.ts"
 import { LazyScreen } from "../Catalog/LazyScreen.component.tsx"
 import { followAnswerOf, resultAnswerOf } from "../Result/ResultRead.atoms.ts"
 import { ResultShown } from "../Result/ResultShown.component.tsx"
+import type { UploadStepProps } from "../Upload/UploadStep.screen.tsx"
 import { UploadStep } from "../Upload/UploadStep.screen.tsx"
 import { importInAddress, stepInAddress } from "./ImportAddress.rules.ts"
 import {
@@ -55,12 +56,19 @@ const resultStep = loadChunk(() => import("../Result/ResultStep.screen.tsx")).pi
 )
 
 /**
+ * What the app adds to the import page.
+ *
+ * @category models
+ */
+export type ImportPageProps = Pick<UploadStepProps, "offlineOffer">
+
+/**
  * Bringing a file in, as steps. The import and the step are in the address, and the file is staged on the server,
  * so a refresh or a copied link lands on the same screen.
  *
  * @category constructors
  */
-export function ImportPage() {
+export function ImportPage({ offlineOffer }: ImportPageProps) {
   const { params } = useAtomValue(location)
   const { id: importId, malformed } = importInAddress(params)
   const actor = useAtomValue(member)
@@ -129,7 +137,7 @@ export function ImportPage() {
     >
       <ImportPageSteps step={step} importId={importId} standing={standing} />
       <StepperContent value="upload" className="min-h-0 flex-1">
-        <UploadStep canImport={canImport} viewOnly={O.isSome(actor) && !canImport} />
+        <UploadStep canImport={canImport} viewOnly={O.isSome(actor) && !canImport} offlineOffer={offlineOffer} />
       </StepperContent>
       <StepperContent value="match" className="min-h-0 flex-1">
         {body(() =>

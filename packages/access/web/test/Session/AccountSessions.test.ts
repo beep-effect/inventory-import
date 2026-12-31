@@ -33,6 +33,7 @@ import { SignInFeatures } from "@inventory/access-contract/Session/values/SignIn
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import * as AccountSessionsListState from "@inventory/access-web/Session/AccountSessionsList.state"
 import * as FreshSignInState from "@inventory/access-web/Session/FreshSignIn.state"
+import type { AlertDialog } from "@inventory/ui/components/alert-dialog"
 
 import { sessionDevice } from "../../src/Session/AccountSessions.rules.ts"
 
@@ -91,6 +92,26 @@ const apps = [
     referenceId: O.none()
   })
 ]
+
+type DrawnDialog = React.ComponentProps<typeof AlertDialog>
+// Each dialog the last drawing made. Node has no page to press its buttons on, so the test answers in their place.
+const dialogs = vi.hoisted((): Array<DrawnDialog> => [])
+vi.mock("@inventory/ui/components/alert-dialog", () => {
+  const part = ({ children }: React.PropsWithChildren) => children
+  return {
+    AlertDialog: (props: DrawnDialog) => {
+      dialogs.push(props)
+      return props.children
+    },
+    AlertDialogClose: part,
+    AlertDialogContent: part,
+    AlertDialogDescription: part,
+    AlertDialogFooter: part,
+    AlertDialogHeader: part,
+    AlertDialogTitle: part,
+    AlertDialogTrigger: part
+  }
+})
 
 vi.mock("@inventory/access-web/Session/Session.atoms", () => ({
   get changedAccountHere() {
@@ -280,19 +301,41 @@ it.effect(
   })
 )
 
+// Breaks when this browser's own session is ended past the sign-out that asks about unsent work and erases it.
 it.effect(
-  "revoking this session releases its page without reporting an unexpected account change",
+  "signs this browser out as the app does for its own session, and removes only another one",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const registry = yield* withRegistry
     registry.mount(accountSessions)
     const list = listOf(registry.get(accountSessions))
     registry.mount(list)
-    registry.set(list, AccountSessionsListState.Message.Choose({ id: current.id }))
-    registry.set(list, AccountSessionsListState.Message.Confirm())
-    expect(fixture.revokeSession).toHaveBeenCalledExactlyOnceWith(current.token)
-    expect(registry.get(switched)).toBe(true)
-    expect(registry.get(accountSessions)).toEqual(O.none())
-    expect(fixture.refreshes).toBe(0)
+    const onSignOut = vi.fn<() => void>()
+    const confirms = (id: string) => {
+      registry.set(list, AccountSessionsListState.Message.Choose({ id }))
+      dialogs.splice(0)
+      const markup = ReactDOMServer.renderToStaticMarkup(
+        React.createElement(
+          RegistryContext.Provider,
+          { value: registry },
+          React.createElement(AccountSessions, { onSignOut })
+        )
+      )
+      const open = A.findFirst(dialogs, (dialog) => dialog.open === true).pipe(O.getOrThrow)
+      open.onOpenChange?.(false, {
+        reason: "close-press",
+        source: "mouse",
+        cancel: () => undefined,
+        canceled: false,
+        returnValue: "confirm"
+      })
+      return markup
+    }
+    expect(confirms(current.id)).toContain("This signs you out of all accounts on this browser.")
+    expect(onSignOut).toHaveBeenCalledOnce()
+    expect(fixture.revokeSession).not.toHaveBeenCalled()
+    confirms(other.id)
+    expect(onSignOut).toHaveBeenCalledOnce()
+    expect(fixture.revokeSession).toHaveBeenCalledExactlyOnceWith(other.token)
   })
 )
 
@@ -353,7 +396,7 @@ it.effect(
       React.createElement(
         RegistryContext.Provider,
         { value: registry },
-        React.createElement(AccountSessions),
+        React.createElement(AccountSessions, { onSignOut: () => undefined }),
         React.createElement(ConnectedApps)
       )
     )

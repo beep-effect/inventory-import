@@ -56,15 +56,20 @@ import {
 import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
-function saveMessage(input: Workspace & { readonly shared: O.Option<SharedDraft> }) {
-  const { access, asks, busy, draft, lastSaveOnly, message, shared } = input
+type Saving = Workspace & { readonly shared: O.Option<SharedDraft> }
+
+function restingMessage({ access, asks, draft, shared }: Saving) {
+  if (O.isSome(asks)) return null
+  if (O.isSome(draft)) return savedSentence({ draft: draft.value, shared })
+  return access.noNewFiles ? null : chooseNote
+}
+
+function saveMessage(input: Saving) {
+  const { busy, draft, lastSaveOnly, message } = input
   if (O.isSome(message)) return message.value
   if (busy) return O.isSome(draft) ? "Saving on this device…" : "Working on this device…"
   if (lastSaveOnly) return "This device has no room to save. This is your last save. Free some space, then retry."
-  if (O.isSome(asks)) return null
-  if (O.isSome(draft)) return savedSentence({ draft: draft.value, shared })
-  if (access.noNewFiles) return null
-  return chooseNote
+  return restingMessage(input)
 }
 
 /** The ways on after a save that did not happen. None while the page works. */

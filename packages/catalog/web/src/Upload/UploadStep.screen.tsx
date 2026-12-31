@@ -9,6 +9,8 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
+import type * as React from "react"
+
 import { member } from "@inventory/client/Member.atoms"
 import { useSavedProgress } from "@inventory/review/SavedProgress/SavedProgress.hook"
 import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
@@ -35,7 +37,12 @@ import { sendFile, takeSample } from "./UploadStep.runtime.ts"
  *
  * @category models
  */
-export type UploadStepProps = { readonly canImport: boolean; readonly viewOnly: boolean }
+export type UploadStepProps = {
+  readonly canImport: boolean
+  readonly viewOnly: boolean
+  /** The app's way to import without a connection, drawn under the file box. */
+  readonly offlineOffer: React.ReactNode
+}
 
 /**
  * The first screen: choose or drop a file, or take the sample list, which goes through the same code. The chosen
@@ -128,6 +135,7 @@ export function UploadStep(props: UploadStepProps) {
             onFile={send}
             onProblem={sayProblem}
           />
+          {props.offlineOffer}
           <UploadSamples
             viewOnly={props.viewOnly}
             takes={takes}

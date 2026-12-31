@@ -92,7 +92,7 @@ const purchasingPolicy = A.join(
   "; "
 )
 
-/** What the offline rehearsal answers about one person's prepared browser. No cache may keep it, a private one included. */
+/** What the site answers about one person's prepared browser. No cache may keep it, a private one included. */
 const isPrivateRead = (path: string) =>
   path === "/api/auth/offline-import" || Str.startsWith("/api/inventory-comparison/")(path)
 

@@ -116,6 +116,22 @@ export const howToShare =
   " To share the file, turn off offline access, which deletes this copy and its changes. Then prepare this browser and choose the file again."
 
 /**
+ * Added where the server refused a file, for the way on from it.
+ *
+ * @category constants
+ */
+export const howToReplace =
+  " To use another file, turn off offline access, which deletes this copy and its changes. Then import online or prepare this browser again."
+
+/**
+ * What a change to the account does to the files on this device, said on the Prepare screen.
+ *
+ * @category constants
+ */
+export const accountNote =
+  "A change to your account, such as a new sign-in, address or language, needs one online check before you can go on without a connection. If you remove this account from this browser in Settings, its files stay here, locked, until you sign in to it here again. Signing out then clears them."
+
+/**
  * What the person reads once the server said that the shared import is gone.
  *
  * @category constants

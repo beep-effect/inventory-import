@@ -1,5 +1,5 @@
 /**
- * A new enrollment pins the preview's verification key. Offline use and later replies must verify against it.
+ * A new enrollment pins the site's verification key. Offline use and later replies must verify against it.
  *
  * @packageDocumentation
  */
@@ -22,6 +22,7 @@ import type { MemberKey } from "@inventory/kernel/Member"
 import { choose, current, lock, mayEdit, refusal, selected } from "./Access.rules.ts"
 import type { IndexChange } from "./Index.browser.ts"
 import { sessionMarker, withIndex } from "./Index.browser.ts"
+import { BrowserBrands } from "./values/BrowserBrands.value.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import { Prepared } from "./values/Prepared.value.ts"
 
@@ -29,15 +30,23 @@ const locked = OfflineRefusal.because("Locked")
 const offline = OfflineRefusal.because("Offline")
 
 /**
- * No data or authorization is available on any other origin or build.
+ * Whether this browser is one that can keep an import without a connection.
+ *
+ * @category predicates
+ */
+export const canKeepOffline = (): boolean =>
+  O.exists(browserWindow(), ({ navigator }) =>
+    BrowserBrands.isChromium("userAgentData" in navigator ? navigator.userAgentData : undefined)
+  )
+
+/**
+ * The page's own address. No data or authorization is available over a connection that is not secure.
  *
  * @category programs
  */
-export const rehearsalOrigin = Effect.suspend(() => {
+export const offlineOrigin = Effect.suspend(() => {
   const window = browserWindow()
-  return import.meta.env.MODE === "offline-rehearsal" &&
-    O.isSome(window) &&
-    window.value.location.hostname === "127.0.0.1"
+  return O.isSome(window) && window.value.isSecureContext
     ? Effect.succeed(window.value.location.origin)
     : Effect.fail(locked())
 })
@@ -91,7 +100,7 @@ export const verifyProof = Effect.fn("Offline.verifyProof")(function* (input: {
 })
 
 /**
- * The rehearsal's sole network operation. It carries the page's member and, for a recheck, two opaque handles.
+ * The check of access, the first request a prepared browser makes. It carries the page's member and, for a recheck, two opaque handles.
  *
  * **Details**
  *
@@ -103,7 +112,7 @@ export const ask = Effect.fn("Offline.ask")(
   function* (
     input: { readonly member: MemberKey } | { readonly previous: Prepared }
   ): Effect.fn.Return<OfflineAnswer, OfflineRefusal> {
-    const origin = yield* rehearsalOrigin
+    const origin = yield* offlineOrigin
     const headers = new Headers({ "content-type": "application/json" })
     headers.set(pageMemberHeader, "member" in input ? input.member : input.previous.member)
     const body = yield* OfflineRequest.encodeJson(
@@ -174,7 +183,7 @@ export const authorize = (input: { readonly expected: O.Option<Enrollment>; read
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<Access, OfflineRefusal> {
       const row = yield* eligibleRow({ index, expected: input.expected })
       const claim = yield* verifyProof(row).pipe(Effect.tapError(() => put(choose({ index, row: lock(row) }))))
-      const origin = yield* rehearsalOrigin
+      const origin = yield* offlineOrigin
       const now = yield* DateTime.now
       const session = yield* sessionMarker
       const issue = refusal({ row, claim, origin, session, now, write: false })

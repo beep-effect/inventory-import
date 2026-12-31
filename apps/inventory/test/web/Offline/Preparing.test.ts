@@ -1,0 +1,89 @@
+/**
+ * What the press on the Prepare page does in the browser. The rule that would hurt if wrong: a browser that cannot keep
+ * the import stores something of it, or a person loses the way to a draft that is already on their device.
+ *
+ * @packageDocumentation
+ */
+
+import { afterEach, expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+
+import { vi } from "vitest"
+
+import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import { MemberKey } from "@inventory/kernel/Member"
+
+import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
+import { closeTabs, draftOwner as member, openDevice, openTab } from "../support/device.ts"
+
+/** A prepared browser and what the Prepare page runs in it. A closed tab leaves the way to the server in place. */
+const preparedBrowser = Effect.gen(function* () {
+  const device = yield* openDevice()
+  const tab = yield* openTab({ online: false })
+  tab.close()
+  const { prepare, renew } = yield* Effect.promise(() => import("../../../src/web/Offline/Enrollment.browser.ts"))
+  return { device, prepare, renew }
+})
+
+// The files of the page itself come from a build, which this test has none of.
+const installed = vi.hoisted(() => vi.fn<() => void>())
+vi.mock("../../../src/web/Offline/Shell.browser.ts", () => ({
+  prepareShell: Effect.sync(() => {
+    installed()
+    return "/offline-import/shell-new.js"
+  }),
+  forgetOlderShells: () => Effect.void
+}))
+
+afterEach(() => {
+  closeTabs()
+  installed.mockClear()
+  vi.unstubAllGlobals()
+})
+
+// Breaks when the question comes after the first request or the first write.
+it.live(
+  "refuses another browser before it asks the server or stores anything",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const { device, prepare } = yield* preparedBrowser
+    const before = device.row()
+    Object.assign(window.navigator, { userAgentData: { brands: [{ brand: "Another engine" }] } })
+    const problem = yield* prepare({
+      member,
+      view: SessionView.cases.Loading.make({ probablySignedOut: false, error: O.none() })
+    }).pipe(Effect.flip, Effect.orDie)
+    expect(problem.reason).toBe("Browser")
+    expect(device.asked).toEqual([])
+    expect(device.row()).toEqual(before)
+    expect(installed).not.toHaveBeenCalled()
+  })
+)
+
+// Breaks when the setting that stops new browsers also keeps an old one from the page that can open its draft.
+it.live(
+  "renews a prepared browser's page and keeps its draft where the site prepares no more",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+    const { device, renew } = yield* preparedBrowser
+    MutableRef.set(device.site, { kind: "Granted", role: "editor", noNewFiles: true })
+    const { access } = yield* renew(member)
+    expect(access.row.file).toEqual(O.some(device.draftId))
+    expect(O.map(device.row(), ({ locked }) => locked)).toEqual(O.some(false))
+    expect(device.asked).toHaveLength(1)
+    expect(installed).toHaveBeenCalledOnce()
+  })
+)
+
+// Breaks when renewing becomes a second way to prepare a browser.
+it.live(
+  "renews nothing for a member this browser was not prepared for",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const { device, renew } = yield* preparedBrowser
+    const other = MemberKey.make("mem_marcus/org_prairie")
+    const problem = yield* renew(other).pipe(Effect.flip, Effect.orDie)
+    expect(problem.reason).toBe("Unprepared")
+    expect(device.asked).toEqual([])
+    expect(installed).not.toHaveBeenCalled()
+  })
+)

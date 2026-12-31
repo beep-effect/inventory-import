@@ -17,10 +17,12 @@ import * as Hex from "effect/encoding/Hex"
 import { fileDatabase } from "@beep/browser/Storage"
 import { browserLocks } from "@beep/browser/Window"
 
+import type { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import { holdLock } from "@inventory/client/Locks.browser"
+import { Member } from "@inventory/kernel/Member"
 import { eraseSignedOutFile } from "@inventory/review/SavedProgress/SavedFile.browser"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
@@ -153,7 +155,7 @@ export const disable = (enrollment: Enrollment) =>
   ).pipe(Effect.flatMap(resume))
 
 /**
- * Locate this synthetic account even when its last prepared membership is missing from the menu.
+ * Locate this account even when its last prepared membership is missing from the menu.
  * The account-specific digest is for cleanup only and never authorizes a read.
  *
  * @category programs
@@ -171,14 +173,35 @@ export const cleanupOwner = Effect.fn("Offline.cleanupOwner")(function* ({
   return Hex.encode(new Uint8Array(hash))
 })
 
-interface Departing {
+/**
+ * The account whose prepared memberships are looked for: its address, and every membership its session lists.
+ *
+ * @category models
+ */
+export type Departing = {
+  readonly actor: O.Option<Member>
   readonly email: O.Option<AccountEmail>
+  readonly organizations: ReadonlyArray<OrganizationChoice>
 }
 
-const ownedBy = (session: Departing) => (entry: Prepared) =>
-  cleanupOwner({ email: session.email, account: entry.account }).pipe(
-    Effect.map((owner) => owner === entry.cleanupOwner)
+const membershipsOf = ({ actor, organizations }: Departing): ReadonlyArray<string> =>
+  A.appendAll(
+    A.map(A.fromOption(actor), Member.key),
+    A.getSomes(
+      A.map(organizations, ({ id, memberId }) =>
+        O.map(memberId, (member) => Member.key({ id: member, organizationId: id }))
+      )
+    )
   )
+
+// The digest finds a membership the account has lost. The membership finds a row prepared under an earlier address.
+const ownedBy = (session: Departing) => {
+  const memberships = membershipsOf(session)
+  return (entry: Prepared) =>
+    cleanupOwner({ email: session.email, account: entry.account }).pipe(
+      Effect.map((owner) => owner === entry.cleanupOwner || A.contains(memberships, entry.member))
+    )
+}
 
 // Once the import was removed online, the copy here is the only one, although the server had the file before.
 const isOnlyHere = (row: Prepared) =>
@@ -200,9 +223,63 @@ export const privateProgress = (session: Departing) =>
   )
 
 /**
+ * The departing account's files, locked and marked for removal.
+ *
+ * @category models
+ */
+export interface PrivateFence {
+  /** Erases what was marked, and tells whether all of it went. */
+  readonly erase: Effect.Effect<boolean>
+  /** Takes back this attempt's marks, for a sign-out that did not happen. The files stay locked until an online check. */
+  readonly release: Effect.Effect<void>
+}
+
+// A row that was marked before this attempt stays marked: something else asked for its removal.
+const release = (rows: ReadonlyArray<Prepared>) => {
+  const grants = A.map(
+    A.filter(rows, (row) => !row.clearing),
+    (row) => row.enrollment.grant
+  )
+  const marked = (row: Prepared) => row.clearing && A.contains(grants, row.enrollment.grant)
+  return withIndex(({ index, put }) =>
+    A.some(index.entries, marked)
+      ? put(
+          OfflineIndex.make({
+            active: index.active,
+            entries: A.map(index.entries, (row) =>
+              marked(row) ? Prepared.make(Struct.assign(row, { clearing: false })) : row
+            )
+          })
+        )
+      : Effect.void
+  ).pipe(Effect.ignore({ log: "Warn", message: "The browser kept offline files marked for removal" }))
+}
+
+/**
  * Fence all of the departing account's prepared memberships in one write before removing any.
  *
  * @category programs
  */
-export const fencePrivate = (session: SessionView) =>
-  mark(ownedBy(session)).pipe(Effect.map((rows) => Effect.isSuccess(resume(rows))))
+export const fencePrivate = (session: Departing): Effect.Effect<PrivateFence, OfflineRefusal> =>
+  mark(ownedBy(session)).pipe(Effect.map((rows) => ({ erase: Effect.isSuccess(resume(rows)), release: release(rows) })))
+
+/**
+ * Erases what an earlier sign-out marked and could not finish.
+ *
+ * **Details**
+ *
+ * The rows of the signed-in account stay, for its own sign-out may be under way in another tab, or have just been
+ * refused.
+ *
+ * @category programs
+ */
+export const finishCleanup = Effect.fn("Offline.finishCleanup")(function* (
+  session: SessionView
+): Effect.fn.Return<void, OfflineRefusal> {
+  const index = yield* readIndex
+  const pending = A.filter(index.entries, (row) => row.clearing)
+  if (SessionView.guards.SignedOut(session)) return yield* resume(pending)
+  const isOwn = ownedBy(session)
+  const left = yield* Effect.filter(pending, (row) => Effect.map(isOwn(row), (own) => !own))
+  yield* resume(left)
+})

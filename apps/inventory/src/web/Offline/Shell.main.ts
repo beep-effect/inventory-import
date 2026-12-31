@@ -1,5 +1,5 @@
 /**
- * The rehearsal service worker. The build supplies only the exact static paths that the preparing page saved.
+ * The offline page's service worker. The build supplies only the exact static paths that the preparing page saved.
  * No install-time requests, cache writes, client takeover or replay happen here.
  *
  * @packageDocumentation
@@ -23,7 +23,6 @@ addEventListener("fetch", (event) => {
   const request = event.request
   const url = new URL(request.url)
   if (
-    location.hostname === "127.0.0.1" &&
     request.method === "GET" &&
     url.origin === location.origin &&
     url.href === url.origin + url.pathname &&

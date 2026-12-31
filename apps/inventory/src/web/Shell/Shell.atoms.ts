@@ -10,13 +10,16 @@ import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { switchOrganization } from "@inventory/access-web/Session/Session.atoms"
-import { refreshSession, sessionView, stalePage } from "@inventory/access-web/Session/Session.atoms"
+import { refreshSession, session, sessionView, stalePage } from "@inventory/access-web/Session/Session.atoms"
 import { signInAs } from "@inventory/access-web/Session/Session.browser"
 import { signInWithPassword, signOutAfter, signedOutHere } from "@inventory/access-web/Session/Session.browser"
 import { settingsLabels } from "@inventory/access-web/Session/Settings.atoms"
@@ -28,6 +31,7 @@ import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { followNavigate } from "@inventory/ui/Route.browser"
 import { toast } from "@inventory/ui/components/toast"
 
+import { keepsOfflineRecord } from "./OfflineRecord.browser.ts"
 import type { AppPage } from "./Pages.data.ts"
 import { qualificationAddress } from "./Shell.rules.ts"
 import type { UnsentProgress } from "./SignOutProgress.browser.ts"
@@ -89,7 +93,8 @@ interface SignOutRequest {
   readonly account: SessionView["email"]
   readonly unsent: UnsentProgress
   readonly read: typeof import("./SignOutProgress.browser.ts").countUnsentProgress
-  readonly run: (view: SessionView) => Effect.Effect<void>
+  /** Ends the session of `view`, whose person read what `unsent` says. */
+  readonly run: (input: { readonly view: SessionView; readonly unsent: UnsentProgress }) => Effect.Effect<void>
 }
 
 /**
@@ -99,16 +104,39 @@ interface SignOutRequest {
  */
 export const signOutConfirmation = Atom.make<O.Option<SignOutRequest>>(O.none())
 
-const warnIfUnavailable = (progress: UnsentProgress) => {
-  if (import.meta.env.MODE !== "offline-rehearsal" || progress.unavailable !== true) return false
-  toast.error("Could not check offline work. You are still signed in. Reload and try again.")
-  return true
+const asksFirst = ({ decisions, files, unavailable }: UnsentProgress) => files > 0 || decisions > 0 || unavailable
+
+/**
+ * Takes back the marks of a sign-out that did not happen, once the server says that the same account is still signed in.
+ *
+ * **Details**
+ *
+ * A refusal can also be an answer that got lost. Then the session has ended, and the marks stay for the next page to
+ * finish.
+ */
+const takeBack = Effect.fnUntraced(function* (input: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly account: SessionView["email"]
+  readonly release: Effect.Effect<void>
+}): Effect.fn.Return<void> {
+  const { account, registry, release } = input
+  registry.set(refreshSession, undefined)
+  const answer = yield* AtomRegistry.toStream(registry, session).pipe(
+    Stream.filter((result) => AsyncResult.isSuccess(result) && !result.waiting),
+    Stream.runHead
+  )
+  if (O.isNone(answer)) return
+  if (Eq.equals(registry.get(sessionView).email, account)) yield* release
+})
+
+interface Ending<E> {
+  readonly get: Atom.FnContext
+  readonly run: (forgetProgress: Effect.Effect<void>) => Effect.Effect<void, E>
+  /** Says that the session goes on. */
+  readonly refused: (problem: E) => Effect.Effect<void>
 }
 
-const askBeforeSignOut = Effect.fnUntraced(function* (input: {
-  readonly get: Atom.FnContext
-  readonly run: (forgetProgress: Effect.Effect<void>) => Effect.Effect<void>
-}): Effect.fn.Return<void> {
+const askBeforeSignOut = Effect.fnUntraced(function* <E>(input: Ending<E>): Effect.fn.Return<void> {
   const view = input.get(sessionView)
   const progress = yield* loadChunk(() => import("./SignOutProgress.browser.ts")).pipe(
     Effect.asSome,
@@ -122,32 +150,56 @@ const askBeforeSignOut = Effect.fnUntraced(function* (input: {
   if (O.isNone(progress)) return
   const { countUnsentProgress: read, fenceSignOut, forgetSignOutProgress } = progress.value
   const unsent = yield* read({ session: view, registry: input.get.registry })
-  const run = Effect.fnUntraced(function* (departing: SessionView): Effect.fn.Return<void> {
-    const finish = yield* fenceSignOut(departing)
-    if (O.isNone(finish)) {
-      toast.error("Could not lock offline files for removal. You are still signed in. Reload and try again.")
+  const { registry } = input.get
+  const run: SignOutRequest["run"] = Effect.fnUntraced(function* ({
+    unsent: said,
+    view: departing
+  }): Effect.fn.Return<void> {
+    const fence = yield* fenceSignOut(departing)
+    // The person must know that files may stay before the session ends, and may then leave all the same.
+    if (O.isNone(fence) && !said.unavailable) {
+      registry.set(
+        signOutConfirmation,
+        O.some({ account: departing.email, unsent: { ...said, unavailable: true }, read, run })
+      )
       return
     }
-    if (!Eq.equals(departing.email, input.get.registry.get(sessionView).email)) return
-    yield* input.run(
-      Effect.gen(function* () {
-        const erased = yield* finish.value
-        if (!erased) toast.error("Offline files are locked. Cleanup will retry when you reopen offline import.")
-        yield* forgetSignOutProgress(departing)
-      })
-    )
+    const erase = O.match(fence, { onNone: () => Effect.succeed(true), onSome: (marked) => marked.erase })
+    const release = O.match(fence, { onNone: () => Effect.void, onSome: (marked) => marked.release })
+    if (!Eq.equals(departing.email, registry.get(sessionView).email)) return
+    yield* input
+      .run(
+        Effect.gen(function* () {
+          const erased = yield* erase
+          if (!erased) toast.error("Offline files are locked. Cleanup will retry when you open the app again.")
+          yield* forgetSignOutProgress(departing)
+        })
+      )
+      .pipe(
+        Effect.catch((problem) =>
+          input
+            .refused(problem)
+            .pipe(
+              Effect.andThen(takeBack({ registry, account: departing.email, release }).pipe(Effect.forkDetach)),
+              Effect.asVoid
+            )
+        )
+      )
   })
-  if (!Eq.equals(view.email, input.get.registry.get(sessionView).email)) return
-  if (warnIfUnavailable(unsent)) return
-  if (unsent.files > 0 || unsent.decisions > 0) {
+  if (!Eq.equals(view.email, registry.get(sessionView).email)) return
+  if (asksFirst(unsent)) {
     input.get.set(signOutConfirmation, O.some({ account: view.email, unsent, read, run }))
     return
   }
-  yield* run(view)
+  yield* run({ view, unsent })
 })
 
+/** What is unsent now, still said to be unsure where the person was told so: a mark that failed may well fail again. */
+const stillUnsent = ({ now, previous }: { readonly now: UnsentProgress; readonly previous: UnsentProgress }) =>
+  Struct.assign(now, { unavailable: now.unavailable || previous.unavailable })
+
 const moreUnsent = ({ now, previous }: { readonly now: UnsentProgress; readonly previous: UnsentProgress }) =>
-  now.files > previous.files || now.decisions > previous.decisions
+  now.files > previous.files || now.decisions > previous.decisions || (now.unavailable && !previous.unavailable)
 
 /**
  * The person chose whether to proceed. Ask again if more work has accumulated since the dialog opened.
@@ -164,14 +216,28 @@ export const confirmSignOut = Atom.fn(
     if (!Eq.equals(account, view.email)) return
     const now = yield* read({ session: view, registry: get.registry })
     if (!Eq.equals(account, get.registry.get(sessionView).email)) return
-    if (warnIfUnavailable(now)) return
     if (moreUnsent({ now, previous: unsent })) {
       get.set(signOutConfirmation, O.some({ account, read, run, unsent: now }))
       return
     }
-    yield* run(view)
+    yield* run({ view, unsent: stillUnsent({ now, previous: unsent }) })
   })
 )
+
+/**
+ * Finishes the removal of offline files that an earlier sign-out left behind, once this page knows who is signed in. A
+ * browser without such files loads nothing for it.
+ *
+ * @category programs
+ */
+export const offlineCleanup = Atom.make((get) => {
+  const view = get(sessionView)
+  if (SessionView.guards.Loading(view) || O.isSome(view.error) || !keepsOfflineRecord()) return Effect.void
+  return loadChunk(() => import("@/Offline/Cleanup.browser")).pipe(
+    Effect.flatMap((module) => module.finishCleanup(view)),
+    Effect.ignore({ log: "Warn", message: "The browser could not finish removing offline files" })
+  )
+})
 
 /**
  * Signing in as another test account, said as it happens. When it works the page reloads, so only a refusal is said.
@@ -196,15 +262,10 @@ export const signInSaid = Atom.fn(
             email: target.email,
             password: Redacted.make(target.password),
             forgetProgress
-          }).pipe(
-            Effect.catch((refused) =>
-              Effect.sync(() => {
-                toast.dismiss(switching)
-                toastError(refused, { lead: O.some(`Still signed in as ${target.from}.`) })
-              })
-            )
-          )
-        })
+          }).pipe(Effect.onError(() => Effect.sync(() => toast.dismiss(switching))))
+        }),
+      refused: (problem) =>
+        Effect.sync(() => toastError(problem, { lead: O.some(`Still signed in as ${target.from}.`) }))
     })
 )
 
@@ -215,10 +276,8 @@ export const signInSaid = Atom.fn(
 export const signOutSaid = Atom.fn((_: void, get) =>
   askBeforeSignOut({
     get,
-    run: (forgetProgress) =>
-      signOutAfter(forgetProgress).pipe(
-        Effect.catch((refused) => Effect.sync(() => toastError(refused, { lead: O.some("You are still signed in.") })))
-      )
+    run: signOutAfter,
+    refused: (problem) => Effect.sync(() => toastError(problem, { lead: O.some("You are still signed in.") }))
   })
 )
 
@@ -229,11 +288,9 @@ export const signOutSaid = Atom.fn((_: void, get) =>
 export const signOutHere = Atom.fn((_: void, get) =>
   askBeforeSignOut({
     get,
-    run: (forgetProgress) =>
-      Effect.ignore(signOutAfter(forgetProgress), {
-        log: "Warn",
-        message: "Signing out was refused"
-      })
+    run: signOutAfter,
+    refused: (problem) =>
+      Effect.logWarning("Signing out was refused").pipe(Effect.annotateLogs("error.type", problem.name))
   })
 )
 

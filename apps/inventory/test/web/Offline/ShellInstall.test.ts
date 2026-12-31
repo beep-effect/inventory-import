@@ -34,8 +34,7 @@ const browser = (body: string) => {
   const open = vi.fn().mockResolvedValue({ addAll, keys })
   const register = vi.fn().mockResolvedValue({ active: { scriptURL: origin + worker, state: "activated" } })
   const fetched = vi.fn<typeof fetch>().mockResolvedValue(new Response(body))
-  const location = { origin, hostname: "127.0.0.1", href: `${origin}/prepare-offline-import` }
-  vi.stubEnv("MODE", "offline-rehearsal")
+  const location = { origin, href: `${origin}/prepare-offline-import` }
   vi.stubGlobal("location", location)
   vi.stubGlobal(
     "window",

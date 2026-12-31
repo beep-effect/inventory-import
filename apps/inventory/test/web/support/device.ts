@@ -60,6 +60,7 @@ import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgres
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
+import type { Departing } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { cleanupOwner, fileScope } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { comparisonPace } from "../../../src/web/Offline/Comparing.data.ts"
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
@@ -74,7 +75,11 @@ const origin = "http://127.0.0.1:3124"
 export const draftOwner = MemberKey.make("mem_dana/org_prairie")
 
 /** Who signs out of the browser. */
-export const draftAccount = { email: AccountEmail.decodeOption("dana@example.com") }
+export const draftAccount: Departing = {
+  email: AccountEmail.decodeOption("dana@example.com"),
+  actor: O.none(),
+  organizations: []
+}
 
 /** What the server says when the page asks for access again. */
 export type SiteAnswer =
@@ -713,9 +718,9 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
       O.liftPredicate<RefusedBecause>("Full", () => !room && !Command.guards.Read(command))
     )
   }
-  const navigator = { onLine: true, locks: {}, storage: { estimate } }
+  const userAgentData = { brands: [{ brand: "Chromium" }] }
+  const navigator = { onLine: true, locks: {}, storage: { estimate }, userAgentData }
   const document = { visibilityState: "visible" }
-  vi.stubEnv("MODE", "offline-rehearsal")
   vi.stubGlobal("Worker", PrivateWorker)
   vi.stubGlobal("navigator", navigator)
   vi.stubGlobal("indexedDB", {
@@ -732,14 +737,21 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
       }
     }
   })
-  const location = { origin, hostname: "127.0.0.1" }
+  const location = { origin }
   const requestAnimationFrame = (drawn: () => void) => {
     if (MutableRef.get(draws)) queueMicrotask(() => fork(frames.pass.pipe(Effect.map(drawn))))
     return 0
   }
   vi.stubGlobal(
     "window",
-    Object.assign(new EventTarget(), { navigator, document, location, requestAnimationFrame, localStorage: storage })
+    Object.assign(new EventTarget(), {
+      isSecureContext: true,
+      navigator,
+      document,
+      location,
+      requestAnimationFrame,
+      localStorage: storage
+    })
   )
   const opened: Device = {
     site,

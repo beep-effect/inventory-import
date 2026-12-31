@@ -17,6 +17,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -38,7 +39,7 @@ import { StorageTwin } from "@inventory/ui/StorageTwin"
 import "./toast.ts"
 
 /** What a page did and has, for the test to look at and to set. */
-interface Page {
+export interface Page {
   /** Where the app left the page for, each time it did. */
   readonly left: ReadonlyArray<string>
   /** How many times the page was loaded again as it was. */
@@ -128,7 +129,7 @@ vi.mock("@inventory/client/Locks.browser", () => ({
 }))
 
 /** A fresh browser page starts here; its stores belong to that page. */
-export const pageStart = () => ({ at: "/", kept: {}, tab: {} })
+export const pageStart = () => ({ at: "/", brands: A.empty<string>(), kept: {}, tab: {} })
 
 /** The request at `index` of those that asked who is signed in, which must have been sent. */
 const askedAt: {
@@ -159,6 +160,8 @@ export const openPage = (input: {
   readonly at: string
   readonly kept: Record<string, string>
   readonly tab: Record<string, string>
+  /** What the browser calls itself and its engine. Only one built on Chromium says so. */
+  readonly brands: ReadonlyArray<string>
 }): Page => {
   const left: Array<string> = []
   const locksHeld: Array<string> = []
@@ -201,8 +204,12 @@ export const openPage = (input: {
     location.hash = url.hash
   }
   goTo(null, "", input.at)
+  const brands = A.map(input.brands, (brand) => ({ brand }))
+  const navigator = { locks: {}, userAgentData: { brands } }
   const window = Object.assign(new EventTarget(), {
     innerWidth: 1440,
+    isSecureContext: true,
+    navigator,
     location,
     history: { pushState: goTo, replaceState: goTo },
     localStorage: StorageTwin.storageOf(page.kept),
@@ -223,11 +230,12 @@ export const openPage = (input: {
       querySelector: () => null
     })
   })
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { locks: {} } })
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: navigator })
   return page
 }
 
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false, signUp: "Closed" })
+const featuresWithOffline = SignInFeatures.make(Struct.assign(features, { offlineImport: O.some(true) }))
 const organizations = [
   OrganizationChoice.make({
     memberId: O.none(),
@@ -292,7 +300,12 @@ export const organizationName = { Prairie: "prairie", Northline: "northline" } a
   string
 >
 
-type FixtureMember = { readonly who: TestAccount; readonly organization: TestOrganization }
+type FixtureMember = {
+  readonly who: TestAccount
+  readonly organization: TestOrganization
+  /** Whether the site offers this member to import without a connection. */
+  readonly offline?: boolean
+}
 
 /** The session's answer for a member using the fixture's default organization choices. */
 export const signedInAs = (member: FixtureMember): string =>
@@ -302,6 +315,7 @@ export const signedInAs = (member: FixtureMember): string =>
 export const signedInWithMemberships = ({
   who,
   organization,
+  offline,
   memberships
 }: FixtureMember & { readonly memberships: ReadonlyArray<OrganizationChoice> }): string =>
   sessionJson(
@@ -315,7 +329,7 @@ export const signedInWithMemberships = ({
         organizationName: DisplayName.make(organizationName[organization])
       }),
       organizations: memberships,
-      features
+      features: offline === true ? featuresWithOffline : features
     })
   )
 
