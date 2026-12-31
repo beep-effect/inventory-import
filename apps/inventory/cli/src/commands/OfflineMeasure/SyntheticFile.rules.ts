@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import * as Xlsx from "@beep/xlsx/Xlsx"
@@ -50,8 +51,15 @@ const letters = (input: { readonly seed: number; readonly length: number }): str
   return text
 }
 
+/** The columns every file has. */
+export const plainColumns = headings.length
+
+// `makeBy` gives one element at least.
+const upTo = <T>({ count, make }: { readonly count: number; readonly make: (index: number) => T }): ReadonlyArray<T> =>
+  count < 1 ? [] : A.makeBy(count, make)
+
 const rowOf =
-  (extra: number) =>
+  ({ columns, extra }: Pick<Shape, "columns" | "extra">) =>
   (index: number): ReadonlyArray<string> => {
     const cells = [
       skuOf(index),
@@ -63,18 +71,24 @@ const rowOf =
       `${index % 400}`,
       "true"
     ]
-    return extra === 0 ? cells : A.append(cells, letters({ seed: index, length: extra }))
+    const long = extra === 0 ? cells : A.append(cells, letters({ seed: index, length: extra }))
+    return A.appendAll(long, upTo({ count: columns - plainColumns, make: () => "" }))
   }
 
 interface Shape {
   readonly rows: number
   /** Letters in each row's description. None: the file has no such column. */
   readonly extra: number
+  /** How many columns there are without the description. Those past the first eight are empty. */
+  readonly columns: number
 }
 
-const recordsOf = ({ extra, rows }: Shape): ReadonlyArray<ReadonlyArray<string>> => [
-  extra === 0 ? headings : A.append(headings, "description"),
-  ...(rows === 0 ? [] : A.makeBy(rows, rowOf(extra)))
+const recordsOf = ({ columns, extra, rows }: Shape): ReadonlyArray<ReadonlyArray<string>> => [
+  A.appendAll(
+    extra === 0 ? headings : A.append(headings, "description"),
+    upTo({ count: columns - plainColumns, make: (index) => `spare_${index + 1}` })
+  ),
+  ...upTo({ count: rows, make: rowOf({ columns, extra }) })
 ]
 
 const csv = (shape: Shape): Uint8Array =>
@@ -84,6 +98,23 @@ const csv = (shape: Shape): Uint8Array =>
       ""
     )
   )
+
+/**
+ * The rows of a sample repeated until there are so many, each with a SKU of its own in the first column. Its fifteen
+ * columns are filled as a person's are, where a synthetic row has eight short ones.
+ *
+ * @category constructors
+ */
+export const repeatedSample = (input: { readonly sample: string; readonly rows: number }): string => {
+  const [heading, lines] = A.splitAt(A.filter(Str.split(input.sample, /\r?\n/), Str.isNonEmpty), 1)
+  const make = (index: number) =>
+    O.match(A.get(lines, index % lines.length), {
+      onNone: () => "",
+      onSome: Str.replace(/^[^,]*/, skuOf(index))
+    })
+  const written = upTo({ count: input.rows, make })
+  return `${A.join([...heading, ...written], "\n")}\n`
+}
 
 const workbook = (shape: Shape): Effect.Effect<Uint8Array, XlsxStringifyError> => {
   const rows = A.map(recordsOf(shape), (cells, index) =>
@@ -105,6 +136,8 @@ export interface Wanted {
   readonly kind: MeasuredKind
   readonly rows: number
   readonly full: boolean
+  /** How many columns the file has, eight at least. The further ones are empty. */
+  readonly columns: O.Option<number>
 }
 
 /**
@@ -117,12 +150,15 @@ export interface Wanted {
  * @category constructors
  */
 export const syntheticFile = Effect.fn("OfflineMeasure.syntheticFile")(function* ({
+  columns: wanted,
   full,
   kind,
   rows
 }: Wanted): Effect.fn.Return<Uint8Array, XlsxStringifyError> {
   const isCsv = kind === "Csv"
-  const write = (extra: number) => (isCsv ? Effect.succeed(csv({ rows, extra })) : workbook({ rows, extra }))
+  const columns = O.getOrElse(wanted, () => plainColumns)
+  const write = (extra: number) =>
+    isCsv ? Effect.succeed(csv({ rows, extra, columns })) : workbook({ rows, extra, columns })
   if (!full) return yield* write(0)
   const limit = isCsv ? maxFileBytes.csv : maxFileBytes.xlsx
   const aim = Math.floor(limit * 0.995)
