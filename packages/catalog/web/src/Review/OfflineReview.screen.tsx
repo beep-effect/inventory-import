@@ -37,7 +37,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import { Input } from "@inventory/ui/components/input"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
-import { NotImportedLine } from "../Import/NotImportedColumns.component.tsx"
+import { NotImportedColumnsLine } from "../Import/NotImportedColumns.component.tsx"
 import { InventoryCopy, checkPending, offlineReview, provisionalReasons } from "./OfflineComparison.rules.ts"
 import { moneyText } from "./ReviewBody.rules.ts"
 
@@ -253,7 +253,7 @@ export function OfflineReview(props: OfflineReviewProps) {
         </PageHeaderContent>
         <PageHeaderActions>{props.history}</PageHeaderActions>
       </PageHeader>
-      <NotImportedLine before={[]} columns={unusedColumns} />
+      <NotImportedColumnsLine before={[]} columns={unusedColumns} />
       <div className="flex flex-none flex-col gap-2 px-4 pb-2 sm:px-9">
         {A.map(readerWarnings(table), (warning) => (
           <p key={warning.message}>{warning.message}</p>

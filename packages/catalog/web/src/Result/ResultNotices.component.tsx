@@ -19,7 +19,7 @@ import { apiNow } from "@inventory/client/Api.runtime"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 
-import { NotImportedLine } from "../Import/NotImportedColumns.component.tsx"
+import { NotImportedColumnsLine } from "../Import/NotImportedColumns.component.tsx"
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 import { ChangedList } from "./ChangedList.component.tsx"
 import { importHistoryOf } from "./ResultStep.atoms.ts"
@@ -210,7 +210,7 @@ export function ResultNotices(props: ResultNoticesProps) {
       <FinishedLate view={view} />
       <ChangedSince view={view} />
       <KeptItems view={view} />
-      <NotImportedLine before={putsBackSentences({ view, result: props.result })} columns={view.unusedColumns} />
+      <NotImportedColumnsLine before={putsBackSentences({ view, result: props.result })} columns={view.unusedColumns} />
       <ModelHistory view={view} />
     </>
   )

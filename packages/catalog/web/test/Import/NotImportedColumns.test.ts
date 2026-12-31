@@ -19,7 +19,10 @@ import { vi } from "vitest"
 import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
-import { NotImportedLine, NotImportedList } from "@inventory/catalog-web/Import/NotImportedColumns.component"
+import {
+  NotImportedColumnsLine,
+  NotImportedColumnsList
+} from "@inventory/catalog-web/Import/NotImportedColumns.component"
 import { MatchTableNotices } from "@inventory/catalog-web/Match/MatchTable.component"
 import { ResultNotices } from "@inventory/catalog-web/Result/ResultNotices.component"
 import { summarySentences } from "@inventory/catalog-web/Review/ReviewBody.rules"
@@ -78,7 +81,7 @@ it.effect.each([
     before,
     says
   }): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
-    const html = yield* draw(React.createElement(NotImportedLine, { before, columns: columnsOf(count) }))
+    const html = yield* draw(React.createElement(NotImportedColumnsLine, { before, columns: columnsOf(count) }))
     expect(read(html)).toBe(says)
     expect(Str.includes('aria-haspopup="dialog"')(html)).toBe(count > 3)
   })
@@ -89,7 +92,7 @@ it.effect(
   "lists every column by its whole name with the rows that have a value",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
     const long = UnusedColumn.make({ index: 185, letter: "GD", label: Str.repeat(400)("x"), filled: 7 })
-    const html = yield* draw(React.createElement(NotImportedList, { columns: A.append(columnsOf(185), long) }))
+    const html = yield* draw(React.createElement(NotImportedColumnsList, { columns: A.append(columnsOf(185), long) }))
     const items = A.map(A.drop(Str.split(html, "<li>"), 1), read)
     expect(items).toHaveLength(186)
     expect(A.take(items, 2)).toEqual(["Extra 10 rows have a value", "Extra 21 row has a value"])

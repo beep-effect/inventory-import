@@ -23,7 +23,7 @@ import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@inventory/ui/components/select"
 import { toast } from "@inventory/ui/components/toast"
 
-import { NotImportedLine } from "../Import/NotImportedColumns.component.tsx"
+import { NotImportedColumnsLine } from "../Import/NotImportedColumns.component.tsx"
 import { matchControls } from "./MatchControls.atoms.ts"
 import { howWords } from "./MatchStep.data.ts"
 
@@ -191,7 +191,7 @@ export function MatchTableNotices({ missing, unused, fileName, wrongFile }: Matc
           )
         }
       })}
-      <NotImportedLine before={[]} columns={unused} />
+      <NotImportedColumnsLine before={[]} columns={unused} />
     </>
   )
 }

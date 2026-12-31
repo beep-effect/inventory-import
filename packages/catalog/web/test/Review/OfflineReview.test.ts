@@ -109,7 +109,7 @@ it.effect.each([
   "says that $extra columns of the file are not imported",
   Effect.fnUntraced(function* ({ extra, says }): Effect.fn.Return<void> {
     const text = yield* Effect.promise(() => sample("items_clean.csv").text())
-    const lines = A.map(Str.split(Str.trim(text), /\r?\n/), (line, row) =>
+    const lines = A.map(A.filter(Str.split(text, /\r?\n/), Str.isNonEmpty), (line, row) =>
       A.join([line, ...A.makeBy(extra, (index) => (row === 0 ? `Extra ${index + 1}` : "7"))], ",")
     )
     const html = render(

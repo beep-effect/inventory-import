@@ -29,13 +29,15 @@ export type NotImportedColumnsProps = { readonly columns: ReadonlyArray<UnusedCo
 
 type NotImportedListProps = NotImportedColumnsProps
 
+type NotImportedColumnsListProps = NotImportedListProps
+
 /**
  * Each column's whole name and how many rows have a value in it, in the order of the file. The list scrolls inside
  * itself.
  *
  * @category constructors
  */
-export function NotImportedList({ columns }: NotImportedListProps) {
+export function NotImportedColumnsList({ columns }: NotImportedColumnsListProps) {
   const say = useAtomValue(readerWording).say(reviewScreen)
   const c = ReviewScreen.cases
   return (
@@ -75,7 +77,7 @@ export function NotImportedColumns({ columns }: NotImportedColumnsProps) {
         <div className="px-4 pt-3 pb-2 text-sm">
           <PopoverTitle>{say(c.UnusedColumnsTitle.make({}))}</PopoverTitle>
         </div>
-        <NotImportedList columns={columns} />
+        <NotImportedColumnsList columns={columns} />
       </PopoverContent>
     </Popover>
   )
@@ -86,7 +88,7 @@ export function NotImportedColumns({ columns }: NotImportedColumnsProps) {
  *
  * @category models
  */
-export type NotImportedLineProps = NotImportedColumnsProps & { readonly before: ReadonlyArray<string> }
+export type NotImportedColumnsLineProps = NotImportedColumnsProps & { readonly before: ReadonlyArray<string> }
 
 /**
  * The muted line under a step's header: what the step has to say first, then the columns that are not imported, named
@@ -94,7 +96,7 @@ export type NotImportedLineProps = NotImportedColumnsProps & { readonly before: 
  *
  * @category constructors
  */
-export function NotImportedLine({ before, columns }: NotImportedLineProps) {
+export function NotImportedColumnsLine({ before, columns }: NotImportedColumnsLineProps) {
   const words = useAtomValue(readerWording)
   const sentences = A.appendAll(before, notImportedSentences({ words, columns }))
   if (A.isReadonlyArrayEmpty(sentences) && A.isReadonlyArrayEmpty(columns)) return null

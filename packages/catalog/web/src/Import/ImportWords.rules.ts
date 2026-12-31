@@ -17,6 +17,7 @@ import type { UnusedColumn } from "@inventory/catalog-contract/Import/values/Unu
 import type { RefusalWords } from "@inventory/client/SayError.runtime"
 
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
+import { maxNamedColumns } from "./ImportWords.data.ts"
 
 /** Refused because the import's items are still being written, whichever press it was. */
 const isStillWriting = reviewFailures.cases.isAnyOf(["StillWriting", "StillWritingDownload"])
@@ -162,13 +163,6 @@ export const notImportedColumn = (input: { readonly words: WordsShape; readonly 
   input.words.say(reviewScreen)(
     ReviewScreen.cases.UnusedColumn.make({ label: input.column.label, count: input.column.filled })
   )
-
-/**
- * The most columns a step names in its own line. Past it the line gives their number, and a press lists them.
- *
- * @category constants
- */
-export const maxNamedColumns = 3
 
 /**
  * Whether the columns are counted in one line rather than each named. A column with no value counts too.

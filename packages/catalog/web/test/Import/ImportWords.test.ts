@@ -35,11 +35,13 @@ describe("the import's words", () => {
   })
 
   it("says a column of the file is not imported, with the rows that hold a value in it", () => {
-    const said = (label: string, filled: number) =>
-      notImportedColumn({ words: englishWords, column: { label, filled } })
-    expect(said("Internal Notes", 20)).toBe("“Internal Notes” is not imported (20 rows have a value)")
-    expect(said("Bin", 1)).toBe("“Bin” is not imported (1 row has a value)")
-    expect(said("Bin", 0)).toBe("“Bin” is not imported (0 rows have a value)")
+    const said = (column: { readonly label: string; readonly filled: number }) =>
+      notImportedColumn({ words: englishWords, column })
+    expect(said({ label: "Internal Notes", filled: 20 })).toBe(
+      "“Internal Notes” is not imported (20 rows have a value)"
+    )
+    expect(said({ label: "Bin", filled: 1 })).toBe("“Bin” is not imported (1 row has a value)")
+    expect(said({ label: "Bin", filled: 0 })).toBe("“Bin” is not imported (0 rows have a value)")
   })
 
   // Breaks when every column is named however many there are, or when the count starts at a third column.

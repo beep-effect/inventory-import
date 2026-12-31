@@ -13,7 +13,7 @@ recommended: "Count them, list on request"
 answer: "Count them, list on request"
 decides: goals/offline-import-readiness#7
 governs:
-  - packages/catalog/web/src/Import/ImportWords.rules.ts#maxNamedColumns
+  - packages/catalog/web/src/Import/ImportWords.data.ts#maxNamedColumns
   - packages/catalog/web/src/Import/NotImportedColumns.component.tsx#NotImportedColumns
 ---
 
