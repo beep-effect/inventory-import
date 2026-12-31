@@ -325,6 +325,39 @@ describe("what a read shows besides the answer a screen gave", () => {
       yield* settle
       const now = registry.get(rows)
       expect([AsyncResult.isFailure(now), now.waiting, asked]).toEqual([true, false, 2])
+      // Breaks when the failure falls back on the request's own last answer, which is older than the one shown.
+      const behind = () => [registry.get(rows).pipe(AsyncResult.value), rows.peek(registry)]
+      expect(behind()).toEqual([O.some("a save's own answer"), O.some("a save's own answer")])
+      registry.refresh(rows)
+      yield* settle
+      expect([...behind(), asked]).toEqual([O.some("a save's own answer"), O.some("a save's own answer"), 3])
+    })
+  )
+
+  it.effect(
+    "a failure has the server's own answer behind it once a request answered after the given one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      let asked = 0
+      const layer = Layer.sync(GoneServer, () => {
+        const rows: GoneServerShape["rows"] = Effect.suspend(() =>
+          ++asked % 2 === 1 ? Effect.succeed(`server's rows ${asked}`) : Effect.fail(Gone.make({}))
+        )
+        return GoneServer.of({ rows })
+      })
+      const api = makeApiAtoms(GoneServer)
+      const rows = api.query((server) => server.rows, { keep: "Unwatched", reactivityKeys: O.none() })
+      const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.some(50) })
+      registry.mount(rows)
+      yield* settle
+      registry.set(rows, "a save's own answer")
+      const askedAgain = Effect.gen(function* () {
+        registry.refresh(rows)
+        yield* settle
+        return registry.get(rows).pipe(AsyncResult.value, assertedValue)
+      })
+      const seen = [yield* askedAgain, yield* askedAgain, yield* askedAgain]
+      // Breaks when a request that answers does not let go of the answer the failure before it kept.
+      expect([...seen, asked]).toEqual(["a save's own answer", "server's rows 3", "server's rows 3", 4])
     })
   )
 

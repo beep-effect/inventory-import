@@ -72,6 +72,38 @@ it.effect(
 )
 
 it.effect(
+  "keeps an earlier decision drawn too, which a review had already held before the reads began to fail",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* page.pressed(2)
+    yield* page.land
+    expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: true, sent: 1 })
+    yield* Ref.set(page.lost, true)
+    yield* page.pressed(3)
+    yield* page.land
+    yield* page.land
+    // Breaks when a failed review falls back on the one before row 2's: the row is undecided again on screen.
+    expect({ ...said(page), third: page.isOut(3) }).toEqual({
+      notSaved: 0,
+      holding: 1,
+      isOut: true,
+      sent: 2,
+      third: true
+    })
+    yield* backAgain(page)
+    expect({ ...said(page), third: page.isOut(3) }).toEqual({
+      notSaved: 0,
+      holding: 0,
+      isOut: true,
+      sent: 2,
+      third: true
+    })
+  })
+)
+
+it.effect(
   "outlasts a reload: the page after it draws the decision, does not send it, and lets go of it on its first review",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const { page: opening } = yield* browser

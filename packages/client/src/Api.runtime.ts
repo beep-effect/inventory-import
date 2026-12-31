@@ -18,7 +18,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -149,11 +149,37 @@ interface Given<A> {
  * What a read knows beside its request: the answer a screen gave it since the request last answered, and how many
  * times something newer than a request that is out was learned (an answer given, a write the server took). A request
  * that lands after `newer` went up may bring an older answer than the tab has seen, so the server is asked once more.
+ * `failedOver` is the given answer a failed request let go of: newer than the request's own last answer, so it is the
+ * one the failure still shows behind it, until a request answers or a screen gives another.
  */
 interface Beside<A> {
   readonly newer: number
   readonly given: O.Option<Given<A>>
+  readonly failedOver: O.Option<Given<A>>
 }
+
+/** A given answer as a read's result, with the time it was given. */
+const givenResult: {
+  (waiting: boolean): <A>(given: Given<A>) => AsyncResult.Success<A>
+  <A>(given: Given<A>, waiting: boolean): AsyncResult.Success<A>
+} = dual(2, <A>(given: Given<A>, waiting: boolean): AsyncResult.Success<A> =>
+  AsyncResult.success(given.answer, { waiting, timestamp: DateTime.toEpochMillis(given.at) })
+)
+
+/** A failed request with the answer it let go of behind it, where there is one, instead of its own older answer. */
+const failureOver: {
+  <A>(failedOver: O.Option<Given<A>>): <E>(failure: AsyncResult.Failure<A, E>) => AsyncResult.Failure<A, E>
+  <A, E>(failure: AsyncResult.Failure<A, E>, failedOver: O.Option<Given<A>>): AsyncResult.Failure<A, E>
+} = dual(2, <A, E>(failure: AsyncResult.Failure<A, E>, failedOver: O.Option<Given<A>>): AsyncResult.Failure<A, E> =>
+  O.match(failedOver, {
+    onNone: () => failure,
+    onSome: (given) =>
+      AsyncResult.failure(failure.cause, {
+        previousSuccess: O.some(givenResult(given, false)),
+        waiting: failure.waiting
+      })
+  })
+)
 
 /**
  * How old an answer may be and still count as the server's word: under a second. A read answered before its first
@@ -787,7 +813,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         )
     )
     const make = (member: O.Option<MemberKey>): PerMember<A, E> => {
-      const beside = Atom.make<Beside<A>>({ newer: 0, given: O.none() })
+      const beside = Atom.make<Beside<A>>({ newer: 0, given: O.none(), failedOver: O.none() })
       const out = Atom.make<O.Option<Out>>(O.none()).pipe(Atom.setIdleTTL(Duration.zero))
       /** Lets `taken` go if it is still the answer given: a later one stays. */
       const takenUp: {
@@ -801,6 +827,14 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           letGiven(registry, member, O.some(beside))
         }
       })
+      /** A failed request lets the given answer go, and keeps it as the answer behind the failure. */
+      const failedOver = (registry: AtomRegistry.AtomRegistry): void => {
+        if (!registry.getNodes().has(beside)) return
+        O.map(registry.get(beside).given, (given) => {
+          registry.update(beside, (now) => ({ ...now, failedOver: O.some(given) }))
+          takenUp(registry, given)
+        })
+      }
       /** Asks once more, unless a request already left since: one that left after what was learned includes it. */
       const onceMore = (registry: AtomRegistry.AtomRegistry): void => {
         if (!registry.getNodes().has(out) || O.isNone(registry.get(out))) registry.refresh(asked)
@@ -839,6 +873,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
               // The same answer as the one on screen keeps the object on screen, whether the request or a screen
               // gave it.
               const shown = registry.get(beside).given.pipe(
+                O.orElse(() => registry.get(beside).failedOver),
                 O.map((given) => given.answer),
                 O.orElse(() => heldSuccess(get.self<AsyncResult.AsyncResult<A, E>>()))
               )
@@ -849,6 +884,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
               const again = Keeping.is.Unwatched(keeping) && landedAt.newer !== start.newer
               later(registry, () => {
                 if (!registry.getNodes().has(asked)) return
+                registry.update(beside, (now) => ({ ...now, failedOver: O.none() }))
                 if (again) return onceMore(registry)
                 // A page-kept read also lets go of an answer given while the request was out, in addition to the usual case: an answer given before it left is older than its answer, and is
                 // let go. One given after it landed stays.
@@ -861,11 +897,10 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
                 if (!registry.getNodes().has(out)) return
                 if (O.exists(registry.get(out), (now) => now === mine)) registry.set(out, O.none())
                 // The server said no (the import is gone, the role was taken away) or could not be reached: that is
-                // what the screen shows, never an answer a screen gave, which would hide it. Ended to be asked again
-                // is not an answer, and changes nothing.
+                // what the screen shows, never an answer a screen gave, which would hide it: that one stays behind the
+                // failure, as the last answer known. Ended to be asked again is not an answer, and changes nothing.
                 if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
-                  const failedAt = registry.get(beside)
-                  later(registry, () => O.map(failedAt.given, (given) => takenUp(registry, given)))
+                  later(registry, () => failedOver(registry))
                 }
               })
             )
@@ -891,18 +926,21 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         })
       }).pipe(Atom.setIdleTTL(Duration.zero))
       // What the screen shows: the answer a screen gave since the request last answered, else the request's. A given
-      // answer carries the time it was given, so it grows stale as any answer does. Asking again asks the request.
+      // answer carries the time it was given, so it grows stale as any answer does. A failure has the newest answer
+      // known behind it, which may be one a screen gave. Asking again asks the request.
       const held: Atom.Atom<AsyncResult.AsyncResult<A, E>> = Atom.readable(
         (get) => {
           get(eviction)
           const result = get(asked)
-          return O.match(get(beside).given, {
-            onNone: () => result,
-            onSome: (given) =>
-              AsyncResult.success<A, E>(given.answer, {
-                waiting: result.waiting,
-                timestamp: DateTime.toEpochMillis(given.at)
-              })
+          const { failedOver, given } = get(beside)
+          return O.match(given, {
+            onNone: () =>
+              AsyncResult.match(result, {
+                onInitial: identity,
+                onFailure: failureOver(failedOver),
+                onSuccess: identity
+              }),
+            onSome: (given) => givenResult(given, result.waiting)
           })
         },
         (refresh) => refresh(asked)
@@ -969,7 +1007,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           if (registry.getNodes().has(entry.read)) return
           // Kept as long as the read was, and no longer: an answer a screen gave it goes with it.
           if (registry.getNodes().has(entry.beside)) {
-            registry.update(entry.beside, (now) => ({ ...now, given: O.none() }))
+            registry.update(entry.beside, (now) => ({ ...now, given: O.none(), failedOver: O.none() }))
           }
           if (registry.getNodes().has(givenHeld)) letGiven(registry, member, O.some(entry.beside))
         })
@@ -1033,7 +1071,11 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           const hold: GivenHold = { beside, release }
           registry.update(givenHeld, HashMap.set(member, hold))
         }
-        ctx.set(beside, { newer: ctx.get(beside).newer + 1, given: O.some({ answer, at: apiNow(registry) }) })
+        ctx.set(beside, {
+          newer: ctx.get(beside).newer + 1,
+          given: O.some({ answer, at: apiNow(registry) }),
+          failedOver: O.none()
+        })
       },
       (refresh) => refresh(forMember(shown).read)
     )
