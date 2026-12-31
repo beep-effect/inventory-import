@@ -20,7 +20,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 5 | [The delivery record and sender in the worker](#step-5-the-worker) | Worker tests against a fake server | done [notes](history/2026-12-29-delivery-worker.md) |
 | 6 | [Access, pause and the setting](#step-6-access) | Route and access tests | done [notes](history/2026-12-30-access.md) |
 | 7 | [Screens and the handover to Review](#step-7-screens) | Component tests, then seen on screen | done [notes](history/2026-12-30-screens.md) |
-| 8 | [The journey and the close](#step-8-the-journey-and-the-close) | 20 runs back to back and `bun run beep goals done offline-import-sharing` | doing [notes](history/2026-12-30-journey.md) |
+| 8 | [The journey and the close](#step-8-the-journey-and-the-close) | 20 runs back to back and `bun run beep goals done offline-import-sharing` | done [notes](history/2026-12-30-journey.md) |
 
 ## Order
 
@@ -150,7 +150,7 @@ An uncertain Undo then runs in this order:
 
 Benjamin's rule is to settle the original command by its receipt before undoing it. The model has no call that reads a receipt, so sending the original again is that read. The withdrawal comes first so that the resend cannot record the choice the person just took back.
 
-A refused choice needs the same withdrawal before the device gives it up. A refusal leaves no receipt, so a delayed copy could still be accepted after the reason for the refusal has gone.
+A refused choice gets the same withdrawal when the person undoes it. A refusal leaves no receipt, so a delayed copy could still be accepted after the reason for the refusal has gone. [Letting the draft go withdraws no refused choice](history/2026-12-29-withdrawal.md#what-step-5-has-to-know): the import was confirmed by then, and a choice made before a confirm is refused.
 
 **Files.** `WithdrawAct.command.ts` and `ActWithdrawn.event.ts` (*new*) in the `Import` folder, [Import.state.ts](../../packages/catalog/domain/src/Import/Import.state.ts), `Import.transition.ts`, `Import.aggregate.ts`, `Import.rejection.ts`, the command and event unions, [MatchColumn.command.ts](../../packages/catalog/domain/src/Import/commands/MatchColumn.command.ts), [DecideRow.command.ts](../../packages/catalog/domain/src/Review/commands/DecideRow.command.ts), [Deciding.decision.ts](../../packages/catalog/domain/src/Review/Deciding.decision.ts), `Deciding.transition.ts`, [Catalog.model.ts](../../packages/catalog/domain/src/Catalog.model.ts), [CatalogMember.api.ts](../../packages/catalog/domain/src/CatalogMember.api.ts), `ReviewActOutcome.rules.ts` and [ReviewActFailure.rules.ts](../../packages/catalog/web/src/Draft/ReviewActFailure.rules.ts) for the new refusal, `packages/catalog/domain/mutants/mutants.json`, `test/Catalog.lock.json`, `test/verification.json`, the tests `Import.prove`, `Deciding.prove`, `MatchColumn.api` and `Review.story` in `packages/catalog/domain/test/`, and the Fallow group files.
 
@@ -273,7 +273,24 @@ A refused choice needs the same withdrawal before the device gives it up. A refu
 - Count drafts and items from what is stored, not from the screen alone.
 - A journey that CI does not run must be named in `localOnlyJourneys` with its reason.
 
+## Closing note
+
+All nine steps are done. [The 20 runs](history/2026-12-30-twenty-runs-of-the-sharing-journey.md#the-20-runs) passed back to
+back on `40a3792d8c`. [The journey's record](history/2026-12-30-journey.md) says which drill or test holds each line of the
+specification and what was found on the way. The journey passed once more on `cee19f5972`, after the online Review began to hold
+its Import button. No press met a held button in that run. Sharing is off by default and nothing is deployed.
+
+[The known limits](history/2026-12-30-twenty-runs-of-the-sharing-journey.md#known-limits-for-readiness-step-5) are gathered for
+the readiness goal, whose step 5 changes the page next, beside
+[what was not seen on screen](history/2026-12-30-twenty-runs-of-the-sharing-journey.md#not-seen-on-screen).
+
+Two lessons for the next goals. Reviews found faults that no drill had: text typed into a cell was lost when the page opened
+again by itself. And a drill that breaks a request has to say what it does with the next one, or it passes by chance.
+
 ## What the design leaves unproved
+
+This list was written before step 1. The delivery now runs in the worker, and tests show both orders of a choice and its
+withdrawal. [Heavier load](history/2026-12-29-withdrawal.md#the-race-on-durable-objects) was not measured. The last two lines are still true.
 
 - That a choice and its withdrawal are ordered under load on the real runtime. Step 4 has to show it.
 - Whether the model's client runs in the worker within the boundary rule. Step 5 has to show it.

@@ -33,7 +33,7 @@ Steps 1, 2 and 3 can start now and at the same time. No running lane owns the co
 | 4 | Nothing more, step 6 is in `main` | Step 5, which appends the fourth browser migration |
 | 5 to 9 | Step 8, and [pull request 2553](https://github.com/beep-effect/inventory-import/pull/2553), the follow-up of step 7 | Step 8 |
 
-Step 5 waits for the last step of the sharing goal for two reasons. Sharing step 7 is the last to change the page's files. And steps 5 and 6 change words that the `offline-import-draft` journey waits for, while the last steps of both running goals still need that journey to pass.
+Step 5 waited for the last step of the sharing goal for two reasons. Sharing step 7 was the last to change the page's files. And steps 5 and 6 change words that the `offline-import-draft` journey waits for, which the last steps of the feed goal and the sharing goal needed to pass. Both goals are closed, so step 5 can start.
 
 Benjamin answered the packet's three questions on 2026-12-29, so no step waits for them. If step 7 finds that a file within the reader's limits cannot be held, step 8 waits for his answer to that.
 
@@ -119,11 +119,11 @@ This SPEC and PLAN, the goal's link in the [brief's map](../../explorations/loca
 
 **Waits on:** nothing.
 
-**Exists.** One worker, [Reader.main.ts](../../packages/catalog/web/src/Reading/Reader.main.ts), reads both formats. It applies the [size limits](../../packages/catalog/domain/src/Reading/Spreadsheet.rules.ts) and then the [staging limits](../../packages/catalog/domain/src/Staging/Staging.rules.ts): 50,000 rows, 200 columns and the length of headings and cells. It takes a file and a sheet, names every sheet of a workbook, and without a sheet reads the one with the most data. [`readLocalCsv`](../../packages/catalog/web/src/Reading/LocalCsv.rules.ts) is the offline entry. It asks for no sheet and refuses any name but `.csv`, and any workbook.
+**Exists.** One worker, [Reader.main.ts](../../packages/catalog/web/src/Reading/Reader.main.ts), reads both formats. It applies the [size limits](../../packages/catalog/domain/src/Reading/Spreadsheet.rules.ts) and then the [staging limits](../../packages/catalog/domain/src/Staging/Staging.rules.ts): 50,000 rows, 200 columns and the length of headings and cells. It takes a file and a sheet, names every sheet of a workbook, and without a sheet reads the one with the most data. [`readLocalCsv`](https://github.com/beep-effect/inventory-import/blob/487a579a8508b8bfd805673c2ed0ba4c152a7b9b/packages/catalog/web/src/Reading/LocalCsv.rules.ts) is the offline entry. It asks for no sheet and refuses any name but `.csv`, and any workbook.
 
 **New.** Schema first: a value for a file read on the device, which holds the upload's start, its pieces, and for a workbook the sheets and the one that was read. Then `readLocalFile`, which takes the file, an optional sheet, a key and the progress callback. It keeps every check of today: pieces in order, their sizes, and a finished read.
 
-**Files.** `values/LocalFile.value.ts` (*new*) and `LocalFile.rules.ts` (*new*) in `packages/catalog/web/src/Reading/`, and `LocalFile.test.ts` (*new*) beside [LocalCsv.test.ts](../../packages/catalog/web/test/Reading/LocalCsv.test.ts).
+**Files.** `values/LocalFile.value.ts` (*new*) and `LocalFile.rules.ts` (*new*) in `packages/catalog/web/src/Reading/`, and `LocalFile.test.ts` (*new*) beside [LocalCsv.test.ts](https://github.com/beep-effect/inventory-import/blob/487a579a8508b8bfd805673c2ed0ba4c152a7b9b/packages/catalog/web/test/Reading/LocalCsv.test.ts).
 
 **Proof.** For every case of `csvCorpus.ts` and `xlsxCorpus.ts` in [the web package's tests](../../packages/catalog/web/test/xlsxCorpus.ts), `readLocalFile` gives the table, the notes or the refusal that `readSpreadsheet` followed by the staging checks gives. `readSpreadsheet` alone does not hold the staging limits. A workbook with two sheets gives both names and reads the one asked for. A file over each limit is refused with its reason.
 
