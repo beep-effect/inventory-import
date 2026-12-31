@@ -14,7 +14,7 @@ Read on 2026-12-31 for [step 7](../PLAN.md#step-7-the-full-readings), after [the
 - **A file within every limit can still be refused**, when 500 of its rows hold more than about 1.5 million characters.
 - **The widest file can now be saved and edited, but not pleasantly.** 50,000 rows of 145 columns take two and a half minutes to save and over a minute for each edit, with 4.7 GB of memory.
 
-The row limit is with Benjamin. Nothing here changes a limit on rows or cells.
+**The size that counts is 3,000 rows.** An import is to take at most 3,000 rows, online and offline. The orchestrator chose this, as the recommended option, when the question to Benjamin had no answer within the hour. It is being built separately, and nothing here changes a limit on rows or cells. The widest file read at that size, 180 columns with every cell filled, took 12.3 seconds to save, 5.2 for an edit and 6.9 to reopen, with a longest wait of 4.2 seconds and a peak of 1.8 GB. The readings at 50,000 rows stay as what was measured. They no longer decide what is offered.
 
 ## By the number of cells
 

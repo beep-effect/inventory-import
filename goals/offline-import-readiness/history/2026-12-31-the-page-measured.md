@@ -14,7 +14,7 @@ Read on 2026-12-31 for [step 7](../PLAN.md#step-7-the-full-readings). The measur
 
 [A second page](2026-12-31-the-limits-of-a-draft.md) has what was read and mended after this one: the refused file, the time limit that was wrong, memory, and quiet readings beside 20,000 items.
 
-These are single runs. The three runs a size that the step asks for are not taken: the row limit goes to Benjamin for the online and the offline import together, and the final table is taken at the limit he chooses.
+These are single runs. The three runs a size that the step asks for are not taken: the row limit went to Benjamin for the online and the offline import together. What came of it is on the second page.
 
 ## Conditions
 
