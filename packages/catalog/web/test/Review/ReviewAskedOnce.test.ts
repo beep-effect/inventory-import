@@ -469,3 +469,24 @@ it.effect(
     expect([page.asked(), page.unsaved()]).toEqual([2, 1])
   })
 )
+
+it.effect(
+  "is asked for again where a save's own read lands over a newer one that left after it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* page.pressed(2)
+    yield* page.decided(3)
+    page.registry.refresh(importReviewOf(importId))
+    yield* settle
+    yield* page.landLast
+    expect(shown(page.registry)).toEqual({ change: O.some(2), waiting: false })
+    expect(page.asked()).toBe(3)
+    yield* page.land
+    expect(page.asked()).toBe(4)
+    yield* page.land
+    expect(shown(page.registry)).toEqual({ change: O.some(2), waiting: false })
+    expect(page.asked()).toBe(4)
+  })
+)

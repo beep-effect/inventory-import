@@ -105,7 +105,7 @@ import { ActHeld, ActNotSaved, ActWaiting, ReviewActEntry } from "../Draft/value
 import { Side } from "../Draft/values/Side.value.ts"
 import { SinceDecided } from "../Draft/values/SinceDecided.value.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
-import { askImportAgain, followedReview, importReviewOf } from "../Import/Imports.atoms.ts"
+import { askImportAgain, countReviewsLeft, followedReview, importReviewOf } from "../Import/Imports.atoms.ts"
 import { askedOnce, askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
@@ -748,11 +748,21 @@ const askAgain = ({ registry, id }: { readonly registry: Registry; readonly id: 
 }
 
 /**
- * Asks again for what a saved act changed besides the review, which its save brought. The review is asked for only
- * where an earlier request for it is still out: its answer can be from before the act, and would take the act's row back.
+ * Asks again for what a saved act changed besides the review, which its save brought. The review is asked for as well
+ * where a request for it is still out, whose answer can be from before the act and would take the act's row back, and
+ * where one left after the save's own read (`left` counts those before it), whose newer answer that read has replaced.
  */
-const askAfterSave = ({ registry, id }: { readonly registry: Registry; readonly id: ImportId }): void => {
-  if (registry.get(importReviewOf(id)).waiting) return askAgain({ registry, id })
+const askAfterSave = ({
+  registry,
+  id,
+  left
+}: {
+  readonly registry: Registry
+  readonly id: ImportId
+  readonly left: number
+}): void => {
+  if (registry.get(importReviewOf(id)).waiting || countReviewsLeft({ registry, id }) > left)
+    return askAgain({ registry, id })
   importViewOf(id).askAgain(registry, O.none())
   registry.refresh(history(id))
 }
@@ -1103,12 +1113,14 @@ const runQueue = apiRuntime.fn<Input>()(
       const sent = yield* catalogModel
         .ask((client) =>
           attemptQueuedReviewAct({ client, act }).pipe(
-            Effect.flatMap((receipt) =>
-              Effect.map(wholeReview({ client, importId: id, atLeast: receipt.commits }), (read) => ({
+            Effect.flatMap((receipt) => {
+              const left = countReviewsLeft({ registry, id })
+              return Effect.map(wholeReview({ client, importId: id, atLeast: receipt.commits }), (read) => ({
                 read,
+                left,
                 change: receipt.reply.change
               }))
-            )
+            })
           )
         )
         .pipe(Effect.result)
@@ -1126,7 +1138,11 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         )
       )
-      if (stillHere()) (Result.isSuccess(sent) ? askAfterSave : askAgain)({ registry, id })
+      if (stillHere())
+        Result.match(sent, {
+          onFailure: () => askAgain({ registry, id }),
+          onSuccess: ({ left }) => askAfterSave({ registry, id, left })
+        })
       return Result.isSuccess(sent) || QueuedActRefused.is(sent.failure)
     })
 

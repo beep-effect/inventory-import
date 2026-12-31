@@ -345,6 +345,20 @@ const reviewsLeft = perKey((_id: ImportId) =>
 )
 
 /**
+ * How many requests for the review have left so far. A read that is no request of its own, as a save's is, takes the
+ * count before it leaves: a higher one when it lands says that a later request left meanwhile.
+ *
+ * @category getters
+ */
+export const countReviewsLeft = ({
+  registry,
+  id
+}: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly id: ImportId
+}): number => MutableRef.get(registry.get(reviewsLeft(id))).count
+
+/**
  * The page's look at the review now: the registry's node of its read, a new one each time the page takes the read up
  * again. What changes the import is heard (`catalogKeys.import`) only while it stands, though the answer is kept.
  * Compared by reference only.
