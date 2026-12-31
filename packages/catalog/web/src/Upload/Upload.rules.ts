@@ -79,12 +79,13 @@ export const progressOf = (input: { readonly state: UploadState.State }): Upload
  * **Example** (Finding the refused file)
  *
  * ```ts
+ * import * as O from "effect/Option"
  * import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
  * import { fileNameOf } from "@inventory/catalog-web/Upload/Upload.rules"
  * import * as UploadState from "@inventory/catalog-web/Upload/Upload.state"
  *
  * const problem = fileProblem.emptyFile({ fileName: "items_messy.csv" })
- * fileNameOf(UploadState.State.cases.Refused.make({ problem }))
+ * fileNameOf(UploadState.State.cases.Refused.make({ problem, workbook: O.none() }))
  * // => "items_messy.csv"
  * ```
  *

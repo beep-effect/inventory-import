@@ -129,7 +129,7 @@ describe("where the draft is", () => {
     expect(says({ state: refused })).toContain("nothing was shared")
     expect(says({ state: refused })).toContain("To use another file, turn off offline access")
     // A file saved before the limit came down: the page says its count and the way on.
-    const tooLong = fileProblem.tooManyRows({ fileName: "items.csv", rows: 3_001, limit: 3_000 })
+    const tooLong = fileProblem.tooManyRows({ fileName: "items.csv", sheet: O.none(), rows: 3_001, limit: 3_000 })
     expect(says({ state: SharingState.cases.Refused.make({ reason: tooLong }) })).toContain(
       '"items.csv" has 3,001 rows. Up to 3,000 can be imported at a time. Split it into files of up to 3,000 rows and import them one after another.'
     )

@@ -86,7 +86,7 @@ layer(fixture)("D1 upload duration", (it) => {
         Struct.assign(row, { cells: A.makeBy(Math.ceil(maxChunkChars / 32_000), () => longCell) })
       )
       const refused = yield* store.putChunk(upload.value, editor, 1, [longRow])
-      assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
+      assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, sheet: O.none(), part: "Cells" }))
       MutableRef.set(fail, true)
       const failed = yield* store.putChunk(upload.value, editor, 1, [row]).pipe(Effect.exit)
       assertTrue(Exit.isFailure(failed), "the injected driver failure must be refused")

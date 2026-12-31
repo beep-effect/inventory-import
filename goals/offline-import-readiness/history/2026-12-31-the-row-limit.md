@@ -17,7 +17,7 @@ Written on 2026-12-31 for the sessions that finish [step 7](../PLAN.md#step-7-th
 | `maxStagedRows` | 3,000 | What a new import may bring: the reader in the browser, online and offline, and the server when an upload begins and when it finishes |
 | `maxStoredRows` | 50,000 | What was stored before: staged rows, saved decisions, results and offline drafts |
 
-A data row is any row under the heading that holds something. A total row counts. The heading and blank rows do not. One function says the sentence of the limit, so the browser and the server cannot differ.
+A data row is any row under the heading that holds something. A total row counts. The heading and blank rows do not. One function says the sentence of the limit for the browser and the server. The browser names the sheet a count is of. The server still names the file alone.
 
 Items have no second limit. A row makes one item at most, so 3,000 rows make 3,000 items at most.
 
@@ -50,9 +50,39 @@ The rest was read on the ordinary production build with `OFFLINE_IMPORT` on. For
 
 The 3,001-row files hold SKUs of five digits, so their rows read Cannot import. That does not touch the limit, which is checked first.
 
+### A workbook with a sheet that is too long
+
+Read later on the same day on the local development stack, at 1,280 px and at 320 px. Before this repair the online page refused the whole workbook. The sheets hold made-up items: "Movements" 10,000, "Stock" 20 and "Archive" 30, the last one hidden.
+
+| Done online | Read |
+| --- | --- |
+| Chose the workbook | "This file is too large", "The sheet "Movements" of "rl-stock.xlsx" has 10,000 rows. Up to 3,000 can be imported at a time." Under it "Which sheet has your items?", "“rl-stock.xlsx” has 3 sheets with rows. Only the one you choose is read.", then "Movements · 10,001 rows", "Stock · 21 rows" and "Archive (hidden) · 31 rows", each with "Read this sheet". The keyboard was on the question. One button was filled, "Choose file". At 320 px nothing went past the edge |
+| Pressed "Read this sheet" beside Movements | The same refusal and the same question |
+| Reloaded with the question open | "rl-stock.xlsx", "Stopped before it was saved. Continue reads it again from this browser." Continue brought the refusal and the question back. A second tab offered the same Continue |
+| Pressed it beside Stock | The review, "Sheet: Stock", "20 rows read" |
+| Went back in the browser | The first screen with the import of Stock in its list, and no refusal |
+| Chose the workbook again and pressed it beside Archive | The review, "Sheet: Archive", "30 rows read" |
+| Pressed it beside Stock, then Cancel at once | The first screen without the question. Nothing to continue after a reload |
+| In the review of Stock, chose Movements in the list of sheets | The first screen with the refusal and the question |
+| Chose a workbook with sheets of 10,000 and 5,000 rows | Movements refused, both sheets offered. The second one then read "The sheet "Returns of the north yard" of "rl-all-long.xlsx" has 5,000 rows.", with both offered again |
+| Chose a workbook whose only sheet holds 10,000 rows | The refusal with the sheet's name, no question |
+| Chose a CSV of 10,000 rows | ""rl-long.csv" has 10,000 rows.", no question. Nothing to continue after a reload |
+
+Then the production build with `OFFLINE_IMPORT` on, disconnected. The offline page and the first screen draw the same list. It said the same sentence with the sheet's name and offered the same three sheets, with the keyboard on the question. At 320 px nothing went past the edge. "Read this sheet" beside Stock opened a draft of 20 rows, "Saved on this device".
+
+A sheet with column names and nothing under them is offered too, because the list counts its heading. The words for it were repaired the same day: they had said "This file has no items" of the whole workbook. Read on the production build with a workbook of "Movements" 10,000, "Stock" 20 and "Archive" with a heading row only, at 1,280 px and at 320 px:
+
+| Done | Read |
+| --- | --- |
+| Online, pressed "Read this sheet" beside Archive | "No items found", "The sheet "Archive" of "rl-empty.xlsx" has column names but no rows under them.", "Choose the sheet or file that holds the rows to import." The three sheets stood under it, with the keyboard on the question |
+| Disconnected, the same on the offline page | The same two sentences and the same three sheets, without the title. "Read this sheet" beside Stock then opened a draft of 20 rows |
+
 ## Known limits
 
-- **Online, a workbook whose fullest visible sheet has more than 3,000 rows is refused as a whole.** Its other sheets are not offered, so a smaller sheet beside it cannot be reached. The offline page offers them. The next pull request repairs this.
+- **The list of sheets counts more rows than the limit does.** It counts every row that holds something, with the title and the heading. A sheet of 3,000 items under a heading reads "3,001 rows" and can be imported. So every sheet with rows keeps its button, online and offline, also one that turns out to be too long.
+- **A piece of rows too long to store names the file alone on the server.** The stored upload has no field for the sheet. The browser says the same first, with the sheet.
+- **A sheet refused after it was chosen in an open review is not kept.** The first screen shows the refusal and the question. A refresh there loses both, and the person chooses the file again or opens the review from the list.
+- **Continue in a second tab reads the file that was kept last**, with the sheet name of the file the tab showed. The browser keeps one file for each person.
 - **A draft of more than 3,000 rows whose upload had finished before the change, with the answer lost**, is told "Not shared" although the import exists. The server checks the file before it looks the key up. No build with offline import was offered while the limit was 50,000, and nothing is deployed, so nobody holds such a draft. To settle before deployments resume or before the limit is lowered again.
 - **A refusal is final.** The browser does not send the draft again if the limit rises later.
 - **The choices of a refused draft still read "Waiting to send"** under the message that says the file is not shared. They will not be sent. The words were on the page before this change, which does not touch them.
@@ -62,7 +92,3 @@ The 3,001-row files hold SKUs of five digits, so their rows read Cannot import. 
 ## The test of 50,000 rows stays
 
 [The decision that gives the confirm test 240 seconds](../../../decisions/2026-12-01-the-50000-row-confirm-test-gets-240-s-and-a-turn-before-a-late-statement.md) is not superseded. A stored import may still hold 50,000 rows, so the test still guards what the app can meet.
-
-## Where the packet is out of date
-
-[SPEC.md](../SPEC.md) says "No change to the online limits" and names 50,000 rows, and so does [PLAN.md](../PLAN.md). Both can change only on a branch that changes documents alone. Until then this page and the decision hold.

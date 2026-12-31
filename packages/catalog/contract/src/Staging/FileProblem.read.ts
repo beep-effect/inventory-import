@@ -16,7 +16,7 @@ import { FileProblem } from "./values/FileProblem.value.ts"
 /**
  * The outcome of a staging step: what the step made, or what is wrong with the file. Answered with 200 either way,
  * so a problem in the file reaches the screen as data and never as a request error. The handler returns
- * `Result.succeed(made)` or `Result.fail(fileProblem.noRows({ fileName }))`; the endpoint's `error` keeps only what
+ * `Result.succeed(made)` or `Result.fail(fileProblem.noRows({ fileName, sheet }))`; the endpoint's `error` keeps only what
  * is not the file (`Forbidden`, a missing upload). On the page, `Effect.flatMap(answer, Effect.fromResult)` turns the
  * problem into the call's failure, and `sayError` says it.
  *
@@ -24,13 +24,14 @@ import { FileProblem } from "./values/FileProblem.value.ts"
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  * import * as Result from "effect/Result"
  * import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
  * import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
  *
  * const codec = S.String.pipe(StagingOutcome, S.toCodecJson)
- * const problem = fileProblem.noRows({ fileName: "items.csv" })
+ * const problem = fileProblem.noRows({ fileName: "items.csv", sheet: O.none() })
  * const failure = Result.fail(problem)
  * const encoded = failure.pipe(S.encodeEffect(codec), Effect.runSync)
  * const read = Effect.runSync(S.decodeEffect(codec)(encoded))

@@ -7,12 +7,14 @@
  */
 
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
 import { $I } from "../internal/identity.ts"
+import { RefusedWorkbook } from "./values/RefusedWorkbook.value.ts"
 import { RowEstimate } from "./values/RowEstimate.value.ts"
 import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
 
@@ -41,7 +43,12 @@ export const State = S.TaggedUnion({
   /** The person pressed Cancel: the reader is stopped and the server is deleting what arrived. */
   Cancelling: { fileName: S.String, uploadId: S.OptionFromNullOr(ImportId) },
   /** The file itself cannot be staged, found by the reader or by the server: what is wrong and what to do. */
-  Refused: { problem: FileProblem },
+  Refused: {
+    problem: FileProblem,
+    workbook: S.OptionFromNullOr(RefusedWorkbook).annotateKey({
+      description: "The workbook, where another of its sheets can be read instead"
+    })
+  },
   /**
    * A chunk of the reader's code did not load: the page is older than the server (a deploy). The screen says so with a
    * Reload button, and the chosen file is kept to continue after the reload.
@@ -193,6 +200,7 @@ export declare namespace State {
     export interface Encoded {
       readonly _tag: "Refused"
       readonly problem: FileProblem.Encoded
+      readonly workbook: RefusedWorkbook.Encoded | null
     }
   }
   /**
@@ -276,7 +284,7 @@ export const Message = S.TaggedUnion({
   },
   LastSent: { fileName: S.String, uploadId: ImportId, rows: State.cases.Preparing.fields.rows },
   CancelPressed: { fileName: S.String, uploadId: State.cases.Cancelling.fields.uploadId },
-  Refused: { problem: FileProblem },
+  Refused: State.cases.Refused.fields,
   Outdated: { fileName: S.String },
   Failed: { fileName: S.String, step: UploadFailureStep, message: S.String },
   Ended: {},
@@ -450,6 +458,7 @@ export declare namespace Message {
     export interface Encoded {
       readonly _tag: "Refused"
       readonly problem: FileProblem.Encoded
+      readonly workbook: RefusedWorkbook.Encoded | null
     }
   }
   /**
@@ -697,7 +706,7 @@ export const update: {
       state: State.cases.Cancelling.make({ fileName, uploadId }),
       intents: [Intent.cases.MarkLast.make({})]
     }),
-    Refused: ({ problem }) => ({ state: State.cases.Refused.make({ problem }), intents: [] }),
+    Refused: ({ problem, workbook }) => ({ state: State.cases.Refused.make({ problem, workbook }), intents: [] }),
     Outdated: ({ fileName }) => ({ state: State.cases.Outdated.make({ fileName }), intents: [] }),
     Failed: ({ fileName, step, message }) => ({
       state: State.cases.Failed.make({ fileName, step, message }),
@@ -721,3 +730,10 @@ export const isStoppable = State.isAnyOf(["Reading", "Saving"])
  * @category predicates
  */
 export const isBusy = (state: State): boolean => !State.isAnyOf(["Idle", "Failed", "Refused", "Outdated"])(state)
+
+/**
+ * True while a refused workbook waits for the person to pick another of its sheets.
+ *
+ * @category predicates
+ */
+export const asksSheet = (state: State): boolean => State.guards.Refused(state) && O.isSome(state.workbook)

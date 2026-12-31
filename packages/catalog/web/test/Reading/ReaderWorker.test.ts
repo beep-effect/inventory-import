@@ -27,7 +27,7 @@ import { vi } from "vitest"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { throwInTest } from "@beep/test-throw"
 
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { LongPart, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { ReadMessage, isLast, throttleProgress } from "@inventory/catalog-web/Reading/Reader.rules"
 import type { ReadRequest } from "@inventory/catalog-web/Reading/values/ReadRequest.value"
@@ -256,6 +256,40 @@ describe("the reader worker", () => {
     })
   )
 
+  // Breaks when one of the refusals of long text is said of the whole workbook: another sheet may be fine.
+  it.effect.each([
+    {
+      over: "a heading's length",
+      heading: Str.repeat(32_767)("x"),
+      columns: 2,
+      cell: "1",
+      part: LongPart.Enum.Headings
+    },
+    { over: "a head's size", heading: Str.repeat(32_000)("x"), columns: 47, cell: "1", part: LongPart.Enum.Headings },
+    { over: "one row's size", heading: "SKU", columns: 47, cell: Str.repeat(32_000)("x"), part: LongPart.Enum.Cells }
+  ])(
+    "names the sheet that is over $over",
+    Effect.fnUntraced(function* ({ heading, columns, cell, part }): Effect.fn.Return<void, ModuleNotLoaded> {
+      const line = ({ row, value }: { readonly row: number; readonly value: string }) =>
+        `<row r="${row}">${A.join(
+          A.makeBy(columns, () => `<c t="inlineStr"><is><t>${value}</t></is></c>`),
+          ""
+        )}</row>`
+      const bytes = yield* built({
+        ...workbookStart,
+        sheet: worksheet(line({ row: 1, value: heading }) + line({ row: 2, value: cell }), "")
+      })
+      const file = new File([new Uint8Array(bytes)], "stock.xlsx")
+      const said = yield* readIn({ csv: "Built", file })
+      const { kind, fileName, problem, todo } = fileProblem.tooLong({
+        fileName: "stock.xlsx",
+        sheet: O.some("Items"),
+        part
+      })
+      expect(onlyOne({ said, tag: "Refused" }).problem).toEqual({ kind, fileName, problem, todo })
+    })
+  )
+
   // Breaks when only the characters of the head are counted: these headings hold a third of the characters allowed.
   it.effect(
     "measures the headings in bytes, and refuses more of them than one stored value holds",
@@ -304,7 +338,7 @@ describe("the reader worker", () => {
     "refuses a CSV with headers and no rows before sending a head or chunk",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {
       const said = yield* readIn({ csv: "Built", file: new File(["SKU,Item\n"], "headers.csv") })
-      const { kind, fileName, problem, todo } = fileProblem.noRows({ fileName: "headers.csv" })
+      const { kind, fileName, problem, todo } = fileProblem.noRows({ fileName: "headers.csv", sheet: O.none() })
       const refused = onlyOne({ said, tag: "Refused" })
       expect(refused.problem).toEqual({ kind, fileName, problem, todo })
       // A CSV has no sheets to list.
@@ -329,8 +363,32 @@ describe("the reader worker", () => {
         (bytes) => new File([new Uint8Array(bytes)], "headings.xlsx")
       ),
       sheet: null,
-      problem: '"headings.xlsx" has column names but no rows under them.',
+      problem: 'The sheet "Items" of "headings.xlsx" has column names but no rows under them.',
       sheets: ["Items 1"]
+    },
+    {
+      // Breaks when the sentence is of the whole workbook: its first sheet has rows.
+      name: "the empty one of two sheets",
+      file: Effect.map(
+        built({
+          ...workbookStart,
+          sheet: worksheet(
+            `<row r="1">${text("A1", "SKU")}${text("B1", "Item")}</row>` +
+              `<row r="2">${text("A2", "BRK-040")}${text("B2", "Steel bracket")}</row>`,
+            ""
+          ),
+          others: [
+            {
+              name: "Archive",
+              xml: worksheet(`<row r="1">${text("A1", "SKU")}${text("B1", "Item")}</row>`, "")
+            }
+          ]
+        }),
+        (bytes) => new File([new Uint8Array(bytes)], "stock.xlsx")
+      ),
+      sheet: "Archive",
+      problem: 'The sheet "Archive" of "stock.xlsx" has column names but no rows under them.',
+      sheets: ["Items 2", "Archive 1"]
     }
   ])(
     "refuses $name with the workbook's sheets, which the page reads after the copy between threads",
@@ -339,6 +397,7 @@ describe("the reader worker", () => {
       const said = yield* readIn({ csv: "Built", file: chosen, request: { file: chosen, sheet } })
       const refused = onlyOne({ said, tag: "Refused" })
       expect(refused.problem.problem).toBe(problem)
+      expect(refused.problem.todo).toBe("Choose the sheet or file that holds the rows to import.")
       const reply = ReaderReply.decodeUnknownOption(structuredClone(refused))
       const listed = reply.pipe(
         O.filter(ReadMessage.$is("Refused")),

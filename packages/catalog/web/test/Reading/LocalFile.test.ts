@@ -277,16 +277,23 @@ describe("a file over a limit is refused with its reason", () => {
       A.makeBy(count, (n) => `A-${n},Bolt`),
       "\n"
     )}\n`
-  const workbookOf = (count: number) => {
-    const line = (written: { readonly row: number; readonly code: string; readonly item: string }) =>
-      `<row r="${written.row}">${text(`A${written.row}`, written.code)}${text(`B${written.row}`, written.item)}</row>`
-    const lines = A.join(
-      A.makeBy(count, (n) => line({ row: n + 2, code: `A-${n}`, item: "Bolt" })),
-      ""
+  interface Line {
+    readonly row: number
+    readonly code: string
+    readonly item: string
+  }
+  const workbookWith = (lines: ReadonlyArray<Line>) => {
+    const rows = A.map(
+      lines,
+      ({ code, item, row }) => `<row r="${row}">${text(`A${row}`, code)}${text(`B${row}`, item)}</row>`
     )
-    const sheet = worksheet(`${line({ row: 1, code: "SKU", item: "Item" })}${lines}`, "")
+    const sheet = worksheet(A.join(rows, ""), "")
     return Effect.map(built({ ...workbookStart, sheet }), (bytes) => new File([new Uint8Array(bytes)], "items.xlsx"))
   }
+  const itemsFrom = ({ from, count }: { readonly from: number; readonly count: number }) =>
+    A.makeBy(count, (n) => ({ row: from + n, code: `A-${n}`, item: "Bolt" }))
+  const workbookOf = (count: number) =>
+    workbookWith([{ row: 1, code: "SKU", item: "Item" }, ...itemsFrom({ from: 2, count })])
   const wide = (count: number) =>
     `${A.join(
       A.makeBy(count, (n) => `Name ${n}`),
@@ -355,8 +362,32 @@ describe("a file over a limit is refused with its reason", () => {
       const full = yield* read(3_000)
       expect(O.map(Result.getSuccess(full), ({ rowCount }) => rowCount)).toEqual(O.some(3_000))
       const over = yield* read(3_001)
-      const refused = fileProblem.tooManyRows({ fileName: "items.xlsx", rows: 3_001, limit: 3_000 })
+      const refused = fileProblem.tooManyRows({
+        fileName: "items.xlsx",
+        sheet: O.some("Items"),
+        rows: 3_001,
+        limit: 3_000
+      })
       expect(Result.getFailure(over)).toEqual(O.some(refused))
+    })
+  )
+
+  // The list of sheets counts every row with a value and the limit only the rows under the heading. Breaks when the
+  // two are taken for one: a list that closed off each sheet over 3,000 would close off one that can be imported.
+  it.effect(
+    "a sheet at the limit is listed with its title, heading and total among the rows, and is read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedFile> {
+      useReader()
+      // A title, a blank row, the heading, 2,999 items, a blank row and the total.
+      const file = yield* workbookWith([
+        { row: 1, code: "Stock of the north yard", item: "" },
+        { row: 3, code: "SKU", item: "Item" },
+        ...itemsFrom({ from: 4, count: 2_999 }),
+        { row: 3_004, code: "Total", item: "2999" }
+      ])
+      const read = yield* local({ file, sheet: noSheet })
+      const listed = O.map(read.workbook, (book) => A.map(book.sheets, ({ rowCount }) => rowCount))
+      expect([read.start.rowCount, listed]).toEqual([3_000, O.some([3_002])])
     })
   )
 
