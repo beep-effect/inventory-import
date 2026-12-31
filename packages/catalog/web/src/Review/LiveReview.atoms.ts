@@ -44,7 +44,7 @@ import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatch
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { registryOf } from "@inventory/client/Api.atoms"
-import { apiRuntime, press as submit } from "@inventory/client/Api.runtime"
+import { apiRuntime, later, press as submit } from "@inventory/client/Api.runtime"
 import { heldLocks, holdLock } from "@inventory/client/Locks.browser"
 import { member, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import { waitUntil } from "@inventory/client/Member.runtime"
@@ -1167,16 +1167,25 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
       const open = () => dispatch({ id, request: RunOpen.make({}), registry: get.registry })
       get.subscribe(queueKey(id), open, { immediate: true })
       const heard = followedReview({ get, id, reached: ({ place }) => place.change })
-      get.subscribe(changes(id), (change) => {
-        if (!AsyncResult.isSuccess(change)) return
-        const entry = O.fromNullOr(change.value.state)
-        // No act yet: the review that is out, or shown, is the import as it was staged.
-        if (O.isNone(entry)) return
-        // The import and the undo history name no change to compare: both are asked again at every entry.
-        importViewOf(id).askAgain(get.registry, O.none())
-        get.registry.refresh(history(id))
-        heard(entry.value.event.change)
-      })
+      // An answer held from before is asked for again once, also where the watch has no act to say.
+      heard(0)
+      // At once too: an act heard while the step was left is held by the watch, and is not said again.
+      get.subscribe(
+        changes(id),
+        (change) => {
+          if (!AsyncResult.isSuccess(change)) return
+          const entry = O.fromNullOr(change.value.state)
+          // No act yet: the review that is out, or shown, is the import as it was staged.
+          if (O.isNone(entry)) return
+          heard(entry.value.event.change)
+          // The import and the undo history name no change to compare: both are asked again at every entry.
+          later(get.registry, () => {
+            importViewOf(id).askAgain(get.registry, O.none())
+            get.registry.refresh(history(id))
+          })
+        },
+        { immediate: true }
+      )
       get.subscribe(importReviewOf(id), (read) => {
         if (
           AsyncResult.isSuccess(read) &&

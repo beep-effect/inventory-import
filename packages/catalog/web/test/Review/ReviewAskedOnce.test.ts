@@ -123,6 +123,10 @@ const opened = Effect.gen(function* () {
       Effect.sync(() => registry.mount(atom)),
       (release) => Effect.sync(release)
     )
+  const allMounted = (atoms: ReadonlyArray<Atom.Atom<unknown>>) =>
+    Effect.forEach(atoms, (atom) => mounted(atom), { concurrency: 1, discard: true }).pipe(Effect.andThen(heard))
+  const reading = allMounted([importViewOf(importId), importReviewOf(importId)])
+  const reviewing = allMounted([followLiveReviewOf(importId), followMatchReviewOf(importId)])
   return {
     registry,
     refusing,
@@ -135,11 +139,13 @@ const opened = Effect.gen(function* () {
     /** How many times the import's own view was. */
     viewed: () => views,
     /** The Review step drawn: its review and both followers of the import, until the scope closes. */
-    drawn: Effect.forEach(
-      [importViewOf(importId), importReviewOf(importId), followLiveReviewOf(importId), followMatchReviewOf(importId)],
-      (atom) => mounted<unknown>(atom),
-      { concurrency: 1, discard: true }
-    ).pipe(Effect.andThen(heard)),
+    drawn: Effect.andThen(reading, reviewing),
+    /** The import's view and its review, which the Match step reads too. */
+    reading,
+    /** What the Review step follows of the import, until the scope closes. */
+    reviewing,
+    /** What the Match step follows of it. */
+    matching: mounted<unknown>(followMatchReviewOf(importId)).pipe(Effect.andThen(heard)),
     /** Lets every review asked for so far land: the model's own read of each takes as long as the machine does. */
     land: Effect.suspend(() =>
       Effect.forEach(
@@ -195,6 +201,60 @@ it.effect(
     yield* page.land
     expect(shown(page.registry)).toEqual({ change: O.some(1), waiting: false })
     expect(page.asked()).toBe(1)
+  })
+)
+
+it.effect(
+  "is asked for once on opening an import nobody has decided anything on",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    expect(shown(page.registry)).toEqual({ change: O.some(0), waiting: false })
+    expect(page.asked()).toBe(1)
+  })
+)
+
+it.effect.each([
+  { act: "came while the person was on Match", before: false, asks: 2 },
+  { act: "is in the answer already", before: true, asks: 1 }
+])(
+  "compares a read that is still out on coming back from Match: the last act $act",
+  Effect.fnUntraced(function* ({ before, asks }): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    if (before) yield* page.decided(2)
+    yield* page.reading
+    yield* Effect.scoped(page.reviewing)
+    yield* settle
+    if (!before) yield* page.decided(2)
+    yield* page.reviewing
+    expect(page.asked()).toBe(1)
+    yield* page.land
+    expect(page.asked()).toBe(asks)
+    yield* page.land
+    expect(shown(page.registry)).toEqual({ change: O.some(1), waiting: false })
+    expect(page.asked()).toBe(asks)
+  })
+)
+
+it.effect.each([
+  { watch: "opens anew", drawnBefore: false },
+  { watch: "is held and says nothing", drawnBefore: true }
+])(
+  "asks once over the answer Match read, where no act was ever made and the watch $watch",
+  Effect.fnUntraced(function* ({ drawnBefore }): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.reading
+    // The follower of matches stands from one step to the other: it has said its matching already.
+    yield* page.matching
+    if (drawnBefore) yield* Effect.scoped(page.reviewing)
+    yield* page.land
+    yield* settle
+    expect(page.asked()).toBe(1)
+    yield* page.reviewing
+    expect(page.asked()).toBe(2)
+    yield* page.land
+    expect(page.asked()).toBe(2)
   })
 )
 
