@@ -568,7 +568,6 @@ export const preparedRow = Effect.fnUntraced(function* (input: {
   readonly draftId: string
   readonly empty?: boolean
   readonly feed?: boolean
-  readonly noNewFiles?: boolean
 }): Effect.fn.Return<{
   readonly row: Prepared
   readonly site: Device["site"]
@@ -587,8 +586,7 @@ export const preparedRow = Effect.fnUntraced(function* (input: {
     account,
     scope: enrollment.scope,
     role: "editor",
-    feed: input.feed === true,
-    noNewFiles: input.noNewFiles === true
+    feed: input.feed === true
   })
   const observed = yield* DateTime.now
   const row = Prepared.make({
@@ -616,19 +614,17 @@ export const typed = ({ draftId }: Pick<Device, "draftId">) =>
 
 /**
  * Opens a browser whose draft was prepared and saved by an editor, before any tab is open. An empty one is prepared too,
- * and no file was chosen in it. Its server offers the inventory only where `feed` says so, and offers offline import no
- * more where `noNewFiles` does.
+ * and no file was chosen in it. Its server offers the inventory only where `feed` says so.
  */
 export const openDevice = Effect.fnUntraced(function* (input?: {
   readonly empty?: boolean
   readonly feed?: boolean
-  readonly noNewFiles?: boolean
 }): Effect.fn.Return<Device> {
   const empty = input?.empty === true
   const draftId = SecureRandom.uuidV4Unsafe()
   const prepared = yield* draftOf(draftId)
   const draft = MutableRef.make(O.liftPredicate(prepared, () => !empty))
-  const { respond, row, site } = yield* preparedRow({ ...input, draftId })
+  const { respond, row, site } = yield* preparedRow({ draftId, empty, feed: input?.feed === true })
   const { enrollment } = row
   const index = OfflineIndex.make({ active: O.some(enrollment.grant), entries: [row] })
   const written = yield* OfflineIndex.Text.encodeEffect(index).pipe(Effect.orDie)

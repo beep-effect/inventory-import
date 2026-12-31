@@ -50,8 +50,7 @@ import {
   sheetInstead,
   sheetRefused,
   sheetSavedFirst,
-  sheetToAsk,
-  unconfirmed
+  sheetToAsk
 } from "./Recovery.rules.ts"
 import { fileOnServer, handoverOf, unsettled } from "./Sharing.rules.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
@@ -308,6 +307,8 @@ const readDraft = (owner: Pick<Owner, "send">) => owner.send(operation(Command.c
 const settled = (owner: Pick<Owner, "send">) =>
   readDraft(owner).pipe(Effect.retry({ schedule: Schedule.recurs(4), while: ({ reason }) => reason === "Busy" }))
 
+const isStillChosen = (draftId: string) => savedRow.pipe(Effect.map(O.exists((row) => O.contains(row.file, draftId))))
+
 // A save whose answer came too late, and that left no draft, was refused after the wait. The same request goes once
 // more: the worker saves it at most once.
 const trySave = Effect.fnUntraced(function* (input: {
@@ -322,7 +323,8 @@ const trySave = Effect.fnUntraced(function* (input: {
   )
   const first = yield* attempt
   const wasLate = O.isNone(first.saved.draft) && O.exists(first.failure, OfflineRefusal.leavesOpen)
-  return wasLate ? yield* attempt : first
+  // Another tab may have let this file go during the long wait. Sent again, it would come back.
+  return wasLate && (yield* isStillChosen(source.id)) ? yield* attempt : first
 })
 
 // Another tab changed the record while this one read its file, so all three stores are read once more. Of this tab's
@@ -367,21 +369,13 @@ const stage = Effect.fnUntraced(function* (
   const source = yield* Source.makeEffect({ id: draftId, start, chunks }).pipe(Effect.mapError(storage))
   progress(saySavingRows(start.rowCount))
   // Another tab may have chosen another file while the rows were read. One that does so after this is found below.
-  const now = yield* savedRow
-  if (!O.exists(now, (row) => O.contains(row.file, draftId))) return yield* again(input)
-  // The database keeps whatever it saves of this file, and the next read finds it. Only the unread copy goes.
-  const unknown = forgetUnread({ expected, draftId }).pipe(
-    Effect.andThen(Effect.fail(unconfirmed({ fileName: file.name, noNewFiles })))
-  )
-  const { failure, saved } = yield* trySave({ owner, source }).pipe(
-    Effect.catchIf(
-      ({ reason }) => reason === "Unanswered",
-      () => unknown
-    )
-  )
+  if (!(yield* isStillChosen(draftId))) return yield* again(input)
+  // A read without an answer leaves the record as it is: the save may still land, and the next read opens it as chosen.
+  const { failure, saved } = yield* trySave({ owner, source })
   const { draft, sharing } = saved
   if (O.isSome(draft)) return yield* openRead({ ...input, draft: draft.value, sharing })
   if (O.isSome(failure) && !isUnsaved(failure.value)) return yield* failure.value
+  if (!(yield* isStillChosen(draftId))) return yield* again(input)
   yield* forgetUnread({ expected, draftId })
   return yield* Effect.fail(notSaved({ fileName: file.name, wasRead: true, noNewFiles }))
 })

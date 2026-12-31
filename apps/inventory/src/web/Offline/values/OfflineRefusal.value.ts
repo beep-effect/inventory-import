@@ -78,7 +78,7 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
       Unopened: () => "Your saved work could not be opened. It was not changed. Retry.",
       Full: () => "This device has no room to open your saved work. It is still here. Free some space, then retry.",
       Busy: () => "Another tab changed the draft. Reopen it to see the current version.",
-      Unanswered: () => "This device did not finish in time. Nothing was removed from this device. Retry.",
+      Unanswered: () => "This device did not finish in time. Retry to see what is saved here.",
       Offline: () => "Connect to check access. Until then offline import stays locked on this device."
     })
 }

@@ -310,20 +310,6 @@ export const movedFile = (fileName: string) =>
   })
 
 /**
- * What the page says of a first save whose end nobody could tell it. A file that was saved after all opens with the
- * next choice.
- *
- * @category getters
- */
-export const unconfirmed = (input: TakesFiles & { readonly fileName: string }) =>
-  FileProblem.make({
-    kind: "Incomplete",
-    fileName: input.fileName,
-    problem: `This device did not finish in time, so it could not be confirmed that "${input.fileName}" was saved.`,
-    todo: input.noNewFiles ? nextStep(input).again : "Choose the file again, or choose another."
-  })
-
-/**
  * What the page says of a file it could not save, before or after its rows were read. Both end in the next step for the
  * file, for nothing of it stayed.
  *

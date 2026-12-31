@@ -19,10 +19,11 @@ import { afterEach, vi } from "vitest"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { Command, Draft, Reply } from "@inventory/catalog-local/Draft"
 
+import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
 import type { Restored } from "../../../src/web/Offline/Files.browser.ts"
 import type { Operation, Saved } from "../../../src/web/Offline/Owner.browser.ts"
 import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
-import { openDevice } from "../support/device.ts"
+import { draftAccount, openDevice } from "../support/device.ts"
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -150,30 +151,20 @@ it.live(
 const unanswered = Effect.fail(OfflineRefusal.make({ reason: "Unanswered" }))
 
 // Breaks when the page asks a worker that does not answer again and again: each time would take three minutes. Breaks
-// too when it says that nothing was saved, for nobody knows, or keeps the file in the way of the next choice.
+// too when it lets go of the file, for the save may still land: the person's choice to share would go with the record.
 it.live(
-  "says once that a first save could not be confirmed, and names the file",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, Restored> {
+  "keeps the choice to share of a first save that lands after the page stopped waiting",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem | Restored> {
     const device = yield* openDevice({ empty: true })
-    const hung = worker({ device, answers: [nothing, () => unanswered], unsaid: unanswered })
-    const problem = yield* opens({ owner: hung.owner, file: yard() }).pipe(Effect.flip)
-    expect(problem).toMatchObject({
-      problem: 'This device did not finish in time, so it could not be confirmed that "yard.csv" was saved.',
-      todo: "Choose the file again, or choose another."
-    })
-    expect([sentAs(hung).times, MutableRef.get(hung.reads)]).toEqual([1, 2])
-    expect(O.exists(device.row(), ({ file }) => O.isNone(file))).toBe(true)
-  })
-)
-
-// Breaks when the page asks for the file again where this browser takes no new one.
-it.live(
-  "sends a first save it could not confirm to the online import once no new file is taken",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, Restored> {
-    const device = yield* openDevice({ empty: true, noNewFiles: true })
-    const hung = worker({ device, answers: [nothing, () => unanswered], unsaid: unanswered })
-    const problem = yield* opens({ owner: hung.owner, file: yard() }).pipe(Effect.flip)
-    expect(problem).toMatchObject({ todo: "With edit access, you can import the file online." })
+    const hung = worker({ device, answers: [nothing, () => unanswered, Effect.succeed], unsaid: unanswered })
+    const refusal = yield* opens({ owner: hung.owner, file: yard() }).pipe(Effect.flip)
+    expect(refusal).toMatchObject({ reason: "Unanswered" })
+    expect([sentAs(hung).times, MutableRef.get(hung.reads), device.erased]).toEqual([1, 2, []])
+    const lost = yield* privateProgress(draftAccount)
+    expect(lost).toEqual({ files: 1, decisions: 0 })
+    const restored = yield* opens({ owner: hung.owner, file: O.none() })
+    expect([O.isSome(restored.draft), restored.note]).toEqual([true, O.none()])
+    expect(O.map(device.row(), ({ sharingTold }) => sharingTold)).toEqual(O.some(true))
   })
 )
 
@@ -199,7 +190,26 @@ it.live(
   })
 )
 
-// Breaks when the page cannot open a file that was saved after it had let go of it, or opens it without a word.
+// Breaks when the save is sent again without a look at the record: a file that another tab let go would come back.
+it.live(
+  "sends no first save again of a file that another tab let go during the wait",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
+    const device = yield* openDevice({ empty: true })
+    const { enrollment } = O.getOrThrow(device.row())
+    const letsGo: Answer = Effect.fnUntraced(function* (staged): Effect.fn.Return<O.Option<Draft>, OfflineRefusal> {
+      const { forgetUnread } = yield* Effect.promise(() => import("../../../src/web/Offline/Files.browser.ts"))
+      yield* forgetUnread({ expected: enrollment, draftId: O.getOrThrow(staged).source.id })
+      return O.none()
+    })
+    const answers = [nothing, letsGo, nothing, nothing]
+    const slow = worker({ device, answers, savesAgain: true, unsaid: unanswered })
+    const restored = yield* opens({ owner: slow.owner, file: yard() })
+    expect([O.isSome(restored.draft), sentAs(slow).times]).toEqual([false, 1])
+    expect(restored.note).toEqual(O.some("“yard.csv” was not kept: another tab let it go."))
+  })
+)
+
+// Breaks when the page cannot open a file that was saved after it stopped waiting, or opens it without a word.
 it.live(
   "opens a file that was saved after all at the next choice",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem | Restored> {
