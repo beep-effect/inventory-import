@@ -8,31 +8,20 @@
  */
 
 import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { SQL } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 
-import * as Utf8 from "@beep/text/Utf8"
+import type { Pieces } from "@inventory/catalog-domain/Staging/Pieces.rules"
+import { cutPieces, textSize } from "@inventory/catalog-domain/Staging/Pieces.rules"
+import { maxChunkBytes } from "@inventory/catalog-domain/Staging/Upload.rules"
 
-/**
- * The most bytes of UTF-8 D1 holds in one value (its limit on a string), counted on the bound text.
- *
- * @category constants
- */
-export const valueBytes = ByteSize.megabytes(2)
-
-/**
- * The most bytes a piece of several values has: half of what D1 takes in one. A value longer on its own goes alone.
- *
- * @category constants
- */
-const pieceBytes = ByteSize.megabytes(1)
+// The most bytes a piece of several values has: half of what D1 takes in one. A value longer on its own goes alone.
+const pieceBytes = maxChunkBytes / 2
 
 /**
  * A piece of a list as one bound value: a JSON array of one value or more, each encoded by `of`. A statement's request
@@ -65,13 +54,6 @@ export interface PieceCut<Value, Wire> {
   readonly most: number
 }
 
-/**
- * The pieces a list travels in, each one value or more.
- *
- * @category models
- */
-export type Pieces<Value> = ReadonlyArray<A.NonEmptyReadonlyArray<Value>>
-
 // Each column read from its key in one JSON value of a piece (`of`, as the statement names that value), as a value to
 // write.
 const fromJson = <Column extends string>(input: {
@@ -89,10 +71,6 @@ export const fieldsFromJson = <Column extends string>(input: {
   readonly of: string
   readonly keys: R.ReadonlyRecord<Column, string>
 }): Record<Column, SQL.Aliased> => R.map(fromJson(input), (value, column) => value.as(column))
-
-// The brackets of an empty piece; each value adds its bytes, and a comma before it when it is not the first.
-const brackets = Utf8.size("[]")
-const comma = Utf8.size(",")
 
 /**
  * Cuts a list into the pieces it travels in, in order: at most `most` values and `pieceBytes` bytes of JSON each (a
@@ -141,20 +119,7 @@ export const jsonPieces: {
     values: ReadonlyArray<Value>,
     cut: PieceCut<Value, Wire>
   ): Effect.Effect<Pieces<Value>, S.SchemaError> =>
-    Effect.map(S.encodeEffect(cut.of.pipe(S.fromJsonString, S.Array))(values), (texts) => {
-      const sizes = A.map(texts, Utf8.size)
-      return A.unfold(0, (start) => {
-        if (start >= sizes.length) return O.none()
-        let weight = ByteSize.sum(brackets, A.getUnsafe(sizes, start))
-        let end = start + 1
-        while (end < sizes.length) {
-          if (end - start >= cut.most) break
-          const next = ByteSize.sum(weight, ByteSize.sum(comma, A.getUnsafe(sizes, end)))
-          if (ByteSize.isGreaterThan(next, pieceBytes)) break
-          weight = next
-          end += 1
-        }
-        return O.some([A.makeBy(end - start, (index) => A.getUnsafe(values, start + index)), end])
-      })
-    })
+    Effect.map(S.encodeEffect(cut.of.pipe(S.fromJsonString, S.Array))(values), (texts) =>
+      cutPieces({ values, sizes: A.map(texts, textSize), most: cut.most, fits: ({ bytes }) => bytes <= pieceBytes })
+    )
 )

@@ -22,8 +22,6 @@ export interface DeviceChoices {
   readonly left: number
   /** Every choice or undo the import does not have, also the ones that came too late for it. */
   readonly omitted: number
-  /** Whether sharing is on, so that the choices can still be sent. */
-  readonly offered: boolean
 }
 
 /**

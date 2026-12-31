@@ -126,6 +126,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Review/values/Patch.value.ts",
       "src/Review/values/RowItem.value.ts",
       "src/Review/values/RowPart.value.ts",
+      "src/Staging/Pieces.rules.ts",
       "src/Staging/Upload.rules.ts",
       "src/Upload/commands/BeginUpload.command.ts"
     ]
@@ -241,7 +242,6 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Import/events/ItemsWritten.event.ts",
       "src/Review/Acting.transition.ts",
       "src/Review/CellReading.rules.ts",
-      "src/Review/ItemsOfRow.reference.ts",
       "src/Review/Mapping.rules.ts",
       "src/Review/Undoing.decision.ts",
       "src/Review/ValueText.rules.ts"

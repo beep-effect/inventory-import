@@ -15,6 +15,8 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { afterAll, vi } from "vitest"
 
+import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
+
 import { View, questionLeft, removedOnline } from "../../../src/web/Offline/Offline.runtime.ts"
 import type { Access } from "../../../src/web/Offline/Permission.browser.ts"
 import { Question } from "../../../src/web/Offline/Recovery.rules.ts"
@@ -37,13 +39,13 @@ const page = Effect.fnUntraced(function* (input: {
   readonly state?: Partial<
     Pick<Extract<View, { readonly _tag: "Workspace" }>, "asks" | "draft" | "lastSaveOnly" | "message" | "retry">
   >
-  readonly access?: Partial<Pick<Access, "editable" | "paused" | "sharing">>
+  readonly access?: Partial<Pick<Access, "editable" | "paused" | "noNewFiles">>
   readonly removed?: true
   readonly left?: true
 }): Effect.fn.Return<string> {
   const { row } = yield* preparedRow({ draftId: "", empty: true })
   const deadline = yield* DateTime.now
-  const access = { row, deadline, editable: true, paused: false, feed: false, sharing: true, ...input.access }
+  const access = { row, deadline, editable: true, paused: false, feed: false, noNewFiles: false, ...input.access }
   const registry = AtomRegistry.make()
   registry.set(removedOnline, input.removed === true)
   registry.set(questionLeft, input.left === true)
@@ -69,11 +71,11 @@ const cleared = (removed: boolean) =>
 describe("the page of a draft the browser cleared", () => {
   // Breaks when the header says that a copy stays on this device, or speaks of sharing it, where there is none.
   it.effect(
-    "says nothing of sharing or of a copy above it, whatever the server offers",
+    "says nothing of sharing or of a copy above it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const gone = yield* page({ state: { asks: cleared(true) }, removed: true })
-      const unshared = yield* page({ state: { asks: cleared(false) }, access: { sharing: false } })
-      const paused = yield* page({ state: { asks: cleared(false) }, access: { sharing: false, paused: true } })
+      const unshared = yield* page({ state: { asks: cleared(false) } })
+      const paused = yield* page({ state: { asks: cleared(false) }, access: { paused: true } })
       expect(gone).not.toContain("This copy stays on this device")
       expect(unshared + paused).not.toMatch(/stays on this device|[Ss]haring/u)
       expect([buttons(gone), buttons(unshared), buttons(paused)]).toEqual([
@@ -118,6 +120,46 @@ describe("the page before a file is chosen", () => {
   )
 })
 
+describe("the page once the site offers offline import no more", () => {
+  // Breaks when a person can still choose a file that this browser takes no more, or is not told where to import it.
+  it.effect(
+    "has no file choice, says to import online and still lets the person turn offline access off",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const closed = yield* page({ access: { noNewFiles: true } })
+      const open = yield* page({})
+      expect([/type="file"/u.test(closed), /type="file"/u.test(open)]).toEqual([false, true])
+      expect(closed).toContain("With edit access, you can import your file online.")
+      expect(buttons(closed)).toEqual([off])
+    })
+  )
+
+  // Breaks when a viewer is told that they can import, or an editor who paused is told less than another editor.
+  it.effect.each([
+    { who: "a viewer", access: { editable: false, paused: true } },
+    { who: "an editor whose changes are paused", access: { editable: true, paused: true } }
+  ])(
+    "says to $who what importing online needs",
+    Effect.fnUntraced(function* ({ access }): Effect.fn.Return<void> {
+      const html = yield* page({ access: { ...access, noNewFiles: true } })
+      expect(html).toContain("With edit access, you can import your file online.")
+      expect(html).not.toMatch(/(?<!With edit access, )you can import/iu)
+      expect(html).toContain("Import online")
+    })
+  )
+
+  // Breaks when the page of no new files hides a workbook that was here before: nobody could finish or remove it.
+  it.effect(
+    "still asks which sheet of a file it already has to read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const sheets = [SheetSummary.make({ name: "Items", position: 1, visibility: "visible", rowCount: 12 })]
+      const asks = O.some(Question.Sheet({ draftId: "one", fileName: "yard.xlsx", sheets, suggested: O.none() }))
+      const html = yield* page({ state: { asks }, access: { noNewFiles: true } })
+      expect(buttons(html)).toEqual([off, "Read this sheet", "Remove this file"])
+      expect(html).not.toContain("you can import your file online.")
+    })
+  )
+})
+
 describe("the page of a device without room for the last save", () => {
   // Breaks when the last save is shown as if changes could be saved, or without a way to try again.
   it.effect(
@@ -132,6 +174,10 @@ describe("the page of a device without room for the last save", () => {
       const message = O.some("“late.csv” was not kept, because “shelf.csv” was saved first.")
       const noted = yield* page({ state: { draft, lastSaveOnly: true, message } })
       expect(noted).toContain("was saved first. This device has no room to save. This is your last save.")
+      // Breaks when a browser that takes no new files has no way to try again: the sentence tells the person to.
+      const closed = yield* page({ state: { draft, lastSaveOnly: true }, access: { noNewFiles: true } })
+      expect(closed).toContain("This is your last save. Free some space, then retry.")
+      expect(buttons(closed)).toContain("Retry")
       const roomy = yield* page({ state: { draft } })
       expect(buttons(roomy)).not.toContain("Retry")
     })

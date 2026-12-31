@@ -17,6 +17,7 @@ import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -291,7 +292,11 @@ const finishIn = ({
   if (UploadStanding.is.Finished(attempt.stands)) return Tuple.make(Result.succeed(id), state)
   if (!UploadStanding.is.Uploading(attempt.stands)) return Tuple.make(stop("NotFound"), state)
   const { head, rowCount, chunkCount } = attempt.start
-  const chunks = attempt.pieces.pipe(HashMap.values, A.fromIterable)
+  // A hash map keeps no order of its own.
+  const chunks = attempt.pieces.pipe(
+    HashMap.values,
+    A.sortWith(({ seq }) => seq, Order.Number)
+  )
   const problem = chunkProblem({
     rowCount,
     chunkCount,

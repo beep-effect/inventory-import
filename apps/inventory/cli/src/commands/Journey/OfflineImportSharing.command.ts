@@ -1,7 +1,7 @@
 /**
  * A shared offline draft from end to end in real browsers: two members of one organization and one of another, every
  * request lost or late, access that changes, and a Confirm by the member and by a colleague. All of it is local and
- * synthetic, and the setting that offers sharing is on for this journey's own site alone.
+ * synthetic.
  *
  * @packageDocumentation
  */
@@ -41,10 +41,10 @@ import { twoTabs } from "./SharingTabs.task.ts"
 
 const name = "offline-import-sharing"
 
-/** This checkout's own build and site, the one journey's site that offers sharing. */
+/** This checkout's own build and site. */
 const sharingSite = Effect.gen(function* () {
   const rehearsal = yield* builtOffline.pipe(JourneyFailed.mapError())
-  return yield* offlineApp({ feed: O.none(), sharing: true }).pipe(Effect.provideContext(rehearsal))
+  return yield* offlineApp({ feed: O.none() }).pipe(Effect.provideContext(rehearsal))
 })
 
 const nothing = { uploads: 0, pieces: 0, imports: 0, matches: 0, edits: 0, items: 0 }
@@ -120,7 +120,7 @@ const play = Effect.gen(function* () {
   const app = yield* App
   const { executablePath, folder, mark } = yield* beginRehearsal(name)
   const { origin, read } = yield* sharingSite
-  yield* mark("The site offers sharing")
+  yield* mark("The site is ready")
   const clean = app.file("public/samples/items_clean.csv")
   const counter = yield* confirmCounter
   const computers = yield* Ref.make(0)
@@ -130,7 +130,7 @@ const play = Effect.gen(function* () {
     store: read,
     // A computer of its own for each profile, at an address reserved for documentation.
     profile: Ref.updateAndGet(computers, Num.increment).pipe(
-      Effect.flatMap((nth) => offlineProfile({ origin, executablePath, sharing: true, address: `192.0.2.${nth}` }))
+      Effect.flatMap((nth) => offlineProfile({ origin, executablePath, address: `192.0.2.${nth}` }))
     )
   }
   const manager = yield* colleague(stand)(people.dana)
@@ -182,6 +182,6 @@ export const offlineImportSharingCommand = Command.make(name, {}, () =>
   Command.withDescription("Share an offline draft between members, and lose, delay and refuse its requests"),
   example({
     words: "",
-    does: "Builds this checkout, offers sharing on a site of its own, plays every drill in fresh Chromium profiles, and removes the site"
+    does: "Builds this checkout, starts a site of its own, plays every drill in fresh Chromium profiles, and removes the site"
   })
 )

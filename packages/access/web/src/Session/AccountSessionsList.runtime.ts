@@ -27,10 +27,9 @@ type Refusal = BetterAuthClientNotLoaded | BetterAuthRefused | FreshSignInNeeded
 interface Operations<R> {
   readonly list: Effect.Effect<ReadonlyArray<R>, Refusal>
   readonly remove: (row: R) => Effect.Effect<unknown, Refusal>
-  readonly onRemoved?: (removed: { readonly row: R; readonly registry: Atom.AtomContext["registry"] }) => void
 }
 
-const panel = <R extends Row>({ list, remove, onRemoved, email }: Operations<R> & { readonly email: AccountEmail }) => {
+const panel = <R extends Row>({ list, remove, email }: Operations<R> & { readonly email: AccountEmail }) => {
   const bound = withDisplayedAccount(email)
   const held = Atom.make<AccountSessionsListState.State<R>>(AccountSessionsListState.initial).pipe(Atom.setIdleTTL(0))
   const work = Atom.make<AccountSessionsListState.Intent<R>>(AccountSessionsListState.Intent.Load()).pipe(
@@ -47,7 +46,6 @@ const panel = <R extends Row>({ list, remove, onRemoved, email }: Operations<R> 
         ),
       Remove: ({ row }) =>
         bound(remove(row)).pipe(
-          Effect.tap(() => Effect.sync(() => onRemoved?.({ row, registry: get.registry }))),
           Effect.match({
             onSuccess: (): AccountSessionsListState.Message<R> => AccountSessionsListState.Message.Removed(),
             onFailure: (): AccountSessionsListState.Message<R> => AccountSessionsListState.Message.RemoveFailed()

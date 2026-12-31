@@ -22,6 +22,7 @@ import type { MemberKey } from "@inventory/kernel/Member"
 import {
   choose,
   enrollmentRefusal,
+  isSameSelection,
   lock,
   pausedAfter,
   pausesLate,
@@ -34,12 +35,13 @@ import type { IndexChange } from "./Index.browser.ts"
 import { readIndex, sessionMarker, withIndex } from "./Index.browser.ts"
 import { proveStorage } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
-import { ask, authorize, availableStorage, rehearsalOrigin, verifyProof } from "./Permission.browser.ts"
-import { prepareShell } from "./Shell.browser.ts"
+import { ask, authorize, availableStorage, canKeepOffline, offlineOrigin, verifyProof } from "./Permission.browser.ts"
+import { forgetOlderShells, prepareShell } from "./Shell.browser.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import { Prepared } from "./values/Prepared.value.ts"
 
 const changed = OfflineRefusal.because("Changed")
+const signedOut = OfflineRefusal.because("Locked")
 const storage = OfflineRefusal.because("Storage")
 
 // Another tab's check replaces the grant of the same membership. Nothing about the account changed then.
@@ -62,7 +64,7 @@ const eligible = Effect.fn("Offline.eligible")(function* (row: Prepared): Effect
   const issue = refusal({
     row,
     claim,
-    origin: yield* rehearsalOrigin,
+    origin: yield* offlineOrigin,
     session: yield* sessionMarker,
     now: yield* DateTime.now,
     write: false
@@ -71,7 +73,9 @@ const eligible = Effect.fn("Offline.eligible")(function* (row: Prepared): Effect
 })
 
 // No other tab can display a draft until the nonce survives close and reopen. The stored row is unlocked, not the one in
-// hand, for a late answer in another tab may have added a pause meanwhile.
+// hand, for a late answer in another tab may have added a pause meanwhile. A row that carries the note of a sign-out stays
+// locked: a check has taken away a note that was there when it began, so this one was written since, and the tab that wrote
+// it may be closed before it marks the files for removal.
 const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect.fn.Return<Access, OfflineRefusal> {
   const { enrollment } = row
   const permission = Effect.gen(function* () {
@@ -79,10 +83,12 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
     if (O.isSome(current)) yield* takenOver({ saved: current.value, expected: enrollment })
     if (!O.exists(current, (saved) => saved.enrollment.grant === enrollment.grant && saved.locked && !saved.clearing))
       return yield* changed()
+    if (O.exists(current, ({ signingOut }) => signingOut)) return yield* signedOut()
     yield* eligible(row)
   })
   yield* permission
-  yield* proveStorage({ enrollment, permission })
+  // The proof asks for the permission too, and says of a refusal only that the storage was not proved.
+  yield* proveStorage({ enrollment, permission }).pipe(Effect.tapError(() => permission))
   yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
       yield* permission
@@ -94,7 +100,18 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
 })
 
 /**
- * Prepare only from an explicit press on a live, signed-in page. A new pin is trusted here alone.
+ * What a preparation leaves: the access it ended with, and whether the browser promised not to clear its storage.
+ *
+ * @category models
+ */
+export interface Preparation {
+  readonly access: Access
+  readonly persistent: boolean
+}
+
+/**
+ * Prepare only from an explicit press on a live, signed-in page. A new pin is trusted here alone. A browser that cannot
+ * keep the import is refused before anything is asked or stored.
  *
  * @category programs
  */
@@ -104,8 +121,9 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
 }: {
   readonly member: MemberKey
   readonly view: SessionView
-}): Effect.fn.Return<{ readonly access: Access; readonly persistent: boolean }, OfflineRefusal> {
-  yield* rehearsalOrigin
+}): Effect.fn.Return<Preparation, OfflineRefusal> {
+  if (!canKeepOffline()) return yield* OfflineRefusal.make({ reason: "Browser" })
+  yield* offlineOrigin
   const session = yield* sessionMarker
   const before = yield* readIndex
   const proof = yield* ask({ member })
@@ -115,27 +133,31 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
   yield* resumeCleanup(O.some(claim.scope))
   const owner = yield* cleanupOwner({ email: view.email, account: claim.account })
   const persistent = yield* persistence
-  yield* prepareShell
+  const shell = yield* prepareShell
   const enrollment = Enrollment.make({ scope: claim.scope, grant: SecureRandom.uuidV4Unsafe() })
   const row = yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<Prepared, OfflineRefusal> {
-      const retired = O.isNone(index.active) && O.exists(selected(before), (entry) => entry.clearing)
-      if (!retired && !Eq.equals(before.active, index.active)) return yield* changed()
+      if (!isSameSelection({ before, now: index, claimed: claim.scope })) return yield* changed()
       const stored = A.findFirst(index.entries, (entry) => entry.enrollment.scope === claim.scope)
       if (O.exists(stored, (entry) => entry.clearing || entry.account !== claim.account || entry.member !== member))
         return yield* changed()
+      // The server answered before the download, so it may have ended the session since.
+      if (O.exists(stored, ({ signingOut }) => signingOut)) return yield* signedOut()
       const row = preparedRow({ claim, cleanupOwner: owner, enrollment, member, proof, session, stored })
       yield* eligible(row)
       yield* put(choose({ index, row: lock(row) }))
       return row
     })
   )
-  return { access: yield* activate(row), persistent }
+  const access = yield* activate(row)
+  yield* forgetOlderShells(shell)
+  return { access, persistent }
 })
 
 // The answer is saved while the row is still locked. A tab closed during the storage check keeps a viewer's pause. When
 // another tab checked meanwhile, the answer is refused, and only its pause is kept on the row that tab saved. The stored
-// row keeps what other tabs wrote while the server was asked.
+// row keeps what other tabs wrote while the server was asked. That includes the note of a sign-out. A note that
+// was there before goes, for the server still knew the session when it answered.
 const saveAnswer = (input: {
   readonly row: Prepared
   readonly claim: OfflineClaim.Granted
@@ -150,7 +172,9 @@ const saveAnswer = (input: {
       if (saved.enrollment.grant === row.enrollment.grant) {
         const answered = Struct.pick(row, ["session", "proof", "observed"])
         const paused = pausedAfter({ row: saved, claim, resume })
-        return yield* put(choose({ index, row: lock(Prepared.make(Struct.assign(saved, { ...answered, paused }))) }))
+        const signingOut = saved.signingOut && !row.signingOut
+        const next = Prepared.make(Struct.assign(saved, { ...answered, paused, signingOut }))
+        return yield* put(choose({ index, row: lock(next) }))
       }
       if (pausesLate({ saved, row, claim }))
         yield* put(choose({ index, row: Prepared.make(Struct.assign(saved, { paused: true })) }))
@@ -158,6 +182,11 @@ const saveAnswer = (input: {
       return yield* changed()
     })
   )
+
+const isFor = (input: { readonly claim: OfflineClaim; readonly row: Prepared; readonly origin: string }) => {
+  const { claim, origin, row } = input
+  return claim.origin === origin && claim.account === row.account && claim.scope === row.enrollment.scope
+}
 
 /**
  * Fence delayed requests, answers and other tabs before the network call. A refusal leaves the work locked.
@@ -190,12 +219,7 @@ export const recheck = Effect.fn("Offline.recheck")(function* ({
   const proof = yield* ask({ previous })
   const claim = yield* verifyProof({ proof, pin: previous.pin })
   const latest = yield* sessionMarker
-  if (
-    claim.origin !== (yield* rehearsalOrigin) ||
-    claim.account !== previous.account ||
-    claim.scope !== previous.enrollment.scope ||
-    !Eq.equals(session, latest)
-  )
+  if (!isFor({ claim, row: previous, origin: yield* offlineOrigin }) || !Eq.equals(session, latest))
     return yield* changed()
   if (OfflineClaim.guards.Removed(claim)) {
     yield* disable(previous.enrollment)
@@ -211,4 +235,63 @@ export const recheck = Effect.fn("Offline.recheck")(function* ({
   )
   yield* saveAnswer({ row, claim, resume })
   return yield* activate(row)
+})
+
+const preparedFor =
+  (member: MemberKey) =>
+  ({ entries }: IndexChange["index"]): Effect.Effect<Prepared, OfflineRefusal> =>
+    Effect.fromOption(A.findFirst(entries, (entry) => entry.member === member && !entry.clearing)).pipe(
+      Effect.mapError(OfflineRefusal.because("Unprepared"))
+    )
+
+/**
+ * Asks whether the row is still that of the person who is signed in, before anything of it is locked. A removal is an
+ * answer for that person too, and the check that follows carries it out. Only an answer for somebody else, or another
+ * sign-in meanwhile, says that the account changed.
+ */
+const stillOwn = Effect.fnUntraced(
+  function* (row: Prepared): Effect.fn.Return<void, OfflineRefusal> {
+    const proof = yield* ask({ previous: row })
+    const claim = yield* verifyProof({ proof, pin: row.pin })
+    if (!isFor({ claim, row, origin: yield* offlineOrigin })) return yield* changed()
+  },
+  Effect.mapError(({ reason }) => OfflineRefusal.make({ reason: reason === "Changed" ? "Changed" : "NotUpgraded" }))
+)
+
+/**
+ * Gives a browser that was prepared earlier the newest copy of the offline page, and opens its work with it.
+ *
+ * **When to use**
+ *
+ * The site prepares no more browsers, and this one still keeps work that a newer version of the page has to open. It
+ * adds no membership and trusts no new key.
+ *
+ * **Details**
+ *
+ * The page's files come first. Where they cannot be installed, the work stays as it was, open to the copy it has. Then
+ * the server says whether the work is still that of the person who is signed in. Where it does not, the work stays so too.
+ *
+ * @category programs
+ */
+export const renew = Effect.fn("Offline.renew")(function* (
+  member: MemberKey
+): Effect.fn.Return<Preparation, OfflineRefusal> {
+  yield* offlineOrigin
+  const find = readIndex.pipe(Effect.flatMap(preparedFor(member)))
+  yield* find
+  const shell = yield* prepareShell
+  const session = yield* sessionMarker
+  yield* find.pipe(Effect.flatMap(stillOwn))
+  yield* withIndex(
+    Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
+      const kept = yield* preparedFor(member)(index)
+      const latest = yield* sessionMarker
+      if (!Eq.equals(session, latest)) return yield* changed()
+      yield* put(choose({ index, row: lock(kept) }))
+    })
+  )
+  const access = yield* recheck({ resume: false })
+  const persistent = yield* persistence
+  yield* forgetOlderShells(shell)
+  return { access, persistent }
 })

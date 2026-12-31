@@ -18,7 +18,7 @@ import type { Profile, Session } from "./OfflineBrowser.task.ts"
 import { storageEstimate } from "./OfflineBrowser.task.ts"
 import { collide, ensure, interruptNext, observe, stateOf, verifyEdit } from "./OfflineProbe.task.ts"
 import type { Rehearsal } from "./OfflineScreens.task.ts"
-import { edit, press, reviewed, screen, selectFile, visible } from "./OfflineScreens.task.ts"
+import { edit, press, reviewed, savedChoices, screen, selectFile, visible } from "./OfflineScreens.task.ts"
 import { step } from "./Sample.task.ts"
 
 type Failure = JourneyFailed | StepThrew
@@ -55,8 +55,24 @@ const checkAccess = Effect.fnUntraced(function* (session: Session): Effect.fn.Re
   )
 })
 
-const expectedTraffic = (access: number) => (traffic: Effect.Success<Profile["counts"]>) =>
-  traffic.access === access && traffic.unexpected === 0 && traffic.sockets === 0
+/**
+ * Whether a private page asked for nothing it should not: one permission check once connected and none before, and no
+ * work sent while disconnected.
+ *
+ * **Details**
+ *
+ * Once connected the page shares its draft by itself. The journey stops those requests and counts them, so they are
+ * allowed there.
+ *
+ * @category predicates
+ */
+export const expectedTraffic =
+  ({ connected }: { readonly connected: boolean }) =>
+  (traffic: Effect.Success<Profile["counts"]>) =>
+    traffic.access === (connected ? 1 : 0) &&
+    (connected || traffic.sharing === 0) &&
+    traffic.unexpected === 0 &&
+    traffic.sockets === 0
 
 /**
  * Reconnect only after every private operation. A real signed check and a fresh worker read must finish.
@@ -77,7 +93,7 @@ export const reconnect = (session: Session) =>
     const before = yield* stateOf(page)
     const prior = yield* profile.counts
     yield* ensure("The offline page tried to send work or to renew access while disconnected.")(
-      expectedTraffic(0)(prior)
+      expectedTraffic({ connected: false })(prior)
     )
     yield* checkAccess(session)
     if (rejected !== undefined) {
@@ -90,8 +106,10 @@ export const reconnect = (session: Session) =>
     yield* visible(page)("Saved on this device")
     const after = yield* stateOf(page)
     const traffic = yield* profile.counts
-    yield* ensure("Reconnection sent work or changed the private draft.")(
-      expectedTraffic(1)(traffic) && before.owner.owner !== after.owner.owner && Eq.equals(before.record, after.record)
+    yield* ensure("Reconnection sent something other than its own sharing, or changed the private draft.")(
+      expectedTraffic({ connected: true })(traffic) &&
+        before.owner.owner !== after.owner.owner &&
+        Eq.equals(before.record, after.record)
     )
     return { disconnected: prior, reconnected: traffic }
   })
@@ -172,7 +190,7 @@ export const takeOver = (run: Rehearsal) =>
 const unsaved = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void, Failure> {
   const value = yield* step(() => page.getByLabel("Quantity on hand for SHH-9574", { exact: true }).inputValue())
   yield* ensure("The refused edit was lost or shown as saved.")(
-    value === "3999" && !(yield* step(() => page.getByText("Saved on this device · Pending actions 2").isVisible()))
+    value === "3999" && !(yield* step(() => page.getByText(savedChoices(2)).isVisible()))
   )
 })
 

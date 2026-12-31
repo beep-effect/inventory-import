@@ -83,15 +83,11 @@ beforeEach(() => MutableRef.set(breaks, intact))
 
 const died = (what: string) => Effect.die(Broken.make({ message: what }))
 
-// The twin, but it dies where `breaks` says: a confirm on the reading of its choices.
+// The twin, but the line of a failed write dies where `breaks` says.
 const BreakingStore = Layer.effect(
   ImportStore,
   Effect.gen(function* () {
     const inner = yield* ImportStore
-    const choices: ImportStoreShape["choices"] = (draft) =>
-      Effect.suspend(() =>
-        MutableRef.get(breaks).commit === "Unsent" ? died("the confirm's choices failed") : inner.choices(draft)
-      )
     const failed: ImportStoreShape["failed"] = (write) =>
       Effect.suspend(() => (MutableRef.get(breaks).line ? died("the failure's line failed") : inner.failed(write)))
     const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
@@ -104,6 +100,7 @@ const BreakingStore = Layer.effect(
     const find: ImportStoreShape["find"] = inner.find
     const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
     const listPast: ImportStoreShape["listPast"] = inner.listPast
+    const choices: ImportStoreShape["choices"] = inner.choices
     const decisions: ImportStoreShape["decisions"] = inner.decisions
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const table: ImportStoreShape["table"] = inner.table
@@ -147,7 +144,7 @@ const BreakingPreviews = Layer.effect(
   })
 )
 
-// The model's commands, whose answer to a confirm it took is lost where `breaks` says.
+// The model's commands, where `breaks` says: a confirm's review dies, or the answer to a confirm it took is lost.
 const BreakingCommands = Layer.effect(
   ImportCommands,
   Effect.gen(function* () {
@@ -160,7 +157,10 @@ const BreakingCommands = Layer.effect(
       )
     const known: ImportCommandsShape["known"] = inner.known
     const confirmInForce: ImportCommandsShape["confirmInForce"] = inner.confirmInForce
-    const press: ImportCommandsShape["press"] = inner.press
+    const reviewed: ImportCommandsShape["reviewed"] = (input) =>
+      Effect.suspend(() =>
+        MutableRef.get(breaks).commit === "Unsent" ? died("the confirm's review failed") : inner.reviewed(input)
+      )
     const takeBack: ImportCommandsShape["takeBack"] = inner.takeBack
     const heldConfirm: ImportCommandsShape["heldConfirm"] = inner.heldConfirm
     const confirmWaits: ImportCommandsShape["confirmWaits"] = inner.confirmWaits
@@ -169,7 +169,7 @@ const BreakingCommands = Layer.effect(
     return ImportCommands.of({
       known,
       confirmInForce,
-      press,
+      reviewed,
       confirm,
       takeBack,
       heldConfirm,
@@ -227,7 +227,7 @@ describe("a confirm or take-back that dies on our side", () => {
           .pipe(as(marcus), Effect.exit)
         yield* breaking(intact)
         // The caller gets the same failure: the press's own defect, nothing in its place.
-        expect(brokenOf(exit)).toEqual(O.some("the confirm's choices failed"))
+        expect(brokenOf(exit)).toEqual(O.some("the confirm's review failed"))
         const lines = yield* failedLines
         expect(
           A.map(lines, (line) => [
@@ -404,7 +404,7 @@ describe("a confirm or take-back that dies on our side", () => {
             })
             .pipe(as(marcus), Effect.provideContext(logging), Effect.exit)
         }).pipe(Effect.scoped)
-        expect(brokenOf(exit)).toEqual(O.some("the confirm's choices failed"))
+        expect(brokenOf(exit)).toEqual(O.some("the confirm's review failed"))
         expect((yield* failedLines).length).toBe(before.length)
         const warnings = logged.pipe(
           MutableRef.get,

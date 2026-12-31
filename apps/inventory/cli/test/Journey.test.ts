@@ -52,14 +52,11 @@ describe("a request of the private page", () => {
   const head = read("/api/inventory-comparison/head")
 
   it("is unexpected when it reads the inventory feed where none is offered", () => {
-    expect(A.map([shape, head], trafficOf({ origin, feed: false, sharing: false }))).toEqual([
-      "unexpected",
-      "unexpected"
-    ])
+    expect(A.map([shape, head], trafficOf({ origin, feed: false }))).toEqual(["unexpected", "unexpected"])
   })
 
   it("is counted apart when it reads the inventory feed that the site offers", () => {
-    expect(A.map([shape, head], trafficOf({ origin, feed: true, sharing: false }))).toEqual(["feed", "feed"])
+    expect(A.map([shape, head], trafficOf({ origin, feed: true }))).toEqual(["feed", "feed"])
   })
 
   it("is unexpected when a read of the feed carries more than its place, or goes elsewhere", () => {
@@ -71,7 +68,7 @@ describe("a request of the private page", () => {
       { ...shape, url: new URL("http://127.0.0.1:4457/api/inventory-comparison/shape?offset=-1") },
       read("/api/catalog/items")
     ]
-    expect(A.dedupe(A.map(carrying, trafficOf({ origin, feed: true, sharing: false })))).toEqual(["unexpected"])
+    expect(A.dedupe(A.map(carrying, trafficOf({ origin, feed: true })))).toEqual(["unexpected"])
   })
 })
 
@@ -131,14 +128,9 @@ describe("a request that shares an offline draft", () => {
     expect(A.map(addresses, uploadOf)).toEqual([O.some(upload), O.none()])
   })
 
-  // Breaks when the journey of the private draft lets an upload or an edit pass.
-  it("is unexpected where the journey did not turn sharing on", () => {
-    expect(A.dedupe(A.map(shares, trafficOf({ origin, feed: false, sharing: false })))).toEqual(["unexpected"])
-  })
-
   // Breaks when the sharing journey reports its own upload as a leak, or counts another site's as its own.
-  it("is counted apart where the journey turned sharing on, at this site alone", () => {
-    const counted = trafficOf({ origin, feed: false, sharing: true })
+  it("is counted apart, at this site alone", () => {
+    const counted = trafficOf({ origin, feed: false })
     expect(A.dedupe(A.map(shares, counted))).toEqual(["sharing"])
     const elsewhere = new URL("/api/v1/imports/uploads", "http://127.0.0.1:4457")
     expect(counted({ ...post("/api/v1/imports/uploads"), url: elsewhere })).toBe("unexpected")
@@ -147,7 +139,7 @@ describe("a request that shares an offline draft", () => {
   // Breaks when the private page may confirm an import by itself.
   it("is unexpected when it confirms, or carries more than its address", () => {
     const wrong = [confirm, act("MySteps"), post("/api/v1/imports/uploads?sku=SHH-9574")]
-    expect(A.dedupe(A.map(wrong, trafficOf({ origin, feed: false, sharing: true })))).toEqual(["unexpected"])
+    expect(A.dedupe(A.map(wrong, trafficOf({ origin, feed: false })))).toEqual(["unexpected"])
   })
 })
 

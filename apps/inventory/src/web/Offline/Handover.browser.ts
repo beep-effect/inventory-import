@@ -37,11 +37,6 @@ const isOf =
 /**
  * The choices this device made for the import that it still lacks, or none where no draft of this member became it.
  *
- * **Details**
- *
- * Where sharing was off when the offline workspace last checked, the device can send none of them, so none holds Import
- * back.
- *
  * @category programs
  */
 export const deviceDraft = (which: Which): Effect.Effect<O.Option<DeviceChoices>, OfflineRefusal> =>
@@ -51,11 +46,10 @@ export const deviceDraft = (which: Which): Effect.Effect<O.Option<DeviceChoices>
         O.flatMap(({ handover, pending, pressing }) => {
           // A press without an answer may be saved, and is in neither count yet.
           const least = pressing ? 1 : 0
-          return O.map(handover, ({ offered, omitted }) => ({
+          return O.map(handover, ({ omitted }) => ({
             importId: which.importId,
-            left: offered ? Num.max(pending, least) : 0,
-            omitted: Num.max(omitted, least),
-            offered
+            left: Num.max(pending, least),
+            omitted: Num.max(omitted, least)
           }))
         })
       )

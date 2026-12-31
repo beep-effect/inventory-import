@@ -5,15 +5,13 @@
  * @packageDocumentation
  */
 
-import { useAtomValue } from "@effect/atom-react"
+import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import * as React from "react"
-
-import { browserWindow } from "@beep/browser/Window"
 
 import { consentTitle } from "@inventory/access-web/Consent/Consent.atoms"
 import { Consent } from "@inventory/access-web/Consent/Consent.screen"
@@ -32,6 +30,7 @@ import { AppShell } from "./AppShell.component.tsx"
 import { openedFromDemoLink } from "./DemoLaunch.browser.ts"
 import { settingsPages } from "./Pages.data.ts"
 import { workspace } from "./Preload.browser.ts"
+import { offlineCleanup } from "./Shell.atoms.ts"
 import { SignedIn } from "./SignedIn.component.tsx"
 import { StalePage } from "./StalePage.component.tsx"
 
@@ -44,12 +43,8 @@ const workspaceScreen = Effect.all([loadChunk(workspace), ready], { concurrency:
   Effect.map(([module]) => module.default)
 )
 
-// The opt-in screen exists only in an isolated build served on the local IPv4 loopback address.
-const prepareScreen =
-  import.meta.env.MODE === "offline-rehearsal" &&
-  O.exists(browserWindow(), (page) => page.location.hostname === "127.0.0.1")
-    ? O.some(loadChunk(() => import("@/Offline/Prepare.screen")).pipe(Effect.map((module) => module.Prepare)))
-    : O.none()
+// Fetched only at its own address, so nobody else downloads anything of working without a connection.
+const prepareScreen = loadChunk(() => import("@/Offline/Prepare.screen")).pipe(Effect.map((module) => module.Prepare))
 
 const settingsScreen = loadChunk(() => import("./Settings.screen.tsx")).pipe(Effect.map((module) => module.Settings))
 
@@ -97,13 +92,12 @@ const developmentGallery = (path: string) => {
 }
 
 const preparationPage = (path: string) => {
-  if (import.meta.env.MODE !== "offline-rehearsal" || path !== "/prepare-offline-import" || O.isNone(prepareScreen))
-    return O.none()
+  if (path !== "/prepare-offline-import") return O.none()
   return O.some(
     <SignedIn title="Offline import">
       <AppShell title="Offline import">
         <React.Suspense fallback={<Skeleton aria-label="Loading" className="mx-auto mt-8 h-64 max-w-xl" />}>
-          <LazyScreen screen={prepareScreen.value} props={{}} />
+          <LazyScreen screen={prepareScreen} props={{}} />
         </React.Suspense>
       </AppShell>
     </SignedIn>
@@ -173,6 +167,8 @@ function SignedInPage({ path }: { readonly path: string }) {
  */
 export default function App() {
   const { path } = useAtomValue(location)
+  // Whoever is signed in, or nobody: a sign-out that was cut off may have left files to erase.
+  useAtomMount(offlineCleanup)
   const gallery = developmentGallery(path)
   if (O.isSome(gallery)) return gallery.value
   const signedIn = <SignedInPage path={path} />

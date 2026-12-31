@@ -47,7 +47,6 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { UploadAttempts } from "@inventory/catalog-domain/Delivery/UploadAttempts.port"
 import { UploadAttempt } from "@inventory/catalog-domain/Delivery/values/UploadAttempt.value"
-import { uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
 import { UploadAttemptsD1 } from "@inventory/catalog-host/UploadAttemptsD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -61,7 +60,7 @@ import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { removeOf } from "./support/press.ts"
-import { beginNew, beginUpload, finishUpload, sendChunk } from "./support/upload.ts"
+import { beginNew, beginUpload, finishUpload, piecesOf, sendChunk } from "./support/upload.ts"
 
 /** What the memory host the test's models run on can be asked: set when the app's Layer is built. */
 const hostHeld = MutableRef.make(O.none<InMemoryPlatform.Control>())
@@ -189,7 +188,7 @@ layer(App)("An upload's begin and cancel on the catalog model, on D1", (it) => {
       const { rows, ...head } = table
       const key = UploadKey.make("6f1c2b9e-3d4a-4e8b-9c7d-2a5b8e1f0c35")
       const uploadId = ImportId.make("6f1c2b9e-3d4a-4e8b-9c7d-2a5b8e1f0c36")
-      const chunkCount = uploadChunks({ rows }).length
+      const { length: chunkCount } = yield* piecesOf(rows)
       const start = UploadStart.make({ key, head: UploadHead.make(head), rowCount: rows.length, chunkCount })
       const digest = yield* uploadStartDigest(start)
       const organizationId = OrganizationId.make("org_prairie")

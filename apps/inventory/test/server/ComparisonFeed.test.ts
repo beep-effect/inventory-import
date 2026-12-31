@@ -181,14 +181,13 @@ const openSite = Effect.fnUntraced(function* (): Effect.fn.Return<Site, never, S
     )
   )
   const feed = comparisonFeedRoutes({
-    origin,
     settings,
     scopeOf: ({ organizationId }) => Effect.succeedSome(ComparisonScope.make({ organizationId, generation })),
     headOf: (organizationId) =>
       Effect.succeedSome(ScopeHead.make({ organizationId, source, position: LogPosition.make(7) })),
     relay: Effect.succeed(HttpServerResponse.text("relayed"))
   })
-  const app = Layer.merge(feed, offlineAccessRoute({ origin, feed: true, sharing: false })).pipe(
+  const app = Layer.merge(feed, offlineAccessRoute({ offered: true, feed: true })).pipe(
     Layer.provide(http),
     Layer.provide(BetterAuth.sessionsOnly(() => Effect.sync(() => MutableRef.get(who)))),
     Layer.provide(Layer.mock(MemberDirectory)({ actorFor: () => Effect.sync(() => MutableRef.get(actor)) })),
@@ -243,7 +242,6 @@ describe("the inventory feed", () => {
   it.effect(
     "lets a browser wait for its first change, before Electric has given it a cursor",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      vi.stubEnv("MODE", "offline-rehearsal")
       const { asked, prepare, read } = yield* openSite()
       const scope = yield* prepare(dana)
       const response = yield* read({
@@ -258,7 +256,6 @@ describe("the inventory feed", () => {
   it.effect(
     "asks Electric for the session's own organization and hides what the answer would let others do",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      vi.stubEnv("MODE", "offline-rehearsal")
       const { asked, prepare, read } = yield* openSite()
       const scope = yield* prepare(dana)
       const response = yield* read({
@@ -299,7 +296,6 @@ describe("the inventory feed", () => {
   it.effect(
     "refuses every parameter but the reader's place before it asks Electric",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      vi.stubEnv("MODE", "offline-rehearsal")
       const { asked, prepare, read } = yield* openSite()
       const scope = yield* prepare(dana)
       for (const extra of [
@@ -333,7 +329,6 @@ describe("the inventory feed", () => {
   it.effect(
     "answers nobody outside the organization, whoever's handle they send",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      vi.stubEnv("MODE", "offline-rehearsal")
       const { actor, asked, prepare, read, signIn, who } = yield* openSite()
       const foreign = yield* prepare(elena)
       const scope = yield* prepare(dana)
@@ -389,10 +384,28 @@ describe("the inventory feed", () => {
     })
   )
 
+  // Breaks when the feed asks more of its reader than the check did: a viewer keeps what they prepared, to read. Breaks
+  // too when it asks less: an operator acting as them never had an offline browser.
+  it.effect(
+    "answers a member who may only read, and nobody an offline browser is refused to",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const { actor, asked, prepare, read, who } = yield* openSite()
+      const scope = yield* prepare(dana)
+      const statusNow = read({ path: start, scope }).pipe(Effect.map(({ status }) => status))
+      MutableRef.set(actor, O.some(Member.make(Struct.assign(dana.member, { role: "viewer" as const }))))
+      const viewer = yield* statusNow
+      const asViewer = MutableRef.getAndSet(asked, [])
+      const impersonatorName = O.some("Operator")
+      MutableRef.set(who, O.some(AuthSession.make(Struct.assign(dana.session, { impersonatorName }))))
+      const operator = yield* statusNow
+      expect([viewer, operator]).toEqual([200, 403])
+      expect([A.length(asViewer), MutableRef.get(asked)]).toEqual([1, []])
+    })
+  )
+
   it.effect(
     "throws away an answer whose reader lost access while it waited",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      vi.stubEnv("MODE", "offline-rehearsal")
       const { actor, electric, prepare, read, signIn, who } = yield* openSite()
       const scope = yield* prepare(dana)
       for (const [lose, status] of [
@@ -424,7 +437,6 @@ describe("the inventory feed", () => {
   it.effect(
     "keeps no copy of any kind of answer and tells no fault's text",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      vi.stubEnv("MODE", "offline-rehearsal")
       const { electric, prepare, read } = yield* openSite()
       const scope = yield* prepare(dana)
       for (const [from, to] of [
@@ -449,7 +461,6 @@ describe("the inventory feed", () => {
   it.effect(
     "answers the relay only with the secret, at the loopback address",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      vi.stubEnv("MODE", "offline-rehearsal")
       const { serve } = yield* openSite()
       const authorization = "Bearer " + secrets.relay
       const cases: ReadonlyArray<{
@@ -483,19 +494,30 @@ describe("the inventory feed", () => {
     })
   )
 
+  // Breaks when the feed follows the offer of offline work: a browser prepared earlier would then read a stale copy.
   it.effect(
-    "is not in an ordinary build, whatever its settings say",
+    "is on a built site that has its settings, whether or not the site takes new files offline",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      for (const { mode, production, statuses } of [
-        { mode: "production", production: true, statuses: [404, 404, 404, 404] },
-        { mode: "offline-rehearsal", production: false, statuses: [404, 404, 404, 404] },
-        { mode: "offline-rehearsal", production: true, statuses: [204, 403, 403, 403] }
+      const absent = [404, 404, 404, 404]
+      const present = [204, 403, 403, 403]
+      for (const { site, production, offline, statuses } of [
+        { site: "no offline work", production: true, offline: undefined, statuses: absent },
+        { site: "no feed", production: true, offline: { offered: true, feed: O.none() }, statuses: absent },
+        {
+          site: "a development server",
+          production: false,
+          offline: { offered: true, feed: O.some(settings) },
+          statuses: absent
+        },
+        { site: "both", production: true, offline: { offered: true, feed: O.some(settings) }, statuses: present },
+        {
+          site: "the feed alone",
+          production: true,
+          offline: { offered: false, feed: O.some(settings) },
+          statuses: present
+        }
       ]) {
-        vi.stubEnv("MODE", mode)
-        const app = feedRoutes({
-          production,
-          offlinePreview: { origin: O.some(origin), feed: O.some(settings), sharing: false }
-        }).pipe(
+        const app = feedRoutes({ production, offline }).pipe(
           Layer.provide(FetchHttpClient.layer),
           Layer.provide(BetterAuthTest.signedOut),
           Layer.provide(Layer.mock(MemberDirectory)({})),
@@ -517,7 +539,7 @@ describe("the inventory feed", () => {
           (request) => serve(request),
           { concurrency: 1 }
         )
-        expect([mode, production, A.map(answers, ({ status }) => status)]).toEqual([mode, production, statuses])
+        expect([site, A.map(answers, ({ status }) => status)]).toEqual([site, statuses])
       }
     })
   )

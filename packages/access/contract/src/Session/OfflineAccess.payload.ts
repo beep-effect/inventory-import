@@ -1,5 +1,5 @@
 /**
- * The local rehearsal signs the exact UTF-8 payload. Pin the public key on preparation and verify before decoding.
+ * The server signs the exact UTF-8 payload. Pin the public key on preparation and verify before decoding.
  *
  * @packageDocumentation
  */
@@ -51,7 +51,7 @@ export declare namespace OfflineRequest {
 const checked = {
   ...handles,
   version: S.Literal(1).pipe(S.annotateKey({ description: "Signed payload version" })),
-  origin: S.NonEmptyString.pipe(S.annotateKey({ description: "The exact preview origin" })),
+  origin: S.NonEmptyString.pipe(S.annotateKey({ description: "The site's exact origin" })),
   checkedAt: S.DateTimeUtcFromMillis.pipe(S.annotateKey({ description: "Server time of the check" }))
 }
 
@@ -60,8 +60,9 @@ const checked = {
  *
  * **Details**
  *
- * A grant or explicit removal. All wire times are Unix milliseconds. A grant without `feed` offers no inventory feed, and
- * one without `sharing` lets nothing be sent from the device.
+ * A grant or explicit removal. All wire times are Unix milliseconds. A grant without `feed` offers no inventory feed. One
+ * with `noNewFiles` lets the person finish the file they have and start no other, so a grant that says nothing of it lets
+ * them start one.
  *
  * @see {@link OfflineClaim.Encoded} for the signed JSON fields
  *
@@ -80,10 +81,10 @@ export const OfflineClaim = S.TaggedUnion({
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
       S.annotateKey({ description: "Whether the server offers the inventory feed" })
     ),
-    sharing: S.Boolean.pipe(
+    noNewFiles: S.Boolean.pipe(
       S.withConstructorDefault(Effect.succeed(false)),
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
-      S.annotateKey({ description: "Whether a draft prepared offline may be shared" })
+      S.annotateKey({ description: "Whether the site has stopped taking new files offline" })
     )
   },
   Removed: checked
@@ -127,7 +128,7 @@ export declare namespace OfflineClaim {
       readonly deadline: number
       readonly role: Role.Encoded
       readonly feed?: boolean
-      readonly sharing?: boolean
+      readonly noNewFiles?: boolean
     }
   }
 

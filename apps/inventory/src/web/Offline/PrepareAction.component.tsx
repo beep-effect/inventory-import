@@ -1,5 +1,5 @@
 /**
- * Prepare one browser for an editor and show the verified offline deadline.
+ * The press that prepares this browser, or renews what it has, and the verified deadline that follows.
  *
  * @packageDocumentation
  */
@@ -7,22 +7,24 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import type * as Atom from "effect/reactivity/Atom"
 
 import type { MemberKey } from "@inventory/kernel/Member"
 import { Button } from "@inventory/ui/components/button"
 
 import { Deadline } from "./Deadline.component.tsx"
-import { prepareBrowser } from "./Prepare.atoms.ts"
+import type { Preparation } from "./Enrollment.browser.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 
 /**
- * The selected member and their current permission to prepare files.
+ * The selected member, what the press runs for them and its label.
  *
  * @category models
  */
 export interface PrepareActionProps {
   readonly member: MemberKey
-  readonly viewer: boolean
+  readonly label: string
+  readonly request: Atom.AtomResultFn<MemberKey, Preparation, OfflineRefusal>
 }
 
 /**
@@ -30,10 +32,9 @@ export interface PrepareActionProps {
  *
  * @category constructors
  */
-export function PrepareAction({ member, viewer }: PrepareActionProps) {
-  const start = useAtomSet(prepareBrowser)
-  const status = useAtomValue(prepareBrowser)
-  if (viewer) return <p>Ask for edit access to prepare a new file.</p>
+export function PrepareAction({ label, member, request }: PrepareActionProps) {
+  const start = useAtomSet(request)
+  const status = useAtomValue(request)
   if (status.waiting) return <Button disabled>Checking storage and offline files…</Button>
   const failure = AsyncResult.error(status)
   if (AsyncResult.isSuccess(status) && status.value.access.row.member === member)
@@ -56,7 +57,7 @@ export function PrepareAction({ member, viewer }: PrepareActionProps) {
   return (
     <>
       {O.isSome(failure) ? <p role="alert">{OfflineRefusal.explain(failure.value)}</p> : null}
-      <Button onClick={() => start(member)}>Prepare this browser</Button>
+      <Button onClick={() => start(member)}>{label}</Button>
     </>
   )
 }

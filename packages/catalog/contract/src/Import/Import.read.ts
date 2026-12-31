@@ -60,7 +60,7 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
     rowCount: S.Natural.annotateKey({ description: "Data rows the file was uploaded with", examples: [200] }),
     storedItems: S.Array(ItemFields).annotateKey({
       description:
-        "The organization's items that share a SKU with a row of this file: the review skips a row that says the same, and asks about one that says something else"
+        "The organization's items whose SKU stands in a cell of this file, whichever column it is in: the review skips a row that says the same, and asks about one that says something else. An item stored under a SKU that only a person typed is not among them, and `progress` counts that row as one that cannot be imported"
     }),
     mapping: S.Array(ColumnMatch).annotateKey({ description: "Which file column fills each field, and how" }),
     choices: S.Array(MappingChoice).annotateKey({ description: "The matches people made, as the review takes them" }),

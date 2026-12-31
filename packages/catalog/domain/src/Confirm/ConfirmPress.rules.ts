@@ -17,14 +17,17 @@ import * as Schedule from "effect/Schedule"
 import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
+import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { reviewDraft } from "../Draft/DraftReview.rules.ts"
+import type { DraftCompared } from "../Draft/DraftStore.port.ts"
 import { DraftStore } from "../Draft/DraftStore.port.ts"
 import type { DraftRead } from "../Draft/values/DraftRead.value.ts"
 import type { ImportNotFound } from "../Import/Import.rejection.ts"
+import type { ReviewedImport } from "../Import/ImportCommands.port.ts"
 import { notThere } from "../Import/ImportReader.rules.ts"
 import * as ConfirmImport from "../Import/commands/ConfirmImport.command.ts"
 import { ItemsStillBeingWritten } from "../Import/commands/TakeBackImport.command.ts"
@@ -68,46 +71,54 @@ export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* 
   )
 })
 
-/**
- * What a confirm would do now, as the plan reads it: the rows `DraftRows` has written, reviewed with the facts and
- * what they are compared against, and that review's digest. The plan's builder and the view's press read it through
- * this one function, so a screen shown the view's digest is refused only when something changed in between. The items
- * are read once, with their versions, so what is staged of an item is what its row was compared with.
- */
-const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
+/** The rows `DraftRows` has written, reviewed once with the facts and what they are compared against. */
+const readReviewed = Effect.fn("Confirm.readReviewed")(function* (input: {
   readonly importId: ImportKey
 }): Effect.fn.Return<
-  {
-    readonly written: DraftRead
-    readonly current: Review
-    readonly picture: ReadonlyArray<ConfirmPictureRow>
-    readonly digest: Digest
-    readonly compared: ReadonlyArray<VersionedItem>
-  },
+  ReturnType<typeof reviewDraft> & { readonly written: DraftRead; readonly compared: DraftCompared },
   StorageUnavailable,
   DraftStore
 > {
   const drafts = yield* DraftStore
   const written = yield* drafts.read(input.importId)
   const facts = yield* drafts.facts(input.importId)
-  const matched = yield* drafts.compared({ importId: input.importId })
-  const { current } = reviewDraft({ written, facts, compared: matched })
-  const picture = confirmPicture({ rows: current.rows, storedItems: A.map(matched.versioned, (item) => item.stored) })
-  const digest = yield* digestOf(picture)
-  return { written, current, picture, digest, compared: matched.versioned }
+  const compared = yield* drafts.compared({ importId: input.importId })
+  return { ...reviewDraft({ written, facts, compared }), written, compared }
 })
 
+/** What a confirm of the review would do: its rows, with the stored items they were compared with. */
+const pictureOf = (input: {
+  readonly current: Review
+  readonly compared: Pick<DraftCompared, "versioned">
+}): ReadonlyArray<ConfirmPictureRow> =>
+  confirmPicture({ rows: input.current.rows, storedItems: A.map(input.compared.versioned, (item) => item.stored) })
+
 /**
- * What a press of the import names now: the last change `DraftRows` has written of it, and the digest of what a
- * confirm would do (`readPicture`). The server answers it with the import's view; the screen sends it back.
+ * An import reviewed as a confirm would be planned from now, by the one read the plan's builder makes too, so a screen
+ * shown this review is refused only when something changed in between. An import the store holds no file for fails: a
+ * review of no file would tell the person their file is empty.
  *
  * @category programs
  */
-export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: {
+export const reviewedImport = Effect.fn("Confirm.reviewedImport")(function* (input: {
   readonly importId: ImportKey
-}): Effect.fn.Return<{ readonly seen: Change; readonly shown: Digest }, StorageUnavailable, DraftStore> {
-  const { written, digest } = yield* readPicture(input)
-  return { seen: written.place.change, shown: digest }
+}): Effect.fn.Return<ReviewedImport, StorageUnavailable, DraftStore> {
+  const { written, compared, choices, decisions, current } = yield* readReviewed(input)
+  if (O.isNone(compared.table)) return yield* StorageUnavailable.make({ during: "Read" })
+  return { change: written.place.change, table: compared.table.value, compared, choices, decisions, current }
+})
+
+/**
+ * What a press on the review names: the last change its stored rows had reached, and the digest of what a confirm
+ * would do. The server answers it with the import's view, and the screen sends it back.
+ *
+ * @category programs
+ */
+export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (
+  reviewed: Pick<ReviewedImport, "change" | "compared" | "current">
+): Effect.fn.Return<PressPicture> {
+  const shown = yield* digestOf(pictureOf(reviewed))
+  return PressPicture.make({ seen: reviewed.change, shown })
 })
 
 /**
@@ -216,9 +227,11 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
         ...input,
         readPlace: Effect.map(drafts.read(input.importId), (read) => read.place.change)
       })
-      const { written, current, picture, digest, compared } = yield* readPicture(input).pipe(
-        Effect.provideService(DraftStore, drafts)
-      )
+      const reviewed = yield* readReviewed(input).pipe(Effect.provideService(DraftStore, drafts))
+      const { written, current } = reviewed
+      const compared = reviewed.compared.versioned
+      const picture = pictureOf(reviewed)
+      const digest = yield* digestOf(picture)
       const names = yield* Effect.forEach(
         A.dedupe(A.map(written.decisions, (row) => row.by)),
         (by) => Effect.map(input.readAuthor(by), (name) => Tuple.make(by, name)),
