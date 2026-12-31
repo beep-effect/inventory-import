@@ -14,7 +14,7 @@ import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { servedInChromium, step } from "./Journey.service.ts"
+import { servedInChromium, step, withinLimit } from "./Journey.service.ts"
 
 const dana = /^Dana Whitfield\. Settings, theme and sign out$/
 
@@ -96,7 +96,9 @@ const play = Effect.gen(function* () {
  *
  * @category commands
  */
-export const browserAccountsCommand = Command.make("browser-accounts", {}, () => play.pipe(Effect.scoped)).pipe(
+export const browserAccountsCommand = Command.make("browser-accounts", {}, () =>
+  withinLimit({ name: "browser-accounts", play })
+).pipe(
   Command.withDescription("Switch between two accounts and sign out of the shared browser"),
   example({ words: "", does: "Signs in two synthetic accounts and verifies the stale tab and independent browser" })
 )

@@ -10,6 +10,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
@@ -19,6 +20,8 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
@@ -28,6 +31,7 @@ import { runEvidence } from "../src/commands/Journey/ImportSample.command.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import type { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
+import { closing, step, withinLimit } from "../src/commands/Journey/Journey.service.ts"
 import { onlyRecheck, trafficOf } from "../src/commands/Journey/OfflineBrowser.task.ts"
 import type { SharingPurpose } from "../src/commands/Journey/SharingRequest.rules.ts"
 import { purposeOf, uploadOf, workOf } from "../src/commands/Journey/SharingRequest.rules.ts"
@@ -225,6 +229,35 @@ describe("journey, run through its command line", () => {
   )
 })
 
+// Breaks when a hang runs until the job is ended, or when a page that never closes holds the failure back.
+it.effect(
+  "ends a journey that hangs, though its page never says it closed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    // A stream nobody closes: the wait for its end never settles, as a frozen page's does not.
+    const hung = new ReadableStream<never>().getReader()
+    const said = yield* TestConsole.make
+    const played = yield* withinLimit({
+      name: "import-series",
+      play: Effect.addFinalizer(() => closing(() => hung.closed)).pipe(
+        Effect.andThen(step("The second tab did not open.")(() => hung.closed))
+      )
+    }).pipe(Effect.result, Effect.provideService(Console.Console, said), Effect.forkChild)
+    yield* TestClock.adjust("359 seconds")
+    expect(played.pollUnsafe()).toBeUndefined()
+    yield* TestClock.adjust("1 second")
+    yield* TestClock.adjust("10 seconds")
+    const ended = yield* Fiber.join(played)
+    assertFailure(
+      ended,
+      CommandFailed.make({
+        message: "import-series FAIL  It did not end within 6 minutes."
+      })
+    )
+    const errors = yield* said.errorLines
+    expect(errors).toContain("Cut off while waiting on this step: The second tab did not open.")
+  })
+)
+
 describe("the two-reviewer undo notice", () => {
   it("rejects a notice naming the untouched row even when both reviewers see the right values", () => {
     const changed = { marcusDate: true, groupFix: true, namesMarcus: true }
@@ -275,16 +308,20 @@ it.effect(
       }
     }
     const folder = yield* runEvidence(root)
+    const said = yield* TestConsole.make
     const interrupted = yield* beginEvidence(folder).pipe(
       Effect.flatMap((mark) => mark("Confirmation dialog")),
       Effect.andThen(Effect.interrupt),
       Effect.scoped,
+      Effect.provideService(Console.Console, said),
       Effect.forkChild()
     )
     yield* Fiber.await(interrupted)
     const record = yield* fs.readFileString(`${folder}/record.json`)
     expect(record).toContain("INTERRUPTED")
     expect(record).toContain("Confirmation dialog")
+    const errors = yield* said.errorLines
+    expect(errors).toEqual(["Cut off after this step: Confirmation dialog"])
   }, built(NodeServices.layer))
 )
 

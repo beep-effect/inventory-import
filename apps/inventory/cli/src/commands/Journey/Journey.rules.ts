@@ -45,6 +45,14 @@ export const catalogOrigin = (said: string): O.Option<string> =>
 export const serverLimit = "180 seconds"
 
 /**
+ * How long a whole journey may take, its server's start included. The longest takes under three minutes on a hosted
+ * runner, and a job of two journeys is ended after fifteen, so a slow runner still finishes and two hangs are still told.
+ *
+ * @category constants
+ */
+export const journeyLimit = "6 minutes"
+
+/**
  * The failure kept for what a page threw, written as `Formatter.format` writes it (`Error: ...`).
  *
  * @category rules

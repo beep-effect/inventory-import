@@ -13,7 +13,7 @@ import type { Page } from "playwright-core"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { Journey, step } from "./Journey.service.ts"
+import { Journey, step, withinLimit } from "./Journey.service.ts"
 
 const accountMenu = /\. Settings, theme and sign out$/
 const marcus = /^Marcus Oyelaran\. Settings, theme and sign out$/
@@ -113,7 +113,9 @@ const play = Effect.gen(function* () {
  *
  * @category commands
  */
-export const browserHandoffCommand = Command.make("browser-handoff", {}, () => play.pipe(Effect.scoped)).pipe(
+export const browserHandoffCommand = Command.make("browser-handoff", {}, () =>
+  withinLimit({ name: "browser-handoff", play })
+).pipe(
   Command.withDescription("Hand an Inventory session to another browser and verify that reuse is refused"),
   example({
     words: "",

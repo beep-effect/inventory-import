@@ -21,7 +21,7 @@ import type { Browser, Page } from "playwright-core"
 
 import { CheckFailed, CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { Journey, journeyFailures, step } from "./Journey.service.ts"
+import { Journey, closing, journeyFailures, step, withinLimit } from "./Journey.service.ts"
 import type { Trial } from "./UiVerification.rules.ts"
 import { compareControls } from "./UiVerification.rules.ts"
 
@@ -157,7 +157,9 @@ const observe = Effect.fn("journey.uiVerification.observe")(
   }): Effect.fn.Return<Observation, CommandFailed, Scope.Scope> {
     const page = yield* Effect.acquireRelease(
       step("page unavailable")(() => browser.newPage({ viewport })),
-      (page) => Effect.promise(() => page.close())
+      (page) => closing(() => page.close()),
+      // Opening has no limit of its own, and the journey's cannot end an acquire that may not be interrupted.
+      { interruptible: true }
     )
     page.setDefaultTimeout(5000)
     const mount = step("fixture failed to mount")
@@ -180,7 +182,7 @@ const { BrowserMissing, StepThrew } = journeyFailures({
   name: "ui-verification",
   stepMessage: () => "MISSING Chromium launch"
 })
-const verify = Effect.gen(function* () {
+const play = Effect.gen(function* () {
   const journey = yield* Journey
   const executable = yield* journey.browser
   const browser = yield* journey.launched(executable)
@@ -212,7 +214,8 @@ const verify = Effect.gen(function* () {
     `Required: ${result.required ? "PASS" : "FAIL"}\nAdvisory geometry: ${result.advisory ? "PASS" : "CHECK ABOVE"}`
   )
   if (!result.required) return yield* CheckFailed.make({})
-}).pipe(Effect.scoped, Effect.catchTags({ BrowserMissing, StepThrew }))
+})
+const verify = withinLimit({ name: "ui-verification", play }).pipe(Effect.catchTags({ BrowserMissing, StepThrew }))
 
 /**
  * Verify expected controls, keyboard access and agent policy, with advisory geometry.
