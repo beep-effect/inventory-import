@@ -657,3 +657,59 @@ it.effect(
     expect([page.holding(), page.isOut(4)]).toEqual([0, false])
   })
 )
+
+/** The review asked for by itself hangs, and so does the next: how many more left in each wait, until one lands. */
+const hangsTwice = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<ReadonlyArray<number>> {
+  const askedIn = Effect.fnUntraced(function* (seconds: number): Effect.fn.Return<number> {
+    const before = page.asked()
+    yield* TestClock.adjust(Duration.seconds(seconds))
+    yield* settle
+    return page.asked() - before
+  })
+  expect(said(page)).toEqual({ notSaved: 0, holding: 1, isOut: true, sent: 1 })
+  const waits = yield* Effect.forEach([179, 1, 179, 1], askedIn, { concurrency: 1 })
+  expect(page.holding()).toBe(1)
+  yield* page.landLast
+  expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: true, sent: 1 })
+  return [...waits, yield* askedIn(600)]
+})
+
+it.effect(
+  "is asked for again, 3 minutes later each time, where the one asked for after a read that was ended hangs too",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* page.pressed(2)
+    yield* TestClock.adjust("60 seconds")
+    yield* settle
+    const asked = page.asked()
+    yield* TestClock.adjust("30 seconds")
+    yield* settle
+    expect(page.asked() - asked).toBe(1)
+    // Breaks when a review that is out ends the wait for good: Import is held until the person presses again.
+    // Breaks when the wait does not start over: the second one that hangs is the last.
+    const waits = yield* hangsTwice(page)
+    expect(waits).toEqual([0, 1, 0, 1, 0])
+  })
+)
+
+it.effect.each([
+  ["met a fault the server does not name", serverBroke],
+  ["lost its connection", O.none()]
+] as const)(
+  "is asked for again, 3 minutes later each time, where the save's own read %s and the one after it hangs",
+  Effect.fnUntraced(function* ([, failure]): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* cutOff(page)
+    if (!O.isOption(failure)) yield* Ref.set(page.failure, failure)
+    yield* page.pressed(2)
+    yield* page.landLast
+    // The read tries a lost connection once more at once.
+    if (O.isOption(failure)) yield* page.landLast
+    yield* Ref.set(page.lost, false)
+    // Breaks as above.
+    const waits = yield* hangsTwice(page)
+    expect(waits).toEqual([0, 1, 0, 1, 0])
+  })
+)

@@ -865,27 +865,40 @@ const isRefusedRead = (review: AsyncResult.AsyncResult<ReviewRead, unknown>): bo
     O.exists(P.some([ImportNotFound.is, NotPermitted.is, NotSignedIn.is]))
   )
 
-/** Whether a saved act waits for a review and nothing is asking for one. */
-const standsUnreadOf = perKey((id: ImportId) =>
-  Atom.readable((get) => {
+/**
+ * The longest a saved act waits for one request of the page's own before the review is asked for again. That request has
+ * no limit of its own, so a server that always needs longer than a save's own read is given is still read here.
+ */
+const longestAskedAnswer = Duration.minutes(3)
+
+/** How long a saved act waits before the review is asked for again, or none where no act waits or asking is no use. */
+const asksAgainAfterOf = perKey((id: ImportId) =>
+  Atom.readable((get): O.Option<Duration.Duration> => {
+    const isUnread = A.some(get(keptQueue(id)), ReviewActEntry.guards.Saved) && !get(holdsReviewsOf(id))
+    if (!isUnread) return O.none()
     const review = get(importReviewOf(id))
-    const isAsked = review.waiting || get(holdsReviewsOf(id))
-    return !isAsked && !isRefusedRead(review) && A.some(get(keptQueue(id)), ReviewActEntry.guards.Saved)
+    if (review.waiting) return O.some(longestAskedAnswer)
+    return isRefusedRead(review) ? O.none() : O.some(waitsAtMost)
   })
 )
 
 /**
- * While a saved act waits for a review, asks for one `waitsAtMost` after the last ended, however that one failed. The
- * read's own `back` gives up on an answer it cannot read and on a fault the server does not name, and Import would then
- * wait for good. Where `back` waits too, the first to ask ends the other's wait: the review is then out.
+ * While a saved act waits for a review, asks for one `waitsAtMost` after the last ended, however that one failed, and
+ * `longestAskedAnswer` after one left that has not ended. The read's own `back` gives up on an answer it cannot read and
+ * on a fault the server does not name, and Import would then wait for good. Where `back` waits too, the first to ask
+ * ends the other's wait: the review is then out. Asking again while one is out ends that one and changes nothing here,
+ * so the wait starts over by itself.
  */
 const askedUntilReadBack = perKey((id: ImportId) =>
   apiRuntime.atom((get) =>
-    get(standsUnreadOf(id))
-      ? Effect.sleep(waitsAtMost).pipe(
-          Effect.andThen(Effect.sync(() => askReviewAgain({ registry: get.registry, id })))
+    O.match(get(asksAgainAfterOf(id)), {
+      onNone: () => Effect.void,
+      onSome: (wait) =>
+        Effect.sleep(wait).pipe(
+          Effect.andThen(Effect.sync(() => askReviewAgain({ registry: get.registry, id }))),
+          Effect.forever
         )
-      : Effect.void
+    })
   )
 )
 
