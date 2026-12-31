@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -16,7 +17,7 @@ import * as Stream from "effect/Stream"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { coveredAfter, matchingOf, undoneAt } from "@inventory/catalog-domain/Delivery/ReviewBasis.rules"
-import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
+import { DecisionStep, latestChange } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
@@ -210,17 +211,37 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
 })
 
 /**
+ * The member's Undo and Redo offers, and how far the answer they came in reaches.
+ *
+ * @category models
+ */
+export interface ReviewHistoryRead {
+  readonly stacks: ReviewHistory
+  /** The change of the member's newest act the answer holds, offered or not: 0 for none. */
+  readonly reaches: number
+}
+
+/**
  * Read the member's recorded Undo and Redo offers in display order, once the model has the writes of `atLeast`.
+ *
+ * **Gotchas**
+ *
+ * An answer can lack a write of `atLeast`. The model's history stops before a group act whose rows have not arrived,
+ * and those come on the group's own stream, which the receipt of a later act does not name. `reaches` says whether the
+ * act is in.
  *
  * @category programs
  */
 export const readReviewHistory = (
   input: Pick<Input, "client" | "importId"> & { readonly atLeast: Commits }
-): Effect.Effect<ReviewHistory, StepsError | GroupReadError | S.SchemaError> =>
+): Effect.Effect<ReviewHistoryRead, StepsError | GroupReadError | S.SchemaError> =>
   myStepPages(input).pipe(
     Stream.runFoldEffect(
-      () => ReviewHistory.make({ undo: [], redo: [] }),
-      Effect.fnUntraced(function* (stacks, entries): Effect.fn.Return<ReviewHistory, GroupReadError | S.SchemaError> {
+      (): ReviewHistoryRead => ({ stacks: ReviewHistory.make({ undo: [], redo: [] }), reaches: 0 }),
+      Effect.fnUntraced(function* (
+        { stacks, reaches },
+        entries
+      ): Effect.fn.Return<ReviewHistoryRead, GroupReadError | S.SchemaError> {
         const offered = A.filter(entries, (step) => step.inForce || step.redo)
         const groups = yield* groupActs({
           ...input,
@@ -252,10 +273,13 @@ export const readReviewHistory = (
             A.filter(kept, (shown) => shown.inForce === inForce),
             ({ step }) => step
           )
-        return ReviewHistory.make({
-          undo: A.appendAll(stacks.undo, stackOf(true)),
-          redo: A.appendAll(stacks.redo, stackOf(false))
-        })
+        return {
+          stacks: ReviewHistory.make({
+            undo: A.appendAll(stacks.undo, stackOf(true)),
+            redo: A.appendAll(stacks.redo, stackOf(false))
+          }),
+          reaches: A.reduce(entries, reaches, (newest, step) => Num.max(newest, latestChange(step)))
+        }
       })
     )
   )

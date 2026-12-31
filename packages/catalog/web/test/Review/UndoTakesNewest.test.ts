@@ -82,6 +82,61 @@ it.effect(
   })
 )
 
+it.effect(
+  "takes back the decision the person made in another tab while the last save here was read back",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* row3Out
+    yield* page.pressed(2)
+    yield* page.decidedInOtherTab(4)
+    yield* page.land
+    yield* page.land
+    yield* page.land
+    expect(page.offered()).toEqual(O.some(3))
+    yield* page.undone
+    yield* page.land
+    yield* page.land
+    yield* page.land
+    expect({ ...isOut(page), row4: page.isOut(4) }).toEqual({ row2: true, row3: true, row4: false })
+  })
+)
+
+it.effect(
+  "takes back the decision before one a colleague replaced while its save was read back",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* row3Out
+    yield* page.pressed(2)
+    yield* page.putBackByColleague({ row: 2, saw: 2 })
+    yield* page.land
+    yield* page.land
+    yield* page.land
+    expect(page.offered()).toEqual(O.some(1))
+    yield* page.undone
+    yield* page.land
+    yield* page.land
+    yield* page.land
+    expect(isOut(page)).toEqual({ row2: false, row3: false })
+  })
+)
+
+it.effect(
+  "offers nothing while the history stops before a group whose rows are on their way, and the last decision after",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* row3Out
+    yield* Ref.set(page.historyThrough, 1)
+    yield* page.decidedInOtherTab(4)
+    yield* page.land
+    yield* page.land
+    yield* page.pressed(2)
+    yield* page.land
+    yield* page.land
+    expect(page.offered()).toEqual(O.none())
+    yield* Ref.set(page.historyThrough, Infinity)
+    yield* page.rowsArrive
+    yield* page.land
+    expect(page.offered()).toEqual(O.some(3))
+  })
+)
+
 it.effect.each([
   { how: "could not be read", answer: answerUnreadable, wait: Duration.seconds(30) },
   { how: "hangs", answer: Effect.never, wait: Duration.minutes(3) }

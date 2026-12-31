@@ -99,27 +99,26 @@ interface SavedAct {
 
 const newestSavedOf = perKey((_id: ImportId) => Atom.make<SavedAct>({ change: 0, commits: [] }).pipe(Atom.keepAlive))
 
-/** The steps the member can undo and redo on an import, as the model has them, and the saved act they surely hold. */
+/** The steps the member can undo and redo on an import, as the model has them, and how far they reach. */
 const reviewHistoryOf = perKey((id: ImportId) =>
   catalogModel.queried(
-    (client, { registry }) => {
-      const { change, commits } = registry.get(newestSavedOf(id))
-      return readReviewHistory({ client, importId: id, atLeast: commits }).pipe(
-        Effect.map((stacks) => ({ stacks, holds: change }))
-      )
-    },
+    (client, { registry }) =>
+      readReviewHistory({ client, importId: id, atLeast: registry.get(newestSavedOf(id)).commits }),
     { keep: "Page", reactivityKeys: catalogKeys.importRead(id) }
   )
 )
 
 const nothingOffered = ReviewHistory.make({ undo: [], redo: [] })
 
-/** The history where it holds the newest act this tab saved. */
+/**
+ * The history where it holds the newest act this tab saved, as its own steps show. That it was asked for with the act's
+ * receipt is not enough: it still stops before a group act whose rows are on their way.
+ */
 const heldHistoryOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
     get(reviewHistoryOf(id)).pipe(
       AsyncResult.value,
-      O.filter(({ holds }) => holds >= get(newestSavedOf(id)).change)
+      O.filter(({ reaches }) => reaches >= get(newestSavedOf(id)).change)
     )
   )
 )
@@ -166,7 +165,7 @@ interface BesideAsked {
   readonly count: number
   /** The change the review on screen held as they were last asked for: their answers hold every act up to it. */
   readonly holds: number
-  /** The change up to which the undo history last asked for surely holds every act. */
+  /** The change up to which the undo history last asked for holds every act, where it holds this tab's newest one. */
   readonly history: number
   /** Whether they are asked for once the review that is out has ended. */
   readonly afterReview: boolean
@@ -210,13 +209,18 @@ export const savedBeside = ({ registry, id, ...saved }: PageImport & SavedAct): 
   askHistory({ registry, id })
 }
 
-/** Asks for the undo history unless the one asked for last holds every act up to a change and has not failed. */
-const askHistoryUpTo = ({ registry, id, change }: PageImport & { readonly change: number }): void => {
+/** Whether the undo history asked for last has ended with no use: it failed, or lacks the newest act this tab saved. */
+const historyFellShort = ({ registry, id }: PageImport): boolean => {
   const history = reviewHistoryOf(id)
-  const hasFailed =
-    registry.getNodes().has(history) &&
-    registry.get(history).pipe((read) => AsyncResult.isFailure(read) && !read.waiting)
-  if (hasFailed || MutableRef.get(registry.get(besideAskedOf(id))).history < change) askHistory({ registry, id })
+  if (!registry.getNodes().has(history)) return false
+  const read = registry.get(history)
+  return !read.waiting && (AsyncResult.isFailure(read) || O.isNone(registry.get(heldHistoryOf(id))))
+}
+
+/** Asks for the undo history unless the one asked for last holds every act up to a change, or is to hold it. */
+const askHistoryUpTo = ({ registry, id, change }: PageImport & { readonly change: number }): void => {
+  if (historyFellShort({ registry, id }) || MutableRef.get(registry.get(besideAskedOf(id))).history < change)
+    askHistory({ registry, id })
 }
 
 /** Asks for the import's view now, and for the undo history where the last one may lack an act up to a change. */
@@ -275,7 +279,11 @@ interface ActHeard extends PageImport {
   readonly sending: Atom.Atom<boolean>
 }
 
-/** Asks for both for an act heard, once this tab sends nothing, unless a request since then answers for the act. */
+/**
+ * Asks for both for an act heard, once this tab sends nothing. Where the view was asked for since then, or is about to
+ * be, only the undo history is asked for, and only where the last one may lack the act: a save asks for its history
+ * before its review is read, so the request for the view after it says nothing of an act heard in between.
+ */
 const besideAfterAct = apiRuntime.fn<ActHeard>()(
   ({ registry, id, change, count, sending }) =>
     waitUntil({ registry, atom: sending, ready: (isSending) => !isSending }).pipe(
@@ -283,8 +291,8 @@ const besideAfterAct = apiRuntime.fn<ActHeard>()(
       Effect.andThen(
         Effect.sync(() => {
           const asked = MutableRef.get(registry.get(besideAskedOf(id)))
-          if (asked.afterReview || asked.count > count || asked.holds >= change) return
-          askBesideUpTo({ registry, id, change })
+          const isViewAsked = asked.afterReview || asked.count > count || asked.holds >= change
+          return isViewAsked ? askHistoryUpTo({ registry, id, change }) : askBesideUpTo({ registry, id, change })
         })
       )
     ),
@@ -298,9 +306,11 @@ const besideAfterAct = apiRuntime.fn<ActHeard>()(
  * **Details**
  *
  * An act of this tab is heard while its save is still being read back, and that save asks for both: so an act heard
- * while this tab sends waits until the sending stops, and is asked for then only where no request has left since. A
- * group's act is heard twice under one number; the second time is answered for by a request that left after a review
- * holding that number. A save that hangs holds an act back for `waitsAtMost` and no longer.
+ * while this tab sends waits until the sending stops. The view is asked for then only where no request for it has left
+ * since, and the history only where the one asked for last may lack the act: one of another tab or person, heard after
+ * this tab's save had asked for its own. A group's act is heard twice under one number; the second time is answered for
+ * by a request that left after a review holding that number, unless the history that came lacks this tab's own act. A
+ * save that hangs holds an act back for `waitsAtMost` and no longer.
  *
  * @category programs
  */

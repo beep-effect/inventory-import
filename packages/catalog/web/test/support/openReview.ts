@@ -24,6 +24,7 @@ import * as Socket from "effect/socket/Socket"
 import { RowPlace } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { latestChange } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { notThere } from "@inventory/catalog-domain/Import/ImportReader.rules"
@@ -86,6 +87,7 @@ export const browser = Effect.gen(function* () {
   const { storage } = yield* installTabStorage()
   const world = yield* modelWorld({ importId, table: emptyTable, owner: ana, members: [ana, ben] })
   const sender = yield* world.memberAs(ana)
+  const otherTab = yield* world.memberAs(ana)
   const colleague = yield* world.memberAs(ben)
   const refusing = yield* Ref.make(false)
   const lost = yield* Ref.make(false)
@@ -99,6 +101,7 @@ export const browser = Effect.gen(function* () {
   const unheard = yield* Ref.make(false)
   const historyAnswers = yield* Ref.make<Effect.Effect<void, Effect.Error<StepsCall>>>(Effect.void)
   const historyBehind = yield* Ref.make(false)
+  const historyThrough = yield* Ref.make(Infinity)
   let histories = 0
   const rowsArrive = yield* Deferred.make<void>()
   const out: Array<{ readonly lands: Deferred.Deferred<void>; readonly ended: Deferred.Deferred<void> }> = []
@@ -141,7 +144,9 @@ export const browser = Effect.gen(function* () {
         const isBehind =
           (yield* Ref.get(historyBehind)) &&
           !O.exists(O.fromNullishOr(asked[1]?.atLeast), (saves) => A.isArrayNonEmpty(A.ensure(saves)))
-        return isBehind ? Struct.assign(page, { entries: A.drop(page.entries, 1) }) : page
+        const through = yield* Ref.get(historyThrough)
+        const reached = A.filter(page.entries, (step) => latestChange(step) <= through)
+        return Struct.assign(page, { entries: isBehind ? A.drop(reached, 1) : reached })
       }),
       { pages: sender.MySteps.pages, entries: sender.MySteps.entries }
     ),
@@ -207,22 +212,26 @@ export const browser = Effect.gen(function* () {
       ({ lands, ended }) => Deferred.succeed(lands, undefined).pipe(Effect.andThen(Deferred.await(ended))),
       { concurrency: 1, discard: true }
     ).pipe(Effect.andThen(settle))
-  const byColleague = Effect.fnUntraced(function* ({
+  const decidedBy = Effect.fnUntraced(function* ({
+    client,
+    tab,
     row,
     saw,
     sawUndone,
     flags
   }: {
+    readonly client: typeof colleague
+    readonly tab: string
     readonly row: number
     readonly saw: number
     readonly sawUndone: number
     readonly flags: string
   }): Effect.fn.Return<void> {
-    yield* colleague
+    yield* client
       .DecideRow({
         importId,
         row: RowId.make(`row-${row}`),
-        step: `ben-${row}-${saw}`,
+        step: `${tab}-${row}-${saw}`,
         sawGroup: 0,
         covered: false,
         asItReads: false,
@@ -238,6 +247,8 @@ export const browser = Effect.gen(function* () {
       .pipe(Effect.orDie)
     yield* heard
   })
+  const byColleague = (act: Omit<Parameters<typeof decidedBy>[0], "client" | "tab">) =>
+    decidedBy({ ...act, client: colleague, tab: "ben" })
   const model = {
     refusing,
     /** While true, no review's answer arrives: the connection is lost, or what `failure` says instead. */
@@ -253,6 +264,11 @@ export const browser = Effect.gen(function* () {
     historyAnswers,
     /** While true, a history asked for without a save's receipt is from before the newest step. */
     historyBehind,
+    /**
+     * The last change the undo history reaches. It stops before a group act whose rows are still on their way, whatever
+     * was saved after it and whichever save it waits for.
+     */
+    historyThrough,
     /** How many times the undo history was asked for. */
     historiesAsked: () => histories,
     /** The rows arrive: each act is heard again under the same number. */
@@ -277,6 +293,9 @@ export const browser = Effect.gen(function* () {
     land: Effect.suspend(() => landing(out)),
     /** Ben leaves a row out, having seen nothing decided on it, and the pages hear of it. */
     decided: (row: number) => byColleague({ row, saw: 0, sawUndone: 0, flags: '{"out":true}' }),
+    /** Ana leaves a row out in another tab of hers, and the pages hear of it. */
+    decidedInOtherTab: (row: number) =>
+      decidedBy({ client: otherTab, tab: "ana-other", row, saw: 0, sawUndone: 0, flags: '{"out":true}' }),
     /** Ben leaves a row out, having seen the decision on it taken back, and the pages hear of it. */
     decidedAfterUndo: (seen: { readonly row: number; readonly sawUndone: number }) =>
       byColleague({ ...seen, saw: 0, flags: '{"out":true}' }),
