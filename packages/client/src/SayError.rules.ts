@@ -959,10 +959,15 @@ const metOf = (error: unknown): O.Option<Met> => {
 export const isUnreadable = (error: unknown): boolean => O.exists(metOf(error), Met.guards.Unreadable)
 
 /**
- * Whether the connection broke an answer off after the server handled its request: of the answers that cannot be read
- * (`isUnreadable`), the ones another try can bring whole. The body may end in the connection's error, or just end: the
- * RPC client then says so in a protocol defect of its own. One over the client's limit and one it could not decode are
- * such defects too, and are not among them: they never arrive.
+ * Whether an answer looks broken off on its way: of the answers that cannot be read (`isUnreadable`), the ones another
+ * try can bring whole. The body may end in the connection's error, or just end: the RPC client then says so in a
+ * protocol defect of its own. One over the client's limit and one it could not decode are such defects too, and are not
+ * among them: they never arrive.
+ *
+ * **Gotchas**
+ *
+ * It says how the answer looks, not that the connection was the cause. An answer of the HTTP client with a success
+ * status the endpoint does not declare counts too, and so does an answer of the model that holds no whole line.
  *
  * @category predicates
  */

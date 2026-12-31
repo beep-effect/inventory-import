@@ -89,7 +89,12 @@
         "body.tag",
         "body.headers",
         "body.payload.input.importId",
-        "body.payload.atLeast"
+        "body.payload.atLeast",
+        "body.payload.atLeast.stream",
+        "body.payload.atLeast.version",
+        "body.payload.atLeast.sig",
+        "body.payload.take",
+        "body.payload.after"
       ],
       "discriminator": {
         "path": "body.tag",
