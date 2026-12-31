@@ -286,9 +286,13 @@ export const spaceReading = Effect.fn("OfflineMeasure.spaceReading")(function* (
     onSome: () => `${folder}/measured.csv`
   })
   if (O.isSome(rows)) {
-    const bytes = yield* syntheticFile({ kind: "Csv", rows: rows.value, full: false, columns: O.none() }).pipe(
-      JourneyFailed.mapError()
-    )
+    const bytes = yield* syntheticFile({
+      kind: "Csv",
+      rows: rows.value,
+      full: false,
+      columns: O.none(),
+      filled: false
+    }).pipe(JourneyFailed.mapError())
     yield* fs.writeFile(path, bytes).pipe(JourneyFailed.mapError())
   }
   const inventory = yield* syntheticInventory({ count: items, matching: false }).pipe(JourneyFailed.mapError())

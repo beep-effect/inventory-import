@@ -58,8 +58,12 @@ export const plainColumns = headings.length
 const upTo = <T>({ count, make }: { readonly count: number; readonly make: (index: number) => T }): ReadonlyArray<T> =>
   count < 1 ? [] : A.makeBy(count, make)
 
+/** Four digits, not the same in the cells beside or below. */
+const shortValue = ({ column, index }: { readonly index: number; readonly column: number }) =>
+  `${1000 + ((index * 7 + column * 131) % 9000)}`
+
 const rowOf =
-  ({ columns, extra }: Pick<Shape, "columns" | "extra">) =>
+  ({ columns, extra, filled }: Omit<Shape, "rows">) =>
   (index: number): ReadonlyArray<string> => {
     const cells = [
       skuOf(index),
@@ -72,23 +76,28 @@ const rowOf =
       "true"
     ]
     const long = extra === 0 ? cells : A.append(cells, letters({ seed: index, length: extra }))
-    return A.appendAll(long, upTo({ count: columns - plainColumns, make: () => "" }))
+    return A.appendAll(
+      long,
+      upTo({ count: columns - plainColumns, make: (column) => (filled ? shortValue({ index, column }) : "") })
+    )
   }
 
 interface Shape {
   readonly rows: number
   /** Letters in each row's description. None: the file has no such column. */
   readonly extra: number
-  /** How many columns there are without the description. Those past the first eight are empty. */
+  /** How many columns there are without the description. Those past the first eight are spare. */
   readonly columns: number
+  /** Whether the spare columns hold a value in every row. */
+  readonly filled: boolean
 }
 
-const recordsOf = ({ columns, extra, rows }: Shape): ReadonlyArray<ReadonlyArray<string>> => [
+const recordsOf = ({ columns, extra, filled, rows }: Shape): ReadonlyArray<ReadonlyArray<string>> => [
   A.appendAll(
     extra === 0 ? headings : A.append(headings, "description"),
     upTo({ count: columns - plainColumns, make: (index) => `spare_${index + 1}` })
   ),
-  ...upTo({ count: rows, make: rowOf({ columns, extra }) })
+  ...upTo({ count: rows, make: rowOf({ columns, extra, filled }) })
 ]
 
 const csv = (shape: Shape): Uint8Array =>
@@ -136,8 +145,10 @@ export interface Wanted {
   readonly kind: MeasuredKind
   readonly rows: number
   readonly full: boolean
-  /** How many columns the file has, eight at least. The further ones are empty. */
+  /** How many columns the file has, eight at least. The further ones are spare. */
   readonly columns: O.Option<number>
+  /** Whether the spare columns hold a short value in every row. Otherwise they are empty. */
+  readonly filled: boolean
 }
 
 /**
@@ -151,6 +162,7 @@ export interface Wanted {
  */
 export const syntheticFile = Effect.fn("OfflineMeasure.syntheticFile")(function* ({
   columns: wanted,
+  filled,
   full,
   kind,
   rows
@@ -158,7 +170,7 @@ export const syntheticFile = Effect.fn("OfflineMeasure.syntheticFile")(function*
   const isCsv = kind === "Csv"
   const columns = O.getOrElse(wanted, () => plainColumns)
   const write = (extra: number) =>
-    isCsv ? Effect.succeed(csv({ rows, extra, columns })) : workbook({ rows, extra, columns })
+    isCsv ? Effect.succeed(csv({ rows, extra, columns, filled })) : workbook({ rows, extra, columns, filled })
   if (!full) return yield* write(0)
   const limit = isCsv ? maxFileBytes.csv : maxFileBytes.xlsx
   const aim = Math.floor(limit * 0.995)
