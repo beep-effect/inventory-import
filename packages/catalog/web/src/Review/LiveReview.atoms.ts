@@ -117,7 +117,7 @@ import { countReviewsLeft, followedReview, importReviewOf } from "../Import/Impo
 import { askedOnce, askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
-import { askBeside, askReviewAgain, heardBeside, reviewHistoryOf } from "./ReviewBeside.atoms.ts"
+import { askBeside, askReviewAgain, heardBeside, reviewHistoryOf, waitsAtMost } from "./ReviewBeside.atoms.ts"
 
 type ReviewRead = WholeReview
 type Registry = AtomRegistry.AtomRegistry
@@ -1165,6 +1165,27 @@ const runQueue = apiRuntime.fn<Input>()(
     )
 
     /**
+     * Let a review that is out land first: a file at the import's limits is reviewed whole for each request, and the
+     * server's memory does not hold two of those at once. A page opened with an act still waiting asks for the review
+     * and sends the act in the same moment. True when the review then on screen holds the act. One that hangs is
+     * waited for no longer than `waitsAtMost`.
+     */
+    const landsWithAct = Effect.fnUntraced(function* (change: number): Effect.fn.Return<boolean> {
+      const review = importReviewOf(id)
+      yield* waitUntil({ registry, atom: review, ready: ({ waiting }) => !waiting }).pipe(
+        Effect.timeoutOption(waitsAtMost)
+      )
+      // An act that changed nothing has no number to look for.
+      return (
+        change > 0 &&
+        registry.get(review).pipe(
+          AsyncResult.value,
+          O.exists(({ place }) => place.change >= change)
+        )
+      )
+    })
+
+    /**
      * Ask for the review that holds a saved act. Whatever comes of it the act is saved: where it fails, the act stays
      * drawn, nothing is said of saving, and the review is asked for again by itself.
      */
@@ -1176,6 +1197,12 @@ const runQueue = apiRuntime.fn<Input>()(
       readonly commits: Receipt["commits"]
     }): Effect.fn.Return<void, never, ModelClient> {
       if (!stillHere()) return
+      const hasLanded = yield* landsWithAct(change)
+      if (!stillHere()) return
+      if (hasLanded) {
+        yield* letGoReadBack({ registry, id, key })
+        return askBeside({ registry, id })
+      }
       const left = countReviewsLeft({ registry, id })
       const read = yield* catalogModel
         .ask((client) => wholeReview({ client, importId: id, atLeast: commits }))

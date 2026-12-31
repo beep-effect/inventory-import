@@ -22,7 +22,7 @@ import { followSuggestionPassOf } from "@inventory/catalog-web/Review/ReviewSugg
 import { settle } from "@inventory/client/TestWorld"
 
 import { importId } from "../support/catalog.ts"
-import { opened, shown } from "../support/openReview.ts"
+import { browser, opened, shown } from "../support/openReview.ts"
 
 beforeEach(() => {
   vi.stubGlobal("window", new EventTarget())
@@ -234,7 +234,7 @@ it.effect(
 )
 
 it.effect(
-  "is asked for again after a save where a request from before it is still out",
+  "is asked for after a save only once a request from before it has landed",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const page = yield* opened
     yield* page.drawn
@@ -242,11 +242,65 @@ it.effect(
     page.registry.refresh(importReviewOf(importId))
     yield* settle
     yield* page.pressed(2)
+    // Breaks when the save's own read leaves beside the one that is out: the server then holds two reviews at once.
+    expect(page.asked()).toBe(2)
+    yield* page.land
+    // That one left before the act, so it does not hold it.
+    expect(page.asked()).toBe(3)
+    yield* page.land
+    expect([shown(page.registry), page.holding()]).toEqual([{ change: O.some(1), waiting: false }, 0])
+    expect(page.asked()).toBe(3)
+  })
+)
+
+it.effect(
+  "is asked for after a save beside one that hangs, once 30 seconds have passed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    page.registry.refresh(importReviewOf(importId))
+    yield* settle
+    yield* page.pressed(2)
+    expect([page.asked(), page.holding()]).toEqual([2, 1])
+    // Breaks when the save waits for the hanging review without a limit: Import would be held for good.
+    yield* TestClock.adjust("30 seconds")
+    yield* settle
     expect(page.asked()).toBe(3)
     yield* page.landLast
-    expect(page.asked()).toBe(4)
+    expect([page.notSaved(), page.holding()]).toEqual([0, 0])
+  })
+)
+
+it.effect.each([
+  { act: "was stored before the page closed", stored: true, asks: 1 },
+  { act: "never arrived", stored: false, asks: 2 }
+])(
+  "is never asked for twice at once on opening with a decision of this tab still waiting, which $act",
+  Effect.fnUntraced(function* ({ stored, asks }): Effect.fn.Return<void, never, Scope.Scope> {
+    const { page: opening } = yield* browser
+    const unanswered = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const page = yield* opening
+        yield* page.drawn
+        yield* page.land
+        const lost = stored ? page.answersLost : page.savesHang
+        yield* Ref.set(lost, true)
+        yield* page.pressed(2)
+        return lost
+      })
+    )
+    yield* Ref.set(unanswered, false)
+    const page = yield* opening
+    const before = page.asked()
+    yield* page.drawn
+    // Breaks when the save's own read leaves beside the review the page opened with.
+    expect([page.asked() - before, page.holding()]).toEqual([1, 1])
     yield* page.land
-    expect(shown(page.registry)).toEqual({ change: O.some(1), waiting: false })
+    expect(page.asked() - before).toBe(asks)
+    yield* page.land
+    expect([shown(page.registry), page.holding()]).toEqual([{ change: O.some(1), waiting: false }, 0])
+    expect(page.asked() - before).toBe(asks)
   })
 )
 

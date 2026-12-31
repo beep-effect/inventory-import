@@ -73,6 +73,7 @@ export const browser = Effect.gen(function* () {
   const refusing = yield* Ref.make(false)
   const lost = yield* Ref.make(false)
   const savesHang = yield* Ref.make(false)
+  const answersLost = yield* Ref.make(false)
   let saves = 0
   let presses = 0
   const demoted = yield* Ref.make(false)
@@ -114,7 +115,8 @@ export const browser = Effect.gen(function* () {
       saves += 1
       if (yield* Ref.get(demoted)) return yield* NotPermitted.make({ required: "editor" })
       if (yield* Ref.get(savesHang)) return yield* Effect.never
-      return yield* Effect.tap(sender.DecideRow(...pressed), () => world.drain)
+      const saved = yield* Effect.tap(sender.DecideRow(...pressed), () => world.drain)
+      return (yield* Ref.get(answersLost)) ? yield* Effect.never : saved
     }),
     // Every act is heard twice under its number, as a group's is: once counted, and once its rows have arrived.
     ImportActs: Struct.assign(sender.ImportActs, {
@@ -199,6 +201,8 @@ export const browser = Effect.gen(function* () {
     demoted,
     /** While true, no save of Ana's is ever answered. */
     savesHang,
+    /** While true, a save of Ana's is stored and its answer never arrives. */
+    answersLost,
     /** Ben asks for suggestions, and the pages hear that the pass has ended. */
     suggested: colleague
       .RecordSuggestion({ importId }, { commandId: "ben-suggests" })
