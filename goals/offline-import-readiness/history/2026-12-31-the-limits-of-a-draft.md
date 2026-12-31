@@ -56,6 +56,8 @@ For 50,000 rows of 145 columns the worker needed about 40 seconds, and the page 
 
 A tab that waited in vain says "This device did not finish in time. Retry to see what is saved here." A first save says the same, because the save may still land. The record keeps the file, and the page stays locked with Retry, which opens what was saved. So the sign-out counts the file, and the person's choice to share it is kept. The question is asked once and not repeated, for a repeated save would only add to the wait. A save that left no draft is sent once more, but only while this browser still names that file. Another tab may have let it go during the wait.
 
+An edit in the open workspace is another case. There the page reads the draft again after the wait. Where the edit is not in it, the page says "Not saved. Your last change is still in this tab." beside "Retry save" and "Reopen last save".
+
 ### The widest file with the new limits
 
 50,000 rows of 145 columns, 10,059,327 bytes, before the memory repair:
@@ -82,7 +84,7 @@ Followed in the code, not seen in a run:
 - A sign-out in another tab locks the page and ends its worker.
 - The access check goes on every half second.
 
-**A known limit.** While a page resumes, a connection that gets no answer cannot be closed for up to three minutes. A sign-out in another tab waits that long for the database's lock. The orchestrator's review found this in the code. It was not seen in a run.
+**A known limit.** While a page resumes, a connection that gets no answer cannot be closed for up to three minutes. A sign-out in another tab does not wait that long: it [gives up on the database's lock after four seconds](../../../apps/inventory/src/web/Offline/Cleanup.browser.ts). The files stay locked and marked for removal, and a later cleanup removes them. This was read in the code, not seen in a run.
 
 **Another known limit.** A question to the page that ran out of time looks like a refusal. To tell them apart, the driver's error and the worker's message would each need a new word, which a tab of an older build could not read. With a minute to answer it should be rare.
 
