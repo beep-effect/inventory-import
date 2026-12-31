@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { memoize } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -198,8 +199,11 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
     redo: S.Array(Intent).annotateKey({ description: "Cancelled presses, next to restore first" })
   }).pipe($I.annotate("Draft", { description: "A private file and the decisions made on it" }))
 ) {
-  /** Derive the same table, mapping and saved decisions the online Review function accepts. */
-  static readonly inputs = (draft: Draft) => {
+  /**
+   * Derive the same table, mapping and saved decisions the online Review function accepts. One draft always gives the
+   * same objects, so what is worked out from them can be kept.
+   */
+  static readonly inputs = memoize((draft: Draft) => {
     const table = Source.table(draft.source)
     // The import's own rule, so that a file reads the same before and after it is shared.
     const head = StagedHead.make(draft.source.start.head)
@@ -217,7 +221,7 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
       (entry) => O.isNone(matchedColumn(entry)) && A.contains(requiredFields, entry.field)
     )
     return { table, choices, decisions, matches, missing }
-  }
+  })
 }
 
 export declare namespace Draft {

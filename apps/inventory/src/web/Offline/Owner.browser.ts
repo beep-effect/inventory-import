@@ -204,8 +204,7 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
       input.takeover()
     }
   }
-  const announce = (event: MessageEvent<unknown>) => {
-    const result = receive(event)
+  const announce = (result: O.Option<Reply>) => {
     if (O.isNone(result)) return
     const reply = result.value
     if (Reply.guards.Owner(reply)) {
@@ -218,7 +217,19 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     input.sharing(reply.sharing)
     if (reply.tab !== tab) input.changed(reply.draft)
   }
-  channel.onmessage = announce
+  // A reply can hold a whole file, so it is read once for all who wait for one.
+  let listening = A.empty<(received: O.Option<Reply>) => void>()
+  const hear = (listen: (received: O.Option<Reply>) => void) => {
+    listening = A.append(listening, listen)
+    return () => {
+      listening = A.filter(listening, (one) => one !== listen)
+    }
+  }
+  channel.onmessage = (event: MessageEvent<unknown>) => {
+    const received = receive(event)
+    announce(received)
+    if (!closed) A.forEach(listening, (listen) => listen(received))
+  }
   let because: UnopenedBecause = "NotOpened"
   worker.onerror = () => input.denied(unavailable())
   worker.onmessage = (event: MessageEvent<unknown>) => {
@@ -227,19 +238,16 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     })
     if (event.data === "Unavailable") return input.denied(whyUnopened(because))
     answer({ event, allow: check })
-    announce(event)
+    announce(receive(event))
   }
   const discover = Effect.callback<string, OfflineRefusal>((resume) => {
-    const listen = (event: MessageEvent<unknown>) => {
-      const received = receive(event)
-      if (O.isSome(received) && Reply.guards.Owner(received.value)) {
-        channel.removeEventListener("message", listen)
-        resume(Effect.succeed(received.value.owner))
-      }
-    }
-    channel.addEventListener("message", listen)
+    const stop = hear((received) => {
+      if (O.isNone(received) || !Reply.guards.Owner(received.value)) return
+      stop()
+      resume(Effect.succeed(received.value.owner))
+    })
     channel.postMessage("Discover")
-    return Effect.sync(() => channel.removeEventListener("message", listen))
+    return Effect.sync(stop)
   })
   // One request and the one reply that names it. The reply is judged before access is checked again.
   const exchange = Effect.fnUntraced(function* <A>(asked: {
@@ -257,21 +265,19 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     const matchesRequest = (value: Reply) =>
       !Reply.guards.Owner(value) && value.tab === tab && value.id === id && value.owner === owner
     const accepted = yield* Effect.callback<A, OfflineRefusal>((resume) => {
-      const listen = (event: MessageEvent<unknown>) => {
-        const received = receive(event)
+      const stop = hear((received) => {
         if (O.isNone(received)) return
         const value = received.value
         if (!O.contains(generation, owner)) {
-          channel.removeEventListener("message", listen)
+          stop()
           return resume(Effect.fail(lost()))
         }
         if (!matchesRequest(value)) return
-        channel.removeEventListener("message", listen)
+        stop()
         resume(accept(value))
-      }
-      channel.addEventListener("message", listen)
+      })
       channel.postMessage(wire)
-      return Effect.sync(() => channel.removeEventListener("message", listen))
+      return Effect.sync(stop)
     }).pipe(Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.fail(lost()) }))
     yield* check(false)
     if (closed || !O.contains(generation, owner)) return yield* lost()

@@ -25,7 +25,7 @@ import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/Choice
 import { FrozenCommand } from "@inventory/catalog-domain/Delivery/values/FrozenCommand.value"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 
-import type { KeptBecause, Request } from "../Draft.schema.ts"
+import type { KeptBecause, Request, Source } from "../Draft.schema.ts"
 import { Change, Command, Compare, Draft, Intent, SharingCommand } from "../Draft.schema.ts"
 import { DraftUnreadable } from "./draftUnreadable.ts"
 import { privateDraft } from "./privateDraft.ts"
@@ -207,8 +207,12 @@ interface Kept {
   readonly shared: O.Option<SharedRows>
 }
 
-const readKept = Effect.fnUntraced(function* (tx: Builders): Effect.fn.Return<Kept, DatabaseFailure | DraftUnreadable> {
-  const draft = yield* readDraft(tx)
+const readKept = Effect.fnUntraced(function* (input: {
+  readonly tx: Builders
+  readonly known: O.Option<Source>
+}): Effect.fn.Return<Kept, DatabaseFailure | DraftUnreadable> {
+  const { tx } = input
+  const draft = yield* readDraft(input)
   const shared = O.isSome(draft) ? yield* readShared({ tx, draftId: draft.value.source.id }) : O.none()
   return { draft, shared }
 })
@@ -216,6 +220,10 @@ const readKept = Effect.fnUntraced(function* (tx: Builders): Effect.fn.Return<Ke
 const isSharing = S.is(SharingCommand)
 
 type ChangeCommand = Exclude<Request["command"], Compare | { readonly _tag: "Read" }>
+
+/** The file as this transaction stored it, or as it found it. No command changes one. */
+const fileOf = ({ before, command }: { readonly before: Kept; readonly command: Request["command"] }) =>
+  Command.guards.Stage(command) ? O.some(command.source) : O.map(before.draft, (draft) => draft.source)
 
 /** Carries out a command that may change what is stored. */
 const change = Effect.fnUntraced(function* (input: {
@@ -257,12 +265,12 @@ export const execute = Effect.fn("PrivateDraft.execute")(function* (input: {
   const changed = db.transaction(
     Effect.fnUntraced(function* (tx): Effect.fn.Return<Outcome, DatabaseFailure | DraftUnreadable | S.SchemaError> {
       yield* guard
-      const before = yield* readKept(tx).pipe(
+      const before = yield* readKept({ tx, known: O.none() }).pipe(
         Effect.tapErrorTag("DraftUnreadable", () => Effect.sync(() => MutableRef.set(isDamaged, true)))
       )
       const isRead = Command.guards.Read(command)
       const kept = isRead ? O.none() : yield* change({ tx, request, command, before, guard })
-      const { draft, shared } = isRead ? before : yield* readKept(tx)
+      const { draft, shared } = isRead ? before : yield* readKept({ tx, known: fileOf({ command, before }) })
       yield* guard
       return { draft, sharing: O.map(shared, (rows) => rows.draft), kept }
     })

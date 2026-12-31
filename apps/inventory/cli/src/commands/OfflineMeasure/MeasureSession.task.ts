@@ -57,8 +57,9 @@ export const measureFolder = Effect.gen(function* () {
 export const measureProfile = Effect.fn("OfflineMeasure.profile")(function* (input: {
   readonly folder: string
   readonly origin: string
+  readonly feed?: boolean
 }): Effect.fn.Return<Profile, JourneyFailed | BrowserMissing, Journey | FileSystem.FileSystem | Scope.Scope> {
-  const { folder, origin } = input
+  const { feed = false, folder, origin } = input
   const executablePath = yield* (yield* Journey).browser
   const fs = yield* FileSystem.FileSystem
   const onDisk = FileSystem.FileSystem.of({
@@ -71,7 +72,9 @@ export const measureProfile = Effect.fn("OfflineMeasure.profile")(function* (inp
       return yield* fs.makeTempDirectoryScoped({ ...options, directory: folder })
     })
   })
-  return yield* offlineProfile({ origin, executablePath }).pipe(Effect.provideService(FileSystem.FileSystem, onDisk))
+  return yield* offlineProfile({ origin, executablePath, feed }).pipe(
+    Effect.provideService(FileSystem.FileSystem, onDisk)
+  )
 })
 
 const answerOf = Effect.fnUntraced(function* (input: {
@@ -113,7 +116,51 @@ export const asked = Effect.fn("OfflineMeasure.asked")(function* (input: {
   )
 })
 
-const firstLine = (thrown: unknown): string =>
+/**
+ * Load the page, also a second time in the same browser, and choose the file on it.
+ *
+ * @category programs
+ */
+export const loaded = Effect.fn("OfflineMeasure.loaded")(function* (input: {
+  readonly session: Session
+  readonly path: string
+}): Effect.fn.Return<void, JourneyFailed | StepThrew> {
+  const { path, session } = input
+  yield* session.navigate
+  yield* step(() => session.page.waitForFunction(() => "offlineMeasure" in window))
+  yield* step(() => session.page.locator("input[type=file]").setInputFiles(path))
+})
+
+/**
+ * Open the page in a session and give it the file, as a person's choice does.
+ *
+ * @category programs
+ */
+export const opened = Effect.fn("OfflineMeasure.opened")(function* (input: {
+  readonly profile: Profile
+  readonly path: string
+}): Effect.fn.Return<Session, JourneyFailed | StepThrew, Scope.Scope> {
+  const session = yield* input.profile.open(false)
+  yield* loaded({ session, path: input.path })
+  return session
+})
+
+/**
+ * A step the record does not time. Anything but success ends the run, since nothing after it would mean anything.
+ *
+ * @category programs
+ */
+export const required = Effect.fn("OfflineMeasure.required")(function* (input: {
+  readonly session: Session
+  readonly ask: Ask
+}): Effect.fn.Return<void, JourneyFailed> {
+  const outcome = yield* asked(input)
+  if (Outcome.guards.Refused(outcome))
+    return yield* JourneyFailed.make({ message: `${input.ask._tag} did not work: ${outcome.why}` })
+})
+
+/** What a browser said when it failed, without the lines that say where. */
+export const firstLine = (thrown: unknown): string =>
   thrown instanceof Error ? A.headNonEmpty(Str.split(thrown.message, "\n")) : "The browser failed"
 
 // Writing 5 to clear_refs starts a process's memory high-water mark again from what it holds now.
@@ -233,7 +280,7 @@ export const conditions = Effect.gen(function* () {
       load,
       method:
         "Linux only. Peak is the highest resident memory of the largest renderer process since the phase began, workers " +
-        "included. Stored bytes are the browser's estimate for the origin, the kept file included. No screen is drawn."
+        "included. Stored bytes are the browser's estimate for the origin, the kept file included."
     })
   })
 })

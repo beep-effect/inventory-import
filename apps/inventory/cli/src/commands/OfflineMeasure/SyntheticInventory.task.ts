@@ -28,23 +28,27 @@ const organizationId = "org_measure"
 const source = "0123456789abcdef0123456789abcdef"
 const generations = { full: "0199f0a0-0000-4000-8000-000000000001", empty: "0199f0a0-0000-4000-8000-000000000002" }
 
-const itemOf = (index: number): ItemFields.Encoded => ({
-  // Far from the file's own keys, so the copy never changes a row's outcome.
-  sku: skuOf(100_000_000 + index),
-  name: `Stored Foam Insert ${index}`,
-  description: "A stored item made up for a measurement.",
-  category: "Packaging",
-  uom: "EA",
-  unitCost: "12.33",
-  quantityOnHand: index % 5000,
-  reorderPoint: null,
-  stocking: { kind: "Active" },
-  lotTracked: false,
-  tags: [],
-  firstReceivedOn: null,
-  dimensions: null,
-  vendors: []
-})
+// Without a match the copy never changes a row's outcome.
+const farFromTheFile = 100_000_000
+
+const itemOf =
+  (first: number) =>
+  (index: number): ItemFields.Encoded => ({
+    sku: skuOf(first + index),
+    name: `Stored Foam Insert ${index}`,
+    description: "A stored item made up for a measurement.",
+    category: "Packaging",
+    uom: "EA",
+    unitCost: "12.33",
+    quantityOnHand: index % 5000,
+    reorderPoint: null,
+    stocking: { kind: "Active" },
+    lotTracked: false,
+    tags: [],
+    firstReceivedOn: null,
+    dimensions: null,
+    vendors: []
+  })
 
 const headAt = S.decodeEffect(ScopeHead)
 const recordText = S.encodeEffect(S.fromJsonString(ComparisonRecord))
@@ -134,15 +138,20 @@ export interface SyntheticInventory {
 }
 
 /**
- * Serve so many items until they are released, then none.
+ * Serve so many items until they are released, then none. With `matching` they are the items of a synthetic file's
+ * first rows, so that each comparison finds them all.
  *
  * @category constructors
  */
-export const syntheticInventory = Effect.fn("OfflineMeasure.syntheticInventory")(function* (
-  count: number
-): Effect.fn.Return<SyntheticInventory, S.SchemaError, Digest.Digest> {
+export const syntheticInventory = Effect.fn("OfflineMeasure.syntheticInventory")(function* ({
+  count,
+  matching
+}: {
+  readonly count: number
+  readonly matching: boolean
+}): Effect.fn.Return<SyntheticInventory, S.SchemaError, Digest.Digest> {
   const items = yield* Effect.forEach(
-    count === 0 ? [] : A.makeBy(count, itemOf),
+    count === 0 ? [] : A.makeBy(count, itemOf(matching ? 0 : farFromTheFile)),
     (item) => ItemFields.decodeEffect(item),
     { concurrency: 1 }
   )

@@ -3,6 +3,11 @@
  * not undo the statement, and the next copy that succeeds would store it after all. From the first refusal on, these
  * files copy nothing more, so the last saved state stays the last.
  *
+ * **Details**
+ *
+ * Inside a transaction nothing is copied until it ends. PGlite waits so with its own transactions, but it does not know
+ * of one that a client begins with a statement, and would then copy after every statement.
+ *
  * @packageDocumentation
  */
 
@@ -73,7 +78,7 @@ export class SavedFiles extends IdbFs {
     const refusal = MutableRef.get(this.#refusal)
     // A statement whose files were not copied must not report success.
     if (O.isSome(refusal)) return done(refusal.value.cause)
-    if (!this.#copies) return done(null)
+    if (!this.#copies || this.pg?.isInTransaction() === true) return done(null)
     store((cause) => {
       if (P.isNotNullish(cause)) MutableRef.set(this.#refusal, O.some({ cause, isFull: isFull(cause) }))
       done(cause)

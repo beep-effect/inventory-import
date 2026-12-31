@@ -78,16 +78,26 @@ const opensOnMatch = (draft: Draft): boolean =>
 /**
  * The whole draft as it is stored, or none when there is none. A history that does not follow cannot be read.
  *
+ * **Details**
+ *
+ * The rows of a file never change once they are stored, and reading them is most of the work. `known` is the file this
+ * transaction has already read or stored, and is not read again.
+ *
  * @category getters
  */
-export const readDraft = Effect.fn("PrivateDraft.read")(function* (
-  tx: Builders
-): Effect.fn.Return<O.Option<Draft>, DatabaseFailure | DraftUnreadable> {
+export const readDraft = Effect.fn("PrivateDraft.read")(function* (input: {
+  readonly tx: Builders
+  readonly known: O.Option<Source>
+}): Effect.fn.Return<O.Option<Draft>, DatabaseFailure | DraftUnreadable> {
+  const { known, tx } = input
   const heads = yield* tx.select().from(privateDraft).pipe(query)
   const head = A.head(heads)
   if (O.isNone(head)) return O.none()
   const { id, cursor, revision, reviewing } = head.value
-  const source = yield* sourceFrom({ tx, id, head: head.value.head })
+  const source = yield* known.pipe(
+    O.filter((file) => file.id === id),
+    O.match({ onNone: () => sourceFrom({ tx, id, head: head.value.head }), onSome: Effect.succeed })
+  )
   const rows = yield* tx
     .select()
     .from(privatePress)
