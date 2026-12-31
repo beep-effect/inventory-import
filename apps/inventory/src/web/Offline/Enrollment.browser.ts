@@ -87,7 +87,8 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
     yield* eligible(row)
   })
   yield* permission
-  yield* proveStorage({ enrollment, permission })
+  // The proof asks for the permission too, and says of a refusal only that the storage was not proved.
+  yield* proveStorage({ enrollment, permission }).pipe(Effect.tapError(() => permission))
   yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
       yield* permission
@@ -155,8 +156,8 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
 
 // The answer is saved while the row is still locked. A tab closed during the storage check keeps a viewer's pause. When
 // another tab checked meanwhile, the answer is refused, and only its pause is kept on the row that tab saved. The stored
-// row keeps what other tabs wrote while the server was asked. That includes the note of a sign-out. The server has let the
-// person in after a note that was there before, so that sign-out did not happen.
+// row keeps what other tabs wrote while the server was asked. That includes the note of a sign-out. A note that
+// was there before goes, for the server still knew the session when it answered.
 const saveAnswer = (input: {
   readonly row: Prepared
   readonly claim: OfflineClaim.Granted

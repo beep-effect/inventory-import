@@ -447,6 +447,20 @@ const carryOut = (input: {
   return stays
 }
 
+/** Asks the page whether the worker may go on, as the real one does. A page that does not allow it says no. */
+const allowed = (input: {
+  readonly post: Listener
+  readonly check: "CheckRead" | "CheckWrite"
+}): Effect.Effect<boolean> =>
+  Effect.callback((resume) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = (event: MessageEvent<unknown>) => {
+      port1.close()
+      resume(Effect.succeed(event.data === true))
+    }
+    input.post({ data: input.check, ports: [port2] })
+  })
+
 /** Serves one enrollment over the real channel, from the one draft and the one sharing record of the device. */
 const serving = (input: {
   readonly start: Extract<Start, { readonly _tag: "Serve" }>
@@ -531,15 +545,9 @@ const serving = (input: {
     channel: name,
     sharesAs: start.sharesAs,
     running: () => MutableRef.get(running),
-    mayWrite: Effect.callback<boolean>((resume) => {
-      if (!MutableRef.get(running)) return resume(Effect.succeed(false))
-      const { port1, port2 } = new MessageChannel()
-      port1.onmessage = (event: MessageEvent<unknown>) => {
-        port1.close()
-        resume(Effect.succeed(event.data === true))
-      }
-      post({ data: "CheckWrite", ports: [port2] })
-    }),
+    mayWrite: Effect.suspend(() =>
+      MutableRef.get(running) ? allowed({ post, check: "CheckWrite" }) : Effect.succeed(false)
+    ),
     announce: () => say(hello()),
     fail: () => post({ data: "Unavailable", ports: [] }),
     tell: (sharing) => {
@@ -675,7 +683,8 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
       const start = O.getOrThrow(Start.decodeUnknownOption(structuredClone(message)))
       const post = (message: Parameters<Listener>[0]) => queueMicrotask(() => MutableRef.get(this.#listener)(message))
       if (!Start.guards.Serve(start)) {
-        fork(proofs.pass.pipe(Effect.map(() => post({ data: "Verified", ports: [] }))))
+        const proved = proofs.pass.pipe(Effect.andThen(allowed({ post, check: "CheckRead" })))
+        fork(proved.pipe(Effect.map((ok) => post({ data: ok ? "Verified" : "Unavailable", ports: [] }))))
         return
       }
       const refuse = (because: UnopenedBecause) => {
