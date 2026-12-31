@@ -42,6 +42,8 @@ const worker = (input: {
   readonly answers: ReadonlyArray<Answer>
   /** Whether a first save that is sent once more is answered in time. */
   readonly savesAgain?: true
+  /** What the page has instead of an answer to a first save. By default another worker took over. */
+  readonly unsaid?: typeof late
 }) => {
   const stages = MutableRef.make<ReadonlyArray<string>>([])
   const reads = MutableRef.make(0)
@@ -64,7 +66,7 @@ const worker = (input: {
       const { source } = command
       MutableRef.set(staged, O.some(Draft.make({ source, reviewing: false, revision: 0, pending: [], redo: [] })))
       MutableRef.update(stages, A.append(id))
-      if (input.savesAgain !== true || MutableRef.get(stages).length === 1) return yield* late
+      if (input.savesAgain !== true || MutableRef.get(stages).length === 1) return yield* input.unsaid ?? late
       return staged.pipe(MutableRef.get, saved)
     }
     const read = MutableRef.getAndUpdate(reads, Num.increment)
@@ -138,5 +140,60 @@ it.live(
     const slow = worker({ device, answers: [nothing, nothing], savesAgain: true })
     const restored = yield* opens({ owner: slow.owner, file: yard() })
     expect([O.isSome(restored.draft), sentAs(slow), device.erased]).toEqual([true, { times: 2, ids: 1 }, []])
+  })
+)
+
+const unanswered = Effect.fail(OfflineRefusal.make({ reason: "Unanswered" }))
+
+// Breaks when the page asks a worker that does not answer again and again: each time would take three minutes. Breaks
+// too when it says that nothing was saved, for nobody knows, or keeps the file in the way of the next choice.
+it.live(
+  "says once that a first save could not be confirmed, and names the file",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Restored> {
+    const device = yield* openDevice({ empty: true })
+    const hung = worker({ device, answers: [nothing, () => unanswered], unsaid: unanswered })
+    const problem = yield* opens({ owner: hung.owner, file: yard() }).pipe(Effect.flip)
+    expect(problem).toMatchObject({
+      problem: 'This device did not finish in time, so it could not be confirmed that "yard.csv" was saved.',
+      todo: "Choose the file again, or choose another."
+    })
+    expect([sentAs(hung).times, MutableRef.get(hung.reads)]).toEqual([1, 2])
+    expect(O.exists(device.row(), ({ file }) => O.isNone(file))).toBe(true)
+  })
+)
+
+// Breaks when a first save that outlasts three minutes counts as refused: its rows are saved while the page waits.
+it.live(
+  "opens a first save that ended after the wait",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
+    const device = yield* openDevice({ empty: true })
+    const slow = worker({ device, answers: [nothing, Effect.succeed], unsaid: unanswered })
+    const restored = yield* opens({ owner: slow.owner, file: yard() })
+    expect([O.isSome(restored.draft), sentAs(slow).times, device.erased]).toEqual([true, 1, []])
+  })
+)
+
+// Breaks when a save without an answer that left no draft is not sent once more.
+it.live(
+  "sends a first save again that saved nothing after the wait",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
+    const device = yield* openDevice({ empty: true })
+    const slow = worker({ device, answers: [nothing, nothing], savesAgain: true, unsaid: unanswered })
+    const restored = yield* opens({ owner: slow.owner, file: yard() })
+    expect([O.isSome(restored.draft), sentAs(slow)]).toEqual([true, { times: 2, ids: 1 }])
+  })
+)
+
+// Breaks when the page cannot open a file that was saved after it had let go of it, or opens it without a word.
+it.live(
+  "opens a file that was saved after all at the next choice",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem | Restored> {
+    const device = yield* openDevice({ empty: true })
+    const answers = [nothing, () => unanswered, Effect.succeed, Effect.succeed]
+    const { owner } = worker({ device, answers, unsaid: unanswered })
+    yield* opens({ owner, file: yard() }).pipe(Effect.flip)
+    const restored = yield* opens({ owner, file: O.some(new File(["sku\nB-1\n"], "other.csv")) })
+    expect(O.map(restored.draft, ({ source }) => source.start.head.fileName)).toEqual(O.some("yard.csv"))
+    expect(O.getOrThrow(restored.note)).toContain("other.csv")
   })
 )

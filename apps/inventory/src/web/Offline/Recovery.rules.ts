@@ -289,6 +289,20 @@ export const movedFile = (fileName: string) =>
   })
 
 /**
+ * What the page says of a first save whose end nobody could tell it. A file that was saved after all opens with the
+ * next choice.
+ *
+ * @category getters
+ */
+export const unconfirmed = (fileName: string) =>
+  FileProblem.make({
+    kind: "Incomplete",
+    fileName,
+    problem: `This device did not finish in time, so it could not be confirmed that "${fileName}" was saved.`,
+    todo: "Choose the file again, or choose another."
+  })
+
+/**
  * What the page says of a file it could not save, before or after its rows were read. Both ask for the file again, for
  * nothing of it stayed.
  *

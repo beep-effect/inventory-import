@@ -47,7 +47,8 @@ import {
   savedFirst,
   sheetInstead,
   sheetSavedFirst,
-  sheetToAsk
+  sheetToAsk,
+  unconfirmed
 } from "./Recovery.rules.ts"
 import { fileOnServer, handoverOf, unsettled } from "./Sharing.rules.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
@@ -303,8 +304,9 @@ type Resolved = Effect.Effect<Restored, OfflineRefusal | FileProblem>
 
 const readDraft = (owner: Pick<Owner, "send">) => owner.send(operation(Command.cases.Read.make({})))
 
-// The first save of a long file can outlast the wait for one reply. The worker answers in order, so its next answer
-// says how that save ended.
+// The first save of a long file can outlast the wait for one reply, or its worker. The worker answers in order, so its
+// next answer says how that save ended. Only a change of worker is worth asking again: one that did not answer this
+// either would keep the person waiting for ever.
 const settled = (owner: Pick<Owner, "send">) =>
   readDraft(owner).pipe(Effect.retry({ schedule: Schedule.recurs(4), while: ({ reason }) => reason === "Busy" }))
 
@@ -321,7 +323,7 @@ const trySave = Effect.fnUntraced(function* (input: {
     Effect.catch((failure) => settled(owner).pipe(Effect.map((saved) => ({ saved, failure: O.some(failure) }))))
   )
   const first = yield* attempt
-  const wasLate = O.isNone(first.saved.draft) && O.exists(first.failure, ({ reason }) => reason === "Busy")
+  const wasLate = O.isNone(first.saved.draft) && O.exists(first.failure, OfflineRefusal.leavesOpen)
   return wasLate ? yield* attempt : first
 })
 
@@ -356,7 +358,7 @@ const openRead = Effect.fnUntraced(function* (
   return O.contains(row.file, draftId) ? opened(draft) : yield* again(input)
 })
 
-const isUnsaved = ({ reason }: OfflineRefusal) => reason === "Save" || reason === "Busy"
+const isUnsaved = (problem: OfflineRefusal) => problem.reason === "Save" || OfflineRefusal.leavesOpen(problem)
 
 const stage = Effect.fnUntraced(function* (
   input: Reading & { readonly read: LocalFile }
@@ -368,7 +370,14 @@ const stage = Effect.fnUntraced(function* (
   // Another tab may have chosen another file while the rows were read. One that does so after this is found below.
   const now = yield* savedRow
   if (!O.exists(now, (row) => O.contains(row.file, draftId))) return yield* again(input)
-  const { failure, saved } = yield* trySave({ owner, source })
+  // The database keeps whatever it saves of this file, and the next read finds it. Only the unread copy goes.
+  const unknown = forgetUnread({ expected, draftId }).pipe(Effect.andThen(Effect.fail(unconfirmed(file.name))))
+  const { failure, saved } = yield* trySave({ owner, source }).pipe(
+    Effect.catchIf(
+      ({ reason }) => reason === "Unanswered",
+      () => unknown
+    )
+  )
   const { draft, sharing } = saved
   if (O.isSome(draft)) return yield* openRead({ ...input, draft: draft.value, sharing })
   if (O.isSome(failure) && !isUnsaved(failure.value)) return yield* failure.value

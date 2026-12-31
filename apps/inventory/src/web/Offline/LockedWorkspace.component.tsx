@@ -29,7 +29,8 @@ const retried = HashSet.make<ReadonlyArray<OfflineRefusal["reason"]>>(
   "Unopened",
   "Full",
   "Save",
-  "Busy"
+  "Busy",
+  "Unanswered"
 )
 
 function LockedAction({ problem, onRetry }: LockedWorkspaceProps) {

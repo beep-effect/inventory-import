@@ -99,6 +99,7 @@ describe("a page that stays closed", () => {
     Full: ["Retry"],
     Save: ["Retry"],
     Busy: ["Retry"],
+    Unanswered: ["Retry"],
     Locked: ["Check access online"],
     Expired: ["Check access online"],
     Clock: ["Check access online"],
