@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Bool from "effect/Boolean"
 import type * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -94,6 +95,7 @@ export const browser = Effect.gen(function* () {
   let presses = 0
   const demoted = yield* Ref.make(false)
   const rowsOnTheWay = yield* Ref.make(false)
+  const unheard = yield* Ref.make(false)
   const rowsArrive = yield* Deferred.make<void>()
   const out: Array<{ readonly lands: Deferred.Deferred<void>; readonly ended: Deferred.Deferred<void> }> = []
   const client = Struct.assign(sender, {
@@ -150,6 +152,7 @@ export const browser = Effect.gen(function* () {
     ImportActs: Struct.assign(sender.ImportActs, {
       watch: (...followed: Parameters<typeof sender.ImportActs.watch>) =>
         sender.ImportActs.watch(...followed).pipe(
+          Stream.filterEffect(() => unheard.pipe(Ref.get, Effect.map(Bool.not))),
           Stream.flatMap(
             (counted) =>
               Deferred.await(rowsArrive).pipe(
@@ -226,6 +229,8 @@ export const browser = Effect.gen(function* () {
     sent: () => saves,
     /** While true, a review is read before a group act's rows arrived, so it answers the change before the act. */
     rowsOnTheWay,
+    /** While true, the pages hear of no act: what tells them of one is down. */
+    unheard,
     /** The rows arrive: each act is heard again under the same number. */
     rowsArrive: Deferred.succeed(rowsArrive, undefined).pipe(Effect.andThen(heard)),
     /** While true, Ana may not decide any more: each of her saves is refused. */

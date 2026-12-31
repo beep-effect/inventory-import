@@ -217,6 +217,26 @@ it.effect(
 )
 
 it.effect(
+  "is asked for once more when the read a save brings is from before the act, and the page does not hear the act",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* Ref.set(page.unheard, true)
+    yield* Ref.set(page.rowsOnTheWay, true)
+    yield* page.pressed(2)
+    expect(page.asked()).toBe(2)
+    yield* Ref.set(page.rowsOnTheWay, false)
+    yield* page.land
+    // Breaks when a save does not look at whether its own read holds the act: nothing else asks before 30 seconds.
+    expect([shown(page.registry), page.asked()]).toEqual([{ change: O.some(0), waiting: true }, 3])
+    yield* page.land
+    expect([shown(page.registry), page.holding()]).toEqual([{ change: O.some(1), waiting: false }, 0])
+    expect(page.asked()).toBe(3)
+  })
+)
+
+it.effect(
   "is asked for once more when a colleague decides after the read of a save here has left",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const page = yield* opened
