@@ -65,4 +65,25 @@ describe("the import's words", () => {
       `“${Str.repeat(39)("x")}…” is not imported (1 row has a value)`
     ])
   })
+
+  // Breaks when the cut may fall between the two halves of a character.
+  it("never cuts a column name in the middle of a character", () => {
+    const columns = [{ label: `${Str.repeat(38)("x")}📦${Str.repeat(5)("y")}`, filled: 1 }]
+    expect(notImportedSentences({ words: englishWords, columns })).toEqual([
+      `“${Str.repeat(38)("x")}…” is not imported (1 row has a value)`
+    ])
+  })
+
+  // Breaks when the cut takes the end of the name, where the reader says which of two like columns it is.
+  it("keeps the place that tells two long names apart", () => {
+    const name = Str.repeat(60)("x")
+    const columns = [
+      { label: name, filled: 1 },
+      { label: `${name} (column AB)`, filled: 1 }
+    ]
+    expect(notImportedSentences({ words: englishWords, columns })).toEqual([
+      `“${Str.repeat(39)("x")}…” is not imported (1 row has a value)`,
+      `“${Str.repeat(27)("x")}… (column AB)” is not imported (1 row has a value)`
+    ])
+  })
 })

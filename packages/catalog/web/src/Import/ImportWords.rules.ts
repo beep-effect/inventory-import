@@ -174,12 +174,22 @@ export const columnsAreCounted = (columns: ReadonlyArray<unknown>): boolean => c
 /** The characters of a column's name a sentence holds: three long names still leave a phone room for its rows. */
 const maxNameLength = 40
 
+// A cut between the two halves of a character leaves the first half, which is drawn as a broken one.
+const cutBefore = (input: { readonly name: string; readonly end: string }): string =>
+  `${Str.replace(Str.takeLeft(input.name, maxNameLength - Str.length(input.end)), /[\uD800-\uDBFF]$/, "")}${input.end}`
+
+// The place the reader writes after the name of a second column of the same name stays: it alone tells the two apart.
 const shortName = (name: string): string =>
-  Str.length(name) > maxNameLength ? `${Str.takeLeft(name, maxNameLength - 1)}…` : name
+  Str.length(name) <= maxNameLength
+    ? name
+    : O.match(Str.match(name, / \(column [A-Z]+\)$/), {
+        onNone: () => cutBefore({ name, end: "…" }),
+        onSome: ([place]) => cutBefore({ name, end: `…${place}` })
+      })
 
 /**
- * A sentence for each column that is not imported while they are few, a very long name cut short; none once they are
- * counted.
+ * A sentence for each column that is not imported while they are few, a very long name cut short but for the
+ * place that tells it from its namesake; none once they are counted.
  *
  * @category formatting
  */

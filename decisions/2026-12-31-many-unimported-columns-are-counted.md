@@ -25,7 +25,8 @@ governs:
 rule then let the orchestrator take the recommended option. This is not Benjamin's answer, and he can change it at any
 time.
 
-**What the person sees.** Up to three columns are each named, with how many rows have a value, as before. From four on,
+**What the person sees.** Up to three columns are each named, with how many rows have a value, as before. A name longer
+than 40 characters is cut, and the step shows it whole nowhere. From four on,
 one line says how many there are, such as "185 columns are not imported". A press opens a list with each column's whole
 name and how many rows have a value in it. The Import button stays in view whatever the number.
 
