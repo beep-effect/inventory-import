@@ -20,6 +20,8 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
+import { changedKey } from "@inventory/access-web/Session/Session.data"
+
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import { answerAt, openPage, pageStart, signedInAs } from "../support/page.ts"
@@ -228,12 +230,13 @@ it.live(
 )
 
 // Breaks when a failed press does not ask who is signed in: the page goes on saying "Retry" to a person whose session has
-// ended, and no retry can help.
+// ended, and no retry can help. Or when it does so as after a sign-in, which marks the session as another one: the draft
+// would be shut on this device because a download failed.
 it.live(
   "asks who is signed in again after the newest version was refused",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const record = yield* recordOf([preparedRow])
-    const kept = { [indexKey]: record }
+    const kept = { [indexKey]: record, [changedKey]: "the session that prepared it" }
     const page = openPage({ ...pageStart(), kept, brands: chromium })
     vi.resetModules()
     const [root, atoms, session] = yield* Effect.all(
@@ -260,5 +263,6 @@ it.live(
       "/api/auth/offline-import",
       "/api/v1/identity/session"
     ])
+    expect(page.kept[changedKey]).toBe("the session that prepared it")
   }, Effect.scoped)
 )

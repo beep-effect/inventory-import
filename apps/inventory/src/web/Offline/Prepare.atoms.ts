@@ -10,7 +10,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
-import { refreshSession, sessionView } from "@inventory/access-web/Session/Session.atoms"
+import { session, sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { request } from "@inventory/client/Http.browser"
 import type { MemberKey } from "@inventory/kernel/Member"
 
@@ -29,13 +29,17 @@ export const prepareBrowser = Atom.fn((member: MemberKey, get) => prepare({ memb
  *
  * **Details**
  *
- * After a failure the server is asked who is signed in. A session that has ended is then said to have ended, for another
- * press could not help.
+ * After a failure the server is asked who is signed in, so that a page whose session has ended says so.
+ *
+ * **Gotchas**
+ *
+ * Other tabs are not told, as they are after a sign-in. That would mark the session as another one, and the saved work
+ * would stay shut on this device until the next online check.
  *
  * @category programs
  */
 export const renewBrowser = Atom.fn((member: MemberKey, get) =>
-  renew(member).pipe(Effect.onError(() => Effect.sync(() => get.set(refreshSession, undefined))))
+  renew(member).pipe(Effect.onError(() => Effect.sync(() => get.refresh(session))))
 )
 
 /**
