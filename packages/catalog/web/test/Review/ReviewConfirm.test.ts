@@ -45,7 +45,7 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import { tabQueueOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { reviewQueueKey } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { QueuedActRefused } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
-import type { HeldBack } from "@inventory/catalog-web/Draft/values/HeldBack.value"
+import { HeldBack } from "@inventory/catalog-web/Draft/values/HeldBack.value"
 import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
 import {
@@ -65,6 +65,7 @@ import { commitReview, importBlocked } from "@inventory/catalog-web/Review/Revie
 import {
   confirmHeldBackOf,
   confirmOnScreenOf,
+  confirmOutOf,
   confirmingOf,
   pressConfirmOf
 } from "@inventory/catalog-web/Review/ReviewConfirm.atoms"
@@ -169,6 +170,9 @@ interface World {
   readonly sent: () => ReadonlyArray<ReadonlyArray<string>>
   readonly press: () => void
   readonly confirming: () => boolean
+  readonly writing: () => boolean
+  readonly leave: () => void
+  readonly comeBack: () => () => void
   readonly heldBack: () => O.Option<HeldBack>
 }
 
@@ -176,11 +180,12 @@ interface World {
  * A server for one import, with Dana signed in, on the clock of the `it.effect` test that asks for it: every request
  * answers only when the test says so, and is kept as it was sent. The Review step is drawn (`confirmOnScreenOf`
  * mounted) on the import at change 0. The model's reads are asked of `model`; with none, the page asks the model
- * nothing and holds no read of the review.
+ * nothing and holds no read of the review. With `idleTTL`, the page keeps an atom nobody reads for that long.
  */
 const worldOver = Effect.fnUntraced(function* (input: {
   readonly id: ImportId
   readonly model: O.Option<MemberClient>
+  readonly idleTTL: O.Option<number>
 }): Effect.fn.Return<World, never, Scope.Scope> {
   const { id } = input
   const time = yield* testTime
@@ -197,6 +202,7 @@ const worldOver = Effect.fnUntraced(function* (input: {
   const quiet = yield* itemsModelWith(itemsModelStart)
   const registry = yield* registryOnTime({
     ...registryStart,
+    idleTTL: input.idleTTL,
     time,
     signedIn: O.some(signedIn),
     asked: O.some(asked),
@@ -225,7 +231,7 @@ const worldOver = Effect.fnUntraced(function* (input: {
   })
   const atChange = (parts: Partial<ImportView>) => viewAt({ id, ...parts })
   registry.set(importViewOf(id), atChange({ change: 0 }))
-  registry.mount(confirmOnScreenOf(id))
+  const leave = registry.mount(confirmOnScreenOf(id))
   registry.mount(confirmHeldBackOf(id))
   page.went.length = 0
   page.said.length = 0
@@ -244,12 +250,17 @@ const worldOver = Effect.fnUntraced(function* (input: {
     sent: () => A.map(confirms, ({ payload }) => R.keys(payload)),
     press: () => registry.set(pressConfirmOf(id), undefined),
     confirming: () => registry.get(confirmingOf(id)),
-    heldBack: () => registry.get(confirmHeldBackOf(id))
+    /** Whether the button reads "Importing": only while a confirm is out. */
+    writing: () => registry.get(confirmOutOf(id)),
+    heldBack: () => registry.get(confirmHeldBackOf(id)),
+    /** The Review step is left, and opened again. */
+    leave,
+    comeBack: () => registry.mount(confirmOnScreenOf(id))
   }
 })
 
 /** A page with no model: no read of the review is held. */
-const world = (id: ImportId) => worldOver({ id, model: O.none() })
+const world = (id: ImportId) => worldOver({ id, model: O.none(), idleTTL: O.none() })
 
 describe("the review's confirm", () => {
   it.effect(
@@ -258,7 +269,7 @@ describe("the review's confirm", () => {
       const t = yield* world(importNo(61))
       t.press()
       yield* settle
-      expect([t.sent(), t.confirming()]).toEqual([[["commandId", "seen", "shown"]], true])
+      expect([t.sent(), t.confirming(), t.writing()]).toEqual([[["commandId", "seen", "shown"]], true, true])
       const first = yield* Effect.fromOption(A.head(t.confirms))
       expect([ConfirmId.is(first.payload.commandId), first.payload.seen, first.payload.shown]).toEqual([true, 0, ""])
       expect(first.keptAlive).toBe(true)
@@ -314,7 +325,7 @@ describe("the review's confirm", () => {
       const named = PressPicture.make({ seen: 7, shown: "the review's digest" })
       const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
         Effect.map(member.ImportReview(...args), (read) => Struct.assign(read, { press: named }))
-      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }), idleTTL: O.none() })
       // The view the screen holds names another press: the confirm does not send it.
       const viewed = PressPicture.make({ seen: 3, shown: "the view's digest" })
       t.registry.set(importViewOf(id), t.atChange({ change: 0, press: O.some(viewed) }))
@@ -337,7 +348,7 @@ describe("the review's confirm", () => {
       const named = yield* Ref.make(PressPicture.make({ seen: 7, shown: "the digest at the press" }))
       const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
         Effect.zipWith(member.ImportReview(...args), Ref.get(named), (read, press) => Struct.assign(read, { press }))
-      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }), idleTTL: O.none() })
       t.registry.mount(importReviewOf(id))
       const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
         Effect.orDie
@@ -400,7 +411,7 @@ describe("the review's confirm", () => {
         Effect.zipWith(member.ImportReview(...args), Ref.get(written), (read, createdIds) =>
           Struct.assign(read, { createdIds })
         )
-      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }), idleTTL: O.none() })
       t.registry.mount(reviewInputOf(id))
       const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
         Effect.orDie
@@ -445,7 +456,7 @@ describe("the review's confirm", () => {
       yield* settle
       expect([t.confirming(), t.heldBack(), page.said, page.went]).toEqual([
         true,
-        O.some({ read: false, apart: 0, said: O.none(), samePlace: false }),
+        O.some({ read: false, apart: 0, said: O.none(), samePlace: false, ahead: false }),
         [],
         []
       ])
@@ -459,7 +470,7 @@ describe("the review's confirm", () => {
       yield* settle
       expect([t.confirming(), t.heldBack()]).toEqual([
         false,
-        O.some({ read: true, apart: 0, said: O.none(), samePlace: false })
+        O.some({ read: true, apart: 0, said: O.none(), samePlace: false, ahead: false })
       ])
       // Confirmed again on the newer change: the words above the review go.
       t.press()
@@ -480,7 +491,7 @@ describe("the review's confirm", () => {
       })
       const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
         Effect.zipWith(member.ImportReview(...args), Ref.get(answered), (read, parts) => Struct.assign(read, parts))
-      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }), idleTTL: O.none() })
       t.registry.mount(importReviewOf(id))
       const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
         Effect.orDie
@@ -554,7 +565,7 @@ describe("the review's confirm", () => {
       yield* settle
       expect([t.confirming(), t.heldBack()]).toEqual([
         true,
-        O.some({ read: false, apart: 0, said: O.none(), samePlace: false })
+        O.some({ read: false, apart: 0, said: O.none(), samePlace: false, ahead: false })
       ])
       // The stored rows have not caught up: the read taken anew answers the picture that was refused.
       const behind = yield* Effect.fromOption(A.last(t.gets))
@@ -572,7 +583,7 @@ describe("the review's confirm", () => {
       yield* settle
       expect([t.confirming(), t.heldBack()]).toEqual([
         false,
-        O.some({ read: true, apart: 0, said: O.none(), samePlace: false })
+        O.some({ read: true, apart: 0, said: O.none(), samePlace: false, ahead: false })
       ])
       t.press()
       yield* settle
@@ -589,7 +600,7 @@ describe("the review's confirm", () => {
       const named = yield* Ref.make(PressPicture.make({ seen: 7, shown: "the digest at the press" }))
       const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
         Effect.zipWith(member.ImportReview(...args), Ref.get(named), (read, press) => Struct.assign(read, { press }))
-      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }), idleTTL: O.none() })
       // The page takes up the first view before it is replaced, or a read of the view is out already at the press.
       yield* settle
       t.registry.set(importViewOf(id), t.atChange({ change: 7 }))
@@ -671,12 +682,12 @@ describe("the review's confirm", () => {
       yield* Effect.repeat(wait, { times: 3 })
       expect([t.confirming(), t.heldBack()]).toEqual([
         true,
-        O.some({ read: false, apart: 0, said: O.none(), samePlace: false })
+        O.some({ read: false, apart: 0, said: O.none(), samePlace: false, ahead: false })
       ])
       yield* wait
       expect([t.confirming(), t.heldBack()]).toEqual([
         false,
-        O.some({ read: true, apart: 0, said: O.some(refusal.reason), samePlace: false })
+        O.some({ read: true, apart: 0, said: O.some(refusal.reason), samePlace: false, ahead: false })
       ])
       t.press()
       yield* settle
@@ -699,8 +710,46 @@ describe("the review's confirm", () => {
       yield* settle
       expect([t.confirming(), t.heldBack()]).toEqual([
         false,
-        O.some({ read: true, apart: 0, said: O.some(refusal.reason), samePlace: true })
+        O.some({ read: true, apart: 0, said: O.some(refusal.reason), samePlace: true, ahead: false })
       ])
+    })
+  )
+
+  it.effect(
+    "refused at the change it was pressed on just after the step was left, says why once the person is back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      // The registry lets an idle atom go by the page's own timers, outside the test's clock.
+      yield* Effect.acquireRelease(
+        Effect.sync(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })),
+        () =>
+          Effect.sync(() => {
+            vi.useRealTimers()
+          })
+      )
+      const pass = (millis: number) =>
+        Effect.sync(() => {
+          vi.advanceTimersByTime(millis)
+        }).pipe(Effect.andThen(settle))
+      const t = yield* worldOver({ id: importNo(98), model: O.none(), idleTTL: O.some(400) })
+      t.press()
+      yield* settle
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      t.leave()
+      yield* settle
+      yield* pass(100)
+      const refusal = DraftMoved.make({
+        detail: ReviewFailure.cases.ChangedItem.make({ sku: "SHH-9574", name: "Oak Foam Insert, edited" }),
+        change: 0
+      })
+      yield* Deferred.fail(first.answer, refusal)
+      yield* settle
+      // Longer than the page keeps any atom nobody reads.
+      yield* pass(2000)
+      t.comeBack()
+      yield* settle
+      expect(t.heldBack()).toEqual(
+        O.some({ read: true, apart: 0, said: O.some(refusal.reason), samePlace: true, ahead: false })
+      )
     })
   )
 
@@ -791,11 +840,14 @@ const pressing = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
   const member = yield* model.memberAs(owner)
   const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
     Effect.map(member.ImportReview(...args), (read) =>
-      Struct.assign(read, { place: Struct.assign(read.place, { change: 3 }) })
+      Struct.assign(read, {
+        place: Struct.assign(read.place, { change: 3 }),
+        press: Struct.assign(read.press, { seen: 3 })
+      })
     )
   // A decision pressed here is sent and never answered.
   const DecideRow: MemberClient["DecideRow"] = () => Effect.never
-  const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review, DecideRow }) })
+  const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review, DecideRow }), idleTTL: O.none() })
   const lookedFor: Array<string> = []
   vi.stubGlobal("CSS", { escape: (text: string) => text })
   vi.stubGlobal("document", {
@@ -959,25 +1011,102 @@ describe("Import pressed while this tab still has a decision to save", () => {
     })
   )
 
-  it.effect.each([
-    { side: "behind", id: importNo(75), by: -1 },
-    { side: "ahead of", id: importNo(76), by: 1 }
-  ])(
-    "with the import's view $side the review read, asks for the view again and confirms only once the two agree",
-    Effect.fnUntraced(function* ({ by, id }): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+  // Nothing is ever dropped without a word: the page says nothing was imported and why, and the button waits.
+  const isRead = HeldBack.make({ read: true, said: O.none() })
+  const beingRead = HeldBack.make({ read: false, said: O.none() })
+
+  it.effect(
+    "with the import's view behind the review read, says so, asks for the view again and confirms once the two agree",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(75)
       const t = yield* pressing(id)
       t.queue(ReviewActEntry.Collection.empty)
-      t.page.registry.set(importViewOf(id), t.viewed({ change: 0, seen: t.change + by }))
+      t.page.registry.set(importViewOf(id), t.viewed({ change: t.change - 1, seen: t.change - 1 }))
       const asked = t.page.gets.length
       t.pressImport()
       yield* settle
       expect([t.page.confirms.length, t.page.gets.length]).toEqual([0, asked + 1])
+      // The rows on screen are the newest already, so it does not say that the import changed under the person; and the
+      // button waits without reading "Importing".
+      expect([t.page.confirming(), t.page.writing(), t.page.heldBack()]).toEqual([
+        true,
+        false,
+        O.some(HeldBack.make(Struct.assign(beingRead, { ahead: true })))
+      ])
       const newer = yield* Effect.fromOption(A.last(t.page.gets))
-      yield* Deferred.succeed(newer, t.viewed({ change: 1, seen: t.change }))
+      yield* Deferred.succeed(newer, t.viewed({ change: t.change, seen: t.change }))
       yield* settle
+      expect([t.page.confirming(), t.page.heldBack()]).toEqual([
+        false,
+        O.some(HeldBack.make(Struct.assign(isRead, { ahead: true })))
+      ])
       t.pressImport()
       yield* settle
       expect(t.page.confirms.length).toBe(1)
+    })
+  )
+
+  it.effect(
+    "with the review read behind the import's view, gives the button back with words where no newer review comes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const id = importNo(76)
+      const t = yield* pressing(id)
+      t.queue(ReviewActEntry.Collection.empty)
+      t.page.registry.set(importViewOf(id), t.viewed({ change: t.change + 1, seen: t.change + 1 }))
+      t.pressImport()
+      yield* settle
+      expect([t.page.confirms.length, t.page.confirming(), t.page.heldBack()]).toEqual([0, true, O.some(beingRead)])
+      yield* Effect.repeat(TestClock.adjust("2 seconds").pipe(Effect.andThen(settle)), { times: 5 })
+      expect([t.page.confirms.length, t.page.confirming(), t.page.heldBack()]).toEqual([
+        0,
+        false,
+        O.some(HeldBack.make({ read: true, said: O.some("Try again in a moment.") }))
+      ])
+    })
+  )
+
+  it.effect(
+    "keeps what it says of a held press for a visit that comes back while it waits, and not once it has settled",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(83)
+      const t = yield* pressing(id)
+      t.queue(ReviewActEntry.Collection.empty)
+      t.page.registry.set(importViewOf(id), t.viewed({ change: t.change - 1, seen: t.change - 1 }))
+      t.pressImport()
+      yield* settle
+      t.page.leave()
+      yield* settle
+      const leaveAgain = t.page.comeBack()
+      yield* settle
+      expect([t.page.confirming(), O.isSome(t.page.heldBack())]).toEqual([true, true])
+      const newer = yield* Effect.fromOption(A.last(t.page.gets))
+      yield* Deferred.succeed(newer, t.viewed({ change: t.change, seen: t.change }))
+      yield* settle
+      expect([t.page.confirming(), O.isSome(t.page.heldBack())]).toEqual([false, true])
+      leaveAgain()
+      yield* settle
+      t.page.comeBack()
+      yield* settle
+      expect([t.page.confirming(), t.page.heldBack()]).toEqual([false, O.none()])
+    })
+  )
+
+  it.effect(
+    "with a view that names no press, says that nothing was imported and to try again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const id = importNo(78)
+      const t = yield* pressing(id)
+      t.queue(ReviewActEntry.Collection.empty)
+      t.page.registry.set(importViewOf(id), t.page.atChange({ change: t.change, press: O.none() }))
+      const asked = t.page.gets.length
+      t.pressImport()
+      yield* settle
+      expect([t.page.confirms.length, t.page.gets.length, t.page.confirming(), t.page.heldBack()]).toEqual([
+        0,
+        asked + 1,
+        false,
+        O.some(HeldBack.make({ read: true, said: O.some("Try again in a moment.") }))
+      ])
     })
   )
 
@@ -986,7 +1115,7 @@ describe("Import pressed while this tab still has a decision to save", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const t = yield* pressing(importNo(77))
       t.queue(ReviewActEntry.Collection.empty)
-      const behind = t.viewed({ change: 0, seen: t.change - 1 })
+      const behind = t.viewed({ change: t.change - 1, seen: t.change - 1 })
       t.page.registry.set(importViewOf(importNo(77)), behind)
       const asked = t.page.gets.length
       t.pressImport()
@@ -1000,7 +1129,7 @@ describe("Import pressed while this tab still has a decision to save", () => {
       yield* settle
       expect([t.page.confirms.length, t.page.gets.length]).toEqual([0, asked + 2])
       const newer = yield* Effect.fromOption(A.last(t.page.gets))
-      yield* Deferred.succeed(newer, t.viewed({ change: 1, seen: t.change }))
+      yield* Deferred.succeed(newer, t.viewed({ change: t.change, seen: t.change }))
       yield* settle
       t.pressImport()
       yield* settle

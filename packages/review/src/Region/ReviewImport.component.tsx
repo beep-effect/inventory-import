@@ -93,6 +93,8 @@ type ReviewImportActionProps = {
   readonly ready: number
   readonly held: number
   readonly importing: boolean
+  /** The button waits, though nothing is being written. */
+  readonly importHeld: boolean
   readonly narrow: boolean
   readonly waits: boolean
   readonly confirmOpen: boolean
@@ -132,6 +134,10 @@ export function ReviewImportAction(props: ReviewImportActionProps) {
 const directConfirmation = ({ main, needsConfirmation }: ReviewImportActionProps) =>
   !needsConfirmation && Primary.$is("Import")(main) ? main.label : undefined
 
+// Pressing does nothing now: there is nothing to import, an import is being written, or the caller holds it.
+const unpressable = ({ main, importing, importHeld }: ReviewImportActionProps): boolean =>
+  importing || importHeld || Primary.$is("Idle")(main)
+
 function ActiveImportButton(props: ReviewImportActionProps) {
   const label = useImportLabel(props)
   const idle = Primary.$is("Idle")(props.main)
@@ -143,7 +149,7 @@ function ActiveImportButton(props: ReviewImportActionProps) {
       variant={props.waits || idle ? "outline" : "default"}
       size={props.narrow ? "touch" : "sm"}
       className={props.confirmOpen ? "invisible flex-none" : "flex-none"}
-      disabled={props.importing || idle}
+      disabled={unpressable(props)}
       onClick={props.onPress}
     >
       {props.importing ? <Spinner /> : null}

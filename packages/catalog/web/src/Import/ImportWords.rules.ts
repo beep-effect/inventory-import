@@ -77,7 +77,8 @@ export const leftToDecide = (progress: {
  * otherwise (none where only a column was matched). It never says where the change was made: the person's own match on
  * this screen can be the cause. It says the server's sentence (`said`) where the import had not changed but a stored
  * item the confirm compares with had, which that sentence names, and where the import had changed and no newer picture
- * came in time.
+ * came in time. Where the rows on screen were the newest already (`ahead`), it says that the import is still being read,
+ * and once it has been read, to press again.
  *
  * **Example** (Preserving the reason supplied for a refused import)
  *
@@ -86,7 +87,7 @@ export const leftToDecide = (progress: {
  * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
  * import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
  *
- * heldBackSentence({ why: { read: true, apart: 1, said: O.some("Refresh row 12.") }, words: englishWords })
+ * heldBackSentence({ why: { read: true, apart: 1, said: O.some("Refresh row 12."), ahead: false }, words: englishWords })
  * // => "Refresh row 12."
  * ```
  *
@@ -97,6 +98,7 @@ export const heldBackSentence = (input: {
     readonly read: boolean
     readonly apart: number
     readonly said: O.Option<string>
+    readonly ahead: boolean
   }
   readonly words: WordsShape
 }): string => {
@@ -104,7 +106,8 @@ export const heldBackSentence = (input: {
   if (O.isSome(why.said)) return why.said.value
   const say = words.say(reviewScreen)
   const c = ReviewScreen.cases
-  if (!why.read) return say(c.HeldReading.make({}))
+  if (!why.read) return say(why.ahead ? c.HeldBehind.make({}) : c.HeldReading.make({}))
+  if (why.ahead) return say(c.HeldBehindRead.make({}))
   const rows = why.apart > 0 ? say(c.HeldApart.make({ count: why.apart })) : say(c.HeldChanged.make({}))
   return say(c.HeldReady.make({ why: rows }))
 }

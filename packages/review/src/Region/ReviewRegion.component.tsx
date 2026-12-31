@@ -650,9 +650,10 @@ const importPage = (mode: RegionMode) =>
     Standalone: (page) => ({
       embedded: false,
       importing: page.importing === true,
+      importHeld: page.importHeld === true,
       closing: O.fromUndefinedOr(page.closingLabel)
     }),
-    Embedded: () => ({ embedded: true, importing: false, closing: O.none<string>() })
+    Embedded: () => ({ embedded: true, importing: false, importHeld: false, closing: O.none<string>() })
   })
 
 /** The tabs, work list and search all change which rows the table shows. */
@@ -727,7 +728,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const say = reader.words.say(regionControls)
   const c = RegionControl.cases
   const { region, table, regionTable } = props
-  const { embedded, importing, closing } = importPage(props.mode)
+  const { embedded, importing, importHeld, closing } = importPage(props.mode)
   const load = O.fromUndefinedOr(props.load)
   const failure = O.filter(load, LoadState.$is("Failed"))
   const cellEditor = O.fromNullishOr(props.cellEditor)
@@ -843,6 +844,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       ready={counts.ready}
       held={held}
       importing={importing}
+      importHeld={importHeld}
       narrow={narrow}
       waits={waits}
       confirmOpen={confirmOpen}

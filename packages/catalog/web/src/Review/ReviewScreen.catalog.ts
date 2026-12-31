@@ -81,6 +81,8 @@ export const ReviewScreen = S.TaggedUnion({
   RowChangedAndStays: { place: S.String },
   RowChangedByAndStays: { place: S.String, name: S.String },
   HeldReading: {},
+  HeldBehind: {},
+  HeldBehindRead: {},
   HeldChanged: {},
   HeldApart: { count: S.Natural },
   HeldReady: { why: S.String },
@@ -304,6 +306,8 @@ export declare namespace ReviewScreen {
     | { readonly _tag: "RowChangedAndStays"; readonly place: string }
     | { readonly _tag: "RowChangedByAndStays"; readonly place: string; readonly name: string }
     | { readonly _tag: "HeldReading" }
+    | { readonly _tag: "HeldBehind" }
+    | { readonly _tag: "HeldBehindRead" }
     | { readonly _tag: "HeldChanged" }
     | { readonly _tag: "HeldApart"; readonly count: number }
     | { readonly _tag: "HeldReady"; readonly why: string }
@@ -536,6 +540,8 @@ export const reviewScreen = {
     RowChangedByAndStays: "Row {$place} was changed by {$name} and stays",
     HeldReading:
       "Nothing was imported: the import changed while you were reviewing. Its newer version is being read; import again once it is shown.",
+    HeldBehind: "Nothing was imported yet: the import is still being read. Press Import again in a moment.",
+    HeldBehindRead: "Nothing was imported yet. The import has now been read: press Import again.",
     HeldChanged: "the import changed while you were reviewing.",
     HeldApart:
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 row is decided otherwise since you pressed Import.}}\n* {{{$count} rows are decided otherwise since you pressed Import.}}",
@@ -1698,6 +1704,20 @@ export const reviewScreen = {
       sourceHash: "4457b71e56c71ac34e30b20cadac446635d82ddd02dfdc0c4644dd26dc3dba04",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-04",
+      reviewed: false
+    }),
+    HeldBehind: modelEntry({
+      text: "Todavía no se importó nada: la importación aún se está leyendo. Vuelva a pulsar Importar en un momento.",
+      sourceHash: "a8557cc5087cbdf451938ed2d6d2fd994050643a5ce4cd9a65f6d3fd70c7dd19",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-30",
+      reviewed: false
+    }),
+    HeldBehindRead: modelEntry({
+      text: "Todavía no se importó nada. La importación ya se leyó: vuelva a pulsar Importar.",
+      sourceHash: "5e8dfe3213441986e6d0fa49a24e7f3e9fc5685ea71a244a8b2fb42ea12fb801",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-30",
       reviewed: false
     }),
     HeldChanged: modelEntry({

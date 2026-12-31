@@ -60,7 +60,13 @@ import {
   summarySentences
 } from "./ReviewBody.rules.ts"
 import { commitReview, importBlocked } from "./ReviewBody.runtime.ts"
-import { confirmHeldBackOf, confirmOnScreenOf, confirmingOf, pressConfirmOf } from "./ReviewConfirm.atoms.ts"
+import {
+  confirmHeldBackOf,
+  confirmOnScreenOf,
+  confirmOutOf,
+  confirmingOf,
+  pressConfirmOf
+} from "./ReviewConfirm.atoms.ts"
 import { reviewDeliveryOf } from "./ReviewDownload.atoms.ts"
 import { reviewLocalOf, reviewReader, reviewUntickedOf } from "./ReviewDraft.atoms.ts"
 import { ReviewLines } from "./ReviewLines.component.tsx"
@@ -233,7 +239,8 @@ function Region(props: LoadedProps) {
   // The confirm names the picture this screen holds (`pressConfirmOf`). Made on a picture somebody has changed since,
   // it is refused and nothing is written; the screen then takes the newer picture and says so above the review, until
   // the person confirms again.
-  const committing = useAtomValue(confirmingOf(view.id))
+  const committing = useAtomValue(confirmOutOf(view.id))
+  const waiting = useAtomValue(confirmingOf(view.id))
   const { canMatch, match } = useReviewMatch({ id: view.id, table, canImport: props.canImport })
   // How many are already there is the region's to say (its tag and its count, in `importWords`), once.
   // What the form-only rules changed without the person, each listed on its row and undoable there.
@@ -280,7 +287,9 @@ function Region(props: LoadedProps) {
         importNote: say(c.ImportNote.make({})),
         // Reopened after it created its items: with nothing more to add, the person can still close it again.
         ...(A.isReadonlyArrayNonEmpty(view.createdRows) ? { closingLabel: say(c.Close.make({})) } : {}),
-        importing: committing
+        importing: committing,
+        // Nothing is on its way, and a press would not be sent: the button waits for the newer picture.
+        importHeld: waiting && !committing
       })}
       activity={reviewActivity({ reader, formatters, view, table, current })}
       recheck={recheckOf(view.id)}
