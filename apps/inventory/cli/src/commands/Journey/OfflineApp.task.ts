@@ -14,7 +14,9 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import type * as HttpClient from "effect/http/HttpClient"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -99,16 +101,51 @@ const writeTo =
       catch: StepThrew.fromCause
     })
 
+/** What a rehearsal's site offers beside the offline page. */
+interface Offers {
+  /** The inventory feed's settings, as `offeringFeed` gives them. */
+  readonly feed: O.Option<string>
+  /** Whether an offline draft can be shared with colleagues. */
+  readonly sharing: boolean
+}
+
+/**
+ * One rehearsal's running site and its isolated database.
+ *
+ * @category models
+ */
+export interface OfflineSite {
+  readonly origin: string
+  readonly counts: Effect.Effect<SharedCounts, StepThrew>
+  /** The changes the inventory feed's relay has still to take. */
+  readonly outbox: Effect.Effect<number, StepThrew>
+  /** Asks the database file for what a journey counts besides. */
+  readonly read: <Out>(query: (db: DatabaseSync) => Out) => Effect.Effect<Out, StepThrew>
+  /** Changes the database file itself, behind the app's back. It is for injected faults alone. */
+  readonly write: <Out>(change: (db: DatabaseSync) => Out) => Effect.Effect<Out, StepThrew>
+  /** The code the site's process ended with, or -1 where it gave none. */
+  readonly exited: Effect.Effect<number>
+}
+
 /**
  * Start the journey's local Worker and expose a repeatable read of its shared records. The local D1 provider
  * keeps one SQLite file per database beside its own metadata. Refuse an ambiguous or missing database.
  *
- * `outbox` counts the changes the inventory feed's relay has still to take. `read` asks the database file for what a
- * journey counts besides. `write` changes the file itself, behind the app's back, and is for injected faults alone.
+ * **Gotchas**
+ *
+ * The site offers what the caller names and nothing else. `INVENTORY_FEED` and `INVENTORY_SHARING` of the shell that
+ * runs the command are not passed on.
  *
  * @category programs
  */
-export const offlineApp = Effect.gen(function* () {
+export const offlineApp = Effect.fn("Journey.offlineApp")(function* ({
+  feed,
+  sharing
+}: Offers): Effect.fn.Return<
+  OfflineSite,
+  JourneyFailed | StepThrew,
+  App | ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | HttpClient.HttpClient | Journey | Scope.Scope
+> {
   const port = yield* (yield* Journey).freePort
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
@@ -116,8 +153,6 @@ export const offlineApp = Effect.gen(function* () {
   const cli = yield* app.installed("alchemy/bin/cli.js").pipe(StepThrew.mapError())
   const entry = app.file("../../packages/infra/src/internal/inventoryOffline.ts")
   const path = yield* Config.String("PATH").pipe(StepThrew.mapError())
-  const feed = yield* Config.option(Config.String("INVENTORY_FEED")).pipe(StepThrew.mapError())
-  const sharing = yield* Config.option(Config.String("INVENTORY_SHARING")).pipe(StepThrew.mapError())
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner
     .spawn(
@@ -139,7 +174,7 @@ export const offlineApp = Effect.gen(function* () {
             INVENTORY_OFFLINE_PORT: `${port}`,
             NO_COLOR: "1",
             // Absent, the preview offers neither the inventory feed nor the sharing of an offline draft.
-            ...R.getSomes({ INVENTORY_FEED: feed, INVENTORY_SHARING: sharing })
+            ...R.getSomes({ INVENTORY_FEED: feed, INVENTORY_SHARING: sharing ? O.some("on") : O.none() })
           }
         }
       )
@@ -183,4 +218,4 @@ export const offlineApp = Effect.gen(function* () {
   const read = <Out>(query: (db: DatabaseSync) => Out) => Effect.flatMap(database, (file) => readFrom(file)(query))
   const write = <Out>(change: (db: DatabaseSync) => Out) => Effect.flatMap(database, (file) => writeTo(file)(change))
   return { origin, counts, outbox, read, write, exited }
-}).pipe(Effect.withSpan("Journey.offlineApp"))
+})

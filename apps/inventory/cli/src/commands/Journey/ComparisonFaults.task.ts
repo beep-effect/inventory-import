@@ -13,10 +13,10 @@ import * as R from "effect/Record"
 import type { RelayOutcome } from "@inventory/catalog-domain/Comparison/values/RelayOutcome.value"
 
 import type { JourneyFailed, StepThrew } from "./Journey.errors.ts"
-import type { offlineApp } from "./OfflineApp.task.ts"
+import type { OfflineSite } from "./OfflineApp.task.ts"
 import { ensure } from "./OfflineProbe.task.ts"
 
-type Write = Effect.Success<typeof offlineApp>["write"]
+type Write = OfflineSite["write"]
 
 /**
  * What is wrong with an entry of the change log, by the reason the relay must give for stopping at it.

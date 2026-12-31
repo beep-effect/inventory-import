@@ -8,12 +8,12 @@
 
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as Formatter from "effect/Formatter"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Command from "effect/cli/Command"
@@ -41,15 +41,10 @@ import { twoTabs } from "./SharingTabs.task.ts"
 
 const name = "offline-import-sharing"
 
-/** This checkout's own build and site, with sharing offered whatever the environment says. */
+/** This checkout's own build and site, the one journey's site that offers sharing. */
 const sharingSite = Effect.gen(function* () {
-  const environment = yield* ConfigProvider.ConfigProvider
-  const offering = ConfigProvider.fromUnknown({ INVENTORY_SHARING: "on" }).pipe(ConfigProvider.orElse(environment))
   const rehearsal = yield* builtOffline.pipe(JourneyFailed.mapError())
-  return yield* offlineApp.pipe(
-    Effect.provideContext(rehearsal),
-    Effect.provideService(ConfigProvider.ConfigProvider, offering)
-  )
+  return yield* offlineApp({ feed: O.none(), sharing: true }).pipe(Effect.provideContext(rehearsal))
 })
 
 const nothing = { uploads: 0, pieces: 0, imports: 0, matches: 0, edits: 0, items: 0 }
