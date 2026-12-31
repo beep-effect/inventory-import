@@ -133,9 +133,9 @@ export const ask = Effect.fn("Offline.ask")(
  * **Details**
  *
  * `feed` is the one place that says whether the server offers the inventory feed. A grant that does not say so does
- * not offer it. `sharing` says the same of sharing a draft. `paused` says that edit
- * permission was lost once and the person has not resumed since. Where sharing is offered, it is why an editor may not
- * change the draft.
+ * not offer it. `noNewFiles` says that the site offers offline import no more: the file this browser holds can be
+ * finished, and no other be chosen. `paused` says that edit permission was lost once and the person has not resumed
+ * since. It is why an editor may not change the draft.
  *
  * @category models
  */
@@ -145,7 +145,7 @@ export interface Access {
   readonly editable: boolean
   readonly paused: boolean
   readonly feed: boolean
-  readonly sharing: boolean
+  readonly noNewFiles: boolean
 }
 
 const eligibleRow = Effect.fnUntraced(function* ({
@@ -187,7 +187,7 @@ export const authorize = (input: { readonly expected: O.Option<Enrollment>; read
       if (input.write && !editable) return yield* locked()
       const observed = Prepared.make(Struct.assign(row, { observed: now }))
       yield* put(choose({ index, row: observed }))
-      const { deadline, feed, sharing } = claim
-      return { row: observed, deadline, editable, paused: row.paused, feed, sharing }
+      const { deadline, feed, noNewFiles } = claim
+      return { row: observed, deadline, editable, paused: row.paused, feed, noNewFiles }
     })
   )

@@ -62,9 +62,9 @@ interface Marked {
   readonly sharing: Saved["sharing"]
 }
 
-// The record as it is after this, untouched where it does not name the draft. `told` is what this page knows of the
-// promise beside the file choice, for a record that lost it.
-const mark = (input: Marked & { readonly told: O.Option<boolean> }) =>
+// The record as it is after this, untouched where it does not name the draft. `told` is true where this page itself saw
+// the file chosen under the words that it will be shared, for a record that lost that.
+const mark = (input: Marked & { readonly told: boolean }) =>
   updateRow({
     expected: input.expected,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<Prepared, OfflineRefusal> {
@@ -77,8 +77,7 @@ const mark = (input: Marked & { readonly told: O.Option<boolean> }) =>
           pending: O.isSome(sharing) ? row.pending : draft.pending.length,
           revision: O.some(draft.revision),
           fileName: O.some(draft.source.start.head.fileName),
-          sharingTold: row.promiseLost ? O.contains(told, true) : row.sharingTold,
-          promiseLost: row.promiseLost && O.isNone(told),
+          sharingTold: row.sharingTold || told,
           // A copy was leaving with the presses the person had seen named. A later press is not among them.
           leaving: row.leaving && O.contains(row.revision, draft.revision)
         })
@@ -100,7 +99,7 @@ const mark = (input: Marked & { readonly told: O.Option<boolean> }) =>
  * @category programs
  */
 export const record = (input: Marked) =>
-  mark({ ...input, told: O.none() }).pipe(
+  mark({ ...input, told: false }).pipe(
     Effect.filterOrFail(({ file }) => O.isNone(file) || O.contains(file, input.draft.source.id), storage)
   )
 
@@ -117,8 +116,6 @@ export const record = (input: Marked) =>
 export const recordSharing = (input: {
   readonly expected: Enrollment
   readonly latest: () => Saved["sharing"]
-  /** Whether the server offers sharing under this page's grant. */
-  readonly offered: boolean
   /** Whether the draft was read since the last press began, so that `latest` names every choice of this browser. */
   readonly read: boolean
 }) =>
@@ -130,7 +127,7 @@ export const recordSharing = (input: {
       const paused = row.paused || latest.value.sharing.paused
       const pressing = row.pressing && !input.read
       const sharedFile = pressing ? O.none() : fileOnServer(latest.value)
-      const handover = handoverOf({ stored: row.handover, shared: latest.value, offered: input.offered })
+      const handover = handoverOf({ stored: row.handover, shared: latest.value })
       const pending = unsettled(latest.value)
       const next = Prepared.make(Struct.assign(row, { pending, sharedFile, paused, pressing, handover }))
       if (!Eq.equals(next, row)) yield* keep(next)
@@ -167,10 +164,10 @@ interface Chosen {
   readonly turnedAway: O.Option<File>
 }
 
-// `sharing` is what the page said beside the file choice, which outlives a later change of the server's setting. None
-// where the browser had no room for the file: then the record names none either, so another can be chosen at once. A
-// record that names another tab's file comes back as it is.
-const keepFile = (input: { readonly expected: Enrollment; readonly file: File; readonly sharing: boolean }) =>
+// The page says beside the file choice that the file will be shared. None where the browser had no room for the file: then
+// the record names none either, so another can be chosen at once. A record that names another tab's file comes back as it
+// is.
+const keepFile = (input: { readonly expected: Enrollment; readonly file: File }) =>
   updateRow({
     expected: input.expected,
     run: Effect.fnUntraced(function* ({ row, keep }): Effect.fn.Return<O.Option<Chosen>, OfflineRefusal> {
@@ -181,8 +178,7 @@ const keepFile = (input: { readonly expected: Enrollment; readonly file: File; r
         Struct.assign(row, {
           file: O.some(file),
           fileName: O.some(name),
-          sharingTold: input.sharing,
-          promiseLost: false
+          sharingTold: true
         })
       )
       yield* keep(marked)
@@ -221,8 +217,7 @@ export const forgetUnread = (input: { readonly expected: Enrollment; readonly dr
           Struct.assign(row, {
             file: O.none<string>(),
             fileName: O.none<string>(),
-            sharingTold: false,
-            promiseLost: false
+            sharingTold: false
           })
         )
       )
@@ -241,7 +236,7 @@ const follow = (input: { readonly expected: Enrollment; readonly draft: Draft })
       if (O.isSome(row.file) && O.isSome(row.revision)) return yield* unopened()
       if (O.isSome(row.file))
         yield* eraseSignedOutFile(fileScope({ row, file: row.file.value })).pipe(Effect.mapError(storage))
-      const next = { file: O.some(id), fileName: O.some(fileName), sharingTold: false, promiseLost: true }
+      const next = { file: O.some(id), fileName: O.some(fileName), sharingTold: false }
       yield* keep(Prepared.make(Struct.assign(row, next)))
       return O.map(row.file, () => savedFirst({ dropped: row.fileName, saved: fileName }))
     })
@@ -346,7 +341,7 @@ const openRead = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Restored, OfflineRefusal | FileProblem> {
   const { draft, draftId, expected, sharing, told } = input
   if (draft.source.id !== draftId) return yield* again(input)
-  const row = yield* mark({ expected, draft, sharing, told: O.some(told) })
+  const row = yield* mark({ expected, draft, sharing, told })
   return O.contains(row.file, draftId) ? opened(draft) : yield* again(input)
 })
 
@@ -423,7 +418,7 @@ const chosen = Effect.fnUntraced(function* (input: {
   readonly expected: Enrollment
 }): Effect.fn.Return<Chosen, OfflineRefusal | FileProblem> {
   const { authorized, existing, expected } = input
-  const { row, sharing } = authorized
+  const { row } = authorized
   if (O.isNone(input.file) || O.isSome(existing)) return { row, turnedAway: input.file }
   const file = input.file.value
   // No reader takes a longer file, so it is refused before it needs any room here.
@@ -433,7 +428,7 @@ const chosen = Effect.fnUntraced(function* (input: {
     return yield* Effect.fail(fileProblem.tooManyBytes(tooLong))
   }
   if (row.leaving && O.isSome(row.file)) yield* forgetCopy({ expected, draftId: row.file.value })
-  const kept = yield* keepFile({ expected, file, sharing })
+  const kept = yield* keepFile({ expected, file })
   if (O.isSome(kept)) return kept.value
   const problem = yield* whyNotKept(file)
   return yield* Effect.fail(problem)
@@ -463,10 +458,7 @@ const resolve = Effect.fnUntraced(function* (
   // Another tab may have saved or let go of the draft between the two reads, so neither is believed at once.
   const { draft, sharing } = isDoubtful(seen) ? yield* readDraft(owner) : first
   const open = (found: Draft) => {
-    const told = promised.pipe(
-      O.filter(({ draftId }) => draftId === found.source.id),
-      O.map((promise) => promise.told)
-    )
+    const told = O.exists(promised, (promise) => promise.draftId === found.source.id && promise.told)
     return mark({ expected, draft: found, sharing, told }).pipe(Effect.as(opened(found)))
   }
   const repair = (found: Draft) =>

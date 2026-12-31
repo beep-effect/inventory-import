@@ -106,20 +106,11 @@ export const comparison = Atom.make<O.Option<Comparison>>(O.none()).pipe(Atom.ke
 export const sharing = Atom.make<O.Option<SharedDraft>>(O.none()).pipe(Atom.keepAlive)
 
 /**
- * Whether the person chose the file on screen under the words that it will be shared. One chosen while sharing was off
- * stays private, also once sharing is on.
+ * Whether the person chose the file on screen under the words that it will be shared. Without that it stays private.
  *
  * @category constants
  */
 export const sharingTold = Atom.make(false).pipe(Atom.keepAlive)
-
-/**
- * Whether nobody knows any more what the page said beside the choice of the file on screen. It stays private, and the
- * page gives no cause for that.
- *
- * @category constants
- */
-export const promiseLost = Atom.make(false).pipe(Atom.keepAlive)
 
 /**
  * Whether the person has just left a question for the file choice, so that the keyboard goes there with them.
@@ -201,8 +192,6 @@ let about = O.none<string>()
 let reachable = false
 // The network came back while a cell held typed text. A check opens the page again, and the text would go with it.
 let recheckDue = false
-// Whether the server offers sharing under this page's grant.
-let offered = false
 // One read of the shared import at a time, and whether a look that came while it was under way still has to ask.
 let looking = false
 let lookedAgain = false
@@ -236,7 +225,6 @@ const retire = () => {
   about = O.none()
   reachable = false
   recheckDue = false
-  offered = false
   looking = false
   lookedAgain = false
   shownResult = false
@@ -250,7 +238,6 @@ const retire = () => {
   localRegistry.set(sending, false)
   localRegistry.set(sharing, O.none())
   localRegistry.set(sharingTold, false)
-  localRegistry.set(promiseLost, false)
   localRegistry.set(questionLeft, false)
   localRegistry.set(removedOnline, false)
   localRegistry.set(kept, O.none())
@@ -447,16 +434,11 @@ const givenUp = (input: { readonly restored: Restored; readonly left: boolean })
 }
 
 /** What the record says of the promise beside the choice of the file on screen. */
-const showPromise = (row: O.Option<Prepared>) => {
+const showPromise = (row: O.Option<Prepared>) =>
   localRegistry.set(
     sharingTold,
     O.exists(row, (entry) => entry.sharingTold)
   )
-  localRegistry.set(
-    promiseLost,
-    O.exists(row, (entry) => entry.promiseLost)
-  )
-}
 
 const read = (input: {
   readonly owner: Owner
@@ -565,7 +547,7 @@ const notice = (next: Notice) => {
 
 const keepReport = (input: { readonly expected: Enrollment; readonly read: boolean }) =>
   run(
-    recordSharing({ ...input, offered, latest: shared }).pipe(
+    recordSharing({ ...input, latest: shared }).pipe(
       Effect.ignore({
         log: "Debug",
         message: "The page did not save the worker's pause. The next read copies it again."
@@ -644,7 +626,6 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     wasShared = O.isSome(handover)
     // Reopening the last save asks for no new check, and a page checked before may still read the import.
     reachable = O.contains(checked, enrollment.grant)
-    offered = access.sharing
     if (!O.contains(comparedScope, enrollment.scope)) forgetOutcome()
     // The last answer outlives a reconnect of the same membership, and nothing else.
     if (!access.feed || !O.contains(comparedScope, enrollment.scope)) forgetComparison()
@@ -718,13 +699,13 @@ const withoutDraft = () =>
   O.all({ owner: live, state: workspace() }).pipe(O.filter(({ state }) => !state.busy && O.isNone(state.draft)))
 
 /**
- * Keep the file and start the same reader used online.
+ * Keep the file and start the same reader used online. A site that offers offline import no more takes no new file.
  *
  * @category programs
  */
 export const chooseFile = (file: File) => {
   withoutDraft().pipe(
-    O.filter(({ state }) => state.access.editable && O.isNone(state.asks)),
+    O.filter(({ state: { access, asks } }) => access.editable && !access.noNewFiles && O.isNone(asks)),
     O.map(({ owner, state }) => {
       localRegistry.set(questionLeft, false)
       show(View.Workspace({ ...state, busy: true, message: O.none() }))
@@ -928,14 +909,12 @@ export const send = (action: Operation) => {
 export type SharingPress = Exclude<SharingCommand, { readonly _tag: "Pause" | "Resume" | "LetGo" }>
 
 /**
- * Saves what the person decides about sharing the draft on screen, where the server offers sharing. {@link sharing}
- * and {@link kept} tell what came of it.
+ * Saves what the person decides about sharing the draft on screen. {@link sharing} and {@link kept} tell what came of it.
  *
  * @category programs
  */
 export const share = (command: SharingPress) => {
   pressable().pipe(
-    O.filter(({ access }) => access.sharing),
     O.map((held) => {
       begin(O.none())
       press({ held, saving: held.owner.share(command), retry: O.none() })
@@ -948,8 +927,7 @@ const isPrivate = O.match({
   onSome: (record: SharedDraft) => SharingState.guards.Private(record.sharing.state)
 })
 
-// The person agreed at the file choice, so nobody presses Share. A file chosen while sharing was off was promised to
-// stay private. A press that waits for a retry goes first.
+// The person agreed at the file choice, so nobody presses Share. A press that waits for a retry goes first.
 const shareNew = () => {
   const isDue = localRegistry.get(sending) && localRegistry.get(sharingTold) && isPrivate(shared())
   if (askedToShare || !isDue || isTyping()) return
@@ -981,7 +959,7 @@ const reportOpening = () => {
   const opening = unheardOpening()
   if (O.isNone(opening) || isTyping()) return
   pressable().pipe(
-    O.filter(({ access }) => access.sharing && !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
+    O.filter(() => !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
     O.map(({ draft }) => {
       askedOpening = opening.value
       share(SharingCommand.cases.Opened.make({ id: draft.source.id, opening: opening.value }))
@@ -1042,7 +1020,7 @@ const showOutcome = (view: ImportView) => {
 /** The import the draft on screen became, and for whom to read it. */
 const sharedImport = () =>
   O.all({ importId: O.flatMap(shared(), importOf), state: workspace() }).pipe(
-    O.filter(({ state }) => state.access.sharing && O.isSome(state.draft)),
+    O.filter(({ state }) => O.isSome(state.draft)),
     O.map(({ importId, state }) => ({ importId, member: state.access.row.member }))
   )
 
@@ -1151,7 +1129,7 @@ const letCopyGo = () => {
   if (O.isNone(record) || isTyping()) return
   const attempt = (draft: Draft) => ({ record: record.value, revision: draft.revision })
   pressable().pipe(
-    O.filter(({ access }) => access.sharing && !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
+    O.filter(() => !O.exists(workspace(), ({ retry }) => O.isSome(retry))),
     O.filter(({ draft }) => !O.exists(staying, Eq.equals(attempt(draft)))),
     O.map(({ access, draft, owner }) => {
       staying = O.some(attempt(draft))

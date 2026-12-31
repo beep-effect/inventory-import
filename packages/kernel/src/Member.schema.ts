@@ -39,7 +39,8 @@ export const MemberKey = S.String.check(
     description: "One member as a key: the member's id and their organization's, joined by a slash."
   }),
   withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema)
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema)
   }))
 )
 

@@ -24,7 +24,7 @@ import { JourneyFailed } from "./Journey.errors.ts"
 import type { Profile, Session } from "./OfflineBrowser.task.ts"
 import { ensure, feedLimit, observe } from "./OfflineProbe.task.ts"
 import type { Rehearsal } from "./OfflineScreens.task.ts"
-import { press, visible } from "./OfflineScreens.task.ts"
+import { press, savedChoices, visible } from "./OfflineScreens.task.ts"
 import { itemSaved, step, stepLimit } from "./Sample.task.ts"
 
 type Failure = JourneyFailed | StepThrew
@@ -133,7 +133,8 @@ export const changeCost = (run: Rehearsal) => (page: Page) =>
     yield* run.mark(`Stored ${insert.sku} at ${cost}`)
   })
 
-const seen = (page: Page) => (text: string) => step(() => page.getByText(text).first().waitFor({ timeout: feedLimit }))
+const seen = (page: Page) => (text: string | RegExp) =>
+  step(() => page.getByText(text).first().waitFor({ timeout: feedLimit }))
 
 /** The row of the item whose cost differs. */
 const insertRow = (page: Page) =>
@@ -255,7 +256,7 @@ export const stillVerifiedAt = (page: Page) =>
  */
 export const editKept = (page: Page) =>
   Effect.fnUntraced(function* (value: string): Effect.fn.Return<void, Failure> {
-    yield* seen(page)("Saved on this device · Pending actions 1")
+    yield* seen(page)(savedChoices(1))
     const now = yield* step(() => page.getByLabel("Quantity on hand for " + insert.sku, { exact: true }).inputValue())
     yield* ensure("The unsent edit was lost.")(now === value)
   })

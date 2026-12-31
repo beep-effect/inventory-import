@@ -82,6 +82,10 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "This member may verify their existing address in Profile." })
     ),
+    offlineImport: S.OptionFromOptionalKey(S.Boolean).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "This member may prepare a browser to import a file without a connection." })
+    ),
     demoLinks: S.OptionFromOptionalKey(S.Boolean).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Reviewers can request another sign-in link for their own demo." })
@@ -146,6 +150,7 @@ export declare namespace SignInFeatures {
     readonly authenticator?: boolean
     readonly emailCode?: boolean
     readonly profileVerification?: boolean
+    readonly offlineImport?: boolean
     readonly demoLinks?: boolean
     readonly googleClientId?: string
     readonly discord?: boolean

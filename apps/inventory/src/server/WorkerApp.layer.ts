@@ -34,6 +34,7 @@ import { ComparisonFeedSettings } from "./ComparisonFeed.config.ts"
 import { demoMailbox } from "./DemoMail.layer.ts"
 import { liveReadsOn } from "./MemberSocket.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
+import { OfflineImportSetting } from "./OfflineImport.config.ts"
 import { profileMailbox } from "./ProfileMail.layer.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { previewMail } from "./SignInCodeDelivery.layer.ts"
@@ -152,11 +153,14 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
       )
   })
 
-  const offlineSite = {
-    origin: O.fromUndefinedOr(env.OFFLINE_IMPORT_PREVIEW),
-    feed: ComparisonFeedSettings.decodeJsonOption(env.INVENTORY_FEED),
-    sharing: env.INVENTORY_SHARING === "on"
-  }
+  // Neither the authentication trial nor a site for demo invitations prepares a browser for offline work.
+  const offline =
+    import.meta.env.PROD && O.isNone(trial) && !demoEnabled
+      ? {
+          offered: OfflineImportSetting.isOn(env.OFFLINE_IMPORT),
+          feed: ComparisonFeedSettings.decodeJsonOption(env.INVENTORY_FEED)
+        }
+      : undefined
 
   const app = makeApp({
     access: (build) =>
@@ -167,6 +171,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
             emailCode: O.isSome(codes),
             profile: O.map(profile, (mail) => mail.recipient),
             demoLinks: demoEnabled,
+            offlineImport: offline?.offered === true,
             passkey: passkeysOffered
           }),
         onSome: (site) =>
@@ -183,10 +188,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     auth: auth.pipe(Layer.provide(usernameDirectory)),
     production: import.meta.env.PROD,
     docs: import.meta.env.DEV,
-    offlinePreview:
-      import.meta.env.PROD && import.meta.env.MODE === "offline-rehearsal" && O.isNone(trial) && !demoEnabled
-        ? offlineSite
-        : undefined,
+    offline,
     // The coarse limit in front of sign-in and the model, on the rate-limit binding (30 a minute for each address).
     // The binding answers with the platform's promise: taken in here, and a failure of it lets the request on.
     limit: AddressLimit.counting((key) =>

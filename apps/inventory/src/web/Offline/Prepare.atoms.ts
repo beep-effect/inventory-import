@@ -30,14 +30,11 @@ const offered = (path: string) =>
   )
 
 /**
- * Whether a browser prepared here also keeps the organization's stored items, and whether its draft will be shared. A
- * failure means the site did not say, and must never be shown as a no.
+ * Whether a browser prepared here also keeps the organization's stored items. A failure means the site did not say, and
+ * must never be shown as a no.
  *
  * @category getters
  */
 export const browserKeeps = Atom.make(
-  Effect.all(
-    { inventory: offered("/api/inventory-comparison/available"), sharing: offered("/api/draft-sharing/available") },
-    { concurrency: "unbounded" }
-  )
+  offered("/api/inventory-comparison/available").pipe(Effect.map((inventory) => ({ inventory })))
 )

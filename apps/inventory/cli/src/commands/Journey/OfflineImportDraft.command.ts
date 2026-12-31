@@ -114,14 +114,12 @@ const play = Effect.gen(function* () {
   yield* fs.writeFileString(renamed, manual).pipe(JourneyFailed.mapError())
   const rehearsal = yield* builtOffline
   yield* mark("Built the local application and checked its sign-in boundary")
-  const { origin, counts } = yield* offlineApp({ feed: O.none(), sharing: false }).pipe(
-    Effect.provideContext(rehearsal)
-  )
+  const { origin, counts } = yield* offlineApp({ feed: O.none() }).pipe(Effect.provideContext(rehearsal))
   yield* mark("The isolated preview announced its assigned port")
   const run = { origin, folder, mark, clean, renamed }
   const picture = screen(run)
   const open = disconnected(run)
-  const freshProfile = offlineProfile({ origin, executablePath })
+  const freshProfile = offlineProfile({ origin, executablePath, unshared: true })
   const control = yield* freshProfile
   const firstLaunch = yield* unprepared(run)(control)
   const first = yield* control.open(false)

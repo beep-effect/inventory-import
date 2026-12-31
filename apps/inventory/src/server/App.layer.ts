@@ -147,48 +147,41 @@ export const DocsRoute = import.meta.env.DEV
   : Layer.empty
 
 /**
- * The offline rehearsal's site: its loopback origin, where the build was given one, the feed's settings, where the
- * inventory feed is offered, and whether a draft prepared offline may be shared.
+ * What a site offers people who import a file without a connection: whether a browser may be prepared for it, and the
+ * feed's settings, where the inventory feed is offered.
+ *
+ * **Details**
+ *
+ * A browser prepared earlier is answered whether or not new ones are offered it, so the feed does not follow `offered`.
  *
  * @category models
  */
 export interface OfflineSite {
-  readonly origin: O.Option<string>
+  readonly offered: boolean
   readonly feed: O.Option<ComparisonFeedSettings>
-  readonly sharing: boolean
 }
 
-const offlineOrigin = (site: OfflineSite | undefined) => O.flatMap(O.fromUndefinedOr(site), ({ origin }) => origin)
-const offeredFeed = (site: OfflineSite | undefined) => O.flatMap(O.fromUndefinedOr(site), ({ feed }) => feed)
-
-/** Answers only where a draft may be shared, so the page can say so before it prepares the browser. */
-const SharingAvailableRoute = HttpRouter.add(
-  "GET",
-  "/api/draft-sharing/available",
-  Effect.succeed(HttpServerResponse.empty({ status: 204 }))
-)
+/** A development server has no offline page to serve, so it answers none of its requests. */
+const offlineSite = (options: { readonly production: boolean; readonly offline?: OfflineSite | undefined }) =>
+  options.production ? O.fromUndefinedOr(options.offline) : O.none()
 
 /**
- * The inventory feed's routes, where the offline rehearsal offers it. No other build carries their code.
+ * The inventory feed's routes, where the site is given its settings. No other site loads their code.
  *
  * @category layers
  */
-export const feedRoutes = (options: {
-  readonly production: boolean
-  readonly offlinePreview?: OfflineSite | undefined
-}) =>
-  import.meta.env.MODE !== "offline-rehearsal" || !options.production
-    ? Layer.empty
-    : O.all({ origin: offlineOrigin(options.offlinePreview), settings: offeredFeed(options.offlinePreview) }).pipe(
-        O.match({
-          onNone: () => Layer.empty,
-          onSome: (site) =>
-            Effect.promise(() => import("./ComparisonFeed.layer.ts")).pipe(
-              Effect.map(({ comparisonFeed }) => comparisonFeed(site)),
-              Layer.unwrap
-            )
-        })
-      )
+export const feedRoutes = (options: { readonly production: boolean; readonly offline?: OfflineSite | undefined }) =>
+  offlineSite(options).pipe(
+    O.flatMap(({ feed }) => feed),
+    O.match({
+      onNone: () => Layer.empty,
+      onSome: (settings) =>
+        Effect.promise(() => import("./ComparisonFeed.layer.ts")).pipe(
+          Effect.map(({ comparisonFeed }) => comparisonFeed({ settings })),
+          Layer.unwrap
+        )
+    })
+  )
 
 /**
  * The HttpApi with its OpenAPI document, Better Auth's routes at /api/auth/* beside it (@inventory/access-host/SignIn),
@@ -204,7 +197,7 @@ export const feedRoutes = (options: {
 export const makeRoutes = <E, R>(options: {
   readonly development: boolean
   readonly docs: boolean
-  readonly offlinePreview?: OfflineSite | undefined
+  readonly offline?: OfflineSite | undefined
   readonly identity: Layer.Layer<Identity, E, R>
   /** The coarse limit's counter (AddressLimit.service.ts): the Worker's binding, or none in a test that is not about it. */
   readonly limit: Layer.Layer<AddressLimit>
@@ -217,20 +210,10 @@ export const makeRoutes = <E, R>(options: {
       Effect.sync(() => operatorDocument(OperatorApi))
     ),
     SignInRoute,
-    import.meta.env.MODE !== "offline-rehearsal" || options.development
-      ? Layer.empty
-      : O.match(offlineOrigin(options.offlinePreview), {
-          onNone: () => Layer.empty,
-          onSome: (origin) =>
-            Layer.merge(
-              offlineAccessRoute({
-                origin,
-                feed: O.isSome(offeredFeed(options.offlinePreview)),
-                sharing: options.offlinePreview?.sharing === true
-              }),
-              options.offlinePreview?.sharing === true ? SharingAvailableRoute : Layer.empty
-            )
-        }),
+    O.match(offlineSite({ production: !options.development, offline: options.offline }), {
+      onNone: () => Layer.empty,
+      onSome: ({ offered, feed }) => offlineAccessRoute({ offered, feed: O.isSome(feed) })
+    }),
     Models.pipe(
       Effect.map((models) => mcpRouteWith(O.some(models.catalogMcp))),
       Layer.unwrap
@@ -345,7 +328,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   readonly auth: Layer.Layer<BetterAuth, AE, AR>
   readonly production: boolean
   readonly docs: boolean
-  readonly offlinePreview?: OfflineSite | undefined
+  readonly offline?: OfflineSite | undefined
   /** How the app reaches other services (the collector): fetch in the Worker. */
   readonly http: Layer.Layer<HttpClient.HttpClient>
   /** The coarse limit in front of sign-in and the model: the Worker's rate-limit binding (AddressLimit.service.ts). */
@@ -360,7 +343,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   return makeRoutes({
     development: !options.production,
     docs: options.docs,
-    offlinePreview: options.offlinePreview,
+    offline: options.offline,
     identity: options.identity,
     limit: options.limit
   }).pipe(

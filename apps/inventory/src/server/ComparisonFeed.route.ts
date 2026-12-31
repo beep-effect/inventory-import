@@ -1,6 +1,6 @@
 /**
  * The inventory feed's routes: the same-origin reading of one organization's Shape, the change log's present place,
- * and the calls of the relay. They are mounted only in the offline rehearsal, on its own loopback origin.
+ * and the calls of the relay. They are mounted only where the feed's settings are given, on the site's own origin.
  *
  * @packageDocumentation
  */
@@ -19,7 +19,7 @@ import type { BetterAuth } from "@beep/better-auth/BetterAuth"
 
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { OfflineMember } from "@inventory/access-host/OfflineMember"
-import { offlineMember } from "@inventory/access-host/OfflineMember"
+import { offlineReaders } from "@inventory/access-host/OfflineMember"
 import { ScopeHead } from "@inventory/catalog-contract/Comparison/values/SourceCut.value"
 import type { ChangeLogShape } from "@inventory/catalog-domain/Comparison/ChangeLog.port"
 import type { ShapeScopeShape } from "@inventory/catalog-domain/Comparison/ShapeScope.port"
@@ -38,8 +38,6 @@ import { ShapeQuestion, isRelay, shapeAnswer, shapeRequest } from "./ComparisonF
  * @category models
  */
 export interface ComparisonFeed {
-  /** The preview's own loopback origin. */
-  readonly origin: string
   readonly settings: ComparisonFeedSettings
   /** The build of its organization's copy a member may read now. */
   readonly scopeOf: ShapeScopeShape["of"]
@@ -126,7 +124,7 @@ const readers = ({ feed, memberOf }: { readonly feed: ComparisonFeed; readonly m
 }
 
 /** The relay's calls, answered only for this computer's relay. */
-const relayed = ({ origin, settings, relay }: ComparisonFeed) =>
+const relayed = ({ origin, feed: { settings, relay } }: { readonly origin: string; readonly feed: ComparisonFeed }) =>
   Effect.fnUntraced(function* (
     request: HttpServerRequest.HttpServerRequest
   ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest | Scope.Scope> {
@@ -140,15 +138,16 @@ const mounted = (feed: ComparisonFeed) =>
   Effect.fnUntraced(function* (
     router: HttpRouter.HttpRouter
   ): Effect.fn.Return<void, never, BetterAuth | MemberDirectory | HttpClient.HttpClient> {
-    const memberOf = yield* offlineMember(feed.origin)
-    if (O.isNone(memberOf)) return
+    const site = yield* offlineReaders
+    if (O.isNone(site)) return
+    const { origin, memberOf } = site.value
     const http = yield* HttpClient.HttpClient
-    const { shape, head } = readers({ feed, memberOf: memberOf.value })
+    const { shape, head } = readers({ feed, memberOf })
     const provided = Effect.provideService(HttpClient.HttpClient, http)
     yield* router.add("GET", feedPaths.available, HttpServerResponse.empty({ status: 204 }))
     yield* router.add("GET", feedPaths.shape, (request) => provided(shape(request)))
     yield* router.add("GET", feedPaths.head, (request) => provided(head(request)))
-    yield* router.add("POST", feedPaths.relay, relayed(feed))
+    yield* router.add("POST", feedPaths.relay, relayed({ origin, feed }))
   })
 
 /**

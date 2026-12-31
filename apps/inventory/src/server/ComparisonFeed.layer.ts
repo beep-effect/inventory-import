@@ -1,6 +1,6 @@
 /**
  * The inventory feed on its real stores: the change log on D1 and the copy's published build on PostgreSQL. App.layer.ts
- * loads this file in the offline rehearsal alone, so no other build carries a PostgreSQL client.
+ * loads this file only where the feed's settings are given, so no other site starts its PostgreSQL client.
  *
  * @packageDocumentation
  */
@@ -30,9 +30,8 @@ import { comparisonFeedRoutes } from "./ComparisonFeed.route.ts"
  */
 export const comparisonFeed = Effect.fnUntraced(
   function* ({
-    origin,
     settings
-  }: Pick<ComparisonFeed, "origin" | "settings">): Effect.fn.Return<
+  }: Pick<ComparisonFeed, "settings">): Effect.fn.Return<
     ReturnType<typeof comparisonFeedRoutes>,
     never,
     ChangeLog | D1 | D1Client.D1Client | Digest.Digest
@@ -47,7 +46,7 @@ export const comparisonFeed = Effect.fnUntraced(
         Effect.scoped
       )
     const relay = answerFromChangeLog.pipe(Effect.provideContext(stores))
-    return comparisonFeedRoutes({ origin, settings, scopeOf, headOf: head, relay })
+    return comparisonFeedRoutes({ settings, scopeOf, headOf: head, relay })
   },
   Layer.unwrap,
   Layer.provide(ChangeLogD1),

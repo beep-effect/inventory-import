@@ -100,44 +100,20 @@ export const nextFileNote =
   "You can choose another file here once this import is confirmed and its Result was read on this device."
 
 /**
- * What the person reads once sharing is on, of a file they were told is never shared: they chose it while sharing was
- * off, or prepared this browser again at any time while it was off.
- *
- * @category constants
- */
-export const chosenUnshared =
-  "On this device only. Sharing was off when you chose this file or at a time you prepared this browser since, so it stays on this device."
-
-/**
- * What the person reads of a file that stays private although nobody knows any more what was said when it was chosen.
+ * What the person reads of a file that is not shared by itself: the browser has no record that they chose it under the
+ * words that it will be shared.
  *
  * @category constants
  */
 export const staysHere = "This file stays on this device only."
 
 /**
- * Added to {@link chosenUnshared} and {@link staysHere} for a person who may choose a file. A viewer cannot prepare this browser again.
+ * Added to {@link staysHere} for a person who may choose a file. A viewer cannot prepare this browser again.
  *
  * @category constants
  */
 export const howToShare =
   " To share the file, turn off offline access, which deletes this copy and its changes. Then prepare this browser and choose the file again."
-
-/**
- * What the person reads while sharing is off, of a file they chose under the words that it will be shared.
- *
- * @category constants
- */
-export const sharedOnceOn =
-  "On this device only. Sharing is off now. This file is shared once sharing is on again and you are online."
-
-/**
- * The same file while the person's access is paused: nothing is shared before they press Resume sharing.
- *
- * @category constants
- */
-export const sharedOnceResumed =
-  "On this device only. Sharing is off now. Your access changed, so this file is not shared by itself. Once sharing is on again and you may edit, press Resume sharing."
 
 /**
  * What the person reads once the server said that the shared import is gone.
@@ -161,6 +137,22 @@ export const changesPaused = " Changes are paused because your access changed."
  */
 export const fileChoiceNote =
   "Colleagues who can see imports will see this one. It is shared by itself once you are online and your access is confirmed. Nothing is added to the inventory until someone confirms it in the online Review."
+
+/**
+ * What the person reads in place of the file choice once the site offers offline import no more.
+ *
+ * @category constants
+ */
+export const noNewFilesNote =
+  "Importing without a connection is turned off, so no new file can be chosen here. You can import your file online. Turn off offline access to remove what this browser keeps for it."
+
+/**
+ * What a browser that clears its data costs the person: only what the server has not received.
+ *
+ * @category constants
+ */
+export const lossNote =
+  "Until your import is shared, the server has no copy to restore if the browser clears its data. A choice the import has not received is lost with it."
 
 /**
  * What a browser may do with work that the server lacks, said on the Prepare screen and beside the file choice.

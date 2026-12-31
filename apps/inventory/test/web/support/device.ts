@@ -78,7 +78,7 @@ export const draftAccount = { email: AccountEmail.decodeOption("dana@example.com
 
 /** What the server says when the page asks for access again. */
 export type SiteAnswer =
-  | { readonly kind: "Granted"; readonly role: Role; readonly sharing: boolean }
+  | { readonly kind: "Granted"; readonly role: Role; readonly noNewFiles?: boolean }
   | { readonly kind: "Removed" }
   /** The header names a member the session is not. */
   | { readonly kind: "AnotherMember" }
@@ -332,8 +332,8 @@ const answering = (input: {
     readonly account: string
     readonly scope: string
     readonly role: Role
-    readonly sharing: boolean
     readonly feed: boolean
+    readonly noNewFiles?: boolean
   }): Effect.fn.Return<OfflineAnswer> {
     const checkedAt = yield* DateTime.now
     const sessionEnds = DateTime.addDuration(checkedAt, "7 days")
@@ -355,8 +355,8 @@ const answering = (input: {
       answer.kind === "Removed"
         ? yield* signed(OfflineClaim.cases.Removed.make({ account, scope, origin, version: 1, checkedAt }))
         : answer.kind === "AnotherAccount"
-          ? yield* granted({ account: scope, scope, role: "editor", sharing: true, feed: false })
-          : yield* granted({ account, scope, role: answer.role, sharing: answer.sharing, feed: false })
+          ? yield* granted({ account: scope, scope, role: "editor", feed: false })
+          : yield* granted({ account, scope, role: answer.role, feed: false, noNewFiles: answer.noNewFiles === true })
     const wire = yield* S.encodeEffect(OfflineAnswer)(proof).pipe(Effect.orDie)
     return Response.json(wire)
   })
@@ -554,7 +554,7 @@ export const preparedRow = Effect.fnUntraced(function* (input: {
   const raw = yield* Effect.promise(() => crypto.subtle.exportKey("raw", keys.publicKey))
   assertTrue(raw instanceof ArrayBuffer)
   const publicKey = new Uint8Array(raw)
-  const site = MutableRef.make<SiteAnswer>({ kind: "Granted", role: "editor", sharing: true })
+  const site = MutableRef.make<SiteAnswer>({ kind: "Granted", role: "editor" })
   const { granted, respond } = answering({ keys, publicKey, site })
   const account = Str.repeat("a", 64)
   const enrollment = Enrollment.make({ scope: Str.repeat("b", 64), grant: SecureRandom.uuidV4Unsafe() })
@@ -562,7 +562,6 @@ export const preparedRow = Effect.fnUntraced(function* (input: {
     account,
     scope: enrollment.scope,
     role: "editor",
-    sharing: true,
     feed: input.feed === true
   })
   const observed = yield* DateTime.now

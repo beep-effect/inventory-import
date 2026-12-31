@@ -44,7 +44,7 @@ afterAll(() => vi.unstubAllGlobals())
 /** The page of a draft with one typed quantity that stands like this. */
 const drawn = Effect.fnUntraced(function* (input: {
   readonly delivery: ChoiceDelivery
-  readonly access?: Partial<Pick<Access, "editable" | "paused" | "sharing">>
+  readonly access?: Partial<Pick<Access, "editable" | "paused">>
   readonly kept?: KeptBecause
   /** Whether a colleague confirmed the import, and whether the copy here is gone since. */
   readonly confirmed?: "Copy here" | "Copy gone"
@@ -54,7 +54,7 @@ const drawn = Effect.fnUntraced(function* (input: {
   const draft = yield* draftWith({ reviewing: true, presses: [typeQuantity("3846")] })
   const { row } = yield* preparedRow({ draftId: draft.source.id })
   const deadline = yield* DateTime.now
-  const access = { row, deadline, editable: true, paused: false, feed: false, sharing: true, ...input.access }
+  const access = { row, deadline, editable: true, paused: false, feed: false, noNewFiles: false, ...input.access }
   const registry = AtomRegistry.make()
   const shared = recordOf({ draft, deliveries: [input.delivery] })
   const gone = input.confirmed === "Copy gone"
@@ -117,16 +117,6 @@ describe("a choice held against a colleague's", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const html = yield* drawn({ delivery: ChoiceDelivery.cases.Unsent.make({ held: changedBy(O.none()) }) })
       expect(buttons(html)).toEqual([off, "Use theirs", "Undo"])
-    })
-  )
-
-  // Breaks when an answer can be pressed that the page would ignore, because sharing is off again.
-  it.effect(
-    "cannot be answered while sharing is off",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const html = yield* drawn({ delivery: answerable, access: { sharing: false } })
-      expect(html).toContain("Sharing is off now, so nothing more is sent.")
-      expect(buttons(html)).toEqual([off, "Undo"])
     })
   )
 

@@ -48,23 +48,16 @@ afterEach(() => {
 const bay = new File(["sku\nSHH-9574\n"], "bay.xlsx")
 const bayGaveWay = O.some("“bay.xlsx” was not kept, because “yard.xlsx” was saved first.")
 /** What the record says of the promise beside the file choice, and of which file. */
-const promise = (device: Device) =>
-  O.map(device.row(), ({ fileName, promiseLost, sharingTold }) => ({
-    fileName,
-    promiseLost,
-    sharingTold
-  }))
+const promise = (device: Device) => O.map(device.row(), ({ fileName, sharingTold }) => ({ fileName, sharingTold }))
 /** What a tab says of sharing the draft on screen. */
 const promised = ({ runtime }: Tab) => {
-  const { localRegistry, promiseLost, sharingTold } = runtime
+  const { localRegistry, sharingTold } = runtime
   const told = localRegistry.get(sharingTold)
-  const isLost = localRegistry.get(promiseLost)
   const state = SharingState.cases.Private.make({})
-  const words = sharingSentence({ offered: true, paused: false, promiseLost: isLost, sending: false, state, told })
-  return { promiseLost: isLost, sharingTold: told, words }
+  const words = sharingSentence({ paused: false, sending: false, state, told })
+  return { sharingTold: told, words }
 }
 const willBeShared = {
-  promiseLost: false,
   sharingTold: true,
   words:
     "On this device for now. It will be shared with colleagues who can see imports. Nothing is sent until you are online and your access is confirmed."
@@ -168,7 +161,7 @@ describe("a workbook that one tab saves while the other chooses another file", (
       yield* goesOn
       expect(seen(first)).toMatchObject({ page: "Draft", says: bayGaveWay })
       expect(stored(device)).toEqual({ ...whole, files: 0 })
-      expect(promise(device)).toEqual(O.some({ fileName: O.some("yard.xlsx"), sharingTold: false, promiseLost: false }))
+      expect(promise(device)).toEqual(O.some({ fileName: O.some("yard.xlsx"), sharingTold: false }))
     })
   )
 
@@ -184,7 +177,7 @@ describe("a workbook that one tab saves while the other chooses another file", (
       yield* goesOn
       expect(seen(second)).toMatchObject({ page: "Draft", says: O.none() })
       expect(stored(device)).toEqual({ ...whole, files: 0 })
-      expect(promise(device)).toEqual(O.some({ fileName: O.some("yard.xlsx"), sharingTold: true, promiseLost: false }))
+      expect(promise(device)).toEqual(O.some({ fileName: O.some("yard.xlsx"), sharingTold: true }))
       yield* until(() => pageOf(first) === "Draft")
       yield* bothHeard({ device, first, second })
       expect([promised(first), promised(second)]).toEqual([willBeShared, willBeShared])
@@ -267,10 +260,10 @@ describe("a saved draft beside a record that names an unread file", () => {
       const says = O.some("“bay.xlsx” was not kept, because “items_clean.csv” was saved first.")
       expect(seen(again)).toMatchObject({ page: "Draft", says })
       expect(stored(device)).toEqual({ ...whole, files: 0 })
-      const none = { fileName: O.some("items_clean.csv"), sharingTold: false, promiseLost: true }
+      const none = { fileName: O.some("items_clean.csv"), sharingTold: false }
       expect(promise(device)).toEqual(O.some(none))
-      const { localRegistry, promiseLost, sharingTold } = again.runtime
-      expect([localRegistry.get(promiseLost), localRegistry.get(sharingTold)]).toEqual([true, false])
+      const { localRegistry, sharingTold } = again.runtime
+      expect(localRegistry.get(sharingTold)).toBe(false)
     })
   )
 })
@@ -281,12 +274,12 @@ describe("a promise that another tab still knew", () => {
     "is kept by a connected tab that hears of it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const device = yield* openDevice()
-      yield* device.amend((row) => Prepared.make(Struct.assign(row, { sharingTold: false, promiseLost: true })))
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { sharingTold: false })))
       const tab = yield* openTab({ online: true })
       const shares = () => A.countBy(device.commands, SharingCommand.guards.Share)
       yield* rest
       expect([promised(tab).sharingTold, shares()]).toEqual([false, 0])
-      yield* device.amend((row) => Prepared.make(Struct.assign(row, { sharingTold: true, promiseLost: false })))
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { sharingTold: true })))
       tab.hearIndex()
       yield* until(() => shares() === 1)
       expect(promised(tab).sharingTold).toBe(true)

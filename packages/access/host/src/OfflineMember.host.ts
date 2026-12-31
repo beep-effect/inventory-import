@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Headers from "effect/http/Headers"
@@ -19,7 +18,7 @@ import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { OfflineScopes } from "./internal/offlineScopes.ts"
-import { isLive, offlineScopes } from "./internal/offlineScopes.ts"
+import { isLive, offlineRights, offlineScopes } from "./internal/offlineScopes.ts"
 import { webHeadersOf } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
@@ -51,33 +50,30 @@ const ownRead = ({
   O.contains(Headers.get(request.headers, "sec-fetch-site"), "same-origin") &&
   !Headers.has(request.headers, "authorization")
 
-const memberOf = ({
-  origin,
-  scopes: { auth, seededOf, scopesOf, memberNow }
-}: {
-  readonly origin: string
-  readonly scopes: OfflineScopes
-}): OfflineMember =>
+const signInFirst = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+
+const memberOf = ({ origin, auth, handlesOf, memberNow }: OfflineScopes): OfflineMember =>
   Effect.fn("OfflineMember.of")(function* (
     request: HttpServerRequest.HttpServerRequest
   ): Effect.fn.Return<O.Option<Member>, NotSignedIn | StorageUnavailable> {
     if (!ownRead({ origin, request })) return O.none()
     // Never the session that was kept for this request: an answer may have waited while the person signed out.
     const session = yield* auth.session(webHeadersOf(request.headers)).pipe(sessionRefused)
-    const live = yield* O.match(session, { onNone: () => Effect.succeed(false), onSome: isLive })
-    if (!live) return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
-    const identity = seededOf(session)
-    if (O.isNone(identity)) return O.none()
-    const known = yield* scopesOf(identity.value.seed)
-    const named = Headers.get(request.headers, offlineScopeHeader)
-    const target = A.findFirst(known, ({ scope }) => O.contains(named, scope))
-    if (O.isNone(target)) return O.none()
-    const member = yield* memberNow(identity.value.session)
-    return O.filter(member, (current) => Member.key(current) === target.value.key)
+    if (O.isNone(session)) return yield* signInFirst
+    const live = yield* isLive(session.value)
+    if (!live) return yield* signInFirst
+    // A viewer reads too, and so does a browser that may take no new file.
+    const member = yield* memberNow(session.value).pipe(
+      Effect.map(O.filter((now) => offlineRights({ offered: true, session: session.value, member: now }).goOn))
+    )
+    if (O.isNone(member)) return O.none()
+    // The handle holds the person and the membership, so another's handle never matches the one made here.
+    const { scope } = yield* handlesOf({ userId: session.value.userId, key: Member.key(member.value) })
+    return O.contains(Headers.get(request.headers, offlineScopeHeader), scope) ? member : O.none()
   })
 
 /**
- * Who a read of the site at `origin` acts for. None where the site prepares no browser for offline work.
+ * Who a prepared browser's read acts for, and the site's own address. None where no browser can be prepared at all.
  *
  * **Gotchas**
  *
@@ -85,10 +81,11 @@ const memberOf = ({
  *
  * @category constructors
  */
-export const offlineMember = (
-  origin: string
-): Effect.Effect<O.Option<OfflineMember>, never, BetterAuth | MemberDirectory> =>
-  Effect.map(
-    offlineScopes(origin),
-    O.map((scopes) => memberOf({ origin, scopes }))
-  )
+export const offlineReaders: Effect.Effect<
+  O.Option<{ readonly origin: string; readonly memberOf: OfflineMember }>,
+  never,
+  BetterAuth | MemberDirectory
+> = Effect.map(
+  offlineScopes,
+  O.map((scopes) => ({ origin: scopes.origin, memberOf: memberOf(scopes) }))
+)

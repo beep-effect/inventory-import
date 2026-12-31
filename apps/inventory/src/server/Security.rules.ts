@@ -189,7 +189,7 @@ export const withSecurityHeaders: {
     request: Request
   ): Effect.fn.Return<Response, UnreadablePage, Digest.Digest> {
     const secured = secure(new Response(response.body, response))
-    if (import.meta.env.MODE === "offline-rehearsal" && isPrivateRead(new URL(request.url).pathname)) {
+    if (isPrivateRead(new URL(request.url).pathname)) {
       secured.headers.set("Cache-Control", "private, no-store")
       return secured
     }

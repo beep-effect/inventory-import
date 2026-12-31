@@ -32,7 +32,6 @@ import {
   forgetWorkspace,
   kept,
   openWorkspace,
-  promiseLost,
   questionLeft,
   removedOnline,
   resumeSharing,
@@ -51,18 +50,20 @@ import {
   fileChoiceNote,
   importRemoved,
   keptWords,
-  nextFileNote
+  nextFileNote,
+  noNewFilesNote
 } from "./SharedWords.data.ts"
 import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
 
 type Workspace = Extract<View, { readonly _tag: "Workspace" }>
 function saveMessage(input: Workspace & { readonly shared: O.Option<SharedDraft> }) {
-  const { asks, busy, draft, lastSaveOnly, message, shared } = input
+  const { access, asks, busy, draft, lastSaveOnly, message, shared } = input
   if (O.isSome(message)) return message.value
   if (busy) return O.isSome(draft) ? "Saving on this device…" : "Working on this device…"
   if (lastSaveOnly) return "This device has no room to save. This is your last save. Free some space, then retry."
   if (O.isSome(asks)) return null
   if (O.isSome(draft)) return savedSentence({ draft: draft.value, shared })
+  if (access.noNewFiles) return null
   return chooseNote
 }
 
@@ -110,13 +111,13 @@ const stateOf = O.match({
 type Shared = Extract<SharingState, { readonly kind: "Shared" }>
 
 /** The way to the online import a shared draft became. */
-function SharedImport({ importId, offered }: Pick<Shared, "importId"> & { readonly offered: boolean }) {
+function SharedImport({ importId, another }: Pick<Shared, "importId"> & { readonly another: boolean }) {
   return (
     <>
       <a className="underline underline-offset-4" href={importAddress(importId, "review")}>
         Open the online Review
       </a>
-      {offered ? <span className="text-muted-foreground">{nextFileNote}</span> : null}
+      {another ? <span className="text-muted-foreground">{nextFileNote}</span> : null}
     </>
   )
 }
@@ -159,22 +160,12 @@ function SharingStatus({ state }: { readonly state: Workspace }) {
   const now = stateOf(useAtomValue(sharing))
   const canSend = useAtomValue(sending)
   const told = useAtomValue(sharingTold)
-  const isUnknown = useAtomValue(promiseLost)
-  if (access.sharing && O.isNone(draft)) return access.paused ? <ChoicePaused busy={busy} /> : null
+  if (O.isNone(draft)) return access.paused ? <ChoicePaused busy={busy} /> : null
   return (
     <>
-      <span>
-        {sharingSentence({
-          offered: access.sharing,
-          paused: access.paused,
-          promiseLost: isUnknown,
-          sending: canSend,
-          state: now,
-          told
-        })}
-      </span>
-      {access.sharing && access.paused ? <Resume busy={busy} sends={!staysPrivate({ state: now, told })} /> : null}
-      {SharingState.guards.Shared(now) ? <SharedImport importId={now.importId} offered={access.sharing} /> : null}
+      <span>{sharingSentence({ paused: access.paused, sending: canSend, state: now, told })}</span>
+      {access.paused ? <Resume busy={busy} sends={!staysPrivate({ state: now, told })} /> : null}
+      {SharingState.guards.Shared(now) ? <SharedImport importId={now.importId} another={!access.noNewFiles} /> : null}
     </>
   )
 }
@@ -216,11 +207,24 @@ function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
   )
 }
 
+/** The site offers offline import no more, and this browser holds no file to finish. */
+function NoNewFiles() {
+  return (
+    <div className="flex max-w-xl flex-col items-start gap-3 px-4 py-6 text-sm sm:px-9">
+      <p>{noNewFilesNote}</p>
+      <a className="underline underline-offset-4" href="/">
+        Import online
+      </a>
+    </div>
+  )
+}
+
 /** The choice of a file until there is a draft, then the draft. */
 function DraftOrUpload({ state }: { readonly state: Workspace }) {
   const { access, asks, draft, retry, busy } = state
   const hasLeft = useAtomValue(questionLeft)
   if (O.isSome(asks)) return <Asks asks={asks.value} busy={busy} editable={access.editable} />
+  if (access.noNewFiles && O.isNone(draft)) return <NoNewFiles />
   return O.isNone(draft) ? (
     <OfflineUpload
       choose={chooseFile}
@@ -228,7 +232,7 @@ function DraftOrUpload({ state }: { readonly state: Workspace }) {
       editable={access.editable}
       onProblem={say}
       focused={hasLeft}
-      note={access.sharing ? O.some(fileChoiceNote) : O.none()}
+      note={O.some(fileChoiceNote)}
     />
   ) : (
     <LocalDraft
@@ -273,7 +277,7 @@ export function WorkspacePage({ state }: WorkspacePageProps) {
       <SaveStatus state={state} />
       <SharedOutcome editable={access.editable} />
       {O.isSome(draft) ? (
-        <SharedChoices draft={draft.value} disabled={busy || O.isSome(retry) || !access.editable || !access.sharing} />
+        <SharedChoices draft={draft.value} disabled={busy || O.isSome(retry) || !access.editable} />
       ) : null}
       <div className="min-h-0 flex-1">
         <DraftOrUpload state={state} />

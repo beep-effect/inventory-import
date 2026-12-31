@@ -1,15 +1,15 @@
 /**
- * The personal preview recognizes only the seed's account and membership pairs. A recheck can name a
- * previously issued handle, never a user, organization or member ID to look up.
+ * The signed check of one membership. Both requests name the page's member and neither is believed: the handles are made
+ * again from the session's own user and that name, and compared, before any record is read.
  *
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
 import type * as HttpBody from "effect/http/HttpBody"
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
@@ -20,23 +20,36 @@ import nacl from "tweetnacl"
 
 import type { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { OfflineAnswer, OfflineClaim, OfflineRequest } from "@inventory/access-contract/Session/OfflineAccess.payload"
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { CurrentActor } from "@inventory/kernel/Actor"
-import { Member } from "@inventory/kernel/Member"
+import { UserId } from "@inventory/kernel/Ids"
+import { Member, MemberKey } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import type { SeededAccount } from "../TestAccounts.config.ts"
 import { AuthModels, findAuthRow } from "./authRead.ts"
-import type { OfflineScope, SeededSession } from "./offlineScopes.ts"
-import { isLive, offlineScopes } from "./offlineScopes.ts"
+import type { OfflineHandles } from "./offlineScopes.ts"
+import { isLive, offlineRights, offlineScopes } from "./offlineScopes.ts"
 import { requestSession, webHeadersOf } from "./signedIn.ts"
 
-interface ResolvedRequest extends SeededSession {
+/**
+ * What the site offers a browser: whether it may be prepared, and whether this server also serves the inventory feed.
+ *
+ * @category models
+ */
+export interface OfflineOffer {
+  readonly offered: boolean
+  readonly feed: boolean
+}
+
+/** A request whose handles are this session's own for the membership it names. */
+interface OwnRequest extends OfflineHandles {
   readonly asked: OfflineRequest
-  readonly target: OfflineScope
+  readonly session: AuthSession
+  readonly key: MemberKey
 }
 
 const denied = HttpServerResponse.empty({ status: 403 })
@@ -44,27 +57,22 @@ const unavailable = HttpServerResponse.empty({ status: 503 })
 const utf8 = new TextEncoder()
 
 /**
- * Bind the signing key to the local stage and origin so a replacement isolate honors the existing pin. A grant says
- * `feed` where this server also serves the inventory feed, and `sharing` where a draft prepared offline may be shared.
+ * Answers the signed check. The signing key is made from the site's secret and address, so a replaced isolate honors the
+ * key a browser pinned.
  *
  * @category constructors
  */
 export const offlineHandler = Effect.fnUntraced(function* ({
-  origin,
-  feed,
-  sharing
-}: {
-  readonly origin: string
-  readonly feed: boolean
-  readonly sharing: boolean
-}): Effect.fn.Return<
+  offered,
+  feed
+}: OfflineOffer): Effect.fn.Return<
   O.Option<(request: HttpServerRequest.HttpServerRequest) => Effect.Effect<HttpServerResponse.HttpServerResponse>>,
   never,
   BetterAuth | MemberDirectory
 > {
-  const known = yield* offlineScopes(origin)
+  const known = yield* offlineScopes
   if (O.isNone(known)) return O.none()
-  const { auth, seal, seededOf, scopesOf, memberNow } = known.value
+  const { origin, auth, seal, handlesOf, memberNow } = known.value
   // Separate the Ed25519 seed from both public handle domains. Only the public key leaves the issuer.
   const seedBytes = yield* seal("offline-import-signing-v1\n" + origin)
   const pair = nacl.sign.keyPair.fromSeed(seedBytes)
@@ -87,31 +95,13 @@ export const offlineHandler = Effect.fnUntraced(function* ({
     )
   }
 
-  const resolveScope = Effect.fnUntraced(function* ({
-    asked,
-    seed,
-    page
-  }: {
-    readonly asked: OfflineRequest
-    readonly seed: SeededAccount
-    readonly page: O.Option<string>
-  }): Effect.fn.Return<O.Option<OfflineScope>> {
-    const candidates = yield* scopesOf(seed)
-    return A.findFirst(candidates, ({ key, scope, account }) =>
-      OfflineRequest.guards.Prepare(asked)
-        ? O.contains(page, key)
-        : asked.scope === scope && asked.account === account && !O.exists(page, (named) => named !== key)
-    )
-  })
-
   // A missing row, a failed join or a different active organization cannot authorize erasure.
   const recheckMembership = Effect.fnUntraced(function* ({
-    userId,
-    target: { memberId, organizationId }
-  }: {
-    readonly userId: SeededAccount["userId"]
-    readonly target: OfflineScope
-  }): Effect.fn.Return<O.Option<boolean>, BetterAuthError | S.SchemaError> {
+    session: { userId },
+    key
+  }: OwnRequest): Effect.fn.Return<O.Option<boolean>, BetterAuthError | S.SchemaError> {
+    const [memberId] = Str.split("/")(key)
+    const organizationId = Str.slice(memberId.length + 1)(key)
     const stored = yield* findAuthRow({
       adapter: auth.adapter,
       spec: AuthModels.member,
@@ -122,7 +112,7 @@ export const offlineHandler = Effect.fnUntraced(function* ({
     }).pipe(Effect.map(O.filter((row) => row.id === memberId && row.organizationId === organizationId)))
     if (O.isNone(stored)) return O.none()
     const { removedAt, userId: owner } = stored.value
-    if (O.isNone(removedAt)) return O.contains(owner, userId) ? O.some(false) : O.none()
+    if (O.isNone(removedAt)) return O.contains(owner, UserId.make(userId)) ? O.some(false) : O.none()
     if (O.isSome(owner) || O.isNone(DateTime.make(removedAt.value))) return O.none()
     return O.some(true)
   })
@@ -134,17 +124,21 @@ export const offlineHandler = Effect.fnUntraced(function* ({
 
   const resolveRequest = Effect.fnUntraced(function* (
     request: HttpServerRequest.HttpServerRequest
-  ): Effect.fn.Return<O.Option<ResolvedRequest>, BetterAuthError> {
+  ): Effect.fn.Return<O.Option<OwnRequest>, BetterAuthError> {
     const input = yield* parse(request)
-    if (O.isNone(input)) return O.none()
+    const page = Headers.get(request.headers, pageMemberHeader).pipe(O.flatMap(MemberKey.decodeOption))
+    if (O.isNone(input) || O.isNone(page)) return O.none()
     const asked = input.value
     const current = yield* requestSession({ auth, headers: webHeadersOf(request.headers) })
-    const identity = seededOf(current)
-    if (O.isNone(identity)) return O.none()
-    const { session, seed } = identity.value
-    const target = yield* resolveScope({ asked, seed, page: Headers.get(request.headers, pageMemberHeader) })
-    if (O.isNone(target)) return O.none()
-    return O.some({ asked, session, seed, target: target.value })
+    // An operator acting as the person learns nothing here, not even that a membership ended.
+    if (O.isNone(current) || O.isSome(current.value.impersonatorName)) return O.none()
+    const session = current.value
+    const live = yield* isLive(session)
+    if (!live) return O.none()
+    const handles = yield* handlesOf({ userId: session.userId, key: page.value })
+    const own =
+      OfflineRequest.guards.Prepare(asked) || (asked.scope === handles.scope && asked.account === handles.account)
+    return own ? O.some({ asked, session, key: page.value, ...handles }) : O.none()
   })
 
   const check = Effect.fnUntraced(function* (
@@ -155,15 +149,12 @@ export const offlineHandler = Effect.fnUntraced(function* ({
   > {
     const resolved = yield* resolveRequest(request)
     if (O.isNone(resolved)) return denied
-    const { asked, session, seed, target } = resolved.value
-    const { scope, key, account } = target
-    const sessionEnds = session.value.expiresAt
+    const { asked, session, key, scope, account } = resolved.value
+    const sessionEnds = session.expiresAt
     const checkedAt = yield* DateTime.now
-    const live = yield* isLive(session.value)
-    if (!live) return denied
 
     if (OfflineRequest.guards.Recheck(asked)) {
-      const removed = yield* recheckMembership({ userId: seed.userId, target })
+      const removed = yield* recheckMembership(resolved.value)
       if (O.isNone(removed)) return denied
       if (removed.value)
         return yield* answer(OfflineClaim.cases.Removed.make({ version: 1, origin, account, scope, checkedAt }))
@@ -172,7 +163,9 @@ export const offlineHandler = Effect.fnUntraced(function* ({
     if (O.isNone(member)) return denied
     return yield* Effect.gen(function* () {
       const actor = yield* CurrentActor
-      if (Member.key(actor) !== key || (OfflineRequest.guards.Prepare(asked) && actor.role === "viewer")) return denied
+      const { prepare, goOn, noNewFiles } = offlineRights({ offered, session, member: actor })
+      const allowed = OfflineRequest.guards.Prepare(asked) ? prepare : goOn
+      if (Member.key(actor) !== key || !allowed) return denied
       return yield* answer(
         OfflineClaim.cases.Granted.make({
           version: 1,
@@ -184,7 +177,7 @@ export const offlineHandler = Effect.fnUntraced(function* ({
           deadline: DateTime.min(sessionEnds, DateTime.addDuration(checkedAt, "24 hours")),
           role: actor.role,
           feed,
-          sharing
+          noNewFiles
         })
       )
     }).pipe(Effect.provideService(CurrentActor, member.value))

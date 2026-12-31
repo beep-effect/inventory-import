@@ -34,9 +34,7 @@ const site = Effect.gen(function* () {
   // Asked before the build, which takes a while.
   const feed = yield* offeringFeed()
   const rehearsal = yield* builtOffline
-  const { origin, exited } = yield* offlineApp({ feed: O.some(feed), sharing: false }).pipe(
-    Effect.provideContext(rehearsal)
-  )
+  const { origin, exited } = yield* offlineApp({ feed: O.some(feed) }).pipe(Effect.provideContext(rehearsal))
   yield* Console.log(siteText(origin))
   yield* exited
   return yield* CommandFailed.make({ message: "The offline rehearsal stopped." })

@@ -73,7 +73,7 @@ const lateBegin = (stand: SharingStand) =>
     yield* ensure("A colleague sees an upload whose device gave it up.")(
       (yield* step(() => dana.getByText(begun).count())) === 0
     )
-    yield* prepare(run)({ page, member: people.marcus, name: "10-again", signedIn: true, sharing: true })
+    yield* prepare(run)({ page, member: people.marcus, name: "10-again", signedIn: true })
     yield* session.close
     yield* run.mark("A late begin became no import")
   })

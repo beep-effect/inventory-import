@@ -11,10 +11,10 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { Member } from "@inventory/kernel/Member"
 
-import { Kept, KeptCopy, KeptUnknown } from "./Kept.component.tsx"
+import { Kept, KeptUnknown } from "./Kept.component.tsx"
 import { browserKeeps } from "./Prepare.atoms.ts"
 import { PrepareAction } from "./PrepareAction.component.tsx"
-import { chooseNote } from "./SharedWords.data.ts"
+import { chooseNote, lossNote } from "./SharedWords.data.ts"
 
 /**
  * Readiness means the static files installed and a new worker read the saved test write.
@@ -44,8 +44,7 @@ export function Prepare() {
       </p>
       <p>
         Access lasts up to 24 hours and ends sooner if your session expires. After that, sign in online to reopen your
-        work. Signing out clears this account’s local files.{" "}
-        {O.isSome(kept) ? <KeptCopy sharing={kept.value.sharing} /> : null} {chooseNote}
+        work. Signing out clears this account’s local files. {lossNote} {chooseNote}
       </p>
       {O.isSome(kept) ? <PrepareAction member={member} viewer={actor.value.role === "viewer"} /> : <KeptUnknown />}
       <a className="text-sm text-muted-foreground underline underline-offset-4" href="/">

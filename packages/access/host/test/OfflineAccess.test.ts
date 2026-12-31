@@ -1,5 +1,5 @@
 /**
- * Exercise the signed preview beside the Better Auth wildcard, using a session and membership that
+ * Exercise the signed check beside the Better Auth wildcard, using a session and membership that
  * change between requests. A failed check must never look like evidence for deleting a private draft.
  *
  * @packageDocumentation
@@ -29,6 +29,7 @@ import type { MemberDirectoryShape } from "@inventory/access-domain/Session/Memb
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { SignInRoute, offlineAccessRoute } from "@inventory/access-host/SignIn"
+import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
 import { dana } from "./support/dana.ts"
@@ -96,8 +97,8 @@ it.effect(
       MemberDirectory,
       Effect.gen(function* () {
         const base = yield* MemberDirectory
-        const actorFor: MemberDirectoryShape["actorFor"] = Effect.fn("MemberDirectory.actorFor")(() =>
-          Effect.succeed(actor)
+        const actorFor: MemberDirectoryShape["actorFor"] = Effect.fn("MemberDirectory.actorFor")(({ userId }) =>
+          Effect.succeed(userId === UserId.make(session.userId) ? actor : O.none())
         )
         const organizationsOf: MemberDirectoryShape["organizationsOf"] = base.organizationsOf
         const inOrganization: MemberDirectoryShape["inOrganization"] = base.inOrganization
@@ -108,8 +109,8 @@ it.effect(
       })
     ).pipe(Layer.provide(MemberDirectoryD1))
     let feed = true
-    let sharing = true
-    const mounted = Layer.suspend(() => Layer.merge(SignInRoute, offlineAccessRoute({ origin, feed, sharing }))).pipe(
+    let offered = true
+    const mounted = Layer.suspend(() => Layer.merge(SignInRoute, offlineAccessRoute({ offered, feed }))).pipe(
       Layer.provide(directory),
       Layer.provide(auth),
       Layer.provide(HttpServer.layerServices),
@@ -159,15 +160,24 @@ it.effect(
     current = session
     const first = yield* post({ body: prepare, extra: page }).pipe(Effect.flatMap(verified))
     const { account, scope } = first.claim
-    expect(first.claim).toMatchObject({ origin, role: "editor", version: 1, feed: true, sharing: true })
+    expect(first.claim).toMatchObject({ origin, role: "editor", version: 1, feed: true, noNewFiles: false })
     if (OfflineClaim.guards.Granted(first.claim)) {
       expect(first.claim.deadline).toEqual(DateTime.addDuration(first.claim.checkedAt, "24 hours"))
       expect(first.claim.sessionEnds).toEqual(session.expiresAt)
     }
     const recheck = `{"_tag":"Recheck","account":"${account}","scope":"${scope}"}`
-    expect((yield* post({ body: `{"_tag":"Recheck","account":"${account}","scope":"${account}"}` })).status).toBe(403)
-    expect(reads).toBe(0)
-    expect((yield* post({ body: recheck })).status).toBe(403)
+    // Breaks when a handle is looked up before it is compared with the one made from the session and the page's member.
+    for (const [said, sent] of [
+      ["no member named", { body: recheck }],
+      ["a member name that is none", { body: recheck, extra: { [pageMemberHeader]: "mem_dana" } }],
+      ["another scope", { body: `{"_tag":"Recheck","account":"${account}","scope":"${account}"}`, extra: page }],
+      ["another account", { body: `{"_tag":"Recheck","account":"${scope}","scope":"${scope}"}`, extra: page }]
+    ] as const) {
+      const refused = yield* post(sent)
+      expect([said, refused.status, reads]).toEqual([said, 403, 0])
+    }
+    expect((yield* post({ body: recheck, extra: page })).status).toBe(403)
+    expect(reads).toBe(1)
     const row = { id: dana.id, organizationId: dana.organizationId, role: "viewer" }
     stored = O.some({ ...row, userId: session.userId })
     actor = O.some(Member.make(Struct.assign(dana, { role: "viewer" as const })))
@@ -176,9 +186,9 @@ it.effect(
       Struct.assign(session, { expiresAt: DateTime.addDuration(first.claim.checkedAt, "5 minutes") })
     )
     // Recreate the issuer before each role change. The original browser pin must still verify both answers.
-    // It no longer serves the inventory feed or lets a draft be shared either, and a grant says so.
+    // It no longer serves the inventory feed or takes new files either, and a grant says so.
     feed = false
-    sharing = false
+    offered = false
     server = yield* newServer
     // The page's member goes with the recheck, so a session that has become another member's is refused. Breaks when
     // the recheck no longer compares the header with the session.
@@ -192,48 +202,96 @@ it.effect(
       account,
       scope,
       feed: false,
-      sharing: false
+      noNewFiles: true
     })
+    // Breaks when the setting is read by the screen alone: an editor may not prepare a browser while it is off.
+    actor = O.some(dana)
+    expect((yield* post({ body: prepare, extra: page })).status).toBe(403)
     actor = O.none()
-    expect((yield* post({ body: recheck })).status).toBe(403)
+    expect((yield* post({ body: recheck, extra: page })).status).toBe(403)
     stored = O.some({ ...row, removedAt: "2026-12-21T10:00:00.000Z", userId: null })
     current = AuthSession.make(Struct.assign(session, { userId: AuthUserId.make("usr_replacement") }))
-    expect((yield* post({ body: recheck })).status).toBe(403)
+    expect((yield* post({ body: recheck, extra: page })).status).toBe(403)
+    // Breaks when an operator acting as the person is told that the membership ended.
+    current = AuthSession.make(Struct.assign(session, { impersonatorName: O.some("Operator") }))
+    expect((yield* post({ body: recheck, extra: page })).status).toBe(403)
     current = session
     server = yield* newServer
-    const removed = yield* post({ body: recheck }).pipe(Effect.flatMap(verified))
+    // Breaks when the check goes away with the setting: a removed person's copy would then never be erased.
+    const removed = yield* post({ body: recheck, extra: page }).pipe(Effect.flatMap(verified))
     expect(removed.publicKey).toEqual(first.publicKey)
     expect(OfflineClaim.guards.Removed(removed.claim)).toBe(true)
     expect(removed.claim).toMatchObject({ account, scope })
   })
 )
 
-it.effect(
-  "leaves the auth wildcard in charge on hosted origins or without the test account switch",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    for (const site of ["https://inventory.example.org", origin]) {
-      const mounted = Layer.merge(SignInRoute, offlineAccessRoute({ origin: site, feed: true, sharing: true })).pipe(
-        Layer.provide(MemberDirectoryD1),
-        Layer.provide(BetterAuthTest.signedIn(session)),
-        Layer.provide(HttpServer.layerServices),
-        Layer.provide(
-          ConfigProvider.layer(
-            ConfigProvider.fromUnknown({
-              BETTER_AUTH_URL: site,
-              TEST_ACCOUNTS: site === origin ? "false" : "true",
-              BETTER_AUTH_SECRET: "local-fictional-test-value-for-the-preview"
-            })
-          )
-        )
-      )
-      const server = yield* Effect.acquireRelease(
-        Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
-        (web) => Effect.promise(() => web.dispose())
-      )
-      const response = yield* Effect.promise(() =>
-        server.handler(new Request(site + "/api/auth/offline-import", { method: "POST" }))
-      )
-      expect(response.status).toBe(404)
-    }
+const signing = "local-fictional-test-value-for-the-check"
+
+/** What a site answers one member who asks to be prepared. */
+const askedBy = Effect.fnUntraced(function* ({
+  member,
+  site,
+  secret
+}: {
+  readonly member: Member
+  readonly site: string
+  readonly secret: string
+}): Effect.fn.Return<number, never, Scope.Scope> {
+  const mounted = Layer.merge(SignInRoute, offlineAccessRoute({ offered: true, feed: true })).pipe(
+    Layer.provide(Layer.mock(MemberDirectory)({ actorFor: () => Effect.succeedSome(member) })),
+    Layer.provide(BetterAuthTest.signedIn(session)),
+    Layer.provide(HttpServer.layerServices),
+    Layer.provide(
+      ConfigProvider.layer(ConfigProvider.fromUnknown({ BETTER_AUTH_URL: site, BETTER_AUTH_SECRET: secret }))
+    )
+  )
+  const server = yield* Effect.acquireRelease(
+    Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
+    (web) => Effect.promise(() => web.dispose())
+  )
+  const response = yield* Effect.promise(() =>
+    server.handler(
+      new Request(site + "/api/auth/offline-import", {
+        method: "POST",
+        headers: {
+          origin: site,
+          host: new URL(site).host,
+          "content-type": "application/json",
+          [pageMemberHeader]: Member.key(member)
+        },
+        body: prepare
+      })
+    )
+  )
+  return response.status
+})
+
+const viewer = Member.make(Struct.assign(dana, { role: "viewer" as const }))
+const visitor = Member.make(Struct.assign(dana, { organizationId: OrganizationId.make("org_demo_one") }))
+
+// Breaks when the grant no longer asks for the role, or for the workspace.
+it.effect.each([
+  { who: "an editor", member: dana, status: 200 },
+  { who: "a viewer", member: viewer, status: 403 },
+  { who: "an editor of a demo workspace", member: visitor, status: 403 }
+])(
+  "answers $who who asks to be prepared with $status",
+  Effect.fnUntraced(function* ({ member, status }): Effect.fn.Return<void, never, Scope.Scope> {
+    const answered = yield* askedBy({ member, site: origin, secret: signing })
+    expect(answered).toBe(status)
+  })
+)
+
+// Breaks when the check is mounted at an address where a browser stores no page, or without a key to sign with.
+it.effect.each([
+  { where: "over HTTPS", site: "https://inventory.example.org", secret: signing, status: 200 },
+  { where: "on this computer", site: origin, secret: signing, status: 200 },
+  { where: "over plain HTTP on another", site: "http://inventory.example.org", secret: signing, status: 404 },
+  { where: "on this computer without a sign-in secret", site: origin, secret: "", status: 404 }
+])(
+  "answers a site reached $where with $status",
+  Effect.fnUntraced(function* ({ site, secret, status }): Effect.fn.Return<void, never, Scope.Scope> {
+    const answered = yield* askedBy({ member: dana, site, secret })
+    expect(answered).toBe(status)
   })
 )

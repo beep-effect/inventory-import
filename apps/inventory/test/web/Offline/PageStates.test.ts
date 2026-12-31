@@ -35,13 +35,13 @@ afterAll(() => vi.unstubAllGlobals())
 
 const page = Effect.fnUntraced(function* (input: {
   readonly state?: Partial<Pick<Extract<View, { readonly _tag: "Workspace" }>, "asks" | "draft" | "lastSaveOnly">>
-  readonly access?: Partial<Pick<Access, "editable" | "paused" | "sharing">>
+  readonly access?: Partial<Pick<Access, "editable" | "paused" | "noNewFiles">>
   readonly removed?: true
   readonly left?: true
 }): Effect.fn.Return<string> {
   const { row } = yield* preparedRow({ draftId: "", empty: true })
   const deadline = yield* DateTime.now
-  const access = { row, deadline, editable: true, paused: false, feed: false, sharing: true, ...input.access }
+  const access = { row, deadline, editable: true, paused: false, feed: false, noNewFiles: false, ...input.access }
   const registry = AtomRegistry.make()
   registry.set(removedOnline, input.removed === true)
   registry.set(questionLeft, input.left === true)
@@ -67,11 +67,11 @@ const cleared = (removed: boolean) =>
 describe("the page of a draft the browser cleared", () => {
   // Breaks when the header says that a copy stays on this device, or speaks of sharing it, where there is none.
   it.effect(
-    "says nothing of sharing or of a copy above it, whatever the server offers",
+    "says nothing of sharing or of a copy above it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const gone = yield* page({ state: { asks: cleared(true) }, removed: true })
-      const unshared = yield* page({ state: { asks: cleared(false) }, access: { sharing: false } })
-      const paused = yield* page({ state: { asks: cleared(false) }, access: { sharing: false, paused: true } })
+      const unshared = yield* page({ state: { asks: cleared(false) } })
+      const paused = yield* page({ state: { asks: cleared(false) }, access: { paused: true } })
       expect(gone).not.toContain("This copy stays on this device")
       expect(unshared + paused).not.toMatch(/stays on this device|[Ss]haring/u)
       expect([buttons(gone), buttons(unshared), buttons(paused)]).toEqual([
@@ -112,6 +112,20 @@ describe("the page before a file is chosen", () => {
       const left = yield* page({ left: true })
       const opened = yield* page({})
       expect([/autofocus/iu.test(left), /autofocus/iu.test(opened)]).toEqual([true, false])
+    })
+  )
+})
+
+describe("the page once the site offers offline import no more", () => {
+  // Breaks when a person can still choose a file that this browser takes no more, or is not told where to import it.
+  it.effect(
+    "has no file choice, says to import online and still lets the person turn offline access off",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const closed = yield* page({ access: { noNewFiles: true } })
+      const open = yield* page({})
+      expect([/type="file"/u.test(closed), /type="file"/u.test(open)]).toEqual([false, true])
+      expect(closed).toContain("You can import your file online.")
+      expect(buttons(closed)).toEqual([off])
     })
   )
 })

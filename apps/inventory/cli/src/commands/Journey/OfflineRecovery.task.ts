@@ -18,7 +18,7 @@ import type { Profile, Session } from "./OfflineBrowser.task.ts"
 import { storageEstimate } from "./OfflineBrowser.task.ts"
 import { collide, ensure, interruptNext, observe, stateOf, verifyEdit } from "./OfflineProbe.task.ts"
 import type { Rehearsal } from "./OfflineScreens.task.ts"
-import { edit, press, reviewed, screen, selectFile, visible } from "./OfflineScreens.task.ts"
+import { edit, press, reviewed, savedChoices, screen, selectFile, visible } from "./OfflineScreens.task.ts"
 import { step } from "./Sample.task.ts"
 
 type Failure = JourneyFailed | StepThrew
@@ -172,7 +172,7 @@ export const takeOver = (run: Rehearsal) =>
 const unsaved = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void, Failure> {
   const value = yield* step(() => page.getByLabel("Quantity on hand for SHH-9574", { exact: true }).inputValue())
   yield* ensure("The refused edit was lost or shown as saved.")(
-    value === "3999" && !(yield* step(() => page.getByText("Saved on this device · Pending actions 2").isVisible()))
+    value === "3999" && !(yield* step(() => page.getByText(savedChoices(2)).isVisible()))
   )
 })
 

@@ -265,7 +265,7 @@ describe("the copy of a draft whose import was confirmed", () => {
     "stays for a viewer, who still reads the Result",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const device = yield* confirmed({ deliveries: [], stored: true })
-      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer" })
       const tab = yield* openTab({ online: true })
       yield* until(() => O.isSome(outcomeOn(tab)))
       yield* rest
@@ -725,7 +725,7 @@ describe("the copy of a draft whose import was removed online", () => {
     readonly tab: Tab
   }): Effect.fn.Return<void> {
     const { device, tab } = input
-    MutableRef.set(device.site, { kind: "Granted", role: "editor", sharing: true })
+    MutableRef.set(device.site, { kind: "Granted", role: "editor" })
     const heard = MutableRef.get(device.importsRead)
     tab.runtime.resumeSharing()
     yield* tab.opened
@@ -747,7 +747,7 @@ describe("the copy of a draft whose import was removed online", () => {
         O.map((record) => SharedDraft.make(Struct.assign(record, { opening: 1 })))
       )
       MutableRef.set(device.imported, O.none())
-      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer" })
       const tab = yield* openTab({ online: true })
       yield* until(() => O.exists(device.row(), ({ handover }) => O.isSome(handover)))
       const { noteImport } = yield* Effect.promise(() => import("../../../src/web/Offline/Handover.browser.ts"))
@@ -778,7 +778,7 @@ describe("the copy of a draft whose import was removed online", () => {
     "stays removed when an older answer of the server comes late",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const device = yield* confirmed({ deliveries: [], stored: true })
-      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer" })
       const answer = device.holdImport()
       const tab = yield* openTab({ online: true })
       yield* answer.reached
@@ -834,7 +834,7 @@ describe("the copy of a draft whose import was removed online", () => {
     "stays with a value typed after Resume although its Result was drawn here",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const device = yield* confirmed({ deliveries: [], stored: true })
-      MutableRef.set(device.site, { kind: "Granted", role: "viewer", sharing: true })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer" })
       const tab = yield* openTab({ online: true })
       yield* until(() => O.isSome(outcomeOn(tab)))
       yield* rest

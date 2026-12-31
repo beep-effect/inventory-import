@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { afterEach, vi } from "vitest"
@@ -20,10 +21,12 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import { SharingCommand } from "@inventory/catalog-local/Draft"
+import { Command, SharingCommand } from "@inventory/catalog-local/Draft"
 
 import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
+import { howToShare, staysHere } from "../../../src/web/Offline/SharedWords.data.ts"
 import { sharingSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
+import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import { confirmedImport } from "../support/confirmedImport.ts"
 import type { SiteAnswer } from "../support/device.ts"
 import { answered, closeTabs, draftAccount, draftOwner, openDevice, openTab, typed } from "../support/device.ts"
@@ -39,8 +42,10 @@ afterEach(() => {
 type Device = Effect.Success<ReturnType<typeof openDevice>>
 type Tab = Effect.Success<ReturnType<typeof openTab>>
 
-const editor = { kind: "Granted", role: "editor", sharing: true } as const
-const viewer = { kind: "Granted", role: "viewer", sharing: true } as const
+const editor = { kind: "Granted", role: "editor" } as const
+const viewer = { kind: "Granted", role: "viewer" } as const
+/** The site offers offline import no more, and this browser was prepared before. */
+const switchedOff = { kind: "Granted", role: "editor", noNewFiles: true } as const
 
 /** What the person has in this tab: why it is locked, or whether the draft may be edited and is paused. */
 const seen = ({ runtime }: Tab) => {
@@ -86,9 +91,7 @@ const choose = Effect.fnUntraced(function* (tab: Tab): Effect.fn.Return<void> {
 const statusOf = ({ runtime }: Tab) =>
   O.map(O.liftPredicate(runtime.localRegistry.get(runtime.view), runtime.View.$is("Workspace")), ({ access }) =>
     sharingSentence({
-      offered: access.sharing,
       paused: access.paused,
-      promiseLost: runtime.localRegistry.get(runtime.promiseLost),
       sending: runtime.localRegistry.get(runtime.sending),
       state: SharingState.cases.Private.make({}),
       told: runtime.localRegistry.get(runtime.sharingTold)
@@ -142,18 +145,6 @@ describe("a member who may edit", () => {
     })
   )
 
-  // Breaks when the server's setting is not asked before a member is named to the worker.
-  it.live(
-    "has nothing sent where the server does not offer sharing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const device = yield* openDevice()
-      MutableRef.set(device.site, { ...editor, sharing: false })
-      const tab = yield* openTab({ online: true })
-      expect(seen(tab)).toEqual(editing)
-      expect(senders(device)).toEqual([nobody])
-    })
-  )
-
   // Breaks when the saved grant alone starts the sender.
   it.live(
     "has nothing sent from a page opened without the server",
@@ -185,11 +176,10 @@ describe("the share nobody presses", () => {
     })
   )
 
-  // Breaks when a page shares without an answer from the server, for a viewer, or where sharing is off.
+  // Breaks when a page shares without an answer from the server, or for a viewer.
   it.live.each([
     { why: "the page was opened without the server", online: false, site: editor },
-    { why: "the member is a viewer", online: true, site: viewer },
-    { why: "sharing is not offered", online: true, site: { ...editor, sharing: false } }
+    { why: "the member is a viewer", online: true, site: viewer }
   ])(
     "is not asked for when $why",
     Effect.fnUntraced(function* ({ online, site }): Effect.fn.Return<void> {
@@ -201,50 +191,24 @@ describe("the share nobody presses", () => {
     })
   )
 
-  // Breaks when a file chosen under "Never shared" is shared by itself later, or the page says that it will be.
+  // Breaks when a file that the record does not name as one to share is shared by itself, or is said to be.
   it.live(
-    "is not asked for a file chosen while sharing was off, once sharing is on",
+    "is not asked for a file that was not chosen as one to share",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const device = yield* openDevice({ empty: true })
-      MutableRef.set(device.site, { ...editor, sharing: false })
+      const device = yield* openDevice()
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { sharingTold: false })))
       const tab = yield* openTab({ online: true })
-      yield* choose(tab)
-      expect(statusOf(tab)).toBe("This device only · Never shared")
-      MutableRef.set(device.site, editor)
-      yield* checkAgain(tab)
       expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(true)
       expect([seen(tab), shares(device)]).toEqual([editing, []])
-      expect(statusOf(tab)).toContain(
-        "Sharing was off when you chose this file or at a time you prepared this browser since, so it stays on this device."
-      )
+      expect(statusOf(tab)).toBe(`${staysHere}${howToShare}`)
       const again = yield* reload(tab)
       expect([seen(again), shares(device)]).toEqual([editing, []])
     })
   )
 
-  // Breaks when a file that is shared by itself later reads "Never shared" while the setting is off.
-  it.live(
-    "is asked for a file chosen while sharing was on, after sharing was off for a while",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const device = yield* openDevice({ empty: true })
-      const tab = yield* openTab({ online: false })
-      yield* choose(tab)
-      MutableRef.set(device.site, { ...editor, sharing: false })
-      yield* checkAgain(tab)
-      expect(statusOf(tab)).toBe(
-        "On this device only. Sharing is off now. This file is shared once sharing is on again and you are online."
-      )
-      expect(shares(device)).toEqual([])
-      MutableRef.set(device.site, editor)
-      yield* checkAgain(tab)
-      yield* until(() => A.isReadonlyArrayNonEmpty(shares(device)))
-      expect(statusOf(tab)).toContain("It will be shared with colleagues who can see imports.")
-    })
-  )
-
   // Breaks when the choice of a file under the words that it will be shared does not count.
   it.live(
-    "is asked for a file chosen offline while sharing was on, once the page is connected",
+    "is asked for a file chosen offline, once the page is connected",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const device = yield* openDevice({ empty: true })
       const tab = yield* openTab({ online: false })
@@ -265,6 +229,43 @@ describe("the share nobody presses", () => {
       expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(true)
       tab.disconnect()
       expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(false)
+    })
+  )
+})
+
+describe("a browser prepared before the site stopped offering offline import", () => {
+  const chosen = (device: Device) => A.filter(device.commands, Command.guards.Stage)
+  const choice = () => new File(["sku\nSHH-9574\n"], "items_clean.csv")
+
+  // Breaks when the page only hides the file box: a file dropped or chosen in a tab that has not drawn yet is taken.
+  it.live(
+    "takes no new file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice({ empty: true })
+      MutableRef.set(device.site, switchedOff)
+      const tab = yield* openTab({ online: true })
+      tab.runtime.chooseFile(choice())
+      yield* tab.opened
+      expect(chosen(device)).toEqual([])
+      MutableRef.set(device.site, editor)
+      yield* checkAgain(tab)
+      yield* choose(tab)
+      expect(chosen(device)).toHaveLength(1)
+    })
+  )
+
+  // Breaks when the switch strands the draft: it can no longer be edited, or nobody sends it.
+  it.live(
+    "goes on with the file it holds, and sends it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.site, switchedOff)
+      const tab = yield* openTab({ online: true })
+      expect(seen(tab)).toEqual(editing)
+      expect(senders(device)).toEqual([dana])
+      tab.runtime.send(typed(device))
+      yield* tab.opened
+      expect(A.some(device.commands, Command.guards.Continue)).toBe(true)
     })
   )
 })
@@ -320,26 +321,6 @@ describe("a member who became a viewer", () => {
       expect(seen(tab)).toEqual(readOnly)
       expect(senders(device)).toEqual([nobody])
       expect(O.map(saved(device), ({ paused }) => paused)).toEqual(O.some(true))
-    })
-  )
-
-  // Breaks when the pause holds a draft that cannot be sent, or is forgotten while sharing is not offered.
-  it.live(
-    "may edit again at once where sharing is not offered, and is asked once it is",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const device = yield* openDevice()
-      const tab = yield* openTab({ online: true })
-      MutableRef.set(device.site, { ...viewer, sharing: false })
-      yield* checkAgain(tab)
-      expect(seen(tab)).toMatchObject({ editable: false })
-      MutableRef.set(device.site, { ...editor, sharing: false })
-      yield* checkAgain(tab)
-      expect(seen(tab)).toMatchObject({ editable: true })
-      expect(senders(device)).toEqual([nobody])
-      MutableRef.set(device.site, editor)
-      yield* checkAgain(tab)
-      expect(seen(tab)).toEqual(readOnly)
-      expect(senders(device)).toEqual([nobody])
     })
   )
 
