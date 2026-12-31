@@ -28,7 +28,7 @@ import { copyGoneSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
 import { Handover } from "../../../src/web/Offline/values/Handover.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import type { SiteAnswer } from "../support/device.ts"
-import { closeTabs, openDevice, openTab, readAs, typed } from "../support/device.ts"
+import { closeTabs, openDevice, openTab, readAs, turnstile, typed } from "../support/device.ts"
 import { sharedImport as importId } from "../support/offlineDraft.ts"
 import type { Device, Tab } from "../support/offlinePage.ts"
 import { chooses, pageOf, prepared, questionOf, rest, seen, stages, takes, twoSheets } from "../support/offlinePage.ts"
@@ -504,6 +504,38 @@ describe("a workbook another tab let go", () => {
       yield* second.opened
       yield* rest
       expect(seen(second)).toMatchObject({ page: "File choice", says })
+      second.reconnect()
+      yield* second.opened
+      yield* rest
+      expect(seen(second)).toMatchObject({ page: "File choice", says })
+    })
+  )
+})
+
+describe("a file another tab let go while this one read it", () => {
+  // Breaks when only a tab that asked about a sheet remembers its words: this one asked nothing, and would drop them.
+  it.live(
+    "is still named once a check finds other rights",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab: second } = yield* prepared()
+      const reading = turnstile()
+      const reader = readAs([])
+      MutableRef.set(device.reader, (asked) => reader(asked).pipe(Effect.tap(reading.pass)))
+      const gate = reading.hold()
+      second.runtime.chooseFile(yard)
+      yield* gate.reached
+      MutableRef.set(device.reader, readAs(twoSheets))
+      const first = yield* openTab({ online: false })
+      expect(pageOf(first)).toBe("Question")
+      first.runtime.leaveQuestion()
+      yield* rest
+      yield* first.opened
+      yield* gate.release
+      yield* second.opened
+      const says = O.some("“yard.xlsx” was not kept: another tab let it go.")
+      yield* until(() => O.isSome(seen(second).says) && pageOf(second) === "File choice")
+      expect(seen(second)).toMatchObject({ page: "File choice", says })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer", noNewFiles: true })
       second.reconnect()
       yield* second.opened
       yield* rest

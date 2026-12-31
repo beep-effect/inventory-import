@@ -12,7 +12,6 @@ import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Stream from "effect/Stream"
-import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -99,9 +98,15 @@ export const switchSaid = Atom.fn(
 interface SignOutRequest {
   readonly account: SessionView["email"]
   readonly unsent: UnsentProgress
+  /** Whether the person reads that offline files are here and stay, because they could not be locked. */
+  readonly staying: boolean
   readonly read: typeof import("./SignOutProgress.browser.ts").countUnsentProgress
-  /** Ends the session of `view`, whose person read what `unsent` says. */
-  readonly run: (input: { readonly view: SessionView; readonly unsent: UnsentProgress }) => Effect.Effect<void>
+  /** Ends the session of `view`. `warned` says whether its person has read that offline files may stay. */
+  readonly run: (input: {
+    readonly view: SessionView
+    readonly unsent: UnsentProgress
+    readonly warned: boolean
+  }) => Effect.Effect<void>
 }
 
 /**
@@ -182,15 +187,13 @@ const askBeforeSignOut = Effect.fnUntraced(function* <E>(input: Ending<E>): Effe
   const { registry } = input.get
   const end = Effect.fnUntraced(function* ({
     unsent: said,
-    view: departing
+    view: departing,
+    warned
   }: Parameters<SignOutRequest["run"]>[0]): Effect.fn.Return<void> {
     const fence = yield* fenceSignOut(departing)
     // The person must know that files may stay before the session ends, and may then leave all the same.
-    if (O.isNone(fence) && !said.unavailable) {
-      registry.set(
-        signOutConfirmation,
-        O.some({ account: departing.email, unsent: { ...said, unavailable: true }, read, run })
-      )
+    if (O.isNone(fence) && !warned) {
+      registry.set(signOutConfirmation, O.some({ account: departing.email, unsent: said, staying: true, read, run }))
       return
     }
     const erase = O.match(fence, { onNone: () => Effect.succeed(true), onSome: (marked) => marked.erase })
@@ -218,18 +221,20 @@ const askBeforeSignOut = Effect.fnUntraced(function* <E>(input: Ending<E>): Effe
   const run: SignOutRequest["run"] = (request) => alone({ registry, ending: end(request) })
   if (!Eq.equals(view.email, registry.get(sessionView).email)) return
   if (asksFirst(unsent)) {
-    input.get.set(signOutConfirmation, O.some({ account: view.email, unsent, read, run }))
+    input.get.set(signOutConfirmation, O.some({ account: view.email, unsent, staying: false, read, run }))
     return
   }
-  yield* run({ view, unsent })
+  yield* run({ view, unsent, warned: false })
 })
 
-/** What is unsent now, still said to be unsure where the person was told so: a mark that failed may well fail again. */
-const stillUnsent = ({ now, previous }: { readonly now: UnsentProgress; readonly previous: UnsentProgress }) =>
-  Struct.assign(now, { unavailable: now.unavailable || previous.unavailable })
-
-const moreUnsent = ({ now, previous }: { readonly now: UnsentProgress; readonly previous: UnsentProgress }) =>
-  now.files > previous.files || now.decisions > previous.decisions || (now.unavailable && !previous.unavailable)
+const moreUnsent = (input: {
+  readonly now: UnsentProgress
+  readonly previous: UnsentProgress
+  readonly warned: boolean
+}) => {
+  const { now, previous, warned } = input
+  return now.files > previous.files || now.decisions > previous.decisions || (now.unavailable && !warned)
+}
 
 /**
  * The person chose whether to proceed. Ask again if more work has accumulated since the dialog opened.
@@ -241,16 +246,18 @@ export const confirmSignOut = Atom.fn(
     const pending = get(signOutConfirmation)
     get.set(signOutConfirmation, O.none())
     if (!confirmed || O.isNone(pending)) return
-    const { account, read, run, unsent } = pending.value
+    const { account, read, run, staying, unsent } = pending.value
     const view = get(sessionView)
     if (!Eq.equals(account, view.email)) return
     const now = yield* read({ session: view, registry: get.registry })
     if (!Eq.equals(account, get.registry.get(sessionView).email)) return
-    if (moreUnsent({ now, previous: unsent })) {
-      get.set(signOutConfirmation, O.some({ account, read, run, unsent: now }))
+    // A record that could not be read or locked may well fail again, and the person need not hear of it twice.
+    const warned = staying || unsent.unavailable
+    if (moreUnsent({ now, previous: unsent, warned })) {
+      get.set(signOutConfirmation, O.some({ account, read, run, staying, unsent: now }))
       return
     }
-    yield* run({ view, unsent: stillUnsent({ now, previous: unsent }) })
+    yield* run({ view, unsent: now, warned })
   })
 )
 

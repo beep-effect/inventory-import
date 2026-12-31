@@ -29,19 +29,23 @@ import { SignOutCopy, signOutBook } from "./SignOut.catalog.ts"
 export interface SignOutDialogProps {
   readonly files: number
   readonly decisions: number
+  /** Whether signing out discards any of what is counted. Work that stays on the device is counted and not discarded. */
+  readonly discards: boolean
   /** Whether this browser could not say if it keeps anything for working without a connection. */
   readonly unavailable: boolean
+  /** Whether files for working without a connection are here and could not be locked. */
+  readonly staying: boolean
   readonly onConfirm: (discard: boolean) => void
 }
 
 /**
- * Shows the exact counts, and what could not be counted, using {@link signOutBook} and lets the person keep working by staying signed in.
+ * Shows the exact counts, what could not be counted and what stays, using {@link signOutBook}, and lets the person keep working by staying signed in.
  *
  * @category constructors
  */
-export function SignOutDialog({ files, decisions, unavailable, onConfirm }: SignOutDialogProps) {
+export function SignOutDialog({ files, decisions, discards, unavailable, staying, onConfirm }: SignOutDialogProps) {
   const say = useAtomValue(readerWording).say(signOutBook)
-  const { Ask, Decisions, Files, Leave, Stay, Title, Unavailable } = SignOutCopy.cases
+  const { Ask, Decisions, Files, Leave, Stay, Staying, Title, Unavailable } = SignOutCopy.cases
   const counts = A.join(
     A.getSomes([
       files > 0 ? O.some(say(Files.make({ count: files }))) : O.none(),
@@ -50,9 +54,11 @@ export function SignOutDialog({ files, decisions, unavailable, onConfirm }: Sign
     ", "
   )
   const lost = Str.isEmpty(counts) ? O.none() : O.some(`${counts}.`)
-  // Nothing was counted, so nothing is said to be lost.
-  const title = say(Str.isEmpty(counts) ? Ask.make({}) : Title.make({}))
-  const unknown = unavailable ? O.some(say(Unavailable.make({}))) : O.none()
+  const title = say(discards ? Title.make({}) : Ask.make({}))
+  const left = O.firstSomeOf([
+    O.liftPredicate(Staying.make({}), () => staying),
+    O.liftPredicate(Unavailable.make({}), () => unavailable)
+  ]).pipe(O.map(say))
   return (
     <AlertDialog
       open
@@ -64,7 +70,7 @@ export function SignOutDialog({ files, decisions, unavailable, onConfirm }: Sign
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{A.join(A.getSomes([lost, unknown]), " ")}</AlertDialogDescription>
+          <AlertDialogDescription>{A.join(A.getSomes([lost, left]), " ")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="sm:flex-wrap">
           <AlertDialogClose size="touch" className="h-auto min-h-11 whitespace-normal" value="cancel">

@@ -18,7 +18,6 @@ import type { ImportStatus } from "@inventory/catalog-contract/Import/values/Imp
 import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
-import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import {
   beingTakenBack,
@@ -28,7 +27,7 @@ import {
   headerLineSentence,
   importFinishedLateSentence,
   noLongerTakenBack,
-  omittedSentence,
+  putsBackSentences,
   resultTitle,
   resultViews,
   takeBackOffered,
@@ -124,16 +123,11 @@ describe("the Result step's sentences", () => {
     ])
   })
 
-  it("names what a take-back would put back and each column no field read", () => {
-    const view = viewAt({
-      change: 1,
-      status: "Imported",
-      unusedColumns: [UnusedColumn.make({ index: 3, letter: "D", label: "Notes", filled: 1 })]
-    })
-    expect(omittedSentence({ view, result })).toBe(
-      "A take-back puts back the 2 items this import replaced as they were before, unless changed since. · “Notes” is not imported (1 row has a value)"
-    )
-    expect(omittedSentence({ view: viewAt({ change: 1, status: "TakenBack" }), result })).toBe("")
+  it("names what a take-back would put back, until the import is taken back", () => {
+    expect(putsBackSentences({ view: viewAt({ change: 1, status: "Imported" }), result })).toEqual([
+      "A take-back puts back the 2 items this import replaced as they were before, unless changed since."
+    ])
+    expect(putsBackSentences({ view: viewAt({ change: 1, status: "TakenBack" }), result })).toEqual([])
   })
 
   it("says what the take-back did over every confirm it undid", () => {

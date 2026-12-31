@@ -64,6 +64,8 @@ const keptFor = (scopes: ReadonlyArray<ProgressScope>): ReadonlyArray<string> =>
 export interface UnsentProgress {
   readonly files: number
   readonly decisions: number
+  /** How many of both belong to the offline import. They stay on the device where its files could not be locked. */
+  readonly offline: number
   /** The record of offline files could not be read, so nobody knows whether there is one and what it holds. */
   readonly unavailable: boolean
 }
@@ -74,10 +76,10 @@ const offlineProgress = (session: SessionView): Effect.Effect<UnsentProgress> =>
     mayKeepOfflineRecord()
       ? privateFiles.pipe(
           Effect.flatMap((module) => module.privateProgress(session)),
-          Effect.map((held) => ({ ...held, unavailable: false })),
-          Effect.orElseSucceed(() => ({ files: 0, decisions: 0, unavailable: true }))
+          Effect.map((held) => ({ ...held, offline: held.files + held.decisions, unavailable: false })),
+          Effect.orElseSucceed(() => ({ files: 0, decisions: 0, offline: 0, unavailable: true }))
         )
-      : Effect.succeed({ files: 0, decisions: 0, unavailable: false })
+      : Effect.succeed({ files: 0, decisions: 0, offline: 0, unavailable: false })
   )
 
 /**
@@ -136,6 +138,7 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
     files: files + offline.files,
     decisions:
       A.length(A.dedupeWith(commands, (a, b) => a.act.commandId === b.act.commandId)) + waiting + offline.decisions,
+    offline: offline.offline,
     unavailable: offline.unavailable
   }
 })

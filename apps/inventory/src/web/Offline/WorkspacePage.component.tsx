@@ -321,7 +321,8 @@ export function WorkspacePage({ state }: WorkspacePageProps) {
       {O.isSome(draft) ? (
         <SharedChoices draft={draft.value} disabled={busy || O.isSome(retry) || !access.editable} />
       ) : null}
-      <div className="min-h-0 flex-1">
+      {/* The parts above do not shrink. In a short window the draft keeps this height and the page scrolls to it. */}
+      <div className="min-h-88 flex-1">
         <DraftOrUpload state={state} />
       </div>
     </main>

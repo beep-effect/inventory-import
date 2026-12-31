@@ -21,6 +21,7 @@ export const SignOutCopy = S.TaggedUnion({
   Files: { count: S.Natural },
   Decisions: { count: S.Natural },
   Unavailable: {},
+  Staying: {},
   Ask: {},
   Stay: {},
   Leave: {}
@@ -40,6 +41,7 @@ export declare namespace SignOutCopy {
     | { readonly _tag: "Files"; readonly count: number }
     | { readonly _tag: "Decisions"; readonly count: number }
     | { readonly _tag: "Unavailable" }
+    | { readonly _tag: "Staying" }
     | { readonly _tag: "Ask" }
     | { readonly _tag: "Stay" }
     | { readonly _tag: "Leave" }
@@ -60,6 +62,7 @@ export const signOutBook = {
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{{$count} decision not saved}}\n* {{{$count} decisions not saved}}",
     Unavailable:
       "This browser could not check for offline files. If there are any, they may stay on this device after you sign out.",
+    Staying: "Offline files on this device could not be locked or removed. They will stay after you sign out.",
     Ask: "Sign out?",
     Stay: "Stay signed in",
     Leave: "Sign out of all accounts on this browser"
@@ -110,6 +113,13 @@ export const signOutBook = {
     Ask: modelEntry({
       text: "¿Cerrar sesión?",
       sourceHash: "c1c084addfcc4f9024f298752975ec818f44cc20e8488145850be452e1832c50",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    Staying: modelEntry({
+      text: "Los archivos sin conexión de este dispositivo no se pudieron bloquear ni eliminar. Seguirán ahí después de que cierre la sesión.",
+      sourceHash: "2245ee68edbdbbf1b652d54e6aa177ae92030bde96744df10e94033037975bfb",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-31",
       reviewed: false

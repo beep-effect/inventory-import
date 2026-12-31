@@ -250,7 +250,7 @@ const follow = (input: { readonly expected: Enrollment; readonly draft: Draft })
 
 /**
  * What the page shows once the three stores were read: a draft, a question that comes before one, or neither. The note
- * says what became of a file that is gone.
+ * says what became of a file that is gone, and `letGo` that it only tells of another tab letting this tab's file go.
  *
  * @category models
  */
@@ -258,9 +258,10 @@ export interface Restored {
   readonly draft: O.Option<Draft>
   readonly asks: O.Option<Question>
   readonly note: O.Option<string>
+  readonly letGo: boolean
 }
 
-const nothing: Restored = { draft: O.none(), asks: O.none(), note: O.none() }
+const nothing: Restored = { draft: O.none(), asks: O.none(), note: O.none(), letGo: false }
 const opened = (draft: Draft): Restored => ({ ...nothing, draft: O.some(draft) })
 
 const fileGone = (takes: TakesFiles) => `The browser cleared your file before it was read. ${nextStep(takes).again}`
@@ -340,7 +341,8 @@ const again = ({ draftId, expected, file, owner, progress, told }: Reading): Res
             ? O.none<string>()
             : O.some(openedInstead({ dropped: file.name, gaveWay, opened: source.start.head.fileName }))
       })
-      return { ...restored, note: O.orElse(restored.note, () => words) }
+      const letGo = O.isNone(restored.draft) && O.isNone(restored.note)
+      return { ...restored, letGo, note: O.orElse(restored.note, () => words) }
     })
   )
 }

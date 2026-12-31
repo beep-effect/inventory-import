@@ -47,6 +47,7 @@ type ReviewHeadingSummaryProps = {
   readonly filter: FilterId
   readonly initialFilter: FilterId
   readonly chooseFilter: (next: FilterId) => void
+  readonly note: React.ReactNode
   readonly action: React.ReactNode
 }
 
@@ -58,11 +59,12 @@ type ReviewHeadingSummaryProps = {
 export function ReviewHeadingSummary(props: ReviewHeadingSummaryProps) {
   const say = useControls()
   const c = RegionControl.cases
-  const { summary, counts, narrow, filter, initialFilter, chooseFilter, action } = props
+  const { summary, counts, narrow, filter, initialFilter, chooseFilter, note, action } = props
   const facts = A.isReadonlyArrayNonEmpty(summary) ? summary : [say(c.Rows.make({ count: counts.total }))]
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
-      <span className="min-w-0">{A.join(facts, " · ")}</span>
+      <span className="min-w-0 wrap-anywhere">{A.join(facts, " · ")}</span>
+      {note}
       {counts.applied === 0 ? null : (
         <Button
           variant="quiet"

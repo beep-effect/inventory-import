@@ -121,6 +121,7 @@ describe("a page that stays closed", () => {
     Storage: ["Retry"],
     OpenElsewhere: ["Retry"],
     NotUpgraded: ["Retry"],
+    NotPrepared: ["Retry"],
     Unopened: ["Retry"],
     Full: ["Retry"],
     Save: ["Retry"],
