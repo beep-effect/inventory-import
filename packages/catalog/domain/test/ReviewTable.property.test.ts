@@ -1,8 +1,10 @@
 /**
  * The file with markers in place of the cells no review reads (`tableForReview`) against the whole file: over any
  * headings, any cells, any matchings one after another, some with no text that reads, any decisions, any stored items
- * and any stored suggestion of a column, the review, the count it starts with, the keys the file names, the press's digest and what a match puts out of force are the same of either. Then the cases that would
- * hurt a person if they were lost, each alone, and what a review of a cell that was not kept says.
+ * and any stored suggestion of a column, the review, the count it starts with, the keys the file names, the press's
+ * digest and what a match puts out of force are the same of either. So are the review and the digest over fewer stored
+ * items than the markers were made beside. Then the cases that would hurt a person if they were lost, each alone, and
+ * what a review of a cell that was not kept says.
  *
  * @packageDocumentation
  */
@@ -302,6 +304,19 @@ describe("the file as a review is given it", () => {
           const digest = yield* digestOver({ imported, table: given, matched })
           const ofWhole = yield* digestOver({ imported, table: whole, matched })
           expect(digest).toBe(ofWhole)
+          // A refused press is reviewed again without the newest items, over the table made beside all of them.
+          yield* Effect.forEach(
+            A.makeBy(stock.length, (kept) => ({ ...imported, stock: A.take(stock, kept) })),
+            Effect.fnUntraced(function* (fewer): Effect.fn.Return<void> {
+              expect(reviewedOver({ imported: fewer, table: given, matched })).toEqual(
+                reviewedOver({ imported: fewer, table: whole, matched })
+              )
+              const without = yield* digestOver({ imported: fewer, table: given, matched })
+              const ofWholeWithout = yield* digestOver({ imported: fewer, table: whole, matched })
+              expect(without).toBe(ofWholeWithout)
+            }),
+            { concurrency: 1, discard: true }
+          )
         }),
         { concurrency: 1, discard: true }
       )

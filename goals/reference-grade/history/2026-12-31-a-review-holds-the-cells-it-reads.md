@@ -58,6 +58,10 @@ to 0.7 s. This one has it faster by roughly 0.1 to 0.2 s. The memory figures wer
   The second look must list the same piece numbers as the first, or the read is refused. The numbers stay the same when
   the pieces move from the upload to the import. An import removed during the read is answered as gone, never as an empty
   file.
+- A refused press reviews the same table again beside fewer stored items than it was made for. The table keeps at least
+  the text those reviews need, since a review looks a stored item up only by the SKU in a kept column. So a marker cannot
+  change the digest: it is the one the whole file gives. A property holds it, and a refused press over a file with markers
+  names the item stored since. The test host of the endpoints makes the same markers as the model.
 - Completeness is checked against the listed piece numbers and not the stored row count. An older import with a wrong
   count still opens.
 - `ReviewTable` is assignable to neither the staged table nor its cells, so it cannot be sent, downloaded or stored as the
