@@ -45,8 +45,12 @@ export function OpenImport(props: OpenImportProps) {
         {/* Two descriptions, the same on a desk and a phone: what is left to do, then who loaded it and when. The
             first wraps where the card is narrow, so both of its counts are read on a phone; the second stays one
             line, since a wrapping one ended in a dot or split a name. A viewer is not told the rows need them.
-            The first has room for two lines at every width, so no card moves when a count lands or is asked again. */}
-        <ItemDescription className="min-h-[2lh]">{left}</ItemDescription>
+            The first has room for its longest sentence, three lines on a narrow screen and two on a wide one, so no
+            card moves when a count lands or is asked again. A description cuts its text after two lines, and an
+            inline block is one line to it, so the sentence is never cut. */}
+        <ItemDescription>
+          <span className="inline-block min-h-15.75 align-top md:min-h-10.5">{left}</span>
+        </ItemDescription>
         <ItemDescription>
           <span className="block truncate" title={when(line.createdAt)}>
             {line.startedBy} · {whenShort(line.createdAt, apiNow(registry))}

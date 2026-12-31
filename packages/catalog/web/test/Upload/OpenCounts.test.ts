@@ -32,8 +32,8 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemsSettledState } from "@inventory/catalog-domain/Import/ItemsSettled.view"
 import { catalogKeys } from "@inventory/catalog-web/Catalog.data"
-import { importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
-import { openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
+import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { lineHeldOf, openImports, removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { countLanded, leaveFailedCount, openCountSaidOf } from "@inventory/catalog-web/Upload/OpenCounts.atoms"
 import * as UploadState from "@inventory/catalog-web/Upload/Upload.state"
 import { uploadState } from "@inventory/catalog-web/Upload/UploadProgress.atoms"
@@ -364,6 +364,24 @@ describe("an import that changes while the first screen is open", () => {
   )
 
   it.effect(
+    "and that the list names at a later change than its count's answer, is counted again, once for that change",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* firstScreen(A.take(lines, 1))
+      MutableRef.set(t.server.listed, [lineAt({ id: a, fileName: "a.csv", change: 5, rowCount: 200 })])
+      yield* Effect.sync(() => invalidate(catalogKeys.openImports))
+      yield* settle
+      expect(t.asked()).toEqual(["a"])
+      yield* t.answers(counted({ id: a, decision: 24, change: 4 }))
+      expect(t.said(a)).toBe("24 of 200 rows needed a decision. Counting again.")
+      expect(t.asked()).toEqual(["a", "a"])
+      // A server that goes on answering from an older read is not asked for ever.
+      yield* t.answers(counted({ id: a, decision: 24, change: 4 }))
+      expect(t.said(a)).toBe("24 of 200 rows need a decision")
+      expect(t.asked()).toEqual(["a", "a"])
+    })
+  )
+
+  it.effect(
     "counts every import again, and reads the list again, when an import or a take-back finished",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* firstScreen(A.take(lines, 2))
@@ -404,6 +422,24 @@ describe("a visit after another page", () => {
   )
 
   it.effect(
+    "says the server's count, not the one of a view another screen gave meanwhile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* firstScreen(A.take(lines, 1))
+      yield* t.answers(counted({ id: a, decision: 24, change: 1 }))
+      t.leaves()
+      yield* settle
+      // What a reopened import's own answer puts in place.
+      yield* Effect.sync(() => t.registry.set(importViewOf(a), counted({ id: a, decision: 30, change: 1 })))
+      t.returns()
+      yield* settle
+      expect(t.said(a)).toBe("30 of 200 rows needed a decision. Counting again.")
+      yield* t.answers(counted({ id: a, decision: 7, change: 1 }))
+      expect(t.said(a)).toBe("7 of 200 rows need a decision")
+      expect(t.asked()).toEqual(["a", "a"])
+    })
+  )
+
+  it.effect(
     "starts no count once the first screen is left",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* firstScreen(lines)
@@ -424,6 +460,68 @@ describe("a visit after another page", () => {
       yield* settle
       expect(t.said(a)).toBe("Counting the rows left to decide")
       expect(t.asked()).toEqual(["a", "a"])
+    })
+  )
+})
+
+describe("the file an import's page names from the list", () => {
+  it.effect(
+    "is none once the person is in another organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* firstScreen(A.take(lines, 1))
+      t.registry.mount(lineHeldOf(a))
+      expect(O.map(t.registry.get(lineHeldOf(a)), ({ fileName }) => fileName)).toEqual(O.some("a.csv"))
+      MutableRef.set(t.server.listed, [])
+      yield* Effect.sync(() =>
+        t.registry.set(t.session, memberOf({ organization: "org_river", account: "mem_dana", id: "mem_dana_river" }))
+      )
+      yield* settle
+      expect(t.registry.get(lineHeldOf(a))).toEqual(O.none())
+    })
+  )
+})
+
+describe("the sentence said to a reader who does not see the cards", () => {
+  const landed = "a.csv: 24 of 200 rows need a decision"
+
+  it.effect(
+    "is empty once its import has left the list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* firstScreen(A.take(lines, 1))
+      yield* t.answers(counted({ id: a, decision: 24, change: 1 }))
+      expect(t.registry.get(countLanded)).toBe(landed)
+      MutableRef.set(t.server.listed, [])
+      yield* Effect.sync(() => invalidate(catalogKeys.openImports))
+      yield* settle
+      expect(t.registry.get(countLanded)).toBe("")
+    })
+  )
+
+  it.effect(
+    "is empty while its import is owed another count",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* firstScreen(A.take(lines, 1))
+      yield* t.answers(counted({ id: a, decision: 24, change: 1 }))
+      expect(t.registry.get(countLanded)).toBe(landed)
+      yield* Effect.sync(() => invalidate(catalogKeys.import(a)))
+      yield* settle
+      expect(t.registry.get(countLanded)).toBe("")
+      yield* t.answers(counted({ id: a, decision: 23, change: 1 }))
+      expect(t.registry.get(countLanded)).toBe("a.csv: 23 of 200 rows need a decision")
+    })
+  )
+
+  it.effect(
+    "is empty for an import that its count shows confirmed elsewhere",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* firstScreen(A.take(lines, 1))
+      yield* t.answers(counted({ id: a, decision: 24, change: 1 }))
+      yield* Effect.sync(() => invalidate(catalogKeys.import(a)))
+      yield* settle
+      yield* t.answers(Struct.assign(counted({ id: a, decision: 0, change: 1 }), { status: "Imported" as const }))
+      // The list still names it: the card is there, and nothing is said of it.
+      expect(t.said(a)).toBe("Nothing left to decide")
+      expect(t.registry.get(countLanded)).toBe("")
     })
   )
 })

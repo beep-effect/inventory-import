@@ -39,6 +39,7 @@ import {
   beingCounted,
   changeOf,
   countSentence,
+  landedSentence,
   nextOwed,
   noCounts,
   owedAgain,
@@ -62,7 +63,8 @@ const queueOf = (get: Atom.AtomContext) => {
   const counts = MutableRef.make(noCounts)
   const lines = MutableRef.make<ReadonlyArray<OpenImportLine>>([])
   const running = MutableRef.make(O.none<Running>())
-  // The answers the list was read again for, each once: a list that still names a removed import is not asked for ever.
+  // What the list was read again for, or a count asked again for, each once: a server that goes on answering from an
+  // older read is not asked for ever.
   const heeded = MutableRef.make(HashSet.empty<string>())
   const hearing = MutableRef.make<() => void>(nothing)
   const open = MutableRef.make(true)
@@ -81,10 +83,14 @@ const queueOf = (get: Atom.AtomContext) => {
       MutableRef.get,
       A.findFirst((line) => line.id === id)
     )
-  const readListAgain = (why: string): void => {
-    if (HashSet.has(MutableRef.get(heeded), why)) return
+  /** Whether this is the first time it is acted on in this visit. */
+  const heedOnce = (why: string): boolean => {
+    if (HashSet.has(MutableRef.get(heeded), why)) return false
     MutableRef.update(heeded, HashSet.add(why))
-    openImportList.askAgain(registry, O.none())
+    return true
+  }
+  const readListAgain = (why: string): void => {
+    if (heedOnce(why)) openImportList.askAgain(registry, O.none())
   }
   const stopCounting = (): void => {
     running.pipe(
@@ -101,19 +107,23 @@ const queueOf = (get: Atom.AtomContext) => {
     const older = O.exists(lineOf(id), (line) => line.change < seen)
     if (older || !ImportStatus.is.Open(view.status)) readListAgain(`${id} ${seen}`)
   }
-  const sayLanded = (id: ImportId): void => {
+  /** A count of an earlier change than the list names is an old one: the import is owed another, once for that change. */
+  const compareWithLine = (view: ImportView): void => {
+    const behind = O.filter(lineOf(view.id), (line) => changeOf(view) < line.change)
+    if (O.exists(behind, (line) => heedOnce(`${view.id} behind ${line.change}`))) owe(view.id)
+  }
+  /** Says the count that landed; nothing of an import that is no longer open, whose card is leaving. */
+  const sayLanded = ({ id, read }: { readonly id: ImportId; readonly read: CountRead }): void => {
     const now = MutableRef.get(counts)
-    O.map(
-      O.all({
-        line: lineOf(id),
-        card: now.cards.pipe(
-          HashMap.get(id),
-          O.filter((card) => !CardCount.$is("Waiting")(card))
-        )
-      }),
-      ({ line, card }) =>
-        tell({ ...now, landed: `${line.fileName}: ${countSentence({ card: O.some(card), uploading: false })}` })
+    const closed = read.pipe(
+      AsyncResult.value,
+      O.exists(({ status }) => !ImportStatus.is.Open(status))
     )
+    const said = O.map(O.all({ line: lineOf(id), card: HashMap.get(now.cards, id) }), ({ line, card }) => ({
+      id,
+      text: `${line.fileName}: ${countSentence({ card: O.some(card), uploading: false })}`
+    }))
+    tell({ ...now, landed: closed ? O.none() : said })
   }
   const land = ({ count, read }: { readonly count: Running; readonly read: CountRead }): void => {
     const { landed } = requests(count.id)
@@ -122,6 +132,7 @@ const queueOf = (get: Atom.AtomContext) => {
       onInitial: nothing,
       onSuccess: ({ value }) => {
         change({ id: count.id, to: answered({ sent: landed, view: value }) })
+        compareWithLine(value)
         compareWithList(value)
       },
       onFailure: () => {
@@ -129,7 +140,7 @@ const queueOf = (get: Atom.AtomContext) => {
         if (O.exists(AsyncResult.error(read), ImportNotFound.is)) readListAgain(`${count.id} gone`)
       }
     })
-    sayLanded(count.id)
+    sayLanded({ id: count.id, read })
     goOn()
   }
 
@@ -137,13 +148,19 @@ const queueOf = (get: Atom.AtomContext) => {
     const { quiet } = importViewOf(id)
     const before = requests(id).landed
     change({ id, to: beingCounted })
-    const stop = registry.subscribe(quiet, (read) => {
+    // Read one turn after the request has ended: until then the view shows an answer a screen gave it (a reopened
+    // import's), which is older than the server's.
+    const landIfOut = (): void => {
+      const read = registry.get(quiet)
       if (read.waiting) return
       running.pipe(
         MutableRef.get,
-        O.filter((now) => now.id === id),
+        O.filter((now) => now.stop === stop),
         O.map((now) => land({ count: now, read }))
       )
+    }
+    const stop = registry.subscribe(quiet, (read) => {
+      if (!read.waiting) later(registry, landIfOut)
     })
     // Nothing was held, so looking asked; or a request of this import is out, and is joined. Else it is asked here.
     MutableRef.set(running, O.some({ id, before, stop }))
@@ -284,8 +301,9 @@ export const leaveFailedCount = (input: {
 }
 
 /**
- * The last count that landed, with its file's name: said once to a reader who does not see the cards.
+ * The last count that landed, with its file's name: said once to a reader who does not see the cards, and empty once
+ * that card is owed another count or has left the list.
  *
  * @category constants
  */
-export const countLanded = Atom.map(openCounts, ({ landed }) => landed).pipe(Atom.setIdleTTL(Duration.zero))
+export const countLanded = Atom.map(openCounts, landedSentence).pipe(Atom.setIdleTTL(Duration.zero))

@@ -16,6 +16,10 @@ Written on 2026-12-31 for [step 7](../PLAN.md#step-7-the-full-readings), whose r
 - [A queue](../../../packages/catalog/web/src/Upload/OpenCounts.atoms.ts) then asks for each import's own view, `GET /api/v1/imports/:id`, and waits for the answer before it asks for the next. Continue uses the same read.
 - No count is stored. It still comes from the one review, so it cannot differ from what the review shows.
 - A count is said plainly only when it answers a request sent after the import last changed. An older one is said in the past tense, with what is being done about it: "3,500 of 3,500 rows could not be imported. Not counted again yet."
+- When the list is read again and names a later change than the count was made from, the import is counted once more.
+- The sentence for a reader who does not see the cards is about the last count that landed. It goes when that card leaves the list or is owed a count again.
+- The Remove dialog keeps the import as it was when the dialog was opened. If somebody changed the import meanwhile, the server refuses the removal, and the screen says that nothing was removed.
+- A card keeps its height in every state. Its sentence has room for three lines below 768 px and two from there up.
 
 [Row 13 of the atoms goal](../../atoms/PLAN.md) stopped each card from mounting its import's read, because the list had already worked out every view and could hand it over. The list no longer has a view to hand over, so the first screen asks for one count per card again. It asks one at a time because a count is a whole review in one worker's memory: two at once took twice as long as one, and more memory.
 
@@ -48,9 +52,16 @@ Timing marks were put into the code for this and taken out again.
 
 The first run finds the item codes to look up, the second makes the view, the third makes what a confirm would do. The second read of the file includes its look at the stored items. A view that ran the review once would take well under half the time. That was left out here.
 
+## Seen on screen
+
+Two people of one organization, each in a browser of their own, at 375 px. One opened Remove on a 3,500-row file that was not counted yet. The other left out one of its rows. The count then landed on the card behind the dialog, and the dialog kept its words. Pressing Remove was refused: "stock-3500-FQAQ.csv changed since your screen read it, so nothing was removed. Look at it again, then remove it." The card came back and was counted again.
+
+A mixed file of 20,000 rows was read at 375 and at 520 px: "10,000 of 20,000 rows needed a decision, 3,667 could not be imported. Counted again after the upload." It takes three lines at both widths, and the card is as high as with the count alone.
+
 ## Limits that stay
 
 - Leaving the first screen by Continue does not stop the count that is out. It runs on the server beside the review's own read. The same holds for a card that is removed while it is counted.
 - An import removed in another tab stays on this screen until the list is read again.
 - A page opened before this change cannot read the new list. It says that the files loaded earlier could not be listed and are safe, until it is reloaded.
+- At 320 px, two five-digit numbers and "Counted again after the upload." take a fourth line, so that card is one line higher until the count lands.
 - No row count is too large to be counted here. A 50,000-row file says "Counting the rows left to decide" for half a minute on this machine.

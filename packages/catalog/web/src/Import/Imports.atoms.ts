@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import type * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
@@ -47,7 +48,7 @@ import type { PassOutcome } from "@inventory/catalog-domain/Suggestion/values/Pa
 import { PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { apiNow, apiRuntime, invalidate, later, outlivesThePage, press } from "@inventory/client/Api.runtime"
 import { newRequestId } from "@inventory/client/Call.runtime"
-import { member as memberAtom } from "@inventory/client/Member.atoms"
+import { member as memberAtom, memberKey } from "@inventory/client/Member.atoms"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { PendingChange, Prediction } from "@inventory/client/Model.runtime"
 import type { Sent } from "@inventory/client/Model.schema"
@@ -105,9 +106,22 @@ export const noLine = Atom.make(O.none<OpenImportLine>())
  * @category constructors
  */
 export const lineHeldOf = perKey((id: ImportId) =>
-  Atom.readable(({ registry }) =>
-    O.flatMap(openImportList.peek(registry), ({ imports }) => A.findFirst(imports, (line) => line.id === id))
-  )
+  Atom.readable((get) => {
+    // Another member's list is looked at anew: the one held before may name a file of the organization just left.
+    get(memberKey)
+    return O.flatMap(openImportList.peek(get.registry), ({ imports }) => A.findFirst(imports, (line) => line.id === id))
+  })
+)
+
+/**
+ * The line an import's Remove dialog was opened with, for as long as it is open: what the person is asked about, and
+ * the change their press names. The list may be read again meanwhile, and a later line would have them remove what they
+ * were not told of.
+ *
+ * @category constructors
+ */
+export const removalAskedOf = perKey((_id: ImportId) =>
+  Atom.make(O.none<OpenImportLine>()).pipe(Atom.setIdleTTL(Duration.zero))
 )
 
 /**

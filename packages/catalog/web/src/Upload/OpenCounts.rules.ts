@@ -38,19 +38,25 @@ export type CardCount = Data.TaggedEnum<{
  */
 export const CardCount = Data.taggedEnum<CardCount>()
 
+/** The sentence about a count that landed, and whose count it was. */
+type Landed = { readonly id: ImportId; readonly text: string }
+
 /**
  * Every card's count, and the sentence about the last one that landed, for a reader who does not see the cards.
  *
  * @category models
  */
-export type OpenCounts = { readonly cards: HashMap.HashMap<ImportId, CardCount>; readonly landed: string }
+export type OpenCounts = {
+  readonly cards: HashMap.HashMap<ImportId, CardCount>
+  readonly landed: O.Option<Landed>
+}
 
 /**
  * No card, and nothing said.
  *
  * @category constants
  */
-export const noCounts: OpenCounts = { cards: HashMap.empty(), landed: "" }
+export const noCounts: OpenCounts = { cards: HashMap.empty(), landed: O.none() }
 
 /**
  * The change a view was read at, as a removal would name it: what a listed import's change is compared with.
@@ -150,3 +156,17 @@ export const countSentence = (input: { readonly card: O.Option<CardCount>; reado
       Failed: () => "The rows left to decide could not be counted"
     })
   })
+
+const hasLanded = (card: CardCount): boolean => CardCount.$is("Counted")(card) || CardCount.$is("Failed")(card)
+
+/**
+ * The sentence about the last count that landed, for as long as its card says the same: nothing once that card has left
+ * the list or is owed a count again.
+ *
+ * @category formatting
+ */
+export const landedSentence = ({ cards, landed }: OpenCounts): string =>
+  landed.pipe(
+    O.filter(({ id }) => cards.pipe(HashMap.get(id), O.exists(hasLanded))),
+    O.match({ onNone: () => "", onSome: ({ text }) => text })
+  )

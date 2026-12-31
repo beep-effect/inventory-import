@@ -7,6 +7,8 @@
 
 import { useAtomValue } from "@effect/atom-react"
 
+import type * as React from "react"
+
 import { readerWording } from "@inventory/client/Reader.atoms"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { TableSkeletonGrid } from "@inventory/ui/TableSkeleton.component"
@@ -41,9 +43,9 @@ export function ReviewStepSkeleton(props: ReviewStepSkeletonProps) {
       <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{props.title}</h1>
     )
   // On a large file the first read takes seconds: said in the place of the first box, so nothing moves.
-  const reading = (box: string) =>
+  const readingOr = (box: React.ReactElement) =>
     props.reading === undefined ? (
-      <Skeleton className={box} />
+      box
     ) : (
       <p role="status" className="min-w-0 truncate text-sm text-muted-foreground">
         {props.reading}
@@ -74,14 +76,14 @@ export function ReviewStepSkeleton(props: ReviewStepSkeletonProps) {
             </div>
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-3 border-y p-4">
-            {reading("h-4 w-32")}
+            {readingOr(<Skeleton className="h-4 w-32" />)}
             <Skeleton className="h-64 w-full" />
           </div>
         </>
       ) : (
         <>
           <div className={`flex h-11 flex-none items-center gap-3 pb-1 ${gutter}`}>
-            {reading("h-8 w-72")}
+            {readingOr(<Skeleton className="h-8 w-72" />)}
             <span className="flex-1" />
             <Skeleton className="h-8 w-32" />
           </div>
