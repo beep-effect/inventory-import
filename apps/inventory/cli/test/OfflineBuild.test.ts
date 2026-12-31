@@ -16,7 +16,7 @@ import type * as Scope from "effect/Scope"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { App } from "../src/App.service.ts"
-import { builtOffline } from "../src/commands/Journey/OfflineBuild.task.ts"
+import { builtBefore, builtOffline } from "../src/commands/Journey/OfflineBuild.task.ts"
 import { built, planted } from "./support/folder.ts"
 
 const refused = PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" })
@@ -34,6 +34,7 @@ const tree = {
   "packages/catalog/local/src/Database.main.ts": "the worker",
   "packages/catalog/local/src/internal/migrations.ts": "the shipped versions",
   "packages/catalog/local/test/BrowserUpgrade.ts": "the other versions",
+  "packages/catalog/local/test/BrowserBefore.ts": "the versions before",
   "node_modules/vite/bin/vite.js": ""
 }
 
@@ -44,7 +45,7 @@ interface Copied {
 }
 
 const copiedFor = Effect.fnUntraced(function* (
-  otherVersions: boolean
+  building: typeof builtBefore
 ): Effect.fn.Return<O.Option<Copied>, never, FileSystem.FileSystem | NodeServices.NodeServices | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem
   const root = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-build-" }).pipe(Effect.orDie)
@@ -65,7 +66,7 @@ const copiedFor = Effect.fnUntraced(function* (
       return yield* refused
     })
   )
-  yield* builtOffline({ otherVersions }).pipe(
+  yield* building.pipe(
     Effect.flip,
     built(App.inFolder(`${root}/apps/inventory`)),
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
@@ -78,7 +79,7 @@ const copiedFor = Effect.fnUntraced(function* (
 it.effect(
   "gives the ordinary build a database with other versions where they are asked for",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const found = yield* copiedFor(true).pipe(built(NodeServices.layer))
+    const found = yield* copiedFor(builtOffline({ otherVersions: true })).pipe(built(NodeServices.layer))
     expect(found).toEqual(
       O.some({
         args: ["build"],
@@ -88,11 +89,25 @@ it.effect(
   })
 )
 
+// Breaks when the older app is built with the newest migration, so that nothing is upgraded in the journey.
+it.effect(
+  "gives the app of the version before a database without the newest migration",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const found = yield* copiedFor(builtBefore).pipe(built(NodeServices.layer))
+    expect(found).toEqual(
+      O.some({
+        args: ["build"],
+        database: O.some({ versions: "the versions before", shipped: "the shipped versions" })
+      })
+    )
+  })
+)
+
 // Breaks when every copy gets the fixture, so that a journey or a measurement no longer runs what is shipped.
 it.effect(
   "leaves the database as it is shipped otherwise",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const found = yield* copiedFor(false).pipe(built(NodeServices.layer))
+    const found = yield* copiedFor(builtOffline({ otherVersions: false })).pipe(built(NodeServices.layer))
     expect(found).toEqual(O.some({ args: ["build"], database: O.none() }))
   })
 )

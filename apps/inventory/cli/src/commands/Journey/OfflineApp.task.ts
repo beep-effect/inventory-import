@@ -1,5 +1,5 @@
 /**
- * Serve one built inventory app with offline import turned on. Closing the scope stops Alchemy and its children
+ * Serve one built inventory app with offline import turned on or off. Closing the scope stops Alchemy and its children
  * before removing their private runtime directory. No development profile or shared database is opened.
  *
  * @packageDocumentation
@@ -13,9 +13,11 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as HttpClient from "effect/http/HttpClient"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -101,10 +103,42 @@ const writeTo =
       catch: StepThrew.fromCause
     })
 
+/**
+ * Where one site keeps its records, the port it answers on and its sign-in secret. A second start at the same place finds
+ * the records of the first, and a browser prepared at the first knows the second by its signature.
+ *
+ * @category models
+ */
+export interface OfflinePlace {
+  readonly home: string
+  readonly port: number
+  readonly secret: Redacted.Redacted<string>
+}
+
+/**
+ * A free port, a new secret and an empty folder, which is removed when the scope closes.
+ *
+ * @category constructors
+ */
+export const offlinePlace = Effect.gen(function* () {
+  const port = yield* (yield* Journey).freePort
+  const fs = yield* FileSystem.FileSystem
+  const home = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-offline-" }).pipe(StepThrew.mapError())
+  const secret = Redacted.make(SecureRandom.uuidV4Unsafe() + SecureRandom.uuidV4Unsafe())
+  return { home, port, secret }
+})
+
 /** What the site is given beside its own settings. */
 interface Offers {
   /** The inventory feed's settings, as `offeringFeed` gives them. */
   readonly feed: O.Option<string>
+}
+
+/** One start of the site at a place. */
+interface Start extends Offers {
+  /** Whether the site offers importing without a connection. */
+  readonly offered: boolean
+  readonly place: OfflinePlace
 }
 
 /**
@@ -127,26 +161,29 @@ export interface OfflineSite {
 
 /**
  * Start the journey's local Worker and expose a repeatable read of its shared records. The local D1 provider
- * keeps one SQLite file per database beside its own metadata. Refuse an ambiguous or missing database.
+ * keeps one SQLite file per database beside its own metadata. Refuse an ambiguous or missing database. A site that starts
+ * where an earlier one ran goes on with its records.
  *
  * **Gotchas**
  *
- * The site offers the feed only where the caller names one. `INVENTORY_FEED` of the shell that runs the command is not
- * passed on.
+ * Two sites cannot run at one place. Close the scope of the first before the second starts. Its people are founded
+ * once.
  *
  * @category programs
  */
-export const offlineApp = Effect.fn("Journey.offlineApp")(function* ({
-  feed
-}: Offers): Effect.fn.Return<
+export const offlineAppAt = Effect.fn("Journey.offlineAppAt")(function* ({
+  feed,
+  offered,
+  place: { home, port, secret }
+}: Start): Effect.fn.Return<
   OfflineSite,
   JourneyFailed | StepThrew,
   App | ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | HttpClient.HttpClient | Journey | Scope.Scope
 > {
-  const port = yield* (yield* Journey).freePort
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
-  const home = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-offline-" }).pipe(StepThrew.mapError())
+  const directory = `${home}/state/local/d1/cloudflare-runtime-D1DatabaseObject`
+  const isFounded = yield* fs.exists(directory).pipe(StepThrew.mapError())
   const cli = yield* app.installed("alchemy/bin/cli.js").pipe(StepThrew.mapError())
   const entry = app.file("../../packages/infra/src/internal/inventoryOffline.ts")
   const path = yield* Config.String("PATH").pipe(StepThrew.mapError())
@@ -169,6 +206,8 @@ export const offlineApp = Effect.fn("Journey.offlineApp")(function* ({
             ALCHEMY_TELEMETRY_DISABLED: "1",
             INVENTORY_OFFLINE_ROOT: app.dir,
             INVENTORY_OFFLINE_PORT: `${port}`,
+            INVENTORY_OFFLINE_OFFERED: `${offered}`,
+            INVENTORY_OFFLINE_SECRET: Redacted.value(secret),
             NO_COLOR: "1",
             // Absent, the preview offers no inventory feed.
             ...R.getSomes({ INVENTORY_FEED: feed })
@@ -201,8 +240,7 @@ export const offlineApp = Effect.fn("Journey.offlineApp")(function* ({
       })
     )
   )
-  yield* seedLocalPeople(origin).pipe(Effect.mapError(({ message }) => JourneyFailed.make({ message })))
-  const directory = `${home}/state/local/d1/cloudflare-runtime-D1DatabaseObject`
+  if (!isFounded) yield* seedLocalPeople(origin).pipe(Effect.mapError(({ message }) => JourneyFailed.make({ message })))
   // An edit to the stack makes Alchemy reload with a fresh database. Never report the old one's counts.
   const database = Effect.gen(function* () {
     const names = yield* fs.readDirectory(directory).pipe(StepThrew.mapError())
@@ -215,4 +253,26 @@ export const offlineApp = Effect.fn("Journey.offlineApp")(function* ({
   const read = <Out>(query: (db: DatabaseSync) => Out) => Effect.flatMap(database, (file) => readFrom(file)(query))
   const write = <Out>(change: (db: DatabaseSync) => Out) => Effect.flatMap(database, (file) => writeTo(file)(change))
   return { origin, counts, outbox, read, write, exited }
+})
+
+/**
+ * Start the site with offline import turned on at a place of its own.
+ *
+ * **Gotchas**
+ *
+ * The site offers the feed only where the caller names one. `INVENTORY_FEED` of the shell that runs the command is not
+ * passed on.
+ *
+ * @see {@link offlineAppAt} for a site that is started again
+ * @category programs
+ */
+export const offlineApp = Effect.fnUntraced(function* ({
+  feed
+}: Offers): Effect.fn.Return<
+  OfflineSite,
+  JourneyFailed | StepThrew,
+  App | ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | HttpClient.HttpClient | Journey | Scope.Scope
+> {
+  const place = yield* offlinePlace
+  return yield* offlineAppAt({ feed, offered: true, place })
 })

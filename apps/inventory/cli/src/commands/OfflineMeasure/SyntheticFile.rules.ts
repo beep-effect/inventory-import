@@ -125,14 +125,27 @@ export const repeatedSample = (input: { readonly sample: string; readonly rows: 
   return `${A.join([...heading, ...written], "\n")}\n`
 }
 
+/**
+ * A sheet of a workbook, each cell written as text. The first record holds the headings.
+ *
+ * @category constructors
+ */
+export const textSheet = (input: {
+  readonly name: string
+  readonly records: ReadonlyArray<ReadonlyArray<string>>
+}): XlsxWorksheet =>
+  XlsxWorksheet.make({
+    info: XlsxSheetInfo.make({ name: input.name }),
+    rows: A.map(input.records, (cells, index) =>
+      XlsxRow.make({
+        number: index + 1,
+        cells: A.map(cells, (text, column) => XlsxCell.make({ column, value: XlsxText.make({ text }) }))
+      })
+    )
+  })
+
 const workbook = (shape: Shape): Effect.Effect<Uint8Array, XlsxStringifyError> => {
-  const rows = A.map(recordsOf(shape), (cells, index) =>
-    XlsxRow.make({
-      number: index + 1,
-      cells: A.map(cells, (text, column) => XlsxCell.make({ column, value: XlsxText.make({ text }) }))
-    })
-  )
-  const sheet = XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "Stock" }), rows })
+  const sheet = textSheet({ name: "Stock", records: recordsOf(shape) })
   return Xlsx.stringify({ sheets: [sheet], dateSystem: "Date1900" }, XlsxCodecOptions.default.write)
 }
 

@@ -168,6 +168,8 @@ Run `bun run test` here to exercise a real PGlite database with ordered chunks, 
 stale revisions, failed transactions, a full disk and branching history. The full disk there is a stand-in that rolls a
 refused save back. What happens to the files is tested in the driver. The copy is read with the real client from a Shape server
 the tests answer by hand. The sender runs against a server in memory that loses, delays and repeats answers. Run `bun run check` to check the worker and tests.
+In a real browser, the [offline-import-readiness journey](../../../docs/commands.md) fills the disk, clears the storage,
+goes back to an older version and interrupts a first save.
 
 ## Related docs
 

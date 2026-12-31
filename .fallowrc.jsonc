@@ -39,7 +39,8 @@
     "apps/inventory/src/server/worker.main.ts",
     // vite.config.ts gives the offline page's build this service worker by path.
     "apps/inventory/src/web/Offline/Shell.main.ts",
-    // The offline journey's private copy of the app takes this fixture by path, in the place of the migrations.
+    // An offline journey's private copy of the app takes one of these fixtures by path, in the place of the migrations.
+    "packages/catalog/local/test/BrowserBefore.ts",
     "packages/catalog/local/test/BrowserUpgrade.ts",
     // `offline-measure` gives Vite this page by path.
     "apps/inventory/cli/src/commands/OfflineMeasure/MeasurePage.main.ts",

@@ -76,6 +76,35 @@ const settings = ComparisonFeedSettings.encodeJson(
 ).pipe(JourneyFailed.mapError())
 
 /**
+ * An inventory to copy that a site without a feed of its own can offer: the settings that turn the feed on, and what
+ * sends a browser's reads to the synthetic items.
+ *
+ * @category models
+ */
+export interface CopiedInventory extends Pick<PageSite, "offer"> {
+  readonly feed: string
+}
+
+/**
+ * Serve so many synthetic items for as long as the scope is open. They are the items of a synthetic file's first rows.
+ *
+ * @category programs
+ */
+export const copiedInventory = Effect.fn("OfflineMeasure.copiedInventory")(function* (
+  items: number
+): Effect.fn.Return<CopiedInventory, JourneyFailed, Digest.Digest | Journey | Scope.Scope> {
+  const inventory = yield* syntheticInventory({ count: items, matching: true }).pipe(JourneyFailed.mapError())
+  const copy = yield* served(inventory)
+  return {
+    feed: yield* settings,
+    offer: (context) =>
+      step(() =>
+        context.route(({ pathname }) => pathname === feedPaths.head || pathname === feedPaths.shape, redirect(copy))
+      ).pipe(Effect.asVoid)
+  }
+})
+
+/**
  * Build and serve the app, with so many items to copy. With 0 it offers no feed. Only a reading of an upgrade needs a
  * build that can also save with the version before.
  *
@@ -100,17 +129,12 @@ export const pageSite = Effect.fn("OfflineMeasure.pageSite")(function* ({
   | Scope.Scope
   | Stdio.Stdio
 > {
-  const isOffered = items > 0
   const built = yield* builtOffline({ otherVersions: upgrade })
-  const written = yield* settings
-  const feed = isOffered ? O.some(written) : O.none<string>()
-  const { origin } = yield* offlineApp({ feed }).pipe(Effect.provideContext(built))
-  if (!isOffered) return { origin, offer: () => Effect.void }
-  const inventory = yield* syntheticInventory({ count: items, matching: true }).pipe(JourneyFailed.mapError())
-  const copy = yield* served(inventory)
-  const offer: PageSite["offer"] = (context) =>
-    step(() =>
-      context.route(({ pathname }) => pathname === feedPaths.head || pathname === feedPaths.shape, redirect(copy))
-    ).pipe(Effect.asVoid)
+  if (items === 0) {
+    const { origin } = yield* offlineApp({ feed: O.none() }).pipe(Effect.provideContext(built))
+    return { origin, offer: () => Effect.void }
+  }
+  const { feed, offer } = yield* copiedInventory(items)
+  const { origin } = yield* offlineApp({ feed: O.some(feed) }).pipe(Effect.provideContext(built))
   return { origin, offer }
 })

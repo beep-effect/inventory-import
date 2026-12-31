@@ -426,6 +426,7 @@ const localOnlyJourneys: R.ReadonlyRecord<string, string> = {
   InventoryComparisonFeed: "local inventory feed verification in Docker run by hand or by the qa agent",
   ItemEditor: "local item-editor verification run by hand or by the qa agent",
   OfflineImportDraft: "local offline draft verification run by hand or by the qa agent",
+  OfflineImportReadiness: "local offline readiness verification run by hand or by the qa agent",
   OfflineImportSharing: "local draft-sharing verification run by hand or by the qa agent",
   TakeBack: "local take-back verification run by hand or by the qa agent",
   TakeBackKept: "local take-back kept-rows verification run by hand or by the qa agent"

@@ -202,7 +202,7 @@ describe("journey, run through its command line", () => {
 
   for (const name of [
     ...["two-reviewers", "take-back-kept", "import-series", "ui-verification", "offline-import-draft"],
-    ...["inventory-comparison-feed", "offline-import-sharing"]
+    ...["inventory-comparison-feed", "offline-import-readiness", "offline-import-sharing"]
   ]) {
     it.effect(
       `${name} refuses a missing browser before starting a stack`,
