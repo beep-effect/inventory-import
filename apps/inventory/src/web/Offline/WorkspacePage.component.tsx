@@ -29,6 +29,7 @@ import { LocalDraft } from "./LocalDraft.component.tsx"
 import type { View } from "./Offline.runtime.ts"
 import {
   chooseFile,
+  focusArrived,
   forgetWorkspace,
   kept,
   openWorkspace,
@@ -40,7 +41,8 @@ import {
   send,
   sending,
   sharing,
-  sharingTold
+  sharingTold,
+  sheetsAnswered
 } from "./Offline.runtime.ts"
 import { Question, questionHeading } from "./Recovery.rules.ts"
 import { SharedChoices } from "./SharedChoices.component.tsx"
@@ -220,7 +222,8 @@ function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
 function DraftOrUpload({ state }: { readonly state: Workspace }) {
   const { access, asks, draft, retry, busy } = state
   const hasLeft = useAtomValue(questionLeft)
-  if (O.isSome(asks)) return <Asks asks={asks.value} busy={busy} editable={access.editable} />
+  const answered = useAtomValue(sheetsAnswered)
+  if (O.isSome(asks)) return <Asks asks={asks.value} answered={answered} busy={busy} editable={access.editable} />
   return O.isNone(draft) ? (
     <OfflineUpload
       choose={chooseFile}
@@ -228,6 +231,7 @@ function DraftOrUpload({ state }: { readonly state: Workspace }) {
       editable={access.editable}
       onProblem={say}
       focused={hasLeft}
+      onFocused={focusArrived}
       note={access.sharing ? O.some(fileChoiceNote) : O.none()}
     />
   ) : (

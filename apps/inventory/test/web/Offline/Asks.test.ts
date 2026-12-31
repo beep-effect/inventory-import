@@ -27,7 +27,7 @@ afterAll(() => vi.unstubAllGlobals())
 
 const drawn = (input: { readonly asks: Question; readonly editable?: false }) =>
   ReactDOMServer.renderToStaticMarkup(
-    React.createElement(Asks, { asks: input.asks, busy: false, editable: input.editable !== false })
+    React.createElement(Asks, { answered: 0, asks: input.asks, busy: false, editable: input.editable !== false })
   )
 const locked = (reason: OfflineRefusal["reason"]) =>
   ReactDOMServer.renderToStaticMarkup(
@@ -57,7 +57,8 @@ describe("the sheet question", () => {
 })
 
 describe("a draft the browser cleared", () => {
-  // Breaks when the page names no file, or claims that the server has work it never got.
+  // Breaks when the page names no file, or claims that the server has work it never got. Breaks too when an import that
+  // a colleague may have removed since is said to be there now: this browser has heard nothing of it.
   it("is named, with what the server has of it", () => {
     const lost = { draftId: "one", fileName: O.some("yard.csv"), removed: false }
     const unshared = drawn({ asks: Question.Lost({ ...lost, importId: O.none() }) })
@@ -65,6 +66,8 @@ describe("a draft the browser cleared", () => {
     expect(unshared).toContain("The server has no copy of work that was not shared.")
     expect(unshared).not.toContain("<a ")
     const shared = drawn({ asks: Question.Lost({ ...lost, importId: O.some(sharedImport) }) })
+    expect(shared).toContain("The online import had what was shared when this browser last heard of it.")
+    expect(shared).toContain("It may have been removed since.")
     expect(shared).toContain("The server has no copy of a change that was not shared.")
     expect(shared).toMatch(/<a [^>]*href="[^"]*review"/u)
   })

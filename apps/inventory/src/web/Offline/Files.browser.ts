@@ -13,8 +13,7 @@ import * as Schedule from "effect/Schedule"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import type { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
@@ -43,9 +42,11 @@ import {
   letGoElsewhere,
   movedFile,
   notSaved,
+  openedInstead,
   recover,
   savedFirst,
   sheetInstead,
+  sheetSavedFirst,
   sheetToAsk
 } from "./Recovery.rules.ts"
 import { fileOnServer, handoverOf, unsettled } from "./Sharing.rules.ts"
@@ -333,7 +334,7 @@ const again = ({ draftId, expected, file, owner, progress, told }: Reading): Res
         onSome: ({ source }) =>
           source.id === draftId
             ? O.none<string>()
-            : O.some(savedFirst({ dropped: O.some(file.name), saved: source.start.head.fileName }))
+            : O.some(openedInstead({ dropped: file.name, opened: source.start.head.fileName }))
       })
       return { ...restored, note: O.orElse(restored.note, () => words) }
     })
@@ -439,6 +440,30 @@ const chosen = Effect.fnUntraced(function* (input: {
   return yield* Effect.fail(problem)
 })
 
+/** Names the pressed sheet where the draft that opened holds another sheet of the same workbook. */
+const nameSheet = (input: { readonly restored: Restored; readonly sheet: O.Option<PressedSheet> }): Restored => {
+  const { restored, sheet } = input
+  const words = O.gen(function* () {
+    const { source } = yield* restored.draft
+    const { draftId, name } = yield* sheet
+    const { fileName, sheet: read } = source.start.head
+    const saved = yield* read
+    return yield* O.liftPredicate(
+      sheetSavedFirst({ fileName, pressed: name, saved }),
+      () => source.id === draftId && saved !== name
+    )
+  })
+  return { ...restored, note: O.orElse(restored.note, () => words) }
+}
+
+/** Names the file chosen here beside the refusal of the other tab's file, which was read in its place. */
+const nameBoth =
+  (file: File) =>
+  (failure: OfflineRefusal | FileProblem): OfflineRefusal | FileProblem =>
+    "problem" in failure
+      ? FileProblem.make(Struct.assign(failure, { problem: `${chosenFirst(file.name)} ${failure.problem}` }))
+      : failure
+
 // Another tab's draft or unread file has the one place there is. The page opens that and names the file chosen here.
 const turnAway = (input: { readonly restored: Restored; readonly file: File }): Restored => {
   const { file, restored } = input
@@ -473,7 +498,7 @@ const resolve = Effect.fnUntraced(function* (
     follow({ expected, draft: found }).pipe(
       Effect.flatMap((note) => open(found).pipe(Effect.map((restored) => ({ ...restored, note }))))
     )
-  const restored = yield* Recovery.$match(isDoubtful(seen) ? recover({ row, file, draft }) : seen, {
+  const found = Recovery.$match(isDoubtful(seen) ? recover({ row, file, draft }) : seen, {
     Nothing: (): Resolved => Effect.succeed(nothing),
     Finish: ({ draftId }) => forgetCopy({ expected, draftId }).pipe(Effect.as(nothing)),
     Open: ({ draft: found }) => open(found),
@@ -487,9 +512,12 @@ const resolve = Effect.fnUntraced(function* (
     Lost: ({ lost }) => Effect.succeed({ ...nothing, asks: O.some(Question.Lost(lost)) }),
     Mismatch: () => Effect.fail(unopened())
   })
-  return O.match(turnedAway, {
-    onNone: () => restored,
-    onSome: (other) => turnAway({ restored, file: other })
+  return yield* O.match(turnedAway, {
+    onNone: () => Effect.map(found, (restored) => nameSheet({ restored, sheet })),
+    onSome: (other) =>
+      found.pipe(
+        Effect.mapBoth({ onFailure: nameBoth(other), onSuccess: (restored) => turnAway({ restored, file: other }) })
+      )
   })
 })
 

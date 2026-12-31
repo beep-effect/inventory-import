@@ -219,6 +219,27 @@ export const savedFirst = (input: { readonly dropped: O.Option<string>; readonly
 }
 
 /**
+ * What the page says of a file that is gone from the record, where another tab's draft is open now. Either tab may have
+ * let the file go, so no cause is named.
+ *
+ * @category formatting
+ */
+export const openedInstead = (input: { readonly dropped: string; readonly opened: string }): string =>
+  `“${input.dropped}” is no longer kept here. “${input.opened}” was saved in another tab and is open now.`
+
+/**
+ * What the page says of a pressed sheet, where another tab saved another sheet of the same workbook first.
+ *
+ * @category formatting
+ */
+export const sheetSavedFirst = (input: {
+  readonly fileName: string
+  readonly pressed: string
+  readonly saved: string
+}): string =>
+  `Sheet “${input.pressed}” was not read, because sheet “${input.saved}” of “${input.fileName}” was saved first.`
+
+/**
  * What the page says of a file that another tab let go while this one still read it.
  *
  * @category formatting

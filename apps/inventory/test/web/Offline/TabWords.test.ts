@@ -1,0 +1,323 @@
+/**
+ * What one tab says while another one of the same browser chooses, saves or lets go of a file, and how long it goes on
+ * saying it.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
+
+import { afterEach, vi } from "vitest"
+
+import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
+import { Command, Draft, SharingCommand, Source } from "@inventory/catalog-local/Draft"
+
+import { Handover } from "../../../src/web/Offline/values/Handover.value.ts"
+import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
+import { closeTabs, openDevice, openTab, readAs, typed } from "../support/device.ts"
+import { sharedImport as importId } from "../support/offlineDraft.ts"
+import type { Device, Tab } from "../support/offlinePage.ts"
+import { chooses, pageOf, prepared, questionOf, rest, seen, stages, takes, twoSheets } from "../support/offlinePage.ts"
+import { until } from "../support/root.ts"
+
+afterEach(() => {
+  closeTabs()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+const bay = new File(["sku\nSHH-9574\n"], "bay.xlsx")
+const yard = new File(["sku\nSHH-9574\n"], "yard.xlsx")
+const readsSent = ({ commands }: Device) => A.countBy(commands, Command.guards.Read)
+const asksForSheet = Effect.fnUntraced(function* (): Effect.fn.Return<{
+  readonly device: Device
+  readonly first: Tab
+  readonly second: Tab
+}> {
+  const { device, tab: first } = yield* prepared()
+  MutableRef.set(device.reader, readAs(twoSheets))
+  yield* chooses(first)
+  const second = yield* openTab({ online: false })
+  expect([pageOf(first), pageOf(second)]).toEqual(["Question", "Question"])
+  return { device, first, second }
+})
+/** Another tab has saved a draft of this file, and no tab was told of it. */
+const savesElsewhere = (input: { readonly device: Device; readonly source: Source }): Effect.Effect<void> => {
+  const { device, source } = input
+  MutableRef.set(device.draft, O.some(Draft.make({ source, reviewing: false, revision: 0, pending: [], redo: [] })))
+  const named = { file: O.some(source.id), revision: O.some(0), sharingTold: true }
+  return device.amend((row) => Prepared.make(Struct.assign(row, named)))
+}
+
+describe("two sheets of one workbook pressed in two tabs", () => {
+  // Breaks when only the file of the saved draft is compared: the second tab would show rows of a sheet nobody chose
+  // there, without a word. The last case breaks when the words come without a difference.
+  it.live.each([
+    {
+      pressed: "Notes",
+      says: O.some("Sheet “Notes” was not read, because sheet “Items” of “yard.xlsx” was saved first.")
+    },
+    { pressed: "Items", says: O.none() }
+  ])(
+    "opens the sheet that was saved, after $pressed was pressed",
+    Effect.fnUntraced(function* ({ pressed, says }): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.reader, readAs(twoSheets))
+      yield* chooses(tab)
+      const id = device.row().pipe(
+        O.flatMap(({ file }) => file),
+        O.getOrThrow
+      )
+      const { chunks, start } = yield* readAs(twoSheets)({ file: yard, sheet: O.some("Items") }).pipe(Effect.orDie)
+      yield* savesElsewhere({ device, source: Source.make({ id, start, chunks }) })
+      tab.runtime.readSheet(pressed)
+      yield* until(() => pageOf(tab) === "Draft")
+      // Where nothing is to be said, the page gets its turns to say something all the same.
+      yield* rest
+      expect(seen(tab)).toMatchObject({ page: "Draft", says })
+      expect(stages(device)).toBe(0)
+    })
+  )
+
+  // Breaks when the sheet is looked at only before the rows are sent: the worker refuses the second save of the file.
+  it.live(
+    "names the sheet that lost when both were read at once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, first, second } = yield* asksForSheet()
+      const reader = readAs(twoSheets)
+      const held = MutableRef.make(O.none<ReturnType<Device["holdRequest"]>>())
+      MutableRef.set(device.reader, (asked) =>
+        Effect.suspend(() => {
+          MutableRef.set(held, O.some(device.holdRequest()))
+          MutableRef.set(device.reader, reader)
+          return reader(asked)
+        })
+      )
+      second.runtime.readSheet("Notes")
+      yield* until(() => held.pipe(MutableRef.get, O.isSome))
+      const gate = held.pipe(MutableRef.get, O.getOrThrow)
+      yield* gate.reached
+      first.runtime.readSheet("Items")
+      yield* until(() => pageOf(first) === "Draft")
+      yield* gate.release
+      yield* until(() => pageOf(second) === "Draft")
+      const says = O.some("Sheet “Notes” was not read, because sheet “Items” of “yard.xlsx” was saved first.")
+      expect(seen(second).says).toEqual(says)
+    })
+  )
+})
+
+describe("a workbook the person lets go after another tab saved a file", () => {
+  // Breaks when the other tab's save is named as the cause: the person let the workbook go by their own press.
+  it.live(
+    "is said to be gone, beside the file that is open now",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { source } = (yield* openDevice()).draft.pipe(MutableRef.get, O.getOrThrow)
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.reader, readAs(twoSheets))
+      yield* takes({ tab, file: bay })
+      expect(pageOf(tab)).toBe("Question")
+      yield* savesElsewhere({ device, source })
+      tab.runtime.leaveQuestion()
+      yield* until(() => pageOf(tab) === "Draft")
+      const says = "“bay.xlsx” is no longer kept here. “items_clean.csv” was saved in another tab and is open now."
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: O.some(says) })
+    })
+  )
+})
+
+describe("the note about a file that was turned away", () => {
+  const turnedAway = O.some("“yard.xlsx” was not kept, because “items_clean.csv” was saved first.")
+
+  // Breaks when the page's own Share counts as a press: a connected person would never see which file was dropped.
+  it.live(
+    "stays while the page shares the draft by itself, and goes with the person's next press",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { source } = (yield* openDevice()).draft.pipe(MutableRef.get, O.getOrThrow)
+      const device = yield* openDevice({ empty: true })
+      const tab = yield* openTab({ online: true })
+      yield* savesElsewhere({ device, source })
+      yield* takes({ tab, file: yard })
+      yield* until(() => A.some(device.commands, SharingCommand.guards.Share))
+      yield* rest
+      yield* tab.opened
+      expect(seen(tab)).toMatchObject({ page: "Draft", says: turnedAway })
+      tab.runtime.send(typed({ draftId: source.id }))
+      yield* until(() => O.isNone(seen(tab).says))
+      expect(pageOf(tab)).toBe("Draft")
+    })
+  )
+
+  // Breaks when the refusal of the other tab's file is said alone: the person would take it for their own file's.
+  it.live(
+    "stands before the refusal of the other tab's file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      const second = yield* openTab({ online: false })
+      MutableRef.set(device.reader, readAs(twoSheets))
+      yield* chooses(tab)
+      const problem = FileProblem.make({
+        kind: "Unreadable",
+        fileName: "yard.xlsx",
+        problem: "“yard.xlsx” is damaged.",
+        todo: "Choose another file."
+      })
+      MutableRef.set(device.reader, () => Effect.fail(RefusedFile.make({ problem, sheets: O.none() })))
+      second.runtime.chooseFile(bay)
+      yield* until(() => O.isSome(seen(second).says))
+      yield* second.opened
+      const says =
+        "“bay.xlsx” was not kept, because another tab had already chosen a file. “yard.xlsx” is damaged. Choose another file."
+      expect(seen(second)).toMatchObject({ page: "File choice", says: O.some(says) })
+    })
+  )
+})
+
+describe("a draft another tab changed", () => {
+  // Breaks when the tab does not read again as its worker takes over: it would press on a revision that is long gone.
+  it.live(
+    "is read again by the tab whose worker takes over",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const first = yield* openTab({ online: false })
+      const second = yield* openTab({ online: false })
+      const revisionOn = ({ runtime }: Tab) =>
+        runtime.View.$match(runtime.localRegistry.get(runtime.view), {
+          Opening: () => O.none<number>(),
+          Locked: () => O.none<number>(),
+          Workspace: ({ draft }) => O.map(draft, ({ revision }) => revision)
+        })
+      // No tab was told of it.
+      MutableRef.update(
+        device.draft,
+        O.map((draft) => Draft.make(Struct.assign(draft, { revision: 1 })))
+      )
+      yield* rest
+      expect(revisionOn(second)).toEqual(O.some(0))
+      first.close()
+      O.getOrThrow(A.last(device.workers)).announce()
+      yield* until(() => O.contains(revisionOn(second), 1))
+      expect(readsSent(device)).toBe(3)
+    })
+  )
+
+  // Breaks when the text the browser hands over is taken for the record: it may be older than what the page has read.
+  it.live(
+    "goes on being promised when the browser tells late of an older record",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const change = (told: boolean) =>
+        device.amend((row) => Prepared.make(Struct.assign(row, { sharingTold: told, promiseLost: !told })))
+      yield* change(false)
+      const older = device.index()
+      yield* change(true)
+      const tab = yield* openTab({ online: false })
+      const { localRegistry, promiseLost, sharingTold } = tab.runtime
+      tab.hearIndex(older)
+      yield* rest
+      expect([localRegistry.get(sharingTold), localRegistry.get(promiseLost)]).toEqual([true, false])
+    })
+  )
+})
+
+describe("a cleared draft that is acknowledged while another tab opens", () => {
+  // Breaks when the record's import counts as a copy that was here: the tab would say that the import was confirmed.
+  it.live.each([{ removed: false }, { removed: true }])(
+    "is nothing to speak of there: removed $removed",
+    Effect.fnUntraced(function* ({ removed }): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const handover = O.some(Handover.make({ importId, opening: 0, omitted: 0, resultRead: false, removed }))
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { handover })))
+      MutableRef.set(device.draft, O.none())
+      const first = yield* openTab({ online: false })
+      // A tab reads as it opens and once more as its worker takes over. After both the first one asks for nothing by
+      // itself, so the next request is the opening tab's.
+      yield* until(() => readsSent(device) === 2)
+      yield* first.opened
+      const reading = device.holdRequest()
+      const opening = yield* Effect.forkChild(openTab({ online: false }))
+      yield* reading.reached
+      first.runtime.leaveQuestion()
+      yield* until(() => O.exists(device.row(), ({ file }) => O.isNone(file)))
+      yield* until(() => pageOf(first) === "File choice")
+      yield* reading.release
+      const second = yield* Fiber.join(opening)
+      yield* rest
+      yield* second.opened
+      expect(seen(second)).toMatchObject({ page: "File choice", says: O.none() })
+    })
+  )
+})
+
+describe("where the keyboard goes after a pressed sheet", () => {
+  const focus = ({ runtime }: Tab) => ({
+    answered: runtime.localRegistry.get(runtime.sheetsAnswered),
+    toFileChoice: runtime.localRegistry.get(runtime.questionLeft)
+  })
+  const refuses = (input: { readonly device: Device; readonly sheets: RefusedFile["sheets"] }) => {
+    const problem = FileProblem.make({
+      kind: "Unreadable",
+      fileName: "yard.xlsx",
+      problem: "The sheet is damaged.",
+      todo: "Choose another file."
+    })
+    MutableRef.set(input.device.reader, () => Effect.fail(RefusedFile.make({ problem, sheets: input.sheets })))
+  }
+
+  // Breaks when the question is the same to the page: the pressed button is gone, and the focus would be on nothing.
+  it.live(
+    "is the question again each time a sheet is refused, and not when the page reads by itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, first, second } = yield* asksForSheet()
+      const sheets = O.flatMap(questionOf(first), (asks) => ("sheets" in asks ? O.some(asks.sheets) : O.none()))
+      refuses({ device, sheets })
+      first.runtime.readSheet("Items")
+      yield* until(() => focus(first).answered === 1)
+      yield* first.opened
+      first.runtime.readSheet("Items")
+      yield* until(() => focus(first).answered === 2)
+      expect([pageOf(first), focus(first)]).toEqual(["Question", { answered: 2, toFileChoice: false }])
+      yield* rest
+      expect(focus(second)).toEqual({ answered: 0, toFileChoice: false })
+    })
+  )
+
+  // Breaks when a workbook without another sheet leaves the focus on a question that is gone.
+  it.live(
+    "is the file choice where no sheet is left, once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, first } = yield* asksForSheet()
+      refuses({ device, sheets: O.none() })
+      first.runtime.readSheet("Items")
+      yield* until(() => pageOf(first) === "File choice")
+      expect([pageOf(first), focus(first)]).toEqual(["File choice", { answered: 0, toFileChoice: true }])
+      first.runtime.focusArrived()
+      expect(focus(first).toFileChoice).toBe(false)
+    })
+  )
+
+  // Breaks when the wish outlives the file that ended it: a file choice drawn much later would take the focus.
+  it.live(
+    "is no longer the file choice once a file is shown",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, first, second } = yield* asksForSheet()
+      first.runtime.leaveQuestion()
+      yield* until(() => pageOf(first) === "File choice")
+      expect(focus(first).toFileChoice).toBe(true)
+      MutableRef.set(device.reader, readAs([]))
+      second.hearIndex()
+      yield* until(() => pageOf(second) === "File choice")
+      yield* takes({ tab: second, file: bay })
+      first.hearIndex()
+      yield* until(() => pageOf(first) === "Draft")
+      expect(focus(first).toFileChoice).toBe(false)
+    })
+  )
+})

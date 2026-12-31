@@ -386,8 +386,8 @@ describe("a sheet question that is out of date", () => {
       yield* until(() => pageOf(tab) === "Draft")
       yield* rest
       yield* tab.opened
-      const says = O.some("“bay.xlsx” was not kept, because “items_clean.csv” was saved first.")
-      expect(seen(tab).says).toEqual(says)
+      const says = "“bay.xlsx” is no longer kept here. “items_clean.csv” was saved in another tab and is open now."
+      expect(seen(tab).says).toEqual(O.some(says))
     })
   )
 
