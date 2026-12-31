@@ -7,12 +7,14 @@
 import * as A from "effect/Array"
 import * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import type { RequestId } from "@inventory/kernel/Ids"
 
@@ -33,27 +35,111 @@ const sameRowView = Equivalence.Struct({
 })
 
 const isGroup = QueuedCommand.guards.DecideGroup
+const isRowUndo = QueuedCommand.guards.UndoRowStep
+const isGroupUndo = QueuedCommand.guards.UndoGroup
+const isUndo = QueuedCommand.isAnyOf(["UndoRowStep", "UndoGroup"])
 
 const groupHolds = ({ group, row }: { readonly group: DecideGroup.Command; readonly row: DecideRow.Command["row"] }) =>
   O.exists(GroupRows.decodeOption(group.rows), (patches) => A.some(patches, (rows) => A.contains(rows, row)))
 
-/** A row press over one saved act: the person saw that act on the row, though the review they pressed on is older. */
-const rowOverSaved = ({
-  command,
+/**
+ * The changes that the queue's saved undos took back. A saved act among them is not what its rows have any more.
+ *
+ * @category getters
+ */
+export const takenBackIn = (queue: ReadonlyArray<ReviewActEntry>): HashSet.HashSet<number> => {
+  const saved = A.filter(queue, ReviewActEntry.guards.Saved)
+  return HashSet.fromIterable(A.flatMap(saved, ({ act }) => (isUndo(act.command) ? [act.command.undo] : [])))
+}
+
+/** What a row press names of the row it is made on. An undo names no `saw` and no `asItReads`. */
+type RowView = Pick<DecideRow.Command, "saw" | "sawUndone" | "sawGroup" | "covered" | "asItReads">
+
+/**
+ * What a saved undo adds to a row press after it: the act it took back, as the last one undone on the row, and a
+ * group's undo as the import's last group act.
+ */
+const viewOverUndo = ({
+  view,
+  row,
   saved: { act, change }
 }: {
-  readonly command: DecideRow.Command
+  readonly view: RowView
+  readonly row: DecideRow.Command["row"]
   readonly saved: ActSaved
-}): DecideRow.Command => {
-  const saved = act.command
-  if (isRow(saved) && saved.row === command.row && change > command.saw)
-    return DecideRow.Command.make(Struct.assign(command, { saw: change, covered: false, asItReads: false }))
-  if (!isGroup(saved) || change <= command.sawGroup) return command
-  // The model asks every row press for the import's last group, whichever rows that group holds.
-  return groupHolds({ group: saved, row: command.row })
-    ? DecideRow.Command.make(Struct.assign(command, { sawGroup: change, covered: true, asItReads: false }))
-    : DecideRow.Command.make(Struct.assign(command, { sawGroup: change }))
+}): RowView => {
+  const undone = act.command
+  if (isRowUndo(undone) && undone.row === row) return Struct.assign(view, { sawUndone: undone.undo })
+  return isGroupUndo(undone) && change > view.sawGroup ? Struct.assign(view, { sawGroup: change }) : view
 }
+
+/**
+ * What a saved press on several rows adds to a row press after it. The model asks every row press for the import's last
+ * group, whichever rows that group holds.
+ */
+const viewOverGroup = ({
+  view,
+  change,
+  isDrawn
+}: {
+  readonly view: RowView
+  readonly change: number
+  /** Whether the group holds the row and was not taken back, so the row was drawn as it says. */
+  readonly isDrawn: boolean
+}): RowView => {
+  if (change <= view.sawGroup) return view
+  return isDrawn
+    ? Struct.assign(view, { sawGroup: change, covered: true, asItReads: false })
+    : Struct.assign(view, { sawGroup: change })
+}
+
+/** What a saved decision adds to a row press after it: the person saw it on the row, though their review is older. */
+const viewOverDecision = ({
+  view,
+  row,
+  isTakenBack,
+  saved: { act, change }
+}: {
+  readonly view: RowView
+  readonly row: DecideRow.Command["row"]
+  readonly isTakenBack: boolean
+  readonly saved: ActSaved
+}): RowView => {
+  const saved = act.command
+  if (isGroup(saved)) return viewOverGroup({ view, change, isDrawn: !isTakenBack && groupHolds({ group: saved, row }) })
+  const isSeen = isRow(saved) && saved.row === row && !isTakenBack && change > view.saw
+  return isSeen ? Struct.assign(view, { saw: change, covered: false, asItReads: false }) : view
+}
+
+/**
+ * A row press over the saved acts, in the order they were saved. One that was taken back again leaves the row as it was
+ * before it. A group's undo counts only where the group is among the saved acts too: one the review holds is still drawn,
+ * so a press after its undo was made on a row that is not covered any more.
+ */
+const viewOverSaved = ({
+  view,
+  row,
+  saved
+}: {
+  readonly view: RowView
+  readonly row: DecideRow.Command["row"]
+  readonly saved: ReadonlyArray<ActSaved>
+}): RowView => {
+  const takenBack = takenBackIn(saved)
+  const changes = HashSet.fromIterable(A.map(saved, ({ change }) => change))
+  return A.reduce(saved, view, (current, entry) => {
+    const { command } = entry.act
+    if (!isUndo(command))
+      return viewOverDecision({ view: current, row, saved: entry, isTakenBack: HashSet.has(takenBack, entry.change) })
+    return isRowUndo(command) || HashSet.has(changes, command.undo)
+      ? viewOverUndo({ view: current, row, saved: entry })
+      : current
+  })
+}
+
+/** The change a press names once the saved acts that follow it one by one are counted in. */
+const seenOverSaved = ({ seen, saved }: { readonly seen: number; readonly saved: ReadonlyArray<ActSaved> }): number =>
+  A.reduce(saved, seen, (reached, { change }) => (change === reached + 1 ? change : reached))
 
 /**
  * A press made while acts are saved and not read back carries what they recorded, else the model refuses it for the
@@ -66,16 +152,24 @@ const overSaved = ({
 }: {
   readonly queue: ReadonlyArray<ReviewActEntry>
   readonly command: QueuedCommand
-}): QueuedCommand =>
-  A.reduce(A.filter(queue, ReviewActEntry.guards.Saved), command, (current, saved): QueuedCommand => {
-    const seenNext = (seen: number) => (saved.change === seen + 1 ? saved.change : seen)
-    return QueuedCommand.match(current, {
-      DecideRow: (row) => rowOverSaved({ command: row, saved }),
-      DecideGroup: (group) => DecideGroup.Command.make(Struct.assign(group, { seen: seenNext(group.seen) })),
-      UndoGroup: (undo) => UndoGroup.Command.make(Struct.assign(undo, { seen: seenNext(undo.seen) })),
-      UndoRowStep: (undo) => undo
-    })
+}): QueuedCommand => {
+  const saved = A.filter(queue, ReviewActEntry.guards.Saved)
+  return QueuedCommand.match(command, {
+    DecideRow: (row): QueuedCommand => {
+      const { saw, sawUndone, sawGroup, covered, asItReads } = viewOverSaved({ view: row, row: row.row, saved })
+      return DecideRow.Command.make(Struct.assign(row, { saw, sawUndone, sawGroup, covered, asItReads }))
+    },
+    UndoRowStep: (undo) => {
+      const view = { ...Struct.pick(undo, ["sawUndone", "sawGroup", "covered"]), saw: 0, asItReads: false }
+      const { sawUndone, sawGroup, covered } = viewOverSaved({ view, row: undo.row, saved })
+      return UndoRowStep.Command.make(Struct.assign(undo, { sawUndone, sawGroup, covered }))
+    },
+    DecideGroup: (group) =>
+      DecideGroup.Command.make(Struct.assign(group, { seen: seenOverSaved({ seen: group.seen, saved }) })),
+    UndoGroup: (undo) =>
+      UndoGroup.Command.make(Struct.assign(undo, { seen: seenOverSaved({ seen: undo.seen, saved }) }))
   })
+}
 
 /**
  * Link a new row press to the pending press it follows on the same view of that row.

@@ -47,6 +47,13 @@ const cutOff = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void, 
   yield* Ref.set(page.lost, true)
 })
 
+/** Every review asked for lands, and those asked for as one lands: what waits behind them is sent and answered. */
+const allLand = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void> {
+  yield* page.land
+  yield* page.land
+  yield* page.land
+})
+
 /** The connection is back: the review asked for next lands. A failed one is asked for again after 30 seconds. */
 const backAgain = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void> {
   yield* Ref.set(page.lost, false)
@@ -186,6 +193,109 @@ it.effect(
     yield* backAgain(page)
     expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: false, sent: 2 })
     expect(shown(page.registry).change).toEqual(O.some(2))
+  })
+)
+
+it.effect(
+  "lets the person decide a row again that they decided and took back, all before a review was read",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* cutOff(page)
+    yield* page.pressed(2)
+    yield* allLand(page)
+    yield* page.undone
+    yield* allLand(page)
+    yield* page.pressed(2)
+    yield* allLand(page)
+    // Breaks when a press is not raised by a saved undo: the server refuses it for the person's own undo.
+    expect(said(page)).toEqual({ notSaved: 0, holding: 3, isOut: true, sent: 2 })
+    yield* backAgain(page)
+    expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: true, sent: 2 })
+    expect(shown(page.registry).change).toEqual(O.some(3))
+  })
+)
+
+it.effect(
+  "lets the person take back two decisions on one row, one after the other, before a review was read",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* cutOff(page)
+    yield* page.pressed(2)
+    yield* allLand(page)
+    yield* page.putBack(2)
+    yield* allLand(page)
+    yield* page.undone
+    yield* allLand(page)
+    expect(said(page)).toEqual({ notSaved: 0, holding: 3, isOut: true, sent: 2 })
+    yield* page.undone
+    yield* allLand(page)
+    // Breaks when an undo is not raised by the saved undo before it: the server refuses it for that one.
+    expect(said(page)).toEqual({ notSaved: 0, holding: 4, isOut: false, sent: 2 })
+    yield* page.pressed(2)
+    yield* allLand(page)
+    expect(said(page)).toEqual({ notSaved: 0, holding: 5, isOut: true, sent: 3 })
+    yield* backAgain(page)
+    expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: true, sent: 3 })
+  })
+)
+
+it.effect(
+  "lets the person take back two decisions a review holds, before the review after either undo was read",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* allLand(page)
+    yield* page.pressed(2)
+    yield* allLand(page)
+    yield* page.putBack(2)
+    yield* allLand(page)
+    yield* Ref.set(page.lost, true)
+    yield* page.undone
+    yield* allLand(page)
+    yield* page.undone
+    yield* allLand(page)
+    // Breaks when only an undo of a saved act is counted in: the server refuses the second for the first.
+    expect([page.notSaved(), page.holding()]).toEqual([0, 2])
+    yield* backAgain(page)
+    expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: false, sent: 2 })
+  })
+)
+
+it.effect(
+  "lets the person decide a row of a press on several rows that they took back, all before a review was read",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* cutOff(page)
+    yield* page.pressedGroup([2, 3])
+    yield* allLand(page)
+    yield* page.undone
+    yield* allLand(page)
+    yield* page.pressed(2)
+    yield* allLand(page)
+    // Breaks when a press is not raised by a saved group's undo, which is the import's last group act.
+    expect(said(page)).toEqual({ notSaved: 0, holding: 3, isOut: true, sent: 1 })
+    yield* backAgain(page)
+    expect([page.notSaved(), page.holding(), page.isOut(2), page.isOut(3)]).toEqual([0, 0, true, false])
+  })
+)
+
+it.effect(
+  "does not take in a colleague's decision on the row: the person's next one is held and shown",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* cutOff(page)
+    yield* page.pressed(2)
+    yield* allLand(page)
+    yield* page.undone
+    yield* allLand(page)
+    yield* page.decidedAfterUndo({ row: 2, sawUndone: 1 })
+    yield* allLand(page)
+    yield* page.putBack(2)
+    yield* allLand(page)
+    // Breaks when a press claims more than the person's own saved acts: Ben's decision is overwritten unseen.
+    expect({ notSaved: page.notSaved(), sent: page.sent() }).toEqual({ notSaved: 1, sent: 2 })
+    yield* backAgain(page)
+    expect(page.isOut(2)).toBe(true)
   })
 )
 

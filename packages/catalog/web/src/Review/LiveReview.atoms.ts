@@ -91,6 +91,7 @@ import {
   changedNothing,
   isReadBack,
   resumeActs,
+  takenBackIn,
   waitingReviewPress
 } from "../Draft/ReviewActQueue.rules.ts"
 import {
@@ -142,7 +143,6 @@ const reads = (id: ImportId) => ({ keep: "Page" as const, reactivityKeys: catalo
 const changes = catalogModel.watched((client, id: ImportId) => client.ImportActs.watch(id).pipe(askedWhenRefused))
 
 type Queue = ReadonlyArray<ReviewActEntry>
-const isUndo = QueuedCommand.isAnyOf(["UndoRowStep", "UndoGroup"])
 const queueStorage = progressStorage(sharedStorage)
 const activeRunsOf = perKey((_key: string) => Atom.make(0).pipe(Atom.keepAlive))
 const queueLock = perKey((_key: string) => Atom.make(Semaphore.makeUnsafe(1)).pipe(Atom.keepAlive))
@@ -258,12 +258,6 @@ export const liveReviewNotSavedOf = perKey((id: ImportId) =>
     return get(sendingOf(id)) ? A.countBy(queue, ReviewActEntry.isRefused) : queue.length
   })
 )
-
-/** The changes the queue's saved undos took back: a saved act among them is not what the row has any more. */
-const takenBackIn = (queue: Queue): HashSet.HashSet<number> => {
-  const saved = A.filter(queue, ReviewActEntry.guards.Saved)
-  return HashSet.fromIterable(A.flatMap(saved, ({ act }) => (isUndo(act.command) ? [act.command.undo] : [])))
-}
 
 /** Which saved acts the review on screen holds: by its change, or for an act that changed nothing by when it was asked for. */
 const heldByReview = ({

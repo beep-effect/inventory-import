@@ -175,10 +175,12 @@ export const browser = Effect.gen(function* () {
   const byColleague = Effect.fnUntraced(function* ({
     row,
     saw,
+    sawUndone,
     flags
   }: {
     readonly row: number
     readonly saw: number
+    readonly sawUndone: number
     readonly flags: string
   }): Effect.fn.Return<void> {
     yield* colleague
@@ -191,7 +193,7 @@ export const browser = Effect.gen(function* () {
         asItReads: false,
         opening: 0,
         saw,
-        sawUndone: 0,
+        sawUndone,
         flags,
         madeOn: 0,
         label: "Leave out",
@@ -231,9 +233,13 @@ export const browser = Effect.gen(function* () {
     /** Lets every review asked for so far land. */
     land: Effect.suspend(() => landing(out)),
     /** Ben leaves a row out, having seen nothing decided on it, and the pages hear of it. */
-    decided: (row: number) => byColleague({ row, saw: 0, flags: '{"out":true}' }),
+    decided: (row: number) => byColleague({ row, saw: 0, sawUndone: 0, flags: '{"out":true}' }),
+    /** Ben leaves a row out, having seen the decision on it taken back, and the pages hear of it. */
+    decidedAfterUndo: (seen: { readonly row: number; readonly sawUndone: number }) =>
+      byColleague({ ...seen, saw: 0, flags: '{"out":true}' }),
     /** Ben puts a row back that he saw decided at a change, and the pages hear of it. */
-    putBackByColleague: (seen: { readonly row: number; readonly saw: number }) => byColleague({ ...seen, flags: "{}" })
+    putBackByColleague: (seen: { readonly row: number; readonly saw: number }) =>
+      byColleague({ ...seen, sawUndone: 0, flags: "{}" })
   }
 
   /** Ana's browser on this import: opened again, as after a reload, it finds what the page before it kept. */
