@@ -63,6 +63,7 @@ export const ben = memberNamed("ben")
 type SaveCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["DecideRow"]>
 type UndoCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["UndoRowStep"]>
 type GroupCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["DecideGroup"]>
+type StepsCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["MySteps"]>
 type ReviewCall = ReturnType<Context.Service.Shape<typeof CatalogMemberApi.Client>["ImportReview"]>
 
 /** The connection was lost before the answer: it may pass by itself, and is asked again. */
@@ -96,6 +97,9 @@ export const browser = Effect.gen(function* () {
   const demoted = yield* Ref.make(false)
   const rowsOnTheWay = yield* Ref.make(false)
   const unheard = yield* Ref.make(false)
+  const historyAnswers = yield* Ref.make<Effect.Effect<void, Effect.Error<StepsCall>>>(Effect.void)
+  const historyBehind = yield* Ref.make(false)
+  let histories = 0
   const rowsArrive = yield* Deferred.make<void>()
   const out: Array<{ readonly lands: Deferred.Deferred<void>; readonly ended: Deferred.Deferred<void> }> = []
   const client = Struct.assign(sender, {
@@ -127,6 +131,20 @@ export const browser = Effect.gen(function* () {
         Effect.ensuring(Deferred.succeed(one.ended, undefined))
       )
     }),
+    MySteps: Object.assign(
+      Effect.fnUntraced(function* (
+        ...asked: Parameters<typeof sender.MySteps>
+      ): Effect.fn.Return<Effect.Success<StepsCall>, Effect.Error<StepsCall>, Effect.Services<StepsCall>> {
+        histories += 1
+        yield* historyAnswers.pipe(Ref.get, Effect.flatten)
+        const page = yield* sender.MySteps(...asked)
+        const isBehind =
+          (yield* Ref.get(historyBehind)) &&
+          !O.exists(O.fromNullishOr(asked[1]?.atLeast), (saves) => A.isArrayNonEmpty(A.ensure(saves)))
+        return isBehind ? Struct.assign(page, { entries: A.drop(page.entries, 1) }) : page
+      }),
+      { pages: sender.MySteps.pages, entries: sender.MySteps.entries }
+    ),
     DecideRow: Effect.fnUntraced(function* (
       ...pressed: Parameters<typeof sender.DecideRow>
     ): Effect.fn.Return<Effect.Success<SaveCall>, Effect.Error<SaveCall>, Effect.Services<SaveCall>> {
@@ -231,6 +249,12 @@ export const browser = Effect.gen(function* () {
     rowsOnTheWay,
     /** While true, the pages hear of no act: what tells them of one is down. */
     unheard,
+    /** What the undo history waits for before it answers, or fails with. */
+    historyAnswers,
+    /** While true, a history asked for without a save's receipt is from before the newest step. */
+    historyBehind,
+    /** How many times the undo history was asked for. */
+    historiesAsked: () => histories,
     /** The rows arrive: each act is heard again under the same number. */
     rowsArrive: Deferred.succeed(rowsArrive, undefined).pipe(Effect.andThen(heard)),
     /** While true, Ana may not decide any more: each of her saves is refused. */
@@ -314,6 +338,9 @@ export const browser = Effect.gen(function* () {
         registry.set(history.onPress, { step, direction: "Undo" })
         yield* heard
       }),
+      /** The change of the step the page's Undo takes back, where it offers one. */
+      offered: () =>
+        A.head(registry.get(liveReviewHistoryOf(importId).stacks).undo).pipe(O.map(({ change }) => change)),
       /** How many of Ana's decisions Import waits for: those not saved, and those no review on screen holds yet. */
       holding: () => registry.get(liveReviewWaitingOf(importId)),
       /** How many of Ana's decisions the page says are not saved. */

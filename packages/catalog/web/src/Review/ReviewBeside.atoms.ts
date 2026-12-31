@@ -1,7 +1,9 @@
 /**
  * What an act on an import changes beside its review: the import's own view and the member's undo history. The rule this
  * file protects: each act has both asked for after it, and the view never while a review of the import is asked for again.
- * Neither answer names the change it holds, so what is known of them is when they were last asked for.
+ * The view does not name the change it holds, so what is known of it is when it was last asked for. The undo history is
+ * asked for with the receipt of the newest act this tab saved, and offers nothing until it holds that act: Undo would
+ * take back an earlier decision than the one the person just made.
  *
  * @packageDocumentation
  */
@@ -11,15 +13,21 @@ import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Struct from "effect/Struct"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { perKey } from "@beep/browser/PerKey"
 
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { apiRuntime, later, press as submit } from "@inventory/client/Api.runtime"
 import { waitUntil } from "@inventory/client/Member.runtime"
+import { failureOf } from "@inventory/client/SayError.rules"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import { catalogModel } from "../Catalog.runtime.ts"
@@ -42,14 +50,113 @@ interface PageImport {
 export const waitsAtMost = Duration.seconds(30)
 
 /**
- * The steps the member can undo and redo on an import, as the model has them.
+ * The longest an answer the page waits for may take before it is asked for again. A page's own request has no limit of
+ * its own, so a server that always needs longer than a save's own read is given is still read here.
+ */
+const longestAskedAnswer = Duration.minutes(3)
+
+/** Whether the server said that the import is not there, or not for this member: asking again changes nothing. */
+const isRefusedRead = (asked: AsyncResult.AsyncResult<unknown, unknown>): boolean =>
+  asked.pipe(
+    AsyncResult.cause,
+    O.flatMap(failureOf),
+    O.exists(P.some([ImportNotFound.is, NotPermitted.is, NotSignedIn.is]))
+  )
+
+/**
+ * How long after its last change an answer the page still needs is asked for again: none where asking is no use.
+ *
+ * @category getters
+ */
+export const asksAgainAfter = (asked: AsyncResult.AsyncResult<unknown, unknown>): O.Option<Duration.Duration> => {
+  if (asked.waiting) return O.some(longestAskedAnswer)
+  return isRefusedRead(asked) ? O.none() : O.some(waitsAtMost)
+}
+
+/**
+ * Asks after each `wait` for as long as this runs, or never where there is none. Asking again while a request is out
+ * ends that one and changes nothing on the page, so the wait starts over by itself.
+ *
+ * @category programs
+ */
+export const askedEvery = ({
+  wait,
+  ask
+}: {
+  readonly wait: O.Option<Duration.Duration>
+  readonly ask: () => void
+}): Effect.Effect<void> =>
+  O.match(wait, {
+    onNone: () => Effect.void,
+    onSome: (wait) => Effect.sleep(wait).pipe(Effect.andThen(Effect.sync(ask)), Effect.forever)
+  })
+
+/** An act the server has stored for this tab: its change, and the receipt a read waits for to hold it. */
+interface SavedAct {
+  readonly change: number
+  readonly commits: Parameters<typeof readReviewHistory>[0]["atLeast"]
+}
+
+const newestSavedOf = perKey((_id: ImportId) => Atom.make<SavedAct>({ change: 0, commits: [] }).pipe(Atom.keepAlive))
+
+/** The steps the member can undo and redo on an import, as the model has them, and the saved act they surely hold. */
+const reviewHistoryOf = perKey((id: ImportId) =>
+  catalogModel.queried(
+    (client, { registry }) => {
+      const { change, commits } = registry.get(newestSavedOf(id))
+      return readReviewHistory({ client, importId: id, atLeast: commits }).pipe(
+        Effect.map((stacks) => ({ stacks, holds: change }))
+      )
+    },
+    { keep: "Page", reactivityKeys: catalogKeys.importRead(id) }
+  )
+)
+
+const nothingOffered = ReviewHistory.make({ undo: [], redo: [] })
+
+/** The history where it holds the newest act this tab saved. */
+const heldHistoryOf = perKey((id: ImportId) =>
+  Atom.readable((get) =>
+    get(reviewHistoryOf(id)).pipe(
+      AsyncResult.value,
+      O.filter(({ holds }) => holds >= get(newestSavedOf(id)).change)
+    )
+  )
+)
+
+/**
+ * What the member can undo and redo on an import: nothing while the history read is from before an act this tab saved.
  *
  * @category constructors
  */
-export const reviewHistoryOf = perKey((id: ImportId) =>
-  catalogModel.queried((client) => readReviewHistory({ client, importId: id }), {
-    keep: "Page",
-    reactivityKeys: catalogKeys.importRead(id)
+export const offeredHistoryOf = perKey((id: ImportId) =>
+  Atom.map(heldHistoryOf(id), O.match({ onNone: () => nothingOffered, onSome: ({ stacks }) => stacks }))
+)
+
+const historyAskedAfterOf = perKey((id: ImportId) =>
+  Atom.readable((get) =>
+    get(newestSavedOf(id)).change === 0 || O.isSome(get(heldHistoryOf(id)))
+      ? O.none()
+      : asksAgainAfter(get(reviewHistoryOf(id)))
+  )
+)
+
+/** Has the history asked for again while it offers nothing for want of a saved act, however the last request went. */
+const askedUntilOffered = perKey((id: ImportId) =>
+  apiRuntime.atom((get) =>
+    askedEvery({ wait: get(historyAskedAfterOf(id)), ask: () => get.registry.refresh(reviewHistoryOf(id)) })
+  )
+)
+
+/**
+ * Keeps the undo history of an import read while a screen offers it.
+ *
+ * @category constructors
+ */
+export const followHistoryOf = perKey((id: ImportId) =>
+  Atom.readable((get) => {
+    get.mount(reviewHistoryOf(id).back)
+    get.mount(askedUntilOffered(id))
   })
 )
 
@@ -59,31 +166,76 @@ interface BesideAsked {
   readonly count: number
   /** The change the review on screen held as they were last asked for: their answers hold every act up to it. */
   readonly holds: number
+  /** The change up to which the undo history last asked for surely holds every act. */
+  readonly history: number
   /** Whether they are asked for once the review that is out has ended. */
   readonly afterReview: boolean
 }
 
 const besideAskedOf = perKey((_id: ImportId) =>
-  Atom.make(() => MutableRef.make<BesideAsked>({ count: 0, holds: 0, afterReview: false })).pipe(Atom.keepAlive)
+  Atom.make(() => MutableRef.make<BesideAsked>({ count: 0, holds: 0, history: 0, afterReview: false })).pipe(
+    Atom.keepAlive
+  )
 )
 
+/** The change the review on screen holds. */
+const changeShown = ({ registry, id }: PageImport): number =>
+  importReviewOf(id)
+    .peek(registry)
+    .pipe(O.match({ onNone: () => 0, onSome: ({ place }) => place.change }))
+
 /**
- * Asks for the import's view and the undo history now.
+ * Asks for the undo history as it is now, whatever is known of the one asked for last.
  *
  * @category programs
  */
-export const askBeside = ({ registry, id }: PageImport): void => {
-  const change = importReviewOf(id)
-    .peek(registry)
-    .pipe(O.match({ onNone: () => 0, onSome: ({ place }) => place.change }))
-  MutableRef.update(registry.get(besideAskedOf(id)), ({ afterReview, count, holds }) => ({
-    afterReview,
-    count: count + 1,
-    holds: Num.max(holds, change)
-  }))
-  importViewOf(id).askAgain(registry, O.none())
+export const askHistory = ({ registry, id }: PageImport): void => {
+  const change = changeShown({ registry, id })
+  MutableRef.update(registry.get(besideAskedOf(id)), (asked) =>
+    Struct.assign(asked, { history: Num.max(asked.history, change) })
+  )
   registry.refresh(reviewHistoryOf(id))
 }
+
+/**
+ * Takes an act the server has stored for this tab, and asks for the undo history that holds it: at once, not after the
+ * review, so that the person can take back the act they just made.
+ *
+ * @category programs
+ */
+export const savedBeside = ({ registry, id, ...saved }: PageImport & SavedAct): void => {
+  if (saved.change <= registry.get(newestSavedOf(id)).change) return
+  registry.set(newestSavedOf(id), saved)
+  MutableRef.update(registry.get(besideAskedOf(id)), Struct.assign({ history: saved.change }))
+  askHistory({ registry, id })
+}
+
+/** Asks for the undo history unless the one asked for last holds every act up to a change and has not failed. */
+const askHistoryUpTo = ({ registry, id, change }: PageImport & { readonly change: number }): void => {
+  const history = reviewHistoryOf(id)
+  const hasFailed =
+    registry.getNodes().has(history) &&
+    registry.get(history).pipe((read) => AsyncResult.isFailure(read) && !read.waiting)
+  if (hasFailed || MutableRef.get(registry.get(besideAskedOf(id))).history < change) askHistory({ registry, id })
+}
+
+/** Asks for the import's view now, and for the undo history where the last one may lack an act up to a change. */
+const askBesideUpTo = ({ registry, id, change }: PageImport & { readonly change: number }): void => {
+  const shown = changeShown({ registry, id })
+  MutableRef.update(registry.get(besideAskedOf(id)), (asked) =>
+    Struct.assign(asked, { count: asked.count + 1, holds: Num.max(asked.holds, shown) })
+  )
+  importViewOf(id).askAgain(registry, O.none())
+  askHistoryUpTo({ registry, id, change: Num.max(change, shown) })
+}
+
+/**
+ * Asks for the import's view now, and for the undo history where the last one asked for is from before the review on
+ * screen: a save asks for its history as it is answered, and one more request would answer the same.
+ *
+ * @category programs
+ */
+export const askBeside = ({ registry, id }: PageImport): void => askBesideUpTo({ registry, id, change: 0 })
 
 /** Asks for both once the review that is out has landed or failed. */
 const besideAfterReview = apiRuntime.fn<PageImport>()(
@@ -101,7 +253,7 @@ const besideAfterReview = apiRuntime.fn<PageImport>()(
 /**
  * Asks for the review again where the page holds one, and for the import's view once it has landed or failed: the
  * review of a large file is most of what the server can hold at once. The undo history is a small read and is asked for
- * at once as well, so that the person can take back the act they just made.
+ * at once where the last one failed.
  *
  * @category programs
  */
@@ -109,7 +261,7 @@ export const askReviewAgain = ({ registry, id }: PageImport): void => {
   const asked = registry.get(besideAskedOf(id))
   const review = importReviewOf(id)
   if (registry.getNodes().has(review)) registry.refresh(review)
-  registry.refresh(reviewHistoryOf(id))
+  askHistoryUpTo({ registry, id, change: changeShown({ registry, id }) })
   if (MutableRef.get(asked).afterReview) return
   MutableRef.update(asked, Struct.assign({ afterReview: true }))
   submit({ registry, write: besideAfterReview, value: { registry, id }, ended: () => undefined })
@@ -132,7 +284,7 @@ const besideAfterAct = apiRuntime.fn<ActHeard>()(
         Effect.sync(() => {
           const asked = MutableRef.get(registry.get(besideAskedOf(id)))
           if (asked.afterReview || asked.count > count || asked.holds >= change) return
-          askBeside({ registry, id })
+          askBesideUpTo({ registry, id, change })
         })
       )
     ),

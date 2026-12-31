@@ -430,7 +430,7 @@ it.effect(
     yield* world.drain
 
     const client = yield* world.memberAs(ana)
-    const history = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    const history = yield* readReviewHistory({ client, importId, atLeast: [] }).pipe(Effect.orDie)
     expect(history).toMatchObject({ undo: [{ step: press.step, kind: "Row", rows: [press.row] }], redo: [] })
     const selected = yield* Effect.fromOption(A.head(history.undo)).pipe(Effect.orDie)
     expect(selected).toMatchObject({ step: press.step, change: 1, notice: O.some(notice) })
@@ -450,7 +450,7 @@ it.effect(
 
     const undone = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     expect(undone.own).toEqual({})
-    const afterUndo = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    const afterUndo = yield* readReviewHistory({ client, importId, atLeast: [] }).pipe(Effect.orDie)
     const offered = yield* Effect.fromOption(A.head(afterUndo.redo)).pipe(Effect.orDie)
     expect(offered).toMatchObject({ change: 1, rows: [press.row], notice: O.some(notice) })
     const redo = yield* queueHistoryPress({
@@ -468,7 +468,7 @@ it.effect(
     yield* world.drain
     const redone = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     expect(redone.own).toMatchObject({ "row-2": { change: 3, by: ana.id } })
-    const reloaded = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    const reloaded = yield* readReviewHistory({ client, importId, atLeast: [] }).pipe(Effect.orDie)
     expect(reloaded.undo).toMatchObject([{ step: redoId, change: 3, notice: O.some(notice) }])
     yield* client
       .UndoRowStep({
@@ -566,7 +566,7 @@ it.effect(
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     yield* sendQueuedReviewAct({ client, act: undo }).pipe(Effect.orDie)
     yield* world.drain
-    const history = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    const history = yield* readReviewHistory({ client, importId, atLeast: [] }).pipe(Effect.orDie)
     const offered = yield* Effect.fromOption(A.head(history.redo)).pipe(Effect.orDie)
     expect(history.redo).toMatchObject([
       { step: newer.step, change: 2, kind: "Group", rows: ["row-2"], notice: O.some(notice) }

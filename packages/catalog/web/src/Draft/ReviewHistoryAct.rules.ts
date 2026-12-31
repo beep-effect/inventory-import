@@ -42,6 +42,9 @@ type Input = {
   readonly direction: "Undo" | "Redo"
 }
 
+/** What the server committed for an act, as its receipt names it. */
+type Commits = Effect.Success<ReturnType<Client["DecideRow"]>>["commits"]
+
 type ActsOptions = NonNullable<Parameters<Client["ImportActs"]["list"]>[1]>
 
 /**
@@ -89,17 +92,20 @@ type GroupReadError = Effect.Error<ReturnType<Client["ImportActs"]["list"]>>
 /** The member's recorded steps on the import, one page of them at a time, as the model pages them. */
 const myStepPages = ({
   client,
-  importId
-}: Pick<Input, "client" | "importId">): Stream.Stream<ReadonlyArray<DecisionStep>, StepsError> =>
+  importId,
+  atLeast
+}: Pick<Input, "client" | "importId"> & {
+  readonly atLeast: Commits
+}): Stream.Stream<ReadonlyArray<DecisionStep>, StepsError> =>
   Stream.paginate(O.none<string>(), (after) =>
     Effect.map(
-      client.MySteps({ importId }, R.getSomes({ after })),
+      client.MySteps({ importId }, { atLeast, ...R.getSomes({ after }) }),
       (page) => [[page.entries], O.map(O.fromNullOr(page.cursor), O.some)] as const
     )
   )
 
 const findStep = (input: Input): Effect.Effect<O.Option<DecisionStep>, StepsError> =>
-  myStepPages(input).pipe(
+  myStepPages({ ...input, atLeast: [] }).pipe(
     Stream.flattenIterable,
     Stream.filter((entry) => entry.step === input.selected.step && entry.change === input.selected.change),
     Stream.runHead
@@ -204,12 +210,12 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
 })
 
 /**
- * Read the member's recorded Undo and Redo offers in display order.
+ * Read the member's recorded Undo and Redo offers in display order, once the model has the writes of `atLeast`.
  *
  * @category programs
  */
 export const readReviewHistory = (
-  input: Pick<Input, "client" | "importId">
+  input: Pick<Input, "client" | "importId"> & { readonly atLeast: Commits }
 ): Effect.Effect<ReviewHistory, StepsError | GroupReadError | S.SchemaError> =>
   myStepPages(input).pipe(
     Stream.runFoldEffect(
