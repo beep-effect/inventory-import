@@ -64,7 +64,7 @@ const listed = Effect.fnUntraced(function* (
 ): Effect.fn.Return<{ readonly open: ReadonlyArray<string>; readonly past: ReadonlyArray<string> }, Failures, Needs> {
   const open = yield* imports.open().pipe(as(marcus))
   const past = yield* imports.confirmed().pipe(as(marcus))
-  return { open: A.map(open.views, ({ id }) => id), past: A.map(past, ({ id }) => id) }
+  return { open: A.map(open.imports, ({ id }) => id), past: A.map(past, ({ id }) => id) }
 })
 
 /** What each endpoint that takes an import's id answers for `id`, by the endpoint's name. */
@@ -117,14 +117,14 @@ layer(App, { buildPerTest: true })("an import the app holds no longer", (it) => 
       }).pipe(as(marcus))
       const holding = yield* importsEndpoints
       const before = yield* holding.open().pipe(as(marcus))
-      expect([before.views.length, before.older]).toEqual([openImportsShown, 3])
+      expect([before.imports.length, before.older]).toEqual([openImportsShown, 3])
 
       const commands = yield* ImportCommands
       const known: ImportCommandsShape["known"] = () => Effect.succeed(false)
       const forgetful = ImportCommands.of(Struct.assign(commands, { known }))
       const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, forgetful))
       const after = yield* imports.open().pipe(as(marcus))
-      expect(after).toEqual({ views: [], older: 0 })
+      expect(after).toEqual({ imports: [], older: 0 })
     })
   )
 

@@ -550,3 +550,23 @@ describe("a cleared draft in two tabs", () => {
     })
   )
 })
+
+describe("a reply of the worker", () => {
+  // Breaks when each listener of a tab reads the reply for itself: with a long file that is seconds of a frozen page.
+  it.live(
+    "is read once by the tab that waits for it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      // Each tab loads its modules afresh, so this is the schema of the tab opened last.
+      const { Reply } = yield* Effect.promise(() => import("@inventory/catalog-local/Draft"))
+      const read = vi.spyOn(Reply, "decodeUnknownOption")
+      const before = A.length(device.commands)
+      yield* chooses(tab)
+      const replies = A.length(device.commands) - before
+      const saved = A.countBy(read.mock.results, ({ value }) => O.exists(value, Reply.guards.Saved))
+      read.mockRestore()
+      expect(replies).toBeGreaterThan(0)
+      expect(saved).toBe(replies)
+    })
+  )
+})

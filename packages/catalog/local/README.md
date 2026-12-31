@@ -129,6 +129,14 @@ first request id. The answer to that says which came first: a withdrawn choice i
 recorded is taken back. An upload that expired or was discarded starts again under a key made from its own id, so a
 device that lost its last save still makes one import of the file.
 
+## How large a draft can be
+
+The largest files read so far are a CSV of 50,000 long rows, 10,458,077 bytes, and a workbook of 50,000 rows. In
+Chromium on one Linux machine an edit of either took 12 to 14 seconds until the page rested, and the page's process
+held up to 2.6 GB. A CSV of 50,000 rows and 145 columns, within every limit, could not be saved. See
+[the readings](../../../goals/offline-import-readiness/history/2026-12-31-the-page-measured.md). They are readings of
+one machine, not a promise for others.
+
 ## Boundaries
 
 The two public modules expose typed commands and the worker connection. Only the worker loads the feed's client, the

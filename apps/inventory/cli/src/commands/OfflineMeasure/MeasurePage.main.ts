@@ -1,6 +1,6 @@
 /**
- * The page the measuring command drives. It takes a synthetic file through the app's own reader, permission check,
- * database worker and review. It draws nothing, so its times hold no rendering.
+ * The page the measuring command drives. It takes a file through the app's own reader, permission check and
+ * database worker. It draws nothing. A full disk is measured on it, because it hears why the worker refused.
  *
  * @packageDocumentation
  */
@@ -22,21 +22,17 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { OfflineAnswer, OfflineClaim } from "@inventory/access-contract/Session/OfflineAccess.payload"
 import { Coverage } from "@inventory/catalog-contract/Comparison/values/Coverage.value"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import { readLocalFile } from "@inventory/catalog-web/Reading/LocalFile.rules"
-import type { LocalFile } from "@inventory/catalog-web/Reading/values/LocalFile.value"
 import { MemberKey } from "@inventory/kernel/Member"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import { choose as chooseMembership } from "../../../../src/web/Offline/Access.rules.ts"
 import { restore } from "../../../../src/web/Offline/Files.browser.ts"
 import { withIndex } from "../../../../src/web/Offline/Index.browser.ts"
-import type { Operation, Owner, Saved } from "../../../../src/web/Offline/Owner.browser.ts"
+import type { Owner, Saved } from "../../../../src/web/Offline/Owner.browser.ts"
 import { connect, operation } from "../../../../src/web/Offline/Owner.browser.ts"
 import type { Access } from "../../../../src/web/Offline/Permission.browser.ts"
 import { authorize } from "../../../../src/web/Offline/Permission.browser.ts"
@@ -67,7 +63,6 @@ class NotReady extends S.TaggedError<NotReady, { readonly brand: unique symbol }
 
 const connected = MutableRef.make(O.none<{ readonly owner: Owner; readonly access: Access }>())
 const saved = MutableRef.make(O.none<Draft>())
-const table = MutableRef.make(O.none<StagedTable>())
 /** The worker's own word for its last refusal. The app's page does not pass it on yet. */
 const refusedBecause = MutableRef.make(O.none<string>())
 
@@ -167,51 +162,18 @@ const open = Effect.gen(function* () {
   return yield* look
 })
 
-const tableOf = ({ chunks, start }: Pick<LocalFile, "chunks" | "start">) =>
-  StagedTable.make(Struct.assign(start.head, { rows: A.flatMap(chunks, (part) => part.rows) }))
-
-const read = Effect.gen(function* () {
-  const file = yield* chosenFile
-  const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
-  const found = yield* readLocalFile({ file, sheet: O.none(), key, onProgress: constVoid })
-  // Choosing a CSV gives the review its rows. Kept here too, they would count in the memory of every later phase.
-  if (O.isSome(found.workbook)) MutableRef.set(table, O.some(tableOf(found)))
-  return Seen.make({ rows: O.some(found.start.rowCount) })
-})
-
-// The one place that times the save alone, inside the app's own path from a chosen file to a draft.
-const timing = (owner: Pick<Owner, "send">) => {
-  const saving = MutableRef.make(O.none<number>())
-  const send = Effect.fnUntraced(function* (asked: Operation): Effect.fn.Return<Saved, OfflineRefusal> {
-    const start = yield* Clock.currentTimeMillis
-    const answer = yield* owner.send(asked)
-    const took = yield* since(start)
-    if (asked.command._tag === "Stage") MutableRef.set(saving, O.some(took))
-    return answer
-  })
-  return { saving, owner: { send } }
-}
-
 const choose = Effect.gen(function* () {
   const file = yield* chosenFile
   const { access, owner } = yield* held({ ref: connected, reason: "The worker is not open" })
-  const timed = timing(owner)
   const { draft } = yield* restore({
     access,
-    owner: timed.owner,
+    owner,
     file: O.some(file),
     sheet: O.none(),
     progress: constVoid
   })
   const found = yield* Effect.fromOption(draft).pipe(Effect.mapError(NotReady.because("No draft was saved")))
-  const { source } = found
-  MutableRef.set(table, O.some(tableOf(source)))
-  return Seen.make(
-    Struct.assign(keep(found), {
-      rows: O.some(source.start.rowCount),
-      saving: timed.saving.pipe(MutableRef.get, O.map(Duration.millis))
-    })
-  )
+  return Struct.assign(keep(found), { rows: O.some(found.source.start.rowCount) })
 })
 
 // This path skips the kept file and saves what the reader gave, so that the first save is measured alone.
@@ -254,19 +216,6 @@ const edit = Effect.fnUntraced(function* (nth: number): Effect.fn.Return<Seen, O
   return O.match(after, { onNone: () => Seen.make({}), onSome: keep })
 })
 
-const reviewed = Effect.gen(function* () {
-  const found = yield* held({ ref: table, reason: "No table was read" })
-  const { counts, rows } = review({
-    formatters: englishReviewFormatters,
-    table: found,
-    choices: [],
-    decisions: {},
-    storedItems: [],
-    ...noHistory
-  })
-  return Seen.make({ rows: O.some(rows.length), ready: O.some(counts.ready) })
-})
-
 const compare = Effect.fnUntraced(function* (sku: string): Effect.fn.Return<Seen, OfflineRefusal | NotReady> {
   const { owner } = yield* held({ ref: connected, reason: "The worker is not open" })
   const { coverage } = yield* owner.compare([sku])
@@ -278,10 +227,8 @@ const compare = Effect.fnUntraced(function* (sku: string): Effect.fn.Return<Seen
 const run = Ask.match({
   Enroll: ({ feed }) => enroll(feed),
   Open: () => open,
-  Read: () => read,
   Choose: () => choose,
   Keep: () => keepAlone,
-  Review: () => reviewed,
   Edit: ({ nth }) => edit(nth),
   Look: () => look,
   Compare: ({ sku }) => compare(sku)

@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+
 import { migrations as current } from "../src/internal/migrations.ts"
 
 const index = 'create index "privateUpgrade" on "privatePress"(draft, id)'
@@ -19,4 +21,7 @@ export const migrations =
     ? [...current, [index, index]]
     : self.name === "private-csv-corrected"
       ? [...current, [index]]
-      : current
+      : self.name === "private-csv-prior"
+        ? // What the version before had, so that the ordinary worker then upgrades what it saved.
+          A.dropRight(current, 1)
+        : current

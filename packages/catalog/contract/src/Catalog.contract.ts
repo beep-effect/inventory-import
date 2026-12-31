@@ -152,7 +152,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(OpenApi.Summary, "The imports open for review")
       .annotate(
         OpenApi.Description,
-        "Every import that is still open, each as its own file, so a person who loaded two files (a .csv and an .xlsx of the same list) can continue either or remove either. The newest are sent in full; `older` counts the rest. Any member may read it."
+        "Every import that is still open, each as its own file, so a person who loaded two files (a .csv and an .xlsx of the same list) can continue either or remove either. The newest are listed and `older` counts the rest. How many rows of one are left to decide is not here: read it with the import. Any member may read it."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("confirmed", "/confirmed", {

@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -36,7 +37,11 @@ interface Disk {
   readonly limit: MutableRef.MutableRef<number>
   /** The name of the error a full disk is refused with. */
   readonly refusesWith: MutableRef.MutableRef<string>
+  /** Takes each write before it is stored. Unless one is held, it is stored at once. */
+  readonly holder: MutableRef.MutableRef<(store: () => void) => void>
 }
+
+const atOnce = (store: () => void) => store()
 
 const used = ({ databases }: Disk): number => {
   let sum = 0
@@ -177,8 +182,14 @@ class TransactionTwin extends Told {
     })
   }
 
-  // The browser appends what is written before it drops the older version, so the whole write needs room.
   #finish(): void {
+    if (MutableRef.get(this.#written) === 0) return this.#store()
+    const take = MutableRef.get(this.#disk.holder)
+    take(() => this.#store())
+  }
+
+  // The browser appends what is written before it drops the older version, so the whole write needs room.
+  #store(): void {
     const { databases, limit, refusesWith } = this.#disk
     const written = MutableRef.get(this.#written)
     if (written > 0 && used(this.#disk) + written > MutableRef.get(limit)) {
@@ -230,6 +241,8 @@ export interface IndexedDbTwin {
   readonly free: () => void
   /** Refuses the next writes with this error instead of the one for a full disk. */
   readonly refuseWith: (name: string) => void
+  /** Keeps the next write from being stored. What it gives waits for that write, and then gives what stores it. */
+  readonly hold: Effect.Effect<Effect.Effect<Effect.Effect<void>>>
 }
 
 /** Puts the twin where the browser keeps its own IndexedDB until the scope closes. */
@@ -238,7 +251,8 @@ export const indexedDbTwin: Effect.Effect<IndexedDbTwin, never, Scope.Scope> = E
     const disk: Disk = {
       databases: MutableHashMap.empty(),
       limit: MutableRef.make(Number.POSITIVE_INFINITY),
-      refusesWith: MutableRef.make("QuotaExceededError")
+      refusesWith: MutableRef.make("QuotaExceededError"),
+      holder: MutableRef.make(atOnce)
     }
     Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: factoryOver(disk) })
     return {
@@ -252,7 +266,15 @@ export const indexedDbTwin: Effect.Effect<IndexedDbTwin, never, Scope.Scope> = E
       },
       refuseWith: (name: string) => {
         MutableRef.set(disk.refusesWith, name)
-      }
+      },
+      hold: Effect.sync(() => {
+        const arrived = Deferred.makeUnsafe<Effect.Effect<void>>()
+        MutableRef.set(disk.holder, (store) => {
+          MutableRef.set(disk.holder, atOnce)
+          Deferred.doneUnsafe(arrived, Effect.succeed(Effect.sync(store)))
+        })
+        return Deferred.await(arrived)
+      })
     }
   }),
   () => Effect.sync(() => Reflect.deleteProperty(globalThis, "indexedDB"))

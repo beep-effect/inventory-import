@@ -157,7 +157,7 @@ layer(testAppWithOn({ ai: noAi, around: O.none(), models: UnreadStates }), { tim
 
         // The list of imports to review leaves it out, and counts it as nothing older.
         const listed = yield* client.imports.open().pipe(as("mem_marcus"), whileDelivering)
-        expect([A.map(listed.views, (one) => one.id), listed.older]).toEqual([[], 0])
+        expect([A.map(listed.imports, (one) => one.id), listed.older]).toEqual([[], 0])
         // Pressed once more from a review left open, it is refused and starts no second confirm.
         const again = yield* Effect.flip(press(page))
         assertTrue(AlreadyImported.is(again), "expected the second press refused as already imported")

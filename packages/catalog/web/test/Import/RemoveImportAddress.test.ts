@@ -18,7 +18,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importAddress, importInAddress, stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
-import { importNo, viewAt } from "../support/catalog.ts"
+import { importNo, lineAt } from "../support/catalog.ts"
 import { removalWorld } from "../support/removal.ts"
 
 // The browser's address and history, as the app's navigation uses them.
@@ -52,8 +52,8 @@ const here = () => `${browser.at.pathname}${browser.at.search}`
 
 /** Two open imports, on `time`: the test's clock, so nothing here waits for real. */
 const worldOn = (time: Layer.Layer<never>) => {
-  const first = viewAt({ id: importNo(31), change: 1, fileName: "a.csv" })
-  const second = viewAt({ id: importNo(32), change: 1, fileName: "b.csv" })
+  const first = lineAt({ id: importNo(31), change: 1, fileName: "a.csv" })
+  const second = lineAt({ id: importNo(32), change: 1, fileName: "b.csv" })
   return removalWorld({ first, second, time, imports: { remove: () => Effect.void } })
 }
 

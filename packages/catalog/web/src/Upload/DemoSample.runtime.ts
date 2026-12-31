@@ -44,7 +44,7 @@ const emptyUploadAddress = () =>
 const emptyDrafts = (drafts: Atom.Type<typeof openImports>) =>
   AsyncResult.isSuccess(drafts) &&
   !drafts.waiting &&
-  A.isReadonlyArrayEmpty(drafts.value.views) &&
+  A.isReadonlyArrayEmpty(drafts.value.imports) &&
   drafts.value.older === 0
 
 const ownUpload = ({

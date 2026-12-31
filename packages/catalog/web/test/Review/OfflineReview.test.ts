@@ -29,7 +29,7 @@ import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.v
 import { firstDecisions, itemsOfRow, noHistory, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
 import { OfflineMatch } from "@inventory/catalog-web/Match/OfflineMatch.screen"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
-import { InventoryCopy, comparedKeys } from "@inventory/catalog-web/Review/OfflineComparison.rules"
+import { InventoryCopy, comparedKeys, offlineReview } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 import { OfflineReview } from "@inventory/catalog-web/Review/OfflineReview.screen"
 
 import { sample, textFile } from "../support/files.ts"
@@ -152,6 +152,24 @@ const reviewed = Effect.gen(function* () {
     )
   return { asked: HashSet.fromIterable(keys), check, dearer, same, show }
 })
+
+// Breaks when a review is worked out again for the same revision and answer: a long file then holds the page for seconds
+// at every press.
+it.effect(
+  "reviews a revision once for an answer, and again when either changes",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const { dearer, same } = yield* reviewed
+    const table = yield* stage(sample("items_clean.csv"))
+    const draft = { table, choices: [], decisions: {} }
+    const first = offlineReview({ ...draft, storedItems: same })
+    expect(comparedKeys(draft)).toHaveLength(25)
+    expect(offlineReview({ ...draft, storedItems: A.copy(same) })).toBe(first)
+    const answered = offlineReview({ ...draft, storedItems: [...same, ...dearer] })
+    expect([first.counts.ready, answered.counts.ready]).toEqual([24, 23])
+    const decided = offlineReview({ ...draft, decisions: {}, storedItems: [...same, ...dearer] })
+    expect(decided).not.toBe(answered)
+  })
+)
 
 const pendingIn = (html: string) => Str.split(html, "Inventory check pending").length - 1
 const verifiedLine =

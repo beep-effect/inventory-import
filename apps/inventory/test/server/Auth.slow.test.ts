@@ -474,7 +474,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(recent.json).not.toContainEqual(expect.objectContaining({ action: "UploadedAFile" }))
       expect(
         (yield* tom.send("/api/v1/imports/open", { method: "GET", body: O.none(), extra: {} })).json
-      ).toMatchObject({ views: [], older: 0 })
+      ).toMatchObject({ imports: [], older: 0 })
       expect((yield* tom.send(`/api/v1/imports/${id}`, { method: "GET", body: O.none(), extra: {} })).status).toBe(404)
       const people = yield* tom.send("/api/v1/identity/members", { method: "GET", body: O.none(), extra: {} })
       expect(people.json).toMatchObject([

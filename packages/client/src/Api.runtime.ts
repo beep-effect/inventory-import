@@ -91,6 +91,32 @@ const reactivity: Reactivity.Reactivity = pageRuntime().runSync(Reactivity.make)
  */
 export const invalidate = (keys: Reactivity.KeysInput): void => reactivity.invalidateUnsafe(keys)
 
+/**
+ * Runs `act` each time one of `keys` is said to have changed, until the function it gives back is called.
+ *
+ * **When to use**
+ *
+ * Use when code decides by itself when to ask a read again (`Query.quiet`), so a change only marks the answer old. A
+ * read that asks again at every change names its keys in `reactivityKeys` instead.
+ *
+ * **Example** (Hearing a change until nobody listens)
+ *
+ * ```ts
+ * import { invalidate, whenChanged } from "@inventory/client/Api.runtime"
+ *
+ * const heard: Array<string> = []
+ * const stop = whenChanged({ keys: ["stock"], act: () => { heard.push("stock changed") } })
+ * invalidate(["stock"])
+ * stop()
+ * invalidate(["stock"])
+ * heard // => ["stock changed"]
+ * ```
+ *
+ * @category programs
+ */
+export const whenChanged = (input: { readonly keys: Reactivity.KeysInput; readonly act: () => void }): (() => void) =>
+  reactivity.registerUnsafe(input.keys, input.act)
+
 /** A read that asks again whenever one of `keys` is invalidated (Effect's `withReactivity`, on the tab's instance). */
 const followKeys: {
   (keys: Reactivity.KeysInput): <A>(self: Atom.Atom<A>) => Atom.Atom<A>
@@ -542,6 +568,13 @@ export interface Query<A, E> extends Atom.Writable<AsyncResult.AsyncResult<A, E>
    */
   readonly peek: (registry: AtomRegistry.AtomRegistry) => O.Option<A>
   /**
+   * The same answer and the same request, for code that decides by itself when to ask: looking at it asks only when
+   * nothing is held, and neither a return to it nor a changed key asks again. Refreshing it asks. A request that is out
+   * is shared with every screen that shows the read, so whoever looks next waits for that one. Its answer is kept as
+   * the read's is.
+   */
+  readonly quiet: Atom.Atom<AsyncResult.AsyncResult<A, E>>
+  /**
    * Asks the server again without ending a request that is out, for an answer no older than `since` (when the server
    * answered a write the answer must include: a request that left after that answer was served after the write). With no request out it is asked now. A request that started after `since` is
    * the answer wanted: nothing is asked. An earlier one, or any one when no `since` is given, is left to land, and
@@ -560,7 +593,7 @@ export interface Query<A, E> extends Atom.Writable<AsyncResult.AsyncResult<A, E>
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import { makeApiAtoms, type Query } from "@inventory/client/Api.runtime"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.5/Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.6/Stock") {}
      * const api = makeApiAtoms(Stock)
      * const registry = AtomRegistry.make()
      * const stock: Query<number, never> = api.query((client) => Effect.succeed(client.count), {
@@ -586,7 +619,7 @@ export interface Query<A, E> extends Atom.Writable<AsyncResult.AsyncResult<A, E>
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import { makeApiAtoms, type Query } from "@inventory/client/Api.runtime"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.6/Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.7/Stock") {}
      * const api = makeApiAtoms(Stock)
      * const registry = AtomRegistry.make()
      * const stock: Query<number, never> = api.query((client) => Effect.succeed(client.count), {
@@ -645,7 +678,7 @@ export interface ApiAtoms<Id, Client> {
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import { makeApiAtoms, type ApiAtoms } from "@inventory/client/Api.runtime"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.7/Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.8/Stock") {}
      * const api: ApiAtoms<Stock, typeof Stock.Service> = makeApiAtoms(Stock)
      * const registry = AtomRegistry.make()
      * const options = { keep: "Unwatched", reactivityKeys: O.none() } as const
@@ -670,7 +703,7 @@ export interface ApiAtoms<Id, Client> {
      * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
      * import { makeApiAtoms, type ApiAtoms } from "@inventory/client/Api.runtime"
      *
-     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.8/Stock") {}
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("@inventory/client/test/doc-examples/Api.runtime.9/Stock") {}
      * const api: ApiAtoms<Stock, typeof Stock.Service> = makeApiAtoms(Stock)
      * const registry = AtomRegistry.make()
      * const options = { keep: "Unwatched", reactivityKeys: O.none() } as const
@@ -932,6 +965,8 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         member,
         keepFor(registry, entry.held, keeping, () => {
           MutableHashMap.remove(kept, member)
+          // A screen shows it (this hold was left by a quiet look beside it): what the screen shows stays.
+          if (registry.getNodes().has(entry.read)) return
           // Kept as long as the read was, and no longer: an answer a screen gave it goes with it.
           if (registry.getNodes().has(entry.beside)) {
             registry.update(entry.beside, (now) => ({ ...now, given: O.none() }))
@@ -950,13 +985,15 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
     let shown = O.none<MemberKey>()
     // Goes up when the read is let go (`letGo`): a screen that still shows it reads anew, from the server.
     const letGoes = Atom.make(0)
-    const atom = Atom.writable(
-      (get) => {
+    /** One look at the member's read, as the screen reads it or quietly: held while looked at, kept a while after. */
+    const look =
+      (of: (entry: PerMember<A, E>) => Atom.Atom<AsyncResult.AsyncResult<A, E>>) =>
+      (get: Atom.AtomContext): AsyncResult.AsyncResult<A, E> => {
         get(letGoes)
         const member = get(memberKey)
         shown = member
         const entry = forMember(member)
-        const { read } = entry
+        const read = of(entry)
         // Shown again: the screen holds it now. When it is let go (the screen left, or another member), it is kept,
         // unless the read itself was let go meanwhile (what it showed is gone on the server): then nothing is.
         stopKeeping(get.registry, member)
@@ -973,7 +1010,13 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         })
         get.subscribe(read, (value) => get.setSelf(value))
         return get.once(read)
-      },
+      }
+    const quiet = Atom.readable(
+      look((entry) => entry.held),
+      (refresh) => refresh(forMember(shown).held)
+    )
+    const atom = Atom.writable(
+      look((entry) => entry.read),
       // An answer put in place for whoever is signed in now, whether or not a screen shows this read yet.
       (ctx, answer: A) => {
         const member = ctx.get(memberKey)
@@ -995,6 +1038,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
       (refresh) => refresh(forMember(shown).read)
     )
     return Object.assign(atom, {
+      quiet,
       letGo: (registry: AtomRegistry.AtomRegistry) => {
         const member = registry.get(memberKey)
         stopKeeping(registry, member)

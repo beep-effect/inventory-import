@@ -65,13 +65,13 @@ export function UploadStep(props: UploadStepProps) {
   // Every file somebody loaded and has not confirmed, each on its own: coming back resumes one or removes it.
   const imports = useAtomValue(openImportsRead)
   const openImports = resultOf(imports)
-  const views = O.match(openImports.data, { onNone: A.empty, onSome: (data) => data.views })
+  const lines = O.match(openImports.data, { onNone: A.empty, onSome: (data) => data.imports })
   const busy = UploadState.isBusy(state)
   const send = (file: File) => sendFile({ progress, start, file })
   // A file whose upload stopped with the page. Not offered once an import of it exists.
   const stopped = stoppedOf(progress.saved)
   // One filled button on the screen: Continue when a file stopped, else the first open import, else Choose file.
-  const offered = continueOffered({ stopped, views, busy, canImport: props.canImport })
+  const offered = continueOffered({ stopped, lines, busy, canImport: props.canImport })
   const outdated = UploadState.State.guards.Outdated(state)
   const resume = () =>
     O.map(stopped, ({ file: stopped }) => {
@@ -122,7 +122,7 @@ export function UploadStep(props: UploadStepProps) {
             })
           )}
           <UploadOpenList
-            views={views}
+            lines={lines}
             older={O.map(openImports.data, (open) => open.older)}
             offered={offered}
             canImport={props.canImport}
@@ -130,7 +130,7 @@ export function UploadStep(props: UploadStepProps) {
           <UploadBox
             canImport={props.canImport}
             viewOnly={props.viewOnly}
-            lead={A.isReadonlyArrayEmpty(views) && !offered}
+            lead={A.isReadonlyArrayEmpty(lines) && !offered}
             notKept={progress.notKept}
             onFile={send}
             onProblem={sayProblem}

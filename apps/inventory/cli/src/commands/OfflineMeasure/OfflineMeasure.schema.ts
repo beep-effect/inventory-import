@@ -20,9 +20,8 @@ const took = S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it
  *
  * **Details**
  *
- * `Read` runs the reader alone. `Choose` is the app's own path from a chosen file to a saved draft, so it keeps the
- * file and reads it again. `Keep` reads a file and saves it with the worker alone, for a workbook, which the app's path
- * does not take yet. `Open` starts the database worker and reads the saved draft.
+ * `Choose` is the app's own path from a chosen file to a saved draft, so it keeps the file and reads it again. `Keep`
+ * reads a file and saves it with the worker alone. `Open` starts the database worker and reads the saved draft.
  *
  * @see {@link Ask.Encoded} for the message handed to the page
  * @category models
@@ -30,10 +29,8 @@ const took = S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it
 export const Ask = S.TaggedUnion({
   Enroll: { feed: S.Boolean.annotateKey({ description: "Whether the page offers the inventory feed" }) },
   Open: {},
-  Read: {},
   Choose: {},
   Keep: {},
-  Review: {},
   Edit: { nth: S.Natural.annotateKey({ description: "Which data row to edit, from 0" }) },
   Look: {},
   Compare: { sku: S.NonEmptyString.annotateKey({ description: "The key to look up in the copied inventory" }) }
@@ -54,12 +51,17 @@ export declare namespace Ask {
    */
   export type Encoded =
     | { readonly _tag: "Enroll"; readonly feed: boolean }
-    | { readonly _tag: "Open" | "Read" | "Choose" | "Keep" | "Review" | "Look" }
+    | { readonly _tag: "Open" | "Choose" | "Keep" | "Look" }
     | { readonly _tag: "Edit"; readonly nth: number }
     | { readonly _tag: "Compare"; readonly sku: string }
 }
 
 const percent = (description: string) => S.Finite.annotateKey({ description: `${description}, in percent` })
+
+const lasted = (description: string) =>
+  S.OptionFromOptionalKey(S.DurationFromMillis.annotateKey({ description })).pipe(
+    S.withConstructorDefault(Effect.succeedNone)
+  )
 
 const count = (description: string) =>
   S.OptionFromOptionalKey(S.Natural.annotateKey({ description })).pipe(S.withConstructorDefault(Effect.succeedNone))
@@ -77,9 +79,11 @@ export class Seen extends S.Opaque<Seen, { readonly brand: unique symbol }>()(
     revision: count("The draft's revision in the worker's answer"),
     pending: count("Edits held in the worker's answer"),
     copied: count("Items the verified copy holds, none while it is not verified"),
-    saving: S.OptionFromOptionalKey(
-      S.DurationFromMillis.annotateKey({ description: "The save alone: from the request to the committed reply" })
-    ).pipe(S.withConstructorDefault(Effect.succeedNone))
+    asks: count("Requests the tab sent to the worker. More than expected means that it gave up on one and asked again"),
+    waited: lasted("The longest wait for one answer. A tab gives up after 30 seconds"),
+    reading: lasted("From the choice of the file to the request to save it"),
+    drawing: lasted("From the worker's last answer to its words on screen, the review included"),
+    elsewhere: lasted("Until the other open tab showed it too")
   }).pipe($I.annotate("Seen", { description: "What the page saw while it did what was asked" }))
 ) {}
 export declare namespace Seen {
@@ -95,7 +99,11 @@ export declare namespace Seen {
     readonly revision?: number
     readonly pending?: number
     readonly copied?: number
-    readonly saving?: number
+    readonly asks?: number
+    readonly waited?: number
+    readonly reading?: number
+    readonly drawing?: number
+    readonly elsewhere?: number
   }
 }
 
@@ -131,12 +139,26 @@ export declare namespace Outcome {
 /**
  * The phases of a reading, in the order they run
  *
+ * **Details**
+ *
+ * `Choose` is one act on the page, so its reading, its save and its first review have times of their own but one peak.
+ * `Upgrade` opens work that the version before saved. `EditAcross` and `ChooseAcross` act in a tab that has to ask
+ * another tab's worker.
+ *
  * @see {@link Phase.Encoded} for the words
  * @category models
  */
-export const Phase = LiteralKit(["Read", "Choose", "Keep", "Review", "FirstEdit", "NineMoreEdits", "Reopen"]).pipe(
-  $I.annotate("Phase", { description: "The phases of a reading, in the order they run" })
-)
+export const Phase = LiteralKit([
+  "Choose",
+  "Compare",
+  "FirstEdit",
+  "NineMoreEdits",
+  "Upgrade",
+  "Reopen",
+  "SecondTab",
+  "EditAcross",
+  "ChooseAcross"
+]).pipe($I.annotate("Phase", { description: "The phases of a reading, in the order they run" }))
 export type Phase = typeof Phase.Type
 export declare namespace Phase {
   /**
@@ -254,7 +276,7 @@ export declare namespace MeasuredKind {
 }
 
 /**
- * One file taken through the reader, the database worker and the review
+ * One file taken through the app's own offline page
  *
  * @see {@link FileReading.Encoded} for the record as it is printed
  * @category models
@@ -264,10 +286,12 @@ export class FileReading extends S.Opaque<FileReading, { readonly brand: unique 
     record: S.tag("FileReading"),
     kind: MeasuredKind,
     rows: S.Natural.annotateKey({ description: "Data rows written to the file" }),
+    columns: S.Natural.annotateKey({ description: "Columns written to the file" }),
+    items: S.Natural.annotateKey({ description: "Items in the copied inventory. With 0 there is no feed" }),
     size: S.ByteSizeFromNumber.annotateKey({ description: "The file's size" }),
     conditions: Conditions,
     phases: S.Array(Measured).annotateKey({ description: "The phases reached, in order. None after one that failed" })
-  }).pipe($I.annotate("FileReading", { description: "One file taken through the reader, worker and review" }))
+  }).pipe($I.annotate("FileReading", { description: "One file taken through the app's own offline page" }))
 ) {
   static readonly Json = S.fromJsonString(this).pipe(
     withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema), decodeEffect: S.decodeEffect(schema) }))
@@ -284,6 +308,8 @@ export declare namespace FileReading {
     readonly record: "FileReading"
     readonly kind: MeasuredKind.Encoded
     readonly rows: number
+    readonly columns: number
+    readonly items: number
     readonly size: number
     readonly conditions: Conditions.Encoded
     readonly phases: ReadonlyArray<Measured.Encoded>

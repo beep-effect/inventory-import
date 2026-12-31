@@ -20,8 +20,8 @@ import type { D1Error } from "@beep/d1/D1Error"
 
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import type { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportListQuery.value"
+import type { OpenDraft } from "@inventory/catalog-domain/Import/values/OpenDraft.value"
 import type { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -60,7 +60,7 @@ export const listsOf = ({
       organizationId,
       limit
     }: ImportListQuery): Effect.fn.Return<
-      { readonly drafts: ReadonlyArray<Draft>; readonly total: number },
+      { readonly drafts: ReadonlyArray<OpenDraft>; readonly total: number },
       S.SchemaError | SqlError.SqlError | D1Error | Cause.NoSuchElementError
     > {
       const drafts = yield* findOpen({ org: organizationId, limit })

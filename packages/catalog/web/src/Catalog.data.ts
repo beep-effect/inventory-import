@@ -18,10 +18,15 @@ export const catalogKeys = {
   openImports: ["imports-open"],
   /** The imports confirmed at least once. Confirming, reopening or taking back an import makes it stale. */
   pastImports: ["imports-past"],
-  /** Every import's view: the prefix an item edit invalidates. */
+  /** Every import at once: what an item edit names. */
   imports: ["import"],
-  /** One import as the server has it now. */
-  import: (id: string | undefined) => ["import", id] as const,
+  /**
+   * One import, and no other: what a change of that import names. One key of its own, since each part of a list of keys
+   * is a key by itself: beside "import" it would ask for every other import again too.
+   */
+  import: (id: string) => [`import/${id}`] as const,
+  /** What a read of one import is kept under: stale when that import changes, and when every import does. */
+  importRead: (id: string) => ["import", `import/${id}`] as const,
   /** One staged file's rows: they never change, so they are kept for the page's life. */
   importTable: (id: string | undefined) => ["import-table", id] as const,
   /**

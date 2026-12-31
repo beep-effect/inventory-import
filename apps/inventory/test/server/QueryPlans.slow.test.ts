@@ -1,4 +1,5 @@
 import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -90,6 +91,9 @@ layer(listed, { timeout: "60 seconds" })("the planner on the migrations", (it) =
         expect(plan).toContain("importDraft USING INDEX importDraft_standing (organizationId=? AND draftStanding=?)")
         expect(plan).not.toContain("SCAN")
       }
+      expect(A.join(open, " ")).toContain(
+        "itemRow USING COVERING INDEX itemRow_import (organizationId=? AND importId=?)"
+      )
     })
   )
 

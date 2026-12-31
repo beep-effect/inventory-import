@@ -164,7 +164,7 @@ layer(Imports, { timeout: "60 seconds" })("the import store on D1", (it) => {
 
       const store = yield* ImportStore
       const { drafts } = yield* store.listOpen(ImportListQuery.make({ organizationId: dana.organizationId, limit: 5 }))
-      expect(A.map(drafts, ({ fileName, createdAt }) => [fileName, DateTime.toEpochMillis(createdAt)])).toEqual([
+      expect(A.map(drafts, ({ draft }) => [draft.fileName, DateTime.toEpochMillis(draft.createdAt)])).toEqual([
         ["second.csv", earlier + 1_000],
         ["first.csv", earlier],
         ["third.csv", earlier - 1]

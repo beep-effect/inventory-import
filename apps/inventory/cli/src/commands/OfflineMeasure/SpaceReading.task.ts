@@ -24,8 +24,16 @@ import { JourneyFailed } from "../Journey/Journey.errors.ts"
 import type { Journey } from "../Journey/Journey.service.ts"
 import type { Session } from "../Journey/OfflineBrowser.task.ts"
 import { step } from "../Journey/Sample.task.ts"
-import { loaded, opened, required } from "./FileReading.task.ts"
-import { asked, conditions, measureFolder, measureProfile, storedBytes } from "./MeasureSession.task.ts"
+import {
+  asked,
+  conditions,
+  loaded,
+  measureFolder,
+  measureProfile,
+  opened,
+  required,
+  storedBytes
+} from "./MeasureSession.task.ts"
 import { measureSite } from "./MeasureSite.task.ts"
 import { Ask, Attempt, Outcome, SpaceReading } from "./OfflineMeasure.schema.ts"
 import { syntheticFile } from "./SyntheticFile.rules.ts"
@@ -195,11 +203,11 @@ const saveFile = Effect.fnUntraced(function* (
   return MutableRef.get(attempts)
 })
 
-/** Edits on a full disk with no reserve left, and says which edit was the last one tried. */
-const editUntilRefused = Effect.fnUntraced(function* (input: {
+/** Edits on a full disk with no reserve left. Gives the last edit tried and how it ended. */
+export const editUntilRefused = Effect.fnUntraced(function* (input: {
   readonly limits: Pick<Limited, "attempt" | "fill">
   readonly edit: (nth: number) => Effect.Effect<Outcome, JourneyFailed>
-}): Effect.fn.Return<number, JourneyFailed | StepThrew> {
+}): Effect.fn.Return<{ readonly nth: number; readonly last: Outcome }, JourneyFailed | StepThrew> {
   const { edit, limits } = input
   let nth = 1
   let last: Outcome
@@ -208,7 +216,7 @@ const editUntilRefused = Effect.fnUntraced(function* (input: {
     yield* limits.fill
     last = yield* limits.attempt({ tried: "Save an edit when full, the reserve gone", run: edit(nth) })
   } while (nth <= mostEditsUntilFull && Outcome.guards.Done(last))
-  return nth
+  return { nth, last }
 })
 
 const play = Effect.fnUntraced(function* (
@@ -230,12 +238,14 @@ const play = Effect.fnUntraced(function* (
     yield* release
     yield* attempt({ tried: "Copy a changed inventory after the rescue", run: copyHolds({ session, items: 0 }) })
   }
-  const refused = yield* editUntilRefused({ limits, edit })
+  const { last, nth } = yield* editUntilRefused({ limits, edit })
   yield* attempt({ tried: "Read the draft when full, the reserve gone", run: lookAt(session) })
   yield* reloaded(input)
   yield* attempt({ tried: "Read the draft when full, after a reload", run: lookAt(session) })
   yield* unlimited
-  yield* attempt({ tried: "Save the refused edit again with room", run: edit(refused) })
+  if (Outcome.guards.Refused(last)) yield* attempt({ tried: "Save the refused edit again with room", run: edit(nth) })
+  // Every edit was saved, so none is left to try again. The record says that the walk stopped there.
+  else yield* attempt({ tried: `Stop after ${nth - 1} saved edits, none refused`, run: Effect.succeed(last) })
   return MutableRef.get(attempts)
 })
 
@@ -276,10 +286,12 @@ export const spaceReading = Effect.fn("OfflineMeasure.spaceReading")(function* (
     onSome: () => `${folder}/measured.csv`
   })
   if (O.isSome(rows)) {
-    const bytes = yield* syntheticFile({ kind: "Csv", rows: rows.value, full: false }).pipe(JourneyFailed.mapError())
+    const bytes = yield* syntheticFile({ kind: "Csv", rows: rows.value, full: false, columns: O.none() }).pipe(
+      JourneyFailed.mapError()
+    )
     yield* fs.writeFile(path, bytes).pipe(JourneyFailed.mapError())
   }
-  const inventory = yield* syntheticInventory(items).pipe(JourneyFailed.mapError())
+  const inventory = yield* syntheticInventory({ count: items, matching: false }).pipe(JourneyFailed.mapError())
   const origin = yield* measureSite({ folder, inventory })
   const profile = yield* measureProfile({ folder, origin })
   const session = yield* opened({ profile, path })

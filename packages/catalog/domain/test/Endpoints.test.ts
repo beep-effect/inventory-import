@@ -79,6 +79,7 @@ import {
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import type { ImportResultStoreShape } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
+import { StoredEvent } from "@inventory/catalog-domain/Draft/values/StoredEvent.value"
 import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
@@ -93,6 +94,7 @@ import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackP
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { StoredTakeBackPreview } from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
@@ -283,7 +285,7 @@ describe("an import, over the twins", () => {
       > {
         const imports = yield* importsEndpoints
         const open = yield* imports.open().pipe(as(marcus))
-        const { id } = O.getOrThrow(A.head(open.views))
+        const { id } = O.getOrThrow(A.head(open.imports))
         const confirmed = yield* imports
           .commit({
             params: { id },
@@ -1599,8 +1601,70 @@ describe("a confirm that failed on our side", () => {
           asked.importId === unreadable.id ? Effect.fail(unread) : Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
         const imports = yield* endpointsWith({ heldConfirm })
         const listed = yield* imports.open().pipe(as(marcus))
-        const names = A.map(listed.views, (view) => view.fileName)
+        const names = A.map(listed.imports, (view) => view.fileName)
         expect(A.sort(names, Order.String)).toEqual(["read.csv", "unread.csv"])
+      })
+    )
+
+    it.effect(
+      "reads no file and counts nothing: it lists an import whose rows cannot be read, which its own read refuses",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView | StorageUnavailable, Needs> {
+        const view = yield* opened
+        const inner = yield* ImportStore
+        const table: ImportStoreShape["table"] = dual(2, (_draft: Draft, _organizationId: OrganizationId) =>
+          Effect.fail(unread)
+        )
+        const imports = yield* importsEndpoints.pipe(
+          Effect.provideService(ImportStore, ImportStore.of({ ...inner, table }))
+        )
+        const listed = yield* imports.open().pipe(as(marcus))
+        expect(listed).toEqual({
+          imports: [
+            {
+              id: view.id,
+              fileName: view.fileName,
+              startedBy: view.startedBy,
+              createdAt: view.createdAt,
+              rowCount: view.rowCount,
+              change: pressOf(view.press).seen,
+              history: [],
+              itemsStored: false
+            }
+          ],
+          older: 0
+        })
+        const read = yield* imports.get({ params: { id: view.id }, query: { row: [] } }).pipe(as(marcus), Effect.flip)
+        expect(read).toEqual(unread)
+      })
+    )
+
+    it.effect(
+      "says that items of an import are stored, and leaves out a confirm whose numbers are not",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView | StorageUnavailable, Needs> {
+        const view = yield* opened
+        const inner = yield* ImportStore
+        const results = yield* ImportResultStore
+        const listOpen: ImportStoreShape["listOpen"] = (query) =>
+          Effect.map(inner.listOpen(query), (listed) => ({
+            ...listed,
+            drafts: A.map(listed.drafts, (open) => Struct.assign(open, { itemsStored: true }))
+          }))
+        const history: ImportResultStoreShape["history"] = () =>
+          Effect.succeed([
+            StoredEvent.cases.Confirmed.make({
+              confirm: "1f0c2f52-9c51-4c0e-8f0e-6f6f1a5f7a10",
+              by: "Marcus",
+              at: view.createdAt,
+              counts: O.none(),
+              writtenAt: O.none()
+            })
+          ])
+        const imports = yield* importsEndpoints.pipe(
+          Effect.provideService(ImportStore, ImportStore.of({ ...inner, listOpen })),
+          Effect.provideService(ImportResultStore, ImportResultStore.of({ ...results, history }))
+        )
+        const listed = yield* imports.open().pipe(as(marcus))
+        expect(listed.imports).toMatchObject([{ id: view.id, itemsStored: true, history: [] }])
       })
     )
 
@@ -1610,7 +1674,7 @@ describe("a confirm that failed on our side", () => {
         yield* opened
         const imports = yield* endpointsWith({ heldConfirm: beingWritten })
         const listed = yield* imports.open().pipe(as(marcus))
-        expect(listed.views).toEqual([])
+        expect(listed.imports).toEqual([])
       })
     )
 

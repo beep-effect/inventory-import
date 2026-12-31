@@ -5,43 +5,61 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import type * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import type * as Stdio from "effect/Stdio"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as Digest from "effect/crypto/Digest"
+import type * as HttpClient from "effect/http/HttpClient"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxColumns } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 
 import { App } from "../../App.service.ts"
-import type { ToolUnstarted } from "../../Cli.errors.ts"
+import type { CommandFailed, ToolUnstarted } from "../../Cli.errors.ts"
 import { example, examples } from "../../Door.data.ts"
 import type { BrowserMissing, StepThrew } from "../Journey/Journey.errors.ts"
 import { JourneyFailed } from "../Journey/Journey.errors.ts"
 import type { Journey } from "../Journey/Journey.service.ts"
 import { journeyFailures } from "../Journey/Journey.service.ts"
+import type { Reading } from "./FileReading.task.ts"
 import { readingOf } from "./FileReading.task.ts"
+import { firstLine } from "./MeasureSession.task.ts"
 import { FileReading, SpaceReading } from "./OfflineMeasure.schema.ts"
+import { pageSite } from "./PageSite.task.ts"
 import { SpaceWalk, spaceReading } from "./SpaceReading.task.ts"
-import { syntheticFile } from "./SyntheticFile.rules.ts"
+import { plainColumns, repeatedSample, syntheticFile } from "./SyntheticFile.rules.ts"
 
 const name = "offline-measure"
 
 const failures = () => {
   const { BrowserMissing, JourneyFailed, StepThrew } = journeyFailures({
     name,
-    stepMessage: () => "The browser could not be driven."
+    stepMessage: ({ thrown }) => `The browser could not be driven: ${firstLine(thrown)}`
   })
   return { BrowserMissing, JourneyFailed, StepThrew }
 }
 
-type Services = App | Digest.Digest | FileSystem.FileSystem | Journey
+type Services =
+  | App
+  | ChildProcessSpawner.ChildProcessSpawner
+  | Digest.Digest
+  | FileSystem.FileSystem
+  | HttpClient.HttpClient
+  | Journey
+  | Path.Path
+  | Stdio.Stdio
 
-type Failure = BrowserMissing | JourneyFailed | StepThrew | ToolUnstarted
+type Failure = BrowserMissing | CommandFailed | JourneyFailed | StepThrew | ToolUnstarted
 
 /** The record, alone on standard output. */
 const printed = Effect.fn("OfflineMeasure.printed")(function* (
@@ -51,33 +69,88 @@ const printed = Effect.fn("OfflineMeasure.printed")(function* (
   yield* Console.log(json)
 })
 
-const sampleFile = Effect.gen(function* () {
+const sampleRows = 25
+
+const sampleFile = Effect.fnUntraced(function* (
+  rows: number
+): Effect.fn.Return<Uint8Array, JourneyFailed, App | FileSystem.FileSystem> {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
-  return yield* fs.readFile(app.file("public/samples/items_clean.csv")).pipe(JourneyFailed.mapError())
+  const path = app.file("public/samples/items_clean.csv")
+  if (rows === sampleRows) return yield* fs.readFile(path).pipe(JourneyFailed.mapError())
+  const sample = yield* fs.readFileString(path).pipe(JourneyFailed.mapError())
+  return new TextEncoder().encode(repeatedSample({ sample, rows }))
 })
+
+const copiedFlag = Flag.Int("items").pipe(
+  Flag.withDescription(
+    "Copy an inventory of so many items beside the file. The first rows of a synthetic file match it"
+  ),
+  Flag.filter(Num.between({ minimum: 0, maximum: 20_000 }), () => "Give 0 to 20,000 items."),
+  Flag.withDefault(0)
+)
+const runsFlag = Flag.Int("runs").pipe(
+  Flag.withDescription("How often to take the reading, each in a new profile on the same build"),
+  Flag.filter(Num.between({ minimum: 1, maximum: 10 }), () => "Give 1 to 10 runs."),
+  Flag.withDefault(1)
+)
+const upgradeFlag = Flag.Boolean("upgrade").pipe(
+  Flag.withDescription("Save the file with the version before, then time the opening that upgrades it"),
+  Flag.withDefault(false)
+)
+
+/** Build once and print each run's record as soon as it is taken. */
+const readings = Effect.fnUntraced(function* (input: {
+  readonly wanted: Reading
+  readonly runs: number
+}): Effect.fn.Return<void, Failure, Services | Scope.Scope> {
+  const { runs, wanted } = input
+  const site = yield* pageSite(wanted.items)
+  const one = readingOf({ site, wanted }).pipe(
+    Effect.flatMap((reading) => printed(FileReading.Json.encodeEffect(reading)))
+  )
+  yield* Effect.forEach(A.range(1, runs), () => one, { concurrency: 1, discard: true })
+}, Effect.scoped)
+
+const repeatFlag = Flag.Int("rows").pipe(
+  Flag.withDescription("Repeat the sample's rows until there are so many, each with a SKU of its own"),
+  Flag.filter(
+    Num.between({ minimum: 1, maximum: maxStagedRows }),
+    () => `Give a row count from 1 to ${maxStagedRows}.`
+  ),
+  Flag.withDefault(sampleRows)
+)
 
 const sampleCommand = Command.make(
   "sample",
-  {},
-  Effect.fn("OfflineMeasure.sample")(function* (): Effect.fn.Return<void, Failure, Services> {
-    const bytes = yield* sampleFile
-    const reading = yield* readingOf({ kind: "Csv", bytes, rows: 25 })
-    yield* printed(FileReading.Json.encodeEffect(reading))
+  { rows: repeatFlag, items: copiedFlag, runs: runsFlag },
+  Effect.fn("OfflineMeasure.sample")(function* ({ items, rows, runs }): Effect.fn.Return<void, Failure, Services> {
+    const bytes = yield* sampleFile(rows)
+    yield* readings({ runs, wanted: { kind: "Csv", bytes, rows, columns: 15, items, upgrade: false } })
   }, Effect.catchTags(failures()))
 ).pipe(
-  Command.withDescription("Measure the clean 25-row sample and print one record as JSON"),
-  example({ words: "", does: "Prints the times, peak memory and stored bytes of the clean sample" })
+  Command.withDescription("Measure the clean sample on the offline page and print one JSON record a run"),
+  examples([
+    { words: "", does: "Prints the times, peak memory and stored bytes of the clean sample" },
+    { words: "--rows 5000", does: "Measures its rows repeated to 5,000, each with a SKU of its own" },
+    { words: "--items 1000", does: "Measures it beside a copied inventory of 1,000 items" }
+  ])
 )
 
 const rowsFlag = Flag.Int("rows").pipe(
   Flag.withDescription("How many data rows the file has, at most what the reader takes"),
   Flag.filter(Num.between({ minimum: 1, maximum: maxStagedRows }), () => `Give a row count from 1 to ${maxStagedRows}.`)
 )
-const workbookFlag = Flag.Boolean("workbook").pipe(
-  Flag.withDescription(
-    "Write a workbook instead of a CSV. It is saved with the worker alone, without the app's own file check"
+const columnsFlag = Flag.Int("columns").pipe(
+  Flag.withDescription("How many columns the file has. Those past the first eight are empty"),
+  Flag.filter(
+    Num.between({ minimum: plainColumns, maximum: maxColumns }),
+    () => `Give ${plainColumns} to ${maxColumns} columns.`
   ),
+  Flag.withDefault(plainColumns)
+)
+const workbookFlag = Flag.Boolean("workbook").pipe(
+  Flag.withDescription("Write a workbook instead of a CSV"),
   Flag.withDefault(false)
 )
 const fullFlag = Flag.Boolean("full").pipe(
@@ -87,20 +160,28 @@ const fullFlag = Flag.Boolean("full").pipe(
 
 const fileCommand = Command.make(
   "file",
-  { rows: rowsFlag, workbook: workbookFlag, full: fullFlag },
+  {
+    rows: rowsFlag,
+    columns: columnsFlag,
+    workbook: workbookFlag,
+    full: fullFlag,
+    items: copiedFlag,
+    upgrade: upgradeFlag,
+    runs: runsFlag
+  },
   Effect.fn("OfflineMeasure.file")(function* (input): Effect.fn.Return<void, Failure, Services> {
-    const { full, rows, workbook } = input
+    const { columns, full, items, rows, runs, upgrade, workbook } = input
     const kind = workbook ? "Workbook" : "Csv"
-    const bytes = yield* syntheticFile({ kind, rows, full }).pipe(JourneyFailed.mapError())
-    const reading = yield* readingOf({ kind, bytes, rows })
-    yield* printed(FileReading.Json.encodeEffect(reading))
+    const bytes = yield* syntheticFile({ kind, rows, full, columns: O.some(columns) }).pipe(JourneyFailed.mapError())
+    const written = full ? columns + 1 : columns
+    yield* readings({ runs, wanted: { kind, bytes, rows, columns: written, items, upgrade } })
   }, Effect.catchTags(failures()))
 ).pipe(
-  Command.withDescription("Measure a synthetic file of a given row count and print one record as JSON"),
+  Command.withDescription("Measure a synthetic file on the offline page and print one JSON record a run"),
   examples([
     { words: "--rows 50000", does: "Measures a CSV of 50,000 short rows" },
-    { words: "--rows 50000 --full", does: "Measures a CSV of 50,000 rows just under the reader's 10 MiB" },
-    { words: "--rows 5000 --workbook", does: "Measures a workbook of 5,000 rows, saved and read back in a new browser" }
+    { words: "--rows 50000 --full --upgrade", does: "Measures the longest CSV, first saved by the version before" },
+    { words: "--rows 5000 --workbook --runs 3", does: "Measures a workbook of 5,000 rows three times" }
   ])
 )
 
