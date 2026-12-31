@@ -15,6 +15,7 @@ import { pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Cookies from "effect/http/Cookies"
@@ -149,28 +150,62 @@ const readyRoutes = [
   { path: "/api/model/access/admin", ready: (status: number) => status !== 404 }
 ] as const
 
+/** How long a new site may take to be ready: the time both routes need for all of their asks when each is answered. */
+const readyLimit = "2 minutes"
+
+/** Ask one route until it is ready, keeping in `last` what the site did, for the failure to say. */
+const awaitRoute = Effect.fnUntraced(function* (input: {
+  readonly connection: SiteConnection
+  readonly route: (typeof readyRoutes)[number]
+  readonly last: Ref.Ref<string>
+}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+  const { connection, route, last } = input
+  const unanswered = `The site did not answer ${route.path}`
+  yield* Ref.set(last, `${unanswered}: no request had finished.`)
+  for (let remaining = foundingAsks - 1; ; remaining -= 1) {
+    const asked = yield* exchange({
+      ...connection,
+      what: "the last request",
+      method: "GET",
+      path: route.path
+    }).pipe(
+      Effect.match({
+        onFailure: ({ message }) => ({ ready: false, words: `: ${message}` }),
+        onSuccess: ({ status }) => ({ ready: route.ready(status), words: ` (HTTP ${status}).` })
+      })
+    )
+    if (asked.ready) return
+    yield* Ref.set(last, `${unanswered}${asked.words}`)
+    if (remaining === 0) return yield* failed(`${unanswered}${asked.words}`)
+    yield* Effect.sleep("2 seconds")
+  }
+})
+
 /**
  * Wait for a site made in the same job to answer before signing in: its Workers can answer "not found" for a few
  * seconds after the deploy. Each route is asked every two seconds, thirty times at most.
+ *
+ * **Details**
+ *
+ * A request that fails or gets no answer in time counts as one of the asks: on a slow machine the first answer of a
+ * development server can take longer than one request waits. The routes share two minutes, which also holds any time a
+ * rate limit asks the seed to wait. The failure says what the site did last.
  *
  * @category programs
  */
 export const awaitSite = Effect.fnUntraced(function* (
   connection: SiteConnection
 ): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-  for (const route of readyRoutes) {
-    for (let remaining = foundingAsks - 1; ; remaining -= 1) {
-      const response = yield* exchange({
-        ...connection,
-        what: `Reaching ${route.path}`,
-        method: "GET",
-        path: route.path
-      })
-      if (route.ready(response.status)) break
-      if (remaining === 0) return yield* failed(`The site did not answer ${route.path} (HTTP ${response.status}).`)
-      yield* Effect.sleep("2 seconds")
-    }
-  }
+  const last = yield* Ref.make("The site did not answer.")
+  yield* Effect.forEach(readyRoutes, (route) => awaitRoute({ connection, route, last }), {
+    concurrency: 1,
+    discard: true
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: readyLimit,
+      orElse: () => Ref.get(last).pipe(Effect.map(failed), Effect.flip)
+    })
+  )
 })
 
 /**
