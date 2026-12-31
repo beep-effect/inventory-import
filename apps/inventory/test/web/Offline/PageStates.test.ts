@@ -160,6 +160,10 @@ describe("the page of a device without room for the last save", () => {
       const message = O.some("“late.csv” was not kept, because “shelf.csv” was saved first.")
       const noted = yield* page({ state: { draft, lastSaveOnly: true, message } })
       expect(noted).toContain("was saved first. This device has no room to save. This is your last save.")
+      // Breaks when a browser that takes no new files has no way to try again: the sentence tells the person to.
+      const closed = yield* page({ state: { draft, lastSaveOnly: true }, access: { noNewFiles: true } })
+      expect(closed).toContain("This is your last save. Free some space, then retry.")
+      expect(buttons(closed)).toContain("Retry")
       const roomy = yield* page({ state: { draft } })
       expect(buttons(roomy)).not.toContain("Retry")
     })
