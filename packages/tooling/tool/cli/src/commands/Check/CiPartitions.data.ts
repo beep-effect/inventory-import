@@ -209,6 +209,14 @@ const shortPackages = [
 ]
 // Workspaces outside the modeling folder that run with the modeling packages, so `rest-others` keeps within a runner.
 const movedToModeling = ["@beep/app-map", "@beep/file-processing", "@beep/langextract"]
+// Workspaces that run with the slowest modeling packages, whose runner has room for them. Beside them the tests of the
+// catalog's local store, which hold a runner for longest, had too little of its four cores.
+const movedToHeavyModeling = [
+  "@inventory/access-host",
+  "@inventory/catalog-host",
+  "@inventory/ontology",
+  "@beep/nlp-processing"
+]
 // A modeling package that runs with the drivers, whose runner has room for it.
 const movedToDrivers = ["@beep/epistemics"]
 const profiled = (job: PartitionReach.Profiled["job"]) => PartitionReach.cases.Profiled.make({ job })
@@ -262,7 +270,7 @@ export const previousPartitionNames: ReadonlyArray<{
   },
   {
     id: "rest-others",
-    ids: ["rest-others", "rest-modeling", "rest-short", "rest-app-companions"],
+    ids: ["rest-others", "rest-modeling", "rest-modeling-heavy", "rest-short", "rest-app-companions"],
     name: "Check, test and build (all but the two longest)"
   },
   {
@@ -407,7 +415,7 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "Check, test and build (the slowest modeling packages)",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
-      selection: PackageSelection.cases.Named.make({ packages: heavyModeling }),
+      selection: PackageSelection.cases.Named.make({ packages: [...heavyModeling, ...movedToHeavyModeling] }),
       extras: []
     }),
     // Few packages with long tests, and turbo may start the longest last. With one worker each, that one held the
@@ -451,6 +459,7 @@ export const partitions: ReadonlyArray<Partition> = [
           ...appCompanions,
           agentRecord,
           ...movedToModeling,
+          ...movedToHeavyModeling,
           ...shortPackages
         ],
         folders: [driversFolder, modelingFolder]
