@@ -35,7 +35,7 @@ import { readIndex, sessionMarker, withIndex } from "./Index.browser.ts"
 import { proveStorage } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
 import { ask, authorize, availableStorage, rehearsalOrigin, verifyProof } from "./Permission.browser.ts"
-import { prepareShell } from "./Shell.browser.ts"
+import { forgetOlderShells, prepareShell } from "./Shell.browser.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 import { Prepared } from "./values/Prepared.value.ts"
 
@@ -115,7 +115,7 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
   yield* resumeCleanup(O.some(claim.scope))
   const owner = yield* cleanupOwner({ email: view.email, account: claim.account })
   const persistent = yield* persistence
-  yield* prepareShell
+  const shell = yield* prepareShell
   const enrollment = Enrollment.make({ scope: claim.scope, grant: SecureRandom.uuidV4Unsafe() })
   const row = yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<Prepared, OfflineRefusal> {
@@ -130,7 +130,9 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
       return row
     })
   )
-  return { access: yield* activate(row), persistent }
+  const access = yield* activate(row)
+  yield* forgetOlderShells(shell)
+  return { access, persistent }
 })
 
 // The answer is saved while the row is still locked. A tab closed during the storage check keeps a viewer's pause. When

@@ -19,7 +19,8 @@ import { Offline } from "./Offline.screen.tsx"
 import "../index.css"
 
 O.map(browserWindow(), (page) => {
-  if (import.meta.env.MODE !== "offline-rehearsal" || page.location.hostname !== "127.0.0.1") return
+  // The browser gives a service worker and the private files to a secure page only.
+  if (!page.isSecureContext) return
   O.map(O.fromNullOr(page.document.getElementById("root")), (root) => {
     ReactDOMClient.createRoot(root).render(
       <RegistryContext value={localRegistry}>
