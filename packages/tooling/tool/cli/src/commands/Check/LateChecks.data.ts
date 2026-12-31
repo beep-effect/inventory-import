@@ -143,7 +143,8 @@ const beforeWeek = [
   ["A sample of the catalog model's mutants", 0],
   ["Check, test and build of the short packages", 0],
   ["The search of the access model", 0],
-  ["The CLI's tests, the third of three sets", 0]
+  ["The CLI's tests, the third of three sets", 0],
+  ["The app's tests of the page", 0]
 ] as const
 
 /**

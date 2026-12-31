@@ -399,6 +399,7 @@ describe("what a job is to a change", () => {
     const cases: ReadonlyArray<readonly [string, PartitionId, O.Option<string>]> = [
       ["Check, test and build of the app and the longest tests", "rest-app-companions", O.some("turbo-runs-rest-app")],
       ["Check, test and build of the app and the longest tests", "rest-agent-record", O.some("turbo-runs-rest-app")],
+      ["Check, test and build of the app and the longest tests", "app-tests-second", O.some("turbo-runs-rest-app")],
       ["Check, test and build of the app and the longest tests", "rest-short", O.some("turbo-runs-rest-app")],
       [
         "Check, test and build of the app's companions and github-actions",
