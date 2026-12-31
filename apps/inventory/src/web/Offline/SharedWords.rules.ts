@@ -38,6 +38,7 @@ import {
   lateWords,
   sharedOnceOn,
   sharedOnceResumed,
+  staysHere,
   uploadKeyReused
 } from "./SharedWords.data.ts"
 import { unsettled } from "./Sharing.rules.ts"
@@ -327,10 +328,13 @@ export const sharingSentence = (input: {
   readonly state: SharingState
   /** Whether the file was chosen under the words that it will be shared, and nothing said otherwise since. */
   readonly told: boolean
+  /** Whether nobody knows any more what was said beside the file choice. No cause is given then. */
+  readonly promiseLost: boolean
 }): string => {
-  const { offered, paused, sending, state, told } = input
+  const { offered, paused, promiseLost, sending, state, told } = input
   if (!offered) return offSentence({ paused, state, told })
-  if (staysPrivate({ state, told })) return `${chosenUnshared}${paused ? changesPaused : howToShare}`
+  if (staysPrivate({ state, told }))
+    return `${promiseLost ? staysHere : chosenUnshared}${paused ? changesPaused : howToShare}`
   if (paused) return pausedSentence(state)
   return SharingState.match(state, {
     Private: () =>

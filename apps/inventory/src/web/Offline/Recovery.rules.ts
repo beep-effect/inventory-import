@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -36,8 +37,10 @@ export type Recovery = Data.TaggedEnum<{
  *
  * **Details**
  *
- * `Repair` is a draft that the record does not name. `Finish` is a copy let go on purpose whose page stopped before it
- * forgot the file. `Lost` is a draft the browser cleared, and only the person ends that state.
+ * `Repair` is a draft that the record does not name yet: it names none, or a file that was never saved as a draft. The
+ * draft is the saved work, so it wins. `Mismatch` is a record that names another saved draft. `Finish` is a copy let go
+ * on purpose whose page stopped before it forgot the file. `Lost` is a draft the browser cleared, and only the person
+ * ends that state.
  *
  * @category constructors
  */
@@ -45,6 +48,7 @@ export const Recovery = Data.taggedEnum<Recovery>()
 
 /**
  * A draft the browser cleared: which one, the name of its file, and the online import that has it where it was shared.
+ * No import once it was `removed` online, for then the server has nothing of the work either.
  *
  * @category models
  */
@@ -52,6 +56,7 @@ export interface LostDraft {
   readonly draftId: string
   readonly fileName: O.Option<string>
   readonly importId: O.Option<ImportId>
+  readonly removed: boolean
 }
 
 export type Question = Data.TaggedEnum<{
@@ -83,20 +88,23 @@ interface Found {
   readonly draft: O.Option<Draft>
 }
 
-const withDraft = ({ draft, row }: { readonly draft: Draft; readonly row: Prepared }): Recovery =>
-  O.match(row.file, {
-    onNone: () => Recovery.Repair({ draft }),
-    // The record names another file, so neither may be touched.
-    onSome: (id) => (id === draft.source.id ? Recovery.Open({ draft }) : Recovery.Mismatch())
-  })
+const withDraft = ({ draft, row }: { readonly draft: Draft; readonly row: Prepared }): Recovery => {
+  if (O.contains(row.file, draft.source.id)) return Recovery.Open({ draft })
+  // A revision is the mark of another saved draft, so neither may be touched.
+  return O.isSome(row.file) && O.isSome(row.revision) ? Recovery.Mismatch() : Recovery.Repair({ draft })
+}
 
 const withoutDraft = (input: Pick<Found, "file" | "row"> & { readonly draftId: string }): Recovery => {
   const { draftId, file, row } = input
   if (row.leaving) return Recovery.Finish({ draftId })
   if (O.isSome(row.revision)) {
-    const importId = O.map(row.handover, (known) => known.importId)
+    const removed = O.exists(row.handover, (known) => known.removed)
+    const importId = row.handover.pipe(
+      O.filter(() => !removed),
+      O.map((known) => known.importId)
+    )
     const fileName = O.orElse(row.fileName, () => O.map(file, ({ name }) => name))
-    return Recovery.Lost({ lost: { draftId, fileName, importId } })
+    return Recovery.Lost({ lost: { draftId, fileName, importId, removed } })
   }
   return O.match(file, {
     onNone: () => Recovery.FileGone({ draftId }),
@@ -110,7 +118,7 @@ const withoutDraft = (input: Pick<Found, "file" | "row"> & { readonly draftId: s
  * **Gotchas**
  *
  * Another tab may write between the reads of the three stores. Read the database once more, after the record, before
- * believing `Repair` or `Lost`.
+ * believing `Repair`, `Mismatch` or `Lost`: {@link isDoubtful} names them.
  *
  * @category getters
  */
@@ -121,6 +129,22 @@ export const recover = ({ draft, file, row }: Found): Recovery => {
     onSome: (draftId) => withoutDraft({ draftId, file, row })
   })
 }
+
+/**
+ * Whether an answer may only be the trace of another tab that wrote between two reads. Then the database is read again.
+ *
+ * @category predicates
+ */
+export const isDoubtful = Recovery.$match({
+  Nothing: () => false,
+  Finish: () => false,
+  Open: () => false,
+  Repair: () => true,
+  ReadFile: () => false,
+  FileGone: () => false,
+  Lost: () => true,
+  Mismatch: () => true
+})
 
 /**
  * What the page says of a worker that could not open the saved work, or stopped serving it.
@@ -144,6 +168,16 @@ export const whyFailed = (input: {
   if (!Command.guards.Read(command)) return OfflineRefusal.make({ reason: "Save" })
   return OfflineRefusal.make({ reason: because === "Full" ? "Full" : "Unopened" })
 }
+
+/**
+ * How the page puts a question: its heading, and what a screen reader is told once it appears.
+ *
+ * @category formatting
+ */
+export const questionHeading: (asks: Question) => string = Question.$match({
+  Sheet: () => "Which sheet has your items?",
+  Lost: () => "Your browser cleared this draft"
+})
 
 const withRows = (sheets: ReadonlyArray<SheetSummary>) => A.filter(sheets, ({ rowCount }) => rowCount > 0)
 
@@ -173,6 +207,46 @@ export const sheetInstead = ({ problem, sheets }: RefusedFile): O.Option<SheetQu
     O.map((all) => ({ fileName: problem.fileName, sheets: withRows(all), suggested: O.none<string>() })),
     O.filter((left) => left.sheets.length > 1)
   )
+
+/**
+ * What the page says of an unread file that gave way to the draft another tab saved first.
+ *
+ * @category formatting
+ */
+export const savedFirst = (input: { readonly dropped: O.Option<string>; readonly saved: string }): string => {
+  const dropped = O.match(input.dropped, { onNone: () => "The other file", onSome: (name) => `“${name}”` })
+  return `${dropped} was not kept, because “${input.saved}” was saved first.`
+}
+
+/**
+ * What the page says of a file that another tab let go while this one still read it.
+ *
+ * @category formatting
+ */
+export const letGoElsewhere = (fileName: string): string => `“${fileName}” was not kept: another tab let it go.`
+
+/**
+ * The refusal of a file that is gone from this device. It always ends in choosing the file again.
+ *
+ * @category getters
+ */
+export const chooseAgain = (problem: FileProblem): FileProblem =>
+  /choose/iu.test(problem.todo)
+    ? problem
+    : FileProblem.make(Struct.assign(problem, { todo: `${problem.todo} Then choose the file again.` }))
+
+/**
+ * What the page says of a file that was changed, moved or deleted after the person chose it.
+ *
+ * @category getters
+ */
+export const movedFile = (fileName: string) =>
+  FileProblem.make({
+    kind: "Incomplete",
+    fileName,
+    problem: `"${fileName}" was moved or changed since you chose it.`,
+    todo: "Choose the file again."
+  })
 
 /**
  * What the page says of a file it could not save, before or after its rows were read. Both ask for the file again, for

@@ -40,8 +40,8 @@ import { disable, resumeCleanup } from "./Cleanup.browser.ts"
 import { comparisonPace } from "./Comparing.data.ts"
 import { compareRound } from "./Comparing.rules.ts"
 import { recheck } from "./Enrollment.browser.ts"
-import type { Restored } from "./Files.browser.ts"
-import { forgetUnread, record, recordPress, recordSharing, restore, wasToldOfSharing } from "./Files.browser.ts"
+import type { PressedSheet, Restored } from "./Files.browser.ts"
+import { forgetUnread, record, recordPress, recordSharing, restore, savedRow } from "./Files.browser.ts"
 import { forgetResult, noteFound } from "./Handover.browser.ts"
 import { indexKey } from "./Index.data.ts"
 import { forgetCopy, letGo } from "./LettingGo.browser.ts"
@@ -49,7 +49,7 @@ import type { Operation, Owner, Saved } from "./Owner.browser.ts"
 import { connect, operation } from "./Owner.browser.ts"
 import type { Access } from "./Permission.browser.ts"
 import { authorize } from "./Permission.browser.ts"
-import { Question } from "./Recovery.rules.ts"
+import { Question, savedFirst } from "./Recovery.rules.ts"
 import { readSharedImport } from "./SharedImport.browser.ts"
 import type { OmittedLine, Outcome } from "./SharedOutcome.rules.ts"
 import { confirmsOf, omittedLines, storedResult } from "./SharedOutcome.rules.ts"
@@ -113,6 +113,21 @@ export const sharing = Atom.make<O.Option<SharedDraft>>(O.none()).pipe(Atom.keep
 export const sharingTold = Atom.make(false).pipe(Atom.keepAlive)
 
 /**
+ * Whether nobody knows any more what the page said beside the choice of the file on screen. It stays private, and the
+ * page gives no cause for that.
+ *
+ * @category constants
+ */
+export const promiseLost = Atom.make(false).pipe(Atom.keepAlive)
+
+/**
+ * Whether the person has just left a question for the file choice, so that the keyboard goes there with them.
+ *
+ * @category constants
+ */
+export const questionLeft = Atom.make(false).pipe(Atom.keepAlive)
+
+/**
  * Whether this page's worker may send now. It names whom it sends for only after the server answered this page, and
  * nothing leaves a disconnected browser.
  *
@@ -155,13 +170,19 @@ const run = (program: Effect.Effect<void>) => {
   pageRuntime().runFork(program)
 }
 
+/** A save that another tab or the worker told of. Each file counts its own revisions. */
+interface Notice {
+  readonly file: string
+  readonly revision: number
+}
+
 let live = O.none<Owner>()
 let watching = O.none<Enrollment>()
 // Never put an unsaved command in the locked view or persistent storage.
 let waiting = O.none<{ readonly scope: string; readonly action: Operation }>()
 // The grant the server answered for since this page was opened. Another one may show the draft, and sends nothing.
 let checked = O.none<string>()
-let notified = O.none<number>()
+let notified = O.none<Notice>()
 // A pause another tab saved under this page's grant. Only a new grant can end it.
 let pausedElsewhere = false
 let takeover = false
@@ -171,6 +192,8 @@ let askedToShare = false
 // What this browser's pages know of the shared import, and the last opening of it this page reported to the worker.
 let handover: Prepared["handover"] = O.none()
 let askedOpening = 0
+// The file that all this page knows of a shared import belongs to.
+let about = O.none<string>()
 // The server answered this page's own check, and the connection was not lost since.
 let reachable = false
 // The network came back while a cell held typed text. A check opens the page again, and the text would go with it.
@@ -206,6 +229,7 @@ const retire = () => {
   askedToShare = false
   handover = O.none()
   askedOpening = 0
+  about = O.none()
   reachable = false
   recheckDue = false
   offered = false
@@ -222,6 +246,8 @@ const retire = () => {
   localRegistry.set(sending, false)
   localRegistry.set(sharing, O.none())
   localRegistry.set(sharingTold, false)
+  localRegistry.set(promiseLost, false)
+  localRegistry.set(questionLeft, false)
   localRegistry.set(removedOnline, false)
   localRegistry.set(kept, O.none())
 }
@@ -359,22 +385,58 @@ const stillUnsaved = ({ draft, retry }: { readonly draft: O.Option<Draft>; reado
       O.exists(draft, (saved) => saved.source.id === command.id && saved.revision === command.revision)
   )
 
-/** Forgets the sharing of a copy that is gone, and says so. A draft that is there ends the Result of the last one. */
-const settleShared = ({ asks, draft }: Pick<Restored, "asks" | "draft">): O.Option<string> => {
-  if (O.isSome(draft)) {
-    if (O.exists(localRegistry.get(outcome), ({ gone }) => gone)) forgetOutcome()
-    return O.none()
+const lostOf = (asks: O.Option<Question>) => O.filter(asks, Question.$is("Lost"))
+const askedNow = () => O.flatMap(workspace(), ({ asks }) => asks)
+
+/** The file on screen: that of the draft, or the one a question is about. */
+const fileOf = ({ asks, draft }: Pick<Restored, "asks" | "draft">) =>
+  draft.pipe(
+    O.map(({ source }) => source.id),
+    O.orElse(() => O.map(asks, ({ draftId }) => draftId))
+  )
+
+/**
+ * Forgets the sharing of a file that made way for another, whose own record tells how it stands. A draft that is there
+ * ends the Result of the last one.
+ */
+const settleAnother = (input: { readonly restored: Restored; readonly row: O.Option<Prepared> }) => {
+  const { restored, row } = input
+  const now = fileOf(restored)
+  if (O.isSome(now) && !Eq.equals(now, about)) {
+    if (O.isSome(about)) forgetShared()
+    row.pipe(
+      O.flatMap((entry) => entry.handover),
+      showHandover
+    )
+    wasShared = O.isSome(handover) || O.exists(shared(), (record) => O.isSome(importOf(record)))
   }
-  if (O.isSome(asks) || !wasShared) return O.none()
-  forgetShared()
-  return O.some(copyGoneNote)
+  about = now
+  if (O.isSome(restored.draft) && O.exists(localRegistry.get(outcome), ({ gone }) => gone)) forgetOutcome()
+}
+
+/** Forgets the sharing of a copy that is gone, and says so. Nothing is said once a cleared draft was acknowledged. */
+const settleGone = (restored: Restored): O.Option<string> => {
+  if (O.isSome(fileOf(restored))) return O.none()
+  const wasLost = askedNow().pipe(lostOf, O.isSome)
+  const isGone = wasShared && !wasLost
+  if (wasShared) forgetShared()
+  return O.liftPredicate(copyGoneNote, () => isGone)
+}
+
+/** The workbook this page asked about, where another tab saved a draft before a sheet was chosen. */
+const givenUp = ({ draft }: Restored): O.Option<string> => {
+  const asked = askedNow()
+  if (O.isNone(asked) || O.isNone(draft) || !Question.$is("Sheet")(asked.value)) return O.none()
+  const { draftId, fileName } = asked.value
+  const { id, start } = draft.value.source
+  return O.liftPredicate(savedFirst({ dropped: O.some(fileName), saved: start.head.fileName }), () => draftId !== id)
 }
 
 const read = (input: {
   readonly owner: Owner
   readonly access: Access
   readonly file: O.Option<File>
-  readonly sheet: O.Option<string>
+  readonly sheet: O.Option<PressedSheet>
   readonly retry: O.Option<Operation>
 }) => {
   const token = generation
@@ -384,7 +446,7 @@ const read = (input: {
   }
   return restore({ ...input, progress }).pipe(
     Effect.bindTo("restored"),
-    Effect.bind("told", () => wasToldOfSharing),
+    Effect.bind("saved", () => savedRow),
     // Only the kind of failure. A file's name and its cells stay out of every log.
     Effect.tapError((error) =>
       Effect.logDebug("The page did not open the saved work.").pipe(
@@ -398,15 +460,25 @@ const read = (input: {
           publish({ access, draft: O.none(), message: O.some(error.problem + " " + error.todo) })
         } else hide(error)
       },
-      onSuccess: ({ restored, told }) => {
+      onSuccess: ({ restored, saved }) => {
         if (token !== generation) return
         const { asks, draft, note } = restored
+        const file = fileOf(restored)
+        const row = O.filter(saved, (entry) => O.isSome(file) && Eq.equals(entry.file, file))
         const retry = stillUnsaved({ retry: input.retry, draft })
         waiting = O.none()
-        localRegistry.set(sharingTold, told)
+        localRegistry.set(
+          sharingTold,
+          O.exists(row, (entry) => entry.sharingTold)
+        )
+        localRegistry.set(
+          promiseLost,
+          O.exists(row, (entry) => entry.promiseLost)
+        )
+        settleAnother({ restored, row })
         keepReport({ expected: access.row.enrollment, read: true })
         const unsaved = O.map(retry, () => "Not saved. Your last change is still in this tab.")
-        const message = O.firstSomeOf([settleShared(restored), note, unsaved])
+        const message = O.firstSomeOf([settleGone(restored), note, givenUp(restored), unsaved])
         const lastSaveOnly = O.isSome(draft) && owner.access() === "Reading"
         show(View.Workspace({ access: accessNow(access), asks, draft, message, lastSaveOnly, busy: false, retry }))
         nameOmitted()
@@ -417,12 +489,20 @@ const read = (input: {
   )
 }
 
+// A record keeps the revision of a cleared draft, and reading it once more finds nothing new.
+const isOnScreen = (input: { readonly next: Notice; readonly state: Pick<Restored, "asks" | "draft"> }) => {
+  const { next, state } = input
+  const lost = lostOf(state.asks)
+  if (O.exists(lost, ({ draftId }) => draftId === next.file)) return true
+  return O.exists(state.draft, ({ revision, source }) => source.id === next.file && revision >= next.revision)
+}
+
 // Re-read through the owner after takeover or a later revision. A notification alone cannot put a row on screen.
 const refresh = (): void => {
   const held = workspace()
   if (O.isNone(held) || held.value.busy || O.isSome(held.value.retry) || O.isNone(live)) return
-  const { draft, access } = held.value
-  const newer = O.exists(notified, (revision) => !O.exists(draft, (own) => own.revision >= revision))
+  const { access } = held.value
+  const newer = O.exists(notified, (next) => !isOnScreen({ next, state: held.value }))
   notified = O.none()
   if (!takeover && !newer) return
   takeover = false
@@ -430,8 +510,8 @@ const refresh = (): void => {
   run(read({ owner: live.value, access, file: O.none(), sheet: O.none(), retry: O.none() }))
 }
 
-const notice = (revision: number) => {
-  if (!O.exists(notified, (seen) => seen >= revision)) notified = O.some(revision)
+const notice = (next: Notice) => {
+  if (!O.exists(notified, (seen) => seen.file === next.file && seen.revision >= next.revision)) notified = O.some(next)
   refresh()
 }
 
@@ -510,6 +590,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     const { enrollment } = access.row
     if (mode !== "Local") checked = O.some(enrollment.grant)
     watching = O.some(enrollment)
+    about = access.row.file
     showHandover(access.row.handover)
     pressedElsewhere = access.row.pressing
     wasShared = O.isSome(handover)
@@ -537,7 +618,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
         },
         changed: (draft) => {
           if (token !== generation || O.isNone(draft)) return
-          notice(draft.value.revision)
+          notice({ file: draft.value.source.id, revision: draft.value.revision })
         }
       }
     })
@@ -597,6 +678,7 @@ export const chooseFile = (file: File) => {
   withoutDraft().pipe(
     O.filter(({ state }) => state.access.editable && O.isNone(state.asks)),
     O.map(({ owner, state }) => {
+      localRegistry.set(questionLeft, false)
       show(View.Workspace({ ...state, busy: true, message: O.none() }))
       run(read({ owner, access: state.access, file: O.some(file), sheet: O.none(), retry: O.none() }))
     })
@@ -610,23 +692,27 @@ export const chooseFile = (file: File) => {
  */
 export const readSheet = (sheet: string) => {
   withoutDraft().pipe(
-    O.filter(({ state }) => state.access.editable && O.exists(state.asks, Question.$is("Sheet"))),
-    O.map(({ owner, state }) => {
+    O.filter(({ state }) => state.access.editable),
+    O.bind("asked", ({ state }) => O.filter(state.asks, Question.$is("Sheet"))),
+    O.map(({ asked, owner, state }) => {
+      const pressed = O.some({ draftId: asked.draftId, name: sheet })
       show(View.Workspace({ ...state, busy: true, message: O.none() }))
-      run(read({ owner, access: state.access, file: O.none(), sheet: O.some(sheet), retry: O.none() }))
+      run(read({ owner, access: state.access, file: O.none(), sheet: pressed, retry: O.none() }))
     })
   )
 }
 
 /**
  * Leaves a question by the person's own press: the unread workbook is let go, or a cleared draft is acknowledged. Only
- * then does the record forget it, and another file can be chosen.
+ * then does the record forget it, and another file can be chosen. A member who may not edit cannot choose one, so an
+ * unread workbook stays.
  *
  * @category programs
  */
 export const leaveQuestion = () => {
   withoutDraft().pipe(
     O.bind("asked", ({ state }) => state.asks),
+    O.filter(({ asked, state }) => state.access.editable || Question.$is("Lost")(asked)),
     O.map(({ asked, owner, state }) => {
       const { access } = state
       const expected = access.row.enrollment
@@ -634,13 +720,20 @@ export const leaveQuestion = () => {
       show(View.Workspace({ ...state, busy: true, message: O.none() }))
       const forget = Question.$match(asked, {
         Lost: ({ draftId }) => Effect.asVoid(forgetCopy({ expected, draftId })),
-        Sheet: ({ draftId }) => forgetUnread({ expected, draftId })
+        // Another tab has read it meanwhile, so its draft is opened instead.
+        Sheet: ({ draftId }) =>
+          forgetUnread({ expected, draftId }).pipe(
+            Effect.catchIf(
+              ({ reason }) => reason === "Busy",
+              () => Effect.void
+            )
+          )
       })
       run(
         forget.pipe(
           Effect.andThen(
             Effect.sync(() => {
-              if (token === generation) forgetShared()
+              if (token === generation) localRegistry.set(questionLeft, true)
             })
           ),
           Effect.andThen(
@@ -1119,6 +1212,15 @@ const notePress = (isPressing: boolean) => {
   pressedElsewhere = isPressing
 }
 
+/** Whether another tab let go of the copy, or acknowledged the cleared draft, that this page still shows. */
+const isLeftElsewhere = ({ file }: Prepared) =>
+  O.exists(
+    workspace(),
+    ({ asks, draft }) =>
+      (O.isNone(file) && O.isSome(draft)) ||
+      O.exists(asks, (asked) => Question.$is("Lost")(asked) && !O.contains(file, asked.draftId))
+  )
+
 const observeIndex = (value: O.Option<string>) => {
   const latest = O.flatMap(value, OfflineIndex.Text.decodeOption)
   const same = O.flatMap(latest, selected)
@@ -1134,17 +1236,17 @@ const observeIndex = (value: O.Option<string>) => {
     pausedElsewhere = true
     O.map(workspace(), (state) => show(View.Workspace({ ...state, access: accessNow(state.access) })))
   }
+  // What the record says of another file is shown once that file is.
   same.pipe(
-    O.flatMap((row) => row.handover),
-    showHandover
+    O.filter(({ file }) => Eq.equals(file, about)),
+    O.map((row) => showHandover(row.handover))
   )
-  // Another tab let the copy go. This one may still show it.
-  if (O.exists(same, (row) => O.isNone(row.file)) && O.exists(workspace(), ({ draft }) => O.isSome(draft))) {
+  if (O.exists(same, isLeftElsewhere)) {
     takeover = true
     refresh()
   }
   same.pipe(
-    O.flatMap((row) => row.revision),
+    O.flatMap(({ file, revision }) => O.all({ file, revision })),
     O.map(notice)
   )
   same.pipe(

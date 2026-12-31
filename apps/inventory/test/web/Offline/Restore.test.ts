@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -36,7 +37,13 @@ const late = Effect.fail(OfflineRefusal.make({ reason: "Busy" }))
 const nothing: Answer = () => Effect.succeedNone
 
 /** A worker that answers each read with the next of these, and gives a first save no answer in time. */
-const worker = (input: { readonly device: Device; readonly answers: ReadonlyArray<Answer> }) => {
+const worker = (input: {
+  readonly device: Device
+  readonly answers: ReadonlyArray<Answer>
+  /** Whether a first save that is sent once more is answered in time. */
+  readonly savesAgain?: true
+}) => {
+  const stages = MutableRef.make<ReadonlyArray<string>>([])
   const reads = MutableRef.make(0)
   const staged = MutableRef.make(O.none<Draft>())
   const { enrollment } = O.getOrThrow(input.device.row())
@@ -52,17 +59,19 @@ const worker = (input: { readonly device: Device; readonly answers: ReadonlyArra
       kept: O.none()
     })
   // Lazy as the page's own send is, so that a retry asks again.
-  const send = Effect.fnUntraced(function* ({ command }: Operation): Effect.fn.Return<Saved, OfflineRefusal> {
+  const send = Effect.fnUntraced(function* ({ command, id }: Operation): Effect.fn.Return<Saved, OfflineRefusal> {
     if (Command.guards.Stage(command)) {
       const { source } = command
       MutableRef.set(staged, O.some(Draft.make({ source, reviewing: false, revision: 0, pending: [], redo: [] })))
-      return yield* late
+      MutableRef.update(stages, A.append(id))
+      if (input.savesAgain !== true || MutableRef.get(stages).length === 1) return yield* late
+      return staged.pipe(MutableRef.get, saved)
     }
     const read = MutableRef.getAndUpdate(reads, Num.increment)
     const answer = pipe(input.answers, A.get(read), O.getOrThrow)
     return yield* staged.pipe(MutableRef.get, answer, Effect.map(saved))
   })
-  return { owner: { send }, reads }
+  return { owner: { send }, reads, stages }
 }
 
 /** Opens what the browser keeps, or this file, with the page's own code on the device that is open now. */
@@ -98,5 +107,36 @@ it.live(
     const { owner, reads } = worker({ device, answers: [nothing, () => Effect.succeed(kept)] })
     const restored = yield* opens({ owner, file: O.none() })
     expect([restored.draft, restored.asks, MutableRef.get(reads)]).toEqual([kept, O.none(), 2])
+  })
+)
+
+const yard = () => O.some(new File(["sku\nA-1\n"], "yard.csv"))
+/** The ids under which the first save went out. The worker carries out one id once. */
+const sentAs = ({ stages }: ReturnType<typeof worker>) => {
+  const ids = MutableRef.get(stages)
+  return { times: ids.length, ids: HashSet.size(HashSet.fromIterable(ids)) }
+}
+
+// Breaks when a save that was refused after the wait locks the page, or is tried for ever: the file would block it.
+it.live(
+  "lets the file go when a late first save saved nothing, twice",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Restored> {
+    const device = yield* openDevice({ empty: true })
+    const busy = worker({ device, answers: [nothing, nothing, nothing] })
+    const problem = yield* opens({ owner: busy.owner, file: yard() }).pipe(Effect.flip)
+    expect(problem).toMatchObject({ kind: "Incomplete", todo: "Free some space, then choose the file again." })
+    expect([sentAs(busy), device.erased.length]).toEqual([{ times: 2, ids: 1 }, 1])
+    expect(O.exists(device.row(), ({ file }) => O.isNone(file))).toBe(true)
+  })
+)
+
+// Breaks when the second try is left out: a long file would be let go although it fits.
+it.live(
+  "keeps the draft of a late first save that is saved at the second try",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
+    const device = yield* openDevice({ empty: true })
+    const slow = worker({ device, answers: [nothing, nothing], savesAgain: true })
+    const restored = yield* opens({ owner: slow.owner, file: yard() })
+    expect([O.isSome(restored.draft), sentAs(slow), device.erased]).toEqual([true, { times: 2, ids: 1 }, []])
   })
 )

@@ -88,6 +88,7 @@ const statusOf = ({ runtime }: Tab) =>
     sharingSentence({
       offered: access.sharing,
       paused: access.paused,
+      promiseLost: runtime.localRegistry.get(runtime.promiseLost),
       sending: runtime.localRegistry.get(runtime.sending),
       state: SharingState.cases.Private.make({}),
       told: runtime.localRegistry.get(runtime.sharingTold)

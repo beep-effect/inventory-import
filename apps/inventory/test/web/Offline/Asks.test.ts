@@ -6,8 +6,8 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
@@ -50,16 +50,16 @@ describe("the sheet question", () => {
     expect(buttons(html)).toEqual(["Read this sheet", "Read this sheet", "Choose another file"])
   })
 
-  // Breaks when a viewer can press what the page would ignore.
-  it("reads no sheet for a member who may not edit", () => {
-    expect(buttons(drawn({ asks, editable: false }))).toEqual(["Choose another file"])
+  // Breaks when a viewer can press what the page would ignore, or lets a workbook go that they cannot choose again.
+  it("reads and leaves no workbook for a member who may not edit", () => {
+    expect(buttons(drawn({ asks, editable: false }))).toEqual([])
   })
 })
 
 describe("a draft the browser cleared", () => {
   // Breaks when the page names no file, or claims that the server has work it never got.
   it("is named, with what the server has of it", () => {
-    const lost = { draftId: "one", fileName: O.some("yard.csv") }
+    const lost = { draftId: "one", fileName: O.some("yard.csv"), removed: false }
     const unshared = drawn({ asks: Question.Lost({ ...lost, importId: O.none() }) })
     expect(unshared).toContain("The work on “yard.csv” is no longer on this device.")
     expect(unshared).toContain("The server has no copy of work that was not shared.")
@@ -68,17 +68,48 @@ describe("a draft the browser cleared", () => {
     expect(shared).toContain("The server has no copy of a change that was not shared.")
     expect(shared).toMatch(/<a [^>]*href="[^"]*review"/u)
   })
+
+  // Breaks when an import that is gone is still said to have the work: the person would throw the original file away.
+  it("asks for the original file once its import was removed online", () => {
+    const lost = { draftId: "one", fileName: O.some("yard.csv"), removed: true, importId: O.none() }
+    const html = drawn({ asks: Question.Lost(lost) })
+    expect(html).toContain("The shared import was removed online, so the server has no copy of it either.")
+    expect(html).toContain("Choose the original file to start again.")
+  })
+
+  // Breaks when a member without edit access is sent to a file choice they cannot use, or cannot leave the question.
+  it("tells a viewer that a new start needs edit access, and lets them acknowledge", () => {
+    const lost = { draftId: "one", fileName: O.none(), removed: false, importId: O.none() }
+    const html = drawn({ asks: Question.Lost(lost), editable: false })
+    expect(html).toContain("Starting again needs the original file and edit access.")
+    expect(buttons(html)).toEqual(["I understand"])
+  })
 })
 
 describe("a page that stays closed", () => {
-  const retry = ["Cleanup", "Storage", "NotUpgraded", "Unopened", "Full"] as const
-  const check = ["Locked", "Expired", "Clock", "Changed", "Renewed", "Offline"] as const
-  const neither = ["Newer", "Unprepared", "Removed"] as const
+  // Every reason is named here, so that a new one cannot be left without a way out unnoticed.
+  const offers: Record<OfflineRefusal["reason"], ReadonlyArray<string>> = {
+    Cleanup: ["Retry"],
+    Storage: ["Retry"],
+    NotUpgraded: ["Retry"],
+    Unopened: ["Retry"],
+    Full: ["Retry"],
+    Save: ["Retry"],
+    Busy: ["Retry"],
+    Locked: ["Check access online"],
+    Expired: ["Check access online"],
+    Clock: ["Check access online"],
+    Changed: ["Check access online"],
+    Renewed: ["Check access online"],
+    Offline: ["Check access online"],
+    Newer: [],
+    Unprepared: [],
+    Removed: []
+  }
 
-  // Breaks when a reason offers a button that cannot help.
+  // Breaks when a reason offers a button that cannot help, or none where one would.
   it("offers only what can open it again", () => {
-    expect(A.map(retry, (reason) => buttons(locked(reason)))).toEqual(A.map(retry, () => ["Retry"]))
-    expect(A.map(check, (reason) => buttons(locked(reason)))).toEqual(A.map(check, () => ["Check access online"]))
-    expect(A.map(neither, (reason) => buttons(locked(reason)))).toEqual(A.map(neither, () => []))
+    const drawnFor = R.map(offers, (_, reason) => buttons(locked(reason)))
+    expect(drawnFor).toEqual(offers)
   })
 })

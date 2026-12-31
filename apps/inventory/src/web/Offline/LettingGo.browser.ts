@@ -71,6 +71,7 @@ export const forgetCopy = (input: {
           file: O.none<string>(),
           fileName: O.none<string>(),
           sharingTold: false,
+          promiseLost: false,
           revision: O.none<number>(),
           sharedFile: O.none<string>(),
           handover: O.none(),

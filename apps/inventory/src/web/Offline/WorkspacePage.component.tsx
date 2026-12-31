@@ -32,6 +32,8 @@ import {
   forgetWorkspace,
   kept,
   openWorkspace,
+  promiseLost,
+  questionLeft,
   removedOnline,
   resumeSharing,
   say,
@@ -40,6 +42,7 @@ import {
   sharing,
   sharingTold
 } from "./Offline.runtime.ts"
+import { Question, questionHeading } from "./Recovery.rules.ts"
 import { SharedChoices } from "./SharedChoices.component.tsx"
 import { SharedOutcome } from "./SharedOutcome.component.tsx"
 import {
@@ -63,29 +66,38 @@ function saveMessage(input: Workspace & { readonly shared: O.Option<SharedDraft>
   return chooseNote
 }
 
+/** The ways on after a save that did not happen. None while the page works. */
+function SaveAgain({ state }: { readonly state: Workspace }) {
+  const { access, busy, lastSaveOnly, retry } = state
+  if (busy) return null
+  if (O.isSome(retry))
+    return (
+      <>
+        <Button size="sm" disabled={!access.editable} onClick={() => send(retry.value)}>
+          Retry save
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => openWorkspace("Local")}>
+          Reopen last save
+        </Button>
+      </>
+    )
+  return lastSaveOnly ? (
+    <Button size="sm" variant="outline" onClick={() => openWorkspace("Local")}>
+      Retry
+    </Button>
+  ) : null
+}
+
 function SaveStatus({ state }: { readonly state: Workspace }) {
-  const { access, retry, busy, lastSaveOnly } = state
+  const { asks, busy } = state
   const shared = useAtomValue(sharing)
   const unchanged = useAtomValue(kept)
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 pt-3 text-sm sm:px-9" role="status">
       {saveMessage({ ...state, shared })}
+      {O.isSome(asks) && !busy ? <span className="sr-only">{questionHeading(asks.value)}</span> : null}
       {O.isSome(unchanged) ? <span>{keptWords[unchanged.value]}</span> : null}
-      {O.isSome(retry) && !busy ? (
-        <>
-          <Button size="sm" disabled={!access.editable} onClick={() => send(retry.value)}>
-            Retry save
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => openWorkspace("Local")}>
-            Reopen last save
-          </Button>
-        </>
-      ) : null}
-      {lastSaveOnly && O.isNone(retry) && !busy ? (
-        <Button size="sm" variant="outline" onClick={() => openWorkspace("Local")}>
-          Retry
-        </Button>
-      ) : null}
+      <SaveAgain state={state} />
     </div>
   )
 }
@@ -131,22 +143,47 @@ function ImportRemoved({ state: { access, busy } }: { readonly state: Workspace 
   )
 }
 
+/** Before there is a draft a pause holds back the file choice, and the same press ends it. */
+function ChoicePaused({ busy }: Pick<Workspace, "busy">) {
+  return (
+    <>
+      <span>{changesPaused}</span>
+      <Resume busy={busy} sends={false} />
+    </>
+  )
+}
+
 /** Where the draft is, who sees it, and the way to resume or to the online Review. */
 function SharingStatus({ state }: { readonly state: Workspace }) {
   const { access, busy, draft } = state
   const now = stateOf(useAtomValue(sharing))
   const canSend = useAtomValue(sending)
   const told = useAtomValue(sharingTold)
-  if (access.sharing && O.isNone(draft)) return null
+  const isUnknown = useAtomValue(promiseLost)
+  if (access.sharing && O.isNone(draft)) return access.paused ? <ChoicePaused busy={busy} /> : null
   return (
     <>
       <span>
-        {sharingSentence({ offered: access.sharing, paused: access.paused, sending: canSend, state: now, told })}
+        {sharingSentence({
+          offered: access.sharing,
+          paused: access.paused,
+          promiseLost: isUnknown,
+          sending: canSend,
+          state: now,
+          told
+        })}
       </span>
       {access.sharing && access.paused ? <Resume busy={busy} sends={!staysPrivate({ state: now, told })} /> : null}
       {SharingState.guards.Shared(now) ? <SharedImport importId={now.importId} offered={access.sharing} /> : null}
     </>
   )
+}
+
+/** Nothing of sharing is said of a draft the browser cleared: the question tells what is left of it, and where. */
+function Standing({ state }: { readonly state: Workspace }) {
+  const removed = useAtomValue(removedOnline)
+  if (O.exists(state.asks, Question.$is("Lost"))) return null
+  return removed ? <ImportRemoved state={state} /> : <SharingStatus state={state} />
 }
 
 /** The way to remove this organization's offline work, once the person has read what goes and what stays. */
@@ -182,6 +219,7 @@ function TurnOffAccess({ busy }: Pick<Workspace, "busy">) {
 /** The choice of a file until there is a draft, then the draft. */
 function DraftOrUpload({ state }: { readonly state: Workspace }) {
   const { access, asks, draft, retry, busy } = state
+  const hasLeft = useAtomValue(questionLeft)
   if (O.isSome(asks)) return <Asks asks={asks.value} busy={busy} editable={access.editable} />
   return O.isNone(draft) ? (
     <OfflineUpload
@@ -189,6 +227,7 @@ function DraftOrUpload({ state }: { readonly state: Workspace }) {
       busy={busy}
       editable={access.editable}
       onProblem={say}
+      focused={hasLeft}
       note={access.sharing ? O.some(fileChoiceNote) : O.none()}
     />
   ) : (
@@ -218,13 +257,12 @@ export interface WorkspacePageProps {
  */
 export function WorkspacePage({ state }: WorkspacePageProps) {
   const { access, draft, retry, busy } = state
-  const removed = useAtomValue(removedOnline)
   return (
     <main className="flex h-dvh min-h-0 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3 text-sm sm:px-9">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <strong>Offline import</strong>
-          {removed ? <ImportRemoved state={state} /> : <SharingStatus state={state} />}
+          <Standing state={state} />
           {!access.editable ? <strong>Read only</strong> : null}
           <span className="text-muted-foreground">
             Access ends <Deadline at={access.deadline} />

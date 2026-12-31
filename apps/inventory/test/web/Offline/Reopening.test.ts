@@ -8,8 +8,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -17,14 +19,33 @@ import { afterEach, vi } from "vitest"
 
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
-import type { RefusedBecause, Request, UnopenedBecause } from "@inventory/catalog-local/Draft"
+import type { RefusedBecause, UnopenedBecause } from "@inventory/catalog-local/Draft"
 import { Command, Draft } from "@inventory/catalog-local/Draft"
 
 import { Question } from "../../../src/web/Offline/Recovery.rules.ts"
 import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { closeTabs, openDevice, openTab, readAs, typed } from "../support/device.ts"
-import { settle, until } from "../support/root.ts"
+import type { Tab } from "../support/offlinePage.ts"
+import {
+  chooses,
+  chosenFile,
+  empty,
+  isStage,
+  pageOf,
+  prepared,
+  questionOf,
+  refuses,
+  rest,
+  seen,
+  stages,
+  stored,
+  takes,
+  twoSheets,
+  whole
+} from "../support/offlinePage.ts"
+import { until } from "../support/root.ts"
 
 afterEach(() => {
   closeTabs()
@@ -32,67 +53,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-type Device = Effect.Success<ReturnType<typeof openDevice>>
-type Tab = Effect.Success<ReturnType<typeof openTab>>
-
 const row = RowId.make("row-2")
-const chosenFile = new File(["sku\nSHH-9574\n"], "yard.xlsx")
-/** Gives the page its turns where nothing may happen. */
-const rest = Effect.replicateEffect(settle, 20, { discard: true })
-const isStage = Command.guards.Stage
-const stages = ({ commands }: Device) => A.countBy(commands, isStage)
-const refuses = (input: {
-  readonly device: Device
-  readonly because: RefusedBecause
-  readonly which: (command: Request["command"]) => boolean
-}) => MutableRef.set(input.device.refuses, (command) => O.liftPredicate(input.because, () => input.which(command)))
-
-/** What the page shows in the place of the draft, and what it says beside it. */
-const seen = ({ runtime }: Tab) => {
-  const { localRegistry, view, View } = runtime
-  const nothingSaid = { says: O.none<string>(), retry: false, lastSaveOnly: false }
-  return View.$match(localRegistry.get(view), {
-    Opening: () => ({ ...nothingSaid, page: "Opening" }),
-    Locked: ({ problem }) => ({ ...nothingSaid, page: problem.reason }),
-    Workspace: ({ asks, draft, lastSaveOnly, message, retry }) => {
-      const withoutDraft = O.match(asks, { onNone: () => "File choice", onSome: () => "Question" })
-      const page = O.match(draft, { onNone: () => withoutDraft, onSome: () => "Draft" })
-      return { page, says: message, retry: O.isSome(retry), lastSaveOnly }
-    }
-  })
-}
-const pageOf = (tab: Tab) => seen(tab).page
-const questionOf = ({ runtime }: Tab) =>
-  runtime.View.$match(runtime.localRegistry.get(runtime.view), {
-    Opening: () => O.none(),
-    Locked: () => O.none(),
-    Workspace: ({ asks }) => asks
-  })
-
-/** What the browser still has: the record's file and revision, the kept file and the draft. */
-const stored = (device: Device) => ({
-  named: O.exists(device.row(), ({ file }) => O.isSome(file)),
-  saved: O.exists(device.row(), ({ revision }) => O.isSome(revision)),
-  file: device.file.pipe(MutableRef.get, O.isSome),
-  draft: device.draft.pipe(MutableRef.get, O.isSome)
-})
-const empty = { named: false, saved: false, file: false, draft: false }
-const whole = { named: true, saved: true, file: true, draft: true }
-
-/** The page of a prepared browser without a file. */
-const prepared = Effect.fnUntraced(function* (): Effect.fn.Return<{ readonly device: Device; readonly tab: Tab }> {
-  const device = yield* openDevice({ empty: true })
-  const tab = yield* openTab({ online: false })
-  return { device, tab }
-})
-
-/** Chooses a file and waits until the page rests again. */
-const chooses = Effect.fnUntraced(function* (tab: Tab): Effect.fn.Return<void> {
-  tab.runtime.chooseFile(chosenFile)
-  yield* rest
-  yield* tab.opened
-})
-
 /** The reader's refusal of a damaged file, whose sheets it could not list. */
 const damaged = RefusedFile.make({
   problem: FileProblem.make({
@@ -103,13 +64,7 @@ const damaged = RefusedFile.make({
   }),
   sheets: O.none()
 })
-const refusalWords = O.some("The workbook is damaged. Save it again.")
-const twoSheets = [
-  { name: "Notes", rowCount: 4 },
-  { name: "Items", rowCount: 90 },
-  { name: "Blank", rowCount: 0 }
-]
-
+const refusalWords = O.some("The workbook is damaged. Save it again. Then choose the file again.")
 describe("saved work that cannot be opened", () => {
   // Breaks when the worker's reason is dropped: every one of them would read as a disk without space.
   it.live.each<{ readonly because: UnopenedBecause; readonly page: OfflineRefusal["reason"] }>([
@@ -190,7 +145,7 @@ describe("a workbook", () => {
       tab.runtime.readSheet("Items")
       yield* rest
       yield* tab.opened
-      expect(seen(tab)).toMatchObject({ page: "Question", says: refusalWords })
+      expect(seen(tab)).toMatchObject({ page: "Question", says: O.some("The workbook is damaged. Save it again.") })
       expect(questionOf(tab)).toMatchObject(O.some({ suggested: O.none(), sheets: question.sheets }))
       MutableRef.set(device.reader, readAs(twoSheets))
       tab.runtime.readSheet("Notes")
@@ -260,6 +215,37 @@ describe("a file that did not become a draft", () => {
     })
   )
 
+  // Breaks when a file no reader takes is first kept: on a full disk the person would be told to free space for it.
+  it.live(
+    "is refused for its size before it needs any room",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.keepsFiles, false)
+      const file = new File([new Uint8Array(maxFileBytes.csv + 1)], "yard.csv")
+      yield* takes({ tab, file })
+      const { page, says } = seen(tab)
+      expect([page, O.exists(says, Str.includes("cannot be read here")), stored(device)]).toEqual([
+        "File choice",
+        true,
+        empty
+      ])
+    })
+  )
+
+  // Breaks when a file that is gone from its folder is taken for a full disk.
+  it.live(
+    "is asked for again when it was moved since the person chose it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.keepsFiles, false)
+      const file = new File(["sku\n"], "yard.csv")
+      vi.spyOn(file, "arrayBuffer").mockRejectedValue(new DOMException("gone", "NotFoundError"))
+      yield* takes({ tab, file })
+      const says = O.some('"yard.csv" was moved or changed since you chose it. Choose the file again.')
+      expect([seen(tab), stored(device)]).toMatchObject([{ page: "File choice", says }, empty])
+    })
+  )
+
   // Breaks when a refused first save counts as a draft, or leaves its file behind.
   it.live(
     "leaves nothing half saved when its rows could not be saved",
@@ -285,7 +271,7 @@ describe("a file that did not become a draft", () => {
       MutableRef.set(device.reader, readAs(twoSheets))
       yield* chooses(tab)
       tab.close()
-      MutableRef.set(device.file, O.none())
+      MutableHashMap.clear(device.files)
       const again = yield* openTab({ online: false })
       const says = O.some("The browser cleared your file before it was read. Choose it again.")
       expect([seen(again), stored(device)]).toMatchObject([{ page: "File choice", says }, empty])
@@ -320,11 +306,17 @@ describe("a draft whose stores disagree", () => {
       const device = yield* openDevice({ empty: true })
       MutableRef.set(device.draft, draft)
       const tab = yield* openTab({ online: false })
-      expect([pageOf(tab), stored(device)]).toEqual(["Draft", { ...whole, file: false }])
+      expect([pageOf(tab), stored(device)]).toEqual(["Draft", { ...whole, files: 0 }])
       expect(O.flatMap(device.row(), ({ fileName }) => fileName)).toEqual(O.some("items_clean.csv"))
     })
   )
 })
+
+const retryOf = ({ runtime }: Tab) =>
+  O.some(runtime.localRegistry.get(runtime.view)).pipe(
+    O.filter(runtime.View.$is("Workspace")),
+    O.flatMap(({ retry }) => retry)
+  )
 
 describe("a device without room", () => {
   // Breaks when the page calls a last save saved work, or refuses an edit before the worker had the chance to try it.
@@ -349,10 +341,21 @@ describe("a device without room", () => {
       const device = yield* openDevice()
       const tab = yield* openTab({ online: false })
       refuses({ device, because: "Full", which: () => true })
-      tab.runtime.send(typed(device))
+      const pressed = typed(device)
+      tab.runtime.send(pressed)
       yield* tab.opened
       const says = O.some("Not saved. Check free space and retry. The previous save is still on this device.")
       expect(seen(tab)).toEqual({ page: "Draft", says, retry: true, lastSaveOnly: false })
+      // Retry sends the very press that was refused, under its own id, so the value is the one the person typed.
+      const action = retryOf(tab)
+      expect(O.map(action, ({ command, id }) => ({ command, id }))).toEqual(
+        O.some({ command: pressed.command, id: pressed.id })
+      )
+      MutableRef.set(device.refuses, () => O.none())
+      O.map(action, tab.runtime.send)
+      yield* tab.opened
+      expect(seen(tab)).toEqual({ page: "Draft", says: O.none(), retry: false, lastSaveOnly: false })
+      expect(A.last(device.commands)).toEqual(O.some(pressed.command))
     })
   )
 })

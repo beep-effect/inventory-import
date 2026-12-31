@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import { importAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
 import { sayRowsInSheet } from "@inventory/catalog-web/Upload/RowCount.rules"
@@ -14,7 +15,7 @@ import { Button } from "@inventory/ui/components/button"
 
 import { leaveQuestion, readSheet } from "./Offline.runtime.ts"
 import type { LostDraft, SheetQuestion } from "./Recovery.rules.ts"
-import { Question } from "./Recovery.rules.ts"
+import { Question, questionHeading } from "./Recovery.rules.ts"
 
 interface Pressable {
   readonly busy: boolean
@@ -58,7 +59,6 @@ function WhichSheet({
   const { fileName, sheets, suggested } = asked
   return (
     <>
-      <h1 className="text-xl font-semibold tracking-tight">Which sheet has your items?</h1>
       <p className="text-sm">
         “{fileName}” has {sheets.length} sheets with rows. Only the one you choose is read.
       </p>
@@ -73,30 +73,39 @@ function WhichSheet({
           />
         ))}
       </ul>
-      <Button variant="outline" disabled={busy} onClick={leaveQuestion}>
+      <Button variant="outline" disabled={busy || !editable} onClick={leaveQuestion}>
         Choose another file
       </Button>
     </>
   )
 }
 
-function Cleared({ busy, lost }: Pressable & { readonly lost: LostDraft }) {
+/** What the server has of a cleared draft. */
+const leftOnline = ({ importId, removed }: LostDraft) => {
+  if (removed) return "The shared import was removed online, so the server has no copy of it either."
+  return O.isSome(importId)
+    ? "The online import has what was shared. The server has no copy of a change that was not shared."
+    : "The server has no copy of work that was not shared."
+}
+
+function Cleared({ busy, editable, lost }: Pressable & { readonly lost: LostDraft; readonly editable: boolean }) {
   const { fileName, importId } = lost
   return (
     <>
-      <h1 className="text-xl font-semibold tracking-tight">Your browser cleared this draft</h1>
       <p>
         The work on {O.isSome(fileName) ? `“${fileName.value}”` : "your last file"} is no longer on this device.{" "}
-        {O.isSome(importId)
-          ? "The online import has what was shared. The server has no copy of a change that was not shared."
-          : "The server has no copy of work that was not shared."}
+        {leftOnline(lost)}
       </p>
       {O.isSome(importId) ? (
         <a className="underline underline-offset-4" href={importAddress(importId.value, "review")}>
           Open the online Review
         </a>
       ) : (
-        <p>Choose the original file to start again.</p>
+        <p>
+          {editable
+            ? "Choose the original file to start again."
+            : "Starting again needs the original file and edit access."}
+        </p>
       )}
       <Button disabled={busy} onClick={leaveQuestion}>
         I understand
@@ -115,6 +124,11 @@ export interface AsksProps extends Pressable {
   readonly editable: boolean
 }
 
+// The control the person used before is gone, so the keyboard starts at the question. React calls this on arrival only.
+const focusOnce = (heading: HTMLHeadingElement | null) => {
+  if (P.isNotNull(heading)) heading.focus()
+}
+
 /**
  * Ask in the place of the draft. Nothing is read, forgotten or cleared before a press.
  *
@@ -123,9 +137,17 @@ export interface AsksProps extends Pressable {
 export function Asks({ asks, busy, editable }: AsksProps) {
   return (
     <section className="mx-auto flex max-w-2xl flex-col items-start gap-4 px-4 py-8 sm:px-9">
+      <h1
+        key={asks._tag}
+        ref={focusOnce}
+        tabIndex={-1}
+        className="text-xl font-semibold tracking-tight focus:outline-none"
+      >
+        {questionHeading(asks)}
+      </h1>
       {Question.$match(asks, {
         Sheet: (asked) => <WhichSheet asked={asked} busy={busy} editable={editable} />,
-        Lost: (lost) => <Cleared lost={lost} busy={busy} />
+        Lost: (lost) => <Cleared lost={lost} busy={busy} editable={editable} />
       })}
     </section>
   )

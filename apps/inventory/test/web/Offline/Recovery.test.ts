@@ -11,9 +11,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
+import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { Command } from "@inventory/catalog-local/Draft"
 
-import { Recovery, recover, whyFailed, whyUnopened } from "../../../src/web/Offline/Recovery.rules.ts"
+import { Recovery, chooseAgain, recover, whyFailed, whyUnopened } from "../../../src/web/Offline/Recovery.rules.ts"
 import { Handover } from "../../../src/web/Offline/values/Handover.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import { preparedRow } from "../support/device.ts"
@@ -42,6 +43,7 @@ describe("the three stores of the offline page", () => {
     { found: "a draft whose copy was about to go", leaving: true, names: "the draft", is: "Open" },
     { found: "a draft the record does not name", names: "nothing", unread: true, is: "Repair" },
     { found: "a draft where the record names another", names: "another draft", is: "Mismatch" },
+    { found: "a draft where the record names an unread file", names: "another draft", unread: true, is: "Repair" },
     { found: "nothing anywhere", names: "nothing", unread: true, file: "gone", draft: "gone", is: "Nothing" },
     { found: "a file that was never read", names: "the draft", unread: true, draft: "gone", is: "ReadFile" },
     {
@@ -102,6 +104,31 @@ describe("the three stores of the offline page", () => {
       })
     })
   )
+})
+
+describe("a cleared draft whose import was removed online", () => {
+  // Breaks when the import is still named: the person would be sent to a page that is gone, and keep no file.
+  it.effect(
+    "names no import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { row } = yield* preparedRow({ draftId: importId })
+      const gone = O.map(handover, (known) => Handover.make(Struct.assign(known, { removed: true })))
+      const named = Prepared.make(Struct.assign(row, { handover: gone }))
+      expect(recover({ row: named, file: O.none(), draft: O.none() })).toMatchObject({
+        lost: { importId: O.none(), removed: true }
+      })
+    })
+  )
+})
+
+describe("the refusal of a file that was let go", () => {
+  const refusal = (todo: string) => FileProblem.make({ kind: "Unreadable", fileName: "a.csv", problem: "No.", todo })
+
+  // Breaks when a reader that did not load only asks for a connection: the file is gone, and nothing says so.
+  it("always ends in choosing the file again, and says it once", () => {
+    expect(chooseAgain(refusal("Reload the page.")).todo).toBe("Reload the page. Then choose the file again.")
+    expect(chooseAgain(refusal("Split it, and choose it again.")).todo).toBe("Split it, and choose it again.")
+  })
 })
 
 describe("the record of a prepared browser", () => {

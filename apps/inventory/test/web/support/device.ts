@@ -57,9 +57,10 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { MemberKey } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { cleanupOwner } from "../../../src/web/Offline/Cleanup.browser.ts"
+import { cleanupOwner, fileScope } from "../../../src/web/Offline/Cleanup.browser.ts"
 import { comparisonPace } from "../../../src/web/Offline/Comparing.data.ts"
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import { operation } from "../../../src/web/Offline/Owner.browser.ts"
@@ -105,7 +106,7 @@ interface Gate {
 }
 
 /** Lets everything through until it holds the next one to come. */
-const turnstile = () => {
+export const turnstile = () => {
   const next = MutableRef.make(Effect.void)
   const pass = Effect.suspend(() => MutableRef.getAndSet(next, Effect.void))
   const hold = (): Gate => {
@@ -150,8 +151,8 @@ interface Device {
   readonly deleted: ReadonlyArray<string>
   /** The worker's draft, or none once it let the copy go. */
   readonly draft: MutableRef.MutableRef<O.Option<Draft>>
-  /** The file the browser keeps, or none once it was erased or cleared. */
-  readonly file: MutableRef.MutableRef<O.Option<File>>
+  /** Every file the browser keeps, each under its own scope, so that one left behind is counted. */
+  readonly files: MutableHashMap.MutableHashMap<string, File>
   /** Whether the browser has room to keep a file. */
   readonly keepsFiles: MutableRef.MutableRef<boolean>
   /** What the reader makes of a file. By default one row, whatever the file holds. */
@@ -178,6 +179,8 @@ interface Device {
   readonly scope: string
   /** The one prepared row, or none once it was cleared. */
   readonly row: () => O.Option<Prepared>
+  /** Writes what another page of this browser put in the row. No open tab hears of it. */
+  readonly amend: (change: (row: Prepared) => Prepared) => Effect.Effect<void>
 }
 
 /** One tab: the page's modules, loaded afresh. */
@@ -232,12 +235,13 @@ vi.mock("@inventory/client/Locks.browser", () => ({ holdLock: (asked: LockAsked)
 
 const sample = new File(["sku\nSHH-9574\n"], "items_clean.csv")
 vi.mock("@inventory/review/SavedProgress/SavedFile.browser", () => ({
-  loadFile: () => Effect.sync(() => MutableRef.get(device.pipe(MutableRef.get, O.getOrThrow).file)),
-  saveFile: (_scope: ProgressScope, file: File) =>
+  loadFile: (scope: ProgressScope) =>
+    Effect.sync(() => MutableHashMap.get(device.pipe(MutableRef.get, O.getOrThrow).files, progressKey(scope))),
+  saveFile: (scope: ProgressScope, file: File) =>
     Effect.suspend(() => {
       const kept = device.pipe(MutableRef.get, O.getOrThrow)
       if (!MutableRef.get(kept.keepsFiles)) return Effect.fail("the browser")
-      return Effect.sync(() => MutableRef.set(kept.file, O.some(file)))
+      return Effect.sync(() => MutableHashMap.set(kept.files, progressKey(scope), file))
     }),
   eraseSignedOutFile: (scope: ProgressScope) =>
     Effect.suspend(() => device.pipe(MutableRef.get, O.getOrThrow).erase(scope))
@@ -453,10 +457,23 @@ const serving = (input: {
   const hello = () => Reply.cases.Owner.make({ enrollment, owner, applied: 0, access: MutableRef.get(access) })
   const answer = (request: Request) => {
     const { command, id, tab } = request
-    const because = MutableRef.get(refuses)(command)
-    O.match(because, { onNone: () => hear(command), onSome: () => undefined })
+    const told = MutableRef.get(refuses)(command)
+    const refusal = MutableRef.make(told)
+    O.match(told, { onNone: () => hear(command), onSome: () => undefined })
+    // The database holds one draft, and refuses the rows of another file as long as it does.
+    const taken = () => {
+      if (!Command.guards.Stage(command)) return O.none<RefusedBecause>()
+      const { id: asked } = command.source
+      const holdsAnother = draft.pipe(
+        MutableRef.get,
+        O.exists(({ source }) => source.id !== asked)
+      )
+      return O.liftPredicate<RefusedBecause>("Refused", () => holdsAnother)
+    }
     const act = () => {
       if (!MutableRef.get(running)) return
+      const because = O.orElse(told, taken)
+      MutableRef.set(refusal, because)
       const carried = O.match(because, {
         onNone: () => carryOut({ command, draft, shared }),
         onSome: () => O.none()
@@ -477,7 +494,8 @@ const serving = (input: {
           kept: MutableRef.get(kept)
         })
       say(
-        because.pipe(
+        refusal.pipe(
+          MutableRef.get,
           O.match({
             onNone: saved,
             onSome: (why): Reply => Reply.cases.Failed.make({ enrollment, owner, id, tab, because: why })
@@ -610,7 +628,8 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
   }
   const erased: Array<ProgressScope> = []
   const eraseFails = MutableRef.make(false)
-  const file = MutableRef.make(O.liftPredicate(sample, () => !empty))
+  const files = MutableHashMap.empty<string, File>()
+  if (!empty) MutableHashMap.set(files, progressKey(fileScope({ row, file: draftId })), sample)
   const keepsFiles = MutableRef.make(true)
   const reader = MutableRef.make(readAs([]))
   const refuses = MutableRef.make<(command: Request["command"]) => O.Option<RefusedBecause>>(() => O.none())
@@ -618,7 +637,7 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
   const access = MutableRef.make<OwnerAccess>("Writing")
   const erase = (scope: ProgressScope) => {
     erased.push(scope)
-    MutableRef.set(file, O.none())
+    MutableHashMap.remove(files, progressKey(scope))
     return MutableRef.getAndSet(eraseFails, false) ? Effect.fail("the browser") : Effect.void
   }
   const imported = MutableRef.make(O.none<ImportView>())
@@ -734,7 +753,7 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
     shared,
     deleted,
     draft,
-    file,
+    files,
     keepsFiles,
     reader,
     refuses,
@@ -753,7 +772,15 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
       O.fromNullOr(storage.getItem(indexKey)).pipe(
         O.flatMap(OfflineIndex.Text.decodeOption),
         O.flatMap((now) => A.head(now.entries))
+      ),
+    amend: (change) => {
+      const active = O.some(enrollment.grant)
+      const entries = opened.row().pipe(O.map(change), O.toArray)
+      return OfflineIndex.Text.encodeEffect(OfflineIndex.make({ active, entries })).pipe(
+        Effect.orDie,
+        Effect.map((text) => storage.setItem(indexKey, text))
       )
+    }
   }
   MutableRef.set(device, O.some({ ...opened, fetch: answerFetch, storage }))
   return opened
