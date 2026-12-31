@@ -1057,6 +1057,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/test-throw": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",

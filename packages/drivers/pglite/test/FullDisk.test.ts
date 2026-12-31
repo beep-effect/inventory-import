@@ -313,15 +313,15 @@ it.live(
 
 // Breaks when the engine's transaction goes on after one refused file: the other files of the refused save would be
 // stored beside those of the save before.
-it.live.each(["Throw", "Request"] as const)(
-  "leaves the save before whole when one file of a copy is refused (%s)",
-  Effect.fnUntraced(function* (how): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
+it.live.each([true, false])(
+  "leaves the save before whole when one file of a copy is refused (by a throw: %s)",
+  Effect.fnUntraced(function* (throws): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
     const disk = yield* browserTwin
     yield* Effect.gen(function* () {
       const db = yield* opened([first])
       yield* write({ db: db, value: "saved" })
       const before = disk.stored(stored)
-      disk.spoilNext(how)
+      disk.spoilNext({ throws })
       const refusal = yield* writeAll(db).pipe(Effect.flip, Effect.orDie)
       expect(refusal.because).toBe("Refused")
       expect(disk.stored(stored)).toEqual(before)

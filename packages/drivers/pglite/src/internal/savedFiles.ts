@@ -40,9 +40,14 @@ type Files = PGlite["Module"]["FS"]
 
 /** What the engine calls for each file of a copy. Its package has both and types neither. */
 interface Remote {
-  storeRemoteEntry?: (store: IDBObjectStore, path: string, entry: unknown, done: Done) => void
-  removeRemoteEntry?: (store: IDBObjectStore, path: string, done: Done) => void
+  readonly storeRemoteEntry: (
+    ...given: readonly [store: IDBObjectStore, path: string, entry: unknown, done: Done]
+  ) => void
+  readonly removeRemoteEntry: (...given: readonly [store: IDBObjectStore, path: string, done: Done]) => void
 }
+
+const isRemote = (engine: object): engine is Remote =>
+  P.hasProperty(engine, "storeRemoteEntry") && P.hasProperty(engine, "removeRemoteEntry")
 
 /** Takes back everything the copy has written, once one of its files was refused. */
 const wholeOrNot =
@@ -57,13 +62,15 @@ const wholeOrNot =
  * The engine tells of a file it could not store and lets the transaction go on, which would then keep the other files
  * of that copy: parts of two saves, and no whole one.
  */
-const keepWhole = (remote: Remote): void => {
-  const { removeRemoteEntry, storeRemoteEntry } = remote
-  if (storeRemoteEntry !== undefined)
-    remote.storeRemoteEntry = (store, path, entry, done) =>
-      storeRemoteEntry(store, path, entry, wholeOrNot({ store, done }))
-  if (removeRemoteEntry !== undefined)
-    remote.removeRemoteEntry = (store, path, done) => removeRemoteEntry(store, path, wholeOrNot({ store, done }))
+const keepWhole = (engine: object): void => {
+  if (!isRemote(engine)) return
+  const { removeRemoteEntry, storeRemoteEntry } = engine
+  const stores: Remote["storeRemoteEntry"] = (...[store, path, entry, done]) =>
+    storeRemoteEntry(store, path, entry, wholeOrNot({ store, done }))
+  const removes: Remote["removeRemoteEntry"] = (...[store, path, done]) =>
+    removeRemoteEntry(store, path, wholeOrNot({ store, done }))
+  Object.defineProperty(engine, "storeRemoteEntry", { configurable: true, value: stores })
+  Object.defineProperty(engine, "removeRemoteEntry", { configurable: true, value: removes })
 }
 
 /**

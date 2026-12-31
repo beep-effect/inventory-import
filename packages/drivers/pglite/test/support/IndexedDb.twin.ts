@@ -16,6 +16,8 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import type * as Scope from "effect/Scope"
 
+import { throwInTest } from "@beep/test-throw"
+
 interface Row {
   readonly value: unknown
   readonly bytes: number
@@ -43,8 +45,10 @@ interface Disk {
   readonly spoils: MutableRef.MutableRef<O.Option<Spoiled>>
 }
 
-/** A file is refused by a throw, or by its request. */
-export type Spoiled = "Throw" | "Request"
+/** One file is refused by a throw of the call, or else by its request. */
+interface Spoiled {
+  readonly throws: boolean
+}
 
 const spoiled = () => new DOMException("The file was not stored", "UnknownError")
 
@@ -137,7 +141,7 @@ class TransactionTwin extends Told {
 
   /** Throws once it has ended, as the browser's does. */
   abort(): void {
-    if (MutableRef.getAndSet(this.#ended, true)) throw new DOMException("It has ended", "InvalidStateError")
+    if (MutableRef.getAndSet(this.#ended, true)) throwInTest(new DOMException("It has ended", "InvalidStateError"))
     setImmediate(() => this.tell("abort"))
   }
 
@@ -153,13 +157,18 @@ class TransactionTwin extends Told {
       getKey: (key: string) => this.#ask(() => (this.#rows.pipe(MutableRef.get, HashMap.has(key)) ? key : undefined)),
       put: (value: unknown, ...[key]: ReadonlyArray<string>) => {
         const row = { value: structuredClone(value), bytes: bytesOf(value) }
-        const how = MutableRef.getAndSet(this.#disk.spoils, O.none())
-        if (O.contains(how, "Throw")) throw spoiled()
-        if (O.contains(how, "Request")) return this.#refuse()
-        return this.#ask(() => {
-          MutableRef.update(this.#written, Num.sum(row.bytes))
-          MutableRef.update(this.#rows, HashMap.set(String(key), row))
-        })
+        const store = () =>
+          this.#ask(() => {
+            MutableRef.update(this.#written, Num.sum(row.bytes))
+            MutableRef.update(this.#rows, HashMap.set(String(key), row))
+          })
+        return this.#disk.spoils.pipe(
+          MutableRef.getAndSet(O.none()),
+          O.match({
+            onNone: store,
+            onSome: ({ throws }) => (throws ? throwInTest(spoiled()) : this.#refuse())
+          })
+        )
       },
       delete: (key: string) =>
         this.#ask(() => {
