@@ -212,11 +212,11 @@ const rollBackClock = (run: Rehearsal) =>
     const now = yield* Clock.currentTimeMillis
     yield* step(() => page.clock.setFixedTime(now - 3600000))
     yield* step(() => page.evaluate(() => window.dispatchEvent(new Event("focus"))))
-    yield* hidden(page)(/clock moved back|draft is locked/)
-    yield* hidden(twin)(/clock moved back|draft is locked/)
+    yield* hidden(page)(/clock moved back|import is locked/)
+    yield* hidden(twin)(/clock moved back|import is locked/)
     const first = yield* step(() => page.getByText(/clock moved back/).isVisible())
     yield* visible(first ? page : twin)(/clock moved back/)
-    yield* visible(first ? twin : page)(/draft is locked/)
+    yield* visible(first ? twin : page)(/import is locked/)
     yield* screen(run)(first ? page : twin)("31-clock")
     yield* screen(run)(first ? twin : page)("31-other-tab")
     return now

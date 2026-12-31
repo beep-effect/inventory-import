@@ -485,6 +485,33 @@ describe("a cleared draft that is acknowledged while another tab opens", () => {
   )
 })
 
+describe("a workbook another tab let go", () => {
+  // Breaks when the words go with the file choice, or when only the first of two checks keeps them. They ask for nothing,
+  // so no change of rights makes them untrue, and nothing else tells the person where the workbook went.
+  it.live(
+    "is still named once a check finds other rights",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, first, second } = yield* asksForSheet()
+      first.runtime.leaveQuestion()
+      yield* rest
+      yield* first.opened
+      second.hearIndex()
+      yield* until(() => pageOf(second) === "File choice")
+      const says = O.some("“yard.xlsx” was not kept: another tab let it go.")
+      expect(seen(second)).toMatchObject({ says })
+      MutableRef.set(device.site, { kind: "Granted", role: "viewer", noNewFiles: true })
+      second.reconnect()
+      yield* second.opened
+      yield* rest
+      expect(seen(second)).toMatchObject({ page: "File choice", says })
+      second.reconnect()
+      yield* second.opened
+      yield* rest
+      expect(seen(second)).toMatchObject({ page: "File choice", says })
+    })
+  )
+})
+
 describe("a confirmed copy that went while its letting go was interrupted", () => {
   // Breaks when the opening tab does not know that a copy was here: the file would be gone without a word.
   it.live(

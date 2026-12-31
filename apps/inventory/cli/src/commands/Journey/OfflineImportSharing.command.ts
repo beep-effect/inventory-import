@@ -43,8 +43,8 @@ const name = "offline-import-sharing"
 
 /** This checkout's own build and site. */
 const sharingSite = Effect.gen(function* () {
-  const rehearsal = yield* builtOffline.pipe(JourneyFailed.mapError())
-  return yield* offlineApp({ feed: O.none() }).pipe(Effect.provideContext(rehearsal))
+  const built = yield* builtOffline({ otherVersions: false }).pipe(JourneyFailed.mapError())
+  return yield* offlineApp({ feed: O.none() }).pipe(Effect.provideContext(built))
 })
 
 const nothing = { uploads: 0, pieces: 0, imports: 0, matches: 0, edits: 0, items: 0 }

@@ -29,7 +29,7 @@ import { SignOutCopy, signOutBook } from "./SignOut.catalog.ts"
 export interface SignOutDialogProps {
   readonly files: number
   readonly decisions: number
-  /** Whether this browser could not say what it keeps for working without a connection. */
+  /** Whether this browser could not say if it keeps anything for working without a connection. */
   readonly unavailable: boolean
   readonly onConfirm: (discard: boolean) => void
 }
@@ -41,7 +41,7 @@ export interface SignOutDialogProps {
  */
 export function SignOutDialog({ files, decisions, unavailable, onConfirm }: SignOutDialogProps) {
   const say = useAtomValue(readerWording).say(signOutBook)
-  const { Decisions, Files, Leave, Stay, Title, Unavailable } = SignOutCopy.cases
+  const { Ask, Decisions, Files, Leave, Stay, Title, Unavailable } = SignOutCopy.cases
   const counts = A.join(
     A.getSomes([
       files > 0 ? O.some(say(Files.make({ count: files }))) : O.none(),
@@ -50,6 +50,8 @@ export function SignOutDialog({ files, decisions, unavailable, onConfirm }: Sign
     ", "
   )
   const lost = Str.isEmpty(counts) ? O.none() : O.some(`${counts}.`)
+  // Nothing was counted, so nothing is said to be lost.
+  const title = say(Str.isEmpty(counts) ? Ask.make({}) : Title.make({}))
   const unknown = unavailable ? O.some(say(Unavailable.make({}))) : O.none()
   return (
     <AlertDialog
@@ -61,7 +63,7 @@ export function SignOutDialog({ files, decisions, unavailable, onConfirm }: Sign
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{say(Title.make({}))}</AlertDialogTitle>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{A.join(A.getSomes([lost, unknown]), " ")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="sm:flex-wrap">
@@ -72,7 +74,7 @@ export function SignOutDialog({ files, decisions, unavailable, onConfirm }: Sign
             size="touch"
             className="h-auto min-h-11 whitespace-normal"
             value="confirm"
-            data-agent-confirm={say(Title.make({}))}
+            data-agent-confirm={title}
           >
             {say(Leave.make({}))}
           </AlertDialogClose>
