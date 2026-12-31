@@ -39,7 +39,7 @@
     "quickbooks:sandbox": "bun cli/src/bin.main.ts quickbooks-sandbox",
     "telemetry": "bun cli/src/bin.main.ts telemetry up",
     "telemetry:down": "bun cli/src/bin.main.ts telemetry down",
-    "test": "vitest run --project fast",
+    "test": "vitest run --project fast --project fresh",
     "test:all": "vitest run",
     "test:live": "vitest run --project live",
     "test:slow": "vitest run --config vitest.slow.config.ts --project slow",
