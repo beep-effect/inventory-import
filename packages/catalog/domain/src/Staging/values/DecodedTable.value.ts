@@ -30,7 +30,7 @@ const BoundedRows = O.match(O.fromUndefinedOr(StagedTable.fields.rows.ast.checks
 })
 
 /**
- * A staged file made from rows that are decoded already, which it keeps instead of building them again.
+ * A staged file made from rows that are decoded already, which it keeps instead of building them again
  *
  * **When to use**
  *
