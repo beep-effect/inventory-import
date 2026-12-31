@@ -37,6 +37,7 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import { Input } from "@inventory/ui/components/input"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
+import { NotImportedLine } from "../Import/NotImportedColumns.component.tsx"
 import { InventoryCopy, checkPending, offlineReview, provisionalReasons } from "./OfflineComparison.rules.ts"
 import { moneyText } from "./ReviewBody.rules.ts"
 
@@ -223,7 +224,7 @@ export function OfflineReview(props: OfflineReviewProps) {
   const disabled = props.busy || !props.editable
   const formatters = englishReviewFormatters
   const storedItems = InventoryCopy.$is("Answered")(copy) ? copy.answer.items : []
-  const { counts, rows, sums } = offlineReview({ table, choices, decisions, storedItems })
+  const { counts, rows, sums, unusedColumns } = offlineReview({ table, choices, decisions, storedItems })
   const grid = useDataTable({
     mode: "client",
     columns,
@@ -241,7 +242,7 @@ export function OfflineReview(props: OfflineReviewProps) {
     config: { defaultPageSize: 25, pageSizeOptions: [25, 50, 100] }
   })
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>Review {table.fileName}</PageHeaderTitle>
@@ -252,7 +253,8 @@ export function OfflineReview(props: OfflineReviewProps) {
         </PageHeaderContent>
         <PageHeaderActions>{props.history}</PageHeaderActions>
       </PageHeader>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pb-3 sm:px-9">
+      <NotImportedLine before={[]} columns={unusedColumns} />
+      <div className="flex flex-none flex-col gap-2 px-4 pb-2 sm:px-9">
         {A.map(readerWarnings(table), (warning) => (
           <p key={warning.message}>{warning.message}</p>
         ))}
@@ -260,6 +262,9 @@ export function OfflineReview(props: OfflineReviewProps) {
           {labels.ready} {counts.ready} · {labels.needs} {counts.decision} · {labels.cannot} {counts.cannot} ·{" "}
           {labels.out} {counts.out} · {labels.stored} {counts.already}
         </p>
+      </div>
+      {/* The rows keep this much height on a phone, where the text above can fill the window: the screen scrolls then. */}
+      <div className="flex min-h-72 flex-1 flex-col px-4 pb-3 sm:px-9">
         <DataTable
           table={grid.table}
           stickyHeader

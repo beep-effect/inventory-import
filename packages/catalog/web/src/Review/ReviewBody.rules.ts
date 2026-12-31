@@ -22,6 +22,7 @@ import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
 import { Activity } from "@inventory/review/Region/values/Activity.value"
 
+import { notImportedColumn, notImportedSentences } from "../Import/ImportWords.rules.ts"
 import { replacingSentence } from "./ReplacedItems.rules.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
@@ -74,21 +75,8 @@ export const suggestionsShown = (input: {
   input.canImport && (input.canSuggest || A.isReadonlyArrayNonEmpty(input.columnSuggestions) || input.answered)
 
 /**
- * A column of the file no field reads, with how many rows hold a value: it is left out, never stored.
- *
- * @category formatting
- */
-export const unusedColumnSentence = (input: {
-  readonly reader: WordsShape
-  readonly column: { readonly label: string; readonly filled: number }
-}): string =>
-  input.reader.say(reviewScreen)(
-    ReviewScreen.cases.UnusedColumn.make({ label: input.column.label, count: input.column.filled })
-  )
-
-/**
  * The review's summary: the rows read (and the file's rows when a row holds several items), the values the form-only
- * rules fixed, and each column no field reads.
+ * rules fixed, and each column no field reads while they are few. More are counted beside the summary.
  *
  * @category formatting
  */
@@ -106,7 +94,7 @@ export const summarySentences = (input: {
   return [
     read,
     ...(input.fixedCells === 0 ? [] : [say(c.Fixed.make({ count: input.fixedCells }))]),
-    ...A.map(input.unusedColumns, (column) => unusedColumnSentence({ reader: input.reader, column }))
+    ...notImportedSentences({ words: input.reader, columns: input.unusedColumns })
   ]
 }
 
@@ -159,7 +147,7 @@ export const reviewActivity = (input: {
       ...A.map(current.unusedColumns, (column) => ({
         id: `unused-${column.index}`,
         by: "Read" as const,
-        label: unusedColumnSentence({ reader, column })
+        label: notImportedColumn({ words: reader, column })
       }))
     ],
     allowed: [

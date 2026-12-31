@@ -33,6 +33,7 @@ import { toast } from "@inventory/ui/components/toast"
 
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { followMatchReviewOf } from "../Import/Imports.atoms.ts"
+import { NotImportedColumns } from "../Import/NotImportedColumns.component.tsx"
 import type { useColumnMatch } from "../Match/ColumnMatch.hook.ts"
 import { AboveReview } from "./AboveReview.component.tsx"
 import { followConfirmedOf } from "./ConfirmFollowed.atoms.ts"
@@ -273,6 +274,7 @@ function Region(props: LoadedProps) {
       problemKinds={kinds}
       words={words}
       summary={summary}
+      summaryNote={<NotImportedColumns columns={current.unusedColumns} />}
       summaryAction={<SummaryAction {...props} canMatch={canMatch} match={match} />}
       mode={RegionMode.Standalone({
         onImport: () => commitReview({ registry, id: view.id, pressConfirm: () => pressConfirm() }),

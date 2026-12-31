@@ -5,12 +5,15 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import type { WordsShape } from "@beep/locale/Words"
 
 import { DraftBusy, DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
+import type { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import type { RefusalWords } from "@inventory/client/SayError.runtime"
 
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
@@ -136,6 +139,9 @@ export const heldBackSentence = (input: {
   return say(c.HeldReady.make({ why: rows }))
 }
 
+/** A file column no field reads, with how many rows hold a value in it. */
+type NotImported = Pick<UnusedColumn, "label" | "filled">
+
 /**
  * A column of the file no field of an item reads, said the same on every step: it is not imported, and how many rows
  * hold a value in it.
@@ -143,12 +149,52 @@ export const heldBackSentence = (input: {
  * **Example** (Explaining an unused column with values)
  *
  * ```ts
+ * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
  * import { notImportedColumn } from "@inventory/catalog-web/Import/ImportWords.rules"
  *
- * notImportedColumn({ label: "Internal Notes", filled: 20 }) // => "“Internal Notes” is not imported (20 rows have a value)"
+ * notImportedColumn({ words: englishWords, column: { label: "Internal Notes", filled: 20 } })
+ * // => "“Internal Notes” is not imported (20 rows have a value)"
  * ```
  *
  * @category formatting
  */
-export const notImportedColumn = (column: { readonly label: string; readonly filled: number }): string =>
-  `“${column.label}” is not imported (${column.filled} ${column.filled === 1 ? "row has" : "rows have"} a value)`
+export const notImportedColumn = (input: { readonly words: WordsShape; readonly column: NotImported }): string =>
+  input.words.say(reviewScreen)(
+    ReviewScreen.cases.UnusedColumn.make({ label: input.column.label, count: input.column.filled })
+  )
+
+/**
+ * The most columns a step names in its own line. Past it the line gives their number, and a press lists them.
+ *
+ * @category constants
+ */
+export const maxNamedColumns = 3
+
+/**
+ * Whether the columns are counted in one line rather than each named. A column with no value counts too.
+ *
+ * @category predicates
+ */
+export const columnsAreCounted = (columns: ReadonlyArray<unknown>): boolean => columns.length > maxNamedColumns
+
+/** The characters of a column's name a sentence holds: three long names still leave a phone room for its rows. */
+const maxNameLength = 40
+
+const shortName = (name: string): string =>
+  Str.length(name) > maxNameLength ? `${Str.takeLeft(name, maxNameLength - 1)}…` : name
+
+/**
+ * A sentence for each column that is not imported while they are few, a very long name cut short; none once they are
+ * counted.
+ *
+ * @category formatting
+ */
+export const notImportedSentences = (input: {
+  readonly words: WordsShape
+  readonly columns: ReadonlyArray<NotImported>
+}): ReadonlyArray<string> =>
+  columnsAreCounted(input.columns)
+    ? []
+    : A.map(input.columns, ({ label, filled }) =>
+        notImportedColumn({ words: input.words, column: { label: shortName(label), filled } })
+      )
