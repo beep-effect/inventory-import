@@ -168,6 +168,9 @@ export const ReviewScreen = S.TaggedUnion({
   KindClash: {},
   KindDuplicate: {},
   UnusedColumn: { label: S.String, count: S.Natural },
+  UnusedColumns: { count: S.Natural },
+  UnusedColumnsTitle: {},
+  FilledRows: { count: S.Natural },
   FlaggedRows: { count: S.Natural },
   Row: { place: S.String },
   NoName: {},
@@ -395,6 +398,9 @@ export declare namespace ReviewScreen {
     | { readonly _tag: "KindClash" }
     | { readonly _tag: "KindDuplicate" }
     | { readonly _tag: "UnusedColumn"; readonly label: string; readonly count: number }
+    | { readonly _tag: "UnusedColumns"; readonly count: number }
+    | { readonly _tag: "UnusedColumnsTitle" }
+    | { readonly _tag: "FilledRows"; readonly count: number }
     | { readonly _tag: "FlaggedRows"; readonly count: number }
     | { readonly _tag: "Row"; readonly place: string }
     | { readonly _tag: "NoName" }
@@ -641,6 +647,10 @@ export const reviewScreen = {
     KindDuplicate: "Copy",
     UnusedColumn:
       ".input {$count :integer}\n.match $count\n1 {{“{$label}” is not imported (1 row has a value)}}\n* {{“{$label}” is not imported ({$count} rows have a value)}}",
+    UnusedColumns:
+      ".input {$count :integer}\n.match $count\n1 {{1 column is not imported}}\n* {{{$count} columns are not imported}}",
+    UnusedColumnsTitle: "Columns not imported",
+    FilledRows: ".input {$count :integer}\n.match $count\n1 {{1 row has a value}}\n* {{{$count} rows have a value}}",
     FlaggedRows: ".input {$count :integer}\n.match $count\n1 {{1 row}}\n* {{{$count} rows}}",
     Row: "Row {$place}",
     NoName: "no name",
@@ -1312,6 +1322,27 @@ export const reviewScreen = {
       sourceHash: "5f5e8da9e048b47c9e8fe27bc58c6074ca4e3aa12e847a4c49a1f4e134e2978a",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    UnusedColumns: modelEntry({
+      text: ".input {$count :integer}\n.match $count\n1 {{1 columna no se importa}}\n* {{{$count} columnas no se importan}}",
+      sourceHash: "d6f8fe888074d7fc7d29fc5132caec02f2c7cd0025eb64f6f587bb7cba91de89",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    UnusedColumnsTitle: modelEntry({
+      text: "Columnas que no se importan",
+      sourceHash: "35c88f4082da1e7af62071850f1e38a882d758b7bf8a4c97cc03a2d14f559331",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-31",
+      reviewed: false
+    }),
+    FilledRows: modelEntry({
+      text: ".input {$count :integer}\n.match $count\n1 {{1 fila tiene un valor}}\n* {{{$count} filas tienen un valor}}",
+      sourceHash: "7c75b30a652176b920606eaf4a7de6cd1a8f06e63d4eee52f83d62f7dd2b4a9a",
+      model: "anthropic/claude-opus-5.6",
+      on: "2026-12-31",
       reviewed: false
     }),
     MatchCleared: modelEntry({

@@ -290,6 +290,27 @@ describe("the reader worker", () => {
     })
   )
 
+  // Breaks when only the characters of the head are counted: these headings hold a third of the characters allowed.
+  it.effect(
+    "measures the headings in bytes, and refuses more of them than one stored value holds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ModuleNotLoaded> {
+      const csv = (count: number) => {
+        const headings = A.makeBy(count, (index) => `Note ${index} ${Str.repeat(32_000)("€")}`)
+        const cells = A.makeBy(count, () => "1")
+        return new File([`SKU,${A.join(headings, ",")}\nBRK-040,${A.join(cells, ",")}\n`], "items.csv")
+      }
+      const accepted = yield* readIn({ csv: "Built", file: csv(19) })
+      expect(accepted).toHaveLength(3)
+      const said = yield* readIn({ csv: "Built", file: csv(21) })
+      expect(onlyOne({ said, tag: "Refused" }).problem).toEqual({
+        kind: "TooLarge",
+        fileName: "items.csv",
+        problem: '"items.csv" has notes or headings too long to store.',
+        todo: "Shorten the column names and choose it again."
+      })
+    })
+  )
+
   it.effect(
     "keeps the headings and rows when a duplicate-heading warning abbreviates a name",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {

@@ -24,7 +24,6 @@ import type { Snapshot } from "@inventory/client/Model.runtime"
 import { when, whenShort } from "@inventory/ui/Dates.rules"
 
 import { importWords } from "../Import/ImportWords.data.ts"
-import { notImportedColumn } from "../Import/ImportWords.rules.ts"
 import { rowCount, theyWere } from "./ResultWords.rules.ts"
 import { ResultFilter } from "./values/ResultFilter.value.ts"
 
@@ -345,19 +344,21 @@ export const undoesSentence = (view: ImportView): string => {
 }
 
 /**
- * The muted lines under the header: what a take-back would put back, then each column of the file no field read.
+ * What a take-back would put back, for the muted line under the header; nothing where the import replaced no item or
+ * was taken back.
  *
  * @category formatting
  */
-export const omittedSentence = (input: { readonly view: ImportView; readonly result: ImportResult }): string => {
+export const putsBackSentences = (input: {
+  readonly view: ImportView
+  readonly result: ImportResult
+}): ReadonlyArray<string> => {
   const replaced = input.result.updated
-  const putsBack =
-    replaced > 0 && !ImportStatus.is.TakenBack(input.view.status)
-      ? [
-          `A take-back puts back the ${items(replaced)} this import replaced as ${theyWere(replaced)} before, unless changed since.`
-        ]
-      : []
-  return A.join([...putsBack, ...A.map(input.view.unusedColumns, notImportedColumn)], " · ")
+  return replaced > 0 && !ImportStatus.is.TakenBack(input.view.status)
+    ? [
+        `A take-back puts back the ${items(replaced)} this import replaced as ${theyWere(replaced)} before, unless changed since.`
+      ]
+    : []
 }
 
 const importedLine = (result: ImportResult) => {

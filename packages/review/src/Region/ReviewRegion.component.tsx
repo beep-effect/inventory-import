@@ -175,6 +175,11 @@ export type ReviewRegionProps = {
    * line of what they did. Never the filled button.
    */
   readonly summaryAction?: React.ReactNode
+  /**
+   * One more fact of the grey line that opens its own detail ("185 columns are not imported"). It changes nothing, so a
+   * person who may only look sees it too.
+   */
+  readonly summaryNote?: React.ReactNode
   /** Delivers the prepared CSV for a caller that records its own receipt before saving it. */
   readonly heldDelivery?: HeldDelivery
   /** The first two headings of the held-row CSV in the reader's language. */
@@ -862,6 +867,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       narrow={narrow}
       chooseFilter={chooseFilter}
       initialFilter={O.match(opened, { onNone: () => "Needs", onSome: (opened) => opened.filter })}
+      note={props.summaryNote}
       action={actions.summaryAction}
     />
   )

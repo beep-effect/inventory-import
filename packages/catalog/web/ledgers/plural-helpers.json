@@ -1,6 +1,6 @@
 {
   "packages/catalog/web/src/Activity/PastImports.component.tsx": 1,
-  "packages/catalog/web/src/Import/ImportWords.rules.ts": 3,
+  "packages/catalog/web/src/Import/ImportWords.rules.ts": 2,
   "packages/catalog/web/src/Items/ItemsPage.rules.ts": {
     "places": 1,
     "from": ["packages/catalog/web/src/Items/ItemsPage.screen.tsx"]

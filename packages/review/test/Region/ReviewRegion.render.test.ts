@@ -69,6 +69,7 @@ type RenderInput = Partial<
     | "readOnly"
     | "summary"
     | "summaryAction"
+    | "summaryNote"
   >
 > & { readonly columns: ReadonlyArray<ReviewColumn> }
 
@@ -122,6 +123,20 @@ it("counts unmatched file columns in the matching button when the caller offers 
   const withMatching = draw({ ...loaded, onShowMatching: vi.fn() })
   expect(withMatching).toContain('aria-label="Matched columns: 1 column to match"')
   expect(draw(loaded)).not.toContain("1 column to match")
+})
+
+// Breaks when the note goes the way of the summary's action, which a person who may only look does not get.
+it("keeps the note beside the summary for a person who may only look", () => {
+  const markup = draw({
+    columns: [],
+    load: LoadState.Ready(),
+    readOnly: Atom.make(true),
+    summary: ["25 rows read"],
+    summaryNote: "4 columns are not imported",
+    summaryAction: "Suggest fixes"
+  })
+  expect(markup).toContain("25 rows read</span>4 columns are not imported")
+  expect(markup).not.toContain("Suggest fixes")
 })
 
 it("keeps a failure without a retry readable", () => {
