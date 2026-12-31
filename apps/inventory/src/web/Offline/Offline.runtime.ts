@@ -441,7 +441,7 @@ const settleAnother = (input: { readonly restored: Restored; readonly row: O.Opt
       showHandover
     )
   }
-  if (O.isSome(now)) wasShared = O.isSome(restored.draft) && isShared()
+  if (O.isSome(now)) wasShared = O.exists(restored.draft, isShared)
   about = now
   if (O.isSome(restored.draft) && O.exists(localRegistry.get(outcome), ({ gone }) => gone)) forgetOutcome()
 }
@@ -687,7 +687,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     showHandover(access.row.handover)
     pressedElsewhere = access.row.pressing
     // Another tab may be letting a confirmed copy go. Whether a copy is here is for the read to tell.
-    wasShared = access.row.leaving && O.isSome(handover)
+    wasShared = O.exists(access.row.handover, () => access.row.leaving)
     // Reopening the last save asks for no new check, and a page checked before may still read the import.
     reachable = O.contains(checked, enrollment.grant)
     offered = access.sharing

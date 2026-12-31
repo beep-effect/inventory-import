@@ -19,6 +19,7 @@ import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProb
 import { RefusedFile } from "@inventory/catalog-domain/Reading/values/RefusedFile.value"
 import { Command, Draft, SharingCommand, Source } from "@inventory/catalog-local/Draft"
 
+import { copyGoneNote } from "../../../src/web/Offline/SharedWords.data.ts"
 import { Handover } from "../../../src/web/Offline/values/Handover.value.ts"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import { closeTabs, openDevice, openTab, readAs, typed } from "../support/device.ts"
@@ -220,7 +221,7 @@ describe("a draft another tab changed", () => {
       yield* change(true)
       const tab = yield* openTab({ online: false })
       const { localRegistry, promiseLost, sharingTold } = tab.runtime
-      tab.hearIndex(older)
+      tab.hearLate(older)
       yield* rest
       expect([localRegistry.get(sharingTold), localRegistry.get(promiseLost)]).toEqual([true, false])
     })
@@ -252,6 +253,22 @@ describe("a cleared draft that is acknowledged while another tab opens", () => {
       yield* rest
       yield* second.opened
       expect(seen(second)).toMatchObject({ page: "File choice", says: O.none() })
+    })
+  )
+})
+
+describe("a confirmed copy that went while its letting go was interrupted", () => {
+  // Breaks when the opening tab does not know that a copy was here: the file would be gone without a word.
+  it.live(
+    "is spoken of by the tab that opens next",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const handover = O.some(Handover.make({ importId, opening: 0, omitted: 0, resultRead: true, removed: false }))
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { handover, leaving: true })))
+      MutableRef.set(device.draft, O.none())
+      const tab = yield* openTab({ online: false })
+      yield* until(() => pageOf(tab) === "File choice")
+      expect(seen(tab)).toMatchObject({ says: O.some(copyGoneNote) })
     })
   )
 })

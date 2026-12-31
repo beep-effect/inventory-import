@@ -192,8 +192,10 @@ interface Tab {
   readonly runtime: typeof import("../../../src/web/Offline/Offline.runtime.ts")
   /** Waits until the last press or check has come to its end. */
   readonly opened: Effect.Effect<void>
-  /** The browser tells this tab that another one wrote the index: the text it has now, or an older one told late. */
-  readonly hearIndex: (older?: string | null) => void
+  /** The browser tells this tab that another one wrote the index. */
+  readonly hearIndex: () => void
+  /** The browser tells late of a write, with the text the record had then. */
+  readonly hearLate: (older: string | null) => void
   /** The person closes the tab, or leaves the page to load it again. */
   readonly close: () => void
   /** The browser says that the connection is gone. */
@@ -851,11 +853,13 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
   })
   const opened = until(() => rests(runtime.localRegistry.get(runtime.view)))
   yield* opened
+  const hearLate = (older: string | null) =>
+    page.dispatchEvent(Object.assign(new Event("storage"), { key: indexKey, newValue: older }))
   return {
     runtime,
     opened,
-    hearIndex: (older = storage.getItem(indexKey)) =>
-      page.dispatchEvent(Object.assign(new Event("storage"), { key: indexKey, newValue: older })),
+    hearIndex: () => hearLate(storage.getItem(indexKey)),
+    hearLate,
     close: () => page.dispatchEvent(new Event("pagehide")),
     look: () => page.dispatchEvent(new Event("focus")),
     disconnect: () => page.dispatchEvent(new Event("offline")),
