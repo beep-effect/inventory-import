@@ -31,7 +31,7 @@ import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
 import { notThere, requireReader } from "../Import/ImportReader.rules.ts"
 import { ImportStatus } from "../Import/ImportStatus.view.ts"
-import { storedPieceOf, storedUnderFile } from "../Review/StoredUnderFile.rules.ts"
+import { storedPieceOf } from "../Review/StoredUnderFile.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { DraftRows } from "./DraftRows.projection.ts"
@@ -91,7 +91,7 @@ export const ImportReviewItemsLive = ImportReviewItems.toLayer(
       // whole with items missing, each of them shown as new.
       if (O.isNone(compared.table)) return yield* notThere
       const { items, itemsAfter } = storedPieceOf({
-        storedItems: storedUnderFile(compared).storedItems,
+        storedItems: compared.storedItems,
         after: O.orElseSome(O.fromUndefinedOr(after), () => ""),
         bytes: answerBytes,
         take

@@ -30,6 +30,46 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import { reviewText } from "./CellRules.rules.ts"
 
 /**
+ * Split SKU keys into those a cell of the file names, whatever its column, and the others, each in the order given.
+ *
+ * **Details**
+ *
+ * A cell names a key by the text a review reads of it as a SKU, so a cell shown as `123` that holds `00123` names
+ * `00123`.
+ *
+ * **Example** (With no file, no key is named)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { keysUnderFile } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
+ *
+ * keysUnderFile({ table: O.none(), keys: ["AAA-0001"] }) // => { under: [], others: ["AAA-0001"] }
+ * ```
+ *
+ * @category getters
+ */
+export const keysUnderFile = (input: {
+  readonly table: O.Option<StagedTable>
+  readonly keys: ReadonlyArray<string>
+}): { readonly under: ReadonlyArray<string>; readonly others: ReadonlyArray<string> } => {
+  const held = MutableHashSet.fromIterable(input.keys)
+  // Only the cells a key is held for are kept: a file can hold 50,000 rows of twenty cells.
+  const named = MutableHashSet.empty<string>()
+  for (const { rows } of O.toArray(input.table)) {
+    for (const { cells } of rows) {
+      for (const cell of cells) {
+        const key = skuKey({ sku: reviewText(O.some(cell), "sku") })
+        if (MutableHashSet.has(held, key)) MutableHashSet.add(named, key)
+      }
+    }
+  }
+  const [under, others] = A.partition(input.keys, (key) =>
+    MutableHashSet.has(named, key) ? Result.succeed(key) : Result.fail(key)
+  )
+  return { under, others }
+}
+
+/**
  * Split the stored items into those under a cell of the file, whole, and the SKU keys of the others.
  *
  * **Example** (Give an item no cell names as its key alone)
@@ -47,22 +87,12 @@ export const storedUnderFile = (input: {
   readonly table: O.Option<StagedTable>
   readonly storedItems: ReadonlyArray<ItemFields>
 }): { readonly storedItems: ReadonlyArray<ItemFields>; readonly takenKeys: ReadonlyArray<string> } => {
-  const held = MutableHashSet.fromIterable(A.map(input.storedItems, skuKey))
-  const rows = A.flatMap(O.toArray(input.table), (table) => table.rows)
-  // Only the cells an item is stored under are kept: a file can hold 50,000 rows of twenty cells.
-  const named = MutableHashSet.fromIterable(
-    A.flatMap(rows, ({ cells }) =>
-      A.filter(
-        A.map(cells, (cell) => skuKey({ sku: reviewText(O.some(cell), "sku") })),
-        (key) => MutableHashSet.has(held, key)
-      )
-    )
-  )
-  const [storedItems, takenKeys] = A.partition(input.storedItems, (item) => {
-    const key = skuKey(item)
-    return MutableHashSet.has(named, key) ? Result.succeed(item) : Result.fail(key)
-  })
-  return { storedItems, takenKeys }
+  const { under, others } = keysUnderFile({ table: input.table, keys: A.map(input.storedItems, skuKey) })
+  const named = MutableHashSet.fromIterable(under)
+  return {
+    storedItems: A.filter(input.storedItems, (item) => MutableHashSet.has(named, skuKey(item))),
+    takenKeys: others
+  }
 }
 
 /**
@@ -76,12 +106,33 @@ export type StoredPiece = {
   readonly itemsAfter: O.Option<string>
 }
 
+/** Whether a SKU key comes strictly after the one a list of items goes on from. */
+const isAfter = (input: { readonly key: string; readonly after: O.Option<string> }): boolean =>
+  O.isNone(input.after) || Order.isGreaterThan(Order.String)(input.key, input.after.value)
+
 /** Where a list of stored items begins: before every SKU key. */
 const beforeAll = ""
 
 /** The bytes one item takes in an answer: its fields as JSON text and the comma after them. */
 const bytesOf = (item: ItemFields): number =>
   Num.sumAll([1, ...ItemFields.FromJson.encodeOption(item).pipe(O.map(Utf8.byteLength), O.toArray)])
+
+/** The first of the items that fit the bytes, and what they take; with `oneAtLeast` the first however large. */
+const fittingIn = (input: {
+  readonly items: ReadonlyArray<ItemFields>
+  readonly bytes: number
+  readonly oneAtLeast: boolean
+}): { readonly fitting: ReadonlyArray<ItemFields>; readonly used: number } => {
+  // Measured one by one, and no further than the piece goes.
+  const used = MutableRef.make(0)
+  const fitting = A.takeWhile(input.items, (item, index) => {
+    const after = MutableRef.get(used) + bytesOf(item)
+    const fits = after <= input.bytes || (input.oneAtLeast && index === 0)
+    if (fits) MutableRef.set(used, after)
+    return fits
+  })
+  return { fitting, used: MutableRef.get(used) }
+}
 
 /**
  * The next of an import's stored items that fit `bytes`, `take` at most, going on after a SKU key.
@@ -110,17 +161,8 @@ export const storedPieceOf = (input: {
   readonly take: number
 }): StoredPiece => {
   const { after, bytes, storedItems, take } = input
-  const rest = A.filter(
-    A.sortWith(storedItems, skuKey, Order.String),
-    (item) => O.isNone(after) || Order.isGreaterThan(Order.String)(skuKey(item), after.value)
-  )
-  // Measured one by one, and no further than the piece goes.
-  const used = MutableRef.make(0)
-  const fitting = A.takeWhile(
-    A.take(rest, take),
-    (item, index) =>
-      MutableRef.updateAndGet(used, (before) => before + bytesOf(item)) <= bytes || (O.isSome(after) && index === 0)
-  )
+  const rest = A.filter(A.sortWith(storedItems, skuKey, Order.String), (item) => isAfter({ key: skuKey(item), after }))
+  const { fitting } = fittingIn({ items: A.take(rest, take), bytes, oneAtLeast: O.isSome(after) })
   const last = O.map(A.last(fitting), skuKey).pipe(
     O.orElse(() => after),
     O.orElseSome(() => beforeAll)
