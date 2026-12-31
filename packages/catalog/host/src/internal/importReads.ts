@@ -18,7 +18,6 @@ import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { importBatchRow } from "../ImportBatchRow.table.ts"
-import { importChunk } from "../ImportChunk.table.ts"
 import { importDecision } from "../ImportDecision.table.ts"
 import { importDraft } from "../ImportDraft.table.ts"
 import { importUpload } from "../ImportUpload.table.ts"
@@ -169,18 +168,6 @@ export const readsOf = (kit: ImportStoreKit) => {
   })
   const decodeChanges = decodeStoredRows({ row: ChangeRow, step: "Imports.changes" })
   const findChanges = (organization: OrganizationId) => decodeChanges(selectChanges(organization))
-  const findChunks = SqlSchema.findAll({
-    Request: Scope,
-    Result: S.Struct({ rowsJson: RowsJson }),
-    execute: ({ org, id }) =>
-      query((db) =>
-        db
-          .select({ rowsJson: importChunk.rowsJson })
-          .from(importChunk)
-          .where(and(eq(importChunk.organizationId, org), eq(importChunk.importId, id)))
-          .orderBy(importChunk.seq)
-      )
-  })
   const findItems = SqlSchema.findAll({
     Request: OrganizationId,
     Result: StoredItemFromItemRow,
@@ -248,7 +235,6 @@ export const readsOf = (kit: ImportStoreKit) => {
     countOpen,
     findDecisions,
     findChanges,
-    findChunks,
     findItems,
     findCreatedRows,
     findStored,

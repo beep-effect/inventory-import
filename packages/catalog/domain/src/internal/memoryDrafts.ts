@@ -19,6 +19,7 @@ import type { MappingChoice } from "@inventory/catalog-contract/Import/values/Ma
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { ownValue } from "@inventory/kernel/Invariant"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { MemDecision, MemDraft } from "../CatalogRows.memory.ts"
 import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
@@ -108,26 +109,23 @@ export const memoryDrafts = ({
   }, ownValue("ImportStore.choices: the draft's choices did not decode"))
   const table: ImportStoreShape["table"] = dual(2, (self: Draft, organizationId: OrganizationId) => {
     const perform: {
-      (draft: Draft): (organizationId: OrganizationId) => Effect.Effect<StagedTable>
-      (organizationId: OrganizationId, draft: Draft): Effect.Effect<StagedTable>
+      (draft: Draft): (organizationId: OrganizationId) => Effect.Effect<StagedTable, StorageUnavailable>
+      (organizationId: OrganizationId, draft: Draft): Effect.Effect<StagedTable, StorageUnavailable>
     } = dual(
       2,
       Effect.fnUntraced(function* (
         organizationId: OrganizationId,
         draft: Draft
-      ): Effect.fn.Return<StagedTable, S.SchemaError> {
+      ): Effect.fn.Return<StagedTable, StorageUnavailable> {
         const state = yield* Ref.get(ref)
-        const head = yield* Draft.stagedHead(draft)
-        const table: StagedTable = StagedTable.make(
-          Struct.assign(head, {
-            rows: O.match(A.findFirst(state.drafts, sameDraft(organizationId, draft.id)), {
-              onNone: A.empty,
-              onSome: (entry) => entry.rows
-            })
-          })
+        const head = yield* Draft.stagedHead(draft).pipe(
+          ownValue("ImportStore.table: the draft's staged head did not decode")
         )
-        return table
-      }, ownValue("ImportStore.table: the draft's staged head did not decode"))
+        const stored = A.findFirst(state.drafts, sameDraft(organizationId, draft.id))
+        // Removed after the draft was read: a read that did not go through, never an empty file.
+        if (O.isNone(stored)) return yield* StorageUnavailable.make({ during: "Read" })
+        return StagedTable.make(Struct.assign(head, { rows: stored.value.rows }))
+      })
     )
     return perform(organizationId, self)
   })

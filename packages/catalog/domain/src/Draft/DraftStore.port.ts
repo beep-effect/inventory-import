@@ -12,7 +12,7 @@
 
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
 
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -21,6 +21,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import type { VersionedItem } from "../Item/values/VersionedItem.value.ts"
+import type { ReviewTable, TableToReview } from "../Review/values/ReviewTable.value.ts"
 import { $I } from "../internal/identity.ts"
 import type { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
@@ -43,15 +44,67 @@ import type { UndoLevel } from "./values/UndoLevel.value.ts"
  * item of the organization, in order. A review reads an item's values only under a row's own cell, and of a SKU a
  * person typed only whether an item has it, so it reads as one over all the items, as long as it is given both.
  *
+ * `table` holds the text of the cells a review can read and a marker for every other: the columns kept are those a
+ * heading or a matching the import's facts hold gives to a field, and those of the matchings `compared` was asked with.
+ *
+ * @see {@link DraftComparedInFull} for the same with the whole file
  * @category models
  */
 export type DraftCompared = {
-  readonly table: O.Option<StagedTable>
+  readonly table: O.Option<ReviewTable>
   readonly storedItems: ReadonlyArray<ItemFields>
   readonly versioned: ReadonlyArray<VersionedItem>
   readonly takenKeys: ReadonlyArray<string>
   readonly createdIds: ReadonlyArray<string>
   readonly suggestions: ReadonlyArray<Suggestion>
+}
+
+/**
+ * What `DraftCompared` holds, with the text of every cell of the file.
+ *
+ * **When to use**
+ *
+ * Use for what reads columns no field is matched to, such as the questions a model is asked about the file. A review
+ * needs a `DraftCompared` alone, which holds far less of a wide file in memory.
+ *
+ * @category models
+ */
+export type DraftComparedInFull = Omit<DraftCompared, "table"> & {
+  readonly table: O.Option<StagedTable>
+}
+
+/**
+ * What a review reads of either: a `DraftCompared` or a `DraftComparedInFull`. Neither can be had back from it.
+ *
+ * @category models
+ */
+export type ComparedForReview = Omit<DraftCompared, "table"> & {
+  readonly table: O.Option<TableToReview>
+}
+
+/**
+ * Which import a comparison is asked about, and the staging it is written for when that is being projected.
+ *
+ * @category models
+ */
+export type ComparedAsked = {
+  readonly importId: ImportKey
+  readonly staging?: O.Option<Pick<ImportStaged.Event, "organizationId" | "by">>
+}
+
+/**
+ * No file and nothing beside it: what an import the store holds no file for is compared against, and what a batch of
+ * its events is written against when the file cannot change what is written.
+ *
+ * @category constants
+ */
+export const noFile: Omit<DraftCompared, "table"> & { readonly table: O.Option<never> } = {
+  table: O.none(),
+  storedItems: [],
+  versioned: [],
+  takenKeys: [],
+  createdIds: [],
+  suggestions: []
 }
 
 /**
@@ -192,19 +245,27 @@ export interface DraftStoreShape {
   }
   /** The facts earlier inputs of the import wrote, in any order. */
   readonly facts: (importId: ImportKey) => Effect.Effect<ReadonlyArray<DraftFact>, StorageUnavailable>
-  /** What the review is compared against, including the upload when its committed staging is being projected. */
-  readonly compared: (input: {
-    readonly importId: ImportKey
-    readonly staging?: O.Option<Pick<ImportStaged.Event, "organizationId" | "by">>
-  }) => Effect.Effect<DraftCompared, StorageUnavailable>
+  /**
+   * What the review is compared against, including the upload when its committed staging is being projected.
+   *
+   * **Details**
+   *
+   * It keeps the text of the columns the import's stored matchings give to a field, and reads those matchings itself.
+   * So a caller asks this LAST, after the place (`read`) and the `facts` it reviews under: facts are only ever added,
+   * and a review leaves out the matchings after its place, so each one it uses is then among those read here. A caller
+   * that reviews under a matching that is not stored yet names it in `matchings`, as the text of its columns. A review
+   * under a matching this did not know is a defect.
+   */
+  readonly compared: (
+    input: ComparedAsked & { readonly matchings?: ReadonlyArray<string> }
+  ) => Effect.Effect<DraftCompared, StorageUnavailable>
+  /** What `compared` answers, with the text of every cell of the file: for what reads more of it than a review does. */
+  readonly comparedInFull: (input: ComparedAsked) => Effect.Effect<DraftComparedInFull, StorageUnavailable>
   /**
    * The items `compared` answers whole, to be read a few at a time. None when the store holds no file for the import,
    * which is not the same as a file that names no item.
    */
-  readonly itemsNamed: (input: {
-    readonly importId: ImportKey
-    readonly staging?: O.Option<Pick<ImportStaged.Event, "organizationId" | "by">>
-  }) => Effect.Effect<O.Option<NamedItems>, StorageUnavailable>
+  readonly itemsNamed: (input: ComparedAsked) => Effect.Effect<O.Option<NamedItems>, StorageUnavailable>
   /** What is written of the import: its start, rows, take-backs and place. */
   readonly read: (importId: ImportKey) => Effect.Effect<DraftRead, StorageUnavailable>
   /**

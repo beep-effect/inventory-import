@@ -17,6 +17,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { perKey } from "@beep/browser/PerKey"
 
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
@@ -115,7 +116,7 @@ export const reviewInputOf = perKey((id: ImportId) =>
  *
  * @category models
  */
-export type ReviewInput = Omit<Parameters<typeof review>[0], "decisions">
+export type ReviewInput = Omit<Parameters<typeof review>[0], "decisions" | "table"> & { readonly table: StagedTable }
 
 /** The scope this browser keeps one import's review under, for the person signed in; none while nobody is. */
 const scopeFor: {

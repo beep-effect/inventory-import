@@ -56,7 +56,9 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -101,6 +103,7 @@ import { StoredTakeBackPreview } from "@inventory/catalog-domain/Import/values/S
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
+import type { ReviewCell } from "@inventory/catalog-domain/Review/values/ReviewTable.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
@@ -119,6 +122,7 @@ import {
   marcus,
   priya,
   stage,
+  stagedTableOf,
   storedOfActor,
   tableOf,
   takeBackPress
@@ -1300,15 +1304,15 @@ describe("a press the model refuses as behind the import, while the stored rows 
 // The confirm keeps no review of its own for a refusal: what the refusal says is read once the model has refused.
 describe("a press the model refuses as not what was shown", () => {
   type Refused = Effect.Error<ReturnType<Endpoints["commit"]>>
-  /** An open import of Marcus's in `fileName`, with the press the screen would send for what it shows. */
+  /** An open import of Marcus's of this file, with the press the screen would send for what it shows. */
   const shownAs = Effect.fnUntraced(function* (
-    fileName: string
+    table: StagedTable
   ): Effect.fn.Return<
     Parameters<Endpoints["commit"]>[0],
     Effect.Error<ReturnType<typeof stage>> | Effect.Error<ReturnType<typeof Effect.fromOption>>,
     Needs
   > {
-    const view = yield* stage(tableOf({ fileName, lines: fiveLines })).pipe(as(marcus))
+    const view = yield* stage(table).pipe(as(marcus))
     const press = yield* Effect.fromOption(view.press)
     return { params: { id: view.id }, payload: ConfirmRequest.make(Struct.assign(confirmPress(), press)) }
   }, Effect.orDie)
@@ -1327,14 +1331,52 @@ describe("a press the model refuses as not what was shown", () => {
     it.effect(
       "is the one another import stored after this press was reviewed",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, Needs> {
-        const press = yield* shownAs("pressed.csv")
-        const other = yield* shownAs("other.csv")
+        const press = yield* shownAs(tableOf({ fileName: "pressed.csv", lines: fiveLines }))
+        const other = yield* shownAs(tableOf({ fileName: "other.csv", lines: fiveLines }))
         const imports = yield* importsEndpoints
         // The other import's items are stored between this press's own review and the model's answer.
         const confirm: ImportCommandsShape["confirm"] = () =>
           imports.commit(other).pipe(as(marcus), Effect.orDie, Effect.andThen(refusing))
         const detail = yield* detailOf({ press, answers: { confirm } })
         expect(detail).toEqual(ReviewFailure.cases.StoredSince.make({ sku: "AAA-0001", name: "Oak Crate", others: 2 }))
+      })
+    )
+
+    // Breaks when the reviews made to look for the item are given the file without a column they read, or all its items.
+    it.effect(
+      "is the one stored since, over a file whose unread columns are markers and name a stored item too",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, Needs> {
+        const lines = A.map(A.take(fiveLines, 3), (line) => ({ ...line, Shelf: "Aisle 4", "Goes with": " aaa-0002 " }))
+        const headings = [
+          "Shelf",
+          "sku",
+          "name",
+          "category",
+          "Goes with",
+          "uom",
+          "unit_cost",
+          "quantity_on_hand"
+        ] as const
+        const press = yield* shownAs(stagedTableOf({ fileName: "wide.csv", headings, lines }))
+        const other = yield* shownAs(tableOf({ fileName: "other.csv", lines: A.take(fiveLines, 2) }))
+        const imports = yield* importsEndpoints
+        const model = yield* ImportCommands
+        const unread = yield* Ref.make<ReadonlyArray<ReadonlyArray<ReviewCell>>>([])
+        const reviewed: ImportCommandsShape["reviewed"] = (input) =>
+          Effect.tap(model.reviewed(input), ({ table }) =>
+            Ref.set(
+              unread,
+              A.map(table.rows, ({ cells }) => A.getSomes([A.get(cells, 0), A.get(cells, 4)]))
+            )
+          )
+        const confirm: ImportCommandsShape["confirm"] = () =>
+          imports.commit(other).pipe(as(marcus), Effect.orDie, Effect.andThen(refusing))
+        const detail = yield* detailOf({ press, answers: { confirm, reviewed } })
+        expect(detail).toEqual(ReviewFailure.cases.StoredSince.make({ sku: "AAA-0001", name: "Oak Crate", others: 1 }))
+        // The refusal's own read kept the cells that name the item stored since, and nothing of the shelf.
+        const given = yield* Ref.get(unread)
+        const named = StagedCell.make({ text: " aaa-0002 ", shown: O.none() })
+        expect(given).toEqual(A.makeBy(3, () => ["Filled", named]))
       })
     )
 
@@ -1379,7 +1421,7 @@ describe("a press the model refuses as not what was shown", () => {
     it.effect(
       "is none where the import cannot be read again, and the press stays refused",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, Needs> {
-        const press = yield* shownAs("unread.csv")
+        const press = yield* shownAs(tableOf({ fileName: "unread.csv", lines: fiveLines }))
         const model = yield* ImportCommands
         const reads = yield* Ref.make(0)
         const reviewed: ImportCommandsShape["reviewed"] = (input) =>
