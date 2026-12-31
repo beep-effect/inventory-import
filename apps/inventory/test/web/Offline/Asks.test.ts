@@ -115,6 +115,7 @@ describe("a page that stays closed", () => {
   const offers: Record<OfflineRefusal["reason"], ReadonlyArray<string>> = {
     Cleanup: ["Retry"],
     Storage: ["Retry"],
+    OpenElsewhere: ["Retry"],
     NotUpgraded: ["Retry"],
     Unopened: ["Retry"],
     Full: ["Retry"],

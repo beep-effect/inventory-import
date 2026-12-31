@@ -21,6 +21,7 @@ const OfflineReason = LiteralKit([
   "Removed",
   "Cleanup",
   "Storage",
+  "OpenElsewhere",
   "Save",
   "Newer",
   "NotUpgraded",
@@ -63,6 +64,7 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
         "Cleanup is waiting for another tab or browser storage. This work stays locked. Close other tabs and retry.",
       Storage: () =>
         "Offline storage is unavailable. Check free space, browser permissions and your connection, then retry.",
+      OpenElsewhere: () => "The offline page is open in another tab. Close it, then retry.",
       Save: () => "Not saved. Check free space and retry. The previous save is still on this device.",
       Newer: () =>
         "A newer version of the app saved this work. It is still on this device. Prepare online to get that version.",
@@ -93,6 +95,7 @@ export declare namespace OfflineRefusal {
       | "Removed"
       | "Cleanup"
       | "Storage"
+      | "OpenElsewhere"
       | "Save"
       | "Newer"
       | "NotUpgraded"

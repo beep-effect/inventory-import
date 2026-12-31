@@ -25,6 +25,7 @@ export interface LockedWorkspaceProps {
 const retried = HashSet.make<ReadonlyArray<OfflineRefusal["reason"]>>(
   "Cleanup",
   "Storage",
+  "OpenElsewhere",
   "NotUpgraded",
   "Unopened",
   "Full",

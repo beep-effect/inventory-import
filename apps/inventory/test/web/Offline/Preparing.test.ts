@@ -15,8 +15,11 @@ import { vi } from "vitest"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { MemberKey } from "@inventory/kernel/Member"
 
-import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
+import { indexKey } from "../../../src/web/Offline/Index.data.ts"
+import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { closeTabs, draftOwner as member, openDevice, openTab } from "../support/device.ts"
+
+const newest = "/offline-import/shell-new.js"
 
 /** A prepared browser and what the Prepare page runs in it. A closed tab leaves the way to the server in place. */
 const preparedBrowser = Effect.gen(function* () {
@@ -28,18 +31,19 @@ const preparedBrowser = Effect.gen(function* () {
 })
 
 // The files of the page itself come from a build, which this test has none of.
-const installed = vi.hoisted(() => vi.fn<() => void>())
+const installed = vi.hoisted(() => vi.fn<() => boolean>(() => true))
+const forgotten = vi.hoisted(() => vi.fn<(current: string) => void>())
 vi.mock("../../../src/web/Offline/Shell.browser.ts", () => ({
-  prepareShell: Effect.sync(() => {
-    installed()
-    return "/offline-import/shell-new.js"
-  }),
-  forgetOlderShells: () => Effect.void
+  prepareShell: Effect.suspend(() =>
+    installed() ? Effect.succeed(newest) : Effect.fail(OfflineRefusal.make({ reason: "OpenElsewhere" }))
+  ),
+  forgetOlderShells: (current: string) => Effect.sync(() => forgotten(current))
 }))
 
 afterEach(() => {
   closeTabs()
-  installed.mockClear()
+  installed.mockReset().mockReturnValue(true)
+  forgotten.mockReset()
   vi.unstubAllGlobals()
 })
 
@@ -72,6 +76,40 @@ it.live(
     expect(O.map(device.row(), ({ locked }) => locked)).toEqual(O.some(false))
     expect(device.asked).toHaveLength(1)
     expect(installed).toHaveBeenCalledOnce()
+    // Breaks when the older copy of the page stays, which takes the room the draft needs.
+    expect(forgotten.mock.calls).toEqual([[newest]])
+  })
+)
+
+// Breaks when the row is locked or the server asked before the page's files are there: the draft would be shut by an
+// update that did not happen, and the older copy that still opens it could be gone.
+it.live(
+  "leaves the draft as it was when the newest page cannot be installed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const { device, renew } = yield* preparedBrowser
+    const before = [device.row(), MutableRef.get(device.draft)]
+    installed.mockReturnValue(false)
+    const problem = yield* renew(member).pipe(Effect.flip, Effect.orDie)
+    expect(problem.reason).toBe("OpenElsewhere")
+    expect([device.row(), MutableRef.get(device.draft)]).toEqual(before)
+    expect([device.asked, device.erased]).toEqual([[], []])
+    expect(forgotten).not.toHaveBeenCalled()
+  })
+)
+
+// Breaks when the row that was read before the long download is trusted after it.
+it.live(
+  "renews nothing when the browser was cleared while the page was installed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const { device, renew } = yield* preparedBrowser
+    installed.mockImplementation(() => {
+      window.localStorage.removeItem(indexKey)
+      return true
+    })
+    const problem = yield* renew(member).pipe(Effect.flip, Effect.orDie)
+    expect(problem.reason).toBe("Unprepared")
+    expect(device.asked).toEqual([])
+    expect(forgotten).not.toHaveBeenCalled()
   })
 )
 

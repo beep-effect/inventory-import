@@ -228,6 +228,13 @@ export const recheck = Effect.fn("Offline.recheck")(function* ({
   return yield* activate(row)
 })
 
+const preparedFor =
+  (member: MemberKey) =>
+  ({ entries }: IndexChange["index"]): Effect.Effect<Prepared, OfflineRefusal> =>
+    Effect.fromOption(A.findFirst(entries, (entry) => entry.member === member && !entry.clearing)).pipe(
+      Effect.mapError(OfflineRefusal.because("Unprepared"))
+    )
+
 /**
  * Gives a browser that was prepared earlier the newest copy of the offline page, and opens its work with it.
  *
@@ -236,22 +243,26 @@ export const recheck = Effect.fn("Offline.recheck")(function* ({
  * The site prepares no more browsers, and this one still keeps work that a newer version of the page has to open. It
  * adds no membership and trusts no new key.
  *
+ * **Details**
+ *
+ * The page's files come first. Where they cannot be installed, the work stays as it was, open to the copy it has.
+ *
  * @category programs
  */
 export const renew = Effect.fn("Offline.renew")(function* (
   member: MemberKey
 ): Effect.fn.Return<Preparation, OfflineRefusal> {
   yield* offlineOrigin
+  yield* readIndex.pipe(Effect.flatMap(preparedFor(member)))
+  const shell = yield* prepareShell
   yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
-      const kept = A.findFirst(index.entries, (entry) => entry.member === member && !entry.clearing)
-      if (O.isNone(kept)) return yield* OfflineRefusal.make({ reason: "Unprepared" })
-      yield* put(choose({ index, row: lock(kept.value) }))
+      const kept = yield* preparedFor(member)(index)
+      yield* put(choose({ index, row: lock(kept) }))
     })
   )
   const access = yield* recheck({ resume: false })
   const persistent = yield* persistence
-  const shell = yield* prepareShell
   yield* forgetOlderShells(shell)
   return { access, persistent }
 })

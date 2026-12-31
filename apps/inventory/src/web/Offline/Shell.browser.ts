@@ -20,6 +20,13 @@ import type { ShellFile } from "./values/ShellFiles.value.ts"
 import { ShellFiles } from "./values/ShellFiles.value.ts"
 
 const unavailable = OfflineRefusal.because("Storage")
+const openElsewhere = OfflineRefusal.because("OpenElsewhere")
+
+/** The list and the worker's start are small. The files are many megabytes, which a slow line needs longer for. */
+const limits = { step: "60 seconds", download: "10 minutes" } as const
+
+/** How long an installed worker may wait. An older page that is being closed lets go of it sooner. */
+const patience = { every: "50 millis", times: 60 } as const
 
 const assetRequest = ({ path, integrity }: ShellFile) =>
   Effect.try({
@@ -35,47 +42,83 @@ const assetRequest = ({ path, integrity }: ShellFile) =>
   })
 
 // A site built without the list answers with its own page, which is no list and fails here too.
-const published = Effect.fnUntraced(function* (page: Window): Effect.fn.Return<ShellFiles, OfflineRefusal> {
-  const response = yield* request(new URL(`/${ShellFiles.path}`, page.location.origin), {
-    credentials: "omit",
-    redirect: "error",
-    cache: "no-store",
-    mode: "same-origin"
-  }).pipe(Effect.mapError(unavailable))
-  const text = yield* Effect.tryPromise({ try: () => response.text(), catch: unavailable })
-  return yield* ShellFiles.FromJson.decodeEffect(text).pipe(Effect.mapError(unavailable))
-})
+const published = Effect.fnUntraced(
+  function* (page: Window): Effect.fn.Return<ShellFiles, OfflineRefusal> {
+    const response = yield* request(new URL(`/${ShellFiles.path}`, page.location.origin), {
+      credentials: "omit",
+      redirect: "error",
+      cache: "no-store",
+      mode: "same-origin"
+    }).pipe(Effect.mapError(unavailable))
+    const text = yield* Effect.tryPromise({ try: () => response.text(), catch: unavailable })
+    return yield* ShellFiles.FromJson.decodeEffect(text).pipe(Effect.mapError(unavailable))
+  },
+  Effect.timeoutOrElse({ duration: limits.step, orElse: unavailable })
+)
 
 const pendingInstallation = (registration: ServiceWorkerRegistration) =>
   O.isSome(O.fromNullOr(registration.installing)) || O.isSome(O.fromNullOr(registration.waiting))
 
-const activate = Effect.fnUntraced(function* ({
-  page,
-  name
-}: {
-  readonly page: Window
-  readonly name: string
-}): Effect.fn.Return<void, OfflineRefusal> {
-  const registration = yield* Effect.tryPromise({
-    try: () =>
-      page.navigator.serviceWorker.register(name, {
-        type: "module",
-        scope: "/offline-import/",
-        updateViaCache: "none"
-      }),
-    catch: unavailable
-  })
-  const url = new URL(name, page.location.origin).href
-  while (registration.active?.scriptURL !== url || registration.active.state !== "activated") {
-    if (!pendingInstallation(registration) && registration.active?.scriptURL !== url) {
-      return yield* unavailable()
+const isActive = (input: { readonly registration: ServiceWorkerRegistration; readonly url: string }) =>
+  O.exists(
+    O.fromNullOr(input.registration.active),
+    ({ scriptURL, state }) => scriptURL === input.url && state === "activated"
+  )
+
+const isWaiting = (input: { readonly registration: ServiceWorkerRegistration; readonly url: string }) =>
+  O.exists(O.fromNullOr(input.registration.waiting), ({ scriptURL }) => scriptURL === input.url)
+
+// The browser holds a new worker back for as long as a page of the older one is open.
+const activate = Effect.fnUntraced(
+  function* ({ page, name }: { readonly page: Window; readonly name: string }): Effect.fn.Return<void, OfflineRefusal> {
+    const registration = yield* Effect.tryPromise({
+      try: () =>
+        page.navigator.serviceWorker.register(name, {
+          type: "module",
+          scope: "/offline-import/",
+          updateViaCache: "none"
+        }),
+      catch: unavailable
+    })
+    const url = new URL(name, page.location.origin).href
+    let waited = 0
+    while (!isActive({ registration, url })) {
+      if (!pendingInstallation(registration) && registration.active?.scriptURL !== url) {
+        return yield* unavailable()
+      }
+      waited = isWaiting({ registration, url }) ? waited + 1 : 0
+      if (waited > patience.times) return yield* openElsewhere()
+      yield* Effect.sleep(patience.every)
     }
-    yield* Effect.sleep("50 millis")
-  }
-})
+  },
+  Effect.timeoutOrElse({ duration: limits.step, orElse: unavailable })
+)
+
+// The cache is named by the build's digest and kept only files that matched their own, so what it holds is not asked for
+// again: a retry after another tab was closed downloads nothing.
+const download = Effect.fnUntraced(
+  function* (input: {
+    readonly page: Window
+    readonly name: string
+    readonly requests: ReadonlyArray<Request>
+  }): Effect.fn.Return<void, OfflineRefusal> {
+    const { name, page, requests } = input
+    const cache = yield* Effect.tryPromise({ try: () => page.caches.open(name), catch: unavailable })
+    const missing = Effect.tryPromise({ try: () => cache.keys(), catch: unavailable }).pipe(
+      Effect.map((stored) => A.filter(requests, (asset) => !A.some(stored, (key) => key.url === asset.url)))
+    )
+    const wanted = yield* missing
+    if (A.isReadonlyArrayEmpty(wanted)) return
+    yield* Effect.tryPromise({ try: () => cache.addAll(A.fromIterable(wanted)), catch: unavailable })
+    const lost = yield* missing
+    if (A.isReadonlyArrayNonEmpty(lost)) return yield* unavailable()
+  },
+  Effect.timeoutOrElse({ duration: limits.download, orElse: unavailable })
+)
 
 /**
- * Install the offline page and wait until its own worker answers the next visit to it.
+ * Install the offline page and wait until its own worker answers the next visit to it. It refuses with `OpenElsewhere`
+ * where an open page of an earlier copy keeps that worker waiting.
  *
  * @category programs
  */
@@ -85,13 +128,10 @@ export const prepareShell = Effect.gen(function* () {
   const page = window.value
   const { worker: name, files } = yield* published(page)
   const requests = yield* Effect.forEach(files, assetRequest, { concurrency: 1 })
-  const cache = yield* Effect.tryPromise({ try: () => page.caches.open(name), catch: unavailable })
-  yield* Effect.tryPromise({ try: () => cache.addAll(requests), catch: unavailable })
-  const stored = yield* Effect.tryPromise({ try: () => cache.keys(), catch: unavailable })
-  if (!A.every(requests, (asset) => A.some(stored, (key) => key.url === asset.url))) return yield* unavailable()
+  yield* download({ page, name, requests })
   yield* activate({ page, name })
   return name
-}).pipe(Effect.timeout("60 seconds"), Effect.mapError(unavailable), Effect.withSpan("Offline.prepareShell"))
+}).pipe(Effect.withSpan("Offline.prepareShell"))
 
 /**
  * Remove the copies of the offline page that earlier builds left, each with a database engine of its own.
