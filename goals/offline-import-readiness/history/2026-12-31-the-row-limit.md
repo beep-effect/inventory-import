@@ -83,7 +83,3 @@ Then the production build with `OFFLINE_IMPORT` on, disconnected. The offline pa
 ## The test of 50,000 rows stays
 
 [The decision that gives the confirm test 240 seconds](../../../decisions/2026-12-01-the-50000-row-confirm-test-gets-240-s-and-a-turn-before-a-late-statement.md) is not superseded. A stored import may still hold 50,000 rows, so the test still guards what the app can meet.
-
-## Where the packet is out of date
-
-[SPEC.md](../SPEC.md) says "No change to the online limits" and names 50,000 rows, and so does [PLAN.md](../PLAN.md). Both can change only on a branch that changes documents alone. Until then this page and the decision hold.

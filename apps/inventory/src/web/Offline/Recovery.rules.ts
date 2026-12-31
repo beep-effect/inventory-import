@@ -16,7 +16,8 @@ import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/Shee
 import type { Draft, RefusedBecause, Request, UnopenedBecause } from "@inventory/catalog-local/Draft"
 import { Command } from "@inventory/catalog-local/Draft"
 import type { LocalFile } from "@inventory/catalog-web/Reading/values/LocalFile.value"
-import { sheetsToPick, whichSheetHeading } from "@inventory/catalog-web/Upload/SheetsToPick.rules"
+import { whichSheetHeading } from "@inventory/catalog-web/Upload/SheetsToPick.data"
+import { sheetsToPick } from "@inventory/catalog-web/Upload/SheetsToPick.rules"
 
 import type { TakesFiles } from "./NextFile.rules.ts"
 import { nextStep } from "./NextFile.rules.ts"

@@ -8,7 +8,7 @@
 // @vitest-environment jsdom
 import { RegistryContext } from "@effect/atom-react"
 import { expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -83,9 +83,9 @@ it.effect(
     expect(said).toContain("Stock (hidden) · 20 rows")
     // The file box had the keyboard and was taken away while the file was read.
     expect(document.activeElement?.textContent).toBe("Which sheet has your items?")
-    const stock = A.findFirst(buttons(), (button) => button.getAttribute("aria-label") === "Read sheet Stock")
-    assertTrue(O.isSome(stock))
-    ReactDOM.flushSync(() => stock.value.click())
+    const [stock] = A.filter(buttons(), (button) => button.getAttribute("aria-label") === "Read sheet Stock")
+    assertDefined(stock)
+    ReactDOM.flushSync(() => stock.click())
     expect(read).toEqual([{ file, sheet: O.some("Stock") }])
   })
 )

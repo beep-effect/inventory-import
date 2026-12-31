@@ -192,7 +192,8 @@ export const stagingProblem = (input: {
   readonly rowCount: number
   readonly columnCount: number
 }): O.Option<FileProblem> => {
-  const { fileName, sheet = O.none(), rowCount, columnCount } = input
+  const { fileName, rowCount, columnCount } = input
+  const sheet = O.flatten(O.fromUndefinedOr(input.sheet))
   if (rowCount <= 0) return O.some(fileProblem.noRows({ fileName }))
   if (rowCount > maxStagedRows) {
     return O.some(fileProblem.tooManyRows({ fileName, sheet, rows: rowCount, limit: maxStagedRows }))

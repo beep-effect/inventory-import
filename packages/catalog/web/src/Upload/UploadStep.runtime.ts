@@ -48,8 +48,8 @@ export const sendFile = (input: {
       name: file.name,
       size: file.size,
       lastModified: file.lastModified,
-      sheet: O.getOrNull(sheet)
-    })
+      sheet: null
+    }).pipe(O.flatMap((stored) => StoredFile.makeOption({ ...stored, sheet })))
   })
   const clear = () => progress.clear()
   input.start({

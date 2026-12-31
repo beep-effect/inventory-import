@@ -12,7 +12,7 @@ import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/Fil
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 
 import { SheetList } from "./SheetList.component.tsx"
-import { whichSheetHeading } from "./SheetsToPick.rules.ts"
+import { whichSheetHeading } from "./SheetsToPick.data.ts"
 import { uploadProblem } from "./Upload.atoms.ts"
 import * as UploadState from "./Upload.state.ts"
 import { uploadState } from "./UploadProgress.atoms.ts"
