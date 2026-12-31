@@ -187,6 +187,8 @@ let notified = O.none<Notice>()
 // A pause another tab saved under this page's grant. Only a new grant can end it.
 let pausedElsewhere = false
 let takeover = false
+// The record said that another tab let go of what this page shows. A read that has ended since may have settled it.
+let leftElsewhere = false
 let generation = 0
 // Once for each connection: a share that could not be saved waits for the next one.
 let askedToShare = false
@@ -227,6 +229,7 @@ const retire = () => {
   notified = O.none()
   pausedElsewhere = false
   takeover = false
+  leftElsewhere = false
   askedToShare = false
   handover = O.none()
   askedOpening = 0
@@ -521,15 +524,36 @@ const isOnScreen = (input: { readonly next: Notice; readonly state: Pick<Restore
   return O.exists(state.draft, ({ revision, source }) => source.id === next.file && revision >= next.revision)
 }
 
+/** Whether another tab let go of the copy or the workbook, or acknowledged the cleared draft, that this page shows. */
+const isLeftElsewhere = ({ file }: Prepared) =>
+  O.exists(
+    workspace(),
+    ({ asks, draft }) =>
+      (O.isNone(file) && O.isSome(draft)) || O.exists(asks, ({ draftId }) => !O.contains(file, draftId))
+  )
+
+/**
+ * Whether the record still disagrees with what is shown. It may have changed during a read that has taken it in since,
+ * and one more read would wipe what the first one said of a file that is gone.
+ */
+const stillLeft = () => leftElsewhere && indexNow().pipe(O.flatMap(selected), O.exists(isLeftElsewhere))
+
+/** Whether anything asks for another read of what is shown. Every reason is used up by asking. */
+const takeReasons = (state: Pick<Restored, "asks" | "draft">) => {
+  const newer = O.exists(notified, (next) => !isOnScreen({ next, state }))
+  const isDue = takeover || newer || stillLeft()
+  notified = O.none()
+  leftElsewhere = false
+  takeover = false
+  return isDue
+}
+
 // Re-read through the owner after takeover or a later revision. A notification alone cannot put a row on screen.
 const refresh = (): void => {
   const held = workspace()
   if (O.isNone(held) || held.value.busy || O.isSome(held.value.retry) || O.isNone(live)) return
   const { access } = held.value
-  const newer = O.exists(notified, (next) => !isOnScreen({ next, state: held.value }))
-  notified = O.none()
-  if (!takeover && !newer) return
-  takeover = false
+  if (!takeReasons(held.value)) return
   show(View.Workspace({ ...held.value, busy: true }))
   run(read({ owner: live.value, access, file: O.none(), sheet: O.none(), retry: O.none() }))
 }
@@ -1236,14 +1260,6 @@ const notePress = (isPressing: boolean) => {
   pressedElsewhere = isPressing
 }
 
-/** Whether another tab let go of the copy or the workbook, or acknowledged the cleared draft, that this page shows. */
-const isLeftElsewhere = ({ file }: Prepared) =>
-  O.exists(
-    workspace(),
-    ({ asks, draft }) =>
-      (O.isNone(file) && O.isSome(draft)) || O.exists(asks, ({ draftId }) => !O.contains(file, draftId))
-  )
-
 const observeIndex = (value: O.Option<string>) => {
   const latest = O.flatMap(value, OfflineIndex.Text.decodeOption)
   const same = O.flatMap(latest, selected)
@@ -1268,7 +1284,7 @@ const observeIndex = (value: O.Option<string>) => {
     })
   )
   if (O.exists(same, isLeftElsewhere)) {
-    takeover = true
+    leftElsewhere = true
     refresh()
   }
   same.pipe(

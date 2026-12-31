@@ -207,9 +207,13 @@ describe("a workbook that one tab saves while the other chooses another file", (
       yield* bayToo.lets
       yield* rest
       // The first tab stops before it puts the record right, so the record still names the refused file.
+      // The second still waits for its refusal then, so the request held here can only be the first tab's.
+      const refused = device.holdReply()
       const repairs = device.holdRequest()
       yield* answered.release
       yield* repairs.reached
+      yield* refused.reached
+      yield* refused.release
       yield* until(() => pageOf(second) === "Draft")
       expect(seen(second).says).toEqual(bayGaveWay)
       expect(promise(device)).toMatchObject(O.some({ fileName: O.some("yard.xlsx") }))
@@ -337,6 +341,53 @@ describe("a sheet question that is out of date", () => {
       second.hearIndex()
       yield* until(() => pageOf(second) === "File choice")
       expect(seen(second).says).toEqual(O.some("“yard.xlsx” was not kept: another tab let it go."))
+    })
+  )
+
+  // Breaks when a word heard during the read asks for another one: that finds nothing gone, and wipes the note.
+  it.live(
+    "goes on naming the workbook when the other tab is heard during the read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { device, first, second } = yield* asking()
+      yield* leaves(first)
+      const reads = readsSent(device)
+      const reading = device.holdRequest()
+      second.hearIndex()
+      yield* reading.reached
+      second.hearIndex()
+      second.hearIndex()
+      yield* reading.release
+      yield* until(() => pageOf(second) === "File choice")
+      yield* rest
+      yield* second.opened
+      expect(seen(second).says).toEqual(O.some("“yard.xlsx” was not kept: another tab let it go."))
+      expect(readsSent(device)).toBe(reads + 1)
+    })
+  )
+
+  // Breaks as the one above does, where the read finds the draft of the other tab.
+  it.live(
+    "goes on naming the workbook a saved draft took the place of",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const saved = yield* openDevice()
+      const other = saved.draft.pipe(MutableRef.get, O.getOrThrow)
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.reader, readAs(twoSheets))
+      yield* takes({ tab, file: bay })
+      expect(pageOf(tab)).toBe("Question")
+      const { id } = other.source
+      MutableRef.set(device.draft, O.some(other))
+      yield* device.amend((row) => Prepared.make(Struct.assign(row, { file: O.some(id), revision: O.some(0) })))
+      const reading = device.holdRequest()
+      tab.hearIndex()
+      yield* reading.reached
+      tab.hearIndex()
+      yield* reading.release
+      yield* until(() => pageOf(tab) === "Draft")
+      yield* rest
+      yield* tab.opened
+      const says = O.some("“bay.xlsx” was not kept, because “items_clean.csv” was saved first.")
+      expect(seen(tab).says).toEqual(says)
     })
   )
 
