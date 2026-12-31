@@ -187,15 +187,17 @@ const isFormatNote = (note: { readonly kind: string }): boolean => NoteKind.is.F
  */
 export const stagingProblem = (input: {
   readonly fileName: string
+  /** The sheet of a workbook the counts are of, so that the sentence can name it. */
+  readonly sheet?: O.Option<string>
   readonly rowCount: number
   readonly columnCount: number
 }): O.Option<FileProblem> => {
-  const { fileName, rowCount, columnCount } = input
+  const { fileName, sheet = O.none(), rowCount, columnCount } = input
   if (rowCount <= 0) return O.some(fileProblem.noRows({ fileName }))
   if (rowCount > maxStagedRows) {
-    return O.some(fileProblem.tooManyRows({ fileName, rows: rowCount, limit: maxStagedRows }))
+    return O.some(fileProblem.tooManyRows({ fileName, sheet, rows: rowCount, limit: maxStagedRows }))
   }
-  if (columnCount > maxColumns) return O.some(fileProblem.tooManyColumns({ fileName, columns: columnCount }))
+  if (columnCount > maxColumns) return O.some(fileProblem.tooManyColumns({ fileName, sheet, columns: columnCount }))
   return O.none()
 }
 

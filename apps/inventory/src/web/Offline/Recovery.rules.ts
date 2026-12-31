@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
@@ -17,6 +16,7 @@ import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/Shee
 import type { Draft, RefusedBecause, Request, UnopenedBecause } from "@inventory/catalog-local/Draft"
 import { Command } from "@inventory/catalog-local/Draft"
 import type { LocalFile } from "@inventory/catalog-web/Reading/values/LocalFile.value"
+import { sheetsToPick, whichSheetHeading } from "@inventory/catalog-web/Upload/SheetsToPick.rules"
 
 import type { TakesFiles } from "./NextFile.rules.ts"
 import { nextStep } from "./NextFile.rules.ts"
@@ -178,11 +178,9 @@ export const whyFailed = (input: {
  * @category formatting
  */
 export const questionHeading: (asks: Question) => string = Question.$match({
-  Sheet: () => "Which sheet has your items?",
+  Sheet: () => whichSheetHeading,
   Lost: () => "Your browser cleared this draft"
 })
-
-const withRows = (sheets: ReadonlyArray<SheetSummary>) => A.filter(sheets, ({ rowCount }) => rowCount > 0)
 
 /**
  * The question a workbook asks before any of its sheets becomes a draft. None for a CSV, and where only one sheet has
@@ -192,12 +190,13 @@ const withRows = (sheets: ReadonlyArray<SheetSummary>) => A.filter(sheets, ({ ro
  */
 export const sheetToAsk = ({ start, workbook }: LocalFile): O.Option<SheetQuestion> =>
   workbook.pipe(
-    O.map(({ chosen, sheets }) => ({
-      fileName: start.head.fileName,
-      sheets: withRows(sheets),
-      suggested: O.some(chosen.name)
-    })),
-    O.filter(({ sheets }) => sheets.length > 1)
+    O.flatMap(({ chosen, sheets }) =>
+      O.map(sheetsToPick(sheets), (sheets) => ({
+        fileName: start.head.fileName,
+        sheets,
+        suggested: O.some(chosen.name)
+      }))
+    )
   )
 
 /**
@@ -207,8 +206,8 @@ export const sheetToAsk = ({ start, workbook }: LocalFile): O.Option<SheetQuesti
  */
 export const sheetInstead = ({ problem, sheets }: RefusedFile): O.Option<SheetQuestion> =>
   sheets.pipe(
-    O.map((all) => ({ fileName: problem.fileName, sheets: withRows(all), suggested: O.none<string>() })),
-    O.filter((left) => left.sheets.length > 1)
+    O.flatMap(sheetsToPick),
+    O.map((sheets) => ({ fileName: problem.fileName, sheets, suggested: O.none<string>() }))
   )
 
 /**

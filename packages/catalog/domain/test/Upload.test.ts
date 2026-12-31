@@ -221,16 +221,26 @@ describe("staging bounds", () => {
     {
       rowCount: 3_001,
       columnCount: 1,
-      expected: O.some(fileProblem.tooManyRows({ fileName, rows: 3_001, limit: 3_000 }))
+      expected: O.some(fileProblem.tooManyRows({ fileName, sheet: O.none(), rows: 3_001, limit: 3_000 }))
     },
     {
       rowCount: 1,
       columnCount: maxColumns + 1,
-      expected: O.some(fileProblem.tooManyColumns({ fileName, columns: maxColumns + 1 }))
+      expected: O.some(fileProblem.tooManyColumns({ fileName, sheet: O.none(), columns: maxColumns + 1 }))
     },
     { rowCount: 3_000, columnCount: maxColumns, expected: O.none() }
   ])("checks $rowCount rows and $columnCount columns", ({ rowCount, columnCount, expected }) => {
     expect(stagingProblem({ fileName, rowCount, columnCount })).toEqual(expected)
+  })
+
+  // Breaks when the sheet a count is of does not reach the sentence.
+  it("names the sheet that is too long or too wide", () => {
+    const sheet = O.some("Movements")
+    const said = (counts: { readonly rowCount: number; readonly columnCount: number }) =>
+      O.map(stagingProblem({ fileName: "stock.xlsx", sheet, ...counts }), ({ problem }) => problem)
+    const named = O.some(expect.stringContaining('The sheet "Movements" of "stock.xlsx" has'))
+    expect(said({ rowCount: 3_001, columnCount: 1 })).toEqual(named)
+    expect(said({ rowCount: 1, columnCount: maxColumns + 1 })).toEqual(named)
   })
 })
 
@@ -262,7 +272,10 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
           })
           .pipe(as(marcus))
       const refused = yield* begin(3_001)
-      assertFailure(refused, fileProblem.tooManyRows({ fileName: uploadHead.fileName, rows: 3_001, limit: 3_000 }))
+      assertFailure(
+        refused,
+        fileProblem.tooManyRows({ fileName: uploadHead.fileName, sheet: O.none(), rows: 3_001, limit: 3_000 })
+      )
       const after = yield* Ref.get(ref)
       expect(after.uploads).toEqual(held.uploads)
       yield* Effect.flatMap(begin(3_000), Effect.fromResult)
@@ -294,7 +307,10 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoin
         discard: true
       })
       const done = yield* imports.finishUpload({ params: { id } }).pipe(as(marcus))
-      assertFailure(done, fileProblem.tooManyRows({ fileName: uploadHead.fileName, rows: 3_001, limit: 3_000 }))
+      assertFailure(
+        done,
+        fileProblem.tooManyRows({ fileName: uploadHead.fileName, sheet: O.none(), rows: 3_001, limit: 3_000 })
+      )
     })
   )
 

@@ -30,7 +30,7 @@ import { UploadProblems } from "./UploadProblems.component.tsx"
 import { uploadState } from "./UploadProgress.atoms.ts"
 import { UploadSamples } from "./UploadSamples.component.tsx"
 import { continueOffered, stoppedOf } from "./UploadStep.rules.ts"
-import { sendFile, takeSample } from "./UploadStep.runtime.ts"
+import { continueFile, sendFile, takeSample } from "./UploadStep.runtime.ts"
 
 /**
  * The permissions that control the upload stage and its read-only view.
@@ -67,24 +67,21 @@ export function UploadStep(props: UploadStepProps) {
   const openImports = resultOf(imports)
   const lines = O.match(openImports.data, { onNone: A.empty, onSome: (data) => data.imports })
   const busy = UploadState.isBusy(state)
-  const send = (file: File) => sendFile({ progress, start, file })
+  const read = (chosen: { readonly file: File; readonly sheet: O.Option<string> }) =>
+    sendFile({ progress, start, ...chosen })
+  const send = (file: File) => read({ file, sheet: O.none() })
   // A file whose upload stopped with the page. Not offered once an import of it exists.
   const stopped = stoppedOf(progress.saved)
   // One filled button on the screen: Continue when a file stopped, else the first open import, else Choose file.
-  const offered = continueOffered({ stopped, lines, busy, canImport: props.canImport })
+  // A refused workbook that asks for another sheet is kept as well, and its own question stands in Continue's place.
+  const offered = continueOffered({
+    stopped,
+    lines,
+    busy: busy || UploadState.asksSheet(state),
+    canImport: props.canImport
+  })
   const outdated = UploadState.State.guards.Outdated(state)
-  const resume = () =>
-    O.map(stopped, ({ file: stopped }) => {
-      progress.file((file) =>
-        O.match(file, {
-          onSome: send,
-          onNone: () => {
-            progress.clear()
-            sayProblem(O.some(`${stopped.name} is no longer kept in this browser. Choose it again.`))
-          }
-        })
-      )
-    })
+  const resume = () => O.map(stopped, ({ file }) => continueFile({ progress, start, stopped: file, sayProblem }))
   const takes = props.canImport && !busy
   return (
     <div
@@ -141,7 +138,7 @@ export function UploadStep(props: UploadStepProps) {
             takes={takes}
             onTake={(sample) => takeSample({ sample, send, sayProblem })}
           />
-          <UploadProblems />
+          <UploadProblems canImport={props.canImport} onRead={read} />
         </div>
         <PastImportsShort />
       </div>

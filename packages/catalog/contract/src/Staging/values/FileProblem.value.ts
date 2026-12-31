@@ -206,6 +206,13 @@ export declare namespace Incompleteness {
 }
 
 const quoted = (fileName: string): string => `"${fileName}"`
+const sheetOf = (input: { readonly fileName: string; readonly sheet: string }): string =>
+  `sheet "${input.sheet}" of ${quoted(input.fileName)}`
+
+/** What a count is of: a file, or the one sheet of a workbook that was read. */
+type Counted = { readonly fileName: string; readonly sheet: O.Option<string> }
+const counted = ({ fileName, sheet }: Counted): string =>
+  O.match(sheet, { onNone: () => quoted(fileName), onSome: (sheet) => `The ${sheetOf({ fileName, sheet })}` })
 const megabytes = (bytes: number): string => `${(bytes / 1024 / 1024).toFixed(1)} MB`
 const again = "Choose the file again."
 
@@ -321,7 +328,7 @@ export const fileProblem = {
     FileProblem.make({
       kind: "NoHeaderRow",
       fileName: input.fileName,
-      problem: `No row of column names was found in the first ${input.rows} rows of ${O.match(input.sheet, { onNone: () => quoted(input.fileName), onSome: (sheet) => `the sheet "${sheet}" of ${quoted(input.fileName)}` })}.`,
+      problem: `No row of column names was found in the first ${input.rows} rows of ${O.match(input.sheet, { onNone: () => quoted(input.fileName), onSome: (sheet) => `the ${sheetOf({ sheet, fileName: input.fileName })}` })}.`,
       todo: "Put the column names in one row above the data and choose the file again."
     }),
   /** Over the size the reader takes for its format, before anything is parsed. */
@@ -337,20 +344,20 @@ export const fileProblem = {
       problem: `${quoted(input.fileName)} is ${megabytes(input.bytes)}, and ${input.what} over ${megabytes(input.limitBytes)} cannot be read here.`,
       todo: "Split it into smaller files, or delete sheets and columns that are not needed, and choose it again."
     }),
-  /** More rows than one import takes. */
-  tooManyRows: (input: { readonly fileName: string; readonly rows: number; readonly limit: number }) =>
+  /** More rows than one import takes, in the file or the one `sheet` of it that was read. */
+  tooManyRows: (input: Counted & { readonly rows: number; readonly limit: number }) =>
     FileProblem.make({
       kind: "TooLarge",
       fileName: input.fileName,
-      problem: `${quoted(input.fileName)} has ${English.formatters.count(input.rows)} rows. Up to ${English.formatters.count(input.limit)} can be imported at a time.`,
+      problem: `${counted(input)} has ${English.formatters.count(input.rows)} rows. Up to ${English.formatters.count(input.limit)} can be imported at a time.`,
       todo: `Split it into files of up to ${English.formatters.count(input.limit)} rows and import them one after another.`
     }),
-  /** More columns than an item list has any use for. */
-  tooManyColumns: (input: { readonly fileName: string; readonly columns: number }) =>
+  /** More columns than an item list has any use for, in the file or the one `sheet` of it that was read. */
+  tooManyColumns: (input: Counted & { readonly columns: number }) =>
     FileProblem.make({
       kind: "TooLarge",
       fileName: input.fileName,
-      problem: `${quoted(input.fileName)} has ${input.columns} columns.`,
+      problem: `${counted(input)} has ${input.columns} columns.`,
       todo: "Delete the ones that are not about items and choose it again."
     }),
   /** A piece of rows, or the column names and notes, too long for one stored value. */

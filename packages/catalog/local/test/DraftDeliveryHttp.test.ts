@@ -274,7 +274,7 @@ describe("an upload", () => {
       const again = yield* reused.delivery.begin(start).pipe(Effect.result)
       assertFailure(again, FileNotTaken.make({ reason: UploadKeyReused.make({}) }))
       // A draft saved when an import took more rows: refused with its count and what to do, not asked about again.
-      const tooLong = fileProblem.tooManyRows({ fileName: "test.csv", rows: 3_001, limit: 3_000 })
+      const tooLong = fileProblem.tooManyRows({ fileName: "test.csv", sheet: O.none(), rows: 3_001, limit: 3_000 })
       const over = yield* talking(() => begunAs(Result.fail(tooLong)))
       const long = yield* over.delivery.begin(start).pipe(Effect.result)
       assertFailure(long, FileNotTaken.make({ reason: tooLong }))

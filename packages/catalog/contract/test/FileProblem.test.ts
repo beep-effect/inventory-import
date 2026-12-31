@@ -262,7 +262,12 @@ describe("a file problem", () => {
     "reads back as the same problem",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const outcome = ImportId.pipe(StagingOutcome, S.toCodecJson)
-      const problem = fileProblem.tooManyRows({ fileName: "stock.xlsx", rows: 60_000, limit: 50_000 })
+      const problem = fileProblem.tooManyRows({
+        fileName: "stock.xlsx",
+        sheet: O.some("Movements"),
+        rows: 60_000,
+        limit: 50_000
+      })
       const encoded = yield* S.encodeEffect(outcome)(Result.fail(problem))
       const decoded = yield* S.decodeEffect(outcome)(encoded)
       assertFailure(decoded, problem)
@@ -282,7 +287,7 @@ describe("a file problem", () => {
 
   // Breaks when the file's own count, the limit or the way on is left out, or a number loses its comma.
   it("says how many rows the file has, how many one import takes and what to do", () => {
-    expect(fileProblem.tooManyRows({ fileName, rows: 3_001, limit: 3_000 })).toEqual(
+    expect(fileProblem.tooManyRows({ fileName, sheet: O.none(), rows: 3_001, limit: 3_000 })).toEqual(
       FileProblem.make({
         kind: "TooLarge",
         fileName,
@@ -292,8 +297,19 @@ describe("a file problem", () => {
     )
   })
 
+  // Breaks when a count of one sheet is said of the whole workbook: the person could not tell which sheet is too long.
+  it("names the sheet its count is of", () => {
+    const workbook = { fileName: "stock.xlsx", sheet: O.some("Movements") }
+    expect(fileProblem.tooManyRows({ ...workbook, rows: 10_000, limit: 3_000 }).problem).toBe(
+      'The sheet "Movements" of "stock.xlsx" has 10,000 rows. Up to 3,000 can be imported at a time.'
+    )
+    expect(fileProblem.tooManyColumns({ ...workbook, columns: 201 }).problem).toBe(
+      'The sheet "Movements" of "stock.xlsx" has 201 columns.'
+    )
+  })
+
   it("reports 201 columns and tells the person which columns to delete", () => {
-    const problem = fileProblem.tooManyColumns({ fileName, columns: 201 })
+    const problem = fileProblem.tooManyColumns({ fileName, sheet: O.none(), columns: 201 })
     expect(problem).toEqual(
       FileProblem.make({
         kind: "TooLarge",

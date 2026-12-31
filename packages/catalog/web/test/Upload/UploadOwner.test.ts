@@ -443,6 +443,93 @@ describe("an upload", () => {
   )
 })
 
+describe("a workbook the reader refused", () => {
+  const problem = {
+    kind: "TooLarge" as const,
+    fileName: "items.csv",
+    problem: 'The sheet "Movements" of "items.csv" has 10,000 rows. Up to 3,000 can be imported at a time.',
+    todo: "Split it into files of up to 3,000 rows and import them one after another."
+  }
+  const sheet = (input: Pick<SheetSummary, "name" | "position" | "rowCount">) =>
+    SheetSummary.make({ visibility: "visible", ...input })
+  const movements = sheet({ name: "Movements", position: 1, rowCount: 10_001 })
+  const stock = sheet({ name: "Stock", position: 2, rowCount: 20 })
+  const empty = sheet({ name: "Notes", position: 3, rowCount: 0 })
+  const old = SheetSummary.make({ name: "Old", position: 4, visibility: "hidden", rowCount: 9 })
+  const everyLong = sheet({ name: "Returns", position: 2, rowCount: 5_001 })
+  const refusedWith = (sheets: ReadonlyArray<SheetSummary>) => ReadMessage.Refused({ problem, sheets })
+  const offeredIn = (state: UploadState.State) =>
+    O.liftPredicate(UploadState.State.guards.Refused)(state).pipe(
+      O.flatMap(({ workbook }) => workbook),
+      O.map(({ file, sheets }) => ({ file, names: A.map(sheets, ({ name }) => name) }))
+    )
+
+  // Breaks when the sheets of a refusal are dropped, a sheet without rows is offered, or a sheet that may fit is left
+  // out: a hidden one, or one whose count in the list is over the limit.
+  it.effect.each([
+    { holds: "a sheet that fits", sheets: [movements, stock, empty], names: ["Movements", "Stock"] },
+    { holds: "a hidden sheet", sheets: [movements, old], names: ["Movements", "Old"] },
+    { holds: "only sheets that look too long", sheets: [movements, everyLong], names: ["Movements", "Returns"] }
+  ])(
+    "offers its sheets with rows, the file held with them: $holds",
+    Effect.fnUntraced(function* ({ names, sheets }): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world
+      t.says(refusedWith(sheets))
+      yield* settle
+      expect(offeredIn(t.state())).toEqual(O.some({ file: t.file, names }))
+      expect(t.ended).toEqual([UploadEnd.cases.Refused.make({ asks: true })])
+      expect(t.sent).toEqual([])
+    })
+  )
+
+  // Breaks when a question is asked that has one answer, or when the reader's sheets are invented for a CSV.
+  it.effect.each([
+    { file: "a workbook with one sheet of rows", refusal: refusedWith([movements, empty]) },
+    { file: "a CSV", refusal: ReadMessage.Refused({ problem }) }
+  ])(
+    "is only refused where there is no other sheet to read: $file",
+    Effect.fnUntraced(function* ({ refusal }): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world
+      t.says(refusal)
+      yield* settle
+      expect(t.state()).toEqual(
+        UploadState.State.cases.Refused.make({ problem: FileProblem.make(problem), workbook: O.none() })
+      )
+      expect(t.ended).toEqual([UploadEnd.cases.Refused.make({ asks: false })])
+    })
+  )
+
+  // Breaks when the refusal stands in the way of the next read, or the second sheet's refusal loses the question.
+  it.effect(
+    "is read again from the sheet the person picks, and asks again where that one is refused too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world
+      t.says(refusedWith([movements, everyLong]))
+      yield* settle
+      const before = browser.readers.length
+      t.registry.set(startUpload, { file: t.file, sheet: O.some("Returns"), onEnd: (end) => t.ended.push(end) })
+      expect([UploadState.State.guards.Reading(t.state()), browser.readers.length - before]).toEqual([true, 1])
+      const second = O.getOrThrow(A.last(browser.readers))
+      second.onmessage?.({ data: refusedWith([movements, everyLong]) })
+      yield* settle
+      expect(offeredIn(t.state())).toEqual(O.some({ file: t.file, names: ["Movements", "Returns"] }))
+      expect(t.ended).toEqual(A.makeBy(2, () => UploadEnd.cases.Refused.make({ asks: true })))
+    })
+  )
+
+  // Breaks when a question of one organization is still on the page in another.
+  it.effect(
+    "is let go when the person switches to another organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world
+      t.says(refusedWith([movements, stock]))
+      yield* settle
+      yield* t.switchOrganization()
+      expect(t.state()).toEqual(UploadState.State.cases.Idle.make({}))
+    })
+  )
+})
+
 /** Whether the switch has stopped waiting. */
 const ended = (fiber: Fiber.Fiber<unknown, unknown>): boolean => O.isSome(O.fromUndefinedOr(fiber.pollUnsafe()))
 
