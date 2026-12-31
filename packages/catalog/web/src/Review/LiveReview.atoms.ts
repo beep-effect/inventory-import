@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as Equivalence from "effect/Equivalence"
@@ -37,9 +38,9 @@ import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowD
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
-import type { WholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
-import { wholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
-import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { WholeReview, wholeReview } from "@inventory/catalog-domain/Draft/WholeReview.rules"
+import { wholeReviewBy } from "@inventory/catalog-domain/Draft/WholeReview.rules"
+import { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as Fold from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import type * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
@@ -53,9 +54,11 @@ import { member, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { waitUntil } from "@inventory/client/Member.runtime"
 import { readerWording } from "@inventory/client/Reader.atoms"
+import { failureOf } from "@inventory/client/SayError.rules"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { lockOf, takingOf } from "@inventory/client/Tab.rules"
 import { toastCause } from "@inventory/client/Toast.browser"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { restored } from "@inventory/review/Draft/DraftStart.rules"
@@ -153,6 +156,22 @@ const queueLock = perKey((_key: string) => Atom.make(Semaphore.makeUnsafe(1)).pi
 const readingBackOf = perKey((_key: string) => Atom.make(false).pipe(Atom.keepAlive))
 
 /**
+ * The longest a save waits for one answer of its own read of the review. Reviewing 3,000 rows took at most 6.2 seconds
+ * with six at once on one processor, and the page's other long reads give an answer 30 seconds: twice that ends only
+ * one that hangs. It is for each answer, as a large import's review comes in several.
+ */
+const longestOwnAnswer = Duration.seconds(60)
+const reviewWithLimit = wholeReviewBy<Effect.Error<ReturnType<typeof wholeReview>> | Cause.TimeoutError>(
+  Effect.timeout(longestOwnAnswer)
+)
+
+/**
+ * Whether a save's own read was ended because its answer took too long. The server can still be working on it, so for
+ * `waitsAtMost` after it this tab asks for no review; the acts it saves meanwhile wait for the one asked for then.
+ */
+const restingOf = perKey((_key: string) => Atom.make(false).pipe(Atom.keepAlive))
+
+/**
  * The review as it was when each undo of a group was sent, by the undo's command id, until a review holds the undo:
  * the undone group is gone from that one, and what stays after it is told from both.
  */
@@ -229,6 +248,11 @@ const roleHeldNow = Atom.readable((get) => {
 
 const sendingOf = perKey((id: ImportId) =>
   Atom.readable((get) => O.exists(get(queueKey(id)), (key) => get(activeRunsOf(key)) > 0))
+)
+
+/** Whether this tab asks for no review now but the one its save asks for: it sends acts, or rests after one that hung. */
+const holdsReviewsOf = perKey((id: ImportId) =>
+  Atom.readable((get) => get(sendingOf(id)) || O.exists(get(queueKey(id)), (key) => get(restingOf(key))))
 )
 
 /**
@@ -800,6 +824,71 @@ const queueAfter = ({
 const queueIn = ({ registry, key }: { readonly registry: Registry; readonly key: string }): Queue =>
   O.match(registry.get(tabQueueOf(key)), { onNone: () => ReviewActEntry.Collection.empty, onSome: (queue) => queue })
 
+/** Asks for the review again, unless this tab rests after one that hung: one is asked for at the end of that. */
+const askUnlessResting = ({ registry, id, key }: QueueOf): void =>
+  registry.get(restingOf(key)) ? registry.refresh(reviewHistoryOf(id)) : askReviewAgain({ registry, id })
+
+/** Whether a request for the review is out. Looking at a review the page does not hold would ask for it. */
+const isReviewOut = ({ registry, id }: Pick<QueueOf, "registry" | "id">): boolean =>
+  registry.getNodes().has(importReviewOf(id)) && registry.get(importReviewOf(id)).waiting
+
+/** Asks for the review once, `waitsAtMost` after a save's own read of it was ended. */
+const askAfterRest = apiRuntime.fn<QueueOf>()(
+  ({ registry, id, key }) =>
+    Effect.sleep(waitsAtMost).pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          // Asked for before the rest ends: whoever waits for that end finds the request out, and adds none.
+          if (O.contains(registry.get(queueKey(id)), key) && !isReviewOut({ registry, id }))
+            askReviewAgain({ registry, id })
+        })
+      ),
+      Effect.ensuring(Effect.sync(() => registry.set(restingOf(key), false)))
+    ),
+  { concurrent: true }
+)
+
+/** After a save's own read failed: the review is asked for again at once, or after a rest where that read hung. */
+const askAfterFailedRead = ({ cause, ...of }: QueueOf & { readonly cause: Cause.Cause<unknown> }): void => {
+  if (cause.pipe(Cause.findErrorOption, O.exists(Cause.isTimeoutError))) {
+    of.registry.set(restingOf(of.key), true)
+    submit({ registry: of.registry, write: askAfterRest, value: of, ended: () => undefined })
+  }
+  askUnlessResting(of)
+}
+
+/** Whether the server said that the import is not there, or not for this member: asking again changes nothing. */
+const isRefusedRead = (review: AsyncResult.AsyncResult<ReviewRead, unknown>): boolean =>
+  review.pipe(
+    AsyncResult.cause,
+    O.flatMap(failureOf),
+    O.exists(P.some([ImportNotFound.is, NotPermitted.is, NotSignedIn.is]))
+  )
+
+/** Whether a saved act waits for a review and nothing is asking for one. */
+const standsUnreadOf = perKey((id: ImportId) =>
+  Atom.readable((get) => {
+    const review = get(importReviewOf(id))
+    const isAsked = review.waiting || get(holdsReviewsOf(id))
+    return !isAsked && !isRefusedRead(review) && A.some(get(keptQueue(id)), ReviewActEntry.guards.Saved)
+  })
+)
+
+/**
+ * While a saved act waits for a review, asks for one `waitsAtMost` after the last ended, however that one failed. The
+ * read's own `back` gives up on an answer it cannot read and on a fault the server does not name, and Import would then
+ * wait for good. Where `back` waits too, the first to ask ends the other's wait: the review is then out.
+ */
+const askedUntilReadBack = perKey((id: ImportId) =>
+  apiRuntime.atom((get) =>
+    get(standsUnreadOf(id))
+      ? Effect.sleep(waitsAtMost).pipe(
+          Effect.andThen(Effect.sync(() => askReviewAgain({ registry: get.registry, id })))
+        )
+      : Effect.void
+  )
+)
+
 /**
  * Asks for the review once more after the one that is out, for acts taken up from another tab that changed nothing: that
  * tab's server answers came before now, but not surely before the request that is out had left.
@@ -811,7 +900,7 @@ const askAfterTakingUp = apiRuntime.fn<QueueOf>()(
       Effect.andThen(
         Effect.sync(() => {
           const isLeft = A.some(queueIn({ registry, key }), changedNothing)
-          if (isLeft && O.contains(registry.get(queueKey(id)), key)) askReviewAgain({ registry, id })
+          if (isLeft && O.contains(registry.get(queueKey(id)), key)) askUnlessResting({ registry, id, key })
         })
       )
     ),
@@ -877,18 +966,21 @@ const takeUp = Effect.fnUntraced(function* ({
 /**
  * Asks again for what a saved act changed besides the review, which its save brought. The review is asked for as well
  * where a request for it is still out, whose answer can be from before the act and would take the act's row back, and
- * where one left after the save's own read (`left` counts those before it), whose newer answer that read has replaced.
+ * where one left after the save's own read (`left` counts those before it), whose newer answer that read has replaced,
+ * and where that read is behind the act.
  */
 const askAfterSave = ({
   registry,
   id,
-  left
+  left,
+  isBehind
 }: {
   readonly registry: Registry
   readonly id: ImportId
   readonly left: number
+  readonly isBehind: boolean
 }): void => {
-  if (registry.get(importReviewOf(id)).waiting || countReviewsLeft({ registry, id }) > left)
+  if (isBehind || registry.get(importReviewOf(id)).waiting || countReviewsLeft({ registry, id }) > left)
     return askReviewAgain({ registry, id })
   askBeside({ registry, id })
 }
@@ -1273,6 +1365,7 @@ const runQueue = apiRuntime.fn<Input>()(
       readonly commits: Receipt["commits"]
     }): Effect.fn.Return<void, never, ModelClient> {
       if (!stillHere()) return
+      if (registry.get(restingOf(key))) return askUnlessResting({ registry, id, key })
       const hasLanded = yield* landsWithAct(change)
       if (!stillHere()) return
       if (hasLanded) {
@@ -1281,14 +1374,13 @@ const runQueue = apiRuntime.fn<Input>()(
       }
       const left = countReviewsLeft({ registry, id })
       const read = yield* catalogModel
-        .ask((client) => wholeReview({ client, importId: id, atLeast: commits }))
+        .ask((client) => reviewWithLimit({ client, importId: id, atLeast: commits }))
         .pipe(numberedReview({ registry, id }), Effect.exit)
       if (!stillHere()) return
-      if (Exit.isFailure(read)) return askReviewAgain({ registry, id })
+      if (Exit.isFailure(read)) return askAfterFailedRead({ registry, id, key, cause: read.cause })
       registry.set(importReviewOf(id), read.value)
       yield* letGoReadBack({ registry, id, key })
-      if (read.value.place.change < change) return askReviewAgain({ registry, id })
-      askAfterSave({ registry, id, left })
+      askAfterSave({ registry, id, left, isBehind: read.value.place.change < change })
     })
 
     /** The server has the act: that is kept before anything else is asked, then the review is read. */
@@ -1346,7 +1438,7 @@ const runQueue = apiRuntime.fn<Input>()(
           )
         )
       )
-      if (stillHere()) askReviewAgain({ registry, id })
+      if (stillHere()) askUnlessResting({ registry, id, key })
     })
 
     /** Claim and send the next act of the queue: true to go on, false when the queue is done or this tab must stop. */
@@ -1436,7 +1528,7 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
     Atom.readable((get) => {
       const open = () => dispatch({ id, request: RunOpen.make({}), registry: get.registry })
       get.subscribe(queueKey(id), open, { immediate: true })
-      const heard = followedReview({ get, id, reached: ({ place }) => place.change, sending: sendingOf(id) })
+      const heard = followedReview({ get, id, reached: ({ place }) => place.change, sending: holdsReviewsOf(id) })
       // An answer held from before is asked for again once, also where the watch has no act to say.
       heard(0)
       // At once too: an act heard while the step was left is held by the watch, and is not said again.
@@ -1448,7 +1540,7 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
           // No act yet: the review that is out, or shown, is the import as it was staged.
           if (O.isNone(entry)) return
           heard(entry.value.event.change)
-          heardBeside({ registry: get.registry, id, change: entry.value.event.change, sending: sendingOf(id) })
+          heardBeside({ registry: get.registry, id, change: entry.value.event.change, sending: holdsReviewsOf(id) })
         },
         { immediate: true }
       )
@@ -1462,6 +1554,7 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
         submit({ registry, write: reviewLanded, value: { registry, id, key: key.value }, ended: () => undefined })
       })
       get.mount(importReviewOf(id).back)
+      get.mount(askedUntilReadBack(id))
       get.mount(reviewHistoryOf(id).back)
       get.mount(groupsMoved(id).back)
     }),

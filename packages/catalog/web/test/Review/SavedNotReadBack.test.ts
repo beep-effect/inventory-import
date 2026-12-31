@@ -8,6 +8,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -32,7 +33,7 @@ import {
 import { settle } from "@inventory/client/TestWorld"
 
 import { importId } from "../support/catalog.ts"
-import { browser, opened, shown } from "../support/openReview.ts"
+import { answerUnreadable, browser, opened, serverBroke, shown } from "../support/openReview.ts"
 import { makeWebLocks } from "../support/webLocks.adapter.ts"
 
 beforeEach(() => {
@@ -535,5 +536,124 @@ it.effect(
     expect(page.asked()).toBe(asked + 1)
     yield* page.land
     expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: true, sent: 1 })
+  })
+)
+
+/** How many reviews are out that were asked for within this time. Then each of them lands. */
+const askedWithin = Effect.fnUntraced(function* ({
+  page,
+  seconds
+}: {
+  readonly page: Page
+  readonly seconds: number
+}): Effect.fn.Return<number> {
+  const before = page.asked()
+  yield* TestClock.adjust(Duration.seconds(seconds))
+  yield* settle
+  const asked = page.asked() - before
+  // Twice, as the read tries a lost connection once more at once.
+  yield* page.land
+  yield* page.land
+  return asked
+})
+
+it.effect.each([
+  ["the server met a fault it does not name", serverBroke],
+  ["an answer came that the page cannot read", answerUnreadable],
+  ["the connection was lost", O.none()]
+] as const)(
+  "is asked for once every 30 seconds, for as long as it takes, where %s",
+  Effect.fnUntraced(function* ([, failure]): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* cutOff(page)
+    if (!O.isOption(failure)) yield* Ref.set(page.failure, failure)
+    yield* page.pressed(2)
+    yield* page.land
+    yield* page.land
+    // An unreadable answer is asked for twice more, 2 seconds apart, before it stands failed.
+    yield* askedWithin({ page, seconds: 2 })
+    yield* askedWithin({ page, seconds: 2 })
+    const asked = [
+      yield* askedWithin({ page, seconds: 25 }),
+      yield* askedWithin({ page, seconds: 5 }),
+      yield* askedWithin({ page, seconds: 29 }),
+      yield* askedWithin({ page, seconds: 1 }),
+      yield* askedWithin({ page, seconds: 30 })
+    ]
+    // Breaks when only the read's own `back` asks again: it gives up on the first two, and Import waits for good.
+    // Breaks when a review that is out does not end the wait: a second one is asked for beside it.
+    expect(asked).toEqual([0, 1, 0, 1, 1])
+    expect(said(page)).toEqual({ notSaved: 0, holding: 1, isOut: true, sent: 1 })
+    yield* Ref.set(page.lost, false)
+    const healing = yield* askedWithin({ page, seconds: 30 })
+    expect(healing).toBe(1)
+    expect(said(page)).toEqual({ notSaved: 0, holding: 0, isOut: true, sent: 1 })
+    const later = yield* askedWithin({ page, seconds: 120 })
+    expect(later).toBe(0)
+  })
+)
+
+it.effect(
+  "is not asked for again once the server said that the import is not there",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* Ref.set(page.refusing, true)
+    yield* page.pressed(2)
+    yield* page.land
+    yield* page.land
+    // Breaks when every failure is asked again: the server is asked for an import that is gone until the page closes.
+    const again = yield* askedWithin({ page, seconds: 120 })
+    expect(again).toBe(0)
+    expect(page.sent()).toBe(1)
+  })
+)
+
+it.effect(
+  "does not hold the next press for good where the review after it hangs, and is asked for once, 30 seconds later",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const page = yield* opened
+    yield* page.drawn
+    yield* page.land
+    yield* page.pressed(2)
+    yield* page.pressed(3)
+    const asked = page.asked()
+    yield* TestClock.adjust("59 seconds")
+    yield* settle
+    expect([page.sent(), page.asked()]).toEqual([1, asked])
+    yield* TestClock.adjust("1 second")
+    yield* settle
+    // Breaks when a save's own read has no limit: the second press is never sent.
+    // Breaks when a read that was ended is asked for again at once: the server may still be working on it.
+    expect({ ...said(page), third: page.isOut(3), more: page.asked() - asked }).toEqual({
+      notSaved: 0,
+      holding: 2,
+      isOut: true,
+      sent: 2,
+      third: true,
+      more: 0
+    })
+    // Breaks when the act that waited, or one made now, asks for its own review before the 30 seconds are over.
+    yield* page.pressed(4)
+    expect([page.sent(), page.asked() - asked]).toEqual([3, 0])
+    yield* TestClock.adjust("29 seconds")
+    yield* settle
+    expect(page.asked() - asked).toBe(0)
+    const rested = yield* askedWithin({ page, seconds: 1 })
+    expect(rested).toBe(1)
+    expect({ ...said(page), third: page.isOut(3), fourth: page.isOut(4) }).toEqual({
+      notSaved: 0,
+      holding: 0,
+      isOut: true,
+      sent: 3,
+      third: true,
+      fourth: true
+    })
+    // The next press brings its review by itself again.
+    yield* page.putBack(4)
+    expect(page.asked() - asked).toBe(2)
+    yield* page.land
+    expect([page.holding(), page.isOut(4)]).toEqual([0, false])
   })
 )
