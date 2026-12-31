@@ -301,10 +301,13 @@ type Resolved = Effect.Effect<Restored, OfflineRefusal | FileProblem>
 
 const readDraft = (owner: Pick<Owner, "send">) => owner.send(operation(Command.cases.Read.make({})))
 
-// The first save of a long file can outlast the wait for one reply. The worker answers in order, so its next answer
-// says how that save ended.
+// The first save of a long file can outlast the wait for one reply, or its worker. The worker answers in order, so its
+// next answer says how that save ended. Only a change of worker is worth asking again: one that did not answer this
+// either would keep the person waiting for ever.
 const settled = (owner: Pick<Owner, "send">) =>
   readDraft(owner).pipe(Effect.retry({ schedule: Schedule.recurs(4), while: ({ reason }) => reason === "Busy" }))
+
+const isStillChosen = (draftId: string) => savedRow.pipe(Effect.map(O.exists((row) => O.contains(row.file, draftId))))
 
 // A save whose answer came too late, and that left no draft, was refused after the wait. The same request goes once
 // more: the worker saves it at most once.
@@ -319,8 +322,9 @@ const trySave = Effect.fnUntraced(function* (input: {
     Effect.catch((failure) => settled(owner).pipe(Effect.map((saved) => ({ saved, failure: O.some(failure) }))))
   )
   const first = yield* attempt
-  const wasLate = O.isNone(first.saved.draft) && O.exists(first.failure, ({ reason }) => reason === "Busy")
-  return wasLate ? yield* attempt : first
+  const wasLate = O.isNone(first.saved.draft) && O.exists(first.failure, OfflineRefusal.leavesOpen)
+  // Another tab may have let this file go during the long wait. Sent again, it would come back.
+  return wasLate && (yield* isStillChosen(source.id)) ? yield* attempt : first
 })
 
 // Another tab changed the record while this one read its file, so all three stores are read once more. Of this tab's
@@ -355,7 +359,7 @@ const openRead = Effect.fnUntraced(function* (
   return O.contains(row.file, draftId) ? opened(draft) : yield* again(input)
 })
 
-const isUnsaved = ({ reason }: OfflineRefusal) => reason === "Save" || reason === "Busy"
+const isUnsaved = (problem: OfflineRefusal) => problem.reason === "Save" || OfflineRefusal.leavesOpen(problem)
 
 const stage = Effect.fnUntraced(function* (
   input: Reading & { readonly read: LocalFile }
@@ -365,12 +369,13 @@ const stage = Effect.fnUntraced(function* (
   const source = yield* Source.makeEffect({ id: draftId, start, chunks }).pipe(Effect.mapError(storage))
   progress(saySavingRows(start.rowCount))
   // Another tab may have chosen another file while the rows were read. One that does so after this is found below.
-  const now = yield* savedRow
-  if (!O.exists(now, (row) => O.contains(row.file, draftId))) return yield* again(input)
+  if (!(yield* isStillChosen(draftId))) return yield* again(input)
+  // A read without an answer leaves the record as it is: the save may still land, and the next read opens it as chosen.
   const { failure, saved } = yield* trySave({ owner, source })
   const { draft, sharing } = saved
   if (O.isSome(draft)) return yield* openRead({ ...input, draft: draft.value, sharing })
   if (O.isSome(failure) && !isUnsaved(failure.value)) return yield* failure.value
+  if (!(yield* isStillChosen(draftId))) return yield* again(input)
   yield* forgetUnread({ expected, draftId })
   return yield* Effect.fail(notSaved({ fileName: file.name, wasRead: true, noNewFiles }))
 })

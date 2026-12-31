@@ -9,11 +9,14 @@ import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as TestClock from "effect/testing/TestClock"
 
 import { JsonValue } from "@beep/schema/Wire"
 import type { XlsxStringifyError } from "@beep/xlsx/XlsxError"
@@ -29,8 +32,8 @@ import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import type { FileMoved } from "@inventory/client/File.browser"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import type { JourneyFailed, StepThrew } from "../src/commands/Journey/Journey.errors.ts"
-import { untilRefused } from "../src/commands/OfflineMeasure/FileReading.task.ts"
+import { JourneyFailed, StepThrew } from "../src/commands/Journey/Journey.errors.ts"
+import { afterFirst, runParts, untilRefused, withBeside } from "../src/commands/OfflineMeasure/FileReading.task.ts"
 import type { Conditions, Phase } from "../src/commands/OfflineMeasure/OfflineMeasure.schema.ts"
 import {
   FileReading,
@@ -65,13 +68,14 @@ const made = Effect.fnUntraced(function* (
 })
 
 it.effect.each([
-  { kind: "Csv", rows: 300, full: false, columns: O.none() },
-  { kind: "Workbook", rows: 300, full: false, columns: O.none() },
-  { kind: "Csv", rows: 5000, full: true, columns: O.none() },
-  { kind: "Workbook", rows: 1000, full: true, columns: O.none() },
-  { kind: "Csv", rows: 300, full: false, columns: O.some(60) }
+  { kind: "Csv", rows: 300, full: false, columns: O.none(), filled: false },
+  { kind: "Workbook", rows: 300, full: false, columns: O.none(), filled: false },
+  { kind: "Csv", rows: 5000, full: true, columns: O.none(), filled: false },
+  { kind: "Workbook", rows: 1000, full: true, columns: O.none(), filled: false },
+  { kind: "Csv", rows: 300, full: false, columns: O.some(60), filled: false },
+  { kind: "Csv", rows: 300, full: false, columns: O.some(60), filled: true }
 ] satisfies ReadonlyArray<Wanted>)(
-  "makes a $kind of $rows rows that all review as Ready (full: $full, columns: $columns)",
+  "makes a $kind of $rows rows that all review as Ready (full: $full, columns: $columns, filled: $filled)",
   Effect.fnUntraced(function* (wanted): Effect.fn.Return<
     void,
     ChunkNotLoaded | FileMoved | FileProblem | XlsxStringifyError
@@ -122,11 +126,14 @@ const phaseOf = (input: { readonly phase: Phase; readonly outcome: Outcome }) =>
 it.effect(
   "keeps the refused phase in the record and runs nothing after it",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const reached = yield* untilRefused([
+    const kept = yield* Ref.make<ReadonlyArray<Measured>>([])
+    const phases = [
       Effect.succeed(phaseOf({ phase: "Choose", outcome: Outcome.cases.Done.make({ took, seen: Seen.make({}) }) })),
       Effect.succeed(phaseOf({ phase: "FirstEdit", outcome: Outcome.cases.Refused.make({ took, why: "Save" }) })),
       Effect.die(Invariant.make({ message: "A phase ran after a refused one" }))
-    ])
+    ]
+    yield* untilRefused({ phases, reached: kept })
+    const reached = yield* Ref.get(kept)
     expect(A.map(reached, ({ phase }) => phase)).toEqual(["Choose", "FirstEdit"])
   })
 )
@@ -155,6 +162,7 @@ it.effect(
       kind: "Csv",
       rows: 25,
       columns: 15,
+      filled: true,
       items: 0,
       size: 8778,
       conditions: written,
@@ -222,5 +230,78 @@ it.effect(
     expect(one).toEqual({ nth: 3, last: refused })
     const none = yield* answering([])
     expect(none).toEqual({ nth: 7, last: done })
+  })
+)
+
+/** One part of a run that reaches this phase, and then ends as given. */
+const part =
+  (input: { readonly phase: Phase; readonly outcome: Outcome; readonly end: Effect.Effect<void, StepThrew> }) =>
+  (reached: Ref.Ref<ReadonlyArray<Measured>>) =>
+    untilRefused({ phases: [Effect.succeed(phaseOf(input))], reached }).pipe(Effect.andThen(input.end))
+const crashed = StepThrew.make({ thrown: new Error("Target closed\n  at a line") })
+
+// Breaks when a failure throws away the phases before it: twenty minutes of a reading end in one line.
+it.effect(
+  "keeps the phases reached when the browser fails late, and says what ended the run",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, JourneyFailed | StepThrew> {
+    const { phases, stopped } = yield* runParts({
+      parts: [
+        part({ phase: "Choose", outcome: done, end: Effect.void }),
+        part({ phase: "Reopen", outcome: done, end: Effect.fail(crashed) }),
+        part({ phase: "SecondTab", outcome: done, end: Effect.void })
+      ],
+      last: part({ phase: "ChooseAcross", outcome: done, end: Effect.void })
+    })
+    expect(A.map(phases, ({ phase }) => phase)).toEqual(["Choose", "Reopen"])
+    expect(stopped).toEqual(O.some("The browser could not be driven: Target closed"))
+  })
+)
+
+// Breaks when a run that reached nothing prints an empty record, as if there had been something to measure.
+it.effect(
+  "fails as it did when the browser fails before the first phase",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Success<ReturnType<typeof runParts>>> {
+    const never = () => Effect.fail(crashed)
+    const failure = yield* runParts({ parts: [never], last: never }).pipe(Effect.flip)
+    expect(failure).toBe(crashed)
+  })
+)
+
+// Breaks when a refused phase ends the run before the first save from another tab, which needs none of the others.
+it.effect(
+  "measures the last part also after a refused phase",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, JourneyFailed | StepThrew> {
+    const { phases, stopped } = yield* runParts({
+      parts: [
+        part({ phase: "Choose", outcome: refused, end: Effect.void }),
+        part({ phase: "Reopen", outcome: done, end: Effect.void })
+      ],
+      last: part({ phase: "ChooseAcross", outcome: done, end: Effect.void })
+    })
+    expect([A.map(phases, ({ phase }) => phase), stopped]).toEqual([["Choose", "ChooseAcross"], O.none()])
+  })
+)
+
+// Breaks when the first tab's end is dropped: the second one is then timed against a tab that holds nothing.
+it.effect(
+  "names the first tab when it did not open, and does not open the second",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const second = Effect.die(Invariant.make({ message: "The second tab was opened" }))
+    const outcome = yield* afterFirst({ first: refused, second })
+    expect(outcome).toEqual(Outcome.cases.Refused.make({ took, why: "The first tab: Save" }))
+  })
+)
+
+// Breaks when a first tab that is late, or gone, takes the time of the tab that saved with it.
+it.effect(
+  "keeps the time of an act when the other tab does not show it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const late = "The other tab did not show it"
+    const waiting = yield* Effect.forkChild(withBeside({ outcome: done, beside: Effect.never, late }))
+    yield* TestClock.adjust("10 minutes")
+    const slow = yield* Fiber.join(waiting)
+    expect(slow).toMatchObject({ took, seen: { missed: O.some(`${late} within 10 minutes`) } })
+    const gone = yield* withBeside({ outcome: done, beside: Effect.fail(crashed), late })
+    expect(gone).toMatchObject({ took, seen: { missed: O.some("Target closed") } })
   })
 )

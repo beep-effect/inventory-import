@@ -164,7 +164,7 @@ it.live(
     const db = yield* opened([first])
     yield* write({ db: db, value: "saved" })
     disk.leave(500_000)
-    // The rollback cannot be stored either, and Effect calls that a defect.
+    // It is the copy after the commit that is refused, so no rollback follows.
     const refusal = yield* writeAll(db).pipe(Effect.flip, Effect.orDie)
     expect(refusal).toEqual(full)
     disk.free()
@@ -281,6 +281,77 @@ it.live(
     expect(disk.stored(reserve.name)).toEqual(O.some(0))
     yield* db.giveUpReserve
     expect(disk.stored(reserve.name)).toEqual(O.none())
+  }),
+  30_000
+)
+
+// Breaks when a rollback's own files are copied unwatched: the refusal would be told as the duplicate alone, and the
+// database would go on over files that were never stored.
+it.live(
+  "says that the disk is full when the files of a rolled back save cannot be stored either",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
+    const disk = yield* browserTwin
+    const db = yield* opened([first])
+    yield* write({ db: db, value: "saved" })
+    disk.leave(0)
+    // The rows before the duplicate change files. Without them the rollback would have nothing to store.
+    const rows = A.take(many, 1000)
+    const refusal = yield* db
+      .transaction((tx) =>
+        tx
+          .insert(note)
+          .values(rows)
+          .pipe(Effect.andThen(tx.insert(note).values({ value: "saved" })))
+      )
+      .pipe(Effect.flip, Effect.orDie)
+    expect(refusal).toEqual(full)
+    const access = yield* db.access
+    expect(access).toEqual(O.none())
+  }),
+  30_000
+)
+
+// Breaks when the engine's transaction goes on after one refused file: the other files of the refused save would be
+// stored beside those of the save before.
+it.live.each([true, false])(
+  "leaves the save before whole when one file of a copy is refused (by a throw: %s)",
+  Effect.fnUntraced(function* (throws): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
+    const disk = yield* browserTwin
+    yield* Effect.gen(function* () {
+      const db = yield* opened([first])
+      yield* write({ db: db, value: "saved" })
+      const before = disk.stored(stored)
+      disk.spoilNext({ throws })
+      const refusal = yield* writeAll(db).pipe(Effect.flip, Effect.orDie)
+      expect(refusal.because).toBe("Refused")
+      expect(disk.stored(stored)).toEqual(before)
+    }).pipe(Effect.scoped)
+    const again = yield* opened([first])
+    const kept = yield* notes(again)
+    expect(kept).toEqual(["saved"])
+  }),
+  30_000
+)
+
+// Breaks when the engine's transaction has ended before it removes the last file of a refused copy: the browser throws
+// then. The engine does not catch it, so this run ends with an uncaught error, as a browser's worker would.
+it.live(
+  "tells of a refused copy that also removes a file",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, DatabaseFailure, Scope.Scope> {
+    const disk = yield* browserTwin
+    yield* opened([first]).pipe(Effect.flatMap(writeAll), Effect.scoped)
+    // The opening stores its own files first. The copy after it holds the migration: a table of many rows has a second
+    // file, which goes with its rows.
+    const arrived = yield* disk.hold
+    const opening = yield* opened([first, ["truncate note"]]).pipe(Effect.scoped, Effect.flip, Effect.forkChild)
+    const store = yield* arrived
+    disk.spoilNext({ throws: true })
+    yield* store
+    const refusal = yield* Fiber.join(opening).pipe(Effect.orDie)
+    expect(refusal.because).toBe("Refused")
+    const again = yield* opened([first])
+    const kept = yield* notes(again)
+    expect(kept).toHaveLength(many.length)
   }),
   30_000
 )

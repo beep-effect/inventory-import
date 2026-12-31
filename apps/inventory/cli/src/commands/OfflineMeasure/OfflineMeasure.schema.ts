@@ -80,10 +80,13 @@ export class Seen extends S.Opaque<Seen, { readonly brand: unique symbol }>()(
     pending: count("Edits held in the worker's answer"),
     copied: count("Items the verified copy holds, none while it is not verified"),
     asks: count("Requests the tab sent to the worker. More than expected means that it gave up on one and asked again"),
-    waited: lasted("The longest wait for one answer. A tab gives up after 30 seconds"),
+    waited: lasted("The longest wait for one answer. A tab gives up after three minutes"),
     reading: lasted("From the choice of the file to the request to save it"),
     drawing: lasted("From the worker's last answer to its words on screen, the review included"),
-    elsewhere: lasted("Until the other open tab showed it too")
+    elsewhere: lasted("Until the other open tab showed it too"),
+    missed: S.OptionFromOptionalKey(
+      S.String.annotateKey({ description: "Why something beside the act itself could not be read" })
+    ).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe($I.annotate("Seen", { description: "What the page saw while it did what was asked" }))
 ) {}
 export declare namespace Seen {
@@ -104,6 +107,7 @@ export declare namespace Seen {
     readonly reading?: number
     readonly drawing?: number
     readonly elsewhere?: number
+    readonly missed?: string
   }
 }
 
@@ -287,10 +291,14 @@ export class FileReading extends S.Opaque<FileReading, { readonly brand: unique 
     kind: MeasuredKind,
     rows: S.Natural.annotateKey({ description: "Data rows written to the file" }),
     columns: S.Natural.annotateKey({ description: "Columns written to the file" }),
+    filled: S.Boolean.annotateKey({ description: "Whether the columns past the eighth hold a value in every row" }),
     items: S.Natural.annotateKey({ description: "Items in the copied inventory. With 0 there is no feed" }),
     size: S.ByteSizeFromNumber.annotateKey({ description: "The file's size" }),
     conditions: Conditions,
-    phases: S.Array(Measured).annotateKey({ description: "The phases reached, in order. None after one that failed" })
+    phases: S.Array(Measured).annotateKey({ description: "The phases reached, in order. None after one that failed" }),
+    stopped: S.OptionFromOptionalKey(
+      S.String.annotateKey({ description: "What ended the run before its last phase, when it was not a refusal" })
+    )
   }).pipe($I.annotate("FileReading", { description: "One file taken through the app's own offline page" }))
 ) {
   static readonly Json = S.fromJsonString(this).pipe(
@@ -309,10 +317,12 @@ export declare namespace FileReading {
     readonly kind: MeasuredKind.Encoded
     readonly rows: number
     readonly columns: number
+    readonly filled: boolean
     readonly items: number
     readonly size: number
     readonly conditions: Conditions.Encoded
     readonly phases: ReadonlyArray<Measured.Encoded>
+    readonly stopped?: string
   }
 }
 

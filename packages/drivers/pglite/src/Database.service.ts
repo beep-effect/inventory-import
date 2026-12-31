@@ -367,8 +367,8 @@ const buildersOf = (input: { readonly tx: Builders; readonly changes: () => void
   }
 }
 
-// The files are copied when a transaction begins and when it ends. Once a copy was refused a rollback cannot be copied
-// either, and Effect reports that as a defect beside the refusal or in place of it.
+// The files are copied once, when a transaction has ended. A refused copy of a rollback is reported by Effect as a defect,
+// beside the failure that caused the rollback or in place of it.
 const told = <E>(input: {
   readonly cause: Cause.Cause<E>
   readonly files: Session["files"]

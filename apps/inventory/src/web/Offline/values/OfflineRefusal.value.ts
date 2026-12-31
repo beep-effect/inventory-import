@@ -29,6 +29,7 @@ const OfflineReason = LiteralKit([
   "Unopened",
   "Full",
   "Busy",
+  "Unanswered",
   "Offline"
 ]).pipe($I.annotate("OfflineReason", { description: "Why offline access or a local save stopped" }))
 
@@ -50,6 +51,8 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
   { description: "The local CSV workspace could not complete this operation" }
 ) {
   static readonly because = (reason: OfflineRefusal["reason"]) => () => this.make({ reason })
+  /** Whether nobody knows if the worker did what it was asked. The next read tells. */
+  static readonly leavesOpen = ({ reason }: OfflineRefusal) => reason === "Busy" || reason === "Unanswered"
   static readonly explain = (problem: OfflineRefusal) =>
     OfflineReason.match(problem.reason, {
       Browser: () =>
@@ -75,6 +78,7 @@ export class OfflineRefusal extends S.TaggedError<OfflineRefusal, { readonly bra
       Unopened: () => "Your saved work could not be opened. It was not changed. Retry.",
       Full: () => "This device has no room to open your saved work. It is still here. Free some space, then retry.",
       Busy: () => "Another tab changed the draft. Reopen it to see the current version.",
+      Unanswered: () => "This device did not finish in time. Retry to see what is saved here.",
       Offline: () => "Connect to check access. Until then offline import stays locked on this device."
     })
 }
@@ -106,6 +110,7 @@ export declare namespace OfflineRefusal {
       | "Unopened"
       | "Full"
       | "Busy"
+      | "Unanswered"
       | "Offline"
   }
 }

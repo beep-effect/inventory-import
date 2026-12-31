@@ -90,6 +90,11 @@ const reviewKnown = ({ choices, decisions, table }: OfflineDraft) =>
  * A long file takes seconds, and the page draws one revision several times: when a save starts, when it ends and at
  * each answer of the copy. An answer that says the same as the last one changes nothing.
  *
+ * **Gotchas**
+ *
+ * The review is kept for the draft as it was read. A draft that is read again, after a reconnect, a takeover or a press
+ * about sharing, is another object, and is reviewed again.
+ *
  * @category getters
  */
 export const offlineReview = (asked: Asked): Review => {
@@ -108,12 +113,16 @@ const askable = (key: string): boolean => Str.isNonEmpty(key) && key.length <= l
 /**
  * The SKU keys of a draft's rows, each once, as the review reads them.
  *
+ * **Details**
+ *
+ * `storedItems` are those of the copy's last answer. They change no key. The review on screen is drawn with them right
+ * after, and is then the one worked out here.
+ *
  * @category getters
  */
-export const comparedKeys = (draft: OfflineDraft): ReadonlyArray<string> => {
-  // What is stored changes no key, so the review on screen has them whatever it was compared with.
-  const { rows } = O.match(reviewKnown(draft), {
-    onNone: () => offlineReview({ ...draft, storedItems: [] }),
+export const comparedKeys = (asked: Asked): ReadonlyArray<string> => {
+  const { rows } = O.match(reviewKnown(asked), {
+    onNone: () => offlineReview(asked),
     onSome: ({ found }) => found
   })
   return A.dedupe(

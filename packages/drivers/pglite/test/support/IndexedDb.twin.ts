@@ -39,7 +39,19 @@ interface Disk {
   readonly refusesWith: MutableRef.MutableRef<string>
   /** Takes each write before it is stored. Unless one is held, it is stored at once. */
   readonly holder: MutableRef.MutableRef<(store: () => void) => void>
+  /** How the next file is refused by itself, while its transaction goes on. */
+  readonly spoils: MutableRef.MutableRef<O.Option<Spoiled>>
 }
+
+/** One file is refused by a throw of the call, or else by its request. */
+interface Spoiled {
+  readonly throws: boolean
+}
+
+/** Throws as the platform does, with a `DOMException` of its own: nothing can copy a function. */
+const refusedAtOnce = () => structuredClone(() => undefined)
+
+const spoiled = () => new DOMException("The file was not stored", "UnknownError")
 
 const atOnce = (store: () => void) => store()
 
@@ -93,6 +105,10 @@ class Answer extends Told {
     return MutableRef.get(this.#result)
   }
 
+  get error(): DOMException {
+    return spoiled()
+  }
+
   succeed(result: unknown): void {
     MutableRef.set(this.#result, result)
     this.tell("success")
@@ -109,6 +125,7 @@ class TransactionTwin extends Told {
   readonly #rows: MutableRef.MutableRef<Rows>
   readonly #written = MutableRef.make(0)
   readonly #open = MutableRef.make(0)
+  readonly #ended = MutableRef.make(false)
   readonly #disk: Disk
   readonly #name: string
 
@@ -123,8 +140,15 @@ class TransactionTwin extends Told {
     return MutableRef.get(this.#error)
   }
 
+  /** Throws once it has ended, as the browser's does. */
+  abort(): void {
+    if (MutableRef.getAndSet(this.#ended, true)) refusedAtOnce()
+    setImmediate(() => this.tell("abort"))
+  }
+
   objectStore() {
     return {
+      transaction: this,
       indexNames: { contains: () => true },
       get: (key: string) =>
         this.#ask(() => {
@@ -133,18 +157,34 @@ class TransactionTwin extends Told {
         }),
       getKey: (key: string) => this.#ask(() => (this.#rows.pipe(MutableRef.get, HashMap.has(key)) ? key : undefined)),
       put: (value: unknown, ...[key]: ReadonlyArray<string>) => {
+        this.#mustBeOpen()
         const row = { value: structuredClone(value), bytes: bytesOf(value) }
+        const store = () =>
+          this.#ask(() => {
+            MutableRef.update(this.#written, Num.sum(row.bytes))
+            MutableRef.update(this.#rows, HashMap.set(String(key), row))
+          })
+        return this.#disk.spoils.pipe(
+          MutableRef.getAndSet(O.none()),
+          O.match({
+            onNone: store,
+            onSome: ({ throws }) => (throws ? refusedAtOnce() : this.#refuse())
+          })
+        )
+      },
+      delete: (key: string) => {
+        this.#mustBeOpen()
         return this.#ask(() => {
-          MutableRef.update(this.#written, Num.sum(row.bytes))
-          MutableRef.update(this.#rows, HashMap.set(String(key), row))
+          MutableRef.update(this.#rows, HashMap.remove(key))
         })
       },
-      delete: (key: string) =>
-        this.#ask(() => {
-          MutableRef.update(this.#rows, HashMap.remove(key))
-        }),
       index: () => ({ openKeyCursor: () => this.#walk() })
     }
+  }
+
+  /** A transaction that has ended takes no more, and says so with a throw. */
+  #mustBeOpen(): void {
+    if (MutableRef.get(this.#ended)) refusedAtOnce()
   }
 
   #walk(): Answer {
@@ -164,6 +204,12 @@ class TransactionTwin extends Told {
         )
       )
     step(0)
+    return answer
+  }
+
+  #refuse(): Answer {
+    const answer = new Answer(this)
+    this.#later(() => answer.tell("error"))
     return answer
   }
 
@@ -190,6 +236,7 @@ class TransactionTwin extends Told {
 
   // The browser appends what is written before it drops the older version, so the whole write needs room.
   #store(): void {
+    if (MutableRef.getAndSet(this.#ended, true)) return
     const { databases, limit, refusesWith } = this.#disk
     const written = MutableRef.get(this.#written)
     if (written > 0 && used(this.#disk) + written > MutableRef.get(limit)) {
@@ -241,6 +288,8 @@ export interface IndexedDbTwin {
   readonly free: () => void
   /** Refuses the next writes with this error instead of the one for a full disk. */
   readonly refuseWith: (name: string) => void
+  /** Refuses one file of the next copy, and lets the rest of it go on. */
+  readonly spoilNext: (how: Spoiled) => void
   /** Keeps the next write from being stored. What it gives waits for that write, and then gives what stores it. */
   readonly hold: Effect.Effect<Effect.Effect<Effect.Effect<void>>>
 }
@@ -252,7 +301,8 @@ export const indexedDbTwin: Effect.Effect<IndexedDbTwin, never, Scope.Scope> = E
       databases: MutableHashMap.empty(),
       limit: MutableRef.make(Number.POSITIVE_INFINITY),
       refusesWith: MutableRef.make("QuotaExceededError"),
-      holder: MutableRef.make(atOnce)
+      holder: MutableRef.make(atOnce),
+      spoils: MutableRef.make(O.none<Spoiled>())
     }
     Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: factoryOver(disk) })
     return {
@@ -266,6 +316,9 @@ export const indexedDbTwin: Effect.Effect<IndexedDbTwin, never, Scope.Scope> = E
       },
       refuseWith: (name: string) => {
         MutableRef.set(disk.refusesWith, name)
+      },
+      spoilNext: (how: Spoiled) => {
+        MutableRef.set(disk.spoils, O.some(how))
       },
       hold: Effect.sync(() => {
         const arrived = Deferred.makeUnsafe<Effect.Effect<void>>()

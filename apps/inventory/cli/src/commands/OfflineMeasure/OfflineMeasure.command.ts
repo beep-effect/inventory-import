@@ -78,6 +78,13 @@ const mostRows = 50_000
 /** What a reading past the import limit holds, for the help of each flag that sets rows. */
 const pastLimit = `The app takes ${maxStagedRows} at most: past that the record holds its refusal`
 
+/** Each measured edit changes a row of its own: one, nine more and one from a second tab. */
+const editedRows = 11
+const enoughRows = Flag.filter(
+  Num.between({ minimum: editedRows, maximum: mostRows }),
+  () => `Give a row count from ${editedRows} to ${mostRows}: a run edits ${editedRows} rows.`
+)
+
 const sampleFile = Effect.fnUntraced(function* (
   rows: number
 ): Effect.fn.Return<Uint8Array, JourneyFailed, App | FileSystem.FileSystem> {
@@ -114,14 +121,21 @@ const readings = Effect.fnUntraced(function* (input: {
   const { runs, wanted } = input
   const site = yield* pageSite(wanted)
   const one = readingOf({ site, wanted }).pipe(
-    Effect.flatMap((reading) => printed(FileReading.Json.encodeEffect(reading)))
+    Effect.tap((reading) => printed(FileReading.Json.encodeEffect(reading))),
+    // The record holds what was reached. The command still ends in a failure, so that nobody takes it for a whole run.
+    Effect.flatMap(({ stopped }) =>
+      O.match(stopped, {
+        onNone: () => Effect.void,
+        onSome: (why) => JourneyFailed.make({ message: `The run stopped before its last phase: ${why}` })
+      })
+    )
   )
   yield* Effect.forEach(A.range(1, runs), () => one, { concurrency: 1, discard: true })
 }, Effect.scoped)
 
 const repeatFlag = Flag.Int("rows").pipe(
   Flag.withDescription(`Repeat the sample's rows until there are so many, each with a SKU of its own. ${pastLimit}`),
-  Flag.filter(Num.between({ minimum: 1, maximum: mostRows }), () => `Give a row count from 1 to ${mostRows}.`),
+  enoughRows,
   Flag.withDefault(sampleRows)
 )
 
@@ -130,7 +144,7 @@ const sampleCommand = Command.make(
   { rows: repeatFlag, items: copiedFlag, runs: runsFlag },
   Effect.fn("OfflineMeasure.sample")(function* ({ items, rows, runs }): Effect.fn.Return<void, Failure, Services> {
     const bytes = yield* sampleFile(rows)
-    yield* readings({ runs, wanted: { kind: "Csv", bytes, rows, columns: 15, items, upgrade: false } })
+    yield* readings({ runs, wanted: { kind: "Csv", bytes, rows, columns: 15, filled: true, items, upgrade: false } })
   }, Effect.catchTags(failures()))
 ).pipe(
   Command.withDescription("Measure the clean sample on the offline page and print one JSON record a run"),
@@ -143,15 +157,19 @@ const sampleCommand = Command.make(
 
 const rowsFlag = Flag.Int("rows").pipe(
   Flag.withDescription(`How many data rows the file has. ${pastLimit}`),
-  Flag.filter(Num.between({ minimum: 1, maximum: mostRows }), () => `Give a row count from 1 to ${mostRows}.`)
+  enoughRows
 )
 const columnsFlag = Flag.Int("columns").pipe(
-  Flag.withDescription("How many columns the file has. Those past the first eight are empty"),
+  Flag.withDescription("How many columns the file has. Those past the first eight are empty, unless --filled is given"),
   Flag.filter(
     Num.between({ minimum: plainColumns, maximum: maxColumns }),
     () => `Give ${plainColumns} to ${maxColumns} columns.`
   ),
   Flag.withDefault(plainColumns)
+)
+const filledFlag = Flag.Boolean("filled").pipe(
+  Flag.withDescription("Put a value of four digits in every cell past the first eight columns"),
+  Flag.withDefault(false)
 )
 const workbookFlag = Flag.Boolean("workbook").pipe(
   Flag.withDescription("Write a workbook instead of a CSV"),
@@ -167,6 +185,7 @@ const fileCommand = Command.make(
   {
     rows: rowsFlag,
     columns: columnsFlag,
+    filled: filledFlag,
     workbook: workbookFlag,
     full: fullFlag,
     items: copiedFlag,
@@ -174,11 +193,17 @@ const fileCommand = Command.make(
     runs: runsFlag
   },
   Effect.fn("OfflineMeasure.file")(function* (input): Effect.fn.Return<void, Failure, Services> {
-    const { columns, full, items, rows, runs, upgrade, workbook } = input
+    const { columns, filled, full, items, rows, runs, upgrade, workbook } = input
+    if (upgrade && workbook)
+      return yield* JourneyFailed.make({
+        message: "The version before could not store a workbook. Give --upgrade without --workbook."
+      })
     const kind = workbook ? "Workbook" : "Csv"
-    const bytes = yield* syntheticFile({ kind, rows, full, columns: O.some(columns) }).pipe(JourneyFailed.mapError())
+    const bytes = yield* syntheticFile({ kind, rows, full, columns: O.some(columns), filled }).pipe(
+      JourneyFailed.mapError()
+    )
     const written = full ? columns + 1 : columns
-    yield* readings({ runs, wanted: { kind, bytes, rows, columns: written, items, upgrade } })
+    yield* readings({ runs, wanted: { kind, bytes, rows, columns: written, filled, items, upgrade } })
   }, Effect.catchTags(failures()))
 ).pipe(
   Command.withDescription("Measure a synthetic file on the offline page and print one JSON record a run"),
@@ -195,7 +220,8 @@ const itemsFlag = Flag.Int("items").pipe(
   Flag.withDefault(20_000)
 )
 
-const firstFileFlag = rowsFlag.pipe(
+const firstFileFlag = Flag.Int("rows").pipe(
+  Flag.filter(Num.between({ minimum: 1, maximum: mostRows }), () => `Give a row count from 1 to ${mostRows}.`),
   Flag.withDescription(
     `Save a first CSV of so many rows on the full disk, instead of editing the sample. No feed. ${pastLimit}`
   ),

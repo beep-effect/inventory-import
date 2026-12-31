@@ -134,12 +134,21 @@ device that lost its last save still makes one import of the file.
 An import takes 3,000 rows at most, offline as online, and the reader refuses a longer file before anything is saved.
 A draft saved before that limit may hold up to 50,000 rows and still opens.
 
-The readings below were made before the limit. The largest files read were a CSV of 50,000 long rows, 10,458,077 bytes,
-and a workbook of 50,000 rows. In
-Chromium on one Linux machine an edit of either took 12 to 14 seconds until the page rested, and the page's process
-held up to 2.6 GB. A CSV of 50,000 rows and 145 columns could not be saved. See
-[the readings](../../../goals/offline-import-readiness/history/2026-12-31-the-page-measured.md). They are readings of
-one machine, not a promise for others.
+How long a person waits goes by the number of cells. These are single readings in Chromium on one Linux machine, not a
+promise for others. Those above 3,000 rows were made before the limit:
+
+| Draft | An edit, until the page rests | Most memory of the page's process |
+| --- | --- | --- |
+| 5,000 rows of 8 columns | 1.4 s | 1.0 GB |
+| 3,000 rows of 180 columns, every cell filled | 5 s | 1.8 GB |
+| 50,000 long rows, a CSV of 10,458,077 bytes | 14 s | 2.6 GB |
+| 50,000 rows of 15 columns beside 20,000 copied items | 20 s | 3.3 GB |
+| 50,000 rows of 145 columns, most cells empty | 74 s | 4.5 GB |
+
+A tab waits three minutes for one answer of the worker, and the worker one minute for the page to say that it may still
+store. See
+[the first readings](../../../goals/offline-import-readiness/history/2026-12-31-the-page-measured.md) and
+[what limits a draft](../../../goals/offline-import-readiness/history/2026-12-31-the-limits-of-a-draft.md).
 
 ## Boundaries
 

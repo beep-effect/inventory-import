@@ -19,10 +19,11 @@ import { afterEach, vi } from "vitest"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { Command, Draft, Reply } from "@inventory/catalog-local/Draft"
 
+import { privateProgress } from "../../../src/web/Offline/Cleanup.browser.ts"
 import type { Restored } from "../../../src/web/Offline/Files.browser.ts"
 import type { Operation, Saved } from "../../../src/web/Offline/Owner.browser.ts"
 import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
-import { openDevice } from "../support/device.ts"
+import { draftAccount, openDevice } from "../support/device.ts"
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -42,6 +43,8 @@ const worker = (input: {
   readonly answers: ReadonlyArray<Answer>
   /** Whether a first save that is sent once more is answered in time. */
   readonly savesAgain?: true
+  /** What the page has instead of an answer to a first save. */
+  readonly unsaid: typeof late
 }) => {
   const stages = MutableRef.make<ReadonlyArray<string>>([])
   const reads = MutableRef.make(0)
@@ -64,7 +67,7 @@ const worker = (input: {
       const { source } = command
       MutableRef.set(staged, O.some(Draft.make({ source, reviewing: false, revision: 0, pending: [], redo: [] })))
       MutableRef.update(stages, A.append(id))
-      if (input.savesAgain !== true || MutableRef.get(stages).length === 1) return yield* late
+      if (input.savesAgain !== true || MutableRef.get(stages).length === 1) return yield* input.unsaid
       return staged.pipe(MutableRef.get, saved)
     }
     const read = MutableRef.getAndUpdate(reads, Num.increment)
@@ -91,7 +94,11 @@ it.live(
   "waits for a first save that outlasts the wait for its reply",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
     const device = yield* openDevice({ empty: true })
-    const { owner, reads } = worker({ device, answers: [nothing, () => late, () => late, Effect.succeed] })
+    const { owner, reads } = worker({
+      device,
+      answers: [nothing, () => late, () => late, Effect.succeed],
+      unsaid: late
+    })
     const restored = yield* opens({ owner, file: O.some(new File(["sku\nA-1\n"], "yard.csv")) })
     expect([O.isSome(restored.draft), MutableRef.get(reads), device.erased]).toEqual([true, 4, []])
     expect(O.exists(device.row(), ({ revision }) => O.contains(revision, 0))).toBe(true)
@@ -104,7 +111,7 @@ it.live(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
     const device = yield* openDevice()
     const kept = MutableRef.get(device.draft)
-    const { owner, reads } = worker({ device, answers: [nothing, () => Effect.succeed(kept)] })
+    const { owner, reads } = worker({ device, answers: [nothing, () => Effect.succeed(kept)], unsaid: late })
     const restored = yield* opens({ owner, file: O.none() })
     expect([restored.draft, restored.asks, MutableRef.get(reads)]).toEqual([kept, O.none(), 2])
   })
@@ -122,7 +129,7 @@ it.live(
   "lets the file go when a late first save saved nothing, twice",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, Restored> {
     const device = yield* openDevice({ empty: true })
-    const busy = worker({ device, answers: [nothing, nothing, nothing] })
+    const busy = worker({ device, answers: [nothing, nothing, nothing], unsaid: late })
     const problem = yield* opens({ owner: busy.owner, file: yard() }).pipe(Effect.flip)
     expect(problem).toMatchObject({ kind: "Incomplete", todo: "Free some space, then choose the file again." })
     expect([sentAs(busy), device.erased.length]).toEqual([{ times: 2, ids: 1 }, 1])
@@ -135,8 +142,83 @@ it.live(
   "keeps the draft of a late first save that is saved at the second try",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
     const device = yield* openDevice({ empty: true })
-    const slow = worker({ device, answers: [nothing, nothing], savesAgain: true })
+    const slow = worker({ device, answers: [nothing, nothing], savesAgain: true, unsaid: late })
     const restored = yield* opens({ owner: slow.owner, file: yard() })
     expect([O.isSome(restored.draft), sentAs(slow), device.erased]).toEqual([true, { times: 2, ids: 1 }, []])
+  })
+)
+
+const unanswered = Effect.fail(OfflineRefusal.make({ reason: "Unanswered" }))
+
+// Breaks when the page asks a worker that does not answer again and again: each time would take three minutes. Breaks
+// too when it lets go of the file, for the save may still land: the person's choice to share would go with the record.
+it.live(
+  "keeps the choice to share of a first save that lands after the page stopped waiting",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem | Restored> {
+    const device = yield* openDevice({ empty: true })
+    const hung = worker({ device, answers: [nothing, () => unanswered, Effect.succeed], unsaid: unanswered })
+    const refusal = yield* opens({ owner: hung.owner, file: yard() }).pipe(Effect.flip)
+    expect(refusal).toMatchObject({ reason: "Unanswered" })
+    expect([sentAs(hung).times, MutableRef.get(hung.reads), device.erased]).toEqual([1, 2, []])
+    const lost = yield* privateProgress(draftAccount)
+    expect(lost).toEqual({ files: 1, decisions: 0 })
+    const restored = yield* opens({ owner: hung.owner, file: O.none() })
+    expect([O.isSome(restored.draft), restored.note]).toEqual([true, O.none()])
+    expect(O.map(device.row(), ({ sharingTold }) => sharingTold)).toEqual(O.some(true))
+  })
+)
+
+// Breaks when a first save that outlasts three minutes counts as refused: its rows are saved while the page waits.
+it.live(
+  "opens a first save that ended after the wait",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
+    const device = yield* openDevice({ empty: true })
+    const slow = worker({ device, answers: [nothing, Effect.succeed], unsaid: unanswered })
+    const restored = yield* opens({ owner: slow.owner, file: yard() })
+    expect([O.isSome(restored.draft), sentAs(slow).times, device.erased]).toEqual([true, 1, []])
+  })
+)
+
+// Breaks when a save without an answer that left no draft is not sent once more.
+it.live(
+  "sends a first save again that saved nothing after the wait",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
+    const device = yield* openDevice({ empty: true })
+    const slow = worker({ device, answers: [nothing, nothing], savesAgain: true, unsaid: unanswered })
+    const restored = yield* opens({ owner: slow.owner, file: yard() })
+    expect([O.isSome(restored.draft), sentAs(slow)]).toEqual([true, { times: 2, ids: 1 }])
+  })
+)
+
+// Breaks when the save is sent again without a look at the record: a file that another tab let go would come back.
+it.live(
+  "sends no first save again of a file that another tab let go during the wait",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem> {
+    const device = yield* openDevice({ empty: true })
+    const { enrollment } = O.getOrThrow(device.row())
+    const letsGo: Answer = Effect.fnUntraced(function* (staged): Effect.fn.Return<O.Option<Draft>, OfflineRefusal> {
+      const { forgetUnread } = yield* Effect.promise(() => import("../../../src/web/Offline/Files.browser.ts"))
+      yield* forgetUnread({ expected: enrollment, draftId: O.getOrThrow(staged).source.id })
+      return O.none()
+    })
+    const answers = [nothing, letsGo, nothing, nothing]
+    const slow = worker({ device, answers, savesAgain: true, unsaid: unanswered })
+    const restored = yield* opens({ owner: slow.owner, file: yard() })
+    expect([O.isSome(restored.draft), sentAs(slow).times]).toEqual([false, 1])
+    expect(restored.note).toEqual(O.some("“yard.csv” was not kept: another tab let it go."))
+  })
+)
+
+// Breaks when the page cannot open a file that was saved after it stopped waiting, or opens it without a word.
+it.live(
+  "opens a file that was saved after all at the next choice",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal | FileProblem | Restored> {
+    const device = yield* openDevice({ empty: true })
+    const answers = [nothing, () => unanswered, Effect.succeed, Effect.succeed]
+    const { owner } = worker({ device, answers, unsaid: unanswered })
+    yield* opens({ owner, file: yard() }).pipe(Effect.flip)
+    const restored = yield* opens({ owner, file: O.some(new File(["sku\nB-1\n"], "other.csv")) })
+    expect(O.map(restored.draft, ({ source }) => source.start.head.fileName)).toEqual(O.some("yard.csv"))
+    expect(O.getOrThrow(restored.note)).toContain("other.csv")
   })
 )

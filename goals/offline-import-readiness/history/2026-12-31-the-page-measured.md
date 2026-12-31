@@ -9,10 +9,12 @@ description: One run of each kind of file through the real page before and after
 Read on 2026-12-31 for [step 7](../PLAN.md#step-7-the-full-readings). The measuring command now drives the offline page as a person does, where the [first readings](2026-12-29-first-readings.md) used a page of their own.
 
 - **One file within every limit cannot be saved.** A CSV of 50,000 rows and 145 mostly empty columns, 10,059,327 bytes, is refused after more than two minutes. The number of cells decides, and no limit counts them.
-- **Every other file can be chosen, saved, edited, reopened and used from a second tab.** With 50,000 rows an edit takes 12 to 26 seconds until the page rests again. With 10,000 rows it takes 5, with 5,000 rows 2.5.
-- **No save came near the 30 seconds** after which a tab gives up. The longest wait for one answer was 5.9 seconds. Before the mends it was 16.9.
+- **Every other file can be chosen, saved, edited, reopened and used from a second tab.** With 50,000 rows an edit takes 12 to 26 seconds until the page rests again. The 26 is an average of nine edits beside 20,000 copied items. With 10,000 rows it takes 5, with 5,000 rows 2.5.
+- **No save that succeeded came near the 30 seconds** after which a tab gave up. The longest wait for one answer was 5.9 seconds. For the longest CSV it was 5.5, and 16.9 before the mends. The wait of the refused file was not read here.
 
-These are single runs. The three runs a size that the step asks for are not taken: the row limit goes to Benjamin for the online and the offline import together, and the final table is taken at the limit he chooses.
+[A second page](2026-12-31-the-limits-of-a-draft.md) has what was read and mended after this one: the refused file, the time limit that was wrong, memory, and quiet readings beside 20,000 items.
+
+These are single runs. The three runs a size that the step asks for are not taken: the row limit went to Benjamin for the online and the offline import together. What came of it is on the second page.
 
 ## Conditions
 
@@ -82,7 +84,7 @@ Seconds from the press until the page says that it saved and shows the table. Th
 | --- | --- |
 | [The database copies its files once a transaction](../../../packages/drivers/pglite/src/internal/savedFiles.ts), at its commit | It copied after every statement. The save still answers only when that copy is stored |
 | [A change keeps the file it has just read or stored](../../../packages/catalog/local/src/internal/privateRows.ts) | It read every row back a second time, though a file's rows never change |
-| [One review for a revision and an answer of the copy](../../../packages/catalog/web/src/Review/OfflineComparison.rules.ts) | Each drawing worked the whole review out again, and so did the question to the copied inventory |
+| [One review for a revision and an answer of the copy](../../../packages/catalog/web/src/Review/OfflineComparison.rules.ts) | Each drawing worked the whole review out again, and so did the question to the copied inventory. The review is kept for the draft as it was read: a draft read again, after a reconnect, a takeover or a press about sharing, is reviewed again |
 | [A tab reads each reply of the worker once](../../../apps/inventory/src/web/Offline/Owner.browser.ts) | Each listener of the channel decoded the whole draft for itself |
 
 One run before and one after, all four together, in seconds:
@@ -119,7 +121,7 @@ The first two shorten a save and may let the wide file through. That is a guess 
 
 ## Not explained
 
-- Why the second tab of the longest CSV did not come to rest before the mends. It may only have been slow, or it missed a notice while the first tab was busy.
+- Why one of the two tabs of the longest CSV did not come to rest before the mends. Which of the two was not recorded. It may only have been slow, or it missed a notice while the other tab was busy.
 - One run of the workbook of 50,000 rows ended after its ten edits with "The browser could not be driven", while the repository's checks ran beside it. The same run on a quiet machine finished. The command now prints what the browser said.
 - Why stored bytes grow when the longest CSV is reopened, as the first readings found. In this run they fell, from 104.9 to 99.3 MB.
 - The 1.5 to 2 seconds that PGlite takes to create a database were not worked on.

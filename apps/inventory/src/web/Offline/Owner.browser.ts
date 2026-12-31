@@ -26,7 +26,14 @@ import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 const unavailable = OfflineRefusal.because("Unopened")
 const unproven = OfflineRefusal.because("Storage")
 const lost = OfflineRefusal.because("Busy")
+const unanswered = OfflineRefusal.because("Unanswered")
 const save = OfflineRefusal.because("Save")
+
+/**
+ * How long the page waits for one answer. The largest file a browser was seen to save, 50,000 rows of 145 columns,
+ * kept the page waiting for 52 seconds. Whoever waits is told at once when another worker takes over.
+ */
+const patience = "3 minutes"
 
 const answer = (input: {
   readonly event: MessageEvent<unknown>
@@ -249,6 +256,8 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     channel.postMessage("Discover")
     return Effect.sync(stop)
   })
+  // The page may have closed this connection during the wait. What comes of its request is no longer this one's to say.
+  const late = () => Effect.fail(closed ? lost() : unanswered())
   // One request and the one reply that names it. The reply is judged before access is checked again.
   const exchange = Effect.fnUntraced(function* <A>(asked: {
     readonly id: string
@@ -258,7 +267,7 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
   }): Effect.fn.Return<A, OfflineRefusal> {
     const { accept, command, id, write } = asked
     yield* check(write)
-    const owner = yield* discover.pipe(Effect.timeout("40 seconds"), Effect.mapError(lost))
+    const owner = yield* discover.pipe(Effect.timeoutOrElse({ duration: "40 seconds", orElse: late }))
     const request = Request.make({ command, enrollment, id, tab, owner })
     const wire = yield* Request.encodeEffect(request).pipe(Effect.mapError(save))
     if (closed || !O.contains(generation, owner)) return yield* lost()
@@ -278,7 +287,7 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
       })
       channel.postMessage(wire)
       return Effect.sync(stop)
-    }).pipe(Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.fail(lost()) }))
+    }).pipe(Effect.timeoutOrElse({ duration: patience, orElse: late }))
     yield* check(false)
     if (closed || !O.contains(generation, owner)) return yield* lost()
     return accepted
