@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -31,13 +32,12 @@ import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import { activity } from "@inventory/access-host/Activity.table"
 import { organization } from "@inventory/access-host/Organization.table"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { DraftCompared, DraftStoreShape, NamedItems } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
@@ -55,6 +55,9 @@ import type { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
 import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
+import { VersionedItems } from "@inventory/catalog-domain/Item/VersionedItems.port"
+import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
+import { keysUnderFile } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Change } from "@inventory/catalog-domain/values/Change.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
@@ -72,8 +75,10 @@ import { ImportStoreD1 } from "./ImportStore.adapter.ts"
 import { importSuggestion } from "./ImportSuggestion.table.ts"
 import { importUpload } from "./ImportUpload.table.ts"
 import { importUploadChunk } from "./ImportUploadChunk.table.ts"
+import { itemRow } from "./ItemRow.table.ts"
 import { projectionMarker } from "./ProjectionMarker.table.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
+import { VersionedItemsD1 } from "./VersionedItems.adapter.ts"
 import { actingOperatorName, auditColumns } from "./internal/auditLine.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { $I } from "./internal/identity.ts"
@@ -244,6 +249,8 @@ const asStaged = DraftPlace.make({ change: 0, standing: "Open" })
 const noFile: DraftCompared = {
   table: O.none(),
   storedItems: [],
+  versioned: [],
+  takenKeys: [],
   createdIds: [],
   suggestions: []
 }
@@ -275,6 +282,7 @@ export const DraftStoreD1 = Layer.effect(
     const random = yield* SecureRandom.SecureRandom
     const imports = yield* ImportStore
     const suggestions = yield* SuggestionStore
+    const versionedItems = yield* VersionedItems
 
     // The port supplies only the import key. Resolve it once, then use the composite key for every data read.
     // The marker also routes redeliveries of a removed draft. Refuse an ambiguous key rather than choosing a tenant.
@@ -503,6 +511,22 @@ export const DraftStoreD1 = Layer.effect(
       )
     })
 
+    const findStoredKeys = SqlSchema.findAll({
+      Request: OrganizationId,
+      Result: S.Struct({ item: ItemInstance }),
+      execute: (org) =>
+        query((db) =>
+          db.select({ item: itemRow.item }).from(itemRow).where(eq(itemRow.organizationId, org)).orderBy(itemRow.item)
+        )
+    })
+    /** The SKU key of every item of the organization, in order: an item's instance after its organization's id. */
+    const storedKeys = Effect.fn("DraftStore.storedKeys")(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<string>, ScopeError> {
+      const found = yield* findStoredKeys(organizationId)
+      return A.map(found, ({ item }) => Str.slice(organizationId.length + 1)(item))
+    })
+
     /** The import's scope: the staging's own when it is staged, else the one organization that owns the import. */
     const scopeOf = Effect.fnUntraced(function* (input: {
       readonly importId: ImportKey
@@ -514,40 +538,62 @@ export const DraftStoreD1 = Layer.effect(
         : O.some(Scope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
     })
 
+    /**
+     * The import's file with the SKU keys its cells name and the others: what a review and its pages of items both
+     * start from. None when the store holds no file.
+     */
+    const fileOf = Effect.fn("DraftStore.fileOf")(function* ({
+      importId,
+      staging
+    }: Parameters<DraftStoreShape["compared"]>[0]): Effect.fn.Return<
+      O.Option<{
+        readonly organizationId: OrganizationId
+        readonly table: O.Option<StagedTable>
+        readonly under: ReadonlyArray<string>
+        readonly others: ReadonlyArray<string>
+      }>,
+      ScopeError | D1Error | StorageUnavailable
+    > {
+      const staged = O.flatten(O.fromUndefinedOr(staging))
+      const scope = yield* scopeOf({ importId, staged })
+      if (O.isNone(scope)) return O.none()
+      const { organizationId } = scope.value
+      const draft = yield* imports.find(importId, organizationId)
+      const pending =
+        O.isNone(staged) || O.isSome(draft)
+          ? O.none()
+          : yield* pendingTable({ scope: scope.value, by: staged.value.by })
+      if (O.isNone(pending) && (O.isNone(draft) || O.isNone(draft.value.head))) return O.none()
+      const table = yield* O.match(pending, {
+        onSome: Effect.succeedSome,
+        onNone: () =>
+          O.match(draft, {
+            onSome: (one) => Effect.asSome(imports.table(one, organizationId)),
+            onNone: () => Effect.succeedNone
+          })
+      })
+      // An incoming match or SKU edit can introduce a key before its facts are written. So the keys under every
+      // column's cells are told from the others, whichever act the review is asked about.
+      const keys = yield* storedKeys(organizationId)
+      return O.some({ organizationId, table, ...keysUnderFile({ table, keys }) })
+    })
+
     const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(
-      function* ({
-        importId,
-        staging
-      }: Parameters<DraftStoreShape["compared"]>[0]): Effect.fn.Return<
-        DraftCompared,
-        ScopeError | D1Error | StorageUnavailable
-      > {
-        const staged = O.flatten(O.fromUndefinedOr(staging))
-        const scope = yield* scopeOf({ importId, staged })
-        if (O.isNone(scope)) return noFile
-        const { organizationId } = scope.value
-        const draft = yield* imports.find(importId, organizationId)
-        const pending =
-          O.isNone(staged) || O.isSome(draft)
-            ? O.none()
-            : yield* pendingTable({ scope: scope.value, by: staged.value.by })
-        if (O.isNone(pending) && (O.isNone(draft) || O.isNone(draft.value.head))) return noFile
-        const table = yield* O.match(pending, {
-          onSome: Effect.succeedSome,
-          onNone: () =>
-            O.match(draft, {
-              onSome: (one) => Effect.asSome(imports.table(one, organizationId)),
-              onNone: () => Effect.succeedNone
-            })
-        })
-        // An incoming match or SKU edit can introduce a key before its facts are written. Keep the organization's
-        // catalog available to the review so it can compare all matchings and the pending acts against the same items.
-        const storedItems = yield* imports.items(organizationId)
+      function* (
+        asked: Parameters<DraftStoreShape["compared"]>[0]
+      ): Effect.fn.Return<DraftCompared, ScopeError | D1Error | StorageUnavailable> {
+        const { importId } = asked
+        const file = yield* fileOf(asked)
+        if (O.isNone(file)) return noFile
+        const { organizationId, others, table, under } = file.value
+        const versioned = yield* versionedItems.among({ organizationId, keys: under })
         const created = yield* imports.createdRows(importId, organizationId)
         const storedSuggestions = yield* suggestions.list(importId, organizationId)
         return {
           table,
-          storedItems: A.map(storedItems, fieldsOf),
+          storedItems: A.map(versioned, ({ stored }) => fieldsOf(stored)),
+          versioned,
+          takenKeys: others,
           createdIds: A.map(created, (row) => rowId({ rowNumber: row.rowNumber, part: O.some(row.part) })),
           suggestions: storedSuggestions
         }
@@ -555,14 +601,20 @@ export const DraftStoreD1 = Layer.effect(
       storageRefused({ step: "DraftStore.compared", during: "Read" })
     )
 
-    // The same items `compared` reads the fields of, whole: a confirm names an item by its id and revision.
-    const stored: DraftStoreShape["stored"] = Effect.fn("DraftStore.stored")(
-      function* (importId: ImportKey): Effect.fn.Return<ReadonlyArray<StoredItem>, ScopeError | StorageUnavailable> {
-        const scope = yield* findScope(importId)
-        if (O.isNone(scope)) return []
-        return yield* imports.items(scope.value.organizationId)
+    const itemsNamed: DraftStoreShape["itemsNamed"] = Effect.fn("DraftStore.itemsNamed")(
+      function* (
+        asked: Parameters<DraftStoreShape["itemsNamed"]>[0]
+      ): Effect.fn.Return<O.Option<NamedItems>, ScopeError | D1Error | StorageUnavailable> {
+        const file = yield* fileOf(asked)
+        return O.map(file, ({ organizationId, under }) => ({
+          keys: under,
+          read: (keys: ReadonlyArray<string>) =>
+            Effect.map(versionedItems.among({ organizationId, keys }), (found) =>
+              A.map(found, ({ stored }) => fieldsOf(stored))
+            )
+        }))
       },
-      storageRefused({ step: "DraftStore.stored", during: "Read" })
+      storageRefused({ step: "DraftStore.itemsNamed", during: "Read" })
     )
 
     const historyOf = (r: { readonly organizationId: string; readonly importId: string; readonly by: string }) =>
@@ -1199,7 +1251,7 @@ export const DraftStoreD1 = Layer.effect(
       organizationOf,
       facts,
       compared,
-      stored,
+      itemsNamed,
       read,
       unwritten,
       write,
@@ -1208,4 +1260,4 @@ export const DraftStoreD1 = Layer.effect(
       undoLevel
     })
   })
-).pipe(Layer.provide(Layer.merge(ImportStoreD1, SuggestionStoreD1)), Layer.provide(Drizzle.layer))
+).pipe(Layer.provide(Layer.mergeAll(ImportStoreD1, SuggestionStoreD1, VersionedItemsD1)), Layer.provide(Drizzle.layer))

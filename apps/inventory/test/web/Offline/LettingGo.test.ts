@@ -21,8 +21,9 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import { SharedChoice, SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { Sharing, SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import { Draft, Intent, SharingCommand } from "@inventory/catalog-local/Draft"
+import { Command, Draft, Intent, SharingCommand } from "@inventory/catalog-local/Draft"
 
+import { copyGoneSentence } from "../../../src/web/Offline/SharedWords.rules.ts"
 import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { confirmedImport } from "../support/confirmedImport.ts"
 import {
@@ -381,6 +382,22 @@ describe("the copy of a draft whose import was confirmed", () => {
       yield* until(() => isGone(device))
       second.hearIndex()
       yield* until(() => pageOf(second) === "File choice")
+      const says = () =>
+        second.runtime.View.$match(second.runtime.localRegistry.get(second.runtime.view), {
+          Opening: () => O.none<string>(),
+          Locked: () => O.none<string>(),
+          Workspace: ({ message }) => message
+        })
+      expect(says()).toEqual(O.some(copyGoneSentence({ noNewFiles: false })))
+      // Breaks when a read of the page's own ends the note: this tab's worker takes over, and it reads once more.
+      const reads = () => A.countBy(device.commands, Command.guards.Read)
+      const before = reads()
+      first.close()
+      lastWorker(device).announce()
+      yield* until(() => reads() === before + 1)
+      yield* second.opened
+      yield* rest
+      expect(says()).toEqual(O.some(copyGoneSentence({ noNewFiles: false })))
     })
   )
 

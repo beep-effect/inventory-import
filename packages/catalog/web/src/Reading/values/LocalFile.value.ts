@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -14,6 +15,7 @@ import * as Struct from "effect/Struct"
 import { UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
+import { maxRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
 import { chunkProblem } from "@inventory/catalog-domain/Staging/Upload.rules"
@@ -56,17 +58,20 @@ const GeneratedLocalFile = S.declare(isLocalFile).pipe(
           const read = FileKind.is.Xlsx(head.kind)
             ? O.some(WorkbookDetails.make({ sheets: workbook.sheets, chosen: workbook.chosen }))
             : O.none<WorkbookDetails>()
+          const headerRowNumber = Num.min(head.headerRowNumber, maxRowNumber - cells.length)
           return LocalFileFields.make({
             start: {
               key,
-              head: UploadHead.make(Struct.assign(head, { sheet: O.map(read, ({ chosen }) => chosen.name) })),
+              head: UploadHead.make(
+                Struct.assign(head, { headerRowNumber, sheet: O.map(read, ({ chosen }) => chosen.name) })
+              ),
               rowCount: cells.length,
               chunkCount: cells.length
             },
             chunks: A.map(cells, (row, seq) =>
               UploadChunk.make({
                 seq,
-                rows: [StagedRow.make({ rowNumber: seq + 1, cells: row })]
+                rows: [StagedRow.make({ rowNumber: headerRowNumber + seq + 1, cells: row })]
               })
             ),
             workbook: read
@@ -84,11 +89,13 @@ const sheetAgrees = ({ start, workbook }: LocalFileShape): boolean =>
     Xlsx: () =>
       O.exists(
         workbook,
-        ({ chosen, sheets }) =>
-          O.contains(start.head.sheet, chosen.name) &&
-          O.exists(A.get(sheets, chosen.position - 1), (sheet) => sheet.name === chosen.name)
+        (details) => O.contains(start.head.sheet, details.chosen.name) && WorkbookFormat.isListed(details)
       )
   })
+
+/** True when every row lies below the headings, as the draft made of this file requires. */
+const rowsFollowHead = ({ chunks, start }: LocalFileShape): boolean =>
+  A.every(chunks, (piece) => A.every(piece.rows, (row) => row.rowNumber > start.head.headerRowNumber))
 
 /**
  * A chosen file read whole on the device, with the sheets of a workbook
@@ -110,6 +117,7 @@ export class LocalFile extends S.Opaque<LocalFile, { readonly brand: unique symb
           O.isNone(chunkProblem({ fileName: head.fileName, rowCount, chunkCount, chunks })),
         { expected: "every piece of the file in order, carrying the rows its start announces" }
       ),
+      S.makeFilter(rowsFollowHead, { expected: "every row below the headings" }),
       S.makeFilter(sheetAgrees, { expected: "a workbook with the sheet that was read, or a CSV with none" })
     )
     .pipe(

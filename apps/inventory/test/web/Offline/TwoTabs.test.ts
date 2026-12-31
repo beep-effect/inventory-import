@@ -135,9 +135,12 @@ describe("a workbook that one tab saves while the other chooses another file", (
       yield* leaves(first)
       yield* takes({ tab: first, file: bay })
       expect(stored(device)).toMatchObject({ files: 1 })
+      const dropped = O.flatMap(device.row(), ({ file }) => file)
       yield* goesOn
       yield* until(() => pageOf(first) === "Draft")
+      // Either tab may put the record right. The first says the same whichever it was, for the record keeps the cause.
       expect([pageOf(second), seen(first).says]).toEqual(["Draft", bayGaveWay])
+      expect(O.flatMap(device.row(), ({ gaveWay }) => gaveWay)).toEqual(dropped)
       expect(stored(device)).toEqual({ ...whole, files: 0 })
       yield* bothHeard({ device, first, second })
       expect([promised(first), promised(second)]).toEqual([willBeShared, willBeShared])
@@ -323,6 +326,19 @@ describe("a file chosen where another tab was first", () => {
   )
 })
 
+const bayMadeRoom = O.some("“bay.xlsx” was not kept, because “items_clean.csv” was saved first.")
+/** Another tab saved its draft while the record named an unread file, and put the record right as the page does. */
+const putsRight = Effect.fnUntraced(function* (input: {
+  readonly device: Device
+  readonly saved: Draft
+}): Effect.fn.Return<void> {
+  const { device, saved } = input
+  MutableRef.set(device.draft, O.some(saved))
+  yield* device.amend((row) =>
+    Prepared.make(Struct.assign(row, { file: O.some(saved.source.id), gaveWay: row.file, revision: O.some(0) }))
+  )
+})
+
 describe("a sheet question that is out of date", () => {
   // Breaks when only a draft or a cleared one is noticed: a press on the old question would end in silence.
   it.live(
@@ -379,8 +395,44 @@ describe("a sheet question that is out of date", () => {
       yield* until(() => pageOf(tab) === "Draft")
       yield* rest
       yield* tab.opened
-      const says = O.some("“bay.xlsx” was not kept, because “items_clean.csv” was saved first.")
-      expect(seen(tab).says).toEqual(says)
+      const says = "“bay.xlsx” is no longer kept here. “items_clean.csv” was saved in another tab and is open now."
+      expect(seen(tab).says).toEqual(O.some(says))
+    })
+  )
+
+  // Breaks when only the tab that puts the record right names the cause: which one does is chance.
+  it.live(
+    "names the draft that was saved first when another tab has put the record right",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const saved = (yield* openDevice()).draft.pipe(MutableRef.get, O.getOrThrow)
+      const { device, tab } = yield* prepared()
+      MutableRef.set(device.reader, readAs(twoSheets))
+      yield* takes({ tab, file: bay })
+      expect(pageOf(tab)).toBe("Question")
+      yield* putsRight({ device, saved })
+      tab.hearIndex()
+      yield* until(() => pageOf(tab) === "Draft")
+      expect(seen(tab).says).toEqual(bayMadeRoom)
+    })
+  )
+
+  // Breaks as the one above does, where the workbook was still being read.
+  it.live(
+    "names the draft that was saved first when its own reading ends after that",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const saved = (yield* openDevice()).draft.pipe(MutableRef.get, O.getOrThrow)
+      const { device, tab } = yield* prepared()
+      const reading = turnstile()
+      const reader = readAs(twoSheets)
+      MutableRef.set(device.reader, (asked) => reader(asked).pipe(Effect.tap(reading.pass)))
+      yield* takes({ tab, file: bay })
+      const gate = reading.hold()
+      tab.runtime.readSheet("Items")
+      yield* gate.reached
+      yield* putsRight({ device, saved })
+      yield* gate.release
+      yield* until(() => pageOf(tab) === "Draft")
+      expect(seen(tab).says).toEqual(bayMadeRoom)
     })
   )
 

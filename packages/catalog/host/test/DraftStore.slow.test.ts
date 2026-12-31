@@ -5,7 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -19,7 +19,11 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as TestClock from "effect/testing/TestClock"
 
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -29,6 +33,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
+import { reviewDraft } from "@inventory/catalog-domain/Draft/DraftReview.rules"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
@@ -36,6 +42,7 @@ import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionSte
 import { DraftActivity } from "@inventory/catalog-domain/Draft/values/DraftActivity.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
+import { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
 import {
@@ -47,10 +54,20 @@ import {
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
+import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
+import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import { VersionedItem } from "@inventory/catalog-domain/Item/values/VersionedItem.value"
+import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
+import { storedPageOf } from "@inventory/catalog-domain/Review/StoredUnderFile.rules"
 import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
+import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import { MemberId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -58,7 +75,155 @@ import { databaseServices } from "./support/database.ts"
 import { editor } from "./support/editor.ts"
 import { head } from "./support/imports.ts"
 
-const fixture = DraftStoreD1.pipe(Layer.merge(ImportStoreD1), Layer.provideMerge(databaseServices))
+/** The columns of a file with a second column of codes, which a person may choose for the SKU. */
+const labels = ["sku", "Alt code", "name", "category", "uom", "unit_cost", "quantity_on_hand"] as const
+const cellOf = (text: string) => StagedCell.make({ text, shown: O.none() })
+const namingRow = (input: { readonly rowNumber: number; readonly sku: StagedCell; readonly alt: string }) =>
+  StagedRow.make({
+    rowNumber: input.rowNumber,
+    cells: [input.sku, ...A.map([input.alt, "Oak Crate", "packaging", "EA", "99.00", "10"], (text) => cellOf(text))]
+  })
+const namingRows = [
+  namingRow({ rowNumber: 2, sku: cellOf("AAA-0001"), alt: "BBB-0001" }),
+  // A number with a format of its own: the person sees FMT-0123, and the review reads what they see.
+  namingRow({ rowNumber: 3, sku: StagedCell.make({ text: "123", shown: O.some("FMT-0123") }), alt: "" }),
+  namingRow({ rowNumber: 4, sku: cellOf("NEW-0004"), alt: "" }),
+  namingRow({ rowNumber: 5, sku: cellOf("OWN-0005"), alt: "" })
+]
+
+/** An upload the editor has begun, with none of its pieces sent. */
+const begunUpload = Effect.fnUntraced(function* (input: {
+  readonly heading: StagedHead
+  readonly key: UploadKey
+  readonly rowCount: number
+  readonly chunkCount: number
+}): Effect.fn.Return<Upload, StorageUnavailable, ImportStore> {
+  const imports = yield* ImportStore
+  const { heading, key, rowCount, chunkCount } = input
+  const begun = yield* imports.beginUpload(heading, editor, key, { rowCount, chunkCount })
+  assertTrue(Result.isSuccess(begun), "the fixture upload must start")
+  const found = yield* imports.findUpload(begun.success, editor)
+  assertTrue(O.isSome(found), "the owner must find the upload")
+  return found.value
+})
+
+/** The file sent up by the editor, its staging not projected yet. */
+const namingUpload = Effect.gen(function* () {
+  const imports = yield* ImportStore
+  const heading = StagedHead.make(
+    Struct.assign(head, {
+      columns: A.map(labels, (label, index) =>
+        StagedColumn.make({ index, letter: String.fromCharCode(65 + index), label })
+      )
+    })
+  )
+  const key = UploadKey.make("10000000-0000-4000-8000-000000000021")
+  const upload = yield* begunUpload({ heading, key, rowCount: namingRows.length, chunkCount: 1 })
+  const put = yield* imports.putChunk(upload, editor, 0, namingRows)
+  assertSuccess(put, undefined)
+  return upload.id
+})
+
+/** The items stored when the review is read: OWN-0005 by the import itself, the others by an earlier one. */
+const storeItems = Effect.fnUntraced(function* (
+  importId: ImportId
+): Effect.fn.Return<void, S.SchemaError | StorageUnavailable, ItemRowStore> {
+  const rows = yield* ItemRowStore
+  const earlier = ImportId.make("10000000-0000-4000-8000-000000000022")
+  const writes = yield* Effect.forEach(
+    ["AAA-0001", "BBB-0001", "FMT-0123", "TYP-0001", "UNR-0001", "OWN-0005"],
+    Effect.fnUntraced(function* (sku): Effect.fn.Return<ItemRowWrite, S.SchemaError> {
+      const fields = yield* encodeFields({
+        sku,
+        name: "Oak Crate",
+        description: null,
+        category: "Packaging",
+        uom: "EA",
+        unitCost: "12.50",
+        quantityOnHand: 10,
+        reorderPoint: null,
+        stocking: { kind: "Active" },
+        lotTracked: false,
+        tags: [],
+        firstReceivedOn: null,
+        dimensions: null,
+        vendors: []
+      })
+      const item = `${editor.organizationId}/${sku}`
+      return ItemRowWrite.cases.Created.make({
+        place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+        row: ItemRow.make({
+          item,
+          organizationId: editor.organizationId,
+          createdBy: editor.id,
+          importId: sku === "OWN-0005" ? importId : earlier,
+          confirm: "confirm-1",
+          row: 5,
+          part: 0,
+          fields,
+          version: "v1"
+        }),
+        at: DateTime.makeUnsafe("2026-11-29T12:00:00Z")
+      })
+    }),
+    { concurrency: 1 }
+  )
+  yield* rows.write(writes, editor.organizationId)
+})
+
+/**
+ * Every review a press can be made on here: the SKU read from its own column or the second one, a code typed in row 4
+ * that is new, stored under a cell or stored elsewhere, and each answer for the items already there.
+ */
+const pressesOf = (file: O.Option<StagedTable>) => {
+  const table = O.getOrThrow(file)
+  const matched = (input: { readonly matching: number; readonly column: ReadonlyArray<number> }) =>
+    DraftFact.cases.Matched.make({
+      matching: input.matching,
+      change: input.matching,
+      columns: O.getOrThrow(
+        ColumnsText.encodeOption(
+          fieldColumnsOf(
+            matchColumns({
+              table,
+              choices: A.map(input.column, (index) =>
+                MappingChoice.make({ field: "sku", column: O.some(index), by: "Person", at: 1 })
+              )
+            })
+          )
+        )
+      )
+    })
+  const staged = matched({ matching: 0, column: [] })
+  return A.flatMap([[staged], [staged, matched({ matching: 1, column: [1] })]], (facts) =>
+    A.flatMap([{}, { sku: "TYP-0001" }, { sku: "aaa-0001" }, { sku: "NEW-0009" }], (edits) =>
+      A.map(["Undecided", "Keep", "Replace"] as const, (stored) => ({
+        facts,
+        written: DraftRead.make({
+          decisions: A.map(namingRows, ({ rowNumber }) =>
+            DecisionRow.make({
+              row: RowId.make(`row-${rowNumber}`),
+              decision: RowDecision.fromFlags(rowNumber === 4 ? { edits } : { stored }),
+              by: editor.id,
+              holds: 1
+            })
+          ),
+          takenBack: [],
+          place: DraftPlace.make({ change: 2, standing: "Open" }),
+          start: O.none()
+        })
+      }))
+    )
+  )
+}
+
+const encodeFields = S.encodeEffect(S.fromJsonString(S.toEncoded(ItemFields)))
+
+const fixture = DraftStoreD1.pipe(
+  Layer.merge(ImportStoreD1),
+  Layer.merge(ItemRowStoreD1),
+  Layer.provideMerge(databaseServices)
+)
 layer(fixture)("D1 draft comparison", (it) => {
   it.effect(
     "returns ordered upload pieces and the full pending file only to its owner",
@@ -79,11 +244,7 @@ layer(fixture)("D1 draft comparison", (it) => {
         cells: [StagedCell.make({ text: "Fastener", shown: O.none() })]
       })
       const key = UploadKey.make("10000000-0000-4000-8000-000000000008")
-      const begun = yield* imports.beginUpload(heading, editor, key, { rowCount: 2, chunkCount: 2 })
-      assertTrue(Result.isSuccess(begun), "the fixture upload must start")
-      const found = yield* imports.findUpload(begun.success, editor)
-      assertTrue(O.isSome(found), "the owner must find the upload")
-      const upload = found.value
+      const upload = yield* begunUpload({ heading, key, rowCount: 2, chunkCount: 2 })
       const laterPiece = yield* imports.putChunk(upload, editor, 1, [second])
       const earlierPiece = yield* imports.putChunk(upload, editor, 0, [first])
       assertSuccess(laterPiece, undefined)
@@ -104,6 +265,8 @@ layer(fixture)("D1 draft comparison", (it) => {
       expect(other).toEqual({
         table: O.none(),
         storedItems: [],
+        versioned: [],
+        takenKeys: [],
         createdIds: [],
         suggestions: []
       })
@@ -453,6 +616,82 @@ layer(fixture)("D1 draft comparison", (it) => {
         (SELECT COUNT(*) FROM importDecisionHistory WHERE importId = ${importId}) AS steps,
         (SELECT COUNT(*) FROM importDraftTakenBack WHERE importId = ${importId}) AS parts`
       expect(kept).toEqual([{ drafts: 0, facts: 0, decisions: 0, steps: 0, parts: 0 }])
+    })
+  )
+  it.effect(
+    "answers items and keys a review, its plan and its digest read as all the items, and pages that hold each once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | StorageUnavailable,
+      DraftStore | ImportStore | ItemRowStore
+    > {
+      const drafts = yield* DraftStore
+      const imports = yield* ImportStore
+      const { organizationId } = editor
+      const importId = yield* namingUpload
+      yield* storeItems(importId)
+      const mine = { importId, staging: O.some({ organizationId, by: editor.id }) }
+      const given = yield* drafts.compared(mine)
+      // Under a cell of any column, a code shown as FMT-0123 and the import's own item among them; the others by key.
+      expect(A.sort(A.map(given.storedItems, skuKey), Order.String)).toEqual([
+        "AAA-0001",
+        "BBB-0001",
+        "FMT-0123",
+        "OWN-0005"
+      ])
+      expect(given.takenKeys).toEqual(["TYP-0001", "UNR-0001"])
+      expect(given.createdIds).toEqual(["row-5"])
+
+      const all = yield* imports.items(organizationId)
+      const whole = {
+        ...given,
+        storedItems: A.map(all, fieldsOf),
+        versioned: A.map(all, (stored) => VersionedItem.make({ stored, version: O.none() })),
+        takenKeys: []
+      }
+      yield* Effect.forEach(
+        pressesOf(given.table),
+        Effect.fnUntraced(function* (press): Effect.fn.Return<void> {
+          const [asGiven, asWhole] = A.map([given, whole], (compared) => ({
+            compared,
+            reviewed: reviewDraft({ ...press, compared })
+          }))
+          assertDefined(asGiven)
+          assertDefined(asWhole)
+          expect(asGiven.reviewed).toEqual(asWhole.reviewed)
+          const digests = yield* Effect.forEach(
+            [asGiven, asWhole],
+            ({ compared, reviewed }) =>
+              digestOf(
+                confirmPicture({
+                  rows: reviewed.current.rows,
+                  storedItems: A.map(compared.versioned, ({ stored }) => stored)
+                })
+              ),
+            { concurrency: 1 }
+          )
+          expect(A.dedupe(digests)).toHaveLength(1)
+        }),
+        { concurrency: 1, discard: true }
+      )
+
+      const named = yield* drafts.itemsNamed(mine)
+      assertSome(
+        O.map(named, () => "a file"),
+        "a file"
+      )
+      const pageAfter = (after: O.Option<string>) =>
+        storedPageOf({ ...O.getOrThrow(named), after, bytes: 1_000_000, take: 3, atOnce: 2 })
+      const first = yield* pageAfter(O.none())
+      const second = yield* pageAfter(first.itemsAfter)
+      expect(second.itemsAfter).toEqual(O.none())
+      expect([...A.map([...first.items, ...second.items], skuKey), ...given.takenKeys]).toEqual(
+        A.sort(A.map(all, skuKey), Order.String)
+      )
+      // Another member's pending file is no file, which is not a file that names nothing.
+      const other = { importId, staging: O.some({ organizationId, by: MemberId.make("mem_dana") }) }
+      const theirs = yield* drafts.itemsNamed(other)
+      expect(theirs).toEqual(O.none())
     })
   )
 })

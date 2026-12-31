@@ -4,6 +4,7 @@
  */
 
 import * as A from "effect/Array"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 
 import * as React from "react"
@@ -21,6 +22,27 @@ import { rejectedSentence } from "./UploadStep.rules.ts"
  */
 const pickable = ".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.xlsb,.ods"
 
+/** The box whose button had the focus when it went. A box of another page is another element, and gets nothing back. */
+const leftFocus = MutableRef.make(O.none<Element>())
+
+// The button that appears anew gets back the focus the one before it had, unless something else has it since. The
+// waiting button between the two cannot have it, and says nothing of it.
+const keepFocus = (button: HTMLButtonElement) => {
+  if (button.disabled) return () => undefined
+  const box = O.fromNullOr(button.parentElement)
+  const isBack = leftFocus.pipe(
+    MutableRef.get,
+    O.exists((left) => left === button.parentElement)
+  )
+  if (isBack && document.activeElement === document.body) button.focus()
+  return () => {
+    MutableRef.set(
+      leftFocus,
+      O.filter(box, () => document.activeElement === button)
+    )
+  }
+}
+
 /** The enabled state and destination of a single file.
  *
  * @category models
@@ -30,6 +52,8 @@ export interface UploadPickerProps {
   readonly lead: boolean
   /** True where the button takes the keyboard's focus as it appears. */
   readonly focused?: boolean
+  /** Runs whenever the button has the keyboard's focus. */
+  readonly onFocused?: () => void
   /** False where only the box itself takes a dropped file. */
   readonly pageTakesFiles?: boolean
   readonly onFile: (file: File) => void
@@ -41,8 +65,6 @@ export interface UploadPickerProps {
  * @category constructors
  */
 export function UploadPicker(props: UploadPickerProps) {
-  // A button that is still disabled cannot take the focus, so it appears anew once it can.
-  const takesFocus = props.focused === true && props.canImport
   const picker = React.useRef<HTMLDivElement>(null)
   return (
     <FileUpload
@@ -52,6 +74,9 @@ export function UploadPicker(props: UploadPickerProps) {
       maxFiles={1}
       value={[]}
       disabled={!props.canImport}
+      // The words stay in the page's live region. An accepted file may still be refused once it is read, and the
+      // page tells what became of it, so only a file that is turned away here is spoken of.
+      announcement={({ rejected }) => (A.isReadonlyArrayNonEmpty(rejected) ? "File not accepted." : null)}
       // onAccept, not onValueChange: the kit calls onValueChange twice for one controlled choice, which staged
       // every chosen file twice.
       onAccept={(files) =>
@@ -74,10 +99,14 @@ export function UploadPicker(props: UploadPickerProps) {
         {/* A plain button that opens the picker: wrapped in the upload's own trigger it stops being counted
             as the screen's one filled button. */}
         <Button
-          key={takesFocus ? "focused" : "plain"}
+          ref={keepFocus}
+          // A button that is still disabled cannot take the focus, so it appears anew once it can. It does so for
+          // nothing else, or the focus would be lost again once it has arrived.
+          key={props.canImport ? "ready" : "waiting"}
           variant={props.lead ? "default" : "outline"}
           disabled={!props.canImport}
-          autoFocus={takesFocus}
+          autoFocus={props.focused === true && props.canImport}
+          onFocus={props.onFocused}
           onClick={(event) => {
             event.stopPropagation()
             O.map(inputInPicker(picker), (input) => input.click())

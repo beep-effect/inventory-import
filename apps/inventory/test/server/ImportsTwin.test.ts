@@ -87,7 +87,8 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { prepareConfirm } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
-import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { DraftRowsMemory, comparedWith, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import type { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
@@ -541,6 +542,7 @@ it.effect(
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: input.storedItems })).pipe(
         Effect.orDie
       )
+      const storedNow = withVersions({ organizationId, items: input.storedItems }).pipe(Effect.provideContext(services))
       const { command: prepared } = yield* prepareConfirm({
         importId: input.importId,
         commandId: input.commandId,
@@ -548,13 +550,20 @@ it.effect(
         seen: input.read.place.change,
         shown,
         readLastChange: changesOf(input.importId),
-        readStoredItems: withVersions({ organizationId, items: input.storedItems }).pipe(
-          Effect.provideContext(services)
-        ),
+        readStoredItems: () => storedNow,
         // The twin's items are all of imports the model does not hold.
         readWriting: () => Effect.succeed(false),
         readAuthor: () => Effect.succeedSome(marcus.name)
-      }).pipe(Effect.provideContext(services), Effect.orDie)
+      }).pipe(
+        Effect.provideService(
+          DraftStore,
+          Struct.assign(Context.get(services, DraftStore), {
+            compared: comparedWith({ drafts: Context.get(services, DraftStore), read: () => storedNow })
+          })
+        ),
+        Effect.provideContext(services),
+        Effect.orDie
+      )
       const receipt = yield* server.ConfirmImport(prepared, { commandId: input.commandId }).pipe(Effect.orDie)
       yield* Effect.repeat(tick, { times: 5 })
       // The Api's receipt carries no events: the confirm sent again under its id is answered with the events it

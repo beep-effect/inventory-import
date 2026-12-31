@@ -161,7 +161,7 @@ const draftWritesForEvents = (events: {
     organizationId: O.some(organizationId),
     names: { mem_dana: "Dana Whitfield" },
     stored: [],
-    compared: { table: O.some(table), storedItems: [], createdIds: [], suggestions: [] },
+    compared: { table: O.some(table), storedItems: [], versioned: [], takenKeys: [], createdIds: [], suggestions: [] },
     batch: A.map(
       [
         { event: events.staged, seq: 1, commandId: importId },

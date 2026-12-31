@@ -23,7 +23,7 @@
  * count is `review`'s.
  *
  * The press's digest is made from that same review's rows by the functions the confirm's plan is made with
- * (`confirmPicture`, `digestOf`), over the stored items as `DraftStore.stored` gives them with their ids and
+ * (`confirmPicture`, `digestOf`), over the stored items as `DraftStore.compared` gives them with their ids and
  * revisions. A confirm that names it is refused only when the import, or a stored item a row is compared with, changed
  * after this answer was read.
  *
@@ -38,6 +38,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
@@ -58,7 +59,7 @@ import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
 import { notThere, requireReader } from "../Import/ImportReader.rules.ts"
 import { ImportStatus } from "../Import/ImportStatus.view.ts"
-import { storedPieceOf, storedUnderFile } from "../Review/StoredUnderFile.rules.ts"
+import { storedPieceOf } from "../Review/StoredUnderFile.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { needsAtStartOf, reviewDraft } from "./DraftReview.rules.ts"
@@ -136,10 +137,9 @@ export const ImportReviewLive = ImportReview.toLayer(
         onNone: () => needsAtStartOf(compared.table)
       })
       const { current, columnsAt, choices } = reviewDraft({ written, facts, compared })
-      // What a confirm would do now, as its plan reads it: the same rows, against the stored items whole.
-      const storedItems = yield* store.stored(importId)
+      // What a confirm would do now, as its plan reads it: the same rows, against the same read of the stored items.
+      const storedItems = A.map(compared.versioned, (item) => item.stored)
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems }))
-      const under = storedUnderFile({ table: compared.table, storedItems: compared.storedItems })
       const withoutItems = ImportReviewRead.make({
         place: written.place,
         press: PressPicture.make({ seen: written.place.change, shown }),
@@ -163,7 +163,7 @@ export const ImportReviewLive = ImportReview.toLayer(
         }),
         storedItems: [],
         itemsAfter: O.none(),
-        takenKeys: under.takenKeys,
+        takenKeys: compared.takenKeys,
         createdIds: compared.createdIds,
         suggestions: compared.suggestions
       })
@@ -173,10 +173,10 @@ export const ImportReviewLive = ImportReview.toLayer(
         )
       )
       const { items, itemsAfter } = storedPieceOf({
-        storedItems: under.storedItems,
+        storedItems: compared.storedItems,
         after: O.none(),
         bytes: answerBytes - Utf8.byteLength(text),
-        take: under.storedItems.length
+        take: compared.storedItems.length
       })
       return ImportReviewRead.make(Struct.assign(withoutItems, { storedItems: items, itemsAfter }))
     })

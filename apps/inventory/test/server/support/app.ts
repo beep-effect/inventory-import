@@ -606,7 +606,7 @@ export const heldStores = () => {
       const undoLevel: DraftStoreShape["undoLevel"] = real.undoLevel
       const facts: DraftStoreShape["facts"] = real.facts
       const compared: DraftStoreShape["compared"] = real.compared
-      const stored: DraftStoreShape["stored"] = real.stored
+      const itemsNamed: DraftStoreShape["itemsNamed"] = real.itemsNamed
       const read: DraftStoreShape["read"] = real.read
       // The projection asks this of every batch it is handed, before anything else.
       const unwritten: DraftStoreShape["unwritten"] = (asked) =>
@@ -641,7 +641,7 @@ export const heldStores = () => {
         undoLevel,
         facts,
         compared,
-        stored,
+        itemsNamed,
         read,
         unwritten,
         write,

@@ -18,7 +18,6 @@ import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -35,6 +34,7 @@ import type { ItemInstance } from "../Item/values/ItemInstance.value.ts"
 import type { VersionedItem } from "../Item/values/VersionedItem.value.ts"
 import type { Review } from "../Review/Review.rules.ts"
 import type { Change } from "../values/Change.value.ts"
+import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { confirmPlan, itemsWrittenBy, plannedItems } from "./Confirm.rules.ts"
@@ -72,11 +72,10 @@ export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* 
  * What a confirm would do now, as the plan reads it: the rows `DraftRows` has written, reviewed with the facts and
  * what they are compared against, and that review's digest. The plan's builder and the view's press read it through
  * this one function, so a screen shown the view's digest is refused only when something changed in between. The items
- * are answered with their versions, so what is staged of an item is what its row was compared with.
+ * are read once, with their versions, so what is staged of an item is what its row was compared with.
  */
 const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
   readonly importId: ImportKey
-  readonly readStoredItems: Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
 }): Effect.fn.Return<
   {
     readonly written: DraftRead
@@ -92,16 +91,10 @@ const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
   const written = yield* drafts.read(input.importId)
   const facts = yield* drafts.facts(input.importId)
   const matched = yield* drafts.compared({ importId: input.importId })
-  const compared = yield* input.readStoredItems
-  const storedItems = A.map(compared, (item) => item.stored)
-  const { current } = reviewDraft({
-    written,
-    facts,
-    compared: { ...matched, storedItems: A.map(storedItems, fieldsOf) }
-  })
-  const picture = confirmPicture({ rows: current.rows, storedItems })
+  const { current } = reviewDraft({ written, facts, compared: matched })
+  const picture = confirmPicture({ rows: current.rows, storedItems: A.map(matched.versioned, (item) => item.stored) })
   const digest = yield* digestOf(picture)
-  return { written, current, picture, digest, compared }
+  return { written, current, picture, digest, compared: matched.versioned }
 })
 
 /**
@@ -112,7 +105,6 @@ const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
  */
 export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: {
   readonly importId: ImportKey
-  readonly readStoredItems: Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
 }): Effect.fn.Return<{ readonly seen: Change; readonly shown: Digest }, StorageUnavailable, DraftStore> {
   const { written, digest } = yield* readPicture(input)
   return { seen: written.place.change, shown: digest }
@@ -144,6 +136,9 @@ const writtenMeanwhile = (input: {
   )
 }
 
+/** The organization's items stored now under these SKU keys, each with its version. */
+type ReadStoredItems = (keys: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
+
 /**
  * Refuse the confirm while another import is writing one of the items it would write, or when such an item was written
  * after `compared` was read. `readWriting` answers false for an import that has just finished, so the stored items are
@@ -152,23 +147,25 @@ const writtenMeanwhile = (input: {
 const refuseStillWriting = Effect.fnUntraced(function* (input: {
   readonly organizationId: string
   readonly writes: ReadonlyArray<ItemInstance>
+  readonly plan: ConfirmPlan
   readonly compared: ReadonlyArray<VersionedItem>
-  readonly readStoredItems: Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
+  readonly readStoredItems: ReadStoredItems
   readonly readWriting: (items: A.NonEmptyReadonlyArray<ItemInstance>) => Effect.Effect<boolean, StorageUnavailable>
 }): Effect.fn.Return<void, ItemsStillBeingWritten | StorageUnavailable> {
   const { organizationId, writes, compared } = input
   if (!A.isReadonlyArrayNonEmpty(writes)) return
   const writing = yield* input.readWriting(writes)
   if (writing) return yield* ItemsStillBeingWritten.make({})
-  const now = yield* input.readStoredItems
+  // Every SKU the plan writes, stored when it was compared or not, one a person typed among them.
+  const now = yield* input.readStoredItems(A.dedupe(A.map(plannedItems(input.plan), ({ item }) => skuKey(item))))
   if (writtenMeanwhile({ organizationId, writes, before: compared, now })) return yield* ItemsStillBeingWritten.make({})
 })
 
 /**
  * Prepare a confirm for an already authorized import. The handler supplies its organization, current aggregate
- * change, stored items with their ids and revisions, and display names for the draft's decision makers.
- * Each replacement is staged with the `Item` aggregate's version of its item that `readStoredItems` answered with the
- * values its row is compared with, and no version is read again, so the batch replaces an item only on the version the
+ * change, the stored items under the keys it is asked for, and display names for the draft's decision makers.
+ * Each replacement is staged with the `Item` aggregate's version of its item that the draft's comparison answered with
+ * the values its row is compared with, and no version is read again, so the batch replaces an item only on the version the
  * person reviewed against: an edit landing after that read is kept.
  * Send the returned command using the same command id. Replays use the first staged input, including its place and
  * digest, even if the first send already advanced the import. `replacements` are the stored items as they were staged.
@@ -195,7 +192,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
   readonly seen: Change
   readonly shown: Digest
   readonly readLastChange: Effect.Effect<Change, E, R>
-  readonly readStoredItems: Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
+  readonly readStoredItems: ReadStoredItems
   readonly readAuthor: (memberId: string) => Effect.Effect<O.Option<string>, StorageUnavailable>
   /** Whether another import is still writing any of these items, the ones the confirm would create or replace. */
   readonly readWriting: (items: A.NonEmptyReadonlyArray<ItemInstance>) => Effect.Effect<boolean, StorageUnavailable>
@@ -233,6 +230,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
       yield* refuseStillWriting({
         organizationId: input.organizationId,
         writes,
+        plan,
         compared,
         readStoredItems: input.readStoredItems,
         readWriting: input.readWriting

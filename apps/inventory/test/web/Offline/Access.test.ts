@@ -112,6 +112,7 @@ it("keeps what a prepared browser knows of its file", () => {
   const told = Prepared.make(
     Struct.assign(row, {
       fileName: O.some("yard.csv"),
+      gaveWay: row.file,
       sharingTold: true,
       paused: true,
       sharedFile: row.file,

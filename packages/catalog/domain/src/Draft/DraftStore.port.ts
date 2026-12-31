@@ -15,12 +15,12 @@ import type * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type * as ImportStaged from "../Import/events/ImportStaged.event.ts"
+import type { VersionedItem } from "../Item/values/VersionedItem.value.ts"
 import { $I } from "../internal/identity.ts"
 import type { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
@@ -36,13 +36,37 @@ import type { UndoLevel } from "./values/UndoLevel.value.ts"
  * under the file's keys, the rows the import itself created, and its suggestions. The file is none when the store holds
  * none for the import: a staged table has one column at least, so no file is not a table of none.
  *
+ * **Details**
+ *
+ * `storedItems` are the items a cell of the file names, whatever its column, and `versioned` are the same items of the
+ * same read with their ids, revisions and versions, which a confirm names. `takenKeys` are the SKU keys of every other
+ * item of the organization, in order. A review reads an item's values only under a row's own cell, and of a SKU a
+ * person typed only whether an item has it, so it reads as one over all the items, as long as it is given both.
+ *
  * @category models
  */
 export type DraftCompared = {
   readonly table: O.Option<StagedTable>
   readonly storedItems: ReadonlyArray<ItemFields>
+  readonly versioned: ReadonlyArray<VersionedItem>
+  readonly takenKeys: ReadonlyArray<string>
   readonly createdIds: ReadonlyArray<string>
   readonly suggestions: ReadonlyArray<Suggestion>
+}
+
+/**
+ * The stored items an import's file names, before any of them is read: their SKU keys, and the read of some of them.
+ *
+ * **Details**
+ *
+ * `keys` are those of `DraftCompared`'s `storedItems` as they are now. `read` answers the items under the keys it is
+ * given; one removed since the keys were read is left out.
+ *
+ * @category models
+ */
+export type NamedItems = {
+  readonly keys: ReadonlyArray<string>
+  readonly read: (keys: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<ItemFields>, StorageUnavailable>
 }
 
 /**
@@ -174,10 +198,13 @@ export interface DraftStoreShape {
     readonly staging?: O.Option<Pick<ImportStaged.Event, "organizationId" | "by">>
   }) => Effect.Effect<DraftCompared, StorageUnavailable>
   /**
-   * The stored items the import's review is compared against, as stored now, each with its id and revision: what a
-   * confirm would replace or skip, which the confirm's digest names. None for an import the store does not hold.
+   * The items `compared` answers whole, to be read a few at a time. None when the store holds no file for the import,
+   * which is not the same as a file that names no item.
    */
-  readonly stored: (importId: ImportKey) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+  readonly itemsNamed: (input: {
+    readonly importId: ImportKey
+    readonly staging?: O.Option<Pick<ImportStaged.Event, "organizationId" | "by">>
+  }) => Effect.Effect<O.Option<NamedItems>, StorageUnavailable>
   /** What is written of the import: its start, rows, take-backs and place. */
   readonly read: (importId: ImportKey) => Effect.Effect<DraftRead, StorageUnavailable>
   /**

@@ -100,6 +100,8 @@ interface Sender {
   readonly mayWrite: Effect.Effect<boolean>
   /** Tells every tab how far the shared draft is, as the real sender does after a save. */
   readonly tell: (sharing: SharedDraft) => void
+  /** Tells every tab that this worker serves them now, as the real one does once it has the lock. */
+  readonly announce: () => void
   /** Stops serving, as the real worker does when its storage fails under it. */
   readonly fail: () => void
 }
@@ -184,6 +186,8 @@ interface Device {
   readonly scope: string
   /** The one prepared row, or none once it was cleared. */
   readonly row: () => O.Option<Prepared>
+  /** The browser's index as it is stored, for a tab that is told of it late. */
+  readonly index: () => string | null
   /** Writes what another page of this browser put in the row. No open tab hears of it. */
   readonly amend: (change: (row: Prepared) => Prepared) => Effect.Effect<void>
 }
@@ -195,6 +199,8 @@ interface Tab {
   readonly opened: Effect.Effect<void>
   /** The browser tells this tab that another one wrote the index. */
   readonly hearIndex: () => void
+  /** The browser tells late of a write, with the text the record had then. */
+  readonly hearLate: (older: string | null) => void
   /** The person closes the tab, or leaves the page to load it again. */
   readonly close: () => void
   /** The browser says that the connection is gone. */
@@ -465,16 +471,12 @@ const serving = (input: {
     const told = MutableRef.get(refuses)(command)
     const refusal = MutableRef.make(told)
     O.match(told, { onNone: () => hear(command), onSome: () => undefined })
-    // The database holds one draft, and refuses the rows of another file as long as it does.
-    const taken = () => {
-      if (!Command.guards.Stage(command)) return O.none<RefusedBecause>()
-      const { id: asked } = command.source
-      const holdsAnother = draft.pipe(
-        MutableRef.get,
-        O.exists(({ source }) => source.id !== asked)
+    // The database holds one draft, and refuses the rows of any file as long as it does, also those of the same one.
+    const taken = () =>
+      O.liftPredicate<RefusedBecause>(
+        "Refused",
+        () => Command.guards.Stage(command) && draft.pipe(MutableRef.get, O.isSome)
       )
-      return O.liftPredicate<RefusedBecause>("Refused", () => holdsAnother)
-    }
     const act = () => {
       if (!MutableRef.get(running)) return
       const because = O.orElse(told, taken)
@@ -530,6 +532,7 @@ const serving = (input: {
       }
       post({ data: "CheckWrite", ports: [port2] })
     }),
+    announce: () => say(hello()),
     fail: () => post({ data: "Unavailable", ports: [] }),
     tell: (sharing) => {
       MutableRef.set(shared, O.some(sharing))
@@ -789,6 +792,7 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
         O.flatMap(OfflineIndex.Text.decodeOption),
         O.flatMap((now) => A.head(now.entries))
       ),
+    index: () => storage.getItem(indexKey),
     amend: (change) => {
       const row = O.map(opened.row(), change)
       // An online visit gives the browser another grant than the one it was prepared with.
@@ -860,11 +864,13 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
   })
   const opened = until(() => rests(runtime.localRegistry.get(runtime.view)))
   yield* opened
+  const hearLate = (older: string | null) =>
+    page.dispatchEvent(Object.assign(new Event("storage"), { key: indexKey, newValue: older }))
   return {
     runtime,
     opened,
-    hearIndex: () =>
-      page.dispatchEvent(Object.assign(new Event("storage"), { key: indexKey, newValue: storage.getItem(indexKey) })),
+    hearIndex: () => hearLate(storage.getItem(indexKey)),
+    hearLate,
     close: () => page.dispatchEvent(new Event("pagehide")),
     look: () => page.dispatchEvent(new Event("focus")),
     disconnect: () => page.dispatchEvent(new Event("offline")),
