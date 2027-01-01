@@ -93,9 +93,9 @@ import { RunnerLive } from "./Runner.service.ts"
 import {
   ScanPart,
   formerVerdictsFile,
+  measuredFullScan,
   scanAttempts,
   scanParts,
-  similarCodeFullStep,
   similarCodeScanStep,
   similarCodeSplitStep,
   similarCodeStep,
@@ -369,11 +369,11 @@ export const ciSimilarCodeFullCommand = Command.make(
       Flag.optional
     )
   },
-  ({ dir, part }) => similarCodeFullStep({ dir, part })
+  ({ dir, part }) => measuredFullScan({ dir, part })
 ).pipe(
   Command.withShortDescription("fallow's similar-code discovery of the whole repository, in slices of source files"),
   Command.withDescription(
-    `\`ci.yml\`, job \`similar-code-night\`, one runner for each of ${scanParts} parts: lists every tracked TypeScript and JavaScript source file but declarations (\`sources.txt\` in <dir>), cuts them into slices of ${sliceFiles} files in git's order, and runs \`fallow similar-code --file <each file of the slice> --top 4096 --format json\` for each into <dir>/slice-NNN.json. fallow compares the pairs touching a slice's files, so a slice stays under the 1,000,000 comparisons fallow fixes for one run; a slice that still reaches that limit is halved until it does not, or is one file. Each run resumes, as \`similar-code-scan\` does, while functions lack a vector. A pair across two slices is listed by both. fallow reads at most 10,000 functions a run, the slice's own first and then the rest in path order, so the last files go unread; a slice among them is compared a second time with those files alone, into <dir>/last-NNN.json, under a configuration that hides the others (\`.fallow/last-files.json\`), so every pair of files is compared. With --part, only every ${scanParts}th slice is scanned, from that one, under the name it has in the whole scan: the ${scanParts} parts together hold each slice once. \`<dir>/scan-record.json\` says, from before the first slice on, which slices the scan set out to compare and which it finished. \`ci similar-code <dir>\` then reviews every candidate.`
+    `\`ci.yml\`, job \`similar-code-night\`, one runner for each of ${scanParts} parts: lists every tracked TypeScript and JavaScript source file but declarations (\`sources.txt\` in <dir>), deals them in git's order, in turn, into slices of ${sliceFiles} files, so neighbouring files with many functions fall to different parts, and runs \`fallow similar-code --file <each file of the slice> --top 4096 --format json\` for each into <dir>/slice-NNN.json. fallow compares the pairs touching a slice's files, so a slice stays under the 1,000,000 comparisons fallow fixes for one run; a slice that still reaches that limit is halved until it does not, or is one file. Each run resumes, as \`similar-code-scan\` does, while functions lack a vector. A pair across two slices is listed by both. fallow reads at most 10,000 functions a run, the slice's own first and then the rest in path order, so the last files go unread; a slice among them is compared a second time with those files alone, into <dir>/last-NNN.json, under a configuration of its own that hides the others (\`.fallow/last-files-slice-NNN.json\`), so every pair of files is compared. The first slice is scanned alone, since its run makes the vectors the cache lacks, and then four at once: a run that finds its vectors works on one core. A slice that fails ends the scan and is named. The last line says what the scan cost: its CPU, the most memory its runs held side by side and the least the host had left of what it has. With --part, only every ${scanParts}th slice is scanned, from that one, under the name it has in the whole scan: the ${scanParts} parts together hold each slice once. \`<dir>/scan-record.json\` says, from before the first slice on, which slices the scan set out to compare and which it finished. \`ci similar-code <dir>\` then reviews every candidate.`
   ),
   examples([
     {

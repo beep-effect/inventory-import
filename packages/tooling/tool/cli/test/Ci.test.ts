@@ -34,6 +34,7 @@ import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
 import type { CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import { ciSteps } from "../src/commands/Ci/Ci.command.ts"
@@ -102,7 +103,13 @@ const step = Effect.fn("CiTest.step")(function* (
   }
   const given = O.getOrElse(O.fromUndefinedOr(run.github), () => ({}))
   // The host of a run alone, counted by nobody: no test writes under the real home.
-  const services = Layer.mergeAll(RunnerLive, emptyCache(), HostBudget.layerOf(testHost), CheckRecorder.layerNone)
+  const services = Layer.mergeAll(
+    RunnerLive,
+    emptyCache(),
+    HostBudget.layerOf(testHost),
+    CheckRecorder.layerNone,
+    ProcessMeter.layerNone
+  )
   const context = yield* O.fromUndefinedOr(run.tools).pipe(
     O.match({
       onNone: () => services,

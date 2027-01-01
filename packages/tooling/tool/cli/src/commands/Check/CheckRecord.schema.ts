@@ -1855,6 +1855,34 @@ const sentenceHead = (started: CheckRecordLine.Started): string =>
   })
 
 /**
+ * What a meter window found, as a sentence says it: the CPU of the tree, the most memory the tree held at one sample
+ * and in how many processes, and the least memory the host had available; what was not measured is said with why.
+ *
+ * @category formatting
+ */
+export const readingText = (reading: Pick<MeterReading, "cpu" | "memory" | "host">): string => {
+  const cpu = CpuUsage.match(reading.cpu, {
+    Measured: ({ time }) => `${cpuSecondsText(time)} of CPU`,
+    NotMeasured: ({ reason }) => `CPU not measured (${reason})`
+  })
+  const memory = MemoryUsage.match(reading.memory, {
+    Measured: ({ peakAnon, peakResident, processesMost, samples }) => {
+      const held = `${byteSizeText(peakAnon)} private (${byteSizeText(peakResident)} resident) in ${processesMost} ${processesMost === 1 ? "process" : "processes"}`
+      // The first and the last sample fall before the run's children start and after they end.
+      return samples < 3
+        ? `memory seen only at its start and end, ${held}, since it ended before a sample fell while it ran`
+        : `the most memory at one of ${samples} samples ${held}`
+    },
+    NotMeasured: ({ reason }) => `memory not measured (${reason})`
+  })
+  const host = O.match(reading.host, {
+    onNone: () => "",
+    onSome: (span) => `; the host had ${byteSizeText(span.leastAvailable)} available at least`
+  })
+  return `${cpu}, ${memory}${host}`
+}
+
+/**
  * The one line a run prints when it ends: its time on the clock, the CPU of its tree, the most memory the tree held
  * at one sample and in how many processes, and the least memory the host had available; what was not measured is said
  * with why.
@@ -1875,31 +1903,13 @@ export const runSentence = (run: {
   readonly ended: CheckRecordLine.Ended
 }): string => {
   const { started, ended } = run
-  const cpu = CpuUsage.match(ended.cpu, {
-    Measured: ({ time }) => `${cpuSecondsText(time)} of CPU`,
-    NotMeasured: ({ reason }) => `CPU not measured (${reason})`
-  })
-  const memory = MemoryUsage.match(ended.memory, {
-    Measured: ({ peakAnon, peakResident, processesMost, samples }) => {
-      const held = `${byteSizeText(peakAnon)} private (${byteSizeText(peakResident)} resident) in ${processesMost} ${processesMost === 1 ? "process" : "processes"}`
-      // The first and the last sample fall before the run's children start and after they end.
-      return samples < 3
-        ? `memory seen only at its start and end, ${held}, since it ended before a sample fell while it ran`
-        : `the most memory at one of ${samples} samples ${held}`
-    },
-    NotMeasured: ({ reason }) => `memory not measured (${reason})`
-  })
-  const host = O.match(ended.host, {
-    onNone: () => "",
-    onSome: (span) => `; the host had ${byteSizeText(span.leastAvailable)} available at least`
-  })
   const outcome = RunOutcome.match(ended.outcome, {
     Passed: () => "",
     Failed: ({ code }) => `, failed with exit ${code}`,
     Stopped: () => ", stopped",
     Interrupted: () => ", interrupted"
   })
-  return `${sentenceHead(started)}: ${wallText({ from: started.at, to: ended.at })}${outcome}, ${cpu}, ${memory}${host}. bun run beep check history lists it.`
+  return `${sentenceHead(started)}: ${wallText({ from: started.at, to: ended.at })}${outcome}, ${readingText(ended)}. bun run beep check history lists it.`
 }
 
 /**
