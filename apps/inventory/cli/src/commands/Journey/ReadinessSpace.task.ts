@@ -12,7 +12,7 @@ import type * as Scope from "effect/Scope"
 
 import type { Page } from "playwright-core"
 
-import { chooseNote } from "../../../../src/web/Offline/SharedWords.data.ts"
+import { chooseNote, noRoomToSave, savedWorkOpen } from "../../../../src/web/Offline/SharedWords.data.ts"
 import { skuOf } from "../OfflineMeasure/SyntheticFile.rules.ts"
 import { verifiedAfter } from "./ComparisonScreens.task.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
@@ -36,7 +36,7 @@ import {
   wholeDraft
 } from "./ReadinessStand.task.ts"
 import { step, stepLimit } from "./Sample.task.ts"
-import { opened, readsQuantity, typeQuantity } from "./SharingScreens.task.ts"
+import { anotherTab, opened, readsQuantity, typeQuantity } from "./SharingScreens.task.ts"
 
 declare global {
   interface Window {
@@ -417,8 +417,46 @@ export const fullDisk = Effect.fn("journey.readiness.fullDisk")(function* (
 })
 
 /**
+ * Prepares the browser again on a disk that refused an edit. The page does not call it ready: it says that the saved work
+ * is open and that there is no room. Its link opens the last save, without the refused edit.
+ */
+const preparedWithoutRoom = Effect.fnUntraced(function* (input: {
+  readonly stand: ReadinessStand
+  readonly session: Session
+  readonly saved: number
+}): Effect.fn.Return<void, Failure, Scope.Scope> {
+  const { session, stand } = input
+  const { page } = session
+  const disk = yield* diskOf(session)
+  const { before, saved } = yield* editsUntil({
+    page,
+    disk,
+    saved: input.saved,
+    what: "was refused",
+    enough: (kept) => Effect.succeed(!kept)
+  })
+  const kept = yield* savedState(page)
+  yield* disk.fill
+  const online = yield* anotherTab(stand)(session.context)
+  // Closed first: once connected, the offline page would check the access too, and replace what this preparation is given.
+  yield* step(() => page.close())
+  yield* session.reconnect
+  yield* step(() => online.goto(stand.run.origin + "/prepare-offline-import"))
+  yield* press(online)("Prepare this browser")
+  yield* visible(online)(savedWorkOpen)
+  yield* visible(online)(noRoomToSave)
+  const ready = yield* step(() => online.getByText("Ready for offline import").count())
+  yield* ensure("A browser that can save nothing is called ready.")(ready === 0)
+  yield* screen(stand.run)(online)("09-prepared-without-room")
+  yield* step(() => online.getByRole("link", { name: "Open offline import", exact: true }).click())
+  yield* visible(online)(lastSave)
+  yield* unchanged(online)(kept)
+  yield* readsQuantity(online)({ sku: skuOf(saved), value: before })
+})
+
+/**
  * Refuse a first save that not even the reserve makes room for, refuse the next file with no reserve left, and save
- * both the file and a refused edit once there is room.
+ * both the file and a refused edit once there is room. Then prepare the browser again while there is none.
  *
  * @category programs
  */
@@ -463,6 +501,7 @@ export const refusedFirstSave = Effect.fn("journey.readiness.refusedFirstSave")(
   const again = yield* openedCold(stand)({ profile, words: savedChoices(saved + 1) })
   yield* unchanged(again.page)(kept)
   yield* readsQuantity(again.page)({ sku: skuOf(saved), value: valueOf(saved) })
+  yield* preparedWithoutRoom({ stand, session: again, saved: saved + 1 })
   yield* again.close
   return { bytes: big.bytes, rows: big.rows, editsUntilRefused: saved }
 })
