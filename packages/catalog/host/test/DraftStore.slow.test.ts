@@ -335,6 +335,8 @@ layer(fixture)("D1 draft comparison", (it) => {
       const draft = yield* Effect.fromOption(found)
       const table = yield* imports.table(draft, organizationId).pipe(Effect.catchDefect(Effect.succeed))
       expect(table).toMatchObject({ message: ownSchema("Imports.table") })
+      const json = yield* imports.tableJson(draft, organizationId).pipe(Effect.catchDefect(Effect.succeed))
+      expect(json).toMatchObject({ message: ownSchema("Imports.tableJson") })
     })
   )
   it.effect(

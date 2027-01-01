@@ -7,7 +7,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, flow } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -235,7 +235,7 @@ declare namespace HeadRow {
 type PiecesRead<Kept> = {
   readonly pieces: ReadonlyArray<StagedPiece>
   readonly earlier: EarlierList
-  readonly of: (rows: ReadonlyArray<StagedRow>) => Kept
+  readonly of: (rows: ReadonlyArray<StagedRow>) => Effect.Effect<Kept, S.SchemaError>
 }
 /** A stored file: its head, and its rows read a range at a time. */
 type StagedFile = {
@@ -595,7 +595,7 @@ export const DraftStoreD1 = Layer.effect(
         // column's cells are told from the others, whichever act the review is asked about.
         const ranges = yield* file.read({
           earlier,
-          of: input.kept({ head, matchings, keys: HashSet.fromIterable(keys) })
+          of: flow(input.kept({ head, matchings, keys: HashSet.fromIterable(keys) }), Effect.succeed)
         })
         const split = keysSplitBy({ keys, named: A.flatMap(ranges, ({ named }) => named) })
         return O.some({ organizationId, head, rows: A.flatMap(ranges, ({ kept }) => kept), ...split })

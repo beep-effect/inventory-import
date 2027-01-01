@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -178,17 +179,23 @@ layer(fixture)("D1 draft comparison while the store changes", (it) => {
     })
   )
 
-  // The first breaks when `Imports.table` takes an empty list for a file with no row, the second when it does and the
-  // two looks are not compared.
+  // The first two of each read break when it takes an empty list for a file with no row (`readStored`), the last two when
+  // a listed piece that is gone is not turned into a refused read (`lookedAgain`).
   it.effect.each([
-    { what: "after its draft was read", key: "35", pause: false },
-    { what: "after its pieces were listed", key: "36", pause: true }
-  ])(
-    "refuses the file of an import removed $what, and never answers an empty one",
+    { read: "table", what: "removed after its draft was read", key: "35", from: 0, pause: false },
+    { read: "table", what: "removed after its pieces were listed", key: "36", from: 0, pause: true },
+    { read: "table", what: "with its last piece gone since the list", key: "37", from: 2, pause: true },
+    { read: "tableJson", what: "removed after its draft was read", key: "38", from: 0, pause: false },
+    { read: "tableJson", what: "removed after its pieces were listed", key: "39", from: 0, pause: true },
+    { read: "tableJson", what: "with its last piece gone since the list", key: "40", from: 2, pause: true }
+  ] as const)(
+    "$read refuses the file of an import $what, and never answers an empty or shorter one",
     Effect.fnUntraced(function* ({
+      from,
       key,
-      pause
-    }): Effect.fn.Return<void, StorageUnavailable | StagedTable, ImportStore | AfterBatch | SqlClient.SqlClient> {
+      pause,
+      read
+    }): Effect.fn.Return<void, StorageUnavailable, ImportStore | AfterBatch | SqlClient.SqlClient> {
       const imports = yield* ImportStore
       const sql = yield* SqlClient.SqlClient
       const { next } = yield* AfterBatch
@@ -199,10 +206,17 @@ layer(fixture)("D1 draft comparison while the store changes", (it) => {
       const draft = yield* Effect.fromOption(found).pipe(Effect.orDie)
       const stored = yield* imports.table(draft, organizationId)
       expect(stored).toEqual(whole)
-      const removal = sql`DELETE FROM importChunk WHERE importId = ${upload.id}`.pipe(Effect.asVoid, Effect.orDie)
+      const removal = sql`DELETE FROM importChunk WHERE importId = ${upload.id} AND seq >= ${from}`.pipe(
+        Effect.asVoid,
+        Effect.orDie
+      )
       yield* pause ? Effect.sync(() => MutableRef.set(next, [removal])) : removal
-      const refused = yield* imports.table(draft, organizationId).pipe(Effect.flip)
-      expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
+      const reads = {
+        table: Effect.asVoid(imports.table(draft, organizationId)),
+        tableJson: Effect.asVoid(imports.tableJson(draft, organizationId))
+      }
+      const refused = yield* Effect.result(reads[read])
+      expect(refused).toEqual(Result.fail(StorageUnavailable.make({ during: "Read" })))
       expect(MutableRef.get(next)).toEqual([])
     })
   )

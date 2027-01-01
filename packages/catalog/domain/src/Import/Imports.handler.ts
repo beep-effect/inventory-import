@@ -990,6 +990,17 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* unlessRemoved({ actor, draft, read: imports.table(draft, actor.organizationId) })
   })
 
+  // The same file for the same people, as the JSON `table` would be sent as: the whole table is never in memory.
+  const tableJson = Effect.fn("imports.tableJson")(function* ({
+    params
+  }: {
+    readonly params: { readonly id: ImportId }
+  }): Effect.fn.Return<ReadonlyArray<Uint8Array>, ImportNotFound | StorageUnavailable, CurrentActor> {
+    const actor = yield* CurrentActor
+    const draft = yield* find(actor, params.id)
+    return yield* unlessRemoved({ actor, draft, read: imports.tableJson(draft, actor.organizationId) })
+  })
+
   // Asked from the rows alone, so a page loaded again while an import is written is answered at once.
   // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
   const press = Effect.fn("imports.press")(function* ({
@@ -1525,6 +1536,7 @@ export const importsEndpoints = Effect.gen(function* () {
     recordReviewDownload,
     get,
     table,
+    tableJson,
     press,
     open,
     confirmed,

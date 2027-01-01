@@ -301,6 +301,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const choices: ImportStoreShape["choices"] = drafts.choices
     const createdRows: ImportStoreShape["createdRows"] = confirms.createdRows
     const table: ImportStoreShape["table"] = drafts.table
+    const tableJson: ImportStoreShape["tableJson"] = drafts.tableJson
     const storedAmong: ImportStoreShape["storedAmong"] = confirms.storedAmong
     const failed: ImportStoreShape["failed"] = confirms.failed
     const items: ImportStoreShape["items"] = confirms.items
@@ -363,6 +364,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
       choices,
       createdRows,
       table,
+      tableJson,
       storedAmong,
       failed,
       items

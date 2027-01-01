@@ -79,6 +79,7 @@ export const ImportStoreD1 = Layer.effect(
     const finishUpload: ImportStoreShape["finishUpload"] = uploads.finishUpload
     const discardUpload: ImportStoreShape["discardUpload"] = uploads.discardUpload
     const table: ImportStoreShape["table"] = staged.table
+    const tableJson: ImportStoreShape["tableJson"] = staged.tableJson
     const storedAmong: ImportStoreShape["storedAmong"] = columns.storedAmong
     const failed: ImportStoreShape["failed"] = failings.failed
     const decisions: ImportStoreShape["decisions"] = staged.decisions
@@ -172,6 +173,7 @@ export const ImportStoreD1 = Layer.effect(
       discardUpload,
       recordDownload,
       table,
+      tableJson,
       storedAmong,
       failed,
       decisions,

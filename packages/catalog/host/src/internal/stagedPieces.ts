@@ -161,8 +161,9 @@ const rangesOf = (pieces: ReadonlyArray<StagedPiece>) =>
   })
 
 /**
- * Reads the listed pieces a range at a time and gives each range's rows to `of`, whose answers alone are kept. A list
- * that is not the one an earlier look began with is refused before a row is read.
+ * Reads the listed pieces a range at a time and gives each range's rows to `of`, whose answers alone are kept: it
+ * ends before the next range is asked for. A list that is not the one an earlier look began with is refused before a row
+ * is read.
  */
 const readerOf =
   <Asked, E>(find: (range: Ranged<Asked>) => Effect.Effect<ReadonlyArray<PieceRows>, E>) =>
@@ -170,19 +171,19 @@ const readerOf =
     readonly asked: Asked
     readonly pieces: ReadonlyArray<StagedPiece>
     readonly earlier: EarlierList
-    readonly of: (rows: ReadonlyArray<StagedRow>) => Kept
-  }): Effect.Effect<ReadonlyArray<Kept>, E | PiecesMoved> => {
+    readonly of: (rows: ReadonlyArray<StagedRow>) => Effect.Effect<Kept, S.SchemaError>
+  }): Effect.Effect<ReadonlyArray<Kept>, E | S.SchemaError | PiecesMoved> => {
     const all = A.map(input.pieces, ({ seq }) => seq)
     const moved = PiecesMoved.make({ listed: all })
     if (O.exists(input.earlier, (earlier) => !Eq.equals(earlier, all))) return Effect.fail(moved)
     return Effect.forEach(
       rangesOf(input.pieces),
-      Effect.fnUntraced(function* (range): Effect.fn.Return<Kept, E | PiecesMoved> {
+      Effect.fnUntraced(function* (range): Effect.fn.Return<Kept, E | S.SchemaError | PiecesMoved> {
         const listed = A.map(range, ({ seq }) => seq)
         const found = yield* find({ asked: input.asked, from: A.headNonEmpty(listed), to: A.lastNonEmpty(listed) })
         const there = A.map(found, ({ seq }) => seq)
         if (!Eq.equals(there, listed)) return yield* moved
-        return input.of(A.flatMap(found, ({ rowsJson }) => rowsJson))
+        return yield* input.of(A.flatMap(found, ({ rowsJson }) => rowsJson))
       }),
       // One after another: the text of two ranges is never held together.
       { concurrency: 1 }
