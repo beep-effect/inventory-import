@@ -220,6 +220,8 @@ let askedOpening = 0
 let about = O.none<string>()
 // Whether the browser says that it has a network. The page's window answers once it has started.
 let hasNetwork = () => true
+// The connection went while this opening was under way, so an answer from before says nothing of now.
+let disconnected = false
 // The server answered this page's own check, and the connection was not lost since.
 let reachable = false
 // The network came back while a cell held typed text. A check opens the page again, and the text would go with it.
@@ -261,6 +263,7 @@ const retire = () => {
   askedOpening = 0
   about = O.none()
   reachable = false
+  disconnected = false
   recheckDue = false
   looking = false
   lookedAgain = false
@@ -734,11 +737,22 @@ const reach = Effect.fnUntraced(function* (
 const senderFor = (access: Access) => senderOf({ access, rechecked: O.contains(checked, access.row.enrollment.grant) })
 const sharesNow = (access: Access) => O.isSome(senderFor(access))
 
-// Opening the last save asks the server nothing, so it cannot tell that the network went after the last check.
-const reachesImport = (access: Access) => hasNetwork() && O.contains(checked, access.row.enrollment.grant)
-const sendsNow = (access: Access) => hasNetwork() && sharesNow(access)
+type OpeningMode = Parameters<typeof reach>[0]
 
-const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
+// Opening the last save asks the server nothing, so only the browser can tell that the network went after the last check.
+// A check that the server answered is the better witness: a browser can say that it is offline while the site answers.
+const isConnected = (mode: OpeningMode) => (mode === "Local" ? hasNetwork() : !disconnected)
+
+interface OpenedAccess {
+  readonly access: Access
+  readonly mode: OpeningMode
+}
+
+const reachesImport = ({ access, mode }: OpenedAccess) =>
+  isConnected(mode) && O.contains(checked, access.row.enrollment.grant)
+const sendsNow = ({ access, mode }: OpenedAccess) => isConnected(mode) && sharesNow(access)
+
+const open = (mode: OpeningMode) => {
   if (mode === "Recheck" || mode === "Resume") remember()
   // Reopen last save is the explicit discard action on an unlocked workspace.
   if (mode === "Local" && O.isSome(workspace())) waiting = O.none()
@@ -768,7 +782,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     // Another tab may be letting a confirmed copy go. Whether a copy is here is for the read to tell.
     wasShared = O.exists(access.row.handover, () => access.row.leaving)
     // Reopening the last save asks for no new check, and a page checked before may still read the import.
-    reachable = reachesImport(access)
+    reachable = reachesImport({ access, mode })
     if (!O.contains(comparedScope, enrollment.scope)) forgetOutcome()
     // The last answer outlives a reconnect of the same membership, and nothing else.
     if (!access.feed || !O.contains(comparedScope, enrollment.scope)) forgetComparison()
@@ -799,7 +813,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     })
     if (token !== generation) return owner.close()
     live = O.some(owner)
-    localRegistry.set(sending, sendsNow(access))
+    localRegistry.set(sending, sendsNow({ access, mode }))
     const retry = waiting.pipe(
       O.filter((prior) => prior.scope === enrollment.scope),
       O.map((prior) => prior.action)
@@ -1520,6 +1534,7 @@ export const startPage = (page: Window) => {
     )
   })
   page.addEventListener("offline", () => {
+    disconnected = true
     reachable = false
     recheckDue = false
     localRegistry.set(sending, false)

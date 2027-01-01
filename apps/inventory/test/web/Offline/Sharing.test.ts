@@ -31,7 +31,16 @@ import { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.v
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import { confirmedImport } from "../support/confirmedImport.ts"
 import type { SiteAnswer } from "../support/device.ts"
-import { answered, closeTabs, draftAccount, draftOwner, openDevice, openTab, typed } from "../support/device.ts"
+import {
+  answered,
+  closeTabs,
+  draftAccount,
+  draftOwner,
+  openDevice,
+  openTab,
+  readsOf,
+  typed
+} from "../support/device.ts"
 import { frozen, sharedImport as importId } from "../support/offlineDraft.ts"
 import { settle, until } from "../support/root.ts"
 
@@ -233,6 +242,75 @@ describe("the share nobody presses", () => {
       expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(true)
       tab.disconnect()
       expect(tab.runtime.localRegistry.get(tab.runtime.sending)).toBe(false)
+    })
+  )
+})
+
+// A browser can say that it has no network while the site answers it, and then it never tells that a network came back.
+describe("a check that the server answered while the browser says it is offline", () => {
+  const isSending = ({ runtime }: Tab) => runtime.localRegistry.get(runtime.sending)
+  const waits = (row: Prepared) => Prepared.make(Struct.assign(row, { paused: true }))
+
+  // Breaks when the page asks the browser for its network after the server has answered it.
+  it.live.each<{
+    readonly press: string
+    readonly before: (row: Prepared) => Prepared
+    readonly act: (tab: Tab) => void
+  }>([
+    { press: "Check access online", before: (row) => row, act: ({ runtime }) => runtime.openWorkspace("Recheck") },
+    { press: "Resume", before: waits, act: ({ runtime }) => runtime.resumeSharing() }
+  ])(
+    "shares the draft after $press",
+    Effect.fnUntraced(function* ({ act, before }): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      yield* device.amend(before)
+      const tab = yield* openTab({ online: false })
+      expect(isSending(tab)).toBe(false)
+      act(tab)
+      yield* tab.opened
+      expect(seen(tab)).toEqual(editing)
+      expect(isSending(tab)).toBe(true)
+      yield* until(() => A.some(device.commands, SharingCommand.guards.Share))
+    })
+  )
+
+  // Breaks when such a page shares the draft and never shows what became of it.
+  it.live(
+    "reads the Result of the shared import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.shared, O.some(sharedWith({ device, paused: false, deliveries: [] })))
+      MutableRef.set(device.imported, O.some(confirmedImport({ stored: true, status: "Imported" })))
+      const tab = yield* openTab({ online: false })
+      expect(readsOf(device)).toBe(0)
+      yield* checkAgain(tab)
+      yield* answered({ device, after: 0 })
+      const found = yield* Effect.fromOption(tab.runtime.localRegistry.get(tab.runtime.outcome)).pipe(Effect.orDie)
+      expect(found.view.status).toBe("Imported")
+    })
+  )
+
+  // Breaks when an answer from before the connection went is taken for one that still holds.
+  it.live.each<{ readonly moment: string; readonly hold: (device: Device) => ReturnType<Device["holdAnswer"]> }>([
+    { moment: "the server was asked", hold: ({ holdAnswer }) => holdAnswer() },
+    { moment: "the storage was proved", hold: ({ holdProof }) => holdProof() },
+    { moment: "the draft was read", hold: ({ holdReply }) => holdReply() }
+  ])(
+    "counts as offline where the connection went while $moment",
+    Effect.fnUntraced(function* ({ hold }): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.shared, O.some(sharedWith({ device, paused: false, deliveries: [] })))
+      const tab = yield* openTab({ online: false })
+      const gate = hold(device)
+      tab.runtime.openWorkspace("Recheck")
+      yield* gate.reached
+      tab.disconnect()
+      yield* gate.release
+      yield* tab.opened
+      yield* settle
+      expect(seen(tab)).toEqual(editing)
+      expect(isSending(tab)).toBe(false)
+      expect(readsOf(device)).toBe(0)
     })
   )
 })
