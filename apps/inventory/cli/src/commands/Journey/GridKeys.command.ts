@@ -16,9 +16,14 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Queue from "effect/Queue"
+import type * as Scope from "effect/Scope"
 import * as Command from "effect/cli/Command"
 
-import type { Browser, Page } from "playwright-core"
+import type { Browser, Page, Route } from "playwright-core"
+
+import { SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 
 import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CheckFailed, CommandFailed } from "../../Cli.errors.ts"
@@ -120,12 +125,44 @@ const typeOne = Effect.fn("journey.gridKeys.typeOne")(function* (input: {
   if (!exact) MutableRef.update(input.failures, A.append(wrongLine({ typed, after })))
 })
 
-/** Every case on every editor at one pause, on a page of its own; gives the failures in the order they happened. */
+/**
+ * Answers the page's question of who is signed in: nobody. Every page of the app asks it, and the server would need a
+ * database to answer, which nothing typed on the grid reads or writes. The contract's own schema writes the answer.
+ */
+const nobodySignedIn = Effect.fn("journey.gridKeys.nobodySignedIn")(function* (
+  page: Page
+): Effect.fn.Return<void, StepThrew, Scope.Scope> {
+  const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
+  const body = yield* SessionState.FromJson.encodeEffect(SignedOut.make({ features })).pipe(StepThrew.mapError())
+  const asked = yield* Queue.unbounded<Route>()
+  yield* Queue.take(asked).pipe(
+    Effect.flatMap((route) =>
+      Effect.tryPromise({
+        try: () => route.fulfill({ contentType: "application/json", body }),
+        catch: StepThrew.fromCause
+      })
+    ),
+    Effect.forever,
+    Effect.forkScoped
+  )
+  yield* Effect.tryPromise({
+    try: () =>
+      page.route("**/api/v1/identity/session", (route) => {
+        Queue.offerUnsafe(asked, route)
+      }),
+    catch: StepThrew.fromCause
+  })
+})
+
+/**
+ * Every case on every editor at one pause, on a page of its own; gives the failures in the order they happened. The page
+ * has a browser context of its own too, so passes side by side share no focus.
+ */
 const typeAll = Effect.fn("journey.gridKeys.typeAll")(function* (input: {
   readonly browser: Browser
   readonly origin: string
   readonly delay: Duration.Duration
-}): Effect.fn.Return<ReadonlyArray<string>, StepThrew> {
+}): Effect.fn.Return<ReadonlyArray<string>, StepThrew, Scope.Scope> {
   const failures: Failures = MutableRef.make([])
   const page = yield* Effect.tryPromise({
     try: () => input.browser.newPage({ viewport: { width: 1600, height: 900 } }),
@@ -138,6 +175,7 @@ const typeAll = Effect.fn("journey.gridKeys.typeAll")(function* (input: {
       MutableRef.update(failures, A.append(location === null ? line : `${line} (${location.pathname})`))
     })
   )
+  yield* nobodySignedIn(page)
   yield* Effect.tryPromise({ try: () => page.goto(`${input.origin}/gallery/grid`), catch: StepThrew.fromCause })
   yield* Effect.tryPromise({
     try: () => page.locator('[data-slot="data-grid-cell"]').first().waitFor(),
@@ -154,7 +192,7 @@ const typeAll = Effect.fn("journey.gridKeys.typeAll")(function* (input: {
   return MutableRef.get(failures)
 })
 
-/** The server, the browser and both passes; the server is stopped, and the browser closed, however they end. */
+/** The server, the browser and both passes, side by side; the server is stopped, and the browser closed, however they end. */
 const typed = Effect.fn("journey.gridKeys.typed")(function* (input: {
   readonly executablePath: string
   readonly port: number
@@ -173,7 +211,9 @@ const typed = Effect.fn("journey.gridKeys.typed")(function* (input: {
         headerLine({ executablePath: input.executablePath, version: browser.version(), port: input.port })
       )
       const origin = `http://localhost:${input.port}`
-      const passes = yield* Effect.forEach(delays, (delay) => typeAll({ browser, origin, delay }), { concurrency: 1 })
+      const passes = yield* Effect.forEach(delays, (delay) => typeAll({ browser, origin, delay }), {
+        concurrency: delays.length
+      })
       return A.flatten(passes)
     })
   })

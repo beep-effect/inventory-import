@@ -428,7 +428,7 @@ describe("the partition table", () => {
     expect(doubleGrid).toEqual([
       CiPartitionsFinding.cases.Twice.make({
         unit: "journey:GridKeys",
-        held: ["slow-grid", "journeys-third"]
+        held: ["rest-app", "journeys-third"]
       })
     ])
 
@@ -936,14 +936,14 @@ describe("the jobs of the workflow", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
       ["journeys-second"],
       ["slow-cli-access"],
-      ["slow-grid"],
       ["rest-longest"],
       ["cli-tests-second"],
+      ["rest-app"],
       ["two-reviewers"],
       ["rest-docs"],
       ["rest-others"],
       ["rest-app-companions"],
-      ["rest-app"],
+      ["slow-grid"],
       ["journeys-third", "cli-tests-third"],
       ["rest-agent-record", "rest-short"],
       ["slow-app-map-attack", "app-tests-second"],
@@ -1418,11 +1418,9 @@ describe("the check an allocated job runs on its plan", () => {
       }),
       table: partitions
     })
-    const slowGridAlloc = A.findFirst(appTransitPlan.allocated, (entry) => entry.partition === "slow-grid").pipe(
-      O.getOrThrow
-    )
-    const slowGridPartition = A.findFirst(partitions, (p) => p.id === "slow-grid").pipe(O.getOrThrow)
-    expect(partitionExtrasFor({ partition: slowGridPartition, tasks: slowGridAlloc.tasks })).toEqual(["DataGrid"])
+    const appAlloc = A.findFirst(appTransitPlan.allocated, (entry) => entry.partition === "rest-app").pipe(O.getOrThrow)
+    const appPartition = A.findFirst(partitions, (p) => p.id === "rest-app").pipe(O.getOrThrow)
+    expect(partitionExtrasFor({ partition: appPartition, tasks: appAlloc.tasks })).toContain("DataGrid")
 
     const uiPackages = [
       ...packages,
@@ -1466,11 +1464,12 @@ describe("the check an allocated job runs on its plan", () => {
       "bun.lock"
     ]) {
       expect(extrasForChange("pull_request")(file), file).toContain("UiVerification")
+      expect(extrasForChange("pull_request")(file), file).toContain("DataGrid")
     }
     expect(extrasForChange("pull_request")("docs/qa/QA.md")).not.toContain("UiVerification")
     expect(extrasForChange("merge_group")("package.json")).toContain("UiVerification")
     expect(extrasForChange("pull_request")("apps/inventory/test/AgentBridge.test.ts")).toContain("UiVerification")
-    expect(extrasForChange("pull_request")("apps/inventory/test/AgentBridge.test.ts")).not.toContain("DataGrid")
+    expect(extrasForChange("pull_request")("docs/qa/QA.md")).not.toContain("DataGrid")
     expect(extrasForChange("pull_request")("vitest.shared.ts")).toContain("DataGrid")
     expect(extrasForChange("pull_request")("apps/inventory/src/router.tsx")).toContain("DataGrid")
     expect(extrasForChange("merge_group")("vitest.shared.ts")).toContain("DataGrid")
@@ -1490,13 +1489,14 @@ describe("the check an allocated job runs on its plan", () => {
     expect(
       extrasForChange("pull_request")("packages/drivers/github-actions/test/Action.coverage.test.ts")
     ).not.toContain("UiVerification")
+    // The grid reads the app and what the app depends on: neither the repository's CLI nor another package's tests.
     for (const file of [
       "packages/tooling/tool/cli/src/Cli.errors.ts",
       "packages/tooling/tool/cli/test/CiPlan.test.ts",
       "packages/access/host/test/AccessD1.slow.test.ts"
     ]) {
-      expect(extrasForChange("pull_request")(file), file).toContain("DataGrid")
-      expect(extrasForChange("merge_group")(file), file).toContain("DataGrid")
+      expect(extrasForChange("pull_request")(file), file).not.toContain("DataGrid")
+      expect(extrasForChange("merge_group")(file), file).not.toContain("DataGrid")
     }
 
     const monotonePlan = planFor({

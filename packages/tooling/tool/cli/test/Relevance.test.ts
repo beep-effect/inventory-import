@@ -425,6 +425,8 @@ describe("what a job is to a change", () => {
       ["The CLI's tests, the second set", "cli-tests-third", O.some("turbo-runs-cli-tests-second")],
       ["Check, test and build (all but the two longest)", "rest-modeling", O.some("turbo-runs-rest")],
       ["Slow tests and the data grid", "slow-app-map-attack", O.some("turbo-runs-slow")],
+      ["Slow tests and the data grid", "rest-app", O.some("turbo-runs-slow")],
+      ["Slow tests (app-map, small packages and the data grid)", "rest-app", O.some("turbo-runs-slow")],
       ["Username and import series", "two-reviewers", O.none()],
       ["The app's slow tests, the first half", "slow-app-third", O.some("turbo-runs-slow-2")],
       ["Check, test and build (all but the two longest)", "rest-short", O.some("turbo-runs-rest")],

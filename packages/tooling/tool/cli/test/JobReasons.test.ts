@@ -104,8 +104,16 @@ describe("the reason a package check failed", () => {
   })
 
   it("asks for no reason where the name says enough", () => {
-    for (const name of ["The model's proofs", "The app's slow tests, the first set", "Fallow audit", "The root laws"]) {
-      expect(unsettled(name)).toBe(false)
+    for (const name of [
+      "The model's proofs",
+      "The app's slow tests, the first set",
+      "Fallow audit",
+      "The root laws",
+      // Earlier names whose typing on the grid went to the app's job. Neither job ran a type check.
+      "Slow tests and the data grid",
+      "Slow tests (app-map, small packages and the data grid)"
+    ]) {
+      expect(unsettled(name), name).toBe(false)
     }
     expect(unsettled(`${packages} + The root laws`)).toBe(false)
     expect(unsettled(`The model's proofs + ${packages}`)).toBe(true)

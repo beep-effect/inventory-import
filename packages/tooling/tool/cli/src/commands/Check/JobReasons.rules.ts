@@ -41,7 +41,8 @@ const checksTypes = (work: PartitionWork): boolean =>
  *
  * **Details**
  *
- * A former name counts when any partition that took over its work passes.
+ * A former name counts when the partition it answers to passes. One that took over only a step of its work, as the
+ * app's took over the grid's typing from the slow tests, does not change what the earlier job ran.
  *
  * @category converting
  */
@@ -51,7 +52,7 @@ export const partitionNamesWhere = (input: {
 }): ReadonlyArray<string> => {
   const passing = A.filter(input.table, (partition) => input.passes(partition.work))
   const isPassing = (id: Partition["id"]) => A.some(passing, (partition) => partition.id === id)
-  const former = A.filter(previousPartitionNames, (previous) => A.some(previous.ids, isPassing))
+  const former = A.filter(previousPartitionNames, (previous) => isPassing(previous.id))
   return A.appendAll(
     A.map(passing, (partition) => partition.name),
     A.map(former, (previous) => previous.name)

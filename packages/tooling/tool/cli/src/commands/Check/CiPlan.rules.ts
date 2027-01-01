@@ -72,9 +72,9 @@ export const partitionWorkspaces = (input: {
 
 /**
  * Tasks of workspaces a partition does not hold whose reach also keeps one of its own tasks, for the extra step that
- * task carries: the documentation site's static reference, the grid's typing and the app's kit and Result controls.
- * The static reference is read from what the `build` task wrote, so that task runs with it; the other two steps build
- * what they open themselves, and start no turbo task.
+ * task carries: the documentation site's static reference and the app's kit and Result controls. The static reference is
+ * read from what the `build` task wrote, so that task runs with it; the app's step builds what it opens itself, and
+ * starts no turbo task.
  */
 const partitionExtraTargets: ReadonlyArray<{
   readonly partitionId: PartitionId
@@ -83,9 +83,6 @@ const partitionExtraTargets: ReadonlyArray<{
   readonly targetTask: string
 }> = [
   { partitionId: "rest-docs", task: "build", workspace: "@inventory/docs", targetTask: "test:reference" },
-  { partitionId: "slow-grid", task: "test:slow", workspace: "@inventory/app", targetTask: "transit" },
-  { partitionId: "slow-grid", task: "test:slow", workspace: "@beep/repo-cli", targetTask: "test:slow" },
-  { partitionId: "slow-grid", task: "test:slow", workspace: "@inventory/access-host", targetTask: "test:slow" },
   { partitionId: "rest-app", task: "test", workspace: "@beep/agent-record", targetTask: "test" },
   { partitionId: "rest-app", task: "test", workspace: "@inventory/model-app", targetTask: "test" },
   { partitionId: "rest-app", task: "test", workspace: "@inventory/patches", targetTask: "test" },
@@ -321,7 +318,7 @@ export const partitionTasks = (partition: Partition): ReadonlyArray<string> =>
 const extraRequiredTask: R.ReadonlyRecord<PartitionExtra, O.Option<string>> = {
   StaticReference: O.some("build"),
   StartupCpu: O.some("build"),
-  DataGrid: O.some("test:slow"),
+  DataGrid: O.some("test"),
   UiVerification: O.some("test"),
   SystemChrome: O.none(),
   Ripgrep: O.some("test:second"),

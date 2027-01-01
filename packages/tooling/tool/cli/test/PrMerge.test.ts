@@ -1316,7 +1316,7 @@ const turboRun = (tasks: Readonly<Record<string, number | null>>): TurboRun.Enco
 describe("a red job at its turbo work, and the later green jobs of its checks", () => {
   const DRIVERS = "Check, test and build (drivers but github-actions)"
   const SCREENS = "Check and test the catalog's screens"
-  const GRID = "Slow tests (app-map, small packages and the data grid)"
+  const GRID = "Slow tests (app-map and small packages)"
   const TYPING = "Type on the data grid"
   type Steps = ReadonlyArray<{ readonly name: string; readonly conclusion: string }>
   /** A job of `parts`: how its turbo work ended, and the steps beside it. */

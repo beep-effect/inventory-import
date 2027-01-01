@@ -300,8 +300,13 @@ export const previousPartitionNames: ReadonlyArray<{
   },
   {
     id: "slow-grid",
-    ids: ["slow-grid", "slow-cli-access", "slow-app-map-attack"],
+    ids: ["slow-grid", "slow-cli-access", "slow-app-map-attack", "rest-app"],
     name: "Slow tests and the data grid"
+  },
+  {
+    id: "slow-grid",
+    ids: ["slow-grid", "rest-app"],
+    name: "Slow tests (app-map, small packages and the data grid)"
   },
   {
     id: "journeys-second",
@@ -507,13 +512,13 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: PartitionWork.cases.Packages.make({
       selection: PackageSelection.cases.Named.make({ packages: [appPackage] }),
-      extras: ["StartupCpu", "UiVerification"]
+      extras: ["StartupCpu", "UiVerification", "DataGrid"]
     }),
     runner: packageChecks({ times: "turbo-runs-rest-app", concurrency: 2, workers: 3 }),
     reach: profiled("rest"),
-    weight: 140, // Derived: its hosted work, less the tests of the page, which have a partition of their own.
+    weight: 170, // Derived: its hosted work without the tests of the page (about 140), then typing on the grid (about 30).
     alone: O.none(),
-    replay: O.some(38)
+    replay: O.some(68)
   }),
   Partition.make({
     id: "app-tests-second",
@@ -708,19 +713,19 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "slow-grid",
-    name: "Slow tests (app-map, small packages and the data grid)",
+    name: "Slow tests (app-map and small packages)",
     required: "Check",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:slow", "test:live"],
       selection: PackageSelection.cases.AllBut.make({ packages: [appPackage, repoCli, accessHost], folders: [] }),
       slowSet: O.none(),
-      extras: ["DataGrid"]
+      extras: []
     }),
     runner: slowTests({ times: "turbo-runs-slow" }),
     reach: profiled("slow"),
-    weight: 171, // Estimate: slow tests (~115 s) plus the data grid (~56 s).
+    weight: 115, // From the hosted times of its slow tests.
     alone: O.none(),
-    replay: O.some(74)
+    replay: O.some(18)
   }),
   Partition.make({
     id: "slow-cli-access",

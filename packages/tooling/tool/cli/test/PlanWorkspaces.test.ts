@@ -39,7 +39,7 @@ const pkg = (input: {
 const modeling = "packages/foundation/modeling"
 const slow = ["check", "lint", "test", "test:slow"]
 
-/** Three modeling packages, the last on nothing of the others, and the packages the grid's runner tests. */
+/** Three modeling packages, the last on nothing of the others, and the packages the slow tests' and the app's runners test. */
 const packages: ReadonlyArray<ProfilePackage> = [
   pkg({ name: "@x/base", dir: `${modeling}/base` }),
   pkg({ name: "@x/uses-base", dir: `${modeling}/uses-base`, dependencies: ["@x/base"] }),
@@ -49,6 +49,7 @@ const packages: ReadonlyArray<ProfilePackage> = [
   pkg({ name: "@inventory/catalog-host", dir: "packages/catalog/host", scripts: slow }),
   pkg({ name: "@inventory/access-host", dir: "packages/access/host", scripts: slow }),
   pkg({ name: "@inventory/docs", dir: "apps/docs", scripts: ["check", "lint", "test", "build"] }),
+  pkg({ name: "@inventory/review", dir: "packages/review" }),
   pkg({ name: "@inventory/app", dir: "apps/inventory", scripts: slow })
 ]
 
@@ -163,10 +164,10 @@ describe("the workspaces of an allocated partition", () => {
     expect(workspacesIn({ plan, id: "rest-modeling" })).toEqual(["@x/apart"])
   })
 
-  it("are none when only a step beside turbo is reached, and the grid's step still runs", () => {
-    const plan = planOf({ changedFiles: ["apps/inventory/src/Grid.ts"] })
-    expect(workspacesIn({ plan, id: "slow-grid" })).toEqual([])
-    expect(O.flatMap(entryOf({ plan, id: "slow-grid" }), (entry) => entry.tasks)).toEqual(O.some(["test:slow"]))
+  it("are none when only a step beside turbo is reached, and the app's steps still run", () => {
+    const plan = planOf({ changedFiles: ["packages/review/test/Draft.test.ts"] })
+    expect(workspacesIn({ plan, id: "rest-app" })).toEqual([])
+    expect(O.flatMap(entryOf({ plan, id: "rest-app" }), (entry) => entry.tasks)).toEqual(O.some(["test"]))
     expect(A.join(planLines({ plan, table: partitions }), "\n")).toContain("[its steps beside turbo alone]")
   })
 

@@ -165,11 +165,13 @@ CI keeps its checks and the orchestrator sends red job lines to the
   selected by `--part`. They cover the CLI (`rest-longest`), the catalog's domain (`rest-catalog-domain`), drivers
   without `@beep/github-actions` and with `@beep/epistemics` (`rest-drivers`), the other modeling packages with three
   packages moved from `rest-others` (`rest-modeling`), the slowest modeling packages with four more moved from it
-  (`rest-modeling-heavy`), the documentation site (`rest-docs`), the app alone but for its page's tests (`rest-app`),
+  (`rest-modeling-heavy`), the documentation site (`rest-docs`), the app alone but for its page's tests, then
+  the steps that open it in Chromium (`rest-app`),
   its longest companions with `@beep/github-actions` (`rest-app-companions`), the agent record (`rest-agent-record`),
   five short packages (`rest-short`) and the remaining packages (`rest-others`). A change that
   reaches the fast tests of the agent record, the model app, the patches or the review region, or of the client, the
-  vocabulary or the catalog's contract, also runs `rest-app`'s, so the `UiVerification` step runs for it.
+  vocabulary or the catalog's contract, also runs `rest-app`'s, so the `UiVerification`
+  and `DataGrid` steps run for it.
   The app's fast tests are two sets: `test` holds the files that share the modules a worker has loaded, and
   `test:second` (`app-tests-second`) the tests of the page, which each load their own.
   The matrix also runs the catalog screens, browser journeys and the CLI's second and third sets of fast tests
@@ -180,10 +182,8 @@ CI keeps its checks and the orchestrator sends red job lines to the
   holding `second` and the live test, `slow-app-third`, and `slow-app-fourth`).
   The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares all
   four lists with the files on disk, so a missing or repeated file fails the fast tests. Two more split the other
-  workspaces' slow tests: `slow-grid` (`@beep/app-map` without `Attack.slow.test.ts`, the smaller packages, and the
-  `DataGrid` extra) and
-  `slow-cli-access` (`@beep/repo-cli` and `@inventory/access-host`). A change that reaches those two packages' slow
-  tests also runs `slow-grid`, so the grid is typed on for it. The seventh (`slow-app-map-attack`) runs
+  workspaces' slow tests: `slow-grid` (`@beep/app-map` without `Attack.slow.test.ts`, and the smaller packages) and
+  `slow-cli-access` (`@beep/repo-cli` and `@inventory/access-host`). The seventh (`slow-app-map-attack`) runs
   `@beep/app-map`'s `Attack.slow.test.ts` through `test:slow:second` with the `SystemChrome` extra, whose
   `test/SlowSets.test.ts` checks that each slow file belongs to exactly one set.
   Three browser runners split the journeys whenever the two reviewers run: `two-reviewers` (`TwoReviewers`,

@@ -176,7 +176,7 @@ return <DataGrid {...grid} table={table} height={560} actionBar={<ReviewActions 
 - **The grid's browser check:** `bun run --cwd apps/inventory grid:keys` types on those four editors, in both kinds
   of column, on the development page `/gallery/grid`, and reads what the grid stored: 56, -5, a space, a key then
   Escape, a key then undo, F2 then a key, each with no pause between keys and with 40 ms (96 cases). It fails on an
-  error or warning in the page's console and when it finds no browser (`CHROME_PATH`). CI runs it after the full
+  error or warning in the page's console and when it finds no browser (`CHROME_PATH`). CI runs it after the app's
   check; run it yourself after any change to the grid. Measured in Chromium only. Not
   measured: Firefox, Safari, a touch keyboard, an input method, a production build of the grid.
 - **As published, and not decided:** a space typed on a focused cell replaces a text cell's value with one no-break

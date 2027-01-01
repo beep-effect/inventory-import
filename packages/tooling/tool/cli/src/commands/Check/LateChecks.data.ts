@@ -106,7 +106,7 @@ const beforeWeek = [
   ["The documentation laws", 156],
   ["Check, test and build of the CLI, the first of three sets of tests", 128],
   ["Check, test and build of the app", 114],
-  ["Slow tests (app-map, small packages and the data grid)", 68],
+  ["Slow tests (app-map and small packages)", 68],
   ["The CLI's tests, the second of three sets", 35],
   ["The search of the catalog's and the smaller models", 35],
   ["Check and test the catalog's screens", 32],
@@ -263,12 +263,12 @@ export const firstFailedSteps: ReadonlyArray<readonly [Job, string, Successor, n
   ],
   ["Check, test and build of the app", "No step failed", remainder, 3],
   [
-    "Slow tests (app-map, small packages and the data grid)",
+    "Slow tests (app-map and small packages)",
     "The other workspaces' slow tests",
     "The work the plan gives this runner",
     64
   ],
-  ["Slow tests (app-map, small packages and the data grid)", "No step failed", remainder, 4],
+  ["Slow tests (app-map and small packages)", "No step failed", remainder, 4],
   [
     "The CLI's tests, the second of three sets",
     "The CLI's tests, the second set",

@@ -487,7 +487,8 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
     [
       runs("rest-app") && runsAppTests,
       { name: "CI kit and Result controls", args: beep("app", "journey", "ui-verification") }
-    ]
+    ],
+    [runs("rest-app") && runsAppTests, { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }]
   ]
   return A.map(
     A.filter(entries, ([selected]) => selected),
@@ -603,8 +604,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
           name: "CI slow tests (app-map attack)",
           args: checked(["test:slow:second", ...slowAppMapAttackFilters, ...slowOptions]),
           ceilings: twoWorkers
-        },
-        { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }
+        }
       ]
     ],
     [

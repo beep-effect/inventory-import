@@ -385,7 +385,8 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
             env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           { name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] },
-          { name: "CI kit and Result controls", args: beep("app", "journey", "ui-verification") }
+          { name: "CI kit and Result controls", args: beep("app", "journey", "ui-verification") },
+          { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }
         ]),
     {
       name: "CI catalog web",
@@ -433,7 +434,6 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
       args: turbo(["test:slow:second", "--filter=@beep/app-map", ...slowOptions]),
       env: R.singleton("VITEST_MAX_WORKERS", "2")
     },
-    { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
     { name: "CI two reviewers", args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"] },
     { name: "CI browser accounts", args: ["run", "beep", "app", "journey", "browser-accounts"] },
     { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
@@ -751,6 +751,7 @@ describe("the push's plan", () => {
         "CI ONLY: CI packages (other workspaces)",
         "CI ONLY: CI static reference",
         "CI ONLY: CI kit and Result controls",
+        "CI ONLY: CI data grid",
         "CI ONLY: Workstation check for catalog web",
         "CI ONLY: CI vocabulary reasoner",
         "CI ONLY: Fallow audit",
@@ -1568,6 +1569,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI packages (other workspaces)", "2x1", "2x1"],
         ["CI static reference", "no turbo", "no turbo"],
         ["CI kit and Result controls", "no turbo", "no turbo"],
+        ["CI data grid", "no turbo", "no turbo"],
         ["CI catalog web", "2x1", "2x1"],
         ["CI slow tests (first)", "2x2", "2x2"],
         ["CI slow tests (second)", "2x2", "2x2"],
@@ -1576,7 +1578,6 @@ describe("the push's widths on this host's budget", () => {
         ["CI slow tests (other workspaces)", "2x2", "2x2"],
         ["CI slow tests (CLI and access host)", "2x2", "2x2"],
         ["CI slow tests (app-map attack)", "2x2", "2x2"],
-        ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],
         ["CI browser accounts", "no turbo", "no turbo"],
         ["CI username", "no turbo", "no turbo"],
