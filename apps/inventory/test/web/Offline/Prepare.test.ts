@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import { RegistryContext } from "@effect/atom-react"
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -15,14 +16,20 @@ import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
 import { changedKey } from "@inventory/access-web/Session/Session.data"
+import type { OwnerAccess } from "@inventory/catalog-local/Draft"
+import type { MemberKey } from "@inventory/kernel/Member"
 
+import type { Preparation } from "../../../src/web/Offline/Enrollment.browser.ts"
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
+import { PrepareAction } from "../../../src/web/Offline/PrepareAction.component.tsx"
 import { Prepared } from "../../../src/web/Offline/values/Prepared.value.ts"
 import type { Page } from "../support/page.ts"
 import { answerAt, failAt, openPage, pageStart, signedInAs } from "../support/page.ts"
@@ -318,3 +325,36 @@ it.live.each<{
     expect(page.kept[indexKey]).toBe(record)
   }, Effect.scoped)
 )
+
+// Breaks when a browser that cannot save anything is called ready, or one that can is not.
+it.each<{ readonly saves: OwnerAccess; readonly says: string; readonly not: string }>([
+  { saves: "Writing", says: "Ready for offline import", not: "no room" },
+  {
+    saves: "Reading",
+    says: '<h2 class="text-lg font-semibold">Your saved work is open here</h2><p>This device has no room to save.</p>',
+    not: "Ready for offline import"
+  }
+])("says what a prepared browser can do whose storage is $saves", ({ not, saves, says }) => {
+  const registry = AtomRegistry.make()
+  const access = {
+    row: preparedRow,
+    deadline: preparedRow.observed,
+    editable: true,
+    paused: false,
+    feed: false,
+    noNewFiles: false
+  }
+  const request = Atom.fn((_: MemberKey) => Effect.succeed<Preparation>({ access, persistent: true, saves }))
+  registry.mount(request)
+  registry.set(request, preparedMember)
+  const drawn = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(
+      RegistryContext,
+      { value: registry },
+      React.createElement(PrepareAction, { member: preparedMember, label: "Prepare this browser", request })
+    )
+  )
+  expect(drawn).toContain(says)
+  expect(drawn).not.toContain(not)
+  expect(drawn).toContain("Open offline import</a>")
+})

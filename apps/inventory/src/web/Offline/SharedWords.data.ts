@@ -193,3 +193,17 @@ export const lossNote =
  */
 export const chooseNote =
   "Your browser can clear work that was not shared, for example when the device runs out of space. Keep the original file."
+
+/**
+ * What the person reads where the browser refuses to keep anything new.
+ *
+ * @category constants
+ */
+export const noRoomToSave = "This device has no room to save."
+
+/**
+ * The heading of a browser that was prepared again without room: what it keeps is open, and nothing new is saved.
+ *
+ * @category constants
+ */
+export const savedWorkOpen = "Your saved work is open here"

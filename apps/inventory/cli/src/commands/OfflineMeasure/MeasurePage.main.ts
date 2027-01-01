@@ -153,6 +153,7 @@ const open = Effect.gen(function* () {
     enrollment: row.enrollment,
     feed,
     sharesAs: O.none(),
+    access: constVoid,
     sharing: constVoid,
     changed: constVoid,
     takeover: constVoid,

@@ -20,7 +20,6 @@ import * as Command from "effect/cli/Command"
 
 import { App } from "../../App.service.ts"
 import { example } from "../../Door.data.ts"
-import { publishEvidence } from "./Evidence.task.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import { offlineApp } from "./OfflineApp.task.ts"
 import { offlineProfile } from "./OfflineBrowser.task.ts"
@@ -118,7 +117,7 @@ const holdsSettled = (store: ReadStore) =>
 const play = Effect.gen(function* () {
   const begun = yield* Clock.currentTimeMillis
   const app = yield* App
-  const { executablePath, folder, mark } = yield* beginRehearsal(name)
+  const { executablePath, folder, mark, publish } = yield* beginRehearsal(name)
   const { origin, read } = yield* sharingSite
   yield* mark("The site is ready")
   const clean = app.file("public/samples/items_clean.csv")
@@ -167,7 +166,7 @@ const play = Effect.gen(function* () {
     ],
     "\n"
   )
-  yield* publishEvidence({ folder, json: Formatter.formatJson(record, { space: 2 }), report })
+  yield* publish({ record, report })
   yield* Console.log("PASS  " + report)
 })
 

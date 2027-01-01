@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
@@ -90,6 +91,8 @@ export interface Running {
   readonly delivered: Queue.Queue<SharedDraft>
   /** What the worker says of itself to a tab that asks who answers. */
   readonly discover: Effect.Effect<OwnerAccess>
+  /** The access that a tab which asked nothing knew of when each reply to another tab came, in order. */
+  readonly knew: Queue.Queue<O.Option<OwnerAccess>>
 }
 
 /** One worker serving two tabs. */
@@ -103,14 +106,18 @@ export const running = Effect.fnUntraced(function* (offered: {
   const ready = yield* Queue.unbounded<Reply.Encoded>()
   const delivered = yield* Queue.unbounded<SharedDraft>()
   const greeted = yield* Queue.unbounded<OwnerAccess>()
+  const known = MutableRef.make(O.none<OwnerAccess>())
+  const knew = yield* Queue.unbounded<O.Option<OwnerAccess>>()
   const everyTab = yield* Effect.acquireRelease(
     Effect.sync(() => new BroadcastChannel(Enrollment.channel(enrollment))),
     (held) => Effect.sync(() => held.close())
   )
   everyTab.onmessage = (event: MessageEvent<unknown>) => {
     O.map(Reply.decodeUnknownOption(event.data), (reply) => {
-      if (Reply.guards.Delivered(reply)) Queue.offerUnsafe(delivered, reply.sharing)
-      if (Reply.guards.Owner(reply)) Queue.offerUnsafe(greeted, reply.access)
+      if (Reply.guards.Delivered(reply)) return Queue.offerUnsafe(delivered, reply.sharing)
+      if (!Reply.guards.Owner(reply)) return Queue.offerUnsafe(knew, MutableRef.get(known))
+      MutableRef.set(known, O.some(reply.access))
+      return Queue.offerUnsafe(greeted, reply.access)
     })
   }
   yield* serve({
@@ -126,5 +133,5 @@ export const running = Effect.fnUntraced(function* (offered: {
     Effect.andThen(Effect.sync(() => everyTab.postMessage("Discover"))),
     Effect.andThen(Queue.take(greeted))
   )
-  return { server, access, first, second, delivered, discover }
+  return { server, access, first, second, delivered, discover, knew }
 })

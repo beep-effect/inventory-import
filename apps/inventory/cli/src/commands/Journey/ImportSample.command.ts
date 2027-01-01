@@ -297,7 +297,7 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
   const fs = yield* FileSystem.FileSystem
   const executable = yield* journey.browser
   const folder = yield* runEvidence(input.folder)
-  const mark = yield* beginEvidence(folder)
+  const mark = yield* beginEvidence({ folder, ran: O.none() })
   const browser = yield* journey.launched(executable)
   const pages = yield* step(() => browser.newContext({ viewport: { width: 1440, height: 900 } }))
   const page = yield* step(() => pages.newPage())

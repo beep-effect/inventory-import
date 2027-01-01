@@ -17,6 +17,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import type { OfflineAnswer } from "@inventory/access-contract/Session/OfflineAccess.payload"
 import { OfflineClaim } from "@inventory/access-contract/Session/OfflineAccess.payload"
 import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import type { OwnerAccess } from "@inventory/catalog-local/Draft"
 import { Enrollment } from "@inventory/catalog-local/Draft"
 import type { MemberKey } from "@inventory/kernel/Member"
 
@@ -73,11 +74,23 @@ const eligible = Effect.fn("Offline.eligible")(function* (row: Prepared): Effect
   if (O.isSome(issue)) return yield* issue.value
 })
 
+/** The opened work, and whether the browser proved that it keeps new work or only that the last save can be read. */
+interface Opened {
+  readonly access: Access
+  readonly saves: OwnerAccess
+}
+
 // No other tab can display a draft until the nonce survives close and reopen. The stored row is unlocked, not the one in
 // hand, for a late answer in another tab may have added a pause meanwhile. A row that carries the note of a sign-out stays
 // locked: a check has taken away a note that was there when it began, so this one was written since, and the tab that wrote
 // it may be closed before it marks the files for removal.
-const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect.fn.Return<Access, OfflineRefusal> {
+const activate = Effect.fn("Offline.activate")(function* ({
+  acceptsLastSave,
+  row
+}: {
+  readonly row: Prepared
+  readonly acceptsLastSave: boolean
+}): Effect.fn.Return<Opened, OfflineRefusal> {
   const { enrollment } = row
   const permission = Effect.gen(function* () {
     const current = yield* readIndex.pipe(Effect.map(selected))
@@ -89,7 +102,7 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
   })
   yield* permission
   // The proof asks for the permission too, and says of a refusal only that the storage was not proved.
-  yield* proveStorage({ enrollment, permission }).pipe(Effect.tapError(() => permission))
+  const saves = yield* proveStorage({ enrollment, permission, acceptsLastSave }).pipe(Effect.tapError(() => permission))
   yield* withIndex(
     Effect.fnUntraced(function* ({ index, put }: IndexChange): Effect.fn.Return<void, OfflineRefusal> {
       yield* permission
@@ -97,16 +110,16 @@ const activate = Effect.fn("Offline.activate")(function* (row: Prepared): Effect
       yield* put(choose({ index, row: Prepared.make(Struct.assign(saved, { locked: false })) }))
     })
   )
-  return yield* authorize({ expected: O.some(enrollment), write: false })
+  return { access: yield* authorize({ expected: O.some(enrollment), write: false }), saves }
 })
 
 /**
- * What a preparation leaves: the access it ended with, and whether the browser promised not to clear its storage.
+ * What a preparation leaves: the access it ended with, whether the browser keeps new work or has no room for it, and
+ * whether it promised not to clear its storage.
  *
  * @category models
  */
-export interface Preparation {
-  readonly access: Access
+export interface Preparation extends Opened {
   readonly persistent: boolean
 }
 
@@ -160,9 +173,11 @@ export const prepare = Effect.fn("Offline.prepare")(function* ({
       return row
     })
   )
-  const access = yield* activate(row)
+  // Work kept from an earlier preparation stays open on a full disk, also a file whose first draft waits for an answer.
+  // Without any, the promise to keep work needs room.
+  const opened = yield* activate({ row, acceptsLastSave: O.isSome(row.file) })
   yield* forgetOlderShells(shell)
-  return { access, persistent }
+  return { ...opened, persistent }
 })
 
 // The answer is saved while the row is still locked. A tab closed during the storage check keeps a viewer's pause. When
@@ -199,21 +214,9 @@ const isFor = (input: { readonly claim: OfflineClaim; readonly row: Prepared; re
   return claim.origin === origin && claim.account === row.account && claim.scope === row.enrollment.scope
 }
 
-/**
- * Fence delayed requests, answers and other tabs before the network call. A refusal leaves the work locked.
- * Only a signed removal for this exact principal may erase it.
- *
- * **Details**
- *
- * An answer for a viewer saves a pause. `resume` ends one, and only the person's own press may ask for it.
- *
- * @category programs
- */
-export const recheck = Effect.fn("Offline.recheck")(function* ({
-  resume
-}: {
-  readonly resume: boolean
-}): Effect.fn.Return<Access, OfflineRefusal> {
+const checkAgain = Effect.fn("Offline.checkAgain")(function* (
+  resume: boolean
+): Effect.fn.Return<Opened, OfflineRefusal> {
   yield* resumeCleanup(O.none())
   const session = yield* sessionMarker
   const previous = yield* withIndex(
@@ -245,7 +248,29 @@ export const recheck = Effect.fn("Offline.recheck")(function* ({
     })
   )
   yield* saveAnswer({ row, claim, resume })
-  return yield* activate(row)
+  // Without room the last save can still be read. A lock would hide it, with the edit that could not be saved.
+  return yield* activate({ row, acceptsLastSave: true })
+})
+
+/**
+ * Fence delayed requests, answers and other tabs before the network call. A refusal leaves the work locked.
+ * Only a signed removal for this exact principal may erase it.
+ *
+ * **Details**
+ *
+ * An answer for a viewer saves a pause. `resume` ends one, and only the person's own press may ask for it.
+ *
+ * A browser with no room to write keeps its work open for reading, as long as the last save can be read.
+ *
+ * @category programs
+ */
+export const recheck = Effect.fn("Offline.recheck")(function* ({
+  resume
+}: {
+  readonly resume: boolean
+}): Effect.fn.Return<Access, OfflineRefusal> {
+  const { access } = yield* checkAgain(resume)
+  return access
 })
 
 const preparedFor =
@@ -301,8 +326,8 @@ export const renew = Effect.fn("Offline.renew")(function* (
       yield* put(choose({ index, row: lock(kept) }))
     })
   )
-  const access = yield* recheck({ resume: false })
+  const opened = yield* checkAgain(false)
   const persistent = yield* persistence
   yield* forgetOlderShells(shell)
-  return { access, persistent }
+  return { ...opened, persistent }
 })

@@ -31,10 +31,12 @@ import { Command, Draft } from "@inventory/catalog-local/Draft"
 import { Question } from "../../../src/web/Offline/Recovery.rules.ts"
 import type { OfflineRefusal } from "../../../src/web/Offline/values/OfflineRefusal.value.ts"
 import { closeTabs, openDevice, openTab, readAs, typed } from "../support/device.ts"
-import type { Tab } from "../support/offlinePage.ts"
+import { buttons } from "../support/markup.ts"
+import type { Device, Tab } from "../support/offlinePage.ts"
 import {
   chooses,
   chosenFile,
+  drawnBy,
   empty,
   isStage,
   pageOf,
@@ -362,7 +364,44 @@ const retryOf = ({ runtime }: Tab) =>
     O.flatMap(({ retry }) => retry)
   )
 
+/** Lets the worker find room for one kind of command, as it does after it opened the last save for writing. */
+const makesRoomFor = (input: {
+  readonly device: Pick<Device, "access" | "refuses">
+  readonly which: Parameters<typeof refuses>[0]["which"]
+}) =>
+  MutableRef.set(input.device.refuses, (command) => {
+    if (input.which(command)) MutableRef.set(input.device.access, "Writing")
+    return O.none()
+  })
+
+const noRoom = "This device has no room to save. This is your last save. Free some space, then retry."
+
 describe("a device without room", () => {
+  // Breaks when only the page's own read or press tells it: the feed and the sender write too, and once one of them is
+  // refused nothing is sent any more, while the page names no way on.
+  it.live(
+    "offers a Retry once a write nobody pressed for was refused, and no more after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      const { localRegistry, ownerAccess } = tab.runtime
+      const roomy = yield* drawnBy(tab)
+      expect(buttons(roomy)).not.toContain("Retry")
+      MutableRef.set(device.access, "Reading")
+      O.getOrThrow(A.last(device.workers)).announce()
+      yield* until(() => localRegistry.get(ownerAccess) === "Reading")
+      const html = yield* drawnBy(tab)
+      expect(html).toContain(noRoom)
+      expect(buttons(html)).toContain("Retry")
+      MutableRef.set(device.access, "Writing")
+      tab.runtime.openWorkspace("Local")
+      yield* tab.opened
+      const after = yield* drawnBy(tab)
+      expect(after).not.toContain("no room")
+      expect(buttons(after)).not.toContain("Retry")
+    })
+  )
+
   // Breaks when the page calls a last save saved work, or refuses an edit before the worker had the chance to try it.
   it.live(
     "shows the last save, and tries an edit all the same",
@@ -371,10 +410,122 @@ describe("a device without room", () => {
       MutableRef.set(device.access, "Reading")
       const tab = yield* openTab({ online: false })
       expect(seen(tab)).toMatchObject({ page: "Draft", lastSaveOnly: true })
+      makesRoomFor({ device, which: Command.guards.Continue })
       tab.runtime.send(typed(device))
       yield* tab.opened
       expect(A.countBy(device.commands, Command.guards.Continue)).toBe(1)
       expect(seen(tab)).toMatchObject({ page: "Draft", lastSaveOnly: false })
+    })
+  )
+
+  // Breaks when the page keeps what the worker said before the save: it would say that there is no room beside a file
+  // it has just saved.
+  it.live(
+    "says that a file is saved once the worker found room for it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice({ empty: true })
+      MutableRef.set(device.access, "Reading")
+      const tab = yield* openTab({ online: false })
+      makesRoomFor({ device, which: Command.guards.Stage })
+      tab.runtime.chooseFile(new File(["sku\nSHH-9574\n"], "items_clean.csv"))
+      yield* until(() => seen(tab).page === "Draft")
+      expect(seen(tab)).toEqual({ page: "Draft", says: O.none(), retry: false, lastSaveOnly: false })
+    })
+  )
+
+  // Breaks when an answer alone counts as room: a press that changes nothing is answered from a last save too.
+  it.live(
+    "still shows the last save after a press that changed nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      MutableRef.set(device.access, "Reading")
+      const tab = yield* openTab({ online: false })
+      const { revision } = device.draft.pipe(MutableRef.get, O.getOrThrow)
+      const undo = Command.cases.Undo.make({ id: device.draftId, revision })
+      tab.runtime.send({ id: SecureRandom.uuidV4Unsafe(), command: undo })
+      yield* tab.opened
+      expect(seen(tab)).toMatchObject({ page: "Draft", lastSaveOnly: true })
+    })
+  )
+
+  // Breaks when a second greeting, which answers a tab that is just asking who serves it, sends its press twice.
+  it.live(
+    "sends a press once where the worker tells of its access while the tab asks for it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      const worker = O.getOrThrow(A.last(device.workers))
+      const other = new BroadcastChannel(worker.channel)
+      other.onmessage = ({ data }: MessageEvent<unknown>) => {
+        if (data === "Discover") worker.announce()
+      }
+      tab.runtime.send(typed(device))
+      yield* tab.opened
+      other.close()
+      expect(A.countBy(device.commands, Command.guards.Continue)).toBe(1)
+      expect(seen(tab)).toEqual({ page: "Draft", says: O.none(), retry: false, lastSaveOnly: false })
+    })
+  )
+
+  // Breaks when the page calls the save under a refused edit the last save, or offers its Retry while it works. Breaks
+  // too when the words on sharing do not hear of the full disk: they would promise that the file is being sent.
+  it.live(
+    "knows that the worker cannot write beside a refused edit, and that it can again after its Retry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      const { localRegistry, ownerAccess } = tab.runtime
+      MutableRef.set(device.refuses, (command) => {
+        if (!Command.guards.Continue(command)) return O.none()
+        MutableRef.set(device.access, "Reading")
+        return O.some("Full")
+      })
+      tab.runtime.send(typed(device))
+      yield* tab.opened
+      expect(localRegistry.get(ownerAccess)).toBe("Reading")
+      const refused = "Not saved. Check free space and retry. The previous save is still on this device."
+      expect(seen(tab)).toMatchObject({ says: O.some(refused), retry: true })
+      // The refused value is on screen, so nothing there is the last save, and the words say once what to do.
+      const html = yield* drawnBy(tab)
+      expect(html).toContain(refused)
+      expect(html).not.toMatch(/This is your last save|This device has no room/u)
+      expect(A.filter(buttons(html), Str.startsWith("Re"))).toEqual(["Retry save", "Reopen last save"])
+      makesRoomFor({ device, which: Command.guards.Continue })
+      O.map(retryOf(tab), tab.runtime.send)
+      const working = yield* drawnBy(tab)
+      expect(working).toContain("Saving on this device…")
+      expect(A.filter(buttons(working), Str.startsWith("Re"))).toEqual([])
+      yield* tab.opened
+      expect(seen(tab)).toMatchObject({ retry: false, lastSaveOnly: false })
+      expect(localRegistry.get(ownerAccess)).toBe("Writing")
+    })
+  )
+
+  // Breaks when a returning connection locks a page that has no room: its check would take the refused edit away.
+  it.live(
+    "keeps a refused edit with its Retry over a reconnect, and saves it once there is room",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const device = yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      refuses({ device, because: "Full", which: Command.guards.Continue })
+      MutableRef.set(device.unproved, O.some("NotOpened"))
+      MutableRef.set(device.access, "Reading")
+      const pressed = typed(device)
+      tab.runtime.send(pressed)
+      yield* tab.opened
+      tab.reconnect()
+      yield* tab.opened
+      const says = O.some("Not saved. Your last change is still in this tab.")
+      expect(seen(tab)).toEqual({ page: "Draft", says, retry: true, lastSaveOnly: true })
+      const action = retryOf(tab)
+      expect(O.map(action, ({ id }) => id)).toEqual(O.some(pressed.id))
+      MutableRef.set(device.refuses, () => O.none())
+      MutableRef.set(device.access, "Writing")
+      O.map(action, tab.runtime.send)
+      yield* tab.opened
+      expect(seen(tab)).toEqual({ page: "Draft", says: O.none(), retry: false, lastSaveOnly: false })
+      // The page is online now, so the draft is sent on after the edit.
+      expect(A.findLast(device.commands, Command.guards.Continue)).toEqual(O.some(pressed.command))
     })
   )
 

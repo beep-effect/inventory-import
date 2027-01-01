@@ -5,14 +5,13 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Digest from "effect/crypto/Digest"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
-import { Database, DatabaseFailure } from "@beep/pglite/Database"
+import { Database } from "@beep/pglite/Database"
 
 import type { UnopenedBecause } from "./Draft.schema.ts"
 import { Enrollment, Start, Unopened } from "./Draft.schema.ts"
@@ -20,37 +19,11 @@ import { askPage } from "./internal/askPage.ts"
 import { InventoryReplica } from "./internal/inventoryReplica.ts"
 import { migrations } from "./internal/migrations.ts"
 import { serve } from "./internal/owner.ts"
-import { privateProbe } from "./internal/privateProbe.ts"
 import { unopenedBecause } from "./internal/refusal.ts"
+import { proveSaved } from "./internal/storageProof.ts"
 
 /** With 4 MB a save on a full disk was still refused in a real browser. With 8 MB it was stored. */
 const reserveBytes = 8_000_000
-
-const denied = () => DatabaseFailure.make({ during: "Transaction" })
-
-const probe = Effect.fn("PrivateDraft.probe")(function* (
-  start: Start
-): Effect.fn.Return<void, DatabaseFailure, Database> {
-  const db = yield* Database
-  const nonce = start.enrollment.grant
-  yield* db.transaction(
-    Effect.fnUntraced(function* (tx): Effect.fn.Return<void, DatabaseFailure> {
-      yield* askPage(false)
-      if (Start.guards.WriteProbe(start)) {
-        yield* tx.delete(privateProbe).pipe(Effect.mapError(denied))
-        yield* tx.insert(privateProbe).values({ nonce }).pipe(Effect.mapError(denied))
-      }
-      const saved = yield* tx.select().from(privateProbe).pipe(Effect.mapError(denied))
-      if (saved.length !== 1 || !O.exists(A.head(saved), (row) => row.nonce === nonce)) return yield* denied()
-      yield* askPage(false)
-    })
-  )
-  // The storage is proved without it. A browser with less room than that can still work, and each start asks again.
-  if (Start.guards.WriteProbe(start))
-    yield* db.keepReserve.pipe(
-      Effect.ignoreCause({ log: "Warn", message: "There was no room for the reserve, so a full disk refuses a save" })
-    )
-})
 
 const refuse = (because: UnopenedBecause) => {
   self.postMessage(Unopened.make({ because }))
@@ -72,7 +45,7 @@ const open = (start: Start) => {
   )
   const operation = Start.guards.Serve(start)
     ? serve({ start, origin: self.location.origin, check: askPage, announce: (ready) => self.postMessage(ready) })
-    : probe(start)
+    : proveSaved({ start, check: askPage(false) })
   Effect.runFork(
     operation.pipe(
       Layer.effectDiscard,

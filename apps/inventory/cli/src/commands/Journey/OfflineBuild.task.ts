@@ -48,14 +48,21 @@ const buildRoot = Effect.gen(function* () {
   return root
 })
 
+/** A copy of the app and the fixture that takes the place of its migrations. */
+interface Versions {
+  readonly root: string
+  readonly fixture: "BrowserBefore.ts" | "BrowserUpgrade.ts"
+}
+
 /**
- * Give the copy a private database whose versions the worker's name picks. The copied app finds this package before the
+ * Give the copy a private database with the versions of a fixture. The copied app finds this package before the
  * workspace's own, so the app's build is the ordinary one. The fixture stands where the migrations stand. It imports
  * them by its path in the tests, which from there leads one folder deeper.
  */
-const withOtherVersions = Effect.fnUntraced(function* (
-  root: string
-): Effect.fn.Return<void, JourneyFailed, App | FileSystem.FileSystem> {
+const withVersions = Effect.fnUntraced(function* ({
+  fixture,
+  root
+}: Versions): Effect.fn.Return<void, JourneyFailed, App | FileSystem.FileSystem> {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
   const shipped = app.file("../../packages/catalog/local")
@@ -67,13 +74,13 @@ const withOtherVersions = Effect.fnUntraced(function* (
     yield* fs.copy(`${shipped}/package.json`, `${copy}/package.json`)
     yield* fs.copy(`${shipped}/src`, `${copy}/src`)
     yield* fs.rename(versions, `${copy}/src/src/internal/migrations.ts`)
-    yield* fs.copy(`${shipped}/test/BrowserUpgrade.ts`, versions)
+    yield* fs.copy(`${shipped}/test/${fixture}`, versions)
     yield* fs.makeDirectory(scope, { recursive: true })
     yield* fs.symlink(copy, `${scope}/catalog-local`)
   }).pipe(JourneyFailed.mapError())
 })
 
-const build = Effect.gen(function* () {
+const bundle = Effect.gen(function* () {
   const app = yield* App
   const vite = yield* app.installed("vite/bin/vite.js")
   const code = yield* app.attach({
@@ -83,6 +90,18 @@ const build = Effect.gen(function* () {
   })
   if (code !== 0) return yield* CommandFailed.make({ message: "Could not build the app in its private copy." })
   yield* identity()
+})
+
+const builtIn = Effect.fnUntraced(function* (
+  root: string
+): Effect.fn.Return<
+  Context.Context<App>,
+  CommandFailed | JourneyFailed | ToolUnstarted,
+  App | ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path | Scope.Scope | Stdio.Stdio
+> {
+  const built = yield* Layer.build(App.inFolder(root))
+  yield* bundle.pipe(Effect.provideContext(built))
+  return built
 })
 
 /**
@@ -104,8 +123,18 @@ export const builtOffline = Effect.fnUntraced(function* ({
   App | ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path | Scope.Scope | Stdio.Stdio
 > {
   const root = yield* buildRoot
-  if (otherVersions) yield* withOtherVersions(root)
-  const built = yield* Layer.build(App.inFolder(root))
-  yield* build.pipe(Effect.provideContext(built))
-  return built
+  if (otherVersions) yield* withVersions({ root, fixture: "BrowserUpgrade.ts" })
+  return yield* builtIn(root)
+})
+
+/**
+ * The same app with the private database of the version before, as a browser holds it that has not seen the newest
+ * migration. Its folder is removed when the scope closes.
+ *
+ * @category programs
+ */
+export const builtBefore = Effect.gen(function* () {
+  const root = yield* buildRoot
+  yield* withVersions({ root, fixture: "BrowserBefore.ts" })
+  return yield* builtIn(root)
 })

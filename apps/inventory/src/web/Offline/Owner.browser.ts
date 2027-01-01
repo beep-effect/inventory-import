@@ -63,12 +63,24 @@ const reasonIn = (event: MessageEvent<unknown>) =>
 /**
  * Close the writer, open another worker and verify the exact nonce recorded during preparation.
  *
+ * **Details**
+ *
+ * A browser that was prepared before may have no room to write another nonce. With `acceptsLastSave`, a write that the
+ * storage refused is followed by one proof that only reads: the work opens, and holds the nonce of an earlier proof.
+ * The permission is asked before that second proof, so that somebody who lost it is told at once. The answer names the
+ * proof that passed: "Writing" where the browser keeps new work, "Reading" where it only shows the last save.
+ *
+ * **Gotchas**
+ *
+ * A preparation without work from an earlier one has nothing to show, so it never accepts the last save.
+ *
  * @category programs
  */
-export const proveStorage = (input: {
+export const proveStorage = Effect.fn("Offline.proveStorage")(function* (input: {
   readonly enrollment: Enrollment
   readonly permission: Effect.Effect<void, OfflineRefusal>
-}) => {
+  readonly acceptsLastSave: boolean
+}): Effect.fn.Return<OwnerAccess, OfflineRefusal> {
   const run = (start: Start) =>
     Effect.callback<void, OfflineRefusal>((resume) => {
       const opened = candidate(start)
@@ -96,11 +108,18 @@ export const proveStorage = (input: {
       }
       return Effect.sync(() => worker.terminate())
     }).pipe(Effect.timeoutOrElse({ duration: "40 seconds", orElse: () => Effect.fail(unproven()) }))
-  const { enrollment } = input
-  return run(Start.cases.WriteProbe.make({ enrollment })).pipe(
-    Effect.andThen(run(Start.cases.ReadProbe.make({ enrollment })))
+  const { acceptsLastSave, enrollment, permission } = input
+  const saves = yield* run(Start.cases.WriteProbe.make({ enrollment })).pipe(
+    Effect.as<OwnerAccess>("Writing"),
+    Effect.catchIf(
+      ({ reason }) => acceptsLastSave && reason === "Storage",
+      () => permission.pipe(Effect.as<OwnerAccess>("Reading"))
+    )
   )
-}
+  const probe = saves === "Writing" ? Start.cases.ReadProbe : Start.cases.LastSaveProbe
+  yield* run(probe.make({ enrollment }))
+  return saves
+})
 
 /**
  * A scoped request id is kept by the page until the save or refusal is reconciled.
@@ -144,8 +163,6 @@ export interface Owner {
   readonly share: (command: SharingCommand) => Effect.Effect<Saved, OfflineRefusal>
   /** Asks the copy of the inventory. A worker from an older release never replies, so the caller sets the limit. */
   readonly compare: (skus: ReadonlyArray<string>) => Effect.Effect<Compared, OfflineRefusal>
-  /** Whether edits are saved, or only the last save could be opened, as the owner said last. */
-  readonly access: () => OwnerAccess
   readonly close: () => void
 }
 
@@ -155,7 +172,8 @@ export interface Owner {
  * **Details**
  *
  * The worker sends a shared draft only where `sharesAs` names the member. `sharing` hears how the draft is shared from
- * every reply and every delivery, in the order the worker saved them.
+ * every reply and every delivery, in the order the worker saved them. `access` hears from every greeting whether edits
+ * are saved, or only the last save could be opened.
  *
  * @category programs
  */
@@ -163,6 +181,7 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
   readonly enrollment: Enrollment
   readonly feed: boolean
   readonly sharesAs: O.Option<MemberKey>
+  readonly access: (access: OwnerAccess) => void
   readonly sharing: (shared: O.Option<SharedDraft>) => void
   readonly changed: (draft: O.Option<Draft>) => void
   readonly takeover: () => void
@@ -191,7 +210,6 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     worker.terminate()
   }
   let generation = O.none<string>()
-  let access: OwnerAccess = "Writing"
   const retired = MutableHashSet.empty<string>()
   const receive = (event: MessageEvent<unknown>) =>
     O.filter(
@@ -215,7 +233,7 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
     if (O.isNone(result)) return
     const reply = result.value
     if (Reply.guards.Owner(reply)) {
-      access = reply.access
+      input.access(reply.access)
       return trackOwner(reply.owner)
     }
     if (!O.contains(generation, reply.owner)) return
@@ -317,5 +335,5 @@ export const connect = Effect.fn("Offline.connect")(function* (input: {
       accept: (reply) => (Reply.guards.Compared(reply) ? Effect.succeed(reply) : Effect.fail(lost()))
     })
   })
-  return { send, share, compare, access: () => access, close }
+  return { send, share, compare, close }
 })

@@ -29,7 +29,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { ChoiceDelivery } from "@inventory/catalog-domain/Delivery/values/ChoiceDelivery.value"
 import type { SharedDraft } from "@inventory/catalog-domain/Delivery/values/SharedDraft.value"
 import { SharingState } from "@inventory/catalog-domain/Delivery/values/Sharing.value"
-import type { Enrollment, KeptBecause } from "@inventory/catalog-local/Draft"
+import type { Enrollment, KeptBecause, OwnerAccess } from "@inventory/catalog-local/Draft"
 import { Command, Draft, SharingCommand } from "@inventory/catalog-local/Draft"
 import type { Comparison } from "@inventory/catalog-web/Review/OfflineComparison.rules"
 import { comparedKeys } from "@inventory/catalog-web/Review/OfflineComparison.rules"
@@ -67,8 +67,6 @@ export type View = Data.TaggedEnum<{
     readonly draft: O.Option<Draft>
     /** What the person has to answer before there is a draft. */
     readonly asks: O.Option<Question>
-    /** The browser had no room to open the draft for writing, so this is the last save. An edit is still tried. */
-    readonly lastSaveOnly: boolean
     readonly busy: boolean
     readonly message: O.Option<string>
     readonly retry: O.Option<Operation>
@@ -149,6 +147,13 @@ export const sheetsAnswered = Atom.make(0).pipe(Atom.keepAlive)
 export const sending = Atom.make(false).pipe(Atom.keepAlive)
 
 /**
+ * Whether the worker saves edits, or could open only the last save, as it said last. It sends nothing from a last save.
+ *
+ * @category constants
+ */
+export const ownerAccess = Atom.make<OwnerAccess>("Writing").pipe(Atom.keepAlive)
+
+/**
  * The stored Result of the shared import, once the import was confirmed and this page read it. It outlives the copy of
  * the draft, so that the person can still read which choices it lacks.
  *
@@ -213,6 +218,10 @@ let handover: Prepared["handover"] = O.none()
 let askedOpening = 0
 // The file that all this page knows of a shared import belongs to.
 let about = O.none<string>()
+// Whether the browser says that it has a network. The page's window answers once it has started.
+let hasNetwork = () => true
+// The connection went while this opening was under way, so an answer from before says nothing of now.
+let disconnected = false
 // The server answered this page's own check, and the connection was not lost since.
 let reachable = false
 // The network came back while a cell held typed text. A check opens the page again, and the text would go with it.
@@ -254,6 +263,7 @@ const retire = () => {
   askedOpening = 0
   about = O.none()
   reachable = false
+  disconnected = false
   recheckDue = false
   looking = false
   lookedAgain = false
@@ -266,6 +276,7 @@ const retire = () => {
   O.map(live, (owner) => owner.close())
   live = O.none()
   localRegistry.set(sending, false)
+  localRegistry.set(ownerAccess, "Writing")
   localRegistry.set(sharing, O.none())
   localRegistry.set(sharingTold, false)
   localRegistry.set(questionLeft, false)
@@ -377,7 +388,6 @@ const publish = (input: {
   readonly access: Access
   readonly draft: O.Option<Draft>
   readonly message: O.Option<string>
-  readonly lastSaveOnly: boolean
 }) => {
   show(
     View.Workspace({
@@ -576,7 +586,7 @@ const read = (input: {
   readonly before?: O.Option<Before>
 }) => {
   const token = generation
-  const { access, owner } = input
+  const { access } = input
   const progress = (words: string) => {
     if (token === generation) say(words)
   }
@@ -593,7 +603,7 @@ const read = (input: {
         if ("problem" in error) {
           settleFocus({ asks: O.none(), draft: O.none(), sheet: input.sheet })
           fileNote = O.some(error.problem + " " + error.todo)
-          publish({ access, draft: O.none(), message: fileNote, lastSaveOnly: false })
+          publish({ access, draft: O.none(), message: fileNote })
         } else hide(error)
       },
       onSuccess: (restored) => {
@@ -618,8 +628,7 @@ const read = (input: {
         const aboutFile = O.firstSomeOf([settleGone({ restored, access }), note, became])
         fileNote = O.orElse(aboutFile, () => fileNote)
         const message = O.firstSomeOf([aboutFile, unsaved, said])
-        const lastSaveOnly = O.isSome(draft) && owner.access() === "Reading"
-        show(View.Workspace({ access: accessNow(access), asks, draft, message, lastSaveOnly, busy: false, retry }))
+        show(View.Workspace({ access: accessNow(access), asks, draft, message, busy: false, retry }))
         nameOmitted()
         goOn()
         lookAtImport()
@@ -728,7 +737,22 @@ const reach = Effect.fnUntraced(function* (
 const senderFor = (access: Access) => senderOf({ access, rechecked: O.contains(checked, access.row.enrollment.grant) })
 const sharesNow = (access: Access) => O.isSome(senderFor(access))
 
-const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
+type OpeningMode = Parameters<typeof reach>[0]
+
+// Opening the last save asks the server nothing, so only the browser can tell that the network went after the last check.
+// A check that the server answered is the better witness: a browser can say that it is offline while the site answers.
+const isConnected = (mode: OpeningMode) => (mode === "Local" ? hasNetwork() : !disconnected)
+
+interface OpenedAccess {
+  readonly access: Access
+  readonly mode: OpeningMode
+}
+
+const reachesImport = ({ access, mode }: OpenedAccess) =>
+  isConnected(mode) && O.contains(checked, access.row.enrollment.grant)
+const sendsNow = ({ access, mode }: OpenedAccess) => isConnected(mode) && sharesNow(access)
+
+const open = (mode: OpeningMode) => {
   if (mode === "Recheck" || mode === "Resume") remember()
   // Reopen last save is the explicit discard action on an unlocked workspace.
   if (mode === "Local" && O.isSome(workspace())) waiting = O.none()
@@ -758,7 +782,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     // Another tab may be letting a confirmed copy go. Whether a copy is here is for the read to tell.
     wasShared = O.exists(access.row.handover, () => access.row.leaving)
     // Reopening the last save asks for no new check, and a page checked before may still read the import.
-    reachable = O.contains(checked, enrollment.grant)
+    reachable = reachesImport({ access, mode })
     if (!O.contains(comparedScope, enrollment.scope)) forgetOutcome()
     // The last answer outlives a reconnect of the same membership, and nothing else.
     if (!access.feed || !O.contains(comparedScope, enrollment.scope)) forgetComparison()
@@ -770,6 +794,9 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
         feed: access.feed,
         sharesAs: senderFor(access),
         denied,
+        access: (told) => {
+          if (token === generation) localRegistry.set(ownerAccess, told)
+        },
         sharing: (report) => {
           if (token === generation) heard({ expected: enrollment, report })
         },
@@ -786,7 +813,7 @@ const open = (mode: "Local" | "OnlineEntry" | "Recheck" | "Resume") => {
     })
     if (token !== generation) return owner.close()
     live = O.some(owner)
-    localRegistry.set(sending, sharesNow(access))
+    localRegistry.set(sending, sendsNow({ access, mode }))
     const retry = waiting.pipe(
       O.filter((prior) => prior.scope === enrollment.scope),
       O.map((prior) => prior.action)
@@ -949,15 +976,12 @@ const reconciled = Effect.fnUntraced(function* (
     readonly saved: O.Option<Saved>
     readonly message: O.Option<string>
     readonly failed: boolean
-    /** Whether the worker opened that save without room to write. What it said before a save that arrived is over. */
-    readonly lastSaveOnly: boolean
   },
   OfflineRefusal
 > {
   const { owner, said, saving, unsaved } = input
   const result = yield* Effect.result(saving)
-  if (Result.isSuccess(result))
-    return { saved: O.some(result.success), message: said, failed: false, lastSaveOnly: false }
+  if (Result.isSuccess(result)) return { saved: O.some(result.success), message: said, failed: false }
   const { failure } = result
   if (!mayBeSaved(failure)) return yield* failure
   const saved = yield* owner.send(operation(Command.cases.Read.make({}))).pipe(
@@ -969,12 +993,12 @@ const reconciled = Effect.fnUntraced(function* (
     )
   )
   const failed = O.isNone(saved) || O.exists(saved.value.draft, unsaved)
-  if (failed) return { saved, message: failure.pipe(whyNotSaved, O.some), failed, lastSaveOnly: false }
+  if (failed) return { saved, message: failure.pipe(whyNotSaved, O.some), failed }
   const restored = { asks: O.none(), draft: O.flatMap(saved, ({ draft }) => draft) }
   const message = O.orElse(stillSaid({ restored, said, before: O.none() }), () =>
     O.some("Reopened the latest save on this device.")
   )
-  return { saved, message, failed, lastSaveOnly: owner.access() === "Reading" }
+  return { saved, message, failed }
 })
 
 const press = (input: {
@@ -990,7 +1014,7 @@ const press = (input: {
   const token = generation
   const save = Effect.gen(function* () {
     if (O.isSome(shared())) yield* recordPress(enrollment)
-    const { failed, lastSaveOnly, message, saved } = yield* reconciled({
+    const { failed, message, saved } = yield* reconciled({
       owner,
       said,
       saving,
@@ -1005,7 +1029,6 @@ const press = (input: {
           access: accessNow(access),
           asks: O.none(),
           draft: O.some(draft),
-          lastSaveOnly: false,
           busy: false,
           message,
           retry
@@ -1019,7 +1042,7 @@ const press = (input: {
     yield* record({ expected: enrollment, draft: stored.value, sharing: reported })
     if (generation !== token) return
     localRegistry.set(kept, unchanged)
-    publish({ access, draft: stored, message, lastSaveOnly })
+    publish({ access, draft: stored, message })
   })
   run(
     save.pipe(
@@ -1453,6 +1476,7 @@ const observeIndex = () => {
  * @category programs
  */
 export const startPage = (page: Window) => {
+  hasNetwork = () => page.navigator.onLine
   const inspect = (force: boolean) => {
     const held = workspace()
     if (O.isNone(held)) return
@@ -1510,6 +1534,7 @@ export const startPage = (page: Window) => {
     )
   })
   page.addEventListener("offline", () => {
+    disconnected = true
     reachable = false
     recheckDue = false
     localRegistry.set(sending, false)

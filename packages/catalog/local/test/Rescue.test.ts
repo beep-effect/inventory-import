@@ -146,6 +146,33 @@ it.layer(open(onDisk("Writing")))("A change that finds no room", (it) => {
   )
 })
 
+it.layer(open(onDisk("Writing")))("The access of the worker", (it) => {
+  // Breaks when a tab hears of a change only where it asks, or only after the reply: the page then says that there is no
+  // room beside rows that were just saved, or that all is saved beside a last save.
+  it.effect(
+    "is told to every tab before the reply that changed it, in both directions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Services | Disk> {
+      const { disk, first, knew, second } = yield* begun({})
+      const atFirst = yield* Queue.take(knew)
+      expect(atFirst).toEqual(O.some("Writing"))
+      MutableRef.set(disk.full, true)
+      MutableRef.set(disk.reserve, false)
+      const refused = yield* first.ask(typesQuantity({ revision: 0, value: "3999" }))
+      expect(reasonOf(refused)).toEqual(O.some("Full"))
+      const full = yield* Queue.take(knew)
+      expect(full).toEqual(O.some("Reading"))
+      yield* second.ask(read)
+      const still = yield* Queue.take(knew)
+      expect(still).toEqual(O.some("Reading"))
+      MutableRef.set(disk.full, false)
+      const retried = yield* first.ask(typesQuantity({ revision: 0, value: "3999" }))
+      expect(Reply.guards.Saved(retried)).toBe(true)
+      const room = yield* Queue.take(knew)
+      expect(room).toEqual(O.some("Writing"))
+    })
+  )
+})
+
 it.layer(open(onDisk("Writing")))("A change of somebody who may no longer write", (it) => {
   // Breaks when the reserve is spent before the page was asked.
   it.effect(

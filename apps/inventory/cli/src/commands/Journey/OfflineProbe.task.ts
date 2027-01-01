@@ -32,6 +32,9 @@ declare global {
       stopAt: number
       writes: number
       stopped: boolean
+      /** The number of the write that waits for its permission, and what gives it that. */
+      holdAt: number
+      goOn?: () => void
     }
   }
 }
@@ -83,7 +86,7 @@ export const observe = (context: BrowserContext) =>
     context.addInitScript(() => {
       if (location.pathname !== "/offline-import/") return
       window.csvObservations = {
-        ...{ messages: [], stopAt: 0, writes: 0, stopped: false },
+        ...{ messages: [], stopAt: 0, writes: 0, stopped: false, holdAt: 0 },
         ...{ asked: 0, question: "", answered: 0, shown: 0 }
       }
       const log = window.csvObservations
@@ -114,9 +117,16 @@ export const observe = (context: BrowserContext) =>
           super(url, options)
           if (options?.name === "private-csv")
             this.addEventListener("message", (event: MessageEvent<unknown>) => {
-              if (event.data === "CheckWrite" && ++log.writes === log.stopAt) {
+              if (event.data !== "CheckWrite") return
+              log.writes++
+              if (log.writes === log.stopAt) {
                 event.stopImmediatePropagation()
                 log.stopped = true
+              }
+              if (log.writes === log.holdAt) {
+                event.stopImmediatePropagation()
+                const { data, ports } = event
+                log.goOn = () => this.dispatchEvent(new MessageEvent("message", { data, ports: [...ports] }))
               }
             })
         }
@@ -157,6 +167,40 @@ export const interruptNext = (page: Page) =>
       log.stopAt = log.writes + 2
     })
   )
+
+/**
+ * Do something while the next write waits for its first permission, before the database has changed, then let it go on.
+ *
+ * **Gotchas**
+ *
+ * The worker waits a minute for its permission. What is done meanwhile has to be over by then.
+ *
+ * @category programs
+ */
+export const beforeNextWrite = (page: Page) =>
+  Effect.fnUntraced(function* <A, E>(input: {
+    /** Causes the write. */
+    readonly cause: Effect.Effect<void, E>
+    readonly meanwhile: Effect.Effect<A, E>
+  }): Effect.fn.Return<A, E | StepThrew> {
+    yield* step(() =>
+      page.evaluate(() => {
+        const log = window.csvObservations
+        log.holdAt = log.writes + 1
+      })
+    )
+    yield* input.cause
+    yield* step(() => page.waitForFunction(() => window.csvObservations.goOn !== undefined))
+    const done = yield* input.meanwhile
+    yield* step(() =>
+      page.evaluate(() => {
+        const log = window.csvObservations
+        log.goOn?.()
+        delete log.goOn
+      })
+    )
+    return done
+  })
 
 const replies = (page: Page) =>
   step(() => page.evaluate(() => window.csvObservations.messages)).pipe(
@@ -215,6 +259,47 @@ const verifySource = (draft: Draft) => {
   )
 }
 
+const unanswered = JourneyFailed.make({ message: "No current worker answer for the private CSV." })
+
+/** The last saved draft and the last owner that this tab heard of. The page looks for them, because each draft is whole. */
+const lastHeard = (page: Page) =>
+  step(() =>
+    page.evaluate(() => {
+      let saved: unknown
+      let owner: unknown
+      for (const message of window.csvObservations.messages) {
+        if (typeof message !== "object" || message === null || !("_tag" in message)) continue
+        if (message._tag === "Saved") saved = message
+        if (message._tag === "Owner") owner = message
+      }
+      return { owner, saved }
+    })
+  ).pipe(
+    Effect.map(({ owner, saved }) =>
+      O.all({
+        saved: Reply.decodeUnknownOption(saved).pipe(O.filter(Reply.guards.Saved)),
+        owner: Reply.decodeUnknownOption(owner).pipe(O.filter(Reply.guards.Owner))
+      })
+    )
+  )
+
+/**
+ * The draft of any file as the worker last saved it, and who answered. {@link stateOf} also checks that it is the
+ * sample's.
+ *
+ * @category getters
+ */
+export const savedState = Effect.fn("journey.savedState")(function* (
+  page: Page
+): Effect.fn.Return<Observation, StepThrew | JourneyFailed> {
+  const heard = yield* lastHeard(page)
+  if (O.isNone(heard)) return yield* unanswered
+  const { owner, saved } = heard.value
+  if (O.isNone(saved.draft) || saved.owner !== owner.owner) return yield* unanswered
+  const draft = saved.draft.value
+  return { record: summarize(draft), draft, owner }
+})
+
 /**
  * Decode the latest real response and its worker identity. Return only the facts used by the journey.
  *
@@ -223,16 +308,17 @@ const verifySource = (draft: Draft) => {
 export const stateOf = Effect.fn("journey.stateOf")(function* (
   page: Page
 ): Effect.fn.Return<Observation, StepThrew | JourneyFailed> {
-  const messages = yield* replies(page)
-  const saved = A.findLast(messages, Reply.guards.Saved)
-  const owner = A.findLast(messages, Reply.guards.Owner)
-  if (O.isNone(saved) || O.isNone(owner) || O.isNone(saved.value.draft) || saved.value.owner !== owner.value.owner)
-    return yield* JourneyFailed.make({ message: "No current worker answer for the private CSV." })
-  const draft = saved.value.draft.value
-  yield* verifySource(draft)
-  const record = summarize(draft)
-  return { record, draft, owner: owner.value }
+  const state = yield* savedState(page)
+  yield* verifySource(state.draft)
+  return state
 })
+
+/**
+ * The name of the database an enrollment keeps in reserve for a full disk.
+ *
+ * @category getters
+ */
+export const reserveOf = ({ scope }: Pick<Enrollment, "scope">) => Enrollment.reserve(scope)
 
 /**
  * One command for the latest revision with a deliberately reused id. The unique key must refuse the insert

@@ -10,7 +10,6 @@ import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as Formatter from "effect/Formatter"
 import * as Command from "effect/cli/Command"
 
 import { App } from "../../App.service.ts"
@@ -19,7 +18,6 @@ import { prepareCases, removedWhileHeld, sessionEnded, stopsAlone, twoOrganizati
 import { comparisonCases, faultCases } from "./ComparisonDrills.task.ts"
 import { connected } from "./ComparisonScreens.task.ts"
 import { comparisonStand, feedForJourney } from "./ComparisonStand.task.ts"
-import { publishEvidence } from "./Evidence.task.ts"
 import { offlineProfile } from "./OfflineBrowser.task.ts"
 import { beginRehearsal, rehearsalFailures } from "./OfflineRehearsal.task.ts"
 import { signIn } from "./OfflineScreens.task.ts"
@@ -29,7 +27,7 @@ const name = "inventory-comparison-feed"
 const play = Effect.gen(function* () {
   const begun = yield* Clock.currentTimeMillis
   const app = yield* App
-  const { executablePath, folder, mark } = yield* beginRehearsal(name)
+  const { executablePath, folder, mark, publish } = yield* beginRehearsal(name)
   yield* feedForJourney()
   yield* mark("The inventory feed is up")
   const stand = yield* comparisonStand()
@@ -102,7 +100,7 @@ const play = Effect.gen(function* () {
     ],
     "\n"
   )
-  yield* publishEvidence({ folder, json: Formatter.formatJson(record, { space: 2 }), report })
+  yield* publish({ record, report })
   yield* Console.log("PASS  " + report)
 })
 

@@ -30,6 +30,10 @@ Each answer names its reason in one word. None carries a value, a statement or a
 | | `Unreadable` | The stored draft is damaged. Its rows stay, and every request for it gets this answer |
 | `Owner.access` | `Reading` | The last save can be read. The disk was full when the worker last looked |
 
+When a request changes the access, the worker posts its greeting again just before the answer. So every tab knows
+whether the worker can write, also one that asked nothing. A tab that is asking who serves it takes it for its answer:
+it names the same owner.
+
 A page made before these words existed reads an answer as it did. An answer without them decodes as `Refused` and
 `Writing`.
 
@@ -164,6 +168,8 @@ Run `bun run test` here to exercise a real PGlite database with ordered chunks, 
 stale revisions, failed transactions, a full disk and branching history. The full disk there is a stand-in that rolls a
 refused save back. What happens to the files is tested in the driver. The copy is read with the real client from a Shape server
 the tests answer by hand. The sender runs against a server in memory that loses, delays and repeats answers. Run `bun run check` to check the worker and tests.
+In a real browser, the [offline-import-readiness journey](../../../docs/commands.md) fills the disk, clears the storage,
+goes back to an older version and interrupts a first save.
 
 ## Related docs
 

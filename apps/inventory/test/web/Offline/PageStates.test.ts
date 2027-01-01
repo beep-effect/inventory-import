@@ -17,7 +17,7 @@ import { afterAll, vi } from "vitest"
 
 import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 
-import { View, questionLeft, removedOnline } from "../../../src/web/Offline/Offline.runtime.ts"
+import { View, ownerAccess, questionLeft, removedOnline } from "../../../src/web/Offline/Offline.runtime.ts"
 import type { Access } from "../../../src/web/Offline/Permission.browser.ts"
 import { Question } from "../../../src/web/Offline/Recovery.rules.ts"
 import { WorkspacePage } from "../../../src/web/Offline/WorkspacePage.component.tsx"
@@ -36,12 +36,12 @@ vi.hoisted(() => {
 afterAll(() => vi.unstubAllGlobals())
 
 const page = Effect.fnUntraced(function* (input: {
-  readonly state?: Partial<
-    Pick<Extract<View, { readonly _tag: "Workspace" }>, "asks" | "draft" | "lastSaveOnly" | "message" | "retry">
-  >
+  readonly state?: Partial<Pick<Extract<View, { readonly _tag: "Workspace" }>, "asks" | "draft" | "message" | "retry">>
   readonly access?: Partial<Pick<Access, "editable" | "paused" | "noNewFiles">>
   readonly removed?: true
   readonly left?: true
+  /** Whether the worker could open only the last save. */
+  readonly noRoom?: true
 }): Effect.fn.Return<string> {
   const { row } = yield* preparedRow({ draftId: "", empty: true })
   const deadline = yield* DateTime.now
@@ -49,10 +49,10 @@ const page = Effect.fnUntraced(function* (input: {
   const registry = AtomRegistry.make()
   registry.set(removedOnline, input.removed === true)
   registry.set(questionLeft, input.left === true)
+  registry.set(ownerAccess, input.noRoom === true ? "Reading" : "Writing")
   const blank = {
     asks: O.none(),
     draft: O.none(),
-    lastSaveOnly: false,
     busy: false,
     message: O.none(),
     retry: O.none()
@@ -167,15 +167,15 @@ describe("the page of a device without room for the last save", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const saved = yield* draftWith({ reviewing: false, presses: [] })
       const draft = O.some(saved)
-      const html = yield* page({ state: { draft, lastSaveOnly: true } })
+      const html = yield* page({ noRoom: true, state: { draft } })
       expect(html).toContain("This device has no room to save. This is your last save. Free some space, then retry.")
       expect(buttons(html)).toContain("Retry")
       // Breaks when a message that stayed on the page hides it: a bare Retry would stand beside the message.
       const message = O.some("“late.csv” was not kept, because “shelf.csv” was saved first.")
-      const noted = yield* page({ state: { draft, lastSaveOnly: true, message } })
+      const noted = yield* page({ noRoom: true, state: { draft, message } })
       expect(noted).toContain("was saved first. This device has no room to save. This is your last save.")
       // Breaks when a browser that takes no new files has no way to try again: the sentence tells the person to.
-      const closed = yield* page({ state: { draft, lastSaveOnly: true }, access: { noNewFiles: true } })
+      const closed = yield* page({ noRoom: true, state: { draft }, access: { noNewFiles: true } })
       expect(closed).toContain("This is your last save. Free some space, then retry.")
       expect(buttons(closed)).toContain("Retry")
       const roomy = yield* page({ state: { draft } })
@@ -190,7 +190,7 @@ describe("the page of a device without room for the last save", () => {
       const saved = yield* draftWith({ reviewing: false, presses: [] })
       const message = O.some("Not saved. Your last change is still in this tab.")
       const retry = O.some(typed({ draftId: saved.source.id }))
-      const html = yield* page({ state: { draft: O.some(saved), lastSaveOnly: true, message, retry } })
+      const html = yield* page({ noRoom: true, state: { draft: O.some(saved), message, retry } })
       expect(html).toContain("in this tab. This device has no room to save. Free some space, then retry.")
       expect(html).not.toContain("This is your last save")
       expect(buttons(html)).toContain("Retry save")

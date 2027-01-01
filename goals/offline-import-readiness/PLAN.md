@@ -21,7 +21,7 @@ The [specification](SPEC.md) says what must be true at the end. This page is eno
 | 6 | [Screens](#step-6-screens) | Component tests, then seen on screen | done |
 | 7 | [The full readings and the limit](#step-7-the-full-readings) | Every row of the table of readings is filled in | done |
 | 8 | [The offer](#step-8-the-offer) | Seen on screen, and a browser that did not opt in stores nothing | done |
-| 9 | [The journey and the close](#step-9-the-journey-and-the-close) | 20 recorded runs and `bun run beep goals done offline-import-readiness` | todo |
+| 9 | [The journey and the close](#step-9-the-journey-and-the-close) | 20 recorded runs and `bun run beep goals done offline-import-readiness` | doing |
 
 ## Order
 

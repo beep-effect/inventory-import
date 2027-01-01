@@ -10,6 +10,10 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 
+import * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
+import { vi } from "vitest"
+
 import type { RefusedBecause, Request } from "@inventory/catalog-local/Draft"
 import { Command } from "@inventory/catalog-local/Draft"
 
@@ -33,19 +37,37 @@ export const refuses = (input: {
 
 /** What the page shows in the place of the draft, and what it says beside it. */
 export const seen = ({ runtime }: Tab) => {
-  const { localRegistry, view, View } = runtime
+  const { localRegistry, ownerAccess, view, View } = runtime
   const nothingSaid = { says: O.none<string>(), retry: false, lastSaveOnly: false }
   return View.$match(localRegistry.get(view), {
     Opening: () => ({ ...nothingSaid, page: "Opening" }),
     Locked: ({ problem }) => ({ ...nothingSaid, page: problem.reason }),
-    Workspace: ({ asks, draft, lastSaveOnly, message, retry }) => {
+    Workspace: ({ asks, draft, message, retry }) => {
       const withoutDraft = O.match(asks, { onNone: () => "File choice", onSome: () => "Question" })
       const page = O.match(draft, { onNone: () => withoutDraft, onSome: () => "Draft" })
+      const lastSaveOnly = O.isSome(draft) && localRegistry.get(ownerAccess) === "Reading"
       return { page, says: message, retry: O.isSome(retry), lastSaveOnly }
     }
   })
 }
 export const pageOf = (tab: Tab) => seen(tab).page
+
+/** The tab's page as it is drawn now, by the tab's own copy of the page's modules. */
+export const drawnBy = Effect.fnUntraced(function* ({ runtime }: Tab): Effect.fn.Return<string> {
+  const { localRegistry, view, View } = runtime
+  vi.stubGlobal("HTMLElement", class {})
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
+  const { RegistryContext } = yield* Effect.promise(() => import("@effect/atom-react"))
+  const { WorkspacePage } = yield* Effect.promise(() => import("../../../src/web/Offline/WorkspacePage.component.tsx"))
+  return View.$match(localRegistry.get(view), {
+    Opening: () => "",
+    Locked: () => "",
+    Workspace: (state) =>
+      ReactDOMServer.renderToStaticMarkup(
+        React.createElement(RegistryContext, { value: localRegistry }, React.createElement(WorkspacePage, { state }))
+      )
+  })
+})
 export const questionOf = ({ runtime }: Tab) =>
   runtime.View.$match(runtime.localRegistry.get(runtime.view), {
     Opening: () => O.none(),

@@ -44,7 +44,8 @@ describe("the first message to the private worker", () => {
     ["Serve with the feed", Start.cases.Serve.make({ enrollment, feed: true })],
     ["Serve as a member who may share", Start.cases.Serve.make({ enrollment, sharesAs: O.some("ada/north") })],
     ["WriteProbe", Start.cases.WriteProbe.make({ enrollment })],
-    ["ReadProbe", Start.cases.ReadProbe.make({ enrollment })]
+    ["ReadProbe", Start.cases.ReadProbe.make({ enrollment })],
+    ["LastSaveProbe", Start.cases.LastSaveProbe.make({ enrollment })]
   ])("%s arrives as the page made it", (_name, start) => {
     expect(received(start)).toStrictEqual([O.some(start)])
   })

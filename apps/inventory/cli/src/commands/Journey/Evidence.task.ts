@@ -39,6 +39,19 @@ export const shownDialog = (page: Page) =>
   ).pipe(Effect.asVoid)
 
 /**
+ * What a run was made of, so that its folder alone says which code ran.
+ *
+ * @category models
+ */
+export interface Ran {
+  readonly commit: string
+  /** Whether git named no changed and no new file as the run began. */
+  readonly cleanTree: boolean
+  readonly chromium: string
+  readonly startedAt: string
+}
+
+/**
  * Update the last completed step before starting another browser operation.
  *
  * @category models
@@ -47,20 +60,23 @@ export type Checkpoint = (name: string) => Effect.Effect<void, JourneyFailed>
 
 /**
  * Leave an interrupted record until the normal verdict replaces it. On failure use the last completed
- * checkpoint even if the failed operation was itself a screenshot.
+ * checkpoint even if the failed operation was itself a screenshot. A run that names what ran keeps it in each record.
  *
  * @category programs
  */
-export const beginEvidence = Effect.fn("journey.beginEvidence")(function* (
-  folder: string
-): Effect.fn.Return<Checkpoint, JourneyFailed, FileSystem.FileSystem | Scope.Scope> {
+export const beginEvidence = Effect.fn("journey.beginEvidence")(function* (input: {
+  readonly folder: string
+  readonly ran: O.Option<Ran>
+}): Effect.fn.Return<Checkpoint, JourneyFailed, FileSystem.FileSystem | Scope.Scope> {
+  const { folder, ran } = input
   const fs = yield* FileSystem.FileSystem
   let lastStep = "Evidence directory created"
   const write = Effect.fnUntraced(function* (input: {
     readonly verdict: string
     readonly reason: string
   }): Effect.fn.Return<void, JourneyFailed> {
-    const record = Formatter.formatJson({ ...input, lastStep }, { space: 2 })
+    const named = O.match(ran, { onNone: () => ({}), onSome: (ran) => ({ ran }) })
+    const record = Formatter.formatJson({ ...input, lastStep, ...named }, { space: 2 })
     yield* fs.writeFileString(`${folder}/record.json`, record).pipe(JourneyFailed.mapError())
     yield* fs
       .writeFileString(`${folder}/record.txt`, `${input.verdict}  ${input.reason}\nLast completed step: ${lastStep}\n`)

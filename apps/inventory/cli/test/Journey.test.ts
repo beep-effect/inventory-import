@@ -202,7 +202,7 @@ describe("journey, run through its command line", () => {
 
   for (const name of [
     ...["two-reviewers", "take-back-kept", "import-series", "ui-verification", "offline-import-draft"],
-    ...["inventory-comparison-feed", "offline-import-sharing"]
+    ...["inventory-comparison-feed", "offline-import-readiness", "offline-import-sharing"]
   ]) {
     it.effect(
       `${name} refuses a missing browser before starting a stack`,
@@ -291,7 +291,7 @@ it.effect(
     for (const label of ["Review", "Import confirmation submitted", "Ready to check pending recovery"]) {
       const folder = yield* runEvidence(root)
       const error = StepThrew.fromCause("secret-from-browser")
-      const failed = beginEvidence(folder).pipe(
+      const failed = beginEvidence({ folder, ran: O.none() }).pipe(
         Effect.flatMap((mark) => mark(label)),
         Effect.andThen(Effect.fail(error)),
         Effect.scoped,
@@ -309,7 +309,8 @@ it.effect(
     }
     const folder = yield* runEvidence(root)
     const said = yield* TestConsole.make
-    const interrupted = yield* beginEvidence(folder).pipe(
+    const ran = { commit: "0123abcd", cleanTree: false, chromium: "Chromium 1", startedAt: "2026-01-01T00:00:00.000Z" }
+    const interrupted = yield* beginEvidence({ folder, ran: O.some(ran) }).pipe(
       Effect.flatMap((mark) => mark("Confirmation dialog")),
       Effect.andThen(Effect.interrupt),
       Effect.scoped,
@@ -320,6 +321,9 @@ it.effect(
     const record = yield* fs.readFileString(`${folder}/record.json`)
     expect(record).toContain("INTERRUPTED")
     expect(record).toContain("Confirmation dialog")
+    // A run that somebody cut off still says which code it ran.
+    expect(record).toContain('"commit": "0123abcd"')
+    expect(record).toContain('"cleanTree": false')
     const errors = yield* said.errorLines
     expect(errors).toEqual(["Cut off after this step: Confirmation dialog"])
   }, built(NodeServices.layer))
@@ -334,7 +338,7 @@ it.effect(
   > {
     const fs = yield* FileSystem.FileSystem
     const folder = yield* fs.makeTempDirectoryScoped()
-    yield* beginEvidence(folder)
+    yield* beginEvidence({ folder, ran: O.none() })
     const summary = folder + "/record.txt"
     const record = folder + "/record.json"
     const input = { folder, json: '{"verdict":"PASS"}', report: "Private CSV rehearsal" }

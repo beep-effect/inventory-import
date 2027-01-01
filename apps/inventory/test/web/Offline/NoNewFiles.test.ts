@@ -28,7 +28,7 @@ const drawn = Effect.gen(function* (): Effect.gen.Return<() => void, never, Scop
   const deadline = yield* DateTime.now
   const access = { row, deadline, editable: true, paused: false, feed: false, noNewFiles: true }
   const nothing = { asks: O.none(), draft: O.none(), message: O.none(), retry: O.none() }
-  const state = View.Workspace({ access, ...nothing, lastSaveOnly: false, busy: false })
+  const state = View.Workspace({ access, ...nothing, busy: false })
   const root = ReactDOMClient.createRoot(document.body.appendChild(document.createElement("div")))
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {

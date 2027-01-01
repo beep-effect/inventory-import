@@ -6,13 +6,14 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { Database, DatabaseFailure } from "@beep/pglite/Database"
 
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
@@ -101,6 +102,49 @@ export const stageEdited = Effect.fnUntraced(function* (
   const source = yield* file
   yield* runDraft(Command.cases.Stage.make({ source }))
   yield* runDraft(typesQuantity({ revision: 0, value: "3999" }))
+  const { draft } = yield* runDraft(Command.cases.Read.make({}))
+  return draft
+})
+
+/** The same file under a heading for the SKU that says nothing, so it waits for a match before Review. */
+const unmatchedSource = Source.decodeEffect({
+  id: draftId,
+  start: {
+    ...start,
+    head: {
+      ...start.head,
+      columns: A.map(start.head.columns, (column) => (column.index === 0 ? { ...column, label: "Column 1" } : column))
+    }
+  },
+  chunks
+})
+
+/** Says that a field is read from a column of the file, counted from zero. */
+const matches = (input: {
+  readonly revision: number
+  readonly field: MappingChoice["field"]
+  readonly column: number
+}) =>
+  Command.cases.Apply.make({
+    id: draftId,
+    revision: input.revision,
+    change: Change.cases.Match.make({
+      choice: MappingChoice.make({ field: input.field, column: O.some(input.column), by: "Person", at: 1 })
+    })
+  })
+
+/**
+ * Saves a CSV with every kind of choice a private file can hold: a match, two edits and an Undo of the last one, which
+ * leaves it for Redo. Returns the draft as it is stored.
+ */
+export const stageChoices = Effect.gen(function* () {
+  const source = yield* unmatchedSource
+  yield* runDraft(Command.cases.Stage.make({ source }))
+  yield* runDraft(matches({ revision: 0, field: "sku", column: 0 }))
+  yield* runDraft(Command.cases.Continue.make({ id: draftId, revision: 1 }))
+  yield* runDraft(typesQuantity({ revision: 2, value: "3999" }))
+  yield* runDraft(typesQuantity({ revision: 3, value: "4001" }))
+  yield* runDraft(Command.cases.Undo.make({ id: draftId, revision: 4 }))
   const { draft } = yield* runDraft(Command.cases.Read.make({}))
   return draft
 })
