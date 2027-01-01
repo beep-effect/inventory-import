@@ -723,7 +723,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow" }),
     reach: profiled("slow"),
-    weight: 115, // From the hosted times of its slow tests.
+    weight: 140, // Median of nine forced hosted runs, which took 107 to 181.
     alone: O.none(),
     replay: O.some(18)
   }),
