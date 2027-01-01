@@ -137,6 +137,7 @@ import {
   asksAgainAfter,
   followHistoryOf,
   heardBeside,
+  keptBeside,
   offeredHistoryOf,
   savedBeside,
   waitsAtMost
@@ -1538,6 +1539,10 @@ const dispatch = ({
 
 const isBeingSaved = ReviewActEntry.isAnyOf(["Waiting", "Sent"])
 
+/** The change of the newest saved act a queue holds, or 0 where it holds none that changed something. */
+const newestSavedIn = (queue: Queue): number =>
+  A.reduce(A.filter(queue, ReviewActEntry.guards.Saved), 0, (newest, { change }) => Math.max(newest, change))
+
 /**
  * Whether an act of this tab is not yet answered, as its follower sees the queue. Read from here and not from the queue,
  * so that looking at the history alone keeps nothing in the browser.
@@ -1582,9 +1587,14 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
       get.mount(importReviewOf(id).back)
       get.mount(askedUntilReadBack(id))
       get.mount(followHistoryOf(id))
-      get.subscribe(keptQueue(id), (queue) => get.registry.set(isSavingOf(id), A.some(queue, isBeingSaved)), {
-        immediate: true
-      })
+      get.subscribe(
+        keptQueue(id),
+        (queue) => {
+          keptBeside({ registry: get.registry, id, change: newestSavedIn(queue) })
+          get.registry.set(isSavingOf(id), A.some(queue, isBeingSaved))
+        },
+        { immediate: true }
+      )
       get.mount(groupsMoved(id).back)
     }),
     0
