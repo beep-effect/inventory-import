@@ -394,7 +394,7 @@ describe("the cells that keep their text", () => {
       table,
       A.map(picked, (choice) => [choice])
     )
-    const given = blankedOf({ table, columnsAt, texts: ["Kept", "Kept"], stock: [] })
+    const given = blankedOf({ table, columnsAt, texts: ["Kept", "Kept", "Kept"], stock: [] })
     expect(A.map(given.rows, ({ cells }) => cells)).toEqual([
       [cellOf("AAA-0001"), "Filled", cellOf("BIN-0001"), "Filled"]
     ])
