@@ -57,7 +57,8 @@ import {
   importRemoved,
   keptWords,
   nextFileNote,
-  noNewFilesNote
+  noNewFilesNote,
+  noRoomToSave
 } from "./SharedWords.data.ts"
 import { savedSentence, sharingSentence, staysOnline, staysPrivate } from "./SharedWords.rules.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
@@ -68,7 +69,7 @@ type Saving = Workspace & { readonly shared: O.Option<SharedDraft>; readonly noR
 
 /** What a device without room says. A change that waits for its retry is on screen too, so that is no last save. */
 const noRoomNote = ({ retry }: Pick<Workspace, "retry">) =>
-  `This device has no room to save. ${O.isSome(retry) ? "" : "This is your last save. "}Free some space, then retry.`
+  `${noRoomToSave} ${O.isSome(retry) ? "" : "This is your last save. "}Free some space, then retry.`
 
 /** The words of a save that was refused for want of room. They name the way on themselves. */
 const refusedForRoom = OfflineRefusal.explain(OfflineRefusal.make({ reason: "Save" }))

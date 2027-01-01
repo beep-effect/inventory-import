@@ -14,6 +14,7 @@ import { Button } from "@inventory/ui/components/button"
 
 import { Deadline } from "./Deadline.component.tsx"
 import type { Preparation } from "./Enrollment.browser.ts"
+import { noRoomToSave, savedWorkOpen } from "./SharedWords.data.ts"
 import { OfflineRefusal } from "./values/OfflineRefusal.value.ts"
 
 /**
@@ -25,6 +26,17 @@ export interface PrepareActionProps {
   readonly member: MemberKey
   readonly label: string
   readonly request: Atom.AtomResultFn<MemberKey, Preparation, OfflineRefusal>
+}
+
+/** A browser without room shows what it keeps and saves nothing new, so it is not called ready. */
+function Standing({ saves }: Pick<Preparation, "saves">) {
+  const isReady = saves === "Writing"
+  return (
+    <>
+      <h2 className="text-lg font-semibold">{isReady ? "Ready for offline import" : savedWorkOpen}</h2>
+      {isReady ? null : <p>{noRoomToSave}</p>}
+    </>
+  )
 }
 
 /**
@@ -40,7 +52,7 @@ export function PrepareAction({ label, member, request }: PrepareActionProps) {
   if (AsyncResult.isSuccess(status) && status.value.access.row.member === member)
     return (
       <div className="flex w-full flex-col items-start gap-3 rounded-lg bg-muted p-5" role="status">
-        <h2 className="text-lg font-semibold">Ready for offline import</h2>
+        <Standing saves={status.value.saves} />
         <p>
           Access ends <Deadline at={status.value.access.deadline} />.
         </p>

@@ -24,6 +24,7 @@ import type { UnopenedBecause } from "@inventory/catalog-local/Draft"
 import { Enrollment, Start } from "@inventory/catalog-local/Draft"
 import { MemberKey } from "@inventory/kernel/Member"
 
+import type { Preparation } from "../../../src/web/Offline/Enrollment.browser.ts"
 import { indexKey } from "../../../src/web/Offline/Index.data.ts"
 import type { Access } from "../../../src/web/Offline/Permission.browser.ts"
 import { OfflineIndex } from "../../../src/web/Offline/values/OfflineIndex.value.ts"
@@ -370,16 +371,38 @@ it.live(
   })
 )
 
-// Breaks when Prepare, pressed again on a full disk, locks the work this browser already keeps.
-it.live(
-  "keeps the last save open where it is prepared again without room to write",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, OfflineRefusal> {
+// Breaks when Prepare, pressed again on a full disk, locks what this browser already keeps. A workbook whose question for
+// a sheet waits has a kept file and no draft yet.
+it.live.each<{ readonly keeps: string; readonly left: (row: Prepared) => Prepared["revision"] }>([
+  { keeps: "a draft", left: ({ revision }) => revision },
+  { keeps: "a file with an open question", left: O.none }
+])(
+  "keeps $keeps open where it is prepared again without room to write",
+  Effect.fnUntraced(function* ({ left }): Effect.fn.Return<void, OfflineRefusal> {
     const browser = yield* preparedBrowser
     const { device } = browser
+    yield* device.amend((row) => Prepared.make(Struct.assign(row, { revision: left(row) })))
     withoutRoom(browser)
     const { access } = yield* browser.prepare({ member, view })
     expect(access.row.file).toEqual(O.some(device.draftId))
     expect(O.map(device.row(), ({ locked }) => locked)).toEqual(O.some(false))
+  })
+)
+
+// Breaks when the page cannot tell a browser that keeps new work from one that only shows the last save.
+it.live.each<{
+  readonly press: string
+  readonly run: (browser: Browser) => Effect.Effect<Preparation, OfflineRefusal>
+}>([
+  { press: "a preparation", run: ({ prepare }) => prepare({ member, view }) },
+  { press: "an update", run: ({ renew }) => renew(member) }
+])(
+  "says whether $press found room to write",
+  Effect.fnUntraced(function* ({ run }): Effect.fn.Return<void, OfflineRefusal> {
+    const browser = yield* preparedBrowser
+    expect((yield* run(browser)).saves).toBe("Writing")
+    withoutRoom(browser)
+    expect((yield* run(browser)).saves).toBe("Reading")
   })
 )
 

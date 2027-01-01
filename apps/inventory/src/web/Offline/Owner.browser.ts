@@ -67,7 +67,8 @@ const reasonIn = (event: MessageEvent<unknown>) =>
  *
  * A browser that was prepared before may have no room to write another nonce. With `acceptsLastSave`, a write that the
  * storage refused is followed by one proof that only reads: the work opens, and holds the nonce of an earlier proof.
- * The permission is asked before that second proof, so that somebody who lost it is told at once.
+ * The permission is asked before that second proof, so that somebody who lost it is told at once. The answer names the
+ * proof that passed: "Writing" where the browser keeps new work, "Reading" where it only shows the last save.
  *
  * **Gotchas**
  *
@@ -75,11 +76,11 @@ const reasonIn = (event: MessageEvent<unknown>) =>
  *
  * @category programs
  */
-export const proveStorage = (input: {
+export const proveStorage = Effect.fn("Offline.proveStorage")(function* (input: {
   readonly enrollment: Enrollment
   readonly permission: Effect.Effect<void, OfflineRefusal>
   readonly acceptsLastSave: boolean
-}) => {
+}): Effect.fn.Return<OwnerAccess, OfflineRefusal> {
   const run = (start: Start) =>
     Effect.callback<void, OfflineRefusal>((resume) => {
       const opened = candidate(start)
@@ -108,15 +109,17 @@ export const proveStorage = (input: {
       return Effect.sync(() => worker.terminate())
     }).pipe(Effect.timeoutOrElse({ duration: "40 seconds", orElse: () => Effect.fail(unproven()) }))
   const { acceptsLastSave, enrollment, permission } = input
-  return run(Start.cases.WriteProbe.make({ enrollment })).pipe(
-    Effect.as(Start.cases.ReadProbe.make({ enrollment })),
+  const saves = yield* run(Start.cases.WriteProbe.make({ enrollment })).pipe(
+    Effect.as<OwnerAccess>("Writing"),
     Effect.catchIf(
       ({ reason }) => acceptsLastSave && reason === "Storage",
-      () => permission.pipe(Effect.as(Start.cases.LastSaveProbe.make({ enrollment })))
-    ),
-    Effect.flatMap(run)
+      () => permission.pipe(Effect.as<OwnerAccess>("Reading"))
+    )
   )
-}
+  const probe = saves === "Writing" ? Start.cases.ReadProbe : Start.cases.LastSaveProbe
+  yield* run(probe.make({ enrollment }))
+  return saves
+})
 
 /**
  * A scoped request id is kept by the page until the save or refusal is reconciled.
