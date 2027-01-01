@@ -164,10 +164,10 @@ CI keeps its checks and the orchestrator sends red job lines to the
   The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for eleven groups
   selected by `--part`. They cover the CLI (`rest-longest`), the catalog's domain (`rest-catalog-domain`), drivers
   without `@beep/github-actions` and with `@beep/epistemics` (`rest-drivers`), the other modeling packages with three
-  packages moved from `rest-others` (`rest-modeling-heavy` and `rest-modeling`), the documentation site
-  (`rest-docs`), the app alone but for its page's tests (`rest-app`), its longest companions with `@beep/github-actions`
-  (`rest-app-companions`), the agent record (`rest-agent-record`), five short packages (`rest-short`) and the remaining
-  packages (`rest-others`). A change that
+  packages moved from `rest-others` (`rest-modeling`), the slowest modeling packages with four more moved from it
+  (`rest-modeling-heavy`), the documentation site (`rest-docs`), the app alone but for its page's tests (`rest-app`),
+  its longest companions with `@beep/github-actions` (`rest-app-companions`), the agent record (`rest-agent-record`),
+  five short packages (`rest-short`) and the remaining packages (`rest-others`). A change that
   reaches the fast tests of the agent record, the model app, the patches or the review region, or of the client, the
   vocabulary or the catalog's contract, also runs `rest-app`'s, so the `UiVerification` step runs for it.
   The app's fast tests are two sets: `test` holds the files that share the modules a worker has loaded, and
