@@ -27,6 +27,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import {
   answeredFloor,
+  begunNoStep,
   ceilingProblems,
   censusLines,
   censusOf,
@@ -41,6 +42,7 @@ import {
   spanQuery,
   toMeasure
 } from "../src/commands/Ci/Census.rules.ts"
+import type { Conclusion } from "../src/commands/Ci/Census.schema.ts"
 import { Census, CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { census, censusIn, ghAtOnce, jobsOfListed, listedWindow, runsWithJobs } from "../src/commands/Ci/Census.task.ts"
 import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
@@ -490,6 +492,85 @@ describe("the ceiling on a job's work", () => {
     expect(notStartedOn(neverHeld)).toEqual(["merge_group: not started in this window, so not judged: The reasoner."])
   })
 
+  it("names a job cancelled on its runner before a step began, with its run, and does not judge it", () => {
+    const reasoner = "Fleet / The reasoner"
+    const beside = (fields: { readonly conclusion: Conclusion; readonly begun?: boolean }) =>
+      besideMerges(whole)((index) =>
+        index === 0
+          ? [
+              jobOf({
+                name: reasoner,
+                made: "2026-12-01T00:59:00Z",
+                started: "2026-12-01T01:00:00Z",
+                completed: "2026-12-01T01:05:01Z",
+                ...fields
+              })
+            ]
+          : [took(reasoner)]
+      )
+    const namedOn = (day: ReturnType<typeof dayOf>) => begunNoStep(censusOf({ workflow: "ci.yml", span, ...day }))
+    const over =
+      "merge_group: The reasoner was cancelled after 301 s on its runner, more than 300 s, so it takes longer than that."
+    const idle = beside({ conclusion: "cancelled", begun: false })
+    expect(problems(idle)).toEqual([])
+    expect(namedOn(idle)).toEqual([
+      "merge_group: cancelled on a runner before a step began, so not judged: The reasoner (run 11000, 301 s)."
+    ])
+    expect(slowestOn(idle)).toEqual([
+      "merge_group: judged by the slowest run, with fewer than 20 measured (measured runs, slowest): The reasoner (19 of 19 started, 60 s)."
+    ])
+    // Once a step began it is judged, and so is a job an older cache says nothing about.
+    expect(problems(beside({ conclusion: "cancelled", begun: true }))).toEqual([over])
+    expect(problems(beside({ conclusion: "cancelled" }))).toEqual([over])
+    expect(namedOn(beside({ conclusion: "cancelled", begun: true }))).toEqual([])
+    expect(namedOn(beside({ conclusion: "cancelled" }))).toEqual([])
+  })
+
+  it("judges a job that failed or timed out before a step began", () => {
+    const ended = (conclusion: Conclusion) =>
+      besideMerges(whole)((index) =>
+        index < 2
+          ? [
+              jobOf({
+                name: "Fleet / The reasoner",
+                started: "2026-12-01T01:00:00Z",
+                completed: "2026-12-01T01:05:01Z",
+                conclusion,
+                begun: false
+              })
+            ]
+          : [took("Fleet / The reasoner")]
+      )
+    A.forEach(["failure", "timed_out"] satisfies ReadonlyArray<Conclusion>, (conclusion) => {
+      expect(problems(ended(conclusion))).toEqual([
+        "merge_group: The reasoner takes 301 s at p95 over 20 runs, more than 300 s."
+      ])
+      expect(begunNoStep(censusOf({ workflow: "ci.yml", span, ...ended(conclusion) }))).toEqual([])
+    })
+  })
+
+  it("names a job every run cancelled before a step began once, not as never started", () => {
+    const never = besideMerges(whole)((index) =>
+      index < 2
+        ? [
+            jobOf({
+              name: "Fleet / The reasoner",
+              made: "2026-12-01T00:59:00Z",
+              started: "2026-12-01T01:00:00Z",
+              completed: "2026-12-01T01:00:10Z",
+              conclusion: "cancelled",
+              begun: false
+            })
+          ]
+        : A.empty()
+    )
+    expect(problems(never)).toEqual([])
+    expect(notStartedOn(never)).toEqual([])
+    expect(begunNoStep(censusOf({ workflow: "ci.yml", span, ...never }))).toEqual([
+      "merge_group: cancelled on a runner before a step began, so not judged: The reasoner (run 11000, 10 s; run 11001, 10 s)."
+    ])
+  })
+
   it("names a job that ran every time and never gave its times", () => {
     const untimed = besideMerges(whole)(() => [jobOf({ name: "Fleet / The reasoner" })])
     expect(problems(untimed)).toEqual([
@@ -550,6 +631,25 @@ layer(TestConsole.layer)("the ceiling through the command's program", (it) => {
       expect(A.last(passed)).toEqual(
         O.some("Every job's work is at or under 300 s at p95 on each event that starts it.")
       )
+      const passing = twenty(299)
+      const beganNoStep = besideMerges(passing)((index) =>
+        index === 0
+          ? [
+              jobOf({
+                name: "Not held",
+                made: "2026-12-01T00:59:00Z",
+                started: "2026-12-01T01:00:00Z",
+                completed: "2026-12-01T01:05:01Z",
+                conclusion: "cancelled",
+                begun: false
+              })
+            ]
+          : [jobOf({ name: "Not held", started: "2026-12-01T01:00:00Z", completed: "2026-12-01T01:01:00Z" })]
+      )
+      yield* judged(beganNoStep)(O.none())
+      const listed = yield* Effect.map(TestConsole.logLines, A.map(String))
+      expect(A.some(listed, Str.includes("so not judged: Not held (run "))).toBe(true)
+      expect(A.last(listed)).toEqual(A.last(passed))
       const failed = yield* O.none().pipe(judged(twenty(420)), Effect.flip)
       expect(CheckFailed.is(failed)).toBe(true)
       const said = yield* TestConsole.errorLines

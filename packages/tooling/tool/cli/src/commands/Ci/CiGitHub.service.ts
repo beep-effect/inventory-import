@@ -571,6 +571,13 @@ class LabelsDocument extends S.Opaque<LabelsDocument, { readonly brand: unique s
   )
 }
 
+/**
+ * A page of jobs as one line of JSON, each job with whether a step of it began in place of a list to read. A job without
+ * a list of steps is left without an answer.
+ */
+const jobsPageQuery =
+  ".jobs |= map(if .steps == null then . else .began_step = any(.steps[]; .started_at != null) end) | tojson"
+
 /** The real GitHub over a cache of attempts' jobs given to it. */
 const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Layer.effect(
   CiGitHub,
@@ -587,7 +594,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
     }): Effect.fn.Return<ReadonlyArray<WorkflowJob>, RepoError> {
       const said = yield* gh({
         step: read.step,
-        args: ["api", "-X", "GET", read.path, "-f", "per_page=100", "--paginate", "--jq", "tojson"],
+        args: ["api", "-X", "GET", read.path, "-f", "per_page=100", "--paginate", "--jq", jobsPageQuery],
         stdin: ""
       })
       const pages = yield* Effect.forEach(
