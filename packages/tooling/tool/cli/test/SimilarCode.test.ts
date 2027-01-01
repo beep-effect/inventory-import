@@ -836,16 +836,18 @@ describe("ci similar-code", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const files = A.makeBy(sliceFiles * scanParts * 6, (index) => `f${Str.padStart(4, "0")(`${index}`)}.ts`)
       const { fallow } = fallowOver({ changed: [], listed: files, isCapped: () => false })
+      const slices = ["slice-000", "slice-008", "slice-016", "slice-024", "slice-032", "slice-040"]
+      const othersDone = json({ slices, done: A.filter(slices, (name) => name !== "slice-008") })
       const running = yield* Ref.make(0)
       const counts = yield* Ref.make<ReadonlyArray<number>>([])
       const records = yield* Ref.make<ReadonlyArray<string>>([])
       const fourRun = yield* Deferred.make<void>()
-      const fifthEnded = yield* Deferred.make<void>()
-      // The second slice ends last: after the fifth, which starts only once another has made room for it.
+      const othersRecorded = yield* Deferred.make<void>()
+      // The second slice ends last: only once the record holds every other.
       const held = (args: ReadonlyArray<string>) =>
         A.contains(args, "out/slice-000.json")
           ? Effect.void
-          : Deferred.await(A.contains(args, "out/slice-008.json") ? fifthEnded : fourRun)
+          : Deferred.await(A.contains(args, "out/slice-008.json") ? othersRecorded : fourRun)
       const counted = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const now = yield* Ref.updateAndGet(running, Num.increment)
         yield* Ref.update(counts, A.append(now))
@@ -864,23 +866,22 @@ describe("ci similar-code", () => {
                   ? counted().pipe(
                       Effect.andThen(held(args)),
                       Effect.andThen(over.run(tool, args)),
-                      Effect.tap(() => Ref.update(running, Num.decrement)),
-                      Effect.tap(() =>
-                        A.contains(args, "out/slice-040.json") ? Deferred.succeed(fifthEnded, undefined) : Effect.void
-                      )
+                      Effect.tap(() => Ref.update(running, Num.decrement))
                     )
                   : over.run(tool, args)
             ),
             write: dual(2, (file: string, text: string) =>
               Ref.update(records, (before) =>
                 Str.endsWith(scanRecordFile)(file) ? A.append(before, text) : before
-              ).pipe(Effect.andThen(over.write(file, text)))
+              ).pipe(
+                Effect.andThen(over.write(file, text)),
+                Effect.tap(() => (text === othersDone ? Deferred.succeed(othersRecorded, undefined) : Effect.void))
+              )
             )
           })
           return yield* similarCodeFullStep({ dir: "out", part: O.some(1) }).pipe(Effect.provideService(Repo, watched))
         })
       )
-      const slices = ["slice-000", "slice-008", "slice-016", "slice-024", "slice-032", "slice-040"]
       expect(kept).toEqual(A.map(slices, (name) => `out/${name}.json`))
       const atOnce = yield* Ref.get(counts)
       expect(A.take(atOnce, 5)).toEqual([1, 1, 2, 3, 4])
@@ -888,10 +889,7 @@ describe("ci similar-code", () => {
       const written = yield* Ref.get(records)
       expect(written).toHaveLength(slices.length + 1)
       expect(A.take(written, 2)).toEqual([json({ slices, done: [] }), json({ slices, done: ["slice-000"] })])
-      expect(A.takeRight(written, 2)).toEqual([
-        json({ slices, done: A.filter(slices, (name) => name !== "slice-008") }),
-        json({ slices, done: slices })
-      ])
+      expect(A.takeRight(written, 2)).toEqual([othersDone, json({ slices, done: slices })])
     })
   )
 

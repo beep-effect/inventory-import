@@ -71,6 +71,22 @@ const damaged = RefusedFile.make({
   sheets: O.none()
 })
 const refusalWords = O.some("The workbook is damaged. Save it again. Then choose the file again.")
+describe("a tab that a test closes", () => {
+  // Breaks when a closed tab keeps its registry: an atom let go later finds no `window` and fails whichever test runs.
+  it.live(
+    "leaves no atom to be let go after its window is gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* openDevice()
+      const tab = yield* openTab({ online: false })
+      yield* tab.opened
+      const { localRegistry } = tab.runtime
+      expect(localRegistry.getNodes().size).toBeGreaterThan(0)
+      closeTabs()
+      expect(localRegistry.getNodes().size).toBe(0)
+    })
+  )
+})
+
 describe("saved work that cannot be opened", () => {
   // Breaks when the worker's reason is dropped: every one of them would read as a disk without space.
   it.live.each<{ readonly because: UnopenedBecause; readonly page: OfflineRefusal["reason"] }>([

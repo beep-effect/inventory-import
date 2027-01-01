@@ -866,13 +866,14 @@ export const openDevice = Effect.fnUntraced(function* (input?: {
   return opened
 })
 
-const openPages: Array<EventTarget> = []
+const closings: Array<() => void> = []
 
-/** Closes every tab a test left open, so that an answer that comes late changes nothing in the next test's browser. */
-export const closeTabs = (): void =>
-  A.forEach(openPages.splice(0), (page) => {
-    page.dispatchEvent(new Event("pagehide"))
-  })
+/**
+ * Closes every tab a test left open, so that an answer that comes late changes nothing in the next test's browser. Its
+ * registry goes too, while the test's `window` still stands: a registry left behind lets its atoms go 400 ms later, and
+ * their listeners are then taken off a `window` that is no longer there.
+ */
+export const closeTabs = (): void => A.forEach(closings.splice(0), (close) => close())
 
 /** Opens a tab on the device, or reloads one: `online` as the browser says it is. */
 export const openTab = Effect.fnUntraced(function* (input: { readonly online: boolean }): Effect.fn.Return<Tab> {
@@ -907,7 +908,10 @@ export const openTab = Effect.fnUntraced(function* (input: { readonly online: bo
       return 0
     }
   })
-  openPages.push(page)
+  closings.push(() => {
+    page.dispatchEvent(new Event("pagehide"))
+    runtime.localRegistry.dispose()
+  })
   // Only this tab's start sees its own window. Everything after it shares the device's.
   const shared = window
   vi.stubGlobal("window", page)
