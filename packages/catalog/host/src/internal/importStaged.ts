@@ -18,6 +18,7 @@ import type { StagedRow } from "@inventory/catalog-contract/Staging/values/Stage
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
+import { rowsJsonOf, tableJsonOf } from "@inventory/catalog-domain/Staging/TableJson.rules"
 import { DecodedTable } from "@inventory/catalog-domain/Staging/values/DecodedTable.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -35,11 +36,31 @@ import { storageRefused } from "./storage.ts"
  */
 export const stagedOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit & Pick<ImportReads, "findDecisions">
-): Effect.fn.Return<Pick<ImportStoreShape, "table" | "decisions">, never, Drizzle> {
+): Effect.fn.Return<Pick<ImportStoreShape, "table" | "tableJson" | "decisions">, never, Drizzle> {
   const { Scope, batch, findDecisions } = deps
   const pieces = yield* stagedPieces
 
   // -- The staged file and its draft ---------------------------------------------------------------------
+
+  /** Reads the draft's rows a range at a time and keeps what `of` makes of each. */
+  const readStored = Effect.fnUntraced(function* <Kept>(input: {
+    readonly draft: Draft
+    readonly organizationId: OrganizationId
+    readonly of: (rows: ReadonlyArray<StagedRow>) => Effect.Effect<Kept, S.SchemaError>
+  }): Effect.fn.Return<ReadonlyArray<Kept>, S.SchemaError | D1Error | StorageUnavailable> {
+    const { draft, organizationId, of } = input
+    const asked = ImportScope.make({ organizationId, importId: draft.id })
+    const look = Effect.fnUntraced(function* (
+      earlier: EarlierList
+    ): Effect.fn.Return<ReadonlyArray<Kept>, S.SchemaError | D1Error | StorageUnavailable | PiecesMoved> {
+      const [listed] = yield* batch([pieces.stored.list(asked)])
+      // The import was removed after its draft was read. A draft that counts no row may have no piece.
+      const removed = A.isReadonlyArrayEmpty(listed) && draft.rowCount > 0
+      if (removed) return yield* StorageUnavailable.make({ during: "Read" })
+      return yield* pieces.stored.read({ asked, pieces: listed, earlier, of })
+    })
+    return yield* lookedAgain(look)
+  })
 
   const table: ImportStoreShape["table"] = dual(
     2,
@@ -49,23 +70,25 @@ export const stagedOf = Effect.fnUntraced(function* (
         organizationId: OrganizationId
       ): Effect.fn.Return<StagedTable, S.SchemaError | D1Error | StorageUnavailable> {
         const head = yield* Draft.stagedHead(draft)
-        const asked = ImportScope.make({ organizationId, importId: draft.id })
-        const look = Effect.fnUntraced(function* (
-          earlier: EarlierList
-        ): Effect.fn.Return<
-          ReadonlyArray<ReadonlyArray<StagedRow>>,
-          S.SchemaError | D1Error | StorageUnavailable | PiecesMoved
-        > {
-          const [listed] = yield* batch([pieces.stored.list(asked)])
-          // The import was removed after its draft was read. A draft that counts no row may have no piece.
-          const removed = A.isReadonlyArrayEmpty(listed) && draft.rowCount > 0
-          if (removed) return yield* StorageUnavailable.make({ during: "Read" })
-          return yield* pieces.stored.read({ asked, pieces: listed, earlier, of: (rows) => rows })
-        })
-        const ranges = yield* lookedAgain(look)
+        const ranges = yield* readStored({ draft, organizationId, of: Effect.succeed })
         return DecodedTable.make(Struct.assign(head, { rows: A.flatten(ranges) }))
       },
       storageRefused({ step: "Imports.table", during: "Read" })
+    )
+  )
+
+  const tableJson: ImportStoreShape["tableJson"] = dual(
+    2,
+    Effect.fn("Imports.tableJson")(
+      function* (
+        draft: Draft,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<ReadonlyArray<Uint8Array>, S.SchemaError | D1Error | StorageUnavailable> {
+        const head = yield* Draft.stagedHead(draft)
+        const ranges = yield* readStored({ draft, organizationId, of: rowsJsonOf })
+        return yield* tableJsonOf({ head, ranges })
+      },
+      storageRefused({ step: "Imports.tableJson", during: "Read" })
     )
   )
 
@@ -83,5 +106,5 @@ export const stagedOf = Effect.fnUntraced(function* (
     )
   )
 
-  return { table, decisions }
+  return { table, tableJson, decisions }
 })

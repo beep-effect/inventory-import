@@ -104,6 +104,7 @@ const BreakingStore = Layer.effect(
     const decisions: ImportStoreShape["decisions"] = inner.decisions
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const table: ImportStoreShape["table"] = inner.table
+    const tableJson: ImportStoreShape["tableJson"] = inner.tableJson
     const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
     const items: ImportStoreShape["items"] = inner.items
     return ImportStore.of({
@@ -121,6 +122,7 @@ const BreakingStore = Layer.effect(
       choices,
       createdRows,
       table,
+      tableJson,
       storedAmong,
       items,
       failed

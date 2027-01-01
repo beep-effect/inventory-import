@@ -28,6 +28,7 @@ import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
 import { OpenDraft } from "../Import/values/OpenDraft.value.ts"
 import { SavedDecisionRow, StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
+import { rowsJsonOf, tableJsonOf } from "../Staging/TableJson.rules.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { ChoicesJson, createdRowsOf, sameDraft } from "./memoryState.ts"
 
@@ -38,7 +39,10 @@ import { ChoicesJson, createdRowsOf, sameDraft } from "./memoryState.ts"
  */
 export const memoryDrafts = ({
   ref
-}: Pick<TwinParts, "ref">): Pick<ImportStoreShape, "find" | "listOpen" | "decisions" | "choices" | "table"> => {
+}: Pick<TwinParts, "ref">): Pick<
+  ImportStoreShape,
+  "find" | "listOpen" | "decisions" | "choices" | "table" | "tableJson"
+> => {
   const find: ImportStoreShape["find"] = dual(2, (self: string, organizationId: OrganizationId) => {
     const perform: {
       (id: string): (organizationId: OrganizationId) => Effect.Effect<O.Option<Draft>>
@@ -129,5 +133,19 @@ export const memoryDrafts = ({
     )
     return perform(organizationId, self)
   })
-  return { find, listOpen, decisions, choices, table }
+  const writtenAsJson = Effect.fnUntraced(function* ({
+    draft,
+    rows
+  }: {
+    readonly draft: Draft
+    readonly rows: StagedTable["rows"]
+  }): Effect.fn.Return<ReadonlyArray<Uint8Array>, S.SchemaError> {
+    const head = yield* Draft.stagedHead(draft)
+    const range = yield* rowsJsonOf(rows)
+    return yield* tableJsonOf({ head, ranges: [range] })
+  }, ownValue("ImportStore.tableJson: the draft's file could not be written as JSON"))
+  const tableJson: ImportStoreShape["tableJson"] = dual(2, (self: Draft, organizationId: OrganizationId) =>
+    Effect.flatMap(table(self, organizationId), ({ rows }) => writtenAsJson({ draft: self, rows }))
+  )
+  return { find, listOpen, decisions, choices, table, tableJson }
 }

@@ -74,21 +74,25 @@ const listed = Effect.fnUntraced(function* (
   return { open: A.map(open.imports, ({ id }) => id), past: A.map(past, ({ id }) => id) }
 })
 
+/** The two reads of a file the store has. */
+type FileReads = Pick<ImportStoreShape, "table" | "tableJson">
+
 /** What the endpoints that read a file answer for a confirmed import, each asked while the store holds it. */
 const fileReadsWith = Effect.fnUntraced(function* (input: {
-  readonly table: ImportStoreShape["table"]
+  readonly reads: FileReads
   readonly holding: Effect.Effect<void>
   readonly id: ImportId
   readonly change: number
 }): Effect.fn.Return<ReadonlyArray<unknown>, never, Needs | ImportStore> {
   const held = yield* ImportStore
-  const store = ImportStore.of(Struct.assign(held, { table: input.table }))
+  const store = ImportStore.of(Struct.assign(held, input.reads))
   const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, store))
   const params = { id: input.id }
   const payload = DownloadRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), change: input.change })
   return yield* Effect.all(
     [
       Effect.andThen(input.holding, imports.table({ params })).pipe(as(marcus), Effect.result),
+      Effect.andThen(input.holding, imports.tableJson({ params })).pipe(as(marcus), Effect.result),
       Effect.andThen(input.holding, imports.download({ params, payload })).pipe(as(marcus), Effect.result)
     ],
     { concurrency: 1 }
@@ -103,6 +107,7 @@ const answersFor = ({ imports, id }: { readonly imports: Endpoints; readonly id:
     {
       get: imports.get({ params, query: { row: [] } }),
       table: imports.table({ params }),
+      tableJson: imports.tableJson({ params }),
       download: imports.download({ params, payload: DownloadRequest.make({ commandId, change: 0 }) }),
       commit: imports.commit({ params, payload: ConfirmRequest.make(confirmPress()) }),
       takeBack: imports.takeBack({ params, payload: takeBackPress() }),
@@ -176,7 +181,7 @@ layer(App, { buildPerTest: true })("an import the app holds no longer", (it) => 
     })
   )
 
-  // Breaks when `table` or `download` reads the file without `unlessRemoved`, or when the twin answers no rows for it.
+  // Breaks when `table`, `tableJson` or `download` reads the file without `unlessRemoved`, or when the twin answers no rows for it.
   it.effect(
     "is gone when it was removed after it was found and before its file was read, and a failed read stays one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, CatalogMemoryRef | ImportStore | Needs> {
@@ -186,20 +191,29 @@ layer(App, { buildPerTest: true })("an import the app holds no longer", (it) => 
       const found = yield* store.find(id, marcus.organizationId)
       const { change } = yield* Effect.fromOption(found).pipe(Effect.orDie)
       const unread = StorageUnavailable.make({ during: "Read" })
-      const failing: ImportStoreShape["table"] = dual(2, (_: Draft, __: OrganizationId) => Effect.fail(unread))
+      const fails = dual<
+        (organizationId: OrganizationId) => (draft: Draft) => Effect.Effect<never, StorageUnavailable>,
+        (draft: Draft, organizationId: OrganizationId) => Effect.Effect<never, StorageUnavailable>
+      >(2, () => Effect.fail(unread))
+      const failing: FileReads = { table: fails, tableJson: fails }
       const held = yield* Ref.get(memory)
       const asked = { id, change, holding: Ref.set(memory, held) }
-      const kept = yield* fileReadsWith({ ...asked, table: failing })
-      expect(kept).toEqual([Result.fail(unread), Result.fail(unread)])
+      const kept = yield* fileReadsWith({ ...asked, reads: failing })
+      expect(kept).toEqual([Result.fail(unread), Result.fail(unread), Result.fail(unread)])
 
       const removed = Ref.update(memory, (state) =>
         Struct.assign(state, { drafts: A.filter(state.drafts, ({ draft }) => draft.id !== id) })
       )
-      const racing: ImportStoreShape["table"] = dual(2, (draft: Draft, organizationId: OrganizationId) =>
-        Effect.andThen(removed, store.table(draft, organizationId))
-      )
-      const raced = yield* fileReadsWith({ ...asked, table: racing })
-      expect(raced).toEqual([gone, gone])
+      const racing: FileReads = {
+        table: dual(2, (draft: Draft, organizationId: OrganizationId) =>
+          Effect.andThen(removed, store.table(draft, organizationId))
+        ),
+        tableJson: dual(2, (draft: Draft, organizationId: OrganizationId) =>
+          Effect.andThen(removed, store.tableJson(draft, organizationId))
+        )
+      }
+      const raced = yield* fileReadsWith({ ...asked, reads: racing })
+      expect(raced).toEqual([gone, gone, gone])
     })
   )
 })
