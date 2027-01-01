@@ -1,15 +1,19 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import type { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
@@ -29,6 +33,7 @@ import {
   joinedFindings,
   lastFiles,
   lastFilesConfig,
+  measuredFullScan,
   partialFindings,
   scanParts,
   scanRecordFile,
@@ -141,6 +146,12 @@ const fallowOver = ({
 /** Source files for two slices in each part of the night's scan, their names in need of escaping in a glob. */
 const twoRounds = A.makeBy(sliceFiles * scanParts * 2, (index) => `f${Str.padStart(4, "0")(`${index}`)}[id].ts`)
 
+/** The files of the last part's second slice, one in each {@link scanParts} of the second round. */
+const lastSlice = A.filter(twoRounds, (_, index) => index >= sliceFiles * scanParts && (index + 1) % scanParts === 0)
+
+/** Where that slice's second comparison finds its configuration. */
+const lastConfig = lastFilesConfig("slice-015")
+
 /** The configuration that hides these of {@link twoRounds}. */
 const hiding = (files: ReadonlyArray<string>) =>
   json({
@@ -158,7 +169,7 @@ const lastPart = (input: Pick<Parameters<typeof fallowOver>[0], "isCapped" | "un
       const kept = yield* similarCodeFullStep({ dir: "out", part: O.some(scanParts) }).pipe(
         Effect.provideService(Repo, repo)
       )
-      return { asked, kept, config: yield* repo.text(repo.join(repo.root, lastFilesConfig)) }
+      return { asked, kept, config: yield* repo.text(repo.join(repo.root, lastConfig)) }
     })
   )
 }
@@ -669,15 +680,42 @@ describe("ci similar-code", () => {
     })
   )
 
+  it.each([1, scanParts - 3, sliceFiles * scanParts, sliceFiles * (scanParts * 2 + 3) + 1])(
+    "deals %i files to the parts, each file to exactly one",
+    (count) => {
+      const files = A.makeBy(count, (index) => `src/file-${index}.ts`)
+      const parts = A.map(A.range(1, scanParts), (part) =>
+        A.flatMap(scanSlices({ files, part: O.some(part) }), (slice) => slice.files)
+      )
+      expect(A.sort(A.flatten(parts), Order.String)).toEqual(A.sort(files, Order.String))
+      const sizes = A.map(parts, (part) => part.length)
+      expect(A.max(sizes, Order.Number) - A.min(sizes, Order.Number)).toBeLessThanOrEqual(1)
+    }
+  )
+
+  it("deals a folder of neighbours to every part alike", () => {
+    const files = A.makeBy(sliceFiles * scanParts * 2, (index) => `src/file-${index}.ts`)
+    const folder = A.take(A.drop(files, 100), scanParts * 5)
+    const held = A.map(A.range(1, scanParts), (part) =>
+      A.intersection(
+        A.flatMap(scanSlices({ files, part: O.some(part) }), (slice) => slice.files),
+        folder
+      )
+    )
+    expect(A.map(held, (share) => share.length)).toEqual(A.replicate(5, scanParts))
+  })
+
   it("deals every slice of a full scan to exactly one part, under the name the whole scan gives it", () => {
     const files = A.makeBy(sliceFiles * (scanParts * 2 + 3) + 1, (index) => `src/file-${index}.ts`)
     const all = scanSlices({ files, part: O.none() })
     const parts = A.map(A.range(1, scanParts), (part) => scanSlices({ files, part: O.some(part) }))
     const byName = Order.mapInput(Order.String, (slice: { readonly name: string }) => slice.name)
-    expect(all).toHaveLength(scanParts * 2 + 4)
-    expect(A.flatMap(all, (slice) => slice.files)).toEqual(files)
+    expect(all).toHaveLength(scanParts * 3)
+    expect(A.every(all, (slice) => A.isReadonlyArrayNonEmpty(slice.files) && slice.files.length <= sliceFiles)).toBe(
+      true
+    )
     expect(A.sort(A.flatten(parts), byName)).toEqual(all)
-    expect(A.map(parts, (part) => part.length)).toEqual([3, 3, 3, 3, 2, 2, 2, 2])
+    expect(A.map(parts, (part) => part.length)).toEqual(A.replicate(3, scanParts))
   })
 
   it.effect(
@@ -691,7 +729,10 @@ describe("ci similar-code", () => {
       )
       expect(kept).toEqual(["out/slice-000.json", "out/slice-008.json"])
       expect(asked).toEqual([
-        sliceDiscovery({ files: A.take(files, sliceFiles), file: "out/slice-000.json" }),
+        sliceDiscovery({
+          files: A.filter(A.dropRight(files, 1), (_, index) => index % scanParts === 0),
+          file: "out/slice-000.json"
+        }),
         sliceDiscovery({ files: A.takeRight(files, 1), file: "out/slice-008.json" })
       ])
     })
@@ -790,6 +831,156 @@ describe("ci similar-code", () => {
     })
   )
 
+  it.effect(
+    "scans the first slice alone, then four at once, and records each as it ends, in the slices' order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const files = A.makeBy(sliceFiles * scanParts * 6, (index) => `f${Str.padStart(4, "0")(`${index}`)}.ts`)
+      const { fallow } = fallowOver({ changed: [], listed: files, isCapped: () => false })
+      const running = yield* Ref.make(0)
+      const counts = yield* Ref.make<ReadonlyArray<number>>([])
+      const records = yield* Ref.make<ReadonlyArray<string>>([])
+      const fourRun = yield* Deferred.make<void>()
+      const fifthEnded = yield* Deferred.make<void>()
+      // The second slice ends last: after the fifth, which starts only once another has made room for it.
+      const held = (args: ReadonlyArray<string>) =>
+        A.contains(args, "out/slice-000.json")
+          ? Effect.void
+          : Deferred.await(A.contains(args, "out/slice-008.json") ? fifthEnded : fourRun)
+      const counted = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const now = yield* Ref.updateAndGet(running, Num.increment)
+        yield* Ref.update(counts, A.append(now))
+        if (now === 4) yield* Deferred.succeed(fourRun, undefined)
+      })
+      const kept = yield* inTree(
+        {},
+        Effect.gen(function* () {
+          const over = yield* fallow()
+          const watched = Repo.of({
+            ...over,
+            run: dual(
+              (args) => P.isString(args[0]),
+              (tool: string, args: ReadonlyArray<string>) =>
+                A.contains(args, "similar-code")
+                  ? counted().pipe(
+                      Effect.andThen(held(args)),
+                      Effect.andThen(over.run(tool, args)),
+                      Effect.tap(() => Ref.update(running, Num.decrement)),
+                      Effect.tap(() =>
+                        A.contains(args, "out/slice-040.json") ? Deferred.succeed(fifthEnded, undefined) : Effect.void
+                      )
+                    )
+                  : over.run(tool, args)
+            ),
+            write: dual(2, (file: string, text: string) =>
+              Ref.update(records, (before) =>
+                Str.endsWith(scanRecordFile)(file) ? A.append(before, text) : before
+              ).pipe(Effect.andThen(over.write(file, text)))
+            )
+          })
+          return yield* similarCodeFullStep({ dir: "out", part: O.some(1) }).pipe(Effect.provideService(Repo, watched))
+        })
+      )
+      const slices = ["slice-000", "slice-008", "slice-016", "slice-024", "slice-032", "slice-040"]
+      expect(kept).toEqual(A.map(slices, (name) => `out/${name}.json`))
+      const atOnce = yield* Ref.get(counts)
+      expect(A.take(atOnce, 5)).toEqual([1, 1, 2, 3, 4])
+      expect(A.every(atOnce, (now) => now <= 4)).toBe(true)
+      const written = yield* Ref.get(records)
+      expect(written).toHaveLength(slices.length + 1)
+      expect(A.take(written, 2)).toEqual([json({ slices, done: [] }), json({ slices, done: ["slice-000"] })])
+      expect(A.takeRight(written, 2)).toEqual([
+        json({ slices, done: A.filter(slices, (name) => name !== "slice-008") }),
+        json({ slices, done: slices })
+      ])
+    })
+  )
+
+  it.effect.each([
+    { name: "a run of fallow that fails", code: 1, text: "{}", why: "ended with exit code 1" },
+    { name: "an answer that cannot be read", code: 0, text: "{", why: "slice-016" }
+  ])(
+    "fails on $name while three others are scanned, and names its slice",
+    Effect.fnUntraced(function* ({ code, text, why }): Effect.fn.Return<void, RepoError> {
+      const files = A.makeBy(sliceFiles * scanParts * 6, (index) => `f${Str.padStart(4, "0")(`${index}`)}.ts`)
+      const { fallow } = fallowOver({ changed: [], listed: files, isCapped: () => false })
+      const othersRun = yield* Deferred.make<void>()
+      const others = yield* Ref.make(0)
+      const { failed, record } = yield* inTree(
+        {},
+        Effect.gen(function* () {
+          const over = yield* fallow()
+          const broken = Repo.of({
+            ...over,
+            run: dual(
+              (args) => P.isString(args[0]),
+              (tool: string, args: ReadonlyArray<string>) => {
+                if (A.contains(args, "out/slice-016.json")) {
+                  return Deferred.await(othersRun).pipe(
+                    Effect.andThen(over.write(over.join(over.root, "out/slice-016.json"), text)),
+                    Effect.as(saying({ code }))
+                  )
+                }
+                if (tool === "git" || A.contains(args, "out/slice-000.json")) return over.run(tool, args)
+                // The other three are under way and never end by themselves.
+                return Ref.updateAndGet(others, Num.increment).pipe(
+                  Effect.tap((count) => (count === 3 ? Deferred.succeed(othersRun, undefined) : Effect.void)),
+                  Effect.andThen(Effect.never)
+                )
+              }
+            )
+          })
+          const ended = yield* similarCodeFullStep({ dir: "out", part: O.some(1) }).pipe(
+            Effect.provideService(Repo, broken),
+            Effect.result
+          )
+          return {
+            failed: ended.pipe(Result.flip, Result.getOrThrow),
+            record: yield* over.text(over.join(over.root, "out", scanRecordFile))
+          }
+        })
+      )
+      expect(failed.message).toContain("slice-016 was not scanned: ")
+      expect(`${failed.path} ${failed.message}`).toContain(why)
+      const slices = ["slice-000", "slice-008", "slice-016", "slice-024", "slice-032", "slice-040"]
+      expect(record).toBe(json({ slices, done: ["slice-000"] }))
+    })
+  )
+
+  it.effect(
+    "says what a scan cost when it passed and when it failed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { fallow } = fallowOver({ changed: [], listed: ["a.ts"], isCapped: () => false })
+      const said = (code: number) =>
+        inTree(
+          {},
+          Effect.gen(function* () {
+            const over = yield* fallow()
+            const answering = Repo.of({
+              ...over,
+              run: dual(
+                (args) => P.isString(args[0]),
+                (tool: string, args: ReadonlyArray<string>) =>
+                  tool === "git" || code === 0 ? over.run(tool, args) : Effect.succeed(saying({ code }))
+              )
+            })
+            const ended = yield* measuredFullScan({ dir: "out", part: O.none() }).pipe(
+              Effect.provideService(Repo, answering),
+              Effect.exit
+            )
+            const lines = yield* TestConsole.logLines
+            return { passed: Exit.isSuccess(ended), last: O.map(A.last(lines), String) }
+          })
+        )
+      const last = O.some(
+        "similar-code full scan: CPU not measured (not measured in a test), memory not measured (not measured in a test)"
+      )
+      const passed = yield* said(0)
+      const failed = yield* said(1)
+      expect(passed).toEqual({ passed: true, last })
+      expect(failed).toEqual({ passed: false, last })
+    })
+  )
+
   it("compares a slice again only with the last files, and only when it is among them", () => {
     const files = A.makeBy(sliceFiles * 5, (index) => `src/${index}.ts`)
     const slices = A.chunksOf(files, sliceFiles)
@@ -807,13 +998,9 @@ describe("ci similar-code", () => {
       expect(kept).toEqual(["out/slice-007.json", "out/slice-015.json", "out/last-015.json"])
       expect(asked).toHaveLength(3)
       expect(A.last(asked)).toEqual(
-        O.some([
-          ...sliceDiscovery({ files: A.takeRight(twoRounds, sliceFiles), file: "out/last-015.json" }),
-          "--config",
-          lastFilesConfig
-        ])
+        O.some([...sliceDiscovery({ files: lastSlice, file: "out/last-015.json" }), "--config", lastConfig])
       )
-      expect(config).toBe(hiding(A.dropRight(twoRounds, 1 + 2 * sliceFiles)))
+      expect(config).toBe(hiding(A.difference(A.dropRight(twoRounds, 1 + 2 * sliceFiles), lastSlice)))
     })
   )
 
@@ -821,7 +1008,7 @@ describe("ci similar-code", () => {
     "takes the most files a slice's halves left out, and halves its second comparison under the same configuration",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const half = sliceFiles / 2
-      const [first, second] = halves(A.takeRight(twoRounds, sliceFiles))
+      const [first, second] = halves(lastSlice)
       const { asked, config, kept } = yield* lastPart({
         unread: (files) => (A.some(files, (file) => A.contains(first, file)) ? 100 : 2),
         isCapped: (files) => files.length > half
@@ -835,10 +1022,10 @@ describe("ci similar-code", () => {
         "out/last-015b.json"
       ])
       expect(A.takeRight(asked, 2)).toEqual([
-        [...sliceDiscovery({ files: first, file: "out/last-015a.json" }), "--config", lastFilesConfig],
-        [...sliceDiscovery({ files: second, file: "out/last-015b.json" }), "--config", lastFilesConfig]
+        [...sliceDiscovery({ files: first, file: "out/last-015a.json" }), "--config", lastConfig],
+        [...sliceDiscovery({ files: second, file: "out/last-015b.json" }), "--config", lastConfig]
       ])
-      expect(config).toBe(hiding(A.dropRight(twoRounds, 100 + 2 * sliceFiles)))
+      expect(config).toBe(hiding(A.difference(A.dropRight(twoRounds, 100 + 2 * sliceFiles), lastSlice)))
     })
   )
 

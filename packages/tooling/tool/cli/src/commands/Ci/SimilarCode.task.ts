@@ -19,11 +19,14 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as SynchronizedRef from "effect/SynchronizedRef"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -33,7 +36,10 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit, err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { byteSizeText } from "../../internal/reportFormatting.ts"
 import { gitListed } from "../Alchemy/AlchemyCheck.check.ts"
+import { readingText } from "../Check/CheckRecord.schema.ts"
+import { ProcessMeter } from "../Check/ProcessMeter.service.ts"
 import { Runner } from "./Runner.service.ts"
 
 /**
@@ -911,8 +917,11 @@ const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (input:
 const reportedSentence = (finding: SimilarCodeFinding): Line =>
   out(Str.replace("similar-code FAIL  ", "similar-code FOUND  ")(similarCodeSentence(finding).text))
 
-/** How many discoveries are reviewed at once: a review is a process that works on one core, and a runner has four. */
-const reviewsAtOnce = 4
+/**
+ * How many runs of fallow work at once, whether they scan a slice or review a discovery: each is a process that works on
+ * one core once the vectors are made, and a runner has four.
+ */
+const runsAtOnce = 4
 
 /**
  * `ci similar-code <candidates>...`: each discovery's JSON file, one per shard of the scan, is complete, and fallow's
@@ -945,7 +954,7 @@ export const similarCodeStep = Effect.fn("Ci.similarCode")(function* (input: {
   }
   const files = A.flatMap(scans, (scan) => scan.files)
   const found = yield* Effect.forEach(files, (file) => discoveryFindings({ file, committed }), {
-    concurrency: reviewsAtOnce
+    concurrency: runsAtOnce
   })
   const missed = A.flatMap(scans, (scan) => scan.missed)
   const findings = joinedFindings(A.isReadonlyArrayEmpty(missed) ? found : A.prepend(found, missed))
@@ -1276,6 +1285,10 @@ type NamedSlice = Pick<Slice, "name" | "files">
  *
  * **Details**
  *
+ * The files of `scanParts` slices are dealt to them in turn. Neighbours in path order are alike: a folder of files with
+ * many functions, left together, made one slice that was halved over and over, and its part ran about twice as long as
+ * the others. Dealt so, each part takes its share of such a folder.
+ *
  * A slice keeps the name its place among all the slices gives it, so the parts' discoveries lie side by side without
  * one replacing another. Every part cuts the same list, so together the parts hold each slice once.
  *
@@ -1285,7 +1298,10 @@ export const scanSlices = (input: {
   readonly files: ReadonlyArray<string>
   readonly part: O.Option<ScanPart>
 }): ReadonlyArray<NamedSlice> => {
-  const slices = A.map(A.chunksOf(input.files, sliceFiles), (files, index) => ({
+  const dealt = A.flatMap(A.chunksOf(input.files, sliceFiles * scanParts), (round) =>
+    A.makeBy(Num.min(scanParts, round.length), (turn) => A.filter(round, (_, index) => index % scanParts === turn))
+  )
+  const slices = A.map(dealt, (files, index) => ({
     name: `slice-${Str.padStart(3, "0")(`${index}`)}`,
     files
   }))
@@ -1337,11 +1353,12 @@ export const lastFiles = (input: {
 }
 
 /**
- * Where a scan writes the configuration that hides every file but the last, from the root: a folder git ignores.
+ * Where a scan writes the configuration that hides every file but the last from one slice, from the root: a folder git
+ * ignores. Each slice has its own, since several are scanned at once and hide different files.
  *
- * @category constants
+ * @category getters
  */
-export const lastFilesConfig = ".fallow/last-files.json"
+export const lastFilesConfig = (slice: string): string => `.fallow/last-files-${slice}.json`
 
 /** The repository's configuration with files hidden from the similar-code scan, each by a glob of its own. */
 const encodeHidden = S.encodeEffect(
@@ -1365,18 +1382,19 @@ const lastScan = Effect.fn("Ci.similarCodeLast")(function* (input: {
   const among = lastFiles({ files, slice: slice.files, unread })
   if (A.isReadonlyArrayEmpty(among)) return []
   const repo = yield* Repo
+  const config = lastFilesConfig(slice.name)
   const read = HashSet.fromIterable(among)
   const hidden = A.filter(files, (file) => !HashSet.has(read, file))
   const text = yield* encodeHidden({
     extends: "../.fallowrc.jsonc",
     similarCode: { ignore: A.map(hidden, literally) }
-  }).pipe(Effect.mapError((issue) => RepoError.make({ path: lastFilesConfig, message: issue.message })))
-  yield* repo.write(repo.join(repo.root, lastFilesConfig), text)
+  }).pipe(Effect.mapError((issue) => RepoError.make({ path: config, message: issue.message })))
+  yield* repo.write(repo.join(repo.root, config), text)
   const name = Str.replace("slice", "last")(slice.name)
   yield* Console.log(
     `similar-code ${slice.name}: ${unread} files unread; compared again with the last ${among.length}, as ${name}`
   )
-  return yield* scanSlice({ ...slice, name, config: O.some(lastFilesConfig) })
+  return yield* scanSlice({ ...slice, name, config: O.some(config) })
 })
 
 const encodeRecord = S.encodeEffect(S.fromJsonString(ScanRecord))
@@ -1407,6 +1425,9 @@ const keepRecord = Effect.fn("Ci.similarCodeRecord")(function* (input: {
  * every pair of files is then compared in one discovery or another. The folder's `scan-record.json` says which slices
  * are done, for a review of a scan that was stopped.
  *
+ * The first slice is scanned alone: its run makes the vectors the cache lacks. The others then only read them, so four
+ * are scanned at once.
+ *
  * **Gotchas**
  *
  * `ci similar-code` still warns of the files each first run left unread. A `last-NNN.json` that leaves files unread
@@ -1429,20 +1450,52 @@ export const similarCodeFullStep = Effect.fn("Ci.similarCodeFull")(function* (in
   yield* clearSlices(dir)
   const names = A.map(slices, (slice) => slice.name)
   yield* keepRecord({ dir, record: ScanRecord.make({ slices: names, done: [] }) })
+  // One slice at a time adds itself and writes, so no record leaves out a slice that an earlier one held.
+  const finished = yield* SynchronizedRef.make<ReadonlyArray<string>>([])
   yield* repo.write(repo.resolve(repo.root, repo.join(dir, "sources.txt")), `${A.join(files, "\n")}\n`)
   yield* Console.log(`${scan}: ${slices.length} slices of the ${files.length} source files`)
-  const scanned = yield* Effect.forEach(
-    slices,
-    Effect.fnUntraced(function* (named, index): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-      const slice: Slice = { ...named, dir, config: O.none() }
-      const first = yield* scanSlice(slice)
-      const again = yield* lastScan({ files, slice, kept: first })
-      yield* keepRecord({ dir, record: ScanRecord.make({ slices: names, done: A.take(names, index + 1) }) })
-      return A.appendAll(first, again)
-    }),
-    { concurrency: 1 }
-  )
-  const kept = A.flatten(scanned)
+  const scanOne = Effect.fnUntraced(function* (
+    named: NamedSlice
+  ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+    const slice: Slice = { ...named, dir, config: O.none() }
+    const first = yield* scanSlice(slice)
+    const again = yield* lastScan({ files, slice, kept: first })
+    yield* SynchronizedRef.updateEffect(finished, (before) => {
+      const done = A.intersection(names, A.append(before, slice.name))
+      return keepRecord({ dir, record: ScanRecord.make({ slices: names, done }) }).pipe(Effect.as(done))
+    })
+    return A.appendAll(first, again)
+  })
+  // One slice that fails ends the scan, whichever others are under way, and the error names it.
+  const scanNamed = (named: NamedSlice) =>
+    scanOne(named).pipe(
+      Effect.mapError(({ path, message }) =>
+        RepoError.make({ path, message: `${scan}: ${named.name} was not scanned: ${message}` })
+      )
+    )
+  const warmed = yield* Effect.forEach(A.take(slices, 1), scanNamed, { concurrency: 1 })
+  const others = yield* Effect.forEach(A.drop(slices, 1), scanNamed, { concurrency: runsAtOnce })
+  const kept = A.flatten([...warmed, ...others])
   yield* Console.log(`${scan}: ${kept.length} discoveries in ${dir}`)
   return kept
 })
+
+/**
+ * {@link similarCodeFullStep}, which says at its end, passed or failed, what the scan cost: its CPU, the most memory its
+ * runs of fallow held side by side, and the least the host had left.
+ *
+ * @category programs
+ */
+export const measuredFullScan = Effect.fn("Ci.similarCodeMeasured")(function* (
+  input: Parameters<typeof similarCodeFullStep>[0]
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | ProcessMeter | Scope.Scope> {
+  const meter = yield* ProcessMeter
+  const window = yield* meter.open
+  const host = yield* meter.host
+  const ofAll = O.match(host, { onNone: () => "", onSome: ({ memory }) => ` of ${byteSizeText(memory)}` })
+  return yield* similarCodeFullStep(input).pipe(
+    Effect.ensuring(
+      Effect.flatMap(window.end, (reading) => Console.log(`similar-code full scan: ${readingText(reading)}${ofAll}`))
+    )
+  )
+}, Effect.scoped)
