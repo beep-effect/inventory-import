@@ -36,7 +36,8 @@ import {
   EventTally,
   JobTally,
   MainTally,
-  Spread
+  Spread,
+  UnbegunJob
 } from "./Census.schema.ts"
 
 /**
@@ -261,13 +262,25 @@ export const heldNoRunner = (job: WorkflowJob): boolean =>
       onSome: (runner) => !O.exists(runner, (id) => id > 0)
     }))
 
-/** How long a cancelled job held its runner before it was stopped. */
+/** How long a job held its runner, when it has both times. */
+const heldFor = (job: WorkflowJob): O.Option<Duration.Duration> =>
+  O.map(O.all({ started: job.started_at, completed: job.completed_at }), ({ started, completed }) =>
+    DateTime.distance(started, completed)
+  )
+
+/** Whether a job was cancelled after a runner took it. */
+const cancelledOnRunner = (job: WorkflowJob): boolean =>
+  endedAs({ conclusion: job.conclusion, as: ["cancelled"] }) && !heldNoRunner(job)
+
+/**
+ * Whether a job was cancelled on its runner before any step of it began, so it did no work there. An older cache does not
+ * say, and such a job is taken to have begun.
+ */
+const neverBegan = (job: WorkflowJob): boolean => cancelledOnRunner(job) && O.contains(job.began_step, false)
+
+/** How long a cancelled job that began a step held its runner before it was stopped. */
 const stoppedAfter = (job: WorkflowJob): O.Option<Duration.Duration> =>
-  !endedAs({ conclusion: job.conclusion, as: ["cancelled"] }) || heldNoRunner(job)
-    ? O.none()
-    : O.map(O.all({ started: job.started_at, completed: job.completed_at }), ({ started, completed }) =>
-        DateTime.distance(started, completed)
-      )
+  cancelledOnRunner(job) && !neverBegan(job) ? heldFor(job) : O.none()
 
 /** The longest of some times, none when there is none. */
 const longestOf = (times: ReadonlyArray<O.Option<Duration.Duration>>): O.Option<Duration.Duration> =>
@@ -277,9 +290,9 @@ const longestOf = (times: ReadonlyArray<O.Option<Duration.Duration>>): O.Option<
 const measured = (job: WorkflowJob): O.Option<{ readonly wait: Duration.Duration; readonly work: Duration.Duration }> =>
   endedAs({ conclusion: job.conclusion, as: ["cancelled", "skipped"] }) || O.isNone(job.conclusion)
     ? O.none()
-    : O.map(O.all({ started: job.started_at, completed: job.completed_at }), ({ started, completed }) => ({
+    : O.map(O.all({ started: job.started_at, work: heldFor(job) }), ({ started, work }) => ({
         wait: DateTime.distance(job.created_at, started),
-        work: DateTime.distance(started, completed)
+        work
       }))
 
 /** How the runs of one event ended. */
@@ -350,6 +363,12 @@ const jobTallies = (input: {
         leftOut: jobs.length - times.length,
         noRunner: A.length(A.filter(jobs, heldNoRunner)),
         stopped: longestOf(A.map(jobs, stoppedAfter)),
+        unbegun: A.flatMap(input.reads, ({ run, jobs: ofRun }) =>
+          A.map(
+            A.filter(ofRun, (job) => bareJobName(job.name) === name && neverBegan(job)),
+            (job) => UnbegunJob.make({ run: run.id, held: heldFor(job) })
+          )
+        ),
         wait: spreadOf(A.map(times, (time) => time.wait)),
         work: spreadOf(A.map(times, (time) => time.work))
       })
@@ -425,15 +444,17 @@ export const secondsCell = (time: O.Option<Duration.Duration>): string =>
 export const answeredFloor = 20
 
 /**
- * What an event asked of one job over the window: how many runs started it, how many of those were measured, and
- * the longest p95 among the runners that held it, which is its slowest run when fewer than the floor were measured.
+ * What an event asked of one job over the window: how many runs started it, how many of those were measured, how many
+ * were cancelled on a runner before a step began and so started nothing, and the longest p95 among the runners that held
+ * it, which is its slowest run when fewer than the floor were measured.
  */
 const askedOf = (census: Census) => (event: CensusEvent) => {
   const tallies = A.filter(census.jobs, (tally) => tally.event === event)
   const held = A.flatMap(tallies, (tally) =>
     A.map(Str.split(" + ")(tally.name), (name) => ({
       name,
-      started: tally.runs - tally.noRunner,
+      started: tally.runs - tally.noRunner - tally.unbegun.length,
+      unbegun: tally.unbegun.length,
       measured: tally.runs - tally.leftOut,
       p95: tally.work.p95
     }))
@@ -444,6 +465,7 @@ const askedOf = (census: Census) => (event: CensusEvent) => {
     return {
       name,
       started: Num.sumAll(A.map(ofJob, (one) => one.started)),
+      unbegun: Num.sumAll(A.map(ofJob, (one) => one.unbegun)),
       measured: Num.sumAll(A.map(ofJob, (one) => one.measured)),
       longest: longestOf(A.map(ofJob, (one) => one.p95))
     }
@@ -457,7 +479,8 @@ const askedOf = (census: Census) => (event: CensusEvent) => {
  * **Details**
  *
  * A ceiling holds on each event that starts a job, so a job an event never started is no reason against the verdict. It
- * is named all the same: the verdict says nothing about it.
+ * is named all the same: the verdict says nothing about it. {@link begunNoStep} names a job that got a runner and was
+ * cancelled there before a step began.
  *
  * @category getters
  */
@@ -466,11 +489,42 @@ export const notStarted = (census: Census): ReadonlyArray<string> =>
     census.events,
     Filter.fromPredicateOption(({ event }: EventTally) => {
       const names = A.map(
-        A.filter(askedOf(census)(event), (job) => job.started === 0),
+        A.filter(askedOf(census)(event), (job) => job.started === 0 && job.unbegun === 0),
         (job) => job.name
       )
       return A.isReadonlyArrayNonEmpty(names)
         ? O.some(`${event}: not started in this window, so not judged: ${A.join(names, ", ")}.`)
+        : O.none()
+    })
+  )
+
+/**
+ * The jobs an event's runs cancelled on a runner before any step of them began, one sentence for each event that has any,
+ * each job with its runs and how long each held the runner.
+ *
+ * **Details**
+ *
+ * A newer run of the same change can cancel a job that GitHub has just given a runner, and the job can then stay on it for
+ * minutes without doing anything. That time says nothing of how long the job takes, so it is no reason against the
+ * verdict, and it is named so a reader sees what was not judged. A job that failed or timed out is judged, with a step
+ * begun or not.
+ *
+ * @category getters
+ */
+export const begunNoStep = (census: Census): ReadonlyArray<string> =>
+  A.filterMap(
+    census.events,
+    Filter.fromPredicateOption(({ event }: EventTally) => {
+      const each = A.map(
+        A.filter(census.jobs, (tally) => tally.event === event && A.isReadonlyArrayNonEmpty(tally.unbegun)),
+        (tally) =>
+          `${tally.name} (${A.join(
+            A.map(tally.unbegun, ({ run, held }) => `run ${run}, ${secondsCell(held)} s`),
+            "; "
+          )})`
+      )
+      return A.isReadonlyArrayNonEmpty(each)
+        ? O.some(`${event}: cancelled on a runner before a step began, so not judged: ${A.join(each, ", ")}.`)
         : O.none()
     })
   )
@@ -517,7 +571,7 @@ export const slowestJudged = (census: Census): ReadonlyArray<string> =>
  *
  * A cancelled run measures nothing, yet one stopped after it had held its runner for longer than the ceiling took longer
  * than the ceiling. It is a reason whatever the p95, so a job stopped at its own time limit cannot pass on the runs that
- * ended.
+ * ended. One that began no step did no work there: {@link begunNoStep} names it, and it is no reason.
  *
  * The plan packs short jobs onto one runner, whose name joins theirs with " + ", and packs them differently from one
  * pull request to the next. So a job's measured runs are counted over every runner that held it, while each runner's own

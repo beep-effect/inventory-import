@@ -227,6 +227,11 @@ export class WorkflowJob extends S.Opaque<WorkflowJob, { readonly brand: unique 
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    began_step: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether one of its steps began; absent in older caches" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     created_at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the job was made" })),
     started_at: S.DateTimeUtcFromString.pipe(
       S.annotateKey({ description: "When a runner took the job; null before" }),
@@ -252,6 +257,7 @@ export declare namespace WorkflowJob {
     readonly conclusion: Conclusion.Encoded | null
     readonly created_at: string
     readonly runner_id?: number | null
+    readonly began_step?: boolean
     readonly started_at: string | null
     readonly completed_at: string | null
   }
@@ -497,6 +503,32 @@ export declare namespace EventTally {
 }
 
 /**
+ * A cancelled job that held a runner and began no step
+ *
+ * @see {@link UnbegunJob.Encoded} for the `run` and `held` fields
+ * @category models
+ */
+export class UnbegunJob extends S.Opaque<UnbegunJob, { readonly brand: unique symbol }>()(
+  S.Struct({
+    run: S.Int.pipe(S.annotateKey({ description: "The run's id" })),
+    held: percentileKey("How long it held its runner")
+  }).pipe($I.annotate("UnbegunJob", { description: "A cancelled job that held a runner and began no step" }))
+) {}
+
+export declare namespace UnbegunJob {
+  /**
+   * `UnbegunJob` on the wire: `held` in milliseconds.
+   *
+   * @see {@link UnbegunJob} for the schema that checks the `run` and `held` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly run: number
+    readonly held: number | null
+  }
+}
+
+/**
  * A job's wait and work on one event
  *
  * **Details**
@@ -505,7 +537,8 @@ export declare namespace EventTally {
  * `completed_at` less its `started_at`. Both are measured over the jobs that were neither cancelled nor skipped and
  * have both times; the others are counted in `leftOut`. A job that held no runner did nothing on that run, so `noRunner`
  * counts those apart: a job without one in every run of an event was never started by it. A cancelled job's time on its runner is
- * no measure of its work, only the least it takes, so the longest is kept apart in `stopped`.
+ * no measure of its work, only the least it takes, so the longest is kept apart in `stopped`. One that began no step did
+ * no work in that time, so it is named in `unbegun` instead.
  *
  * @see {@link JobTally.Encoded} for fields such as `event` and `name`
  * @see {@link WorkflowJob} for the job counted in this tally
@@ -518,7 +551,10 @@ export class JobTally extends S.Opaque<JobTally, { readonly brand: unique symbol
     runs: count("How many runs held the job"),
     leftOut: count("How many of those were cancelled, skipped or never ran, left out of the percentiles"),
     noRunner: count("How many of those left out held no runner: skipped, or cancelled while they waited for one"),
-    stopped: percentileKey("The longest a cancelled one held its runner before it was stopped"),
+    stopped: percentileKey("The longest a cancelled one that began a step held its runner before it was stopped"),
+    unbegun: S.Array(UnbegunJob).pipe(
+      S.annotateKey({ description: "Those cancelled on a runner before a step began, by their run" })
+    ),
     wait: Spread,
     work: Spread
   }).pipe($I.annotate("JobTally", { description: "A job's wait and work on one event" }))
@@ -538,6 +574,7 @@ export declare namespace JobTally {
     readonly leftOut: number
     readonly noRunner: number
     readonly stopped: number | null
+    readonly unbegun: ReadonlyArray<UnbegunJob.Encoded>
     readonly wait: Spread.Encoded
     readonly work: Spread.Encoded
   }

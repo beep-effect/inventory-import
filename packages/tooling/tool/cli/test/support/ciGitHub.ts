@@ -152,9 +152,11 @@ export const jobOf = (fields: {
   readonly started?: string
   readonly completed?: string
   readonly conclusion?: Conclusion
+  readonly begun?: boolean
 }): WorkflowJob =>
   WorkflowJob.make({
     name: fields.name,
+    began_step: O.fromUndefinedOr(fields.begun),
     conclusion: O.fromUndefinedOr(fields.conclusion).pipe(
       O.getOrElse((): Conclusion => "success"),
       O.some
